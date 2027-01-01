@@ -1,0 +1,110 @@
+name: Forkrail server release
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        description: Verify signing, build only, or publish the version in crates/cli/Cargo.toml
+        required: true
+        default: verify
+        options: [verify, build, publish]
+permissions:
+  contents: read
+concurrency:
+  group: forkrail-release
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'ittking/forkrail' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - id: meta
+        env:
+          MODE: ${{ inputs.mode }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("crates/cli/Cargo.toml","rb"))["package"]["version"])')
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ $MODE == publish ]]; then
+            latest=$(gh api repos/ittking/forkrail/releases/latest --jq .tag_name)
+            dpkg --compare-versions "$version" gt "${latest#v}"
+            test -z "$(git ls-remote origin refs/tags/v$version)"
+          fi
+      - if: inputs.mode != 'verify'
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup override set stable
+          CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 \
+            cargo build --locked --release -j 3 --bins -p forkrail-{cli,router,server,helper,builder,runtime}
+          bash deploy/release/linux-x64.sh "${{ steps.meta.outputs.version }}"
+      - if: inputs.mode != 'verify'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: linux-x64
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+  sign:
+    needs: build
+    if: inputs.mode != 'build'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - if: inputs.mode == 'publish'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: linux-x64
+          path: dist
+      - name: Fetch pinned signer independently of build outputs
+        run: |
+          curl -fsSL --retry 3 https://github.com/ittking/forkrail/releases/download/v0.6.6/forkrail-x86_64-unknown-linux-gnu.tar.gz -o signer.tar.gz
+          echo '8c3eb1cc3dcb62e924cd8c2cb2bc37dae5bcd0a665b796c3be4a28dbccacdd09  signer.tar.gz' | sha256sum -c
+          tar -xzf signer.tar.gz
+          ./forkrail --version
+      - name: Sign versioned checksums or a disposable test message
+        env:
+          KEY: ${{ secrets.FORKRAIL_RELEASE_KEY_PK8 }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEY" | base64 -d > "$key"
+          unset KEY
+          if [[ $MODE == verify ]]; then
+            echo "Signing test $GITHUB_RUN_ID" > probe
+            ./forkrail release-key sign --key "$key" probe
+            test -s probe.sig
+            exit 0
+          fi
+          cd dist
+          for asset in forkrail-server-linux-x86_64.tar.gz forkrail-x86_64-unknown-linux-gnu.tar.gz; do
+            name=$asset
+            if [[ $asset == forkrail-server-* ]]; then name=forkrail-server-$VERSION-linux-x86_64.tar.gz; fi
+            printf '%s  %s\n' "$(sha256sum "$asset" | cut -d' ' -f1)" "$name" > "$asset.sha256"
+            ../forkrail release-key sign --key "$key" "$asset.sha256"
+          done
+      - if: inputs.mode == 'publish'
+        name: Publish only after all assets are uploaded
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ittking/forkrail
+        run: |
+          test "$(gh api repos/ittking/forkrail/commits/main --jq .sha)" = "$GITHUB_SHA"
+          latest=$(gh api repos/ittking/forkrail/releases/latest --jq .tag_name)
+          dpkg --compare-versions "$VERSION" gt "${latest#v}"
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --draft --generate-notes --title "Forkrail $VERSION · Linux x86_64" dist/*
+          gh release edit "v$VERSION" --draft=false --latest
