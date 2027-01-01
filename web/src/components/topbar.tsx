@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { Suspense, useState } from 'react'
 import { Link, useHydrated, useNavigate, useParams, useRouterState } from '@tanstack/react-router'
 import { useQuery, useSuspenseQuery } from '#/lib/react-query'
@@ -23,43 +24,44 @@ import { ProjectName } from './project-name'
 import { UpdateButton } from './update-button'
 
 const LABELS: Record<string, string> = {
-  '': 'Projects',
-  deployments: 'Deployments',
-  logs: 'Logs',
-  observability: 'Observability',
-  domains: 'Domains',
-  redirects: 'Redirects',
-  routing: 'Routing',
-  rules: 'Routing rules',
-  cdn: say('CDN', 'Cache & routing'),
-  caches: 'Cache',
-  'routing-order': 'Routing order',
-  firewall: 'Firewall',
-  cache: 'Cache',
-  schedules: 'Schedules',
-  workflows: 'Workflows',
-  'environment-variables': 'Environment variables',
-  usage: 'Usage',
-  settings: 'Settings',
-  account: 'Account',
-  agents: 'Agents & CLI',
-  notifications: 'Notifications',
-  demo: 'Demo and recording',
-  hosting: 'Hosting',
-  members: 'Members',
-  git: 'Git',
-  email: 'Email',
-  backups: 'Backups',
-  webhooks: 'Webhooks',
-  spend: 'Spend Management',
-  updates: 'Updates',
-  new: 'New project',
-  infrastructure: 'Infrastructure',
-  integrations: 'Integrations',
-  storage: 'Storage',
+  '': 'nav.projects',
+  deployments: 'nav.deployments',
+  logs: 'nav.logs',
+  observability: 'nav.observability',
+  domains: 'nav.domains',
+  redirects: 'nav.redirects',
+  routing: 'nav.routing',
+  rules: 'nav.rules',
+  cdn: say('nav.cdn', 'nav.cacheRouting'),
+  caches: 'nav.cache',
+  'routing-order': 'nav.order',
+  firewall: 'nav.firewall',
+  cache: 'nav.cache',
+  schedules: 'nav.schedules',
+  workflows: 'nav.workflows',
+  'environment-variables': 'nav.env',
+  usage: 'nav.usage',
+  settings: 'nav.settings',
+  account: 'nav.account',
+  agents: 'nav.agents',
+  notifications: 'nav.notifications',
+  demo: 'nav.demo',
+  hosting: 'nav.hosting',
+  members: 'nav.members',
+  git: 'nav.git',
+  email: 'nav.email',
+  backups: 'nav.backups',
+  webhooks: 'nav.webhooks',
+  spend: 'nav.spend',
+  updates: 'nav.updates',
+  new: 'projects.new',
+  infrastructure: 'nav.infrastructure',
+  integrations: 'nav.integrations',
+  storage: 'nav.storage',
 }
 
 export function Topbar() {
+  const { t } = useTranslation()
   const { project, id, schedule, store: storeId, db } = useParams({ strict: false }) as { project?: string; id?: string; schedule?: string; store?: string; db?: string }
   const store = storeId ?? db
   const pathname = useRouterState({ select: (s) => s.location.pathname })
@@ -69,13 +71,13 @@ export function Topbar() {
   const parts = pathname.split('/').filter(Boolean)
   const section = project ? parts[2] ?? '' : parts[0] ?? ''
   const sub = !project && (section === 'settings' || section === 'account') && parts[1] ? LABELS[parts[1]] ?? parts[1] : null
-  const page = project && section === '' ? 'Overview' : LABELS[section] ?? section
+  const page = project && section === '' ? 'nav.overview' : LABELS[section] ?? section
 
   return (
     <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b bg-background/85 px-3 backdrop-blur-md md:px-5">
       <SidebarTrigger className="-ml-1.5 text-muted-foreground" />
       <span aria-hidden className="mr-1.5 h-4 w-px shrink-0 bg-border" />
-      <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1 text-sm">
+      <nav aria-label={t('nav.crumb')} className="flex min-w-0 items-center gap-1 text-sm">
         <Link to="/" className="hidden truncate text-muted-foreground transition-colors hover:text-foreground sm:inline">
           <Suspense fallback={<Skeleton className="h-3.5 w-28" />}>
             <TeamName />
@@ -93,7 +95,7 @@ export function Topbar() {
         {id ? (
           <>
             <Link to="/projects/$project/deployments" params={{ project: project! }} className="hidden text-muted-foreground hover:text-foreground sm:inline">
-              Deployments
+              {t('nav.deployments')}
             </Link>
             <Slash className="hidden sm:block" />
             <span className="truncate font-mono text-xs text-foreground">{id}</span>
@@ -101,7 +103,7 @@ export function Topbar() {
         ) : schedule ? (
           <>
             <Link to="/projects/$project/schedules" params={{ project: project! }} className="hidden text-muted-foreground hover:text-foreground sm:inline">
-              Schedules
+              {t('nav.schedules')}
             </Link>
             <Slash className="hidden sm:block" />
             <ScheduleCrumb project={project!} schedule={schedule} />
@@ -109,7 +111,7 @@ export function Topbar() {
         ) : store ? (
           <>
             <Link to="/storage" className="hidden text-muted-foreground hover:text-foreground sm:inline">
-              Storage
+              {t('nav.storage')}
             </Link>
             <Slash className="hidden sm:block" />
             <StoreCrumb id={store} />
@@ -117,13 +119,13 @@ export function Topbar() {
         ) : sub ? (
           <>
             <Link to={section === 'account' ? '/account' : '/settings'} className="hidden text-muted-foreground hover:text-foreground sm:inline">
-              {page}
+              {t(page, { defaultValue: section })}
             </Link>
             <Slash className="hidden sm:block" />
-            <span className="truncate font-medium text-foreground">{sub}</span>
+            <span className="truncate font-medium text-foreground">{t(sub, { defaultValue: sub })}</span>
           </>
         ) : (
-          <span className="truncate font-medium text-foreground">{page}</span>
+          <span className="truncate font-medium text-foreground">{t(page, { defaultValue: section })}</span>
         )}
       </nav>
 
@@ -137,19 +139,19 @@ export function Topbar() {
         <NotificationBell />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" aria-label="New">
+            <Button variant="outline" size="sm" aria-label={t('common.new')}>
               <Plus />
-              <span className="hidden sm:inline">New</span>
+              <span className="hidden sm:inline">{t('common.new')}</span>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52">
             <DropdownMenuItem onSelect={() => navigate({ to: '/new' })}>
               <FolderPlus />
-              Project
+              {t('projects.project')}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setDialog('domain')}>
               <Globe />
-              Domain
+              {t('nav.domain')}
             </DropdownMenuItem>
             <DropdownMenuItem
               onSelect={() =>
@@ -159,11 +161,11 @@ export function Topbar() {
               }
             >
               <Variable />
-              Environment variable
+              {t('nav.variable')}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setDialog('team')}>
               <Users />
-              Team
+              {t('nav.team')}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -204,15 +206,16 @@ function TeamName() {
 
 /** Says so when the pages show seeded sample data, not this forkrail's. */
 function SamplePill() {
+  const { t } = useTranslation()
   if (!useSuspenseQuery(q.shell()).data.sample) return null
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <span className="hidden cursor-default items-center rounded-md border border-dashed px-2 py-0.5 text-xs text-muted-foreground md:inline-flex">
-          Sample data
+          {t('nav.sample')}
         </span>
       </TooltipTrigger>
-      <TooltipContent className="max-w-64">FORKRAIL_DATA=sample: seeded numbers shaped like forkrail's real tables.</TooltipContent>
+      <TooltipContent className="max-w-64">{t('nav.sampleHint')}</TooltipContent>
     </Tooltip>
   )
 }

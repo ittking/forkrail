@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 /*
  * On a server of one's own: how busy the server is, in the projects page's margin, and the Usage
  * page, which says whether all is well with it, and what each project uses of it instead of what
@@ -40,11 +41,12 @@ function Share({ label, used, of, note, warn, bad }: { label: string; used: numb
 }
 
 function Shares({ s }: { s: ServerNow }) {
+  const { t } = useTranslation()
   return (
     <>
-      <Share label="Processor" used={s.cpuPct} of={100} note="Over the last 15 minutes" warn={0.8} bad={0.95} />
-      <Share label="Memory" used={s.memUsed} of={s.memTotal} note={`${bytes(s.memUsed)} of ${bytes(s.memTotal)}`} warn={0.85} bad={0.95} />
-      <Share label="Disk" used={s.diskUsed} of={s.diskTotal} note={`${bytes(s.diskUsed)} of ${bytes(s.diskTotal)}`} warn={0.75} bad={0.9} />
+      <Share label={t('usage.cpu')} used={s.cpuPct} of={100} note={t('usage.period')} warn={0.8} bad={0.95} />
+      <Share label={t('usage.memory')} used={s.memUsed} of={s.memTotal} note={t('usage.used', { used: bytes(s.memUsed), total: bytes(s.memTotal) })} warn={0.85} bad={0.95} />
+      <Share label={t('usage.disk')} used={s.diskUsed} of={s.diskTotal} note={t('usage.used', { used: bytes(s.diskUsed), total: bytes(s.diskTotal) })} warn={0.75} bad={0.9} />
     </>
   )
 }
@@ -53,6 +55,7 @@ const NOTHING_YET = 'The first numbers come within a minute of the server starti
 
 /** The projects page's margin. */
 export function ServerBox({ className }: { className?: string }) {
+  const { t } = useTranslation()
   const { server } = useSuspenseQuery(q.serverNow()).data
   return (
     <section aria-labelledby="server-title">
@@ -60,14 +63,14 @@ export function ServerBox({ className }: { className?: string }) {
         id="server-title"
         action={
           <Link to="/usage" className={className}>
-            Details
+            {t('common.details')}
           </Link>
         }
       >
-        This server
+        {t('usage.server')}
       </SectionTitle>
       <Link to="/usage" className="flex flex-col gap-4 rounded-2xl bg-card p-5 shadow-card outline-none transition-shadow hover:ring-1 hover:ring-foreground/20 focus-visible:ring-[3px] focus-visible:ring-ring/50">
-        {server ? <Shares s={server} /> : <p className="text-sm text-muted-foreground">{NOTHING_YET}</p>}
+        {server ? <Shares s={server} /> : <p className="text-sm text-muted-foreground">{t('usage.empty')}</p>}
       </Link>
     </section>
   )

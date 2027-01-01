@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useState, type ReactNode } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { ToggleGroup as ToggleGroupPrimitive } from 'radix-ui'
@@ -191,14 +192,15 @@ export function Segmented<T extends string>({
  * button for more, with how far through the list it is.
  */
 export function LoadMore({ shown, total, onMore, className }: { shown: number; total: number; onMore: () => void; className?: string }) {
+  const { t } = useTranslation()
   if (shown >= total) return null
   return (
     <div className={cn('flex items-center justify-center gap-3', className)}>
       <Button variant="outline" size="sm" onClick={onMore}>
-        Load more
+        {t('common.more')}
       </Button>
       <span className="tnum text-xs text-muted-foreground">
-        {shown} of {total}
+        {t('common.of', { shown, total })}
       </span>
     </div>
   )
@@ -216,13 +218,14 @@ export function runtimeLabel(runtime: string, framework?: string | null) {
 /* ── small tools ─────────────────────────────────────────────── */
 
 export function Copyable({ text, display, className, mono = true }: { text: string; display?: ReactNode; className?: string; mono?: boolean }) {
+  const { t } = useTranslation()
   const [done, setDone] = useState(false)
   return (
     <span className={cn('group inline-flex min-w-0 items-center gap-1.5', className)}>
       <span className={cn('truncate', mono && 'font-mono text-xs')}>{display ?? text}</span>
       <button
         type="button"
-        aria-label={`Copy ${text}`}
+        aria-label={t('common.copy', { text })}
         onClick={() => {
           navigator.clipboard?.writeText(text).then(() => {
             setDone(true)

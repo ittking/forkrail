@@ -333,7 +333,20 @@ function digits(q: number) {
 }
 
 /** A quantity in its item's unit: "113 GB-hours", "1.54M", "62.1 GB", "9.4 days". */
-export function usageQuantity(unit: UsageUnit, q: number) {
+const chineseCompact = new Intl.NumberFormat('zh-CN', { notation: 'compact', maximumSignificantDigits: 3 })
+
+export function usageQuantity(unit: UsageUnit, q: number, locale = 'en') {
+  if (locale === 'zh-CN') {
+    const amount = q < 10_000 ? whole.format(q) : chineseCompact.format(q)
+    switch (unit) {
+      case 'gb-hours': return `${digits(q)} GB·小时`
+      case 'invocations':
+      case 'requests': return amount
+      case 'images': return `${amount} 次缩放`
+      case 'operations': return `${amount} 次操作`
+      case 'days': return `${q.toFixed(1)} 天`
+    }
+  }
   switch (unit) {
     case 'gb-hours':
       return `${digits(q)} GB-hours`

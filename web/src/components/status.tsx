@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import type { DeployStatus as Status } from '#/lib/data/types'
 import { cn } from '#/lib/utils'
 
@@ -22,11 +23,12 @@ export function Dot({ className, pulse }: { className?: string; pulse?: boolean 
 }
 
 export function DeployStatus({ status, className, showLabel = true }: { status: Status; className?: string; showLabel?: boolean }) {
+  const { t } = useTranslation()
   const s = DEPLOY[status]
   return (
     <span className={cn('inline-flex items-center gap-2 text-sm text-foreground', className)}>
       <Dot className={s.color} pulse={s.pulse} />
-      {showLabel ? s.label : <span className="sr-only">{s.label}</span>}
+      {showLabel ? t('status.' + status) : <span className="sr-only">{t('status.' + status)}</span>}
     </span>
   )
 }

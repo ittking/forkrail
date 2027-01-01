@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useSuspenseQuery } from '@tanstack/react-query'
@@ -33,7 +34,7 @@ import { q } from '#/lib/api'
 import { DASHBOARD_PROJECT, onServer } from '#/lib/place'
 import { siteView } from '#/lib/site-view'
 import type { Deployment, ProjectSummary } from '#/lib/data/types'
-import { ago, compact, dateTime, money, ms, num, rate, usdShort, useNow } from '#/lib/format'
+import { ago, compactFor, dateTime, money, ms, num, rate, usdShort, useNow } from '#/lib/format'
 import { savedOn, usageQuantity } from '#/lib/usage'
 import { cn } from '#/lib/utils'
 
@@ -54,7 +55,7 @@ type Kind = 'all' | 'api' | 'test'
 type Sort = 'activity' | 'traffic' | 'name'
 type View = 'grid' | 'list'
 
-const SORTS: Record<Sort, string> = { activity: 'Latest activity', traffic: 'Most requests', name: 'Name' }
+const SORTS: Record<Sort, string> = { activity: 'projects.activity', traffic: 'projects.traffic', name: 'common.name' }
 
 /** The view someone chose stays chosen, per browser. */
 const VIEW_KEY = 'forkrail-projects-view'
@@ -62,6 +63,7 @@ const VIEW_KEY = 'forkrail-projects-view'
 const PAGE_SIZE = 10
 
 function Projects() {
+  const { t } = useTranslation()
   const [text, setText] = useState('')
   const [kind, setKind] = useState<Kind>('all')
   const [sort, setSort] = useState<Sort>('activity')
@@ -100,12 +102,12 @@ function Projects() {
   return (
     <Page className="max-w-[1280px]">
       <PageHeader
-        title="Projects"
+        title={t('nav.projects')}
         actions={
           <Button asChild>
             <Link to="/new">
               <Plus />
-              New project
+              {t('projects.new')}
             </Link>
           </Button>
         }
@@ -115,10 +117,10 @@ function Projects() {
           <InputGroupAddon>
             <Search />
           </InputGroupAddon>
-          <InputGroupInput ref={searchRef} value={text} onChange={(e) => setText(e.target.value)} placeholder="Search by name or domain" aria-label="Search projects" />
+          <InputGroupInput ref={searchRef} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('projects.search')} aria-label={t('projects.searchLabel')} />
           <InputGroupAddon align="inline-end">
             {text ? (
-              <button type="button" onClick={() => setText('')} aria-label="Clear search" className="text-muted-foreground hover:text-foreground">
+              <button type="button" onClick={() => setText('')} aria-label={t('projects.clear')} className="text-muted-foreground hover:text-foreground">
                 <X className="size-4" />
               </button>
             ) : (
@@ -131,30 +133,30 @@ function Projects() {
         </Suspense>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" className="font-normal" aria-label={`Sort: ${SORTS[sort]}`}>
+            <Button variant="outline" className="font-normal" aria-label={t('projects.sortLabel', { name: t(SORTS[sort]) })}>
               <ArrowDownUp className="text-muted-foreground" />
-              <span className="hidden md:inline">{SORTS[sort]}</span>
+              <span className="hidden md:inline">{t(SORTS[sort])}</span>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
-            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Sort by</DropdownMenuLabel>
+            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{t('projects.sort')}</DropdownMenuLabel>
             <DropdownMenuRadioGroup value={sort} onValueChange={(v) => setSort(v as Sort)}>
               {(Object.keys(SORTS) as Sort[]).map((k) => (
                 <DropdownMenuRadioItem key={k} value={k}>
-                  {SORTS[k]}
+                  {t(SORTS[k])}
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
           </DropdownMenuContent>
         </DropdownMenu>
         <Segmented
-          label="View"
+          label={t('projects.view')}
           value={view}
           onChange={setView}
           className="hidden sm:inline-flex"
           options={[
-            { value: 'grid', label: <LayoutGrid />, title: 'Cards' },
-            { value: 'list', label: <List />, title: 'Table' },
+            { value: 'grid', label: <LayoutGrid />, title: t('projects.cards') },
+            { value: 'list', label: <List />, title: t('projects.table') },
           ]}
         />
       </div>
@@ -168,25 +170,27 @@ function Projects() {
 
 /** APIs or test projects, with how many of each. Hidden when every project is one kind. */
 function KindFilter({ kind, onChange }: { kind: Kind; onChange: (k: Kind) => void }) {
+  const { t } = useTranslation()
   const { data } = useSuspenseQuery(q.overview())
   const apis = data.summaries.filter((s) => s.project.kind === 'api').length
   const tests = data.summaries.length - apis
   if (!apis || !tests) return null
   return (
     <Segmented
-      label="Show"
+      label={t('projects.show')}
       value={kind}
       onChange={onChange}
       options={[
-        { value: 'all', label: 'All', count: data.summaries.length },
-        { value: 'api', label: 'APIs', count: apis },
-        { value: 'test', label: 'Test', count: tests },
+        { value: 'all', label: t('projects.all'), count: data.summaries.length },
+        { value: 'api', label: t('projects.api'), count: apis },
+        { value: 'test', label: t('projects.test'), count: tests },
       ]}
     />
   )
 }
 
 function ProjectsBody({ text, kind, sort, view, onClear }: { text: string; kind: Kind; sort: Sort; view: View; onClear: () => void }) {
+  const { t } = useTranslation()
   const { data } = useSuspenseQuery(q.overview())
   const now = useNow(data.now, 15_000)
   const title = useProjectTitles()
@@ -197,7 +201,7 @@ function ProjectsBody({ text, kind, sort, view, onClear }: { text: string; kind:
     // Found by either name: the one it's shown by, or its id, which its addresses keep.
     return data.summaries
       .filter((s) => kind === 'all' || s.project.kind === kind)
-      .filter((s) => !needle || shown(s).includes(needle) || s.project.name.includes(needle) || s.project.domains.some((d) => d.includes(needle)))
+      .filter((s) => !needle || shown(s).toLowerCase().includes(needle) || s.project.name.includes(needle) || s.project.domains.some((d) => d.includes(needle)))
       .sort((a, b) => (sort === 'name' ? shown(a).localeCompare(shown(b)) : sort === 'traffic' ? b.requests24h - a.requests24h : last(b) - last(a)))
   }, [data.summaries, text, kind, sort, title])
   const filtered = !!text.trim() || kind !== 'all'
@@ -208,9 +212,9 @@ function ProjectsBody({ text, kind, sort, view, onClear }: { text: string; kind:
 
   return (
     <div className="grid gap-x-8 gap-y-10 lg:grid-cols-[minmax(0,1fr)_300px]">
-      <section className="@container min-w-0" aria-label="Projects">
+      <section className="@container min-w-0" aria-label={t('nav.projects')}>
         <SectionTitle>
-          {filtered ? 'Matching projects' : 'All projects'}
+          {filtered ? t('projects.matches') : t('projects.allProjects')}
           <span className="tnum font-sans text-xs font-normal text-muted-foreground">{rows.length}</span>
         </SectionTitle>
         {data.summaries.length === 0 ? (
@@ -219,10 +223,10 @@ function ProjectsBody({ text, kind, sort, view, onClear }: { text: string; kind:
           </Suspense>
         ) : rows.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-input px-6 py-16 text-center">
-            <p className="text-sm font-medium">{text.trim() ? `No project matches “${text.trim()}”` : 'No projects of this kind'}</p>
-            <p className="mt-1 text-sm text-muted-foreground">Search by part of a name or a domain.</p>
+            <p className="text-sm font-medium">{text.trim() ? t('projects.noMatches', { query: text.trim() }) : t('projects.noKind')}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{t('projects.hint')}</p>
             <Button variant="outline" size="sm" className="mt-4" onClick={onClear}>
-              Show all projects
+              {t('projects.showAll')}
             </Button>
           </div>
         ) : view === 'grid' ? (
@@ -253,15 +257,16 @@ function ProjectsBody({ text, kind, sort, view, onClear }: { text: string; kind:
 
 /** The projects page before its data: cards, usage and previews, as shapes. */
 function HomeSkeleton() {
+  const { t } = useTranslation()
   return (
-    <div className="grid gap-x-8 gap-y-10 lg:grid-cols-[minmax(0,1fr)_300px]" aria-busy="true" aria-label="Loading projects">
+    <div className="grid gap-x-8 gap-y-10 lg:grid-cols-[minmax(0,1fr)_300px]" aria-busy="true" aria-label={t('projects.loading')}>
       <section className="@container min-w-0">
-        <SectionTitle>All projects</SectionTitle>
+        <SectionTitle>{t('projects.allProjects')}</SectionTitle>
         <ProjectCardsSkeleton />
       </section>
       <aside className="flex min-w-0 flex-col gap-8">
         <section>
-          <SectionTitle>Usage</SectionTitle>
+          <SectionTitle>{t('nav.usage')}</SectionTitle>
           <div className="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-card">
             <Bone className="h-3 w-36 opacity-60" />
             <Skeleton className="h-8 w-28" />
@@ -274,7 +279,7 @@ function HomeSkeleton() {
           </div>
         </section>
         <section>
-          <SectionTitle>Recent previews</SectionTitle>
+          <SectionTitle>{t('projects.recent')}</SectionTitle>
           <div className="overflow-hidden rounded-2xl bg-card shadow-card">
             {[0, 1, 2, 3].map((i) => (
               <div key={i} className="flex items-center gap-3 border-b px-4 py-3 last:border-0">
@@ -302,16 +307,17 @@ const lastActivity = (s: ProjectSummary): Deployment | null => s.building ?? s.d
  * that do stand out in a long list.
  */
 function Attention({ s }: { s: ProjectSummary }) {
+  const { t } = useTranslation()
   const rate24 = errorRate(s)
   if (s.building)
     return (
       <Tag tone="warning">
         <Dot className="size-1.5" pulse />
-        Building
+        {t('status.building')}
       </Tag>
     )
-  if (!s.deployment) return <Tag>Not deployed</Tag>
-  if (s.deployment.status === 'error') return <Tag tone="error">Deploy failed</Tag>
+  if (!s.deployment) return <Tag>{t('projects.pending')}</Tag>
+  if (s.deployment.status === 'error') return <Tag tone="error">{t('projects.deployFailed')}</Tag>
   if (rate24 >= 1) return <Tag tone="error">{rate(rate24)} errors</Tag>
   return null
 }
@@ -329,6 +335,7 @@ function shortMessage(message: string) {
  * click away, behind the pulse button, with the ways into the project.
  */
 function ProjectCard({ s, now }: { s: ProjectSummary; now: number }) {
+  const { t, i18n } = useTranslation()
   const { project } = s
   const d = lastActivity(s)
   const domain = project.domains[0] ?? project.host
@@ -350,15 +357,15 @@ function ProjectCard({ s, now }: { s: ProjectSummary; now: number }) {
               href={`https://${domain}`}
               target="_blank"
               rel="noreferrer"
-              title={`Open ${domain}`}
+              title={t('projects.open', { domain })}
               className="relative z-10 mt-0.5 block w-fit max-w-full truncate text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
             >
               {domain}
             </a>
           ) : (
             // Only previews so far: the domain answers nothing until a deployment goes to production.
-            <p className="mt-0.5 truncate text-sm text-subtle" title={`${domain} answers once a deployment goes to production`}>
-              No production deployment
+            <p className="mt-0.5 truncate text-sm text-subtle" title={t('projects.domain', { domain })}>
+              {t('projects.noProduction')}
             </p>
           )}
         </div>
@@ -374,12 +381,12 @@ function ProjectCard({ s, now }: { s: ProjectSummary; now: number }) {
             </span>
           </p>
         ) : project.git ? (
-          <p className="flex min-w-0 items-center gap-2 text-sm" title={`Pushes to ${project.git.branch} deploy to production`}>
+          <p className="flex min-w-0 items-center gap-2 text-sm" title={t('projects.branch', { branch: project.git.branch })}>
             <GithubMark className="size-4 shrink-0 text-muted-foreground" />
             <span className="truncate">{project.git.repo}</span>
           </p>
         ) : onServer && project.name === DASHBOARD_PROJECT ? (
-          <p className="text-sm text-muted-foreground">This dashboard, updated with the server</p>
+          <p className="text-sm text-muted-foreground">{t('projects.dashboard')}</p>
         ) : (
           <Link
             to="/projects/$project/settings"
@@ -388,13 +395,13 @@ function ProjectCard({ s, now }: { s: ProjectSummary; now: number }) {
             className="relative z-10 flex w-fit items-center gap-2 text-sm font-medium text-signal-ink underline-offset-4 hover:underline"
           >
             <GithubMark className="size-4 text-muted-foreground" />
-            Connect Git repository
+            {t('projects.connect')}
           </Link>
         )}
         <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
           {d?.creator && <PersonAvatar handle={d.creator} />}
-          <span className="shrink-0" title={dateTime(d?.createdAt ?? project.createdAt)}>
-            {d ? ago(d.createdAt, now) : `Created ${ago(project.createdAt, now)}`}
+          <span className="shrink-0" title={dateTime(d?.createdAt ?? project.createdAt, i18n.language)}>
+            {d ? ago(d.createdAt, now, i18n.language) : t('projects.created', { when: ago(project.createdAt, now, i18n.language) })}
           </span>
           {d?.git && (
             <span className="flex min-w-0 items-center gap-1.5">
@@ -402,9 +409,9 @@ function ProjectCard({ s, now }: { s: ProjectSummary; now: number }) {
               <span className="truncate">{d.git.repo}</span>
             </span>
           )}
-          <span className="ml-auto flex shrink-0 items-center gap-2" title="Requests in the last 24 hours">
-            <Sparkline values={s.spark} className="h-4 w-16" label={`${shown}: ${compact(s.requests24h)} requests in the last 24 hours, by hour`} />
-            <span className={cn('tnum min-w-9 text-right text-xs font-medium text-foreground', s.requests24h === 0 && 'font-normal text-subtle')}>{compact(s.requests24h)}</span>
+          <span className="ml-auto flex shrink-0 items-center gap-2" title={t('projects.requestsDay')}>
+            <Sparkline values={s.spark} className="h-4 w-16" label={t('projects.spark', { name: shown, requests: compactFor(s.requests24h, i18n.language) })} />
+            <span className={cn('tnum min-w-9 text-right text-xs font-medium text-foreground', s.requests24h === 0 && 'font-normal text-subtle')}>{compactFor(s.requests24h, i18n.language)}</span>
           </span>
         </div>
       </div>
@@ -414,6 +421,7 @@ function ProjectCard({ s, now }: { s: ProjectSummary; now: number }) {
 
 /** The last day's traffic for one project, and the ways into it. */
 function ActivityButton({ s }: { s: ProjectSummary }) {
+  const { t, i18n } = useTranslation()
   const name = s.project.name
   const shown = useProjectName(name, s.project.title)
   const rate24 = errorRate(s)
@@ -423,8 +431,8 @@ function ActivityButton({ s }: { s: ProjectSummary }) {
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label={`${shown}: traffic and shortcuts`}
-          title="Traffic and shortcuts"
+          aria-label={t('projects.trafficTitle', { name: shown })}
+          title={t('projects.trafficLinks')}
           className={cn(
             'relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full border border-input bg-card text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-expanded:bg-muted aria-expanded:text-foreground',
             bad && 'border-error/40 text-error hover:text-error aria-expanded:text-error',
@@ -434,17 +442,17 @@ function ActivityButton({ s }: { s: ProjectSummary }) {
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 p-0">
-        <p className="px-4 pt-3.5 pb-1 text-xs font-medium text-muted-foreground">Last 24 hours</p>
+        <p className="px-4 pt-3.5 pb-1 text-xs font-medium text-muted-foreground">{t('projects.lastDay')}</p>
         <dl className="flex flex-col px-4 pb-2.5 text-sm">
           <div className="flex items-center justify-between gap-3 py-1.5">
-            <dt>Requests</dt>
+            <dt>{t('projects.requests')}</dt>
             <dd className="flex items-center gap-2.5">
               <Sparkline values={s.spark} className="h-4 w-14" />
-              <span className="tnum font-medium">{compact(s.requests24h)}</span>
+              <span className="tnum font-medium">{compactFor(s.requests24h, i18n.language)}</span>
             </dd>
           </div>
           <div className="flex items-center justify-between gap-3 py-1.5">
-            <dt>Server errors</dt>
+            <dt>{t('projects.serverErrors')}</dt>
             <dd className={cn('tnum font-medium', bad && 'text-error')}>
               {rate(rate24)}
               {s.errors24h > 0 && <span className="ml-1.5 font-normal text-muted-foreground">{num(s.errors24h)}</span>}
@@ -452,18 +460,18 @@ function ActivityButton({ s }: { s: ProjectSummary }) {
           </div>
           <div className="flex items-center justify-between gap-3 py-1.5">
             <dt>
-              Duration <span className="text-muted-foreground">p95</span>
+              {t('projects.duration')} <span className="text-muted-foreground">p95</span>
             </dt>
             <dd className="tnum font-medium">{s.requests24h ? ms(s.p95Ms) : '—'}</dd>
           </div>
         </dl>
-        <nav aria-label={`${shown} pages`} className="grid grid-cols-2 gap-0.5 border-t p-1.5">
+        <nav aria-label={t('projects.links', { name: shown })} className="grid grid-cols-2 gap-0.5 border-t p-1.5">
           {(
             [
-              ['Observability', '/projects/$project/observability'],
-              ['Logs', '/projects/$project/logs'],
-              ['Deployments', '/projects/$project/deployments'],
-              ['Settings', '/projects/$project/settings'],
+              [t('nav.observability'), '/projects/$project/observability'],
+              [t('nav.logs'), '/projects/$project/logs'],
+              [t('nav.deployments'), '/projects/$project/deployments'],
+              [t('nav.settings'), '/projects/$project/settings'],
             ] as const
           ).map(([label, to]) => (
             <Link key={to} to={to} params={{ project: name }} className="rounded-lg px-2.5 py-1.5 text-sm text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:bg-muted focus-visible:text-foreground">
@@ -477,6 +485,7 @@ function ActivityButton({ s }: { s: ProjectSummary }) {
 }
 
 function ProjectMenu({ name, title, domain, production }: { name: string; title?: string; domain: string; production: Deployment | null }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const shown = useProjectName(name, title)
   const actions = useDeploymentActions()
@@ -485,20 +494,20 @@ function ProjectMenu({ name, title, domain, production }: { name: string; title?
       {actions.dialogs}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-sm" className="relative z-10 text-muted-foreground" aria-label={`${shown} actions`}>
+          <Button variant="ghost" size="icon-sm" className="relative z-10 text-muted-foreground" aria-label={t('projects.actions', { name: shown })}>
             <Ellipsis />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
           <DropdownMenuItem disabled={!production?.current} onSelect={() => window.open(`https://${domain}`, '_blank', 'noopener,noreferrer')}>
-            Visit <ArrowUpRight className="ml-auto" />
+            {t('projects.visit')} <ArrowUpRight className="ml-auto" />
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => navigate({ to: '/projects/$project/deployments', params: { project: name } })}>Deployments</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => navigate({ to: '/projects/$project/logs', params: { project: name } })}>Logs</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => navigate({ to: '/projects/$project/settings', params: { project: name } })}>Settings</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => navigate({ to: '/projects/$project/deployments', params: { project: name } })}>{t('nav.deployments')}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => navigate({ to: '/projects/$project/logs', params: { project: name } })}>{t('nav.logs')}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => navigate({ to: '/projects/$project/settings', params: { project: name } })}>{t('nav.settings')}</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem disabled={!production?.current} onSelect={() => production && actions.open('redeploy', production)}>
-            Redeploy production
+            {t('projects.redeploy')}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -508,15 +517,16 @@ function ProjectMenu({ name, title, domain, production }: { name: string; title?
 
 /** The same projects as a table, for comparing them: errors, latency, who deployed last and when. */
 function ProjectList({ rows, now }: { rows: ProjectSummary[]; now: number }) {
+  const { t, i18n } = useTranslation()
   const cols = 'md:grid-cols-[minmax(0,1fr)_150px_76px_76px_112px_32px]'
   return (
     <div className="overflow-hidden rounded-2xl bg-card shadow-card">
       <div className={cn('hidden items-center gap-4 border-b px-4 py-2.5 text-xs font-medium text-muted-foreground md:grid', cols)}>
-        <span>Project</span>
-        <span>Requests</span>
-        <span className="text-right">Errors</span>
+        <span>{t('projects.project')}</span>
+        <span>{t('projects.requests')}</span>
+        <span className="text-right">{t('projects.errors')}</span>
         <span className="text-right">p95</span>
-        <span>Deployed</span>
+        <span>{t('projects.deployed')}</span>
         <span />
       </div>
       {rows.map((s) => {
@@ -537,25 +547,25 @@ function ProjectList({ rows, now }: { rows: ProjectSummary[]; now: number }) {
                 {s.project.production ? (
                   <p className="truncate text-xs text-muted-foreground">{domain}</p>
                 ) : (
-                  <p className="truncate text-xs text-subtle" title={`${domain} answers once a deployment goes to production`}>
-                    No production deployment
+                  <p className="truncate text-xs text-subtle" title={t('projects.domain', { domain })}>
+                    {t('projects.noProduction')}
                   </p>
                 )}
               </div>
             </div>
             <div className="hidden items-center gap-3 md:flex">
               <Sparkline values={s.spark} className="h-5 w-20 shrink-0" />
-              <span className={cn('tnum text-sm font-medium', s.requests24h === 0 && 'font-normal text-subtle')}>{compact(s.requests24h)}</span>
+              <span className={cn('tnum text-sm font-medium', s.requests24h === 0 && 'font-normal text-subtle')}>{compactFor(s.requests24h, i18n.language)}</span>
             </div>
             <span className={cn('tnum hidden text-right text-sm md:block', rate24 >= 1 ? 'font-medium text-error' : 'text-muted-foreground')}>{rate(rate24)}</span>
             <span className="tnum hidden text-right text-sm text-muted-foreground md:block">{s.requests24h ? ms(s.p95Ms) : '—'}</span>
             {d ? (
-              <span className="flex items-center justify-end gap-2 text-xs text-muted-foreground md:justify-start" title={dateTime(d.createdAt)}>
+              <span className="flex items-center justify-end gap-2 text-xs text-muted-foreground md:justify-start" title={dateTime(d.createdAt, i18n.language)}>
                 {d.status === 'ready' ? d.creator && <PersonAvatar handle={d.creator} /> : <DeployStatus status={d.status} showLabel={false} />}
-                {ago(d.createdAt, now)}
+                {ago(d.createdAt, now, i18n.language)}
               </span>
             ) : (
-              <span className="text-xs text-subtle">Not deployed</span>
+              <span className="text-xs text-subtle">{t('projects.pending')}</span>
             )}
             <span className="hidden md:block">
               <ProjectMenu name={s.project.name} title={s.project.title} domain={domain} production={s.deployment} />
@@ -588,10 +598,11 @@ function CostRow({ label, note, usd, dot, tone, strong, marked, ...tip }: { labe
 }
 
 function UsageBox({ cost, now }: { cost: ReturnType<typeof monthCost>; now: number }) {
+  const { t, i18n } = useTranslation()
   const { total, pace } = monthTotals(cost)
   const elapsed = Math.max(0.5, (now - cost.from) / 86_400_000)
   const left = Math.max(0, Math.ceil(cost.daysInMonth - elapsed))
-  const month = new Date(cost.from).toLocaleString('en-US', { month: 'long', timeZone: 'UTC' })
+  const month = new Date(cost.from).toLocaleString(i18n.language, { month: 'long', timeZone: 'UTC' })
   const rest = cost.usage - cost.top.reduce((a, i) => a + i.usd, 0)
   const usagePct = cost.usage + cost.fixed > 0 ? (cost.usage / (cost.usage + cost.fixed)) * 100 : 0
   return (
@@ -600,35 +611,35 @@ function UsageBox({ cost, now }: { cost: ReturnType<typeof monthCost>; now: numb
         id="usage-title"
         action={
           <Link to="/usage" className={sectionLink}>
-            Details
+            {t('common.details')}
           </Link>
         }
       >
-        Usage this month
+        {t('usage.thisMonth')}
       </SectionTitle>
       <Link to="/usage" className="block rounded-2xl bg-card p-5 shadow-card outline-none transition-shadow hover:ring-1 hover:ring-foreground/20 focus-visible:ring-[3px] focus-visible:ring-ring/50">
         <p className="text-xs text-muted-foreground">
-          {month}, {left} {left === 1 ? 'day' : 'days'} left
+          {t('usage.days', { month, count: left })}
         </p>
         <p className="display mt-2 text-3xl leading-none">{money(total)}</p>
-        <p className="tnum mt-2 text-xs text-muted-foreground">on pace for {usdShort(pace)}</p>
-        <div className="mt-4 flex h-2 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={`${money(cost.usage)} from usage, ${money(cost.fixed)} fixed`}>
+        <p className="tnum mt-2 text-xs text-muted-foreground">{t('usage.pace', { amount: usdShort(pace) })}</p>
+        <div className="mt-4 flex h-2 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={t('usage.breakdown', { usage: money(cost.usage), fixed: money(cost.fixed) })}>
           <span className="rounded-full bg-series" style={{ width: `${usagePct}%` }} />
           <span className="flex-1 rounded-full bg-neutral" />
         </div>
         <dl className="mt-4 flex flex-col gap-2 text-sm">
-          <CostRow label="Usage" dot="bg-series" usd={money(cost.usage)} strong />
+          <CostRow label={t('nav.usage')} dot="bg-series" usd={money(cost.usage)} strong />
           {cost.top.map((i) => (
             <SavedTip key={i.key} item={i}>
-              <CostRow label={i.label} note={usageQuantity(i.unit, i.quantity)} usd={money(i.usd)} marked={!!savedOn(i)} />
+              <CostRow label={t('cost.' + i.key, { defaultValue: i.label })} note={usageQuantity(i.unit, i.quantity, i18n.language)} usd={money(i.usd)} marked={!!savedOn(i)} />
             </SavedTip>
           ))}
-          {rest >= 0.005 && <CostRow label="Everything else" usd={money(rest)} />}
+          {rest >= 0.005 && <CostRow label={t('usage.rest')} usd={money(rest)} />}
           {cost.fixed > 0 && (
-            <CostRow label="Fixed costs" dot="bg-neutral" note={cost.fixedMonthly == null ? 'Whatever the traffic' : `${money(cost.fixedMonthly)} a month`} usd={money(cost.fixed)} strong />
+            <CostRow label={t('usage.fixed')} dot="bg-neutral" note={cost.fixedMonthly == null ? t('usage.flat') : t('usage.monthly', { amount: money(cost.fixedMonthly) })} usd={money(cost.fixed)} strong />
           )}
-          {cost.free >= 0.005 && <CostRow label="Free every month" dot="bg-success" usd={`−${money(cost.free)}`} tone="text-success" strong />}
-          {cost.tax >= 0.005 && <CostRow label="Tax" dot="bg-warning" usd={money(cost.tax)} strong />}
+          {cost.free >= 0.005 && <CostRow label={t('usage.free')} dot="bg-success" usd={`−${money(cost.free)}`} tone="text-success" strong />}
+          {cost.tax >= 0.005 && <CostRow label={t('usage.tax')} dot="bg-warning" usd={money(cost.tax)} strong />}
         </dl>
       </Link>
     </section>
@@ -636,6 +647,7 @@ function UsageBox({ cost, now }: { cost: ReturnType<typeof monthCost>; now: numb
 }
 
 function RecentPreviews({ previews, now }: { previews: Deployment[]; now: number }) {
+  const { t, i18n } = useTranslation()
   if (!previews.length) return null
   return (
     <section aria-labelledby="previews-title">
@@ -643,11 +655,11 @@ function RecentPreviews({ previews, now }: { previews: Deployment[]; now: number
         id="previews-title"
         action={
           <Link to="/deployments" className={sectionLink}>
-            All deployments
+            {t('projects.deployments')}
           </Link>
         }
       >
-        Recent previews
+        {t('projects.recent')}
       </SectionTitle>
       <ol className="overflow-hidden rounded-2xl bg-card shadow-card">
         {previews.slice(0, 5).map((d) => (
@@ -662,12 +674,12 @@ function RecentPreviews({ previews, now }: { previews: Deployment[]; now: number
             {d.status === 'building' ? (
               <Tag tone="warning">
                 <Dot className="size-1.5" pulse />
-                Building
+                {t('status.building')}
               </Tag>
             ) : d.status === 'error' ? (
-              <Tag tone="error">Failed</Tag>
+              <Tag tone="error">{t('projects.failed')}</Tag>
             ) : (
-              <span className="shrink-0 text-xs text-muted-foreground">{ago(d.createdAt, now)}</span>
+              <span className="shrink-0 text-xs text-muted-foreground">{ago(d.createdAt, now, i18n.language)}</span>
             )}
           </li>
         ))}

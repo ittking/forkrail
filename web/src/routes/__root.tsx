@@ -1,3 +1,8 @@
+import { createServerFn } from '@tanstack/react-start'
+import { getCookie, getRequestHeader } from '@tanstack/react-start/server'
+import { useTranslation } from 'react-i18next'
+import { LanguageProvider } from '#/i18n/provider'
+import { cookie, detect, preference } from '#/i18n/detect'
 import { HeadContent, Scripts, createRootRouteWithContext, useMatches } from '@tanstack/react-router'
 import type { QueryClient } from '@tanstack/react-query'
 
@@ -10,7 +15,15 @@ import { TooltipProvider } from '#/components/ui/tooltip'
 
 import appCss from '../styles.css?url'
 
+const initialLanguage = createServerFn({ method: 'GET' }).handler(() => {
+  const choice = preference(getCookie(cookie))
+  return { choice, locale: choice === 'auto' ? detect(getRequestHeader('accept-language')) : choice }
+})
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  loader: () => initialLanguage(),
+  // Locale is negotiated per request. Shared caches must not reuse this HTML.
+  headers: () => ({ Vary: 'Sec-Fetch-Dest, Accept, Accept-Language, Cookie' }),
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
@@ -29,6 +42,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 })
 
 function RootDocument({ children }: { children: React.ReactNode }) {
+  const initial = Route.useLoaderData()
+  return (
+    <LanguageProvider initial={initial ?? { choice: 'auto', locale: 'en' }}>
+      <Document>{children}</Document>
+    </LanguageProvider>
+  )
+}
+
+function Document({ children }: { children: React.ReactNode }) {
+  const { i18n } = useTranslation()
   const isSite = useMatches().some(
     (m) =>
       m.routeId.startsWith('/docs') ||
@@ -38,7 +61,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
   )
   const scope = isSite ? 'site' : 'dashboard'
   return (
-    <html lang="en" data-place={onServer ? 'server' : undefined} suppressHydrationWarning>
+    <html lang={isSite ? 'en' : i18n.language} data-place={onServer ? 'server' : undefined} suppressHydrationWarning>
       <head>
         <HeadContent />
         <script dangerouslySetInnerHTML={{ __html: getThemeInitScript(scope) }} />

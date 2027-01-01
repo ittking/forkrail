@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 /*
  * The update button in the top bar: when a newer release of forkrail is out,
  * an owner sees it on every page, and it opens Settings > Updates, where the
@@ -16,6 +17,7 @@ import { q } from '#/lib/api'
 import { type UpdatesView, topbarUpdate } from '#/lib/updates'
 
 export function UpdateButton() {
+  const { t } = useTranslation()
   const { data } = useQuery({
     ...q.updates(),
     // Often while a run goes, now and then otherwise; once a page load for those it isn't shown to.
@@ -34,7 +36,7 @@ export function UpdateButton() {
   if (!say || there) return null
 
   if (say.kind === 'going') {
-    const doing = say.op === 'back' ? 'Going back…' : 'Updating…'
+    const doing = say.op === 'back' ? t('home.back') : t('home.updating')
     return (
       <Button asChild variant="outline" size="sm">
         <Link to="/settings/updates" aria-label={doing}>
@@ -48,16 +50,17 @@ export function UpdateButton() {
     <Tooltip>
       <TooltipTrigger asChild>
         <Button asChild size="sm" className="bg-success text-background hover:bg-success/88">
-          <Link to="/settings/updates" aria-label={`Update to forkrail ${say.version}`}>
+          <Link to="/settings/updates" aria-label={t('home.updateTo', { version: 'forkrail ' + say.version })}>
             <CircleArrowUp />
             <span className={word}>
-              Update<span className="hidden sm:inline"> to {say.version}</span>
+              <span className="sm:hidden">{t('home.update')}</span>
+              <span className="hidden sm:inline">{t('home.updateTo', { version: say.version })}</span>
             </span>
           </Link>
         </Button>
       </TooltipTrigger>
       <TooltipContent>
-        forkrail {say.version} is out. You run {data?.version}.
+        {t('home.updateHint', { version: say.version, current: data?.version })}
       </TooltipContent>
     </Tooltip>
   )

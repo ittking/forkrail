@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 /*
  * The bell in the top bar: the signed-in person's newest notifications, with
  * how many they haven't read. Opening it marks the ones it shows read (they
@@ -39,6 +40,7 @@ const KIND: Record<string, { icon: typeof Bell; tone: string }> = {
 }
 
 export function NotificationBell() {
+  const { t } = useTranslation()
   const client = useQueryClient()
   const router = useRouter()
   const { data, error } = useQuery(q.notifications())
@@ -94,7 +96,7 @@ export function NotificationBell() {
   return (
     <Popover open={open} onOpenChange={onOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon-sm" className="relative text-muted-foreground" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}>
+        <Button variant="ghost" size="icon-sm" className="relative text-muted-foreground" aria-label={unread ? t('nav.notifications') + ' · ' + t('home.unread', { count: unread }) : t('nav.notifications')}>
           <Bell />
           {unread > 0 && (
             <span className="tnum absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-2xs leading-none font-semibold text-primary-foreground ring-2 ring-background">
@@ -105,16 +107,16 @@ export function NotificationBell() {
       </PopoverTrigger>
       <PopoverContent align="end" sideOffset={8} className="w-[380px] max-w-[calc(100vw-1rem)] gap-0 overflow-hidden p-0">
         <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
-          <h2 className="title">Notifications</h2>
+          <h2 className="title">{t('nav.notifications')}</h2>
           {data?.account !== false && (
             <Segmented
               value={tab}
               onChange={setTab}
-              label="Which notifications"
+              label={t('nav.notifications')}
               className="h-8"
               options={[
-                { value: 'inbox', label: 'Inbox' },
-                { value: 'archived', label: 'Archived', count: data?.archived.length || undefined },
+                { value: 'inbox', label: t('home.inbox') },
+                { value: 'archived', label: t('home.archived'), count: data?.archived.length || undefined },
               ]}
             />
           )}
@@ -140,10 +142,10 @@ export function NotificationBell() {
           )}
         </div>
         <div className="flex items-center justify-between gap-3 border-t bg-muted/40 px-4 py-2.5">
-          <span className="text-xs text-muted-foreground">{data?.account ? `${unread} unread` : ''}</span>
+          <span className="text-xs text-muted-foreground">{data?.account ? t('home.unread', { count: unread }) : ''}</span>
           <Link to="/account/notifications" onClick={() => setOpen(false)} className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
             <Settings className="size-3.5" />
-            Notification settings
+            {t('home.notifySettings')}
           </Link>
         </div>
       </PopoverContent>

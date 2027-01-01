@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 /*
  * The New project page (routes/_app.new.tsx): import from GitHub and deploy from the terminal side
  * by side, the same height, then, the width of the page, an upload of the project's folder or zip
@@ -742,18 +743,19 @@ function NameDialog({
 
 /** The three ways in, as on the New project page; a click opens that one there. */
 const WAYS = [
-  { open: 'git', icon: GithubMark, title: 'Import from GitHub', body: 'Every push deploys' },
-  { open: 'terminal', icon: Terminal, title: 'Use a terminal', body: 'Or a coding agent' },
-  { open: undefined, icon: Upload, title: 'Upload a folder', body: 'Or a .zip' },
+  { open: 'git', icon: GithubMark, title: 'home.git', body: 'home.push' },
+  { open: 'terminal', icon: Terminal, title: 'home.terminal', body: 'home.agent' },
+  { open: undefined, icon: Upload, title: 'home.upload', body: 'home.zip' },
 ] as const
 
 /** The projects page with none yet: the ways in, short, then the templates as the New project page shows them. */
 export function NoProjects() {
+  const { t } = useTranslation()
   return (
     <div className="grid">
       <div className="rounded-2xl bg-card p-5 shadow-card">
-        <p className="text-sm font-medium">No projects yet</p>
-        <p className="mt-1 text-sm text-muted-foreground">Deploy your first one, or start from a template below. It builds and goes live on its own address.</p>
+        <p className="text-sm font-medium">{t('home.empty')}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{t('home.first')}</p>
         <div className="mt-4 grid gap-2.5 @2xl:grid-cols-3">
           {WAYS.map((w) => (
             <Link
@@ -766,14 +768,14 @@ export function NoProjects() {
                 <w.icon className="size-4" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{w.title}</span>
-                <span className="block truncate text-xs text-muted-foreground">{w.body}</span>
+                <span className="block truncate text-sm font-medium">{t(w.title)}</span>
+                <span className="block truncate text-xs text-muted-foreground">{t(w.body)}</span>
               </span>
             </Link>
           ))}
         </div>
       </div>
-      <Templates title="Or start from a template" className="mt-8" />
+      <Templates title={t('home.template')} className="mt-8" />
     </div>
   )
 }

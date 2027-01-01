@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { LanguagePicker } from '#/i18n/provider'
+import { useEffect, useRef, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { Copyable, Logo } from '#/components/common'
@@ -25,7 +27,10 @@ type Search = { next?: string; error?: SignInError; login?: string }
  * asks for a name and a password too.
  */
 export const Route = createFileRoute('/sign-in')({
-  head: () => ({ meta: [{ title: 'Sign in – forkrail' }] }),
+  head: ({ matches }) => {
+    const initial = matches[0]?.loaderData as { locale?: string } | undefined
+    return { meta: [{ title: (initial?.locale === 'zh-CN' ? '登录' : 'Sign in') + ' – forkrail' }] }
+  },
   validateSearch: (search: Record<string, unknown>): Search => ({
     next: typeof search.next === 'string' ? search.next : undefined,
     error: ERRORS.find((e) => e === search.error),
@@ -35,35 +40,11 @@ export const Route = createFileRoute('/sign-in')({
   component: SignIn,
 })
 
-function message(error: SignInError, login?: string): ReactNode {
-  switch (error) {
-    case 'not-member':
-      return (
-        <>
-          {login ? <b className="font-semibold">@{login}</b> : 'That GitHub account'} isn’t a member of this team. Ask one of its owners to add {login ? 'it' : 'your account'} under Settings → Members, then sign in again. If
-          you meant another account, switch on github.com first.
-        </>
-      )
-    case 'denied':
-      return 'The sign-in was cancelled on GitHub.'
-    case 'expired':
-      return 'That sign-in took too long, or began in another browser. Try again.'
-    case 'github':
-      return 'GitHub didn’t complete the sign-in. Try again in a moment.'
-    case 'database':
-      return 'The dashboard can’t reach its database right now, so nobody can sign in. The apps it hosts aren’t affected.'
-    case 'link':
-      return 'That link has been used already, or it’s too old. You need a new one: from an owner of the team, or, if you hold the server, from the command below.'
-    case 'password':
-      return 'That name and password don’t go together. Check both and try again.'
-    case 'tries':
-      return 'Too many tries. Wait ten minutes, then try again.'
-  }
-}
-
 function SignIn() {
+  const { t } = useTranslation()
   const { next, error, login } = Route.useSearch()
   const { server, github, passwords } = Route.useLoaderData()
+  useEffect(() => { document.title = t('auth.signIn') + ' – forkrail' }, [t])
   const form = useRef<HTMLFormElement>(null)
   const [secret, setSecret] = useState('')
   useEffect(() => {
@@ -83,19 +64,20 @@ function SignIn() {
     if (secret) form.current?.submit()
   }, [secret])
   return (
-    <main className="flex min-h-svh items-center justify-center bg-canvas px-4 py-12">
+    <main className="flex min-h-svh items-center justify-center bg-canvas px-4 py-20">
+      <div className="absolute right-4 top-4"><LanguagePicker /></div>
       <Card className="w-full max-w-sm">
         <CardHeader>
           <Logo className="mb-4 size-11" />
-          <CardTitle className="display text-2xl">Sign in to forkrail</CardTitle>
+          <CardTitle className="display text-2xl">{t('auth.title')}</CardTitle>
           <CardDescription>
             {secret
-              ? 'Signing you in…'
+              ? t('auth.signing')
               : passwords
-                ? 'With the name and password you chose here.'
+                ? t('auth.passwordHint')
                 : github
-                  ? 'Use the GitHub account you set forkrail up with, or the one an owner added to this team.'
-                  : 'Forkrail runs on this server. Whoever holds the server signs in with a link made on it.'}
+                  ? t('auth.githubHint')
+                  : t('auth.serverHint')}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -106,22 +88,24 @@ function SignIn() {
           )}
           {error && !secret && (
             <p id="sign-in-error" role="alert" className="rounded-lg bg-error-soft px-3 py-2.5 text-sm text-foreground ring-1 ring-error/25">
-              {message(error, login)}
+              {error === 'not-member'
+                ? t('auth.notMember', { account: login ? '@' + login : t('auth.account') })
+                : t('errors.' + error)}
             </p>
           )}
           {passwords && !secret && (
             <form method="post" action="/auth/password" className="flex flex-col gap-3">
               <input type="hidden" name="next" value={next ?? '/'} />
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="name">Name</Label>
+                <Label htmlFor="name">{t('home.username')}</Label>
                 <Input id="name" name="name" required autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={64} />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="password">Password</Label>
+                <Label htmlFor="password">{t('auth.password')}</Label>
                 <Input id="password" name="password" type="password" required autoComplete="current-password" maxLength={256} />
               </div>
               <Button type="submit" className="mt-1 w-full">
-                Sign in
+                {t('auth.signIn')}
               </Button>
             </form>
           )}
@@ -129,7 +113,7 @@ function SignIn() {
             <Button asChild variant={passwords ? 'outline' : 'default'} className="w-full">
               <a href={`/auth/github?next=${encodeURIComponent(next ?? '/')}`}>
                 <GithubMark className="size-4" />
-                Continue with GitHub
+                {t('auth.github')}
               </a>
             </Button>
           )}
@@ -137,10 +121,10 @@ function SignIn() {
             <div className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
               <p>
                 {passwords
-                  ? 'Forgot it? If you hold the server, run this on it as root and open the link it prints. Anyone else can ask an owner of the team for a link.'
+                  ? t('auth.forgot')
                   : github
-                    ? 'Or, if you hold the server, run this on it as root and open the link it prints:'
-                    : 'Run this on the server as root, then open the link it prints:'}
+                    ? t('auth.orCommand')
+                    : t('auth.command')}
               </p>
               <Copyable text="forkrail sign-in" className="text-foreground" />
             </div>

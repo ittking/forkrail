@@ -35,9 +35,24 @@ export function bytes(n: number) {
   return `${(n / 1024 ** 3).toFixed(2)} GB`
 }
 
+const zhRelative = new Intl.RelativeTimeFormat('zh-CN', { numeric: 'always' })
+const zhDay = new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+const zhYear = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
+const zhTime = new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' })
+const zhCompact = new Intl.NumberFormat('zh-CN', { notation: 'compact', maximumFractionDigits: 1 })
+export const compactFor = (n: number, locale: string) => locale === 'zh-CN' && n >= 10000 ? zhCompact.format(n) : compact(n)
+
 /** How long ago, for a week; past that the date itself ("Nov 2"), with the year when it isn't this one. */
-export function ago(t: number, now: number) {
+export function ago(t: number, now: number, locale = 'en') {
   const s = Math.max(0, Math.round((now - t) / 1000))
+  if (locale === 'zh-CN') {
+    if (s < 5) return '刚刚'
+    if (s < 60) return zhRelative.format(-s, 'second')
+    if (s < 3600) return zhRelative.format(-Math.floor(s / 60), 'minute')
+    if (s < 86400) return zhRelative.format(-Math.floor(s / 3600), 'hour')
+    if (s < 604800) return zhRelative.format(-Math.floor(s / 86400), 'day')
+    return (new Date(t).getUTCFullYear() === new Date(now).getUTCFullYear() ? zhDay : zhYear).format(t)
+  }
   if (s < 5) return 'just now'
   if (s < 60) return `${s}s ago`
   const m = Math.floor(s / 60)
@@ -100,7 +115,7 @@ const hourFmt = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-d
 /** Times are shown in UTC, like the logs they come from. */
 export const clock = (t: number) => timeFmt.format(t)
 export const clockMs = (t: number) => `${timeFmt.format(t)}.${String(t % 1000).padStart(3, '0')}`
-export const dateTime = (t: number) => `${dateTimeFmt.format(t)} UTC`
+export const dateTime = (t: number, locale = 'en') => `${(locale === 'zh-CN' ? zhTime : dateTimeFmt).format(t)} UTC`
 export const day = (t: number) => dayFmt.format(t)
 export const hourMin = (t: number) => hourFmt.format(t)
 

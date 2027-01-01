@@ -1,6 +1,8 @@
+import { useTranslation } from 'react-i18next'
 import { useNavigate } from '@tanstack/react-router'
 import { useQuery } from '#/lib/react-query'
-import { Activity, Camera, ChartNoAxesColumn, Crosshair, Database, Eye, EyeOff, FolderPlus, Globe, Layers, LayoutGrid, Logs, Moon, Settings, Sun, Variable } from 'lucide-react'
+import { Camera, Crosshair, Eye, EyeOff, FolderPlus, Moon, Settings, Sun } from 'lucide-react'
+import { TEAM, TEAM_MORE } from './navigation'
 
 import { q } from '#/lib/api'
 import { useTheme } from '#/lib/theme'
@@ -15,7 +17,6 @@ import {
   CommandSeparator,
   CommandShortcut,
 } from '#/components/ui/command'
-import {  } from './common'
 import { ProjectLogo } from './project-logo'
 import { toggleBlur, toggleDemo, toggleWatched, useViewMode } from './demo'
 import { startPicking } from './blur'
@@ -23,19 +24,10 @@ import { takeScreenshot } from './screenshot'
 import { watched } from '#/lib/view-mode'
 import { useProjectTitles } from './project-name'
 
-const PAGES = [
-  { to: '/', label: 'Projects', icon: LayoutGrid },
-  { to: '/deployments', label: 'Deployments', icon: Layers },
-  { to: '/logs', label: 'Logs', icon: Logs },
-  { to: '/observability', label: 'Observability', icon: Activity },
-  { to: '/domains', label: 'Domains', icon: Globe },
-  { to: '/environment-variables', label: 'Environment variables', icon: Variable },
-  { to: '/storage', label: 'Storage', icon: Database },
-  { to: '/usage', label: 'Usage', icon: ChartNoAxesColumn },
-  { to: '/settings', label: 'Settings', icon: Settings },
-] as const
+const PAGES = [...TEAM, ...TEAM_MORE]
 
 export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { data: projects = [] } = useQuery(q.projectNames())
   const title = useProjectTitles()
@@ -47,12 +39,12 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
   }
 
   return (
-    <CommandDialog open={open} onOpenChange={onOpenChange} title="Find" description="Find a project or page" className="sm:max-w-xl">
+    <CommandDialog open={open} onOpenChange={onOpenChange} title={t('command.find')} description={t('command.description')} className="sm:max-w-xl">
       <Command filter={(value, search) => (value.toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0)}>
-        <CommandInput placeholder="Find a project, page or action…" />
+        <CommandInput placeholder={t('command.placeholder')} />
         <CommandList className="max-h-[min(60vh,440px)]">
-          <CommandEmpty>Nothing matches.</CommandEmpty>
-          <CommandGroup heading="Projects">
+          <CommandEmpty>{t('command.empty')}</CommandEmpty>
+          <CommandGroup heading={t('nav.projects')}>
             {projects.map((p) => (
               // Found by either name: the one it's shown by, or its id, which its addresses keep.
               <CommandItem key={p.name} value={`project ${title(p.name)} ${p.name} ${p.domain}`} onSelect={run(() => navigate({ to: '/projects/$project', params: { project: p.name } }))}>
@@ -63,55 +55,55 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
             ))}
           </CommandGroup>
           <CommandSeparator />
-          <CommandGroup heading="Pages">
+          <CommandGroup heading={t('command.pages')}>
             {PAGES.map((p) => (
-              <CommandItem key={p.to} value={`page ${p.label}`} onSelect={run(() => navigate({ to: p.to }))}>
+              <CommandItem key={p.to} value={`page ${t(p.label, { lng: 'en' })} ${t(p.label, { lng: 'zh-CN' })}`} onSelect={run(() => navigate({ to: p.to }))}>
                 <p.icon />
-                {p.label}
+                {t(p.label)}
               </CommandItem>
             ))}
           </CommandGroup>
           <CommandSeparator />
-          <CommandGroup heading="Actions">
-            <CommandItem value="action new project create" onSelect={run(() => navigate({ to: '/new' }))}>
+          <CommandGroup heading={t('command.actions')}>
+            <CommandItem value={`action new project create ${t('projects.new', { lng: 'zh-CN' })}`} onSelect={run(() => navigate({ to: '/new' }))}>
               <FolderPlus />
-              New project
+              {t('projects.new')}
             </CommandItem>
-            <CommandItem value="action theme dark light toggle" onSelect={run(toggle)}>
+            <CommandItem value={`action theme dark light toggle ${t('command.dark', { lng: 'zh-CN' })} ${t('command.light', { lng: 'zh-CN' })}`} onSelect={run(toggle)}>
               {resolved === 'dark' ? <Sun /> : <Moon />}
-              Switch to {resolved === 'dark' ? 'light' : 'dark'} theme
-              <CommandShortcut>theme</CommandShortcut>
+              {t(resolved === 'dark' ? 'command.light' : 'command.dark')}
+              <CommandShortcut>{t('common.theme')}</CommandShortcut>
             </CommandItem>
-            <CommandItem value="action demo values mode recording hide fake names privacy" onSelect={run(() => toggleDemo(view))}>
+            <CommandItem value={`action demo values mode recording hide fake names privacy ${t('command.demoOn', { lng: 'zh-CN' })} ${t('command.demoOff', { lng: 'zh-CN' })}`} onSelect={run(() => toggleDemo(view))}>
               {view.mode === 'demo' ? <Eye /> : <EyeOff />}
-              Turn {view.mode === 'demo' ? 'off' : 'on'} demo values
+              {t(view.mode === 'demo' ? 'command.demoOff' : 'command.demoOn')}
             </CommandItem>
-            <CommandItem value="action blur recording hide cover names privacy" onSelect={run(() => toggleBlur(view))}>
+            <CommandItem value={`action blur recording hide cover names privacy ${t('command.blurOn', { lng: 'zh-CN' })} ${t('command.blurOff', { lng: 'zh-CN' })}`} onSelect={run(() => toggleBlur(view))}>
               {view.blur ? <Eye /> : <EyeOff />}
-              Turn {view.blur ? 'off' : 'on'} blur
+              {t(view.blur ? 'command.blurOff' : 'command.blurOn')}
             </CommandItem>
-            <CommandItem value="action screenshot visible window picture capture image" onSelect={run(() => takeScreenshot('visible'))}>
+            <CommandItem value={`action screenshot visible window picture capture image ${t('command.visible', { lng: 'zh-CN' })}`} onSelect={run(() => takeScreenshot('visible'))}>
               <Camera />
-              Screenshot of what&apos;s visible
+              {t('command.visible')}
             </CommandItem>
-            <CommandItem value="action screenshot full page whole picture capture long image" onSelect={run(() => takeScreenshot('full'))}>
+            <CommandItem value={`action screenshot full page whole picture capture long image ${t('command.full', { lng: 'zh-CN' })}`} onSelect={run(() => takeScreenshot('full'))}>
               <Camera />
-              Screenshot of the full page
+              {t('command.full')}
             </CommandItem>
-            <CommandItem value="action demo and recording settings account names opacity" onSelect={run(() => navigate({ to: '/account/demo' }))}>
+            <CommandItem value={`action demo and recording settings account names opacity ${t('command.demo', { lng: 'zh-CN' })}`} onSelect={run(() => navigate({ to: '/account/demo' }))}>
               <Settings />
-              Demo and recording settings
+              {t('command.demo')}
             </CommandItem>
             {view.blur && (
-              <CommandItem value="action pick what to hide blur recording" onSelect={run(startPicking)}>
+              <CommandItem value={`action pick what to hide blur recording ${t('command.pick', { lng: 'zh-CN' })}`} onSelect={run(startPicking)}>
                 <Crosshair />
-                Pick what to hide
+                {t('command.pick')}
               </CommandItem>
             )}
             {watched(view) && (
-              <CommandItem value="action show real names demo blur off" onSelect={run(() => toggleWatched(view))}>
+              <CommandItem value={`action show real names demo blur off ${t('command.real', { lng: 'zh-CN' })}`} onSelect={run(() => toggleWatched(view))}>
                 <Eye />
-                Show real names
+                {t('command.real')}
                 <CommandShortcut>H</CommandShortcut>
               </CommandItem>
             )}
