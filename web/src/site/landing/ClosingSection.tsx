@@ -1,3 +1,4 @@
+import { useSiteText } from '#/site/localize'
 import { Link } from '#/site/router'
 import type { CSSProperties } from 'react'
 import { ArrowRight } from 'lucide-react'
@@ -49,21 +50,22 @@ function LogoMark() {
 }
 
 export function ClosingSection() {
+  const tx = useSiteText()
   return (
     <FrameSection className="overflow-hidden" inner="px-5 py-20 sm:px-10 sm:py-28" backdrop={<BrandBackdrop />}>
       <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
         <div className="lg:col-span-8">
           <h2 className="font-statement text-[clamp(2.1rem,4.4vw,3.4rem)] leading-[1.06] text-foreground">
-            Stop renting your platform.
+            {tx("Stop renting your platform.")}
           </h2>
           <p className="mt-5 max-w-[50ch] text-base leading-relaxed text-muted-foreground sm:text-[17px]">
-            Keep the workflow your team already knows and run it on AWS infrastructure you own. Free and open source.
+            {tx("Keep the workflow your team already knows and run it on AWS infrastructure you own. Free and open source.")}
           </p>
           <InstallActions
             className="mt-8"
             more={
               <Link to="/compare/vercel" className="group inline-flex items-center gap-1.5 transition-colors hover:text-foreground">
-                Compare with Vercel
+                {tx("Compare with Vercel")}
                 <ArrowRight className="size-3 transition-transform group-hover:translate-x-0.5" />
               </Link>
             }

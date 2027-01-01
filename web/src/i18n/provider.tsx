@@ -1,7 +1,11 @@
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuPortal, DropdownMenuRadioGroup, DropdownMenuRadioItem,
+  DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
+} from '#/components/ui/dropdown-menu'
 import { createInstance } from 'i18next'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { I18nextProvider, useTranslation } from 'react-i18next'
-import { Languages } from 'lucide-react'
+import { ChevronDown, Languages } from 'lucide-react'
 import { cookie, detect, preference, type Preference, type Locale } from './detect'
 import { resources } from './catalog'
 
@@ -41,19 +45,42 @@ export function LanguageProvider({ initial, children }: { initial: Initial; chil
   )
 }
 
-export function LanguagePicker() {
+export function LanguagePicker({ nested = false, compact = false }: { nested?: boolean; compact?: boolean }) {
   const { choice, select } = useContext(Preferences)!
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const labels = { auto: t('common.auto'), 'zh-CN': '简体中文', en: 'English' }
+  const options = (
+    <DropdownMenuRadioGroup aria-label={t('common.language')} value={choice} onValueChange={(value) => select(preference(value))}>
+      {(['auto', 'zh-CN', 'en'] as const).map((value) => (
+        <DropdownMenuRadioItem key={value} value={value}>
+          <span lang={value === 'auto' ? undefined : value}>{labels[value]}</span>
+        </DropdownMenuRadioItem>
+      ))}
+    </DropdownMenuRadioGroup>
+  )
+  if (nested) return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        <Languages />
+        {t('common.language')}
+        <span className="ml-auto text-xs text-muted-foreground">{labels[choice]}</span>
+      </DropdownMenuSubTrigger>
+      <DropdownMenuPortal>
+        <DropdownMenuSubContent sideOffset={6} collisionPadding={8}>{options}</DropdownMenuSubContent>
+      </DropdownMenuPortal>
+    </DropdownMenuSub>
+  )
   return (
-    <label className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:bg-muted focus-within:ring-2 focus-within:ring-ring">
-      <Languages className="size-4" aria-hidden />
-      <span>{t('common.language')}</span>
-      <select className="ml-auto cursor-pointer bg-background text-foreground outline-none" aria-label="Language / 语言"
-        value={choice} onChange={(e) => select(preference(e.target.value))} onKeyDown={(e) => e.stopPropagation()}>
-        <option value="auto">{t('common.auto')}</option>
-        <option value="zh-CN">简体中文</option>
-        <option value="en">English</option>
-      </select>
-    </label>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label={t('common.language') + ' · ' + labels[choice]}>
+          <Languages className="size-4" aria-hidden />
+          {compact ? (i18n.language === 'zh-CN' ? '中文' : 'EN') : labels[choice]}
+          <ChevronDown className="size-3.5" aria-hidden />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className={compact ? 'site' : undefined}>{options}</DropdownMenuContent>
+    </DropdownMenu>
   )
 }

@@ -1,36 +1,39 @@
+import { useSiteText } from '#/site/localize'
 import { Link } from '#/site/router'
 import { ArrowRight, ArrowUpRight } from 'lucide-react'
 import { SectionIntro } from '#/site/landing/Ambient'
 import { FrameSection } from '#/site/landing/Frame'
 
 /** What a team moving from a managed platform keeps. Every item here is released. */
-const FEATURES = [
-  { name: 'Git push deploys', note: 'GitHub App, every branch', to: '/docs/deploy-from-github' },
-  { name: 'Preview URLs', note: 'one per branch and pull request', to: '/docs/deploy-from-github#branch-urls' },
-  { name: 'Instant rollbacks', note: 'immutable deployments', to: '/docs/deployments-and-rollbacks' },
-  { name: 'Custom domains', note: 'automatic TLS certificates', to: '/docs/domains' },
-  { name: 'Environment variables', note: 'per environment and branch, encrypted', to: '/docs/environment-variables' },
-  { name: 'Cron schedules', note: 'from your existing config', to: '/docs/cron-schedules' },
-  { name: 'Firewall', note: 'rules, rate limits, bot challenge', to: '/docs/firewall' },
-  { name: 'Deployment protection', note: 'private previews and share links', to: '/docs/deployment-protection' },
-  { name: 'Logs and observability', note: 'every request, searchable', to: '/docs/logs-and-observability' },
-  { name: 'Image optimization', note: 'plus middleware and skew protection', to: '/docs/image-optimization' },
-  { name: 'Spend limits', note: 'team and project budgets', to: '/docs/spend-budgets' },
-  { name: 'Team access', note: 'GitHub sign-in, no seat fees', to: '/docs/team-and-sign-in' },
-  { name: 'Redirects, rewrites, headers', note: 'your routing rules, as written', to: '/docs/routing' },
-  { name: 'Functions in api/', note: 'Node and Python side by side', to: '/docs/functions' },
-  { name: 'Notifications and webhooks', note: 'deploys, budgets and incidents', to: '/docs/notifications' },
-  { name: 'Your choice of region', note: 'run where your users are', to: '/docs/function-regions' },
-]
 
 export function ParitySection() {
+  const tx = useSiteText()
+  const FEATURES = [
+    { name: tx('Git push deploys'), note: tx('GitHub App, every branch'), to: '/docs/deploy-from-github' },
+    { name: tx('Preview URLs'), note: tx('one per branch and pull request'), to: '/docs/deploy-from-github#branch-urls' },
+    { name: tx('Instant rollbacks'), note: tx('immutable deployments'), to: '/docs/deployments-and-rollbacks' },
+    { name: tx('Custom domains'), note: tx('automatic TLS certificates'), to: '/docs/domains' },
+    { name: tx('Environment variables'), note: tx('per environment and branch, encrypted'), to: '/docs/environment-variables' },
+    { name: tx('Cron schedules'), note: tx('from your existing config'), to: '/docs/cron-schedules' },
+    { name: tx('Firewall'), note: tx('rules, rate limits, bot challenge'), to: '/docs/firewall' },
+    { name: tx('Deployment protection'), note: tx('private previews and share links'), to: '/docs/deployment-protection' },
+    { name: tx('Logs and observability'), note: tx('every request, searchable'), to: '/docs/logs-and-observability' },
+    { name: tx('Image optimization'), note: tx('plus middleware and skew protection'), to: '/docs/image-optimization' },
+    { name: tx('Spend limits'), note: tx('team and project budgets'), to: '/docs/spend-budgets' },
+    { name: tx('Team access'), note: tx('GitHub sign-in, no seat fees'), to: '/docs/team-and-sign-in' },
+    { name: tx('Redirects, rewrites, headers'), note: tx('your routing rules, as written'), to: '/docs/routing' },
+    { name: tx('Functions in api/'), note: tx('Node and Python side by side'), to: '/docs/functions' },
+    { name: tx('Notifications and webhooks'), note: tx('deploys, budgets and incidents'), to: '/docs/notifications' },
+    { name: tx('Your choice of region'), note: tx('run where your users are'), to: '/docs/function-regions' },
+  ]
+
   return (
     <>
       <FrameSection>
         <SectionIntro
-          eyebrow="A true alternative"
-          title="Everything you ship with today. Already built."
-          lead="Not a roadmap. These are released and work the way your team already expects."
+          eyebrow={tx("A true alternative")}
+          title={tx("Everything you ship with today. Already built.")}
+          lead={tx("Not a roadmap. These are released and work the way your team already expects.")}
         />
       </FrameSection>
       <FrameSection inner="p-0">
@@ -60,7 +63,7 @@ export function ParitySection() {
             to="/compare/vercel"
             className="group inline-flex items-center gap-1.5 text-sm font-medium text-signal-ink transition-opacity hover:opacity-80"
           >
-            See the full comparison
+            {tx("See the full comparison")}
             <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
           </Link>
         </div>

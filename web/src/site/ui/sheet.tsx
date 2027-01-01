@@ -1,3 +1,4 @@
+import { useSiteText } from '#/site/localize'
 import * as React from 'react'
 import { Dialog as SheetPrimitive } from 'radix-ui'
 import { XIcon } from 'lucide-react'
@@ -37,6 +38,7 @@ function SheetContent({
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: 'left' | 'right'
 }) {
+  const tx = useSiteText()
   return (
     <SheetPrimitive.Portal>
       <SheetOverlay />
@@ -54,7 +56,7 @@ function SheetContent({
         <SheetPrimitive.Close asChild>
           <Button variant="ghost" size="icon-sm" className="absolute top-4 right-4">
             <XIcon />
-            <span className="sr-only">Close</span>
+            <span className="sr-only">{tx("Close")}</span>
           </Button>
         </SheetPrimitive.Close>
       </SheetPrimitive.Content>

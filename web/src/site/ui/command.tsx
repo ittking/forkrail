@@ -1,3 +1,4 @@
+import { useSiteText } from '#/site/localize'
 import * as React from 'react'
 import { Command as CommandPrimitive } from 'cmdk'
 import { SearchIcon } from 'lucide-react'
@@ -15,8 +16,8 @@ function Command({ className, ...props }: React.ComponentProps<typeof CommandPri
 }
 
 function CommandDialog({
-  title = 'Search forkrail',
-  description = 'Search documentation, comparisons, and CLI commands.',
+  title,
+  description,
   children,
   className,
   ...props
@@ -25,13 +26,14 @@ function CommandDialog({
   description?: string
   className?: string
 }) {
+  const tx = useSiteText()
   return (
     <Dialog {...props}>
-      <DialogHeader className="sr-only">
-        <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{description}</DialogDescription>
-      </DialogHeader>
       <DialogContent className={cn('top-[18%] translate-y-0 overflow-hidden p-0 sm:max-w-xl', className)} showCloseButton={false}>
+        <DialogHeader className="sr-only">
+          <DialogTitle>{title ?? tx('Search forkrail')}</DialogTitle>
+          <DialogDescription>{description ?? tx('Search documentation, comparisons, and CLI commands.')}</DialogDescription>
+        </DialogHeader>
         {children}
       </DialogContent>
     </Dialog>

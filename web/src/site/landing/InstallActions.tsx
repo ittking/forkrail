@@ -1,3 +1,6 @@
+import { useTranslation } from 'react-i18next'
+import { copyText } from '#/lib/clipboard'
+import { useSiteText } from '#/site/localize'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { ArrowUpRight, Check, Copy, Download } from 'lucide-react'
@@ -9,17 +12,14 @@ import { cn } from '#/lib/utils'
 
 /** A one-line install, with a copy button. The command scrolls inside its box on narrow screens. */
 function CommandLine({ command, prompt, className }: { command: string; prompt: string; className?: string }) {
+  const tx = useSiteText()
   const [copied, setCopied] = useState(false)
 
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(command)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 1600)
-    } catch {
-      /* clipboard can be blocked; the command stays visible and selectable */
-    }
-  }
+  const { t } = useTranslation()
+  const copy = () => void copyText(command, t, () => {
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 1600)
+  })
 
   return (
     <div
@@ -37,7 +37,7 @@ function CommandLine({ command, prompt, className }: { command: string; prompt: 
       <button
         type="button"
         onClick={copy}
-        aria-label={copied ? 'Copied' : 'Copy the install command'}
+        aria-label={copied ? tx('Copied') : tx('Copy the install command')}
         className="flex w-11 shrink-0 cursor-pointer items-center justify-center border-l border-input text-subtle transition-colors hover:text-foreground"
       >
         {copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
@@ -61,11 +61,12 @@ export function InstallCommand({ className }: { className?: string }) {
 
 /** Forkrail.app: the same installer in a window of its own. Shown on Macs only. */
 export function MacDownload({ className }: { className?: string }) {
+  const tx = useSiteText()
   return (
     <Button asChild size="lg" className={cn('group hidden h-11 px-5 text-[14px] os-mac:inline-flex', className)}>
-      <a href={MAC_DOWNLOAD} title="Forkrail.dmg · macOS 12 or later · Apple silicon and Intel">
+      <a href={MAC_DOWNLOAD} title={tx("Forkrail.dmg · macOS 12 or later · Apple silicon and Intel")}>
         <Download className="size-4 transition-transform group-hover:translate-y-0.5" />
-        Download for Mac
+        {tx("Download for Mac")}
       </a>
     </Button>
   )
@@ -75,6 +76,7 @@ const switchLink = 'cursor-pointer underline decoration-border underline-offset-
 
 /** The way in: the install command and the Mac app, then the next step and the public repository. */
 export function InstallActions({ more, className }: { more?: ReactNode; className?: string }) {
+  const tx = useSiteText()
   return (
     <div className={className}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -83,12 +85,12 @@ export function InstallActions({ more, className }: { more?: ReactNode; classNam
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-muted-foreground">
         <span>
-          Then run <code className="font-mono text-[12.5px] text-foreground">forkrail install</code>.{' '}
+          {tx("Then run")} <code className="font-mono text-[12.5px] text-foreground">forkrail install</code>{tx('.')}{' '}
           <button type="button" onClick={() => showInstall('windows')} className={cn(switchLink, 'install-windows:hidden')}>
-            On Windows?
+            {tx("On Windows?")}
           </button>
           <button type="button" onClick={() => showInstall('unix')} className={cn(switchLink, 'hidden install-windows:inline')}>
-            On macOS or Linux?
+            {tx("On macOS or Linux?")}
           </button>
         </span>
         <a
@@ -98,7 +100,7 @@ export function InstallActions({ more, className }: { more?: ReactNode; classNam
           className="group inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
         >
           <GithubMark className="size-3.5" />
-          View on GitHub
+          {tx("View on GitHub")}
           <ArrowUpRight className="size-3 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
         </a>
         {more}

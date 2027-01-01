@@ -442,7 +442,7 @@ function UserMenu() {
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />
-            <LanguagePicker />
+            <LanguagePicker nested />
             {/* One row: three icons to pick from, the menu staying open. */}
             <div className="flex items-center gap-2 px-2 py-1.5 text-sm">
               <span className="text-muted-foreground">{t('common.theme')}</span>

@@ -1,27 +1,15 @@
+import { useSiteContent, useSiteText } from '#/site/localize'
 import { Link } from '#/site/router'
 import { ArrowRight } from 'lucide-react'
 import { Eyebrow, SectionIntro } from '#/site/landing/Ambient'
 import { FrameSection } from '#/site/landing/Frame'
-import { COMPARISONS, type SupportState } from '#/site/data/comparisons'
+import { type SupportState } from '#/site/data/comparisons'
 import { Legend, Mark } from '#/site/pages/CompareDetailPage'
 import { cn } from '#/lib/utils'
 
 type Cell = SupportState | { text: string }
 
-const COLUMNS = ['forkrail', 'Vercel', 'Netlify', 'AWS on your own'] as const
-
 /** The short version, all four side by side. */
-const MATRIX: { question: string; cells: [Cell, Cell, Cell, Cell] }[] = [
-  { question: 'Where do my apps run?', cells: [{ text: 'Your AWS' }, { text: 'Vercel’s cloud' }, { text: 'Netlify’s cloud' }, { text: 'Your AWS' }] },
-  { question: 'Who bills me?', cells: [{ text: 'AWS' }, { text: 'Vercel' }, { text: 'Netlify' }, { text: 'AWS' }] },
-  { question: 'Logs and secrets stay in my account', cells: ['yes', 'no', 'no', 'yes'] },
-  { question: 'Reads my vercel.json', cells: ['yes', 'yes', 'no', 'no'] },
-  { question: 'Several requests share one function', cells: ['yes', 'yes', 'no', 'no'] },
-  { question: 'Python APIs (FastAPI, Django, Flask)', cells: ['yes', 'yes', 'no', 'partial'] },
-  { question: 'A project pauses at its budget', cells: ['yes', 'partial', 'partial', 'no'] },
-  { question: 'Preview URL for every branch', cells: ['yes', 'yes', 'yes', 'no'] },
-  { question: 'No work to keep it running', cells: ['yes', 'yes', 'yes', 'no'] },
-]
 
 function CellView({ cell, ours }: { cell: Cell; ours: boolean }) {
   if (typeof cell === 'string') return <Mark state={cell} />
@@ -29,15 +17,31 @@ function CellView({ cell, ours }: { cell: Cell; ours: boolean }) {
 }
 
 export function CompareHubPage() {
+  const { COMPARISONS } = useSiteContent()
+  const tx = useSiteText()
+  const COLUMNS = ['forkrail', 'Vercel', 'Netlify', tx('AWS on your own')] as const
+
+  const MATRIX: { question: string; cells: [Cell, Cell, Cell, Cell] }[] = [
+    { question: tx('Where do my apps run?'), cells: [{ text: tx('Your AWS') }, { text: tx('Vercel’s cloud') }, { text: tx('Netlify’s cloud') }, { text: tx('Your AWS') }] },
+    { question: tx('Who bills me?'), cells: [{ text: 'AWS' }, { text: 'Vercel' }, { text: 'Netlify' }, { text: 'AWS' }] },
+    { question: tx('Logs and secrets stay in my account'), cells: ['yes', 'no', 'no', 'yes'] },
+    { question: tx('Reads my vercel.json'), cells: ['yes', 'yes', 'no', 'no'] },
+    { question: tx('Several requests share one function'), cells: ['yes', 'yes', 'no', 'no'] },
+    { question: tx('Python APIs (FastAPI, Django, Flask)'), cells: ['yes', 'yes', 'no', 'partial'] },
+    { question: tx('A project pauses at its budget'), cells: ['yes', 'partial', 'partial', 'no'] },
+    { question: tx('Preview URL for every branch'), cells: ['yes', 'yes', 'yes', 'no'] },
+    { question: tx('No work to keep it running'), cells: ['yes', 'yes', 'yes', 'no'] },
+  ]
+
   return (
     <div>
       <FrameSection topRule={false} inner="px-5 pt-12 pb-14 sm:px-10 sm:pt-16 sm:pb-16">
-        <Eyebrow>Compare</Eyebrow>
+        <Eyebrow>{tx("Compare")}</Eyebrow>
         <h1 className="font-statement mt-4 max-w-3xl text-[clamp(2rem,3.8vw,3rem)] leading-[1.1] text-foreground">
-          How forkrail compares, in plain terms.
+          {tx("How forkrail compares, in plain terms.")}
         </h1>
         <p className="mt-5 max-w-[62ch] text-base leading-relaxed text-muted-foreground sm:text-[17px]">
-          Where your code runs, who bills you, and what is built in. And when another option is the better pick.
+          {tx("Where your code runs, who bills you, and what is built in. And when another option is the better pick.")}
         </p>
       </FrameSection>
 
@@ -54,11 +58,11 @@ export function CompareHubPage() {
               )}
             >
               <div>
-                <div className="font-mono text-[11.5px] font-medium tracking-[0.08em] text-signal-ink uppercase">vs {c.name}</div>
+                <div className="font-mono text-[11.5px] font-medium tracking-[0.08em] text-signal-ink uppercase">{tx('vs')} {c.name}</div>
                 <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">{c.tagline}</p>
               </div>
               <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
-                Read the comparison
+                {tx("Read the comparison")}
                 <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
               </span>
             </Link>
@@ -67,7 +71,7 @@ export function CompareHubPage() {
       </FrameSection>
 
       <FrameSection>
-        <SectionIntro eyebrow="Side by side" title="The short version." />
+        <SectionIntro eyebrow={tx("Side by side")} title={tx("The short version.")} />
         <div className="mt-8">
           <Legend />
         </div>

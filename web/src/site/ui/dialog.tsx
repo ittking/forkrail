@@ -1,3 +1,4 @@
+import { useSiteText } from '#/site/localize'
 import * as React from 'react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { XIcon } from 'lucide-react'
@@ -41,6 +42,7 @@ function DialogContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
 }) {
+  const tx = useSiteText()
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -57,7 +59,7 @@ function DialogContent({
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
             <Button variant="ghost" className="absolute top-3.5 right-3.5" size="icon-sm">
               <XIcon />
-              <span className="sr-only">Close</span>
+              <span className="sr-only">{tx("Close")}</span>
             </Button>
           </DialogPrimitive.Close>
         )}

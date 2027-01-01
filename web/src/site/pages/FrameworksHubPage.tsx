@@ -1,23 +1,24 @@
+import { useSiteContent, useSiteText } from '#/site/localize'
 import { Link } from '#/site/router'
 import { ArrowRight, ArrowUpRight } from 'lucide-react'
 import { FrameworkMark } from '#/site/brand'
 import { Eyebrow, SectionIntro } from '#/site/landing/Ambient'
 import { FrameSection } from '#/site/landing/Frame'
 import { Button } from '#/site/ui/button'
-import { FRAMEWORK_CATEGORIES, FRAMEWORK_GUIDES } from '#/site/data/frameworks'
+import { FRAMEWORK_CATEGORIES } from '#/site/data/frameworks'
 
 export function FrameworksHubPage() {
+  const { FRAMEWORK_GUIDES } = useSiteContent()
+  const tx = useSiteText()
   return (
     <div>
       <FrameSection topRule={false} inner="px-5 pt-12 pb-14 sm:px-10 sm:pt-16 sm:pb-16">
-        <Eyebrow>Frameworks & runtimes</Eyebrow>
+        <Eyebrow>{tx("Frameworks & runtimes")}</Eyebrow>
         <h1 className="font-statement mt-4 max-w-3xl text-[clamp(2rem,3.8vw,3rem)] leading-[1.1] text-foreground">
-          Bring the framework you already ship with.
+          {tx("Bring the framework you already ship with.")}
         </h1>
         <p className="mt-5 max-w-[62ch] text-base leading-relaxed text-muted-foreground sm:text-[17px]">
-          forkrail reads <code className="font-mono text-[0.92em] text-foreground">vercel.json</code> and builds each
-          framework with the adapters and runtimes you already use. Pick a framework below for its setup and deployment
-          guide.
+          {tx("forkrail reads")} <code className="font-mono text-[0.92em] text-foreground">vercel.json</code> {tx("and builds each framework with the adapters and runtimes you already use. Pick a framework below for its setup and deployment guide.")}
         </p>
       </FrameSection>
 
@@ -27,12 +28,12 @@ export function FrameworksHubPage() {
           <div key={category}>
             <FrameSection inner="px-5 py-10 sm:px-10 sm:py-12">
               <SectionIntro
-                eyebrow={category}
-                title={category === 'Websites & full-stack' ? 'Websites & full-stack frameworks.' : 'APIs & backend runtimes.'}
+                eyebrow={tx(category)}
+                title={category === 'Websites & full-stack' ? tx('Websites & full-stack frameworks.') : tx('APIs & backend runtimes.')}
                 lead={
                   category === 'Websites & full-stack'
-                    ? 'SSR, streaming, ISR caching, image optimization, routing middleware, and static delivery in your AWS account.'
-                    : 'Python, Node.js, Go, and Rust APIs running on arm64 Lambda workers with up to 10 concurrent requests per worker.'
+                    ? tx('SSR, streaming, ISR caching, image optimization, routing middleware, and static delivery in your AWS account.')
+                    : tx('Python, Node.js, Go, and Rust APIs running on arm64 Lambda workers with up to 10 concurrent requests per worker.')
                 }
               />
             </FrameSection>
@@ -52,7 +53,7 @@ export function FrameworksHubPage() {
                         <div className="flex items-center gap-2">
                           {item.beta && (
                             <span className="rounded-[4px] border border-warning/40 bg-warning-soft px-1.5 py-0.5 font-mono text-[10px] font-medium text-warning">
-                              beta
+                              {tx('beta')}
                             </span>
                           )}
                           <ArrowUpRight className="size-3.5 text-subtle opacity-50 transition-all duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-signal-ink group-hover:opacity-100" />
@@ -80,21 +81,21 @@ export function FrameworksHubPage() {
       <FrameSection inner="px-5 py-14 sm:px-10 sm:py-16">
         <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
           <div>
-            <h2 className="font-heading text-2xl text-foreground">Using a static site or custom api/ functions?</h2>
+            <h2 className="font-heading text-2xl text-foreground">{tx("Using a static site or custom api/ functions?")}</h2>
             <p className="mt-2 max-w-[58ch] text-[15px] text-muted-foreground">
-              Any static generator (Hugo, Eleventy, VitePress, Docusaurus, Angular, Vue) and zero-config{' '}
-              <code className="font-mono text-[0.92em] text-foreground">api/</code> endpoints work out of the box too.
+              {tx("Any static generator (Hugo, Eleventy, VitePress, Docusaurus, Angular, Vue) and zero-config")}{' '}
+              <code className="font-mono text-[0.92em] text-foreground">api/</code> {tx("endpoints work out of the box too.")}
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
             <Button asChild size="lg" className="group h-11 px-5 text-[14px]">
               <Link to="/docs/frameworks">
-                Read frameworks reference
+                {tx("Read frameworks reference")}
                 <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
               </Link>
             </Button>
             <Button asChild variant="outline" size="lg" className="h-11 px-5 text-[14px]">
-              <Link to="/docs/functions">Functions in api/</Link>
+              <Link to="/docs/functions">{tx("Functions in api/")}</Link>
             </Button>
           </div>
         </div>

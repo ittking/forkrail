@@ -1,3 +1,6 @@
+import { useTranslation } from 'react-i18next'
+import { copyText } from '#/lib/clipboard'
+import { useSiteText } from '#/site/localize'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Check, Copy, Terminal } from 'lucide-react'
 import { cn } from '#/lib/utils'
@@ -255,6 +258,7 @@ export function CodeBlock({
   tabs?: CodeTab[]
   className?: string
 }) {
+  const tx = useSiteText()
   const [activeIdx, setActiveIdx] = useState(0)
   const [copied, setCopied] = useState(false)
 
@@ -270,11 +274,11 @@ export function CodeBlock({
   const activeLang = currentTab?.language ?? language
   const lines = activeCode.split('\n')
 
-  const copy = () => {
-    void navigator.clipboard.writeText(activeCode)
+  const { t } = useTranslation()
+  const copy = () => void copyText(activeCode, t, () => {
     setCopied(true)
     window.setTimeout(() => setCopied(false), 1600)
-  }
+  })
 
   return (
     <div className={cn('overflow-hidden rounded-md border border-console-line/80 bg-console shadow-panel', className)}>
@@ -305,18 +309,18 @@ export function CodeBlock({
           <button
             type="button"
             onClick={copy}
-            aria-label="Copy code"
+            aria-label={tx("Copy code")}
             className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-[4px] border border-border/80 bg-card/60 px-2.5 py-1 font-mono text-[11px] text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
           >
             {copied ? (
               <>
                 <Check className="size-3 text-success" />
-                <span className="text-success">Copied</span>
+                <span className="text-success">{tx("Copied")}</span>
               </>
             ) : (
               <>
                 <Copy className="size-3" />
-                <span>Copy</span>
+                <span>{tx("Copy")}</span>
               </>
             )}
           </button>
@@ -328,18 +332,18 @@ export function CodeBlock({
           <button
             type="button"
             onClick={copy}
-            aria-label="Copy code"
+            aria-label={tx("Copy code")}
             className="absolute top-2.5 right-2.5 inline-flex cursor-pointer items-center gap-1 rounded-[4px] border border-border/80 bg-card/80 px-2.5 py-1 font-mono text-[11px] text-muted-foreground backdrop-blur-xs transition-colors hover:bg-card hover:text-foreground"
           >
             {copied ? (
               <>
                 <Check className="size-3 text-success" />
-                <span className="text-success">Copied</span>
+                <span className="text-success">{tx("Copied")}</span>
               </>
             ) : (
               <>
                 <Copy className="size-3" />
-                <span>Copy</span>
+                <span>{tx("Copy")}</span>
               </>
             )}
           </button>

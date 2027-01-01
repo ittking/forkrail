@@ -1,3 +1,4 @@
+import { ChineseSiteHead } from '#/site/site-head'
 import { DashboardHead } from '#/i18n/dashboard-head'
 import { createServerFn } from '@tanstack/react-start'
 import { getCookie, getRequestHeader } from '@tanstack/react-start/server'
@@ -62,9 +63,9 @@ function Document({ children }: { children: React.ReactNode }) {
   )
   const scope = isSite ? 'site' : 'dashboard'
   return (
-    <html lang={isSite ? 'en' : i18n.language} data-place={onServer ? 'server' : undefined} suppressHydrationWarning>
+    <html lang={i18n.language} data-place={onServer ? 'server' : undefined} suppressHydrationWarning>
       <head>
-        {isSite ? <HeadContent /> : <DashboardHead />}
+        {!isSite ? <DashboardHead /> : i18n.language === 'zh-CN' ? <ChineseSiteHead /> : <HeadContent />}
         <script dangerouslySetInnerHTML={{ __html: getThemeInitScript(scope) }} />
         <script dangerouslySetInnerHTML={{ __html: platformInitScript }} />
       </head>

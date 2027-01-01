@@ -1,3 +1,4 @@
+import { useSiteContent, useSiteText } from '#/site/localize'
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from '#/site/router'
 import { AlertTriangle, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, ChevronRight, Info, Lightbulb, Link2, ListFilter } from 'lucide-react'
@@ -5,7 +6,7 @@ import { CodeBlock } from '#/site/code-block'
 import { Badge } from '#/site/ui/badge'
 import { Button } from '#/site/ui/button'
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '#/site/ui/sheet'
-import { DOC_CATEGORIES, DOC_PAGES, docHref, getDocPage, type DocBlock, type DocPage } from '#/site/data/docs'
+import { DOC_CATEGORIES, docHref, type DocBlock, type DocPage } from '#/site/data/docs'
 import { cn } from '#/lib/utils'
 import { Corner } from '#/site/landing/Frame'
 
@@ -221,14 +222,16 @@ export function DocBlockRenderer({ block }: { block: DocBlock }) {
 }
 
 function SidebarTree({ activeSlug, onNavigate }: { activeSlug: string; onNavigate?: () => void }) {
+  const { DOC_PAGES } = useSiteContent()
+  const tx = useSiteText()
   return (
-    <nav aria-label="Documentation" className="space-y-6">
+    <nav aria-label={tx("Documentation")} className="space-y-6">
       {DOC_CATEGORIES.map((category) => {
         const items = DOC_PAGES.filter((p) => p.category === category)
         if (!items.length) return null
         return (
           <div key={category}>
-            <div className="mb-2 px-2.5 text-[11px] font-semibold tracking-wider text-subtle uppercase">{category}</div>
+            <div className="mb-2 px-2.5 text-[11px] font-semibold tracking-wider text-subtle uppercase">{tx(category)}</div>
             <ul className="space-y-0.5">
               {items.map((item) => {
                 const active = item.slug === activeSlug
@@ -272,7 +275,9 @@ function headingsOf(page: DocPage) {
 }
 
 export function DocsPage({ slug }: { slug?: string }) {
-  const page = getDocPage(slug) ?? DOC_PAGES[0]
+  const { DOC_PAGES } = useSiteContent()
+  const tx = useSiteText()
+  const page = DOC_PAGES.find((item) => item.slug === slug) ?? DOC_PAGES[0]
   const onServer = page.category === 'On your own server'
   const pageIdx = DOC_PAGES.findIndex((p) => p.slug === page.slug)
   const prevPage = pageIdx > 0 ? DOC_PAGES[pageIdx - 1] : null
@@ -312,21 +317,21 @@ export function DocsPage({ slug }: { slug?: string }) {
           <SheetTrigger asChild>
             <Button variant="outline" size="sm">
               <ListFilter className="size-4" />
-              Docs menu
+              {tx("Docs menu")}
             </Button>
           </SheetTrigger>
           <SheetContent side="left" className="overflow-y-auto">
             <SheetHeader className="mb-4">
               <SheetTitle className="inline-flex items-center gap-2">
                 <BookOpen className="size-4 text-signal-ink" />
-                Documentation
+                {tx("Documentation")}
               </SheetTitle>
             </SheetHeader>
             <SidebarTree activeSlug={page.slug} />
             <div className="mt-6">
               <SheetClose asChild>
                 <Button variant="outline" size="sm" className="w-full">
-                  Close
+                  {tx("Close")}
                 </Button>
               </SheetClose>
             </div>
@@ -344,11 +349,11 @@ export function DocsPage({ slug }: { slug?: string }) {
 
         {/* Main article */}
         <article className="min-w-0 px-5 py-10 sm:px-10 sm:py-14 lg:col-span-9 xl:col-span-7">
-          <nav aria-label="Breadcrumb" className="mb-5">
+          <nav aria-label={tx("Breadcrumb")} className="mb-5">
             <ol className="flex flex-wrap items-center gap-1.5 font-mono text-[11.5px] font-medium tracking-[0.08em] uppercase">
               <li>
                 <Link to="/docs" className="text-subtle transition-colors hover:text-foreground">
-                  Docs
+                  {tx("Docs")}
                 </Link>
               </li>
               <li aria-hidden="true">
@@ -356,7 +361,7 @@ export function DocsPage({ slug }: { slug?: string }) {
               </li>
               <li className="inline-flex items-center gap-2 text-signal-ink">
                 <span aria-hidden="true" className="size-2 rounded-[2px] bg-signal-mark" />
-                {page.category}
+                {tx(page.category)}
               </li>
               {page.badge && (
                 <li>
@@ -386,21 +391,21 @@ export function DocsPage({ slug }: { slug?: string }) {
           {!['quickstart', 'install', 'server'].includes(page.slug) && (
             <div className="mt-12 flex flex-wrap items-center justify-between gap-4 rounded-md border border-border bg-canvas px-5 py-4">
               <div className="text-xs text-muted-foreground">
-                {onServer ? 'New to forkrail? One command puts it on your server.' : 'New to forkrail? Install it in your AWS account and deploy your first app in about 20 minutes.'}
+                {onServer ? tx('New to forkrail? One command puts it on your server.') : tx('New to forkrail? Install it in your AWS account and deploy your first app in about 20 minutes.')}
               </div>
               <Button asChild size="sm">
-                <Link to={docHref(onServer ? 'server' : 'quickstart')}>{onServer ? 'Install' : 'Quickstart'}</Link>
+                <Link to={docHref(onServer ? 'server' : 'quickstart')}>{onServer ? tx('Install') : tx('Quickstart')}</Link>
               </Button>
             </div>
           )}
 
           {/* Prev / Next Navigation */}
-          <nav aria-label="Previous and next page" className="mt-10 grid grid-cols-1 border border-border sm:grid-cols-2">
+          <nav aria-label={tx("Previous and next page")} className="mt-10 grid grid-cols-1 border border-border sm:grid-cols-2">
             {prevPage ? (
               <Link to={docHref(prevPage.slug)} rel="prev" className="group flex flex-col justify-between p-4 transition-colors hover:bg-canvas">
                 <span className="inline-flex items-center gap-1 text-xs text-subtle">
                   <ArrowLeft className="size-3.5" />
-                  Previous
+                  {tx("Previous")}
                 </span>
                 <span className="mt-1.5 font-medium text-foreground group-hover:text-signal-ink">{prevPage.title}</span>
               </Link>
@@ -415,7 +420,7 @@ export function DocsPage({ slug }: { slug?: string }) {
                 className="group flex flex-col items-end justify-between border-t border-border p-4 text-right transition-colors hover:bg-canvas sm:border-t-0 sm:border-l"
               >
                 <span className="inline-flex items-center gap-1 text-xs text-subtle">
-                  Next
+                  {tx("Next")}
                   <ArrowRight className="size-3.5" />
                 </span>
                 <span className="mt-1.5 font-medium text-foreground group-hover:text-signal-ink">{nextPage.title}</span>
@@ -427,7 +432,7 @@ export function DocsPage({ slug }: { slug?: string }) {
         {/* Right sticky On-this-page TOC */}
         <aside className="hidden border-l border-border xl:col-span-2 xl:block">
           <div className="sticky top-16 max-h-[calc(100vh-4rem)] overflow-y-auto px-5 py-14 scroll-thin">
-            <div className="text-[11px] font-semibold tracking-wider text-subtle uppercase">On this page</div>
+            <div className="text-[11px] font-semibold tracking-wider text-subtle uppercase">{tx("On this page")}</div>
             <ul className="mt-3 space-y-2 border-l border-border pl-3.5 text-xs">
               {headings.map((h) => {
                 const active = activeHeading === h.id

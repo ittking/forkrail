@@ -1,3 +1,4 @@
+import { useSiteContent, useSiteText } from '#/site/localize'
 import { useEffect, useState } from 'react'
 import { Link, Navigate } from '#/site/router'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
@@ -6,13 +7,14 @@ import { Eyebrow } from '#/site/landing/Ambient'
 import { Corner, FrameSection } from '#/site/landing/Frame'
 import { Badge } from '#/site/ui/badge'
 import { Button } from '#/site/ui/button'
-import { FRAMEWORK_GUIDES, getFrameworkGuide } from '#/site/data/frameworks'
 import { Mark } from '#/site/pages/CompareDetailPage'
 import { DocBlockRenderer, renderInline } from '#/site/pages/DocsPage'
 import { cn } from '#/lib/utils'
 
 export function FrameworkGuidePage({ slug }: { slug?: string }) {
-  const guide = getFrameworkGuide(slug)
+  const { FRAMEWORK_GUIDES } = useSiteContent()
+  const tx = useSiteText()
+  const guide = FRAMEWORK_GUIDES.find((item) => item.slug === slug)
   const [activeHeading, setActiveHeading] = useState(guide?.sections[0]?.id ?? '')
 
   useEffect(() => {
@@ -45,10 +47,10 @@ export function FrameworkGuidePage({ slug }: { slug?: string }) {
   const next = idx < FRAMEWORK_GUIDES.length - 1 ? FRAMEWORK_GUIDES[idx + 1] : null
 
   const specRows = [
-    ['Adapter', guide.specs.adapter],
-    ['Runtime', guide.specs.runtime],
-    ['Detection', guide.specs.detection],
-    ['Memory', guide.specs.memory],
+    [tx('Adapter'), guide.specs.adapter],
+    [tx('Runtime'), guide.specs.runtime],
+    [tx('Detection'), guide.specs.detection],
+    [tx('Memory'), guide.specs.memory],
   ]
 
   return (
@@ -61,7 +63,7 @@ export function FrameworkGuidePage({ slug }: { slug?: string }) {
             className="inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="size-3.5" />
-            All frameworks
+            {tx("All frameworks")}
           </Link>
           <span className="text-subtle">/</span>
           <span className="font-medium text-foreground">{guide.name}</span>
@@ -74,13 +76,13 @@ export function FrameworkGuidePage({ slug }: { slug?: string }) {
                 <FrameworkMark framework={guide.slug} className="size-6" />
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
-                <Eyebrow>{guide.category}</Eyebrow>
+                <Eyebrow>{tx(guide.category)}</Eyebrow>
                 {guide.beta ? (
                   <Badge variant="outline" className="border-warning/40 bg-warning-soft text-warning">
-                    Beta
+                    {tx("Beta")}
                   </Badge>
                 ) : (
-                  <Badge variant="signal">{guide.status}</Badge>
+                  <Badge variant="signal">{tx(guide.status)}</Badge>
                 )}
               </div>
             </div>
@@ -137,7 +139,7 @@ export function FrameworkGuidePage({ slug }: { slug?: string }) {
           <aside className="hidden border-r border-border lg:col-span-3 lg:block">
             <div className="sticky top-16 max-h-[calc(100vh-4rem)] overflow-y-auto px-5 py-10 scroll-thin">
               <div className="mb-3 px-2.5 text-[11px] font-semibold tracking-wider text-subtle uppercase">
-                Framework guides
+                {tx("Framework guides")}
               </div>
               <ul className="space-y-0.5">
                 {FRAMEWORK_GUIDES.map((item) => {
@@ -157,7 +159,7 @@ export function FrameworkGuidePage({ slug }: { slug?: string }) {
                           <FrameworkMark framework={item.slug} className="size-4 shrink-0" />
                           <span className="truncate">{item.name}</span>
                         </span>
-                        {item.beta && <span className="font-mono text-[10px] text-warning">beta</span>}
+                        {item.beta && <span className="font-mono text-[10px] text-warning">{tx('beta')}</span>}
                       </Link>
                     </li>
                   )
@@ -185,7 +187,7 @@ export function FrameworkGuidePage({ slug }: { slug?: string }) {
             {guide.relatedDocs.length > 0 && (
               <div className="mt-12 rounded-md border border-border bg-canvas px-5 py-5">
                 <div className="font-mono text-[11px] font-medium tracking-[0.08em] text-subtle uppercase">
-                  Related documentation
+                  {tx("Related documentation")}
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {guide.relatedDocs.map((doc) => (
@@ -203,11 +205,11 @@ export function FrameworkGuidePage({ slug }: { slug?: string }) {
             {/* Quickstart CTA */}
             <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-md border border-border bg-card px-5 py-4">
               <div className="text-xs text-muted-foreground">
-                Ready to deploy your {guide.name} project inside your own AWS account?
+                {tx("Ready to deploy your")} {guide.name} {tx("project inside your own AWS account?")}
               </div>
               <Button asChild size="sm">
                 <Link to="/docs/quickstart">
-                  Quickstart
+                  {tx("Quickstart")}
                   <ArrowRight className="size-3.5" />
                 </Link>
               </Button>
@@ -222,7 +224,7 @@ export function FrameworkGuidePage({ slug }: { slug?: string }) {
                 >
                   <span className="inline-flex items-center gap-1 text-xs text-subtle">
                     <ArrowLeft className="size-3.5" />
-                    Previous framework
+                    {tx("Previous framework")}
                   </span>
                   <span className="mt-1.5 inline-flex items-center gap-2 font-medium text-foreground group-hover:text-signal-ink">
                     <FrameworkMark framework={prev.slug} className="size-4" />
@@ -239,7 +241,7 @@ export function FrameworkGuidePage({ slug }: { slug?: string }) {
                   className="group flex flex-col items-end justify-between border-t border-border p-4 text-right transition-colors hover:bg-canvas sm:border-t-0 sm:border-l"
                 >
                   <span className="inline-flex items-center gap-1 text-xs text-subtle">
-                    Next framework
+                    {tx("Next framework")}
                     <ArrowRight className="size-3.5" />
                   </span>
                   <span className="mt-1.5 inline-flex items-center gap-2 font-medium text-foreground group-hover:text-signal-ink">
@@ -254,7 +256,7 @@ export function FrameworkGuidePage({ slug }: { slug?: string }) {
           {/* Right sticky TOC */}
           <aside className="hidden border-l border-border xl:col-span-2 xl:block">
             <div className="sticky top-16 px-5 py-14">
-              <div className="text-[11px] font-semibold tracking-wider text-subtle uppercase">On this page</div>
+              <div className="text-[11px] font-semibold tracking-wider text-subtle uppercase">{tx("On this page")}</div>
               <ul className="mt-3 space-y-2 border-l border-border pl-3.5 text-xs">
                 {guide.sections.map((sec) => {
                   const active = activeHeading === sec.id

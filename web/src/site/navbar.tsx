@@ -1,3 +1,5 @@
+import { useSiteText } from '#/site/localize'
+import { LanguagePicker } from '#/i18n/provider'
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from '#/site/router'
 import { ArrowRight, Menu, Search } from 'lucide-react'
@@ -8,18 +10,19 @@ import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger 
 import { Tooltip, TooltipContent, TooltipTrigger } from '#/site/ui/tooltip'
 import { cn } from '#/lib/utils'
 
-const NAV_ITEMS = [
-  { label: 'How it works', to: '/#features' },
-  { label: 'Frameworks', to: '/frameworks' },
-  { label: 'Compare', to: '/compare' },
-  { label: 'Docs', to: '/docs' },
-]
-
 /**
  * Logo and links on the left; GitHub and Get started on the right.
  * Search shows on docs and framework guides, where it searches both.
  */
 export function Navbar({ onOpenSearch }: { onOpenSearch?: () => void }) {
+  const tx = useSiteText()
+  const NAV_ITEMS = [
+    { label: tx('How it works'), to: '/#features' },
+    { label: tx('Frameworks'), to: '/frameworks' },
+    { label: tx('Compare'), to: '/compare' },
+    { label: tx('Docs'), to: '/docs' },
+  ]
+
   const { pathname, hash } = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
@@ -52,7 +55,7 @@ export function Navbar({ onOpenSearch }: { onOpenSearch?: () => void }) {
             <Wordmark />
           </Link>
 
-          <nav aria-label="Primary" className="hidden items-center gap-7 md:flex">
+          <nav aria-label={tx("Primary")} className="hidden items-center gap-7 lg:flex">
             {NAV_ITEMS.map((item) => (
               <Link
                 key={item.to}
@@ -68,12 +71,13 @@ export function Navbar({ onOpenSearch }: { onOpenSearch?: () => void }) {
           </nav>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 lg:gap-4">
+          <LanguagePicker compact />
           {showSearch && onOpenSearch && (
             <button
               type="button"
               onClick={onOpenSearch}
-              aria-label="Search docs"
+              aria-label={tx("Search docs")}
               className="hidden cursor-pointer items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground sm:inline-flex"
             >
               <Search className="size-3.5" />
@@ -87,18 +91,18 @@ export function Navbar({ onOpenSearch }: { onOpenSearch?: () => void }) {
                 href={GITHUB_URL}
                 target="_blank"
                 rel="noreferrer"
-                aria-label="forkrail on GitHub"
+                aria-label={tx("forkrail on GitHub")}
                 className="hidden items-center text-muted-foreground transition-colors hover:text-foreground sm:inline-flex"
               >
                 <GithubMark className="size-[18px]" />
               </a>
             </TooltipTrigger>
-            <TooltipContent side="bottom">forkrail on GitHub</TooltipContent>
+            <TooltipContent side="bottom">{tx("forkrail on GitHub")}</TooltipContent>
           </Tooltip>
 
-          <Button asChild size="sm" className="group hidden h-9 px-4 text-[13px] md:inline-flex">
+          <Button asChild size="sm" className="group hidden h-9 px-4 text-[13px] lg:inline-flex">
             <Link to="/docs/quickstart">
-              Get started
+              {tx("Get started")}
               <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
             </Link>
           </Button>
@@ -107,8 +111,8 @@ export function Navbar({ onOpenSearch }: { onOpenSearch?: () => void }) {
             <SheetTrigger asChild>
               <button
                 type="button"
-                className="inline-flex size-8 cursor-pointer items-center justify-center text-foreground md:hidden"
-                aria-label="Open menu"
+                className="inline-flex size-8 cursor-pointer items-center justify-center text-foreground lg:hidden"
+                aria-label={tx("Open menu")}
               >
                 <Menu className="size-5" />
               </button>
@@ -137,7 +141,7 @@ export function Navbar({ onOpenSearch }: { onOpenSearch?: () => void }) {
                     to="/docs/quickstart"
                     className="mt-4 flex h-10 items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground"
                   >
-                    Get started
+                    {tx("Get started")}
                   </Link>
                 </SheetClose>
               </div>

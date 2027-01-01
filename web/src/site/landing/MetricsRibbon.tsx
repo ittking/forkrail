@@ -1,13 +1,15 @@
+import { useSiteText } from '#/site/localize'
 import { FrameSection } from '#/site/landing/Frame'
 
-const FIGURES = [
-  { value: '$0', label: 'forkrail is free and open source' },
-  { value: '0%', label: 'markup on your AWS bill' },
-  { value: 'No limit', label: 'on projects, deploys or teammates' },
-  { value: '~5 s', label: 'to roll production back' },
-]
-
 export function MetricsRibbon() {
+  const tx = useSiteText()
+  const FIGURES = [
+    { value: '$0', label: tx('forkrail is free and open source') },
+    { value: '0%', label: tx('markup on your AWS bill') },
+    { value: tx('No limit'), label: tx('on projects, deploys or teammates') },
+    { value: '~5 s', label: tx('to roll production back') },
+  ]
+
   return (
     <FrameSection inner="p-0">
       <div className="grid grid-cols-2 lg:grid-cols-4">

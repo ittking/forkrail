@@ -1,3 +1,4 @@
+import { useSiteText } from '#/site/localize'
 import { useEffect, useState } from 'react'
 import { Link } from '#/site/router'
 import { ArrowRight } from 'lucide-react'
@@ -14,6 +15,7 @@ const SPOKEN = 'Vercel, Netlify, Render, Railway, Heroku and Northflank.'
 const WORD_MS = 2800
 
 function RotatingWord() {
+  const tx = useSiteText()
   const [index, setIndex] = useState(0)
 
   useEffect(() => {
@@ -24,15 +26,15 @@ function RotatingWord() {
   return (
     <span className="relative inline-grid align-bottom">
       {WORDS.map((w) => (
-        <span key={w} aria-hidden="true" className="invisible [grid-area:1/1]">
-          {w}
+        <span key={tx(w)} aria-hidden="true" className="invisible [grid-area:1/1]">
+          {tx(w)}
         </span>
       ))}
-      <span className="sr-only">{SPOKEN}</span>
+      <span className="sr-only">{tx(SPOKEN)}</span>
       <span aria-hidden="true" className="relative overflow-hidden pb-[0.08em] [grid-area:1/1]">
         {/* a new key remounts the word, which slides up into place (site.css) */}
         <span key={WORDS[index]} className="site-word block text-left text-signal-ink">
-          {WORDS[index]}
+          {tx(WORDS[index])}
         </span>
       </span>
     </span>
@@ -40,14 +42,16 @@ function RotatingWord() {
 }
 
 /** The short facts beside the headline. */
-const SPEC = [
-  ['Price', 'Free and open source'],
-  ['Runs in', 'Your own AWS account'],
-  ['Billing', 'From AWS, at cost'],
-  ['Deploys', 'git push, previews, rollbacks'],
-]
 
 export function HeroSection() {
+  const tx = useSiteText()
+  const SPEC = [
+    [tx('Price'), tx('Free and open source')],
+    [tx('Runs in'), tx('Your own AWS account')],
+    [tx('Billing'), tx('From AWS, at cost')],
+    [tx('Deploys'), tx('git push, previews, rollbacks')],
+  ]
+
   return (
     <FrameSection
       topRule={false}
@@ -62,27 +66,26 @@ export function HeroSection() {
             className="group inline-flex items-center gap-2.5 font-mono text-[11.5px] font-medium tracking-[0.08em] text-muted-foreground uppercase transition-colors hover:text-foreground"
           >
             <span className="size-2 rounded-[2px] bg-signal-mark" />
-            Public beta
+            {tx("Public beta")}
             <ArrowRight className="size-3 transition-transform group-hover:translate-x-0.5" />
           </Link>
 
           {/* lg:-mr-10 lets the headline use the empty gutter beside it, so "to Northflank." still fits on the first line */}
           <h1 className="font-statement mt-5 text-[clamp(2rem,3.9vw,3.1rem)] leading-[1.1] text-foreground lg:-mr-10">
-            The true alternative to <RotatingWord />
+            {tx("The true alternative to")} <RotatingWord />
             <br />
-            <span className="text-muted-foreground">Open source, on your own AWS.</span>
+            <span className="text-muted-foreground">{tx("Open source, on your own AWS.")}</span>
           </h1>
 
           <p className="mt-5 max-w-[54ch] text-base leading-relaxed text-muted-foreground sm:text-[17px]">
-            Git deploys, preview URLs, instant rollbacks, a firewall and spend limits for your websites and APIs,
-            running in your AWS account. AWS bills you directly, with nothing added.
+            {tx("Git deploys, preview URLs, instant rollbacks, a firewall and spend limits for your websites and APIs, running in your AWS account. AWS bills you directly, with nothing added.")}
           </p>
 
           <InstallActions
             className="mt-8"
             more={
               <Link to="/docs/quickstart" className="group inline-flex items-center gap-1.5 transition-colors hover:text-foreground">
-                Quickstart
+                {tx("Quickstart")}
                 <ArrowRight className="size-3 transition-transform group-hover:translate-x-0.5" />
               </Link>
             }
@@ -103,7 +106,7 @@ export function HeroSection() {
       <div className="group/hero relative mt-12 max-h-[300px] overflow-hidden sm:mt-14 sm:max-h-[560px]">
         <Screenshot
           src="/screens/projects.webp"
-          alt="The forkrail dashboard: projects for the Acme team with their domains, latest commits, traffic and this month's usage"
+          alt={tx("The forkrail dashboard: projects for the Acme team with their domains, latest commits, traffic and this month's usage")}
           url="dashboard.acme.dev/projects"
           priority
           className="rounded-b-none border-b-0 transition-transform duration-500 ease-out group-hover/hero:-translate-y-1.5"

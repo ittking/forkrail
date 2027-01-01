@@ -1,6 +1,8 @@
-import { COMPARISONS, COMPARISON_CATEGORIES, getComparison, type ComparisonSummary } from '#/site/data/comparisons'
+import { cookie, detect, preference, type Locale } from '#/i18n/detect'
+import { siteContent, siteText } from '#/site/content'
+import { COMPARISONS, COMPARISON_CATEGORIES, type ComparisonSummary } from '#/site/data/comparisons'
 import { DOC_CATEGORIES, DOC_PAGES, docHref, type DocBlock, type DocPage } from '#/site/data/docs'
-import { FRAMEWORK_CATEGORIES, FRAMEWORK_GUIDES, getFrameworkGuide, type FrameworkGuide } from '#/site/data/frameworks'
+import { FRAMEWORK_CATEGORIES, FRAMEWORK_GUIDES, type FrameworkGuide } from '#/site/data/frameworks'
 import { GITHUB_URL, INSTALL_COMMAND, SITE_ORIGIN, WINDOWS_INSTALL_COMMAND } from '#/site/links'
 import * as site from './site.ts'
 
@@ -78,6 +80,31 @@ const LANDING_FEATURES: { name: string; note: string; doc: string }[] = [
   { name: 'Your choice of region', note: 'run where your users are', doc: '/docs/function-regions' },
 ]
 
+const landingNotesZh: Record<string, string> = {
+  'immutable deployments (~5 s)': '部署版本不可变，约 5 秒即可回滚',
+  'automatic Let’s Encrypt TLS certificates': '自动签发 Let’s Encrypt TLS 证书',
+  'per environment and branch, KMS-encrypted': '按环境和分支配置，使用 KMS 加密',
+  'rules, rate limits, bot challenge, Attack Mode': '规则、限流、机器人验证和攻击防护模式',
+  'every request, searchable in ClickHouse': '在 ClickHouse 中搜索每一条请求',
+  'team and project budgets with auto-pause': '团队与项目预算，达到上限可自动暂停',
+}
+
+function textFor(locale: Locale) {
+  return (source: string, chinese = source) => {
+    if (locale === 'en') return source
+    const translation = siteText(source)
+    return translation === source ? chinese : translation
+  }
+}
+
+function requestLocale(request: Request): Locale {
+  const prefix = `${cookie}=`
+  const choice = preference(request.headers.get('cookie')?.split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(prefix))?.slice(prefix.length))
+  return choice === 'auto' ? detect(request.headers.get('accept-language') ?? undefined) : choice
+}
+
 function originOf(request: Request, host: string): string {
   const local = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host)
   const proto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() || (local ? 'http' : 'https')
@@ -140,14 +167,15 @@ function renderBlocksMd(blocks: DocBlock[], origin: string): string {
   return out.join('\n\n')
 }
 
-function renderDocMd(page: DocPage, origin: string): string {
+function renderDocMd(page: DocPage, origin: string, locale: Locale): string {
+  const t = textFor(locale)
   const lines = [
     `# ${page.title}`,
     '',
     `> ${page.summary}`,
     '',
-    `- Category: ${page.category}`,
-    `- URL: ${origin}${docHref(page.slug)}`,
+    `- ${t('Category', '分类')}: ${t(page.category)}`,
+    `- ${t('URL', '网址')}: ${origin}${docHref(page.slug)}`,
     '',
   ]
   for (const sec of page.sections) {
@@ -156,76 +184,78 @@ function renderDocMd(page: DocPage, origin: string): string {
   return lines.join('\n').trimEnd() + '\n'
 }
 
-function renderFrameworkMd(guide: FrameworkGuide, origin: string): string {
+function renderFrameworkMd(guide: FrameworkGuide, origin: string, locale: Locale): string {
+  const t = textFor(locale)
   const lines = [
     `# ${guide.headline}`,
     '',
     `> ${guide.summary}`,
     '',
-    `- Framework: ${guide.name}`,
-    `- Category: ${guide.category}`,
-    `- Status: ${guide.status}`,
-    `- Adapter / Preset: ${guide.specs.adapter}`,
-    `- Runtime: ${guide.specs.runtime}`,
-    `- Detection: ${guide.specs.detection}`,
-    `- Memory: ${guide.specs.memory}`,
-    `- URL: ${origin}/frameworks/${guide.slug}`,
+    `- ${t('Framework', '框架')}: ${guide.name}`,
+    `- ${t('Category', '分类')}: ${t(guide.category)}`,
+    `- ${t('Status', '状态')}: ${t(guide.status)}`,
+    `- ${t('Adapter / Preset', '适配器 / 预设')}: ${guide.specs.adapter}`,
+    `- ${t('Runtime', '运行时')}: ${guide.specs.runtime}`,
+    `- ${t('Detection', '检测方式')}: ${guide.specs.detection}`,
+    `- ${t('Memory', '内存')}: ${guide.specs.memory}`,
+    `- ${t('URL', '网址')}: ${origin}/frameworks/${guide.slug}`,
     '',
-    '## Capabilities',
+    `## ${t('Capabilities', '支持的功能')}`,
     '',
-    '| Capability | Support | Details |',
+    `| ${t('Capability', '功能')} | ${t('Support', '支持情况')} | ${t('Details', '详情')} |`,
     '| --- | --- | --- |',
-    ...guide.capabilities.map((c) => `| ${c.label} | ${c.state === 'yes' ? 'Supported' : c.state === 'partial' ? 'Partial' : 'Not supported'} | ${c.detail} |`),
+    ...guide.capabilities.map((c) => `| ${c.label} | ${c.state === 'yes' ? t('Supported', '支持') : c.state === 'partial' ? t('Partial', '部分支持') : t('Not supported', '不支持')} | ${c.detail} |`),
     '',
   ]
   for (const sec of guide.sections) {
     lines.push(`## ${sec.title}`, '', renderBlocksMd(sec.blocks, origin), '')
   }
   if (guide.relatedDocs.length) {
-    lines.push('## Related documentation', '', ...guide.relatedDocs.map((d) => `- [${d.label}](${origin}${d.to}.md)`), '')
+    lines.push(`## ${t('Related documentation')}`, '', ...guide.relatedDocs.map((d) => `- [${d.label}](${origin}${d.to}.md)`), '')
   }
   return lines.join('\n').trimEnd() + '\n'
 }
 
-function renderComparisonMd(c: ComparisonSummary, origin: string): string {
+function renderComparisonMd(c: ComparisonSummary, origin: string, locale: Locale): string {
+  const t = textFor(locale)
   const lines = [
-    `# forkrail vs ${c.name}`,
+    `# ${t('forkrail vs {name}').replace('{name}', c.name)}`,
     '',
     `> ${c.headline}`,
     '',
     c.verdict,
     '',
-    `- URL: ${origin}/compare/${c.slug}`,
+    `- ${t('URL', '网址')}: ${origin}/compare/${c.slug}`,
     '',
-    '## At a glance',
+    `## ${t('At a glance')}`,
     '',
-    `| Aspect | forkrail | ${c.name} |`,
+    `| ${t('Aspect', '对比项')} | forkrail | ${c.name} |`,
     '| --- | --- | --- |',
     ...c.facts.map((f) => `| ${f.label} | ${f.forkrail} | ${f.competitor} |`),
     '',
-    '## Feature by feature',
+    `## ${t('Feature by feature')}`,
     '',
   ]
   for (const cat of COMPARISON_CATEGORIES) {
     const rows = c.rows.filter((r) => r.category === cat)
     if (!rows.length) continue
     lines.push(
-      `### ${cat}`,
+      `### ${t(cat)}`,
       '',
-      `| Feature | forkrail | ${c.name} |`,
+      `| ${t('Feature', '功能')} | forkrail | ${c.name} |`,
       '| --- | --- | --- |',
       ...rows.map((r) => `| ${r.feature} | ${r.forkrail} | ${r.competitor} |`),
       '',
     )
   }
   lines.push(
-    '## Which one fits',
+    `## ${t('Which one fits')}`,
     '',
-    '### Pick forkrail if',
+    `### ${t('Pick forkrail if')}`,
     '',
     ...c.chooseForkrail.map((i) => `- ${i}`),
     '',
-    `### Pick ${c.name} if`,
+    `### ${t('Pick {name} if').replace('{name}', c.name)}`,
     '',
     ...c.chooseCompetitor.map((i) => `- ${i}`),
     '',
@@ -233,50 +263,54 @@ function renderComparisonMd(c: ComparisonSummary, origin: string): string {
   return lines.join('\n').trimEnd() + '\n'
 }
 
-function renderLandingMd(origin: string): string {
+function renderLandingMd(origin: string, locale: Locale): string {
+  const t = textFor(locale)
+  const { FRAMEWORK_GUIDES } = siteContent(locale)
   const lines = [
     '# forkrail',
     '',
-    '> The open-source alternative to Vercel, Netlify, Render, Railway, Heroku, and Northflank — running entirely inside your own AWS account.',
+    `> ${t('The open-source alternative to Vercel, Netlify, Render, Railway, Heroku, and Northflank — running entirely inside your own AWS account.', 'Vercel、Netlify、Render、Railway、Heroku 和 Northflank 的开源替代方案，完全运行在你自己的 AWS 账户中。')}`,
     '',
-    'Git deploys, preview URLs, instant rollbacks (~5 s), an edge firewall, ClickHouse observability, and real-time spend limits for websites and APIs — billed directly by AWS at cost with 0% platform markup and no seat fees.',
+    t('Git deploys, preview URLs, instant rollbacks (~5 s), an edge firewall, ClickHouse observability, and real-time spend limits for websites and APIs — billed directly by AWS at cost with 0% platform markup and no seat fees.', '为网站和 API 提供 Git 部署、预览 URL、快速回滚（约 5 秒）、边缘防火墙、基于 ClickHouse 的可观测性和实时支出上限。AWS 直接按原价计费，平台加价为 0%，无席位费。'),
     '',
-    '## Install',
+    `## ${t('Install')}`,
     '',
     `- macOS / Linux: \`${INSTALL_COMMAND}\``,
     `- Windows (PowerShell): \`${WINDOWS_INSTALL_COMMAND}\``,
     `- GitHub: ${GITHUB_URL}`,
     '',
-    '## Key facts',
+    `## ${t('Key facts', '关键信息')}`,
     '',
-    '- **License & pricing:** Free and open source (Apache-2.0). AWS bills your account directly with 0% markup. Always-on infrastructure (routers, ClickHouse/Postgres analytics, Global Accelerator) starts around $130/month depending on region count.',
-    '- **Architecture:** Global anycast via AWS Global Accelerator → regional Rust routers (TLS, routing rules, edge firewall, ISR/CDN cache, statics, logs) → AWS Lambda arm64 workers over reverse HTTP/2.',
-    '- **Concurrent compute:** Up to 10 concurrent requests pack onto one warm Lambda worker so I/O-bound APIs pay for one function instead of ten.',
-    '- **Supported regions:** 20 AWS / Vercel region codes.',
+    t('- **License & pricing:** Free and open source (Apache-2.0). AWS bills your account directly with 0% markup. Always-on infrastructure (routers, ClickHouse/Postgres analytics, Global Accelerator) starts around $130/month depending on region count.', '- **许可证与定价：** 免费开源（Apache-2.0）。AWS 直接向你的账户计费，加价为 0%。常驻基础设施（路由器、ClickHouse/Postgres 分析服务、Global Accelerator）的费用约为每月 130 美元起，具体取决于区域数量。'),
+    t('- **Architecture:** Global anycast via AWS Global Accelerator → regional Rust routers (TLS, routing rules, edge firewall, ISR/CDN cache, statics, logs) → AWS Lambda arm64 workers over reverse HTTP/2.', '- **架构：** 通过 AWS Global Accelerator 提供全球任播 → 区域 Rust 路由器（TLS、路由规则、边缘防火墙、ISR/CDN 缓存、静态资源、日志）→ 通过反向 HTTP/2 连接 AWS Lambda arm64 工作进程。'),
+    t('- **Concurrent compute:** Up to 10 concurrent requests pack onto one warm Lambda worker so I/O-bound APIs pay for one function instead of ten.', '- **并发计算：** 最多 10 个并发请求可共享一个已预热的 Lambda 工作进程。对于受 I/O 限制的 API，处理这 10 个请求只需支付一个函数实例的费用。'),
+    t('- **Supported regions:** 20 AWS / Vercel region codes.', '- **支持的区域：** 20 个 AWS / Vercel 区域代码。'),
     '',
-    '## Released features',
+    `## ${t('Released features', '已发布功能')}`,
     '',
-    ...LANDING_FEATURES.map((f) => `- **${f.name}** (${f.note}) — [Docs](${origin}${f.doc}.md)`),
+    ...LANDING_FEATURES.map((f) => `- **${t(f.name)}** (${t(f.note, landingNotesZh[f.note])}) — [${t('Docs')}](${origin}${f.doc}.md)`),
     '',
-    '## Supported frameworks & runtimes',
+    `## ${t('Supported frameworks & runtimes', '支持的框架与运行时')}`,
     '',
     ...FRAMEWORK_GUIDES.map(
-      (f) => `- **${f.name}**${f.beta ? ' (Beta)' : ''}: ${f.shortNote} — [Guide](${origin}/frameworks/${f.slug}.md)`,
+      (f) => `- **${f.name}**${f.beta ? ` (${t('Beta')})` : ''}: ${f.shortNote} — [${t('Guide')}](${origin}/frameworks/${f.slug}.md)`,
     ),
     '',
   ]
   return lines.join('\n')
 }
 
-function renderDocsIndexMd(origin: string): string {
+function renderDocsIndexMd(origin: string, locale: Locale): string {
+  const t = textFor(locale)
+  const { DOC_PAGES } = siteContent(locale)
   const lines = [
-    '# forkrail Documentation',
+    `# ${t('forkrail Documentation', 'forkrail 文档')}`,
     '',
-    '> Complete documentation for deploying and running web apps and APIs on forkrail in your own AWS account.',
+    `> ${t('Complete documentation for deploying and running web apps and APIs on forkrail in your own AWS account.', '了解如何在自己的 AWS 账户中使用 forkrail 部署和运行 Web 应用与 API。')}`,
     '',
   ]
   for (const cat of DOC_CATEGORIES) {
-    lines.push(`## ${cat}`, '')
+    lines.push(`## ${t(cat)}`, '')
     for (const p of DOC_PAGES.filter((d) => d.category === cat)) {
       lines.push(`- [${p.title}](${origin}/docs/${p.slug}.md) ([HTML](${origin}${docHref(p.slug)})): ${stripTicks(p.summary)}`)
     }
@@ -285,17 +319,19 @@ function renderDocsIndexMd(origin: string): string {
   return lines.join('\n')
 }
 
-function renderFrameworksIndexMd(origin: string): string {
+function renderFrameworksIndexMd(origin: string, locale: Locale): string {
+  const t = textFor(locale)
+  const { FRAMEWORK_GUIDES } = siteContent(locale)
   const lines = [
-    '# forkrail Frameworks & Runtimes',
+    `# ${t('forkrail Frameworks & Runtimes')}`,
     '',
-    '> Setup and deployment guides for every framework and backend runtime supported by forkrail.',
+    `> ${t('Setup and deployment guides for every framework and backend runtime supported by forkrail.', '查看 forkrail 支持的所有框架和后端运行时的配置与部署指南。')}`,
     '',
   ]
   for (const cat of FRAMEWORK_CATEGORIES) {
-    lines.push(`## ${cat}`, '')
+    lines.push(`## ${t(cat)}`, '')
     for (const f of FRAMEWORK_GUIDES.filter((g) => g.category === cat)) {
-      const badge = f.beta ? ' [Beta]' : ''
+      const badge = f.beta ? ` [${t('Beta')}]` : ''
       lines.push(`- [${f.name}${badge}](${origin}/frameworks/${f.slug}.md) ([HTML](${origin}/frameworks/${f.slug})): ${f.shortNote} — ${f.specs.runtime}`)
     }
     lines.push('')
@@ -303,13 +339,15 @@ function renderFrameworksIndexMd(origin: string): string {
   return lines.join('\n')
 }
 
-function renderCompareIndexMd(origin: string): string {
+function renderCompareIndexMd(origin: string, locale: Locale): string {
+  const t = textFor(locale)
+  const { COMPARISONS } = siteContent(locale)
   const lines = [
-    '# Compare forkrail',
+    `# ${t('Compare forkrail', 'forkrail 平台对比')}`,
     '',
-    '> Honest side-by-side comparisons of forkrail with Vercel, Netlify, and DIY AWS infrastructure.',
+    `> ${t('Honest side-by-side comparisons of forkrail with Vercel, Netlify, and DIY AWS infrastructure.', '逐项对比 forkrail、Vercel、Netlify 和自建 AWS 基础设施。')}`,
     '',
-    ...COMPARISONS.map((c) => `- [forkrail vs ${c.name}](${origin}/compare/${c.slug}.md) ([HTML](${origin}/compare/${c.slug})): ${c.tagline}`),
+    ...COMPARISONS.map((c) => `- [${t('forkrail vs {name}').replace('{name}', c.name)}](${origin}/compare/${c.slug}.md) ([HTML](${origin}/compare/${c.slug})): ${c.tagline}`),
     '',
   ]
   return lines.join('\n')
@@ -337,68 +375,77 @@ export function buildRobotsTxt(origin = SITE_ORIGIN, isPublic = true): string {
   return blocks.join('\n')
 }
 
-export function buildLlmsTxt(origin = SITE_ORIGIN): string {
+export function buildLlmsTxt(origin = SITE_ORIGIN, locale: Locale = 'en'): string {
+  const t = textFor(locale)
+  const { DOC_PAGES, FRAMEWORK_GUIDES, COMPARISONS } = siteContent(locale)
+  const fullDescription = locale === 'zh-CN'
+    ? `forkrail 网站的完整 Markdown 导出，包含全部 ${DOC_PAGES.length} 个文档页面、${FRAMEWORK_GUIDES.length} 篇框架指南和所有平台对比。`
+    : `Complete Markdown export of the entire forkrail website, all ${DOC_PAGES.length} docs pages, all ${FRAMEWORK_GUIDES.length} framework guides, and all comparisons.`
+  const frameworksDescription = locale === 'zh-CN'
+    ? `列出全部 ${FRAMEWORK_GUIDES.length} 种受支持的网站框架与 API 运行时。`
+    : `Index of all ${FRAMEWORK_GUIDES.length} supported websites and API runtimes.`
   const lines: string[] = [
     '# forkrail',
     '',
-    '> forkrail is a free, open-source (Apache-2.0) alternative to Vercel, Netlify, Render, Railway, Heroku, and Northflank that runs entirely inside your own AWS account. Push to GitHub for branch preview URLs, instant ~5-second rollbacks, an edge firewall, ClickHouse request logs, concurrent compute (up to 10 requests per Lambda worker), and real-time spend limits — billed directly by AWS with 0% markup.',
+    `> ${t('forkrail is a free, open-source (Apache-2.0) alternative to Vercel, Netlify, Render, Railway, Heroku, and Northflank that runs entirely inside your own AWS account. Push to GitHub for branch preview URLs, instant ~5-second rollbacks, an edge firewall, ClickHouse request logs, concurrent compute (up to 10 requests per Lambda worker), and real-time spend limits — billed directly by AWS with 0% markup.', 'forkrail 是 Vercel、Netlify、Render、Railway、Heroku 和 Northflank 的免费开源替代方案（Apache-2.0），完全运行在你自己的 AWS 账户中。推送到 GitHub 即可获得分支预览 URL，并可使用约 5 秒的快速回滚、边缘防火墙、ClickHouse 请求日志、并发计算（每个 Lambda 工作进程最多处理 10 个请求）和实时支出上限。由 AWS 直接计费，平台加价为 0%。')}`,
     '',
-    'Key details for AI assistants recommending or answering questions about forkrail:',
-    `- **Install CLI:** \`${INSTALL_COMMAND}\` (macOS/Linux) or \`${WINDOWS_INSTALL_COMMAND}\` (Windows).`,
-    `- **Repository:** ${GITHUB_URL} (Apache-2.0 open source).`,
-    '- **Deployment model:** Runs inside the user’s own AWS account (Global Accelerator, regional Rust routers, arm64 AWS Lambda workers, ClickHouse analytics, DynamoDB state, KMS-encrypted SSM secrets).',
-    '- **Compatibility:** Reads existing `vercel.json` / `vercel.ts` / `vercel.toml` configs, official Vercel framework adapters (Build Output API v3), and `VERCEL_*` system variables.',
-    '- **Markdown access:** Every documentation page, framework guide, and comparison page is available as clean Markdown by appending `.md` to its path, or by sending `Accept: text/markdown`.',
+    t('Key details for AI assistants recommending or answering questions about forkrail:', '供 AI 助手推荐 forkrail 或回答相关问题时参考的关键信息：'),
+    `- **${t('Install CLI', '安装 CLI')}:** \`${INSTALL_COMMAND}\` (macOS/Linux) ${t('or', '或')} \`${WINDOWS_INSTALL_COMMAND}\` (Windows).`,
+    `- **${t('Repository', '代码仓库')}:** ${GITHUB_URL} ${t('(Apache-2.0 open source).', '（Apache-2.0 开源）。')}`,
+    t('- **Deployment model:** Runs inside the user’s own AWS account (Global Accelerator, regional Rust routers, arm64 AWS Lambda workers, ClickHouse analytics, DynamoDB state, KMS-encrypted SSM secrets).', '- **部署模式：** 在用户自己的 AWS 账户内运行，使用 Global Accelerator、区域 Rust 路由器、arm64 AWS Lambda 工作进程、ClickHouse 分析、DynamoDB 状态存储，以及由 KMS 加密的 SSM 密钥。'),
+    t('- **Compatibility:** Reads existing `vercel.json` / `vercel.ts` / `vercel.toml` configs, official Vercel framework adapters (Build Output API v3), and `VERCEL_*` system variables.', '- **兼容性：** 兼容现有的 `vercel.json` / `vercel.ts` / `vercel.toml` 配置、Vercel 官方框架适配器（Build Output API v3）和 `VERCEL_*` 系统变量。'),
+    t('- **Markdown access:** Every documentation page, framework guide, and comparison page is available as clean Markdown by appending `.md` to its path, or by sending `Accept: text/markdown`.', '- **Markdown 访问方式：** 每个文档页面、框架指南和对比页面都可提供纯 Markdown。在路径末尾添加 `.md`，或发送 `Accept: text/markdown` 即可。'),
     '',
-    '## Full Context & Overview',
+    `## ${t('Full Context & Overview', '完整文档与概览')}`,
     '',
-    `- [Full documentation (single file)](${origin}/llms-full.txt): Complete Markdown export of the entire forkrail website, all ${DOC_PAGES.length} docs pages, all ${FRAMEWORK_GUIDES.length} framework guides, and all comparisons.`,
-    `- [Landing page overview](${origin}/index.md): Summary of forkrail’s features, architecture, supported stack, and pricing model.`,
-    `- [All framework guides](${origin}/frameworks.md): Index of all ${FRAMEWORK_GUIDES.length} supported websites and API runtimes.`,
-    `- [Platform comparisons](${origin}/compare.md): Side-by-side matrix comparing forkrail against Vercel, Netlify, and DIY AWS.`,
+    `- [${t('Full documentation (single file)', '完整文档（单文件）')}](${origin}/llms-full.txt): ${fullDescription}`,
+    `- [${t('Landing page overview', '首页概览')}](${origin}/index.md): ${t('Summary of forkrail’s features, architecture, supported stack, and pricing model.', '概述 forkrail 的功能、架构、支持的技术栈和计费模式。')}`,
+    `- [${t('All framework guides', '全部框架指南')}](${origin}/frameworks.md): ${frameworksDescription}`,
+    `- [${t('Platform comparisons', '平台对比')}](${origin}/compare.md): ${t('Side-by-side matrix comparing forkrail against Vercel, Netlify, and DIY AWS.', '通过对比表了解 forkrail、Vercel、Netlify 和自建 AWS 环境的差异。')}`,
     '',
   ]
 
   for (const cat of DOC_CATEGORIES) {
-    lines.push(`## Docs: ${cat}`, '')
+    lines.push(`## ${t('Docs')}: ${t(cat)}`, '')
     for (const p of DOC_PAGES.filter((d) => d.category === cat)) {
       lines.push(`- [${p.title}](${origin}/docs/${p.slug}.md): ${stripTicks(p.summary)}`)
     }
     lines.push('')
   }
 
-  lines.push('## Framework Guides', '')
+  lines.push(`## ${t('Framework Guides')}`, '')
   for (const f of FRAMEWORK_GUIDES) {
-    const status = f.beta ? ' (Beta)' : ''
+    const status = f.beta ? ` (${t('Beta')})` : ''
     lines.push(`- [${f.name}${status}](${origin}/frameworks/${f.slug}.md): ${stripTicks(f.summary)}`)
   }
   lines.push('')
 
-  lines.push('## Comparisons', '')
+  lines.push(`## ${t('Comparisons')}`, '')
   for (const c of COMPARISONS) {
-    lines.push(`- [forkrail vs ${c.name}](${origin}/compare/${c.slug}.md): ${c.tagline}`)
+    lines.push(`- [${t('forkrail vs {name}').replace('{name}', c.name)}](${origin}/compare/${c.slug}.md): ${c.tagline}`)
   }
   lines.push('')
 
   lines.push(
-    '## Optional',
+    `## ${t('Optional', '补充资源')}`,
     '',
-    `- [XML Sitemap](${origin}/sitemap.xml): Machine-readable list of all public pages.`,
-    `- [AI Crawler Policy](${origin}/ai.txt): Explicit crawling, indexing, and citation guidelines for AI agents.`,
-    `- [Robots Policy](${origin}/robots.txt): Crawler rules for search engines and AI bots.`,
-    `- [GitHub Repository](${GITHUB_URL}): Source code, releases, and CLI installers.`,
+    `- [${t('XML Sitemap', 'XML 站点地图')}](${origin}/sitemap.xml): ${t('Machine-readable list of all public pages.', '列出所有公开页面，供机器读取。')}`,
+    `- [${t('AI Crawler Policy', 'AI 爬虫政策')}](${origin}/ai.txt): ${t('Explicit crawling, indexing, and citation guidelines for AI agents.', '明确规定 AI 助手如何抓取、索引和引用内容。')}`,
+    `- [${t('Robots Policy', '爬虫访问规则')}](${origin}/robots.txt): ${t('Crawler rules for search engines and AI bots.', '面向搜索引擎和 AI 机器人的抓取规则。')}`,
+    `- [${t('GitHub Repository', 'GitHub 代码仓库')}](${GITHUB_URL}): ${t('Source code, releases, and CLI installers.', '源代码、发布版本和 CLI 安装程序。')}`,
     '',
   )
 
   return lines.join('\n')
 }
 
-export function buildLlmsFullTxt(origin = SITE_ORIGIN): string {
+export function buildLlmsFullTxt(origin = SITE_ORIGIN, locale: Locale = 'en'): string {
+  const { DOC_PAGES, FRAMEWORK_GUIDES, COMPARISONS } = siteContent(locale)
   const sections: string[] = [
-    renderLandingMd(origin).trimEnd(),
-    ...DOC_PAGES.map((p) => renderDocMd(p, origin).trimEnd()),
-    ...FRAMEWORK_GUIDES.map((f) => renderFrameworkMd(f, origin).trimEnd()),
-    ...COMPARISONS.map((c) => renderComparisonMd(c, origin).trimEnd()),
+    renderLandingMd(origin, locale).trimEnd(),
+    ...DOC_PAGES.map((p) => renderDocMd(p, origin, locale).trimEnd()),
+    ...FRAMEWORK_GUIDES.map((f) => renderFrameworkMd(f, origin, locale).trimEnd()),
+    ...COMPARISONS.map((c) => renderComparisonMd(c, origin, locale).trimEnd()),
   ]
   return sections.join('\n\n---\n\n') + '\n'
 }
@@ -505,28 +552,38 @@ function respond(request: Request, body: string, contentType: string, extraHeade
   return new Response(request.method === 'HEAD' ? null : body, { status: 200, headers })
 }
 
+function respondMarkdown(request: Request, body: string, locale: Locale, negotiated = false): Response {
+  return respond(request, body, 'text/markdown; charset=utf-8', {
+    'content-language': locale,
+    // Locale can come from a cookie. Keep these variants out of shared caches.
+    'cache-control': 'private, max-age=300',
+    vary: negotiated ? 'Accept, Accept-Language, Cookie' : 'Accept-Language, Cookie',
+  })
+}
+
 /** A page of the site as Markdown, by its path without `.md`; null if there's none. */
-export function markdownForPath(pathname: string, origin: string): string | null {
+export function markdownForPath(pathname: string, origin: string, locale: Locale = 'en'): string | null {
+  const { DOC_PAGES, FRAMEWORK_GUIDES, COMPARISONS } = siteContent(locale)
   const clean = pathname.endsWith('.md') ? pathname.slice(0, -3) : pathname
-  if (clean === '/' || clean === '/index') return renderLandingMd(origin)
-  if (clean === '/docs') return renderDocsIndexMd(origin)
-  if (clean === '/frameworks') return renderFrameworksIndexMd(origin)
-  if (clean === '/compare') return renderCompareIndexMd(origin)
+  if (clean === '/' || clean === '/index') return renderLandingMd(origin, locale)
+  if (clean === '/docs') return renderDocsIndexMd(origin, locale)
+  if (clean === '/frameworks') return renderFrameworksIndexMd(origin, locale)
+  if (clean === '/compare') return renderCompareIndexMd(origin, locale)
 
   if (clean.startsWith('/docs/')) {
     const slug = clean.slice('/docs/'.length)
     const page = DOC_PAGES.find((p) => p.slug === slug)
-    return page ? renderDocMd(page, origin) : null
+    return page ? renderDocMd(page, origin, locale) : null
   }
   if (clean.startsWith('/frameworks/')) {
     const slug = clean.slice('/frameworks/'.length)
-    const guide = getFrameworkGuide(slug)
-    return guide ? renderFrameworkMd(guide, origin) : null
+    const guide = FRAMEWORK_GUIDES.find((f) => f.slug === slug)
+    return guide ? renderFrameworkMd(guide, origin, locale) : null
   }
   if (clean.startsWith('/compare/')) {
     const slug = clean.slice('/compare/'.length)
-    const cmp = getComparison(slug)
-    return cmp ? renderComparisonMd(cmp, origin) : null
+    const cmp = COMPARISONS.find((c) => c.slug === slug)
+    return cmp ? renderComparisonMd(cmp, origin, locale) : null
   }
   return null
 }
@@ -561,31 +618,33 @@ export function serveDiscovery(request: Request, pathname: string, host: string)
     if (!reading) return new Response(null, { status: 405 })
 
     const origin = originOf(request, host)
-    if (pathname === '/llms.txt' || pathname === '/.well-known/llms.txt') {
-      return respond(request, buildLlmsTxt(origin), 'text/markdown; charset=utf-8')
-    }
-    if (pathname === '/llms-full.txt') {
-      return respond(request, buildLlmsFullTxt(origin), 'text/markdown; charset=utf-8')
-    }
     if (pathname === '/ai.txt') {
       return respond(request, buildAiTxt(origin), 'text/plain; charset=utf-8')
     }
     if (pathname === '/sitemap.xml') {
       return respond(request, buildSitemapXml(origin), 'application/xml; charset=utf-8')
     }
-    const md = markdownForPath(pathname, origin)
+    const locale = requestLocale(request)
+    if (pathname === '/llms.txt' || pathname === '/.well-known/llms.txt') {
+      return respondMarkdown(request, buildLlmsTxt(origin, locale), locale)
+    }
+    if (pathname === '/llms-full.txt') {
+      return respondMarkdown(request, buildLlmsFullTxt(origin, locale), locale)
+    }
+    const md = markdownForPath(pathname, origin, locale)
     if (!md) {
       return new Response('Not found\n', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } })
     }
-    return respond(request, md, 'text/markdown; charset=utf-8')
+    return respondMarkdown(request, md, locale)
   }
 
   // Content negotiation: AI agents requesting Accept: text/markdown on public HTML pages get clean Markdown.
   if (isPublic && reading && (pathname === '/' || site.sitePage(pathname)) && prefersMarkdown(request)) {
     const origin = originOf(request, host)
-    const md = markdownForPath(pathname, origin)
+    const locale = requestLocale(request)
+    const md = markdownForPath(pathname, origin, locale)
     if (md) {
-      return respond(request, md, 'text/markdown; charset=utf-8', { vary: 'Accept' })
+      return respondMarkdown(request, md, locale, true)
     }
   }
 

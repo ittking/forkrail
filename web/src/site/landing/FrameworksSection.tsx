@@ -1,38 +1,39 @@
+import { useSiteText } from '#/site/localize'
 import { Link } from '#/site/router'
 import { ArrowRight, ArrowUpRight } from 'lucide-react'
 import { FrameworkMark, type FrameworkSlug } from '#/site/brand'
 import { SectionIntro } from '#/site/landing/Ambient'
 import { FrameSection } from '#/site/landing/Frame'
 
-const STACK: { slug: FrameworkSlug; name: string; note: string; beta?: boolean }[] = [
-  { slug: 'sveltekit', name: 'SvelteKit', note: '@sveltejs/adapter-vercel · ssr + isr + images' },
-  { slug: 'astro', name: 'Astro', note: '@astrojs/vercel · islands + edge middleware' },
-  { slug: 'nuxt', name: 'Nuxt', note: 'nitro vercel preset · routeRules + crons' },
-  { slug: 'tanstack-start', name: 'TanStack Start', note: 'streaming ssr · powers forkrail’s own dashboard' },
-  { slug: 'react-router', name: 'React Router', note: 'react router 7 · vercelPreset() verbatim' },
-  { slug: 'remix', name: 'Remix', note: 'remix 2 · streaming loaders & actions' },
-  { slug: 'vite', name: 'Vite', note: 'zero-lambda content-hashed s3 delivery' },
-  { slug: 'fastapi', name: 'FastAPI', note: 'python 3.13 arm64 · 10× concurrent asgi' },
-  { slug: 'django', name: 'Django', note: 'python 3.13 · same-vpc rds + kms secrets' },
-  { slug: 'flask', name: 'Flask', note: 'python 3.13 wsgi · zero wrapper needed' },
-  { slug: 'express', name: 'Express', note: 'node 24 arm64 · loopback http/1.1' },
-  { slug: 'hono', name: 'Hono', note: 'web fetch standard · native typescript' },
-  { slug: 'go', name: 'Go', note: 'compiled arm64 binary · low-memory cold starts' },
-  { slug: 'rust', name: 'Rust', note: 'cargo [[bin]] · native aarch64 release' },
-  { slug: 'nextjs', name: 'Next.js', note: 'shared router cache & tag revalidation' },
-]
-
 export function FrameworksSection() {
+  const tx = useSiteText()
+  const STACK: { slug: FrameworkSlug; name: string; note: string; beta?: boolean }[] = [
+    { slug: 'sveltekit', name: 'SvelteKit', note: tx('@sveltejs/adapter-vercel · ssr + isr + images') },
+    { slug: 'astro', name: 'Astro', note: tx('@astrojs/vercel · islands + edge middleware') },
+    { slug: 'nuxt', name: 'Nuxt', note: tx('nitro vercel preset · routeRules + crons') },
+    { slug: 'tanstack-start', name: 'TanStack Start', note: tx('streaming ssr · powers forkrail’s own dashboard') },
+    { slug: 'react-router', name: 'React Router', note: tx('react router 7 · vercelPreset() verbatim') },
+    { slug: 'remix', name: 'Remix', note: tx('remix 2 · streaming loaders & actions') },
+    { slug: 'vite', name: 'Vite', note: tx('zero-lambda content-hashed s3 delivery') },
+    { slug: 'fastapi', name: 'FastAPI', note: tx('python 3.13 arm64 · 10× concurrent asgi') },
+    { slug: 'django', name: 'Django', note: tx('python 3.13 · same-vpc rds + kms secrets') },
+    { slug: 'flask', name: 'Flask', note: tx('python 3.13 wsgi · zero wrapper needed') },
+    { slug: 'express', name: 'Express', note: tx('node 24 arm64 · loopback http/1.1') },
+    { slug: 'hono', name: 'Hono', note: tx('web fetch standard · native typescript') },
+    { slug: 'go', name: 'Go', note: tx('compiled arm64 binary · low-memory cold starts') },
+    { slug: 'rust', name: 'Rust', note: tx('cargo [[bin]] · native aarch64 release') },
+    { slug: 'nextjs', name: 'Next.js', note: tx('shared router cache & tag revalidation') },
+  ]
+
   return (
     <>
       <FrameSection id="stack">
         <SectionIntro
-          eyebrow="Zero rewrites"
-          title="Your Vercel project already works here."
+          eyebrow={tx("Zero rewrites")}
+          title={tx("Your Vercel project already works here.")}
           lead={
             <>
-              forkrail reads <code className="font-mono text-[0.92em] text-foreground">vercel.json</code> and builds each
-              framework with the adapters you already use, so moving is a deploy, not a migration.
+              {tx("forkrail reads")} <code className="font-mono text-[0.92em] text-foreground">vercel.json</code> {tx("and builds each framework with the adapters you already use, so moving is a deploy, not a migration.")}
             </>
           }
         />
@@ -48,7 +49,7 @@ export function FrameworksSection() {
                 <div className="flex items-center justify-between gap-2">
                   <FrameworkMark framework={item.slug} className="size-6 transition-transform duration-200 group-hover:-translate-y-0.5" />
                   <div className="flex items-center gap-1.5">
-                    {item.beta && <span className="font-mono text-[10.5px] text-warning">beta</span>}
+                    {item.beta && <span className="font-mono text-[10.5px] text-warning">{tx('beta')}</span>}
                     <ArrowUpRight className="size-3.5 text-subtle opacity-45 transition-all duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-signal-ink group-hover:opacity-100" />
                   </div>
                 </div>
@@ -69,7 +70,7 @@ export function FrameworksSection() {
             to="/frameworks"
             className="group inline-flex items-center gap-1.5 text-sm font-medium text-signal-ink transition-opacity hover:opacity-80"
           >
-            All frameworks and guides
+            {tx("All frameworks and guides")}
             <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
           </Link>
         </div>

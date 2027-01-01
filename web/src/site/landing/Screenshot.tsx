@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import type { ReactNode } from 'react'
 import { BrandBackdrop } from '#/site/landing/Backdrop'
 import { cn } from '#/lib/utils'
@@ -19,6 +20,7 @@ export function Screenshot({
   className?: string
   priority?: boolean
 }) {
+  const { i18n } = useTranslation()
   return (
     <figure className={cn('shot', className)}>
       <div className="flex h-9 items-center gap-3 border-b border-white/[0.07] bg-white/[0.03] px-4">
@@ -33,7 +35,7 @@ export function Screenshot({
         <span aria-hidden="true" className="w-[42px]" />
       </div>
       <img
-        src={src}
+        src={i18n.language === 'zh-CN' ? src.replace('/screens/', '/screens/zh-CN/') : src}
         alt={alt}
         width={2400}
         height={1500}
