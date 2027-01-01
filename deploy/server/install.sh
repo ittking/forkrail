@@ -146,7 +146,7 @@ checks() {
 }
 
 # Ed25519 public key from deploy/release/release-key.pub. Update both pins together.
-RELEASE_PUBLIC_KEY=RD8JptDnQp/GMqd+V0Nuurz2fG5fVeqwVhi/zam/9+M=
+RELEASE_PUBLIC_KEY=6xYk0zyHOxFqTORK1o3vzJCl3Twc9tkOf9SKURXwIwk=
 signed_digest() {
   command -v openssl >/dev/null || die "needs openssl to verify Orbit releases"
   curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 "$url.sha256" -o "$tmp/checksum" || die "couldn't download the release checksum"

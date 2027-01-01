@@ -17,6 +17,13 @@ class ReleaseTests(unittest.TestCase):
         self.addCleanup(work.cleanup)
         self.root = Path(work.name)
 
+    def test_installers_pin_the_release_key(self):
+        for mode, source in [('server-installer', a.HERE.parent / 'server/install.sh'),
+                             ('installer', a.HERE / 'install.sh')]:
+            path = self.root / mode
+            a.main([mode, str(source), str(path)])
+            self.assertIn(a.public(), path.read_text())
+
     def test_sign_ring_key_and_reject_tampering(self):
         pk = self.root / "key.der"
         pk.write_bytes(a.openssl("genpkey", "-algorithm", "Ed25519", "-outform", "DER"))
