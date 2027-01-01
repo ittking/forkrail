@@ -2,7 +2,7 @@
 
 [GitHub Releases](https://github.com/ittking/orbit/releases)列出已发布的版本及其资产。
 
-## 1.1.1
+## 1.1.2
 
 - Add workspaces with email verification, scoped CLI, API and MCP access, GitHub token connections and source detection.
 - Add app and workspace statistics, monitoring and confirmed removal of apps and their dedicated resources.
