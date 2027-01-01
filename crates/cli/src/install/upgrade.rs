@@ -1,6 +1,6 @@
-//! `forkrail upgrade`: an install made by `forkrail install` moved to a newer release, and
+//! `orbit upgrade`: an install made by `orbit install` moved to a newer release, and
 //! (`--back`) to the one it ran before. The dashboard's Upgrade and Go back buttons run the same
-//! steps in the account itself ([`in_account`], the forkrail-upgrade function of
+//! steps in the account itself ([`in_account`], the orbit-upgrade function of
 //! deploy/install/upgrade.yaml).
 //!
 //! An upgrade, in order, each step resumable:
@@ -18,7 +18,7 @@
 //! 5. `services`: control, the builder, the notifier, the image optimizer, the screenshot function,
 //!    the spending guard and the upgrader take the release's code; control must answer, or it goes
 //!    back to the code it had.
-//! 6. `dashboard`: the release's built dashboard is published as forkrail-web's production
+//! 6. `dashboard`: the release's built dashboard is published as orbit-web's production
 //!    deployment, last, and must answer, or the one before is put back.
 //!
 //! What ran before is kept in state/release.json (`previous`), so going back puts each part's code
@@ -38,7 +38,7 @@ use anyhow::{Context, Result, bail};
 use aws_config::SdkConfig;
 use aws_sdk_lambda::primitives::Blob;
 use aws_sdk_lambda::types::InvocationType;
-use forkrail_common::install::{DASHBOARD_PROJECT, RELEASE_KEY, UPGRADE_KEY};
+use orbit_common::install::{DASHBOARD_PROJECT, RELEASE_KEY, UPGRADE_KEY};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
@@ -180,7 +180,7 @@ pub struct Parts {
     /// The release's built dashboard, while it waits to be published.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub web_built_key: String,
-    /// forkrail-web's production deployment.
+    /// orbit-web's production deployment.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dashboard: Option<String>,
     /// What the log server and the router were last set up with ([`analytics_setup`],
@@ -219,7 +219,7 @@ impl Parts {
         }
     }
 
-    /// Into the installer's record of its release step, so `forkrail install` knows what runs.
+    /// Into the installer's record of its release step, so `orbit install` knows what runs.
     fn write_outputs(&self, outputs: &mut BTreeMap<String, String>) {
         let value = |k: &str| -> String {
             match k {
@@ -254,7 +254,7 @@ impl Parts {
     }
 }
 
-/// What the install runs (state/release.json): written by `forkrail install` and upgrades alone.
+/// What the install runs (state/release.json): written by `orbit install` and upgrades alone.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Installed {
     pub version: String,
@@ -303,7 +303,7 @@ impl From<&Problem> for Stopped {
 
 /// A fix the installer's steps give, for an upgrade: running the upgrade again is what carries on.
 fn upgrade_fix(fix: &str) -> String {
-    fix.replace("`forkrail install`", "`forkrail upgrade`").replace("forkrail install ", "forkrail upgrade ")
+    fix.replace("`orbit install`", "`orbit upgrade`").replace("orbit install ", "orbit upgrade ")
 }
 
 /// What AWS said, cut to what a person reads: the whole of it is in the log.
@@ -405,7 +405,7 @@ impl Moving {
         let back = self.op == "back";
         if self.state == "running" && now.saturating_sub(self.beat_ms) <= STALE_MS {
             let doing = if back { "going back" } else { "upgrading" };
-            return Some(format!("forkrail is {doing} to {} now, and its dashboard with it: try again once that's done (Settings > Updates shows it)", self.to));
+            return Some(format!("orbit is {doing} to {} now, and its dashboard with it: try again once that's done (Settings > Updates shows it)", self.to));
         }
         let ran = match (back, self.state == "done") {
             (true, true) => "went back",
@@ -413,19 +413,19 @@ impl Moving {
             (false, true) => "was upgraded",
             (false, false) => "was being upgraded",
         };
-        (asked < self.finished_ms.unwrap_or(self.beat_ms)).then(|| format!("forkrail {ran} to {} after this was asked for, and its dashboard with it: ask again if this should still happen", self.to))
+        (asked < self.finished_ms.unwrap_or(self.beat_ms)).then(|| format!("orbit {ran} to {} after this was asked for, and its dashboard with it: ask again if this should still happen", self.to))
     }
 }
 
 /// Why `project`'s production may not change as someone asked at `asked` (Unix ms): it's the
-/// dashboard, and forkrail is being upgraded or gone back, or was since. The dashboard comes with
+/// dashboard, and orbit is being upgraded or gone back, or was since. The dashboard comes with
 /// its release, so another one put live meanwhile would be left running on an engine it isn't
 /// for. The upgrade's own changes (`Ctx::upgrading`) go ahead.
 pub async fn dashboard_taken(ctx: &crate::deploy::Ctx, project: &str, asked: u64) -> Result<Option<String>> {
     if project != DASHBOARD_PROJECT || ctx.upgrading {
         return Ok(None);
     }
-    let run = ctx.store.get_value::<Moving>(UPGRADE_KEY).await.context("reading whether forkrail is being upgraded")?;
+    let run = ctx.store.get_value::<Moving>(UPGRADE_KEY).await.context("reading whether orbit is being upgraded")?;
     Ok(run.and_then(|r| r.over(asked, now_ms())))
 }
 
@@ -492,7 +492,7 @@ pub async fn installed(s3: &aws_sdk_s3::Client, bucket: &str, record: &Record) -
     let outputs = record.steps.get("release").map(|d| d.outputs.clone()).unwrap_or_default();
     let mut now = Parts::from_outputs(&outputs);
     if now.version.is_empty() {
-        now.version.clone_from(&record.forkrail);
+        now.version.clone_from(&record.orbit);
     }
     // Long published and deleted after the install.
     now.web_built_key.clear();
@@ -529,17 +529,17 @@ fn min_clis(back: bool, noted: &Installed, release_min: String) -> (String, Stri
 /// CLI's own templates, so an older CLI would take away what `from`'s templates added (and the
 /// data in it).
 fn cli_behind(from: &str, cli: &str) -> Option<String> {
-    newer(from, cli).then(|| format!("this install runs forkrail {from}, newer than this CLI ({cli}): going back needs forkrail {from}'s CLI or newer. Update it: curl -fsSL https://forkrail.com/install | sh"))
+    newer(from, cli).then(|| format!("this install runs orbit {from}, newer than this CLI ({cli}): going back needs orbit {from}'s CLI or newer. Update it: curl -fsSL https://orbit.oopc.cc/install | sh"))
 }
 
 /// Why a CLI of version `cli` may not change an install running `installed`, which needs `min_cli`.
 fn too_old(installed: &str, min_cli: &str, cli: &str) -> Option<String> {
     newer(min_cli, cli).then(|| {
-        format!("this install runs forkrail {installed}, which needs forkrail {min_cli} or newer; this CLI is {cli}. Update it: curl -fsSL https://forkrail.com/install | sh")
+        format!("this install runs orbit {installed}, which needs orbit {min_cli} or newer; this CLI is {cli}. Update it: curl -fsSL https://orbit.oopc.cc/install | sh")
     })
 }
 
-/// After `forkrail install` finished: what it installed, in state/release.json, with the
+/// After `orbit install` finished: what it installed, in state/release.json, with the
 /// dashboard's deployment.
 pub async fn record_install(cx: &Cx) -> Result<(), Problem> {
     let s3 = aws_sdk_s3::Client::new(&cx.config);
@@ -555,7 +555,7 @@ pub async fn record_install(cx: &Cx) -> Result<(), Problem> {
     let installed = Installed { version: now.version.clone(), min_cli: about.min_cli, at_ms: now_ms(), now, previous: None, previous_min_cli: String::new(), extra: Map::new() };
     put_json(&s3, &bucket, RELEASE_KEY, &installed, When::Always).await.map_err(|e| match e {
         PutError::Taken => unreachable!("an unconditional write"),
-        PutError::Failed(said) => steps::problem("dashboard", "saving which release runs", said, "The install is done, but its release couldn't be noted for upgrades.", "Run `forkrail install` again."),
+        PutError::Failed(said) => steps::problem("dashboard", "saving which release runs", said, "The install is done, but its release couldn't be noted for upgrades.", "Run `orbit install` again."),
     })?;
     Ok(())
 }
@@ -570,7 +570,7 @@ pub fn analytics_setup() -> String {
         hash.update([0]);
     }
     hash.update(boxes::CLICKHOUSE_VERSION.as_bytes());
-    forkrail_common::hex(&hash.finalize())[..16].to_owned()
+    orbit_common::hex(&hash.finalize())[..16].to_owned()
 }
 
 /// What the router is set up with: its files, its settings, its binary and Vector.
@@ -586,10 +586,10 @@ fn router_setup(env_file: &str, parts: &Parts) -> String {
         hash.update(value.as_bytes());
         hash.update([0]);
     }
-    forkrail_common::hex(&hash.finalize())[..16].to_owned()
+    orbit_common::hex(&hash.finalize())[..16].to_owned()
 }
 
-/// forkrail-web's production deployment.
+/// orbit-web's production deployment.
 async fn dashboard_deployment(cx: &Cx) -> Result<Option<String>> {
     let ctx = crate::deploy::Ctx::connect(cx.config.clone(), cx.region(), Some(&cx.bucket())).await?;
     let project: Option<crate::state::Project> = ctx.store.get_value(&crate::state::project_key(DASHBOARD_PROJECT)).await?;
@@ -801,7 +801,7 @@ impl Driver {
             return Ok(false);
         }
         let lambda = aws_sdk_lambda::Client::new(&self.cx.config);
-        let function = std::env::var("AWS_LAMBDA_FUNCTION_NAME").unwrap_or_else(|_| forkrail_common::install::UPGRADER_FUNCTION.to_owned());
+        let function = std::env::var("AWS_LAMBDA_FUNCTION_NAME").unwrap_or_else(|_| orbit_common::install::UPGRADER_FUNCTION.to_owned());
         let bucket = self.bucket();
         self.cx.report.note(format!("     The upgrader now runs {}'s own code for the rest.", self.run.to));
         self.cx
@@ -823,7 +823,7 @@ impl Driver {
                         "giving the upgrader the new release's code",
                         config.and_then(|c| c.last_update_status_reason().map(str::to_owned)).unwrap_or_default(),
                         "Lambda couldn't take the new release's code for the upgrader.",
-                        "Run `forkrail upgrade` from a terminal, or try again.",
+                        "Run `orbit upgrade` from a terminal, or try again.",
                     ));
                 }
                 _ => tokio::time::sleep(Duration::from_secs(3)).await,
@@ -870,14 +870,14 @@ impl Driver {
         };
         put_json(&self.s3, &bucket, RELEASE_KEY, &installed, When::Always).await.map_err(|e| match e {
             PutError::Taken => unreachable!("an unconditional write"),
-            PutError::Failed(said) => steps::problem("dashboard", "saving which release runs", said, "Every part runs the new release, but that couldn't be noted.", "Run `forkrail upgrade` again: it finds nothing left to change and notes it."),
+            PutError::Failed(said) => steps::problem("dashboard", "saving which release runs", said, "Every part runs the new release, but that couldn't be noted.", "Run `orbit upgrade` again: it finds nothing left to change and notes it."),
         })?;
         // The installer's record: what its release step copied is what runs now.
         let mut record = self.cx.record.clone();
         if let Some((fresh, _)) = read_json::<Record>(&self.s3, &bucket, RECORD_KEY).await.ok().flatten() {
             record = fresh;
         }
-        record.forkrail.clone_from(&now.version);
+        record.orbit.clone_from(&now.version);
         let mut outputs = record.steps.get("release").map(|d| d.outputs.clone()).unwrap_or_default();
         now.write_outputs(&mut outputs);
         outputs.remove("web_built_key");
@@ -943,7 +943,7 @@ async fn keep_image(cx: &Cx, image: &str, tag: &str) {
     if image.is_empty() {
         return;
     }
-    if let Err(why) = rel::tag_image(&aws_sdk_ecr::Client::new(&cx.config), "forkrail-builder", image, tag).await {
+    if let Err(why) = rel::tag_image(&aws_sdk_ecr::Client::new(&cx.config), "orbit-builder", image, tag).await {
         cx.report.note(format!("     warning: the builder's image couldn't be marked as one to keep ({tag}): {why}"));
     }
 }
@@ -952,7 +952,7 @@ async fn keep_image(cx: &Cx, image: &str, tag: &str) {
 /// published, by the account itself (in a terminal, uploaded from here when the account can't).
 async fn release(cx: &Cx, job: &Job) -> Result<Ended, Problem> {
     let registry = cx.stack("release", "registry", &[]).await?;
-    let repository_uri = registry.get("RepositoryUri").cloned().unwrap_or_else(|| format!("{}.dkr.ecr.{}.amazonaws.com/forkrail-builder", cx.account(), cx.region()));
+    let repository_uri = registry.get("RepositoryUri").cloned().unwrap_or_else(|| format!("{}.dkr.ecr.{}.amazonaws.com/orbit-builder", cx.account(), cx.region()));
     if cx.release.is_some() {
         let release = steps::open_release(cx, "release")?;
         return Ok(Ended::Done(steps::upload_folder(cx, &release, &repository_uri, true).await?));
@@ -980,16 +980,16 @@ async fn release(cx: &Cx, job: &Job) -> Result<Ended, Problem> {
 }
 
 fn copy_failed(why: &str) -> Problem {
-    steps::problem("release", "copying the release into your account", why, "Your account couldn't download the new release.", "Try again in a few minutes; if it stops here again, run `forkrail upgrade` from a terminal.")
+    steps::problem("release", "copying the release into your account", why, "Your account couldn't download the new release.", "Try again in a few minutes; if it stops here again, run `orbit upgrade` from a terminal.")
 }
 
 /// The release downloaded here and uploaded, as the installer does when the account can't copy it.
 async fn here(cx: &Cx, source: &Source, version: &str, repository_uri: &str, why: &str) -> Result<Ended, Problem> {
-    cx.report.note(format!("     Your account couldn't download forkrail itself ({why}), so this computer downloads it and copies it up instead."));
+    cx.report.note(format!("     Your account couldn't download orbit itself ({why}), so this computer downloads it and copies it up instead."));
     let dir = download::fetch(&cx.report, &source.url, &source.sha256)
         .await
-        .map_err(|e| steps::problem("release", &format!("downloading forkrail {version}"), format!("{e:#}"), "forkrail's release couldn't be downloaded.", "Check this computer's internet connection, then run `forkrail upgrade` again."))?;
-    let release = Release::open(&dir).map_err(|e| steps::problem("release", "reading the downloaded release", format!("{e:#}"), "The download is incomplete.", "Run `forkrail upgrade` again."))?;
+        .map_err(|e| steps::problem("release", &format!("downloading orbit {version}"), format!("{e:#}"), "orbit's release couldn't be downloaded.", "Check this computer's internet connection, then run `orbit upgrade` again."))?;
+    let release = Release::open(&dir).map_err(|e| steps::problem("release", "reading the downloaded release", format!("{e:#}"), "The download is incomplete.", "Run `orbit upgrade` again."))?;
     let mut outputs = steps::upload_folder(cx, &release, repository_uri, true).await?;
     outputs.insert("release_sha256".into(), source.sha256.clone());
     Ok(Ended::Done(outputs))
@@ -1025,9 +1025,9 @@ async fn access(cx: &Cx, job: &Job) -> Result<Ended, Problem> {
     // The Files token key (files.rs), which an install from before Files lacks: made once, never
     // replaced (every store's tokens are made with it).
     let ssm = aws_sdk_ssm::Client::new(&cx.config);
-    steps::put_secret(cx, &ssm, forkrail_common::files::TOKEN_KEY_PARAM, &forkrail_common::random_hex(32), false).await?;
+    steps::put_secret(cx, &ssm, orbit_common::files::TOKEN_KEY_PARAM, &orbit_common::random_hex(32), false).await?;
     // The alerts topic's policy: an install from before 0.2.0 has SNS's own, which lets in the
-    // roles that run apps and builds. Its alarms, Budgets and forkrail's own roles keep using it.
+    // roles that run apps and builds. Its alarms, Budgets and orbit's own roles keep using it.
     if let Some(topic) = cx.record.output("services", "alerts_topic").map(str::to_owned) {
         let sns = aws_sdk_sns::Client::new(&cx.config);
         let policy = steps::alerts_topic_policy(&topic, cx.account(), &cx.caller.partition).to_string();
@@ -1040,7 +1040,7 @@ async fn access(cx: &Cx, job: &Job) -> Result<Ended, Problem> {
         let there = cx.call("protection", "looking for the spending limit", || stacks::exists(&config, name)).await?;
         if there {
             let config = billing.clone();
-            cx.call("protection", &format!("updating {} (stack forkrail-{name}, us-east-1)", stacks::purpose(name)), || stacks::apply(&config, name, &[])).await?;
+            cx.call("protection", &format!("updating {} (stack orbit-{name}, us-east-1)", stacks::purpose(name)), || stacks::apply(&config, name, &[])).await?;
         }
     }
     Ok(Ended::Done(BTreeMap::new()))
@@ -1097,7 +1097,7 @@ async fn router(cx: &Cx, job: &Job) -> Result<Ended, Problem> {
     Ok(Ended::Done(outputs))
 }
 
-/// The routers in other regions (`forkrail regions add`), which the installer didn't make.
+/// The routers in other regions (`orbit regions add`), which the installer didn't make.
 async fn regional_routers(cx: &Cx) -> Vec<String> {
     let Ok(ctx) = crate::deploy::Ctx::connect(cx.config.clone(), cx.region(), Some(&cx.bucket())).await else { return Vec::new() };
     let Ok(settings) = ctx.store.settings().await else { return Vec::new() };
@@ -1151,7 +1151,7 @@ async fn put_router(cx: &Cx, sha256: &str) -> Result<(), Problem> {
 }
 
 /// deploy/install/box/router.sh on the router, with `parts`' Vector: the binary at
-/// `forkrail-router` starts beside the running one, which stops once it's ready.
+/// `orbit-router` starts beside the running one, which stops once it's ready.
 async fn set_up_router(cx: &Cx, env_file: &str, parts: &Parts, job: &Job) -> Result<(), Problem> {
     let instance = steps::need(cx, "router", "router", "instance")?;
     let analytics = steps::need(cx, "router", "analytics", "private_ip")?;
@@ -1167,7 +1167,7 @@ async fn healthy(cx: &Cx) -> Result<(), String> {
     let http = crate::fetch::Http::new().map_err(|e| format!("{e:#}"))?;
     let started = Instant::now();
     loop {
-        let health = http.exchange(hyper::Method::GET, &format!("http://{ip}/_forkrail/health"), &[], None).await;
+        let health = http.exchange(hyper::Method::GET, &format!("http://{ip}/_orbit/health"), &[], None).await;
         let page = http.exchange(hyper::Method::GET, &format!("{}/sign-in", cx.record.dashboard_url()), &[], None).await;
         match (&health, &page) {
             (Ok((200, _)), Ok((status, _))) if serves(*status) => return Ok(()),
@@ -1177,7 +1177,7 @@ async fn healthy(cx: &Cx) -> Result<(), String> {
                     Err(e) => format!("{e:#}"),
                 };
                 if started.elapsed() > Duration::from_secs(90) {
-                    return Err(format!("http://{ip}/_forkrail/health answered {}, {}/sign-in answered {}", said(&health), cx.record.dashboard_url(), said(&page)));
+                    return Err(format!("http://{ip}/_orbit/health answered {}, {}/sign-in answered {}", said(&health), cx.record.dashboard_url(), said(&page)));
                 }
             }
         }
@@ -1198,7 +1198,7 @@ async fn services(cx: &Cx, job: &Job) -> Result<Ended, Problem> {
             "checking the control function",
             said,
             "The control function didn't answer with the new release's code. It runs the code it had again.",
-            "Go back (`forkrail upgrade --back`, or Go back in the dashboard) to put the rest back too, and open an issue with what it said.",
+            "Go back (`orbit upgrade --back`, or Go back in the dashboard) to put the rest back too, and open an issue with what it said.",
         ));
     }
     Ok(Ended::Done(BTreeMap::new()))
@@ -1240,7 +1240,7 @@ async fn ping(cx: &Cx) -> Result<(), String> {
     let lambda = aws_sdk_lambda::Client::new(&cx.config);
     let mut last = String::new();
     for _ in 0..3 {
-        match lambda.invoke().function_name("forkrail-control").payload(Blob::new(br#"{"action":"ping","actor":"forkrail upgrade"}"#.to_vec())).send().await {
+        match lambda.invoke().function_name("orbit-control").payload(Blob::new(br#"{"action":"ping","actor":"orbit upgrade"}"#.to_vec())).send().await {
             Ok(out) => {
                 let body: Value = out.payload().and_then(|p| serde_json::from_slice(p.as_ref()).ok()).unwrap_or_default();
                 if out.function_error().is_none() && pinged(&body) {
@@ -1260,7 +1260,7 @@ fn pinged(body: &Value) -> bool {
     body.get("ok") == Some(&Value::Bool(true)) && body.pointer("/result/account").and_then(Value::as_str).is_some_and(|a| !a.is_empty())
 }
 
-/// The dashboard: the release's build published as forkrail-web's production deployment, or
+/// The dashboard: the release's build published as orbit-web's production deployment, or
 /// (going back) the deployment from before served again.
 async fn dashboard(cx: &Cx, job: &Job) -> Result<Ended, Problem> {
     let to = job.after("dashboard")?.clone();
@@ -1287,7 +1287,7 @@ async fn dashboard(cx: &Cx, job: &Job) -> Result<Ended, Problem> {
         outputs.insert("after".to_owned(), id);
         return Ok(Ended::Done(outputs));
     }
-    let scratch = std::env::temp_dir().join(format!("forkrail-web-{}", forkrail_common::random_hex(6)));
+    let scratch = std::env::temp_dir().join(format!("orbit-web-{}", orbit_common::random_hex(6)));
     let tarball = scratch.with_extension("tar.gz");
     let (tarball, from_bucket) = if !to.web_built_key.is_empty() {
         steps::download_object(cx, &to.web_built_key, &tarball).await?;
@@ -1303,7 +1303,7 @@ async fn dashboard(cx: &Cx, job: &Job) -> Result<Ended, Problem> {
                     "finding the new dashboard",
                     "the release in the run has no dashboard in the install's bucket",
                     "This upgrade started in a terminal with a release from that computer, and only that computer has its dashboard.",
-                    "Run `forkrail upgrade` again in that terminal to finish it.",
+                    "Run `orbit upgrade` again in that terminal to finish it.",
                 ));
             }
             None => {
@@ -1320,7 +1320,7 @@ async fn dashboard(cx: &Cx, job: &Job) -> Result<Ended, Problem> {
     }
     let unpacked = unpacked?;
     let published = async {
-        steps::fresh_build(&unpacked, "forkrail upgrade")?;
+        steps::fresh_build(&unpacked, "orbit upgrade")?;
         let built = crate::build::Build::read(&unpacked)?;
         let dest = crate::publish::Destination::read(&ctx, &built.project, built.target, built.git.as_ref()).await?;
         let memory = cx.memory_cap.get().map_or(steps::DASHBOARD_MEMORY_MB, |cap| cap.min(steps::DASHBOARD_MEMORY_MB));
@@ -1336,7 +1336,7 @@ async fn dashboard(cx: &Cx, job: &Job) -> Result<Ended, Problem> {
             cx.report.note("     The new dashboard doesn't answer, so the one from before is put back.");
             crate::deploy::rollback(&ctx, DASHBOARD_PROJECT, Some(id)).await.map_err(|e| fail("serving the dashboard from before", e))?;
         }
-        return Err(steps::problem("dashboard", "checking the new dashboard", said, "The new dashboard didn't answer. The one from before serves again.", "Open an issue with what it said; go back with `forkrail upgrade --back`."));
+        return Err(steps::problem("dashboard", "checking the new dashboard", said, "The new dashboard didn't answer. The one from before serves again.", "Open an issue with what it said; go back with `orbit upgrade --back`."));
     }
     // What the account copied isn't needed any more.
     if let Some((prefix, _)) = to.web_built_key.rsplit_once('/') {
@@ -1421,7 +1421,7 @@ fn back_plan(installed: &Installed, last: Option<&Run>, now: u64) -> Result<(Par
             return Ok((from, to, Some(run.id.clone())));
         }
     }
-    let previous = installed.previous.clone().ok_or_else(|| format!("forkrail {} runs here, and no earlier release is noted to go back to", installed.version))?;
+    let previous = installed.previous.clone().ok_or_else(|| format!("orbit {} runs here, and no earlier release is noted to go back to", installed.version))?;
     if !previous.whole() {
         return Err(format!("the release before ({}) isn't noted whole, so it can't be gone back to", previous.version));
     }
@@ -1433,7 +1433,7 @@ fn new_run(op: &str, from: &Parts, to: &str, by: &str, place: &str) -> Run {
     let steps = if op == "back" { BACK } else { UP };
     let about = about();
     Run {
-        id: forkrail_common::random_hex(6),
+        id: orbit_common::random_hex(6),
         op: op.into(),
         from: from.version.clone(),
         to: to.into(),
@@ -1498,7 +1498,7 @@ fn say(p: &Problem) -> String {
     text
 }
 
-/// What `forkrail upgrade` was asked.
+/// What `orbit upgrade` was asked.
 #[derive(Debug, Clone, Default)]
 pub struct Options {
     pub profile: Option<String>,
@@ -1511,26 +1511,26 @@ pub struct Options {
     pub release: Option<PathBuf>,
 }
 
-/// `forkrail upgrade`.
+/// `orbit upgrade`.
 pub async fn upgrade(options: Options) -> Result<()> {
     use std::io::IsTerminal as _;
     let never: Vec<String> = std::env::var(super::NEVER_ENV).unwrap_or_default().split(',').map(|a| a.trim().to_owned()).filter(|a| !a.is_empty()).collect();
     let probe = super::aws(options.profile.as_deref(), super::DEFAULT_REGION).await;
     let caller = checks::caller(&probe).await.map_err(|said| anyhow::anyhow!("AWS doesn't take this computer's sign-in ({said}): sign in again (aws login, or --profile)"))?;
     if never.contains(&caller.account) {
-        bail!("account {} is listed in {}: forkrail won't touch it", caller.account, super::NEVER_ENV);
+        bail!("account {} is listed in {}: orbit won't touch it", caller.account, super::NEVER_ENV);
     }
     let (found, region) = super::find(&probe, &caller.account).await.map_err(|said| anyhow::anyhow!("looking for an install in the account: {said}"))?;
     let record = match found {
         super::record::Found::Ours(record) if record.finished_ms.is_some() => *record,
-        super::record::Found::Ours(_) => bail!("forkrail's install in account {} isn't finished: run `forkrail install` to finish it first", caller.account),
-        super::record::Found::ByHand => bail!("forkrail in account {} was set up by hand, not by `forkrail install`: update it with deploy/aws/release.sh", caller.account),
-        super::record::Found::Nothing => bail!("forkrail isn't installed in account {}: `forkrail install` installs it", caller.account),
+        super::record::Found::Ours(_) => bail!("orbit's install in account {} isn't finished: run `orbit install` to finish it first", caller.account),
+        super::record::Found::ByHand => bail!("orbit in account {} was set up by hand, not by `orbit install`: update it with deploy/aws/release.sh", caller.account),
+        super::record::Found::Nothing => bail!("orbit isn't installed in account {}: `orbit install` installs it", caller.account),
     };
     let region = region.unwrap_or_else(|| record.home_region.clone());
     let config = super::aws(options.profile.as_deref(), &region).await;
     let s3 = aws_sdk_s3::Client::new(&config);
-    let bucket = forkrail_common::install::default_bucket(&caller.account);
+    let bucket = orbit_common::install::default_bucket(&caller.account);
     let installed = installed(&s3, &bucket, &record).await.map_err(|said| anyhow::anyhow!("reading which release runs: {said}"))?;
     if let Some(why) = too_old(&installed.version, &installed.min_cli, version()) {
         bail!("{why}");
@@ -1554,18 +1554,18 @@ pub async fn upgrade(options: Options) -> Result<()> {
         };
         if let Some(r) = &release {
             if !is_version(&version) {
-                bail!("{} names no version forkrail can read ({version:?}): make it again with deploy/aws/bundle.sh", r.dir.display());
+                bail!("{} names no version orbit can read ({version:?}): make it again with deploy/aws/bundle.sh", r.dir.display());
             }
             if newer(&version, self::version()) {
-                bail!("this release is forkrail {version}, newer than this CLI ({}): upgrade with {version}'s own CLI, which knows its templates and steps", self::version());
+                bail!("this release is orbit {version}, newer than this CLI ({}): upgrade with {version}'s own CLI, which knows its templates and steps", self::version());
             }
         }
         if newer(&installed.version, &version) {
-            bail!("forkrail {} runs here, newer than this {} ({version}): update the CLI first (curl -fsSL https://forkrail.com/install | sh)", installed.version, if release.is_some() { "release" } else { "CLI" });
+            bail!("orbit {} runs here, newer than this {} ({version}): update the CLI first (curl -fsSL https://orbit.oopc.cc/install | sh)", installed.version, if release.is_some() { "release" } else { "CLI" });
         }
         let same = installed.version == version && (release.is_none() || commit.is_empty() || installed.now.commit == commit);
         if same && options.release.is_none() {
-            eprintln!("forkrail {} runs here already: nothing to upgrade. The dashboard: {}", installed.version, record.dashboard_url());
+            eprintln!("orbit {} runs here already: nothing to upgrade. The dashboard: {}", installed.version, record.dashboard_url());
             return Ok(());
         }
         ("upgrade", Parts { version, commit, ..Default::default() })
@@ -1579,13 +1579,13 @@ pub async fn upgrade(options: Options) -> Result<()> {
         if back_from.as_ref().is_some_and(|(_, undoes)| undoes.is_some()) {
             eprintln!("The upgrade to {from_version} stopped partway: going back puts {} in place again wherever it had been replaced.", to.version);
         }
-        eprintln!("Going back from forkrail {from_version} to {}: the dashboard, the functions and the router take {}'s code again.", to.version, to.version);
+        eprintln!("Going back from orbit {from_version} to {}: the dashboard, the functions and the router take {}'s code again.", to.version, to.version);
         eprintln!("Your apps, their deployments, settings, domains, env vars, logs and budgets stay as they are.");
     } else {
-        eprintln!("Upgrading forkrail {} to {}: the router (one at a time, behind a health check), the functions, the builder, the log server's setup and the dashboard (last).", installed.version, to.version);
+        eprintln!("Upgrading orbit {} to {}: the router (one at a time, behind a health check), the functions, the builder, the log server's setup and the dashboard (last).", installed.version, to.version);
         eprintln!("Your apps, their deployments, settings, domains, env vars, logs and budgets stay as they are; your apps keep being answered throughout.");
         if about.monthly_usd > 0 {
-            eprintln!("What forkrail itself costs on your AWS bill: about ${} a month, plus what your apps use.", about.monthly_usd);
+            eprintln!("What orbit itself costs on your AWS bill: about ${} a month, plus what your apps use.", about.monthly_usd);
         }
         for note in &about.notes {
             eprintln!("  - {note}");
@@ -1637,20 +1637,20 @@ pub async fn upgrade(options: Options) -> Result<()> {
     drop(driver);
     let _ = printing.await;
     match result {
-        Ok(_) if op == "back" => eprintln!("\nforkrail {} runs again ({} min). `forkrail upgrade` goes forward again.", to.version, started.elapsed().as_secs().div_ceil(60)),
+        Ok(_) if op == "back" => eprintln!("\norbit {} runs again ({} min). `orbit upgrade` goes forward again.", to.version, started.elapsed().as_secs().div_ceil(60)),
         Ok(_) => {
-            eprintln!("\nforkrail {} runs ({} min). The dashboard: {dashboard}. `forkrail upgrade --back` goes back to {}.", to.version, started.elapsed().as_secs().div_ceil(60), installed.version);
+            eprintln!("\norbit {} runs ({} min). The dashboard: {dashboard}. `orbit upgrade --back` goes back to {}.", to.version, started.elapsed().as_secs().div_ceil(60), installed.version);
             // A CLI from before keeps the install's settings without what it doesn't know: newer
             // ones refuse to change it (`refuse_older_cli`), older ones can't be stopped.
-            eprintln!("Update the forkrail CLI on every other computer that deploys here (curl -fsSL https://forkrail.com/install | sh): an older one drops settings it doesn't know.");
+            eprintln!("Update the orbit CLI on every other computer that deploys here (curl -fsSL https://orbit.oopc.cc/install | sh): an older one drops settings it doesn't know.");
         }
-        Err(_) if op == "back" => bail!("going back stopped: run `forkrail upgrade --back` again to carry on"),
-        Err(_) => bail!("the upgrade stopped: run `forkrail upgrade` again to carry on, or `forkrail upgrade --back` to go back"),
+        Err(_) if op == "back" => bail!("going back stopped: run `orbit upgrade --back` again to carry on"),
+        Err(_) => bail!("the upgrade stopped: run `orbit upgrade` again to carry on, or `orbit upgrade --back` to go back"),
     }
     Ok(())
 }
 
-/// The upgrader's own work, as forkrail-upgrade (control's code with FORKRAIL_UPGRADER=1): an
+/// The upgrader's own work, as orbit-upgrade (control's code with ORBIT_UPGRADER=1): an
 /// owner's `start` (to a version) or `back` (from control), `continue` (from itself, or an owner
 /// after a stop), or the daily `check`. `deadline_ms` is when Lambda stops it.
 pub async fn in_account(config: SdkConfig, payload: Value, deadline_ms: u64) -> Value {
@@ -1658,7 +1658,7 @@ pub async fn in_account(config: SdkConfig, payload: Value, deadline_ms: u64) -> 
     match account(config, &payload, until).await {
         Ok(answer) => answer,
         Err(e) => {
-            println!("forkrail upgrade: {e:#}");
+            println!("orbit upgrade: {e:#}");
             json!({"error": format!("{e:#}")})
         }
     }
@@ -1668,12 +1668,12 @@ async fn account(config: SdkConfig, payload: &Value, until: Instant) -> Result<V
     let op = payload["op"].as_str().unwrap_or_default();
     let by = payload["by"].as_str().unwrap_or("someone").chars().take(100).collect::<String>();
     let caller = checks::caller(&config).await.map_err(|e| anyhow::anyhow!("{e}"))?;
-    let bucket = forkrail_common::install::default_bucket(&caller.account);
+    let bucket = orbit_common::install::default_bucket(&caller.account);
     let s3 = aws_sdk_s3::Client::new(&config);
     let (record, _) = read_json::<Record>(&s3, &bucket, RECORD_KEY).await.map_err(|e| anyhow::anyhow!("{e}"))?.context("no installer's record in the bucket")?;
     let installed = installed(&s3, &bucket, &record).await.map_err(|e| anyhow::anyhow!("{e}"))?;
     let source = ReleaseSource::configured(&bucket)?;
-    println!("forkrail upgrade: {op} by {by}, forkrail {} runs", installed.version);
+    println!("orbit upgrade: {op} by {by}, orbit {} runs", installed.version);
 
     if op == "check" {
         return check(&config, &s3, &bucket, &record, &installed, &source).await;
@@ -1702,12 +1702,12 @@ async fn account(config: SdkConfig, payload: &Value, until: Instant) -> Result<V
     match result {
         Ok(Drove::Done) => {}
         Ok(Drove::Paused | Drove::HandedOver) => {
-            let baton = forkrail_common::random_hex(8);
+            let baton = orbit_common::random_hex(8);
             driver.run.baton = Some(baton.clone());
             driver.save().await.map_err(|p| anyhow::anyhow!("{}", say(&p)))?;
             let next = json!({"op": "continue", "run": driver.run.id, "baton": baton, "by": "the upgrader"});
             let lambda = aws_sdk_lambda::Client::new(&config);
-            let function = std::env::var("AWS_LAMBDA_FUNCTION_NAME").unwrap_or_else(|_| forkrail_common::install::UPGRADER_FUNCTION.to_owned());
+            let function = std::env::var("AWS_LAMBDA_FUNCTION_NAME").unwrap_or_else(|_| orbit_common::install::UPGRADER_FUNCTION.to_owned());
             lambda
                 .invoke()
                 .function_name(function)
@@ -1733,7 +1733,7 @@ pub(crate) enum ReleaseSource {
 }
 
 /// The newest release, as published beside each (deploy/release/publish.sh):
-/// `<releases>/latest/download/forkrail-latest.json`.
+/// `<releases>/latest/download/orbit-latest.json`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Latest {
     pub version: String,
@@ -1760,7 +1760,7 @@ pub const LATEST_KEY: &str = "state/latest.json";
 
 impl ReleaseSource {
     pub(crate) fn configured(bucket: &str) -> Result<Self> {
-        let url = std::env::var("FORKRAIL_RELEASES").ok().filter(|u| !u.trim().is_empty()).unwrap_or_else(|| "https://github.com/ittking/forkrail/releases".to_owned());
+        let url = std::env::var("ORBIT_RELEASES").ok().filter(|u| !u.trim().is_empty()).unwrap_or_else(|| "https://github.com/ittking/orbit/releases".to_owned());
         let url = url.trim().trim_end_matches('/').to_owned();
         if let Some(rest) = url.strip_prefix("s3://") {
             let (b, prefix) = rest.split_once('/').unwrap_or((rest, ""));
@@ -1802,12 +1802,12 @@ impl ReleaseSource {
         }
     }
 
-    /// `version`'s release file `name`, once its `.sha256` is signed with forkrail's key. That
+    /// `version`'s release file `name`, once its `.sha256` is signed with orbit's key. That
     /// calls it `named`, which says the version too.
     pub(crate) async fn signed(&self, config: &SdkConfig, version: &str, name: &str, named: &str) -> Result<Source> {
         let dir = format!("download/v{version}");
-        let sha = self.get(config, &format!("{dir}/{name}.sha256")).await?.with_context(|| format!("forkrail {version} isn't published (no {name}.sha256)"))?;
-        let sig = self.get(config, &format!("{dir}/{name}.sha256.sig")).await?.with_context(|| format!("forkrail {version} isn't signed (no {name}.sha256.sig): only signed releases are taken here{}", crate::place::say("; upgrade from a terminal", "")))?;
+        let sha = self.get(config, &format!("{dir}/{name}.sha256")).await?.with_context(|| format!("orbit {version} isn't published (no {name}.sha256)"))?;
+        let sig = self.get(config, &format!("{dir}/{name}.sha256.sig")).await?.with_context(|| format!("orbit {version} isn't signed (no {name}.sha256.sig): only signed releases are taken here{}", crate::place::say("; upgrade from a terminal", "")))?;
         let sha256 = sign::verify_named(named, &sha, &String::from_utf8_lossy(&sig))?;
         Ok(Source { url: self.url(config, &format!("{dir}/{name}")).await?, sha256 })
     }
@@ -1816,7 +1816,7 @@ impl ReleaseSource {
 /// A small file over HTTPS, redirects followed; None for a 404.
 async fn small(url: &str) -> Result<Option<Vec<u8>>> {
     let http = crate::fetch::Http::new()?;
-    let path = std::env::temp_dir().join(format!("forkrail-small-{}", forkrail_common::random_hex(6)));
+    let path = std::env::temp_dir().join(format!("orbit-small-{}", orbit_common::random_hex(6)));
     let got = http.download(url, &[], &path, 1 << 20).await;
     let bytes = std::fs::read(&path).ok();
     let _ = std::fs::remove_file(&path);
@@ -1843,7 +1843,7 @@ async fn asked(config: &SdkConfig, s3: &aws_sdk_s3::Client, bucket: &str, instal
                 bail!("{to:?} isn't a version");
             }
             if !newer(to, &installed.version) {
-                bail!("forkrail {} runs already: {to} isn't newer", installed.version);
+                bail!("orbit {} runs already: {to} isn't newer", installed.version);
             }
             let mut run = new_run("upgrade", &installed.now, to, by, "account");
             run.after = Some(Parts { version: to.to_owned(), ..Default::default() });
@@ -1890,18 +1890,18 @@ async fn asked(config: &SdkConfig, s3: &aws_sdk_s3::Client, bucket: &str, instal
 /// the last run (going back reads it), so this goes beside it.
 async fn refused(s3: &aws_sdk_s3::Client, bucket: &str, op: &str, to: &str, by: &str, why: &str) {
     let body = json!({"op": op, "to": to, "by": by, "at_ms": now_ms(), "why": why.chars().take(600).collect::<String>()});
-    let put = s3.put_object().bucket(bucket).key(forkrail_common::install::REFUSED_KEY).content_type("application/json").body(serde_json::to_vec(&body).expect("JSON").into()).send().await;
+    let put = s3.put_object().bucket(bucket).key(orbit_common::install::REFUSED_KEY).content_type("application/json").body(serde_json::to_vec(&body).expect("JSON").into()).send().await;
     if let Err(e) = put {
-        println!("forkrail upgrade: the refusal couldn't be noted: {}", aws_text(&e));
+        println!("orbit upgrade: the refusal couldn't be noted: {}", aws_text(&e));
     }
 }
 
 /// The newest release there is, as published. On a server, none if it hasn't the files for one.
 pub(crate) async fn newest(config: &SdkConfig, source: &ReleaseSource) -> Result<Option<Latest>> {
-    let Some(body) = source.get(config, "latest/download/forkrail-latest.json").await? else { return Ok(None) };
-    let mut latest: Latest = serde_json::from_slice(&body).context("forkrail-latest.json")?;
+    let Some(body) = source.get(config, "latest/download/orbit-latest.json").await? else { return Ok(None) };
+    let mut latest: Latest = serde_json::from_slice(&body).context("orbit-latest.json")?;
     if !is_version(&latest.version) {
-        bail!("forkrail-latest.json names no version");
+        bail!("orbit-latest.json names no version");
     }
     if crate::place::on_server() && !latest.servers {
         return Ok(None);
@@ -1949,12 +1949,12 @@ async fn check(config: &SdkConfig, s3: &aws_sdk_s3::Client, bucket: &str, record
     {
         let sns = aws_sdk_sns::Client::new(config);
         let message = format!(
-            "forkrail {} is out (this install runs {}).\n\nAn owner can upgrade from the dashboard: {}/settings/updates\n\nOr from a terminal: forkrail upgrade",
+            "orbit {} is out (this install runs {}).\n\nAn owner can upgrade from the dashboard: {}/settings/updates\n\nOr from a terminal: orbit upgrade",
             latest.version,
             installed.version,
             record.dashboard_url()
         );
-        if sns.publish().topic_arn(topic).subject(format!("forkrail {} is out", latest.version)).message(message).send().await.is_ok() {
+        if sns.publish().topic_arn(topic).subject(format!("orbit {} is out", latest.version)).message(message).send().await.is_ok() {
             latest.emailed = Some(latest.version.clone());
         }
     }
@@ -2025,13 +2025,13 @@ mod tests {
         let (from, to, undoes) = back_plan(&first, Some(&undo), now_ms()).unwrap();
         assert_eq!((from.version.as_str(), to.version.as_str(), undoes.as_deref()), ("0.2.0", "0.1.6", Some("abc")));
         // Fixes speak of the upgrade, and AWS's words are cut.
-        assert_eq!(upgrade_fix("Run `forkrail install` again: it carries on."), "Run `forkrail upgrade` again: it carries on.");
+        assert_eq!(upgrade_fix("Run `orbit install` again: it carries on."), "Run `orbit upgrade` again: it carries on.");
         assert!(shortened(&"x".repeat(2000)).ends_with("(the rest is in the log)"));
     }
 
     #[test]
     fn control_and_the_dashboard_are_checked_by_what_they_answer() {
-        // Control's answer to a ping, as forkrail-control 0.1.6 and later write it.
+        // Control's answer to a ping, as orbit-control 0.1.6 and later write it.
         let working = serde_json::json!({"ok": true, "result": {"account": "123456789012", "home_region": "us-east-1", "version": "0.1.0"}});
         assert!(pinged(&working));
         assert!(!pinged(&serde_json::json!({"ok": false, "error": "no", "code": 500})));
@@ -2061,7 +2061,7 @@ mod tests {
         // An install that never said (from before min_cli) refuses nobody.
         assert!(too_old("0.2.0", "", "0.1.6").is_none());
         let why = too_old("0.3.0", "0.3.0", "0.2.9").unwrap();
-        assert!(why.contains("0.3.0 or newer") && why.contains("this CLI is 0.2.9") && why.contains("forkrail.com/install"), "{why}");
+        assert!(why.contains("0.3.0 or newer") && why.contains("this CLI is 0.2.9") && why.contains("orbit.oopc.cc/install"), "{why}");
         assert!(too_old("0.3.0", "0.3.0", "0.3.0-rc1").is_some());
     }
 
@@ -2069,7 +2069,7 @@ mod tests {
     fn going_back_needs_a_cli_as_new_as_what_runs() {
         // A 0.2.0 CLI would apply 0.2.0's templates to a 0.3.0 install, taking 0.3.0's additions away.
         let why = cli_behind("0.3.0", "0.2.0").unwrap();
-        assert!(why.contains("0.3.0's CLI or newer") && why.contains("forkrail.com/install"), "{why}");
+        assert!(why.contains("0.3.0's CLI or newer") && why.contains("orbit.oopc.cc/install"), "{why}");
         assert!(cli_behind("0.2.0", "0.2.0").is_none());
         assert!(cli_behind("0.2.0", "0.3.0").is_none());
         assert!(cli_behind("0.2.0-test.3", "0.2.0").is_none());
@@ -2166,14 +2166,14 @@ mod tests {
     ///
     ///   moto_server -p 5055
     ///   AWS_ENDPOINT_URL=http://127.0.0.1:5055 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test \
-    ///   AWS_REGION=us-east-1 RUST_MIN_STACK=33554432 cargo test -p forkrail-cli --lib dashboard_e2e -- --ignored --nocapture
+    ///   AWS_REGION=us-east-1 RUST_MIN_STACK=33554432 cargo test -p orbit-cli --lib dashboard_e2e -- --ignored --nocapture
     #[tokio::test]
     #[ignore = "needs a stand-in AWS: moto_server on localhost:5055 (see its comment)"]
     async fn dashboard_e2e_only_the_upgrade_changes_it_while_one_runs() {
         use crate::deploy::{self, Ctx, PreviewEnv, Redeploy};
         use crate::publish::{self, Destination, Files};
         use crate::state::{Project, Target, Via, project_key};
-        const BUCKET: &str = "forkrail-dashboard-e2e";
+        const BUCKET: &str = "orbit-dashboard-e2e";
         let aws = aws_config::defaults(aws_config::BehaviorVersion::latest()).load().await;
         let mut ctx = Ctx::connect(aws.clone(), "us-east-1", Some(BUCKET)).await.unwrap();
         let s3 = ctx.store.s3.clone();
@@ -2224,7 +2224,7 @@ mod tests {
         // One building since before it began ends without going live.
         assert!(!publish(&ctx, DASHBOARD_PROJECT, "aaaaaaa3").await);
         assert_eq!(production(&ctx, DASHBOARD_PROJECT).await, "aaaaaaa2");
-        let routes = ctx.store.get_value::<forkrail_common::routes::Routes>(crate::state::ROUTES_KEY).await.unwrap().unwrap();
+        let routes = ctx.store.get_value::<orbit_common::routes::Routes>(crate::state::ROUTES_KEY).await.unwrap().unwrap();
         assert!(routes.hosts.iter().any(|(h, id)| h.contains("aaaaaaa3") && id == "aaaaaaa3"), "it keeps its own address");
         assert!(!routes.hosts.iter().any(|(h, id)| !h.contains("aaaaaaa3") && id == "aaaaaaa3"), "and no other");
         assert_eq!(deploy::rollback(&ctx, "shop", Some("bbbbbbb1")).await.unwrap(), "bbbbbbb1");
@@ -2261,15 +2261,15 @@ mod tests {
 
     #[test]
     fn releases_come_over_https_or_from_the_install_bucket() {
-        let bucket = "forkrail-artifacts-123456789012";
-        // SAFETY: tests that read FORKRAIL_RELEASES run in this one test.
-        unsafe { std::env::set_var("FORKRAIL_RELEASES", "s3://forkrail-artifacts-123456789012/test-releases/") };
+        let bucket = "orbit-artifacts-123456789012";
+        // SAFETY: tests that read ORBIT_RELEASES run in this one test.
+        unsafe { std::env::set_var("ORBIT_RELEASES", "s3://orbit-artifacts-123456789012/test-releases/") };
         assert!(matches!(ReleaseSource::configured(bucket).unwrap(), ReleaseSource::Bucket { ref prefix, .. } if prefix == "test-releases"));
-        unsafe { std::env::set_var("FORKRAIL_RELEASES", "s3://someone-elses/x") };
+        unsafe { std::env::set_var("ORBIT_RELEASES", "s3://someone-elses/x") };
         assert!(ReleaseSource::configured(bucket).is_err());
-        unsafe { std::env::set_var("FORKRAIL_RELEASES", "http://example.com/releases") };
+        unsafe { std::env::set_var("ORBIT_RELEASES", "http://example.com/releases") };
         assert!(ReleaseSource::configured(bucket).is_err());
-        unsafe { std::env::remove_var("FORKRAIL_RELEASES") };
-        assert!(matches!(ReleaseSource::configured(bucket).unwrap(), ReleaseSource::Https(ref u) if u == "https://github.com/ittking/forkrail/releases"));
+        unsafe { std::env::remove_var("ORBIT_RELEASES") };
+        assert!(matches!(ReleaseSource::configured(bucket).unwrap(), ReleaseSource::Https(ref u) if u == "https://github.com/ittking/orbit/releases"));
     }
 }

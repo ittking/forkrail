@@ -9,7 +9,7 @@
  *   node tools/mcp-live.mjs https://dashboard.example.com t40-mcp
  *
  * It opens the approve page in this computer's browser, where someone of the team is signed in as an
- * owner or a member, and waits for them to press Connect ("forkrail mcp-live", on this computer).
+ * owner or a member, and waits for them to press Connect ("orbit mcp-live", on this computer).
  * Cancel tells the app nothing: stop this with Ctrl-C then.
  *
  *   --no-open      only prints the page's address, to open in another browser on this computer
@@ -79,7 +79,7 @@ const SHAPES = [
   ['a connection string', /\b[a-z][a-z0-9+.-]*:\/\/[^\s:/@"]*:(?!\[hidden\])[^\s/@"]+@/i],
   ['a connection string', /[?&](?:token|api_key|password)=(?!\[hidden\])[^\s&"]+/i],
   ['a Files token', /\bvercel_blob_(?:rw|client)_\w+/],
-  ['a Forkrail token', /\bfr[kmrc]_[\w-]{16,}/],
+  ['a Orbit token', /\bfr[kmrc]_[\w-]{16,}/],
   ['a JWT', /\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/],
   ['a provider key', /\b(?:napi|npg|sbp|sb_secret)_\w{10,}/],
 ]
@@ -135,7 +135,7 @@ async function signIn(asked, { Client, StreamableHTTPClientTransport }) {
   const kept = {}
   const provider = {
     redirectUrl: landing.address,
-    clientMetadata: { client_name: 'forkrail mcp-live', redirect_uris: [landing.address], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none' },
+    clientMetadata: { client_name: 'orbit mcp-live', redirect_uris: [landing.address], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none' },
     state: () => state,
     clientInformation: () => kept.client,
     saveClientInformation: (c) => void (kept.client = c),
@@ -149,7 +149,7 @@ async function signIn(asked, { Client, StreamableHTTPClientTransport }) {
     redirectToAuthorization: (url) => void (kept.page = String(url)),
   }
   const transport = () => new StreamableHTTPClientTransport(new URL(`${asked.base}/mcp`), { authProvider: provider })
-  const app = () => new Client({ name: 'forkrail-mcp-live', version: '1' })
+  const app = () => new Client({ name: 'orbit-mcp-live', version: '1' })
   let timer
   try {
     const first = transport()
@@ -274,7 +274,7 @@ async function storage(call, project, left) {
 
   const files = await call('create_files_store', { name, private: true })
   if (check('a Files store is made, private', files.ok && files.value.created?.access === 'private', files.why)) {
-    left.push(`forkrail files delete ${name} --yes`)
+    left.push(`orbit files delete ${name} --yes`)
     const on = await call('connect_files_store', { store: name, project, ...blob })
     check('and connected to the project', on.ok && on.value.env, on.why)
   }
@@ -284,7 +284,7 @@ async function storage(call, project, left) {
   for (const value of values) secret.set(value, 'an Edge Config value')
   const config = await call('create_edge_config', { name, items: { kept: values[0], old: true } })
   if (check('an Edge Config is made with items', config.ok && config.value.created?.items === 2, config.why)) {
-    left.push(`forkrail edge-config delete ${name} --yes`)
+    left.push(`orbit edge-config delete ${name} --yes`)
     const on = await call('connect_edge_config', { store: name, project, ...edge })
     check('and connected to the project', on.ok && on.value.env, on.why)
     const set = await call('set_edge_config_items', { store: name, items: { added: values[1] }, remove: ['old'] })
@@ -336,7 +336,7 @@ async function run() {
     const projects = await call('list_projects')
     check(`the projects are listed (${projects.value.projects?.length ?? 0})`, projects.ok && Array.isArray(projects.value.projects), projects.why)
 
-    left.push(`forkrail rm --project ${asked.project} --yes`)
+    left.push(`orbit rm --project ${asked.project} --yes`)
     await deployments(call, asked.project)
     if (made.size) await storage(call, asked.project, left)
     else check('the stores are made and connected', false, 'not tried: the project was not deployed')

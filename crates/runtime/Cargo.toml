@@ -1,12 +1,12 @@
 [package]
-name = "forkrail-runtime"
+name = "orbit-runtime"
 version = "0.1.0"
 edition = "2024"
 
 [dependencies]
 base64 = "0.23.1"
 bytes = "1.12.1"
-forkrail-common = { version = "0.1.0", path = "../common", features = ["envfile", "codecache"] }
+orbit-common = { version = "0.1.0", path = "../common", features = ["envfile", "codecache"] }
 http-body-util = { version = "0.1.5", features = ["channel"] }
 hyper = { version = "1.12.0", features = ["client", "http1", "http2", "server"] }
 hyper-util = { version = "0.1.21", features = ["client-legacy", "http1", "tokio"] }

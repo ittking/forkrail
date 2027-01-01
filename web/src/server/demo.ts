@@ -21,7 +21,7 @@ import { getDomain } from 'tldts'
 
 import { NAMES_COOKIE, VIEW_COOKIE, VIEW_OFF, VIEW_ONLY_MESSAGE, parseView, watched, type BlurKind, type ViewMode } from '../lib/view-mode.ts'
 
-const SAMPLE = process.env.FORKRAIL_DATA === 'sample'
+const SAMPLE = process.env.ORBIT_DATA === 'sample'
 
 /* ── the browser's mode ──────────────────────────────────────── */
 
@@ -36,7 +36,7 @@ export function currentView(): ViewMode {
 
 /** A real name's id, as the browser keeps its own demo names by: never the name itself. */
 export function nameId(real: string): string {
-  return createHash('sha256').update(`forkrail-demo-name\0${real}`).digest('hex').slice(0, 16)
+  return createHash('sha256').update(`orbit-demo-name\0${real}`).digest('hex').slice(0, 16)
 }
 
 /** The demo names this browser chose itself (Account → Demo and recording), by real name's id. */
@@ -104,7 +104,7 @@ const ORG_ENDS = ['labs', 'studio', 'works', 'apps', 'hq']
 const KEEP_BRANCHES = new Set(['main', 'master', 'develop', 'development', 'dev', 'staging', 'stage', 'preview', 'production', 'prod', 'release', 'trunk', 'head', 'gh-pages'])
 
 /** Sites that say nothing about whose dashboard this is: their names are kept. */
-const KEEP_SITES = new Set(['github.com', 'githubusercontent.com', 'githubassets.com', 'gmail.com', 'googlemail.com', 'google.com', 'googleapis.com', 'gstatic.com', 'amazonaws.com', 'npmjs.org', 'npmjs.com', 'pypi.org', 'example.com', 'example.org', 'example.net', 'forkrail.com', 'vercel.com', 'cloudflare.com'])
+const KEEP_SITES = new Set(['github.com', 'githubusercontent.com', 'githubassets.com', 'gmail.com', 'googlemail.com', 'google.com', 'googleapis.com', 'gstatic.com', 'amazonaws.com', 'npmjs.org', 'npmjs.com', 'pypi.org', 'example.com', 'example.org', 'example.net', 'apps.oopc.cc', 'vercel.com', 'cloudflare.com'])
 
 /**
  * Words too common to swap wherever they appear: a project called `api` or
@@ -117,7 +117,7 @@ const COMMON = new Set(
     'api app apps web www site sites main test tests demo docs doc blog home admin shop store search data mail auth cloud server servers worker workers cron ' +
     'dev prod staging preview production development default master develop next node python static assets public images image status health login ' +
     'user users team teams project projects deploy deploys build builds index page pages root proxy cache edge function functions router routes route logs ' +
-    'log metrics hello world backend frontend service services dashboard forkrail custom queued building ready error canceled warm thaw cold cli git hook ' +
+    'log metrics hello world backend frontend service services dashboard orbit custom queued building ready error canceled warm thaw cold cli git hook ' +
     'none true false null undefined owner member viewer developer production preview request requests redirect redirects rewrite rewrites schedule schedules ' +
     'website websites example sample local localhost internal external legacy beta alpha stable latest release version console'
   ).split(' '),
@@ -509,7 +509,7 @@ async function build(chosen: Chosen): Promise<Lens> {
   }
   base = base.toLowerCase()
 
-  const seed = createHash('sha256').update(`forkrail-demo\0${base}`).digest('hex')
+  const seed = createHash('sha256').update(`orbit-demo\0${base}`).digest('hex')
   const book = bookFor(seed, chosen.key)
   const exact = new Map<string, string>()
   // What kind of name each is, for blur (lib/view-mode.ts BLUR_KINDS).

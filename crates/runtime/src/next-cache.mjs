@@ -1,7 +1,7 @@
-// forkrail's cache for Next.js (N2): Next's two cache interfaces, kept by the router.
+// orbit's cache for Next.js (N2): Next's two cache interfaces, kept by the router.
 //
 // The runtime preloads this file into a Next.js app (`node --import`, `nextcache.rs`) when the
-// function has FORKRAIL_NEXT_CACHE=1. It implements
+// function has ORBIT_NEXT_CACHE=1. It implements
 // - `cacheHandler` (one class: ISR pages, route handlers' answers, the data cache, redirects,
 //   images), in every shape from Next 13.5 to 16, and
 // - `cacheHandlers` (`'use cache'`): `get`, `set`, `refreshTags`, `getExpiration`, `updateTags`,
@@ -9,12 +9,12 @@
 // and hands both to Next through `globalThis[Symbol.for('@next/cache-handlers')]` (`FetchCache`,
 // `DefaultCache`, `RemoteCache`), which Next reads from 15.0 when the project sets no handler of
 // its own. Next 13.5-14.2 has no such hook: the builder points the project's config at a stub
-// that takes the class from `globalThis[Symbol.for('forkrail.next-cache')]` (see `STUB` below).
+// that takes the class from `globalThis[Symbol.for('orbit.next-cache')]` (see `STUB` below).
 //
 // Entries and tag marks live in the router (`crates/router/src/cache/next.rs` has the design),
 // one copy for every environment and region. This process talks to its runtime on a loopback
-// port (FORKRAIL_NEXT_CACHE_AT, `127.0.0.1:<port>:<secret>`) in frames
-// (`forkrail_common::nextcache`); the runtime passes them up the worker's tunnel.
+// port (ORBIT_NEXT_CACHE_AT, `127.0.0.1:<port>:<secret>`) in frames
+// (`orbit_common::nextcache`); the runtime passes them up the worker's tunnel.
 //
 // What decides whether an entry is fresh is the router, by its clock: it answers `fresh`, `lead`
 // (stale, and this reader makes it again) or `wait` (stale, another reader is making it), or a
@@ -22,7 +22,7 @@
 // `revalidate`) handed back with the entry, so that only the leading reader regenerates.
 // The router also sends, unasked, every tag mark of this project and environment and a note for
 // every entry written; with those this process keeps a small memory of entries it can serve
-// without asking (FORKRAIL_NEXT_CACHE_MEMORY_MB, default 16; entries up to 1 MB).
+// without asking (ORBIT_NEXT_CACHE_MEMORY_MB, default 16; entries up to 1 MB).
 //
 // Nothing here throws into Next: a read that fails is a miss, a write that fails is dropped.
 // A tag invalidation that can't be sent is kept and sent again.
@@ -45,9 +45,9 @@ const NEXT_TAGS_HEADER = 'x-next-cache-tags';
 
 /// What the builder writes beside the project's config for Next 13.5-14.2, and points
 /// `experimental.incrementalCacheHandlerPath` (13.5, 14.0) or `cacheHandler` (14.1, 14.2) at:
-/// forkrail's class in a worker, Next's own file-system cache anywhere else (the build).
-export const STUB = `const forkrail = globalThis[Symbol.for('forkrail.next-cache')];
-module.exports = forkrail ? forkrail.IncrementalCache : require('next/dist/server/lib/incremental-cache/file-system-cache').default;
+/// orbit's class in a worker, Next's own file-system cache anywhere else (the build).
+export const STUB = `const orbit = globalThis[Symbol.for('orbit.next-cache')];
+module.exports = orbit ? orbit.IncrementalCache : require('next/dist/server/lib/incremental-cache/file-system-cache').default;
 `;
 
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
@@ -570,7 +570,7 @@ export function create({ at, client: given, memoryBytes = 16 << 20, next = nextO
     for (const item of unsent.splice(0)) {
       if (await send(item.ask)) continue;
       if (++item.tries < TAGS_RETRIES) unsent.push(item);
-      else console.error(`forkrail: a tag revalidation (${item.ask.tags.slice(0, 5).join(', ')}) couldn't be sent to the router`);
+      else console.error(`orbit: a tag revalidation (${item.ask.tags.slice(0, 5).join(', ')}) couldn't be sent to the router`);
     }
     if (unsent.length) retryTags();
   }
@@ -588,7 +588,7 @@ export function create({ at, client: given, memoryBytes = 16 << 20, next = nextO
   /// Suspense boundary runs after (seen 2026-11-18 on 16.4: the leader's worker retired, the remake
   /// was lost, and every other reader waited out the lease on the old value).
   function holdForRegeneration(key, asked, always = false) {
-    const waitUntil = globalThis[Symbol.for('forkrail.waitUntil')];
+    const waitUntil = globalThis[Symbol.for('orbit.waitUntil')];
     if ((!regeneratesUnheld && !always) || typeof waitUntil !== 'function' || holds.has(key)) return;
     const left = asked + leaseMs - now();
     if (!(left > 0)) return;
@@ -679,7 +679,7 @@ export function create({ at, client: given, memoryBytes = 16 << 20, next = nextO
         holdForRegeneration(`${fetch ? 'p' : 'd'}:${sha256(key)}`, found.asked);
         return { lastModified, value, cacheControl };
       } catch (error) {
-        console.error('forkrail: reading Next.js cache failed:', error);
+        console.error('orbit: reading Next.js cache failed:', error);
         return null;
       }
     }
@@ -692,7 +692,7 @@ export function create({ at, client: given, memoryBytes = 16 << 20, next = nextO
         const entry = fromNext(data, more ? { ...ctx, tags: [...new Set([...(ctx.tags ?? []), ...more])] } : ctx);
         await write(entry.kind === 'FETCH' ? 'p' : 'd', sha256(key), key, entry);
       } catch (error) {
-        console.error('forkrail: writing Next.js cache failed:', error);
+        console.error('orbit: writing Next.js cache failed:', error);
       } finally {
         released(`${fetch ? 'p' : 'd'}:${sha256(key)}`);
       }
@@ -702,7 +702,7 @@ export function create({ at, client: given, memoryBytes = 16 << 20, next = nextO
       try {
         await revalidate(tags, durations);
       } catch (error) {
-        console.error('forkrail: revalidating tags failed:', error);
+        console.error('orbit: revalidating tags failed:', error);
       }
     }
   }
@@ -748,7 +748,7 @@ export function create({ at, client: given, memoryBytes = 16 << 20, next = nextO
         revalidate,
       };
     } catch (error) {
-      console.error('forkrail: reading a cached function failed:', error);
+      console.error('orbit: reading a cached function failed:', error);
       return undefined;
     }
   }
@@ -787,7 +787,7 @@ export function create({ at, client: given, memoryBytes = 16 << 20, next = nextO
           ts: seconds(entry.timestamp) === undefined ? undefined : entry.timestamp + lag(),
         });
       } catch (error) {
-        console.error('forkrail: writing a cached function failed:', error);
+        console.error('orbit: writing a cached function failed:', error);
       } finally {
         if (pendingSets.get(cacheKey) === pending) pendingSets.delete(cacheKey);
         done();
@@ -848,12 +848,12 @@ export function create({ at, client: given, memoryBytes = 16 << 20, next = nextO
   return { IncrementalCache, useCache, remoteCache, state, marks, memory, holds, stats, read, write, revalidate, onFrame, flushTags };
 }
 
-const AT = process.env.FORKRAIL_NEXT_CACHE_AT ?? '';
-delete process.env.FORKRAIL_NEXT_CACHE_AT;
+const AT = process.env.ORBIT_NEXT_CACHE_AT ?? '';
+delete process.env.ORBIT_NEXT_CACHE_AT;
 if (AT) {
-  const memoryMb = Number(process.env.FORKRAIL_NEXT_CACHE_MEMORY_MB);
-  const api = create({ at: AT, memoryBytes: Number.isFinite(memoryMb) && process.env.FORKRAIL_NEXT_CACHE_MEMORY_MB ? memoryMb << 20 : undefined });
-  globalThis[Symbol.for('forkrail.next-cache')] = api;
+  const memoryMb = Number(process.env.ORBIT_NEXT_CACHE_MEMORY_MB);
+  const api = create({ at: AT, memoryBytes: Number.isFinite(memoryMb) && process.env.ORBIT_NEXT_CACHE_MEMORY_MB ? memoryMb << 20 : undefined });
+  globalThis[Symbol.for('orbit.next-cache')] = api;
   // Next 15 and later take these when the project's config names no handler of its own.
   const handlers = Symbol.for('@next/cache-handlers');
   globalThis[handlers] = { ...globalThis[handlers], FetchCache: api.IncrementalCache, DefaultCache: api.useCache, RemoteCache: api.remoteCache };

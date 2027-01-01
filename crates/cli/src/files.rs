@@ -1,4 +1,4 @@
-//! Files stores (`forkrail_common::files` has the design): made, connected to projects, looked
+//! Files stores (`orbit_common::files` has the design): made, connected to projects, looked
 //! into and deleted from the dashboard, the CLI and the API, all through here, as Vercel Blob's
 //! stores are through its dashboard.
 //!
@@ -25,10 +25,10 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
-use forkrail_common::boxes::{HOST_ADDRESS, ROUTER_PORT};
-use forkrail_common::files::{self as wire, Access, CONTROL_TOKEN, StoreRef, TOKEN_KEY_PARAM};
-use forkrail_common::ports::storage_at;
-use forkrail_common::routes::Routes;
+use orbit_common::boxes::{HOST_ADDRESS, ROUTER_PORT};
+use orbit_common::files::{self as wire, Access, CONTROL_TOKEN, StoreRef, TOKEN_KEY_PARAM};
+use orbit_common::ports::storage_at;
+use orbit_common::routes::Routes;
 use hyper::Method;
 use hyper::body::Bytes;
 use serde::{Deserialize, Serialize};
@@ -306,7 +306,7 @@ async fn token_key(ctx: &Ctx) -> Result<Vec<u8>> {
         .send()
         .await
         .map_err(|e| anyhow::anyhow!("reading {TOKEN_KEY_PARAM} from SSM: {}", aws_sdk_ssm::error::DisplayErrorContext(&e)))
-        .context("Files needs the install's token key: `forkrail upgrade` makes it on an install from before Files")?;
+        .context("Files needs the install's token key: `orbit upgrade` makes it on an install from before Files")?;
     let hex = answer.parameter().and_then(|p| p.value()).unwrap_or_default();
     let key = wire::key_from_hex(hex).with_context(|| format!("{TOKEN_KEY_PARAM} isn't a key (64 hex digits)"))?;
     *KEPT.lock().expect("not poisoned") = Some((Instant::now(), key.clone()));
@@ -415,7 +415,7 @@ fn check_name(name: &str) -> Result<()> {
 
 /// A new token's id.
 fn new_token_id() -> String {
-    forkrail_common::random_hex(4)
+    orbit_common::random_hex(4)
 }
 
 fn token_record(id: &str, token: &str, label: &str, actor: Option<&str>) -> Token {
@@ -449,7 +449,7 @@ pub async fn run(ctx: &Ctx, team: Option<u64>, op: FilesOp, actor: Option<&str>)
                 bail!("there's a Files store named {name} already");
             }
             // A letter, then 16 hex digits: never a word, never `_api`.
-            let id = format!("s{}", forkrail_common::random_hex(8));
+            let id = format!("s{}", orbit_common::random_hex(8));
             let store = Store { id: id.clone(), name, team, access, created: now_rfc3339(), created_by: actor.map(str::to_owned), ..Store::default() };
             if !ctx.store.create(&store_key(&id), &store).await? {
                 bail!("{id} is taken: try again");
@@ -890,7 +890,7 @@ mod tests {
 
     #[test]
     fn new_ids_are_store_and_token_ids() {
-        let id = format!("s{}", forkrail_common::random_hex(8));
+        let id = format!("s{}", orbit_common::random_hex(8));
         assert!(wire::valid_id(&id), "{id}");
         assert!(wire::valid_token_id(&new_token_id()));
         assert_eq!(encode("a b/ü"), "a%20b%2F%C3%BC");

@@ -1,7 +1,7 @@
-//! `forkrail mcp`: an MCP server (modelcontextprotocol.io) on this process's stdin and stdout, for
+//! `orbit mcp`: an MCP server (modelcontextprotocol.io) on this process's stdin and stdout, for
 //! coding agents such as Claude Code, Codex and Cursor. An agent deploys the folder it works in,
 //! waits for the build, reads why it failed, reads the app's logs, rolls back, and sets env vars,
-//! as the person signed in on this machine (`forkrail login`, or the `login` tool) and with their
+//! as the person signed in on this machine (`orbit login`, or the `login` tool) and with their
 //! role: an agent can do what its person may do and no more. The answers come from agent.rs.
 //!
 //! The protocol: JSON-RPC 2.0, one message a line. Stdout carries only the protocol; nothing else
@@ -42,9 +42,9 @@ const DEPLOY_WAIT_S: u64 = 50;
 /// The most of a docs page answered, in bytes.
 const DOCS_MAX: usize = 60_000;
 /// Where the docs are, as Markdown.
-const DOCS: &str = "https://www.forkrail.com";
+const DOCS: &str = "https://orbit.oopc.cc";
 
-const INSTRUCTIONS: &str = "Forkrail hosts web apps: Next.js, Vite, Astro, React Router, SvelteKit, Nuxt, Express, Hono, FastAPI, Flask, static sites and more. `deploy` uploads a folder on this machine and the platform builds it; there is nothing to configure first.
+const INSTRUCTIONS: &str = "Orbit hosts web apps: Next.js, Vite, Astro, React Router, SvelteKit, Nuxt, Express, Hono, FastAPI, Flask, static sites and more. `deploy` uploads a folder on this machine and the platform builds it; there is nothing to configure first.
 
 - Deploy previews unless the person asks for production. A preview gets its own address and never changes what is live.
 - `deploy` waits about 50 seconds. If the build is still going, call `get_deployment` with its id and `wait_seconds`.
@@ -58,7 +58,7 @@ const INSTRUCTIONS: &str = "Forkrail hosts web apps: Next.js, Vite, Astro, React
 - A drain sends a project's logs (or its Web Analytics events) to an HTTPS endpoint, signed with x-vercel-signature. `add_drain` answers its signing secret once: give it to the person for their endpoint, and don't write it into files.
 - `read_docs` reads the platform's documentation.";
 
-/// `forkrail mcp`: serve until stdin closes.
+/// `orbit mcp`: serve until stdin closes.
 pub async fn serve() -> Result<()> {
     let (out, mut outbox) = mpsc::unbounded_channel::<Value>();
     let writer = tokio::spawn(async move {
@@ -140,7 +140,7 @@ impl Server {
                     json!({
                         "protocolVersion": version,
                         "capabilities": { "tools": { "listChanged": false } },
-                        "serverInfo": { "name": "forkrail", "title": "Forkrail", "version": env!("CARGO_PKG_VERSION") },
+                        "serverInfo": { "name": "orbit", "title": "Orbit", "version": env!("CARGO_PKG_VERSION") },
                         "instructions": INSTRUCTIONS,
                     }),
                 );
@@ -184,7 +184,7 @@ impl Server {
     fn client(&self) -> Result<Client> {
         match login::resolve(|name| std::env::var(name).ok(), login::load()?)? {
             Some(saved) => Client::new(&saved),
-            None => Err(crate::api::Refused { status: 401, code: Some("sign_in".into()), message: "this machine isn't signed in to Forkrail: call the login tool".into() }.into()),
+            None => Err(crate::api::Refused { status: 401, code: Some("sign_in".into()), message: "this machine isn't signed in to Orbit: call the login tool".into() }.into()),
         }
     }
 
@@ -391,7 +391,7 @@ impl Server {
             "set_default_rules" => {
                 let a: DefaultRulesArgs = parse(args)?;
                 let op = match a.rule.as_deref().map(str::trim).filter(|r| !r.is_empty()) {
-                    Some(id) => json!({ "op": "default_rule", "project": a.project, "id": id.strip_prefix(forkrail_common::default_rules::LOG_PREFIX).unwrap_or(id), "on": a.on }),
+                    Some(id) => json!({ "op": "default_rule", "project": a.project, "id": id.strip_prefix(orbit_common::default_rules::LOG_PREFIX).unwrap_or(id), "on": a.on }),
                     None => json!({ "op": "default_rules", "project": a.project, "on": a.on }),
                 };
                 let v: Value = self.client()?.post("firewall", op).await?;
@@ -455,7 +455,7 @@ impl Server {
                 return Ok(json!({ "status": "signed_in", "who": me }));
             }
             let Some(api) = login::dashboard_for(asked)? else {
-                bail!("nothing here says which dashboard to sign in to. Ask the person: the address of their own install's dashboard, or \"cloud\" if they use Forkrail Cloud. Then call login again with it as `dashboard`");
+                bail!("nothing here says which dashboard to sign in to. Ask the person: the address of their own install's dashboard, or \"cloud\" if they use Orbit Cloud. Then call login again with it as `dashboard`");
             };
             let begun = login::begin(&api).await?;
             let opened = a.open_browser.unwrap_or(true) && crate::github::open_browser(&begun.verify_url);
@@ -539,7 +539,7 @@ async fn firewall_view(client: &Client, project: &str) -> Result<Value> {
         "default_rules": m["default_rules"],
         "attack_mode_until": m["attack_mode_until"],
         "limits": m["limits"],
-        "note": "Custom rule changes are drafts until published, in the dashboard or with `forkrail firewall publish`. Default rules apply at once.",
+        "note": "Custom rule changes are drafts until published, in the dashboard or with `orbit firewall publish`. Default rules apply at once.",
     }))
 }
 
@@ -849,9 +849,9 @@ fn tools() -> Vec<Value> {
         tool(
             "login",
             "Sign in",
-            "Sign this machine in to Forkrail, at the dashboard named, else the one signed in to last. The first call answers an address and a code at once: show both to the person, who approves in their browser. Call again to wait for the approval. Signed in already, it says who.",
+            "Sign this machine in to Orbit, at the dashboard named, else the one signed in to last. The first call answers an address and a code at once: show both to the person, who approves in their browser. Call again to wait for the approval. Signed in already, it says who.",
             json!({
-                "dashboard": { "type": "string", "description": "The address of the install's dashboard, https://dashboard.example.com, or \"cloud\" for Forkrail Cloud. Left out: the one signed in to last. Ask the person if there's none; don't guess." },
+                "dashboard": { "type": "string", "description": "The address of the install's dashboard, https://dashboard.example.com, or \"cloud\" for Orbit Cloud. Left out: the one signed in to last. Ask the person if there's none; don't guess." },
                 "wait_seconds": { "type": "integer", "minimum": 0, "maximum": agent::MAX_WAIT_S, "description": "How long a second call waits for the approval. Default 50." },
                 "open_browser": { "type": "boolean", "description": "Open the address in this machine's browser. Default true." },
             }),
@@ -891,7 +891,7 @@ fn tools() -> Vec<Value> {
         tool(
             "deploy",
             "Deploy a folder",
-            "Upload a folder on this machine and build it on Forkrail: a preview with its own address, or production with `production`. Its framework is found by itself (vercel.json is read too). Waits up to wait_seconds for the build; if it's still building then, call get_deployment with its id. A failed build answers its error and log's last lines.",
+            "Upload a folder on this machine and build it on Orbit: a preview with its own address, or production with `production`. Its framework is found by itself (vercel.json is read too). Waits up to wait_seconds for the build; if it's still building then, call get_deployment with its id. A failed build answers its error and log's last lines.",
             json!({
                 "path": { "type": "string", "description": "The project's folder, absolute (best) or relative to the folder the agent runs in. Default: that folder." },
                 "project": { "type": "string", "description": "The project's name: 1-40 of a-z, 0-9 and -. Default: the folder's name. Use the same one for every deploy of this folder (AGENTS.md may name it). Names are unique on the platform: if one is taken, pick another and keep using it." },
@@ -940,7 +940,7 @@ fn tools() -> Vec<Value> {
                 "output": { "type": "boolean", "description": "The app's output (what it printed) instead of its requests." },
                 "search": { "type": "string", "description": "With output: lines containing this, any case." },
                 "level": { "type": "string", "description": "With output: error, warning or info." },
-                "program": { "type": "string", "description": "Where Forkrail runs on a server: what this always-on program (`daemons` in vercel.json) printed, by its name." },
+                "program": { "type": "string", "description": "Where Orbit runs on a server: what this always-on program (`daemons` in vercel.json) printed, by its name." },
                 "request": { "type": "string", "description": "One request's id: it in full, with what the app printed while it ran." },
             }),
             &["project"],
@@ -1184,7 +1184,7 @@ fn tools() -> Vec<Value> {
         tool(
             "read_docs",
             "Read the docs",
-            "Forkrail's documentation as Markdown: the index of every page, or one page by name (deploy, environment-variables, domains, frameworks/nextjs, …).",
+            "Orbit's documentation as Markdown: the index of every page, or one page by name (deploy, environment-variables, domains, frameworks/nextjs, …).",
             json!({ "page": { "type": "string", "description": "A page's name from the index. Left out: the index." } }),
             &[],
             &json!({ "readOnlyHint": true, "openWorldHint": true }),

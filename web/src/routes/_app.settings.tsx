@@ -10,7 +10,7 @@ export const Route = createFileRoute('/_app/settings')({
   loader: ({ context }) => {
     void context.queryClient.prefetchQuery(q.teamSettings())
   },
-  head: () => ({ meta: [{ title: 'Settings – forkrail' }] }),
+  head: () => ({ meta: [{ title: 'Settings – orbit' }] }),
   component: TeamSettings,
 })
 
@@ -31,7 +31,7 @@ function TeamSettings() {
                   { label: tr('settings.hosting'), to: '/settings/hosting' } as const,
                   { label: tr('settings.spendManagement'), to: '/settings/spend' } as const,
                 ]),
-            // On AWS `forkrail git setup` connects it.
+            // On AWS `orbit git setup` connects it.
             ...(onServer ? [{ label: 'Git', to: '/settings/git' } as const] : []),
             ...(onServer ? [{ label: tr('settings.backups'), to: '/settings/backups' } as const] : []),
             { label: tr('settings.email'), to: '/settings/email' },

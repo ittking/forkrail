@@ -1,5 +1,5 @@
 /*
- * Terminals signed in with `forkrail login`, in the dashboard's table
+ * Terminals signed in with `orbit login`, in the dashboard's table
  * (`web-table.ts`), and the logins on their way there.
  *
  * A login goes like a TV asking to be linked to an account. The terminal asks
@@ -13,7 +13,7 @@
  * A token is the person: their role as it is now, looked up on each use, so a
  * changed role or a removal applies to their terminals as it does to their
  * browsers. Only its SHA-256 is stored. It ends 90 days after its last use, or
- * when it's revoked (Account, or `forkrail logout`).
+ * when it's revoked (Account, or `orbit logout`).
  *
  * A login is two items: the login itself, by its secret's hash, and its code,
  * which makes codes unique and finds the login from the page. Logins under way
@@ -155,7 +155,7 @@ export async function claimLogin(deviceCode: string, ip: string | null): Promise
   const id = digest(deviceCode)
   // Made from the secret, so a second run of this (a connection lost after the write) finds the
   // token it made the first time instead of an already-used login.
-  const token = TOKEN_PREFIX + createHash('sha256').update(`forkrail-cli-token:${deviceCode}`).digest('base64url')
+  const token = TOKEN_PREFIX + createHash('sha256').update(`orbit-cli-token:${deviceCode}`).digest('base64url')
   const tokenKey = keys.token(digest(token))
   const approved = (who: { user: Item; member: Item; team: Item | null }): Claim => ({ state: 'approved', token, team: who.team?.name ?? '', account: accountOf(who.user, who.member) })
   return retrying(async (): Promise<Claim> => {
@@ -241,7 +241,7 @@ export async function revokeToken(userId: number, shortId: string, by: Actor): P
   return gone > 0
 }
 
-/** `forkrail logout`: the token ends itself. */
+/** `orbit logout`: the token ends itself. */
 export async function endToken(token: string) {
   await write(remove(keys.token(digest(token))))
 }

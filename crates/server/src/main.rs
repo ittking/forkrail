@@ -1,18 +1,18 @@
-//! `forkrail-server`: what a server of one's own has in place of AWS and of the control function,
-//! in one process, run as a user of its own (`forkrail-control`), which alone can read its files:
+//! `orbit-server`: what a server of one's own has in place of AWS and of the control function,
+//! in one process, run as a user of its own (`orbit-control`), which alone can read its files:
 //!
 //! - the store (`crates/local`): S3, DynamoDB, SSM, KMS, SQS, Scheduler and Lambda as far as
-//!   forkrail uses them, for the router, the dashboard and this process itself;
+//!   orbit uses them, for the router, the dashboard and this process itself;
 //! - control (`crates/control`), called through the store as the dashboard calls its function, and
 //!   by the queues and the clock that call it on AWS (`functions.rs`);
 //! - the log store (`logs.rs`), and the server's own numbers in it (`metrics.rs`);
 //! - the builds, one after another, each in a locked box of its own (`builds.rs`), and the tools
 //!   that only some of them need (`tools.rs`); or on GitHub's machines (`github.rs`), where this
-//!   program is what answers a build in this server's name (`forkrail-server on-github`, `runner.rs`).
+//!   program is what answers a build in this server's name (`orbit-server on-github`, `runner.rs`).
 //!
-//! - the backups, and bringing one back (`backup/`, `forkrail-server restore`);
+//! - the backups, and bringing one back (`backup/`, `orbit-server restore`);
 //! - the databases on the server's own Postgres (`postgres.rs`);
-//! - connecting the server to Forkrail Cloud, for whoever wants that (`cloud.rs`), and the projects
+//! - connecting the server to Orbit Cloud, for whoever wants that (`cloud.rs`), and the projects
 //!   that Cloud puts here then (`cloud_projects.rs`).
 //!
 //! What has to be in the store is put there at each start (`setup.rs`), so a new version brings
@@ -44,12 +44,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
-use forkrail_cli::deploy::Ctx;
-use forkrail_cli::place;
-use forkrail_common::boxes::{DISK_FOR_BACKUPS, HOST_ADDRESS, LOGS_PORT, SOCKET, STORE_PORT, TOOLS};
-use forkrail_common::kept;
-use forkrail_local::{Access, Part, Store};
-use forkrail_logs::Limits;
+use orbit_cli::deploy::Ctx;
+use orbit_cli::place;
+use orbit_common::boxes::{DISK_FOR_BACKUPS, HOST_ADDRESS, LOGS_PORT, SOCKET, STORE_PORT, TOOLS};
+use orbit_common::kept;
+use orbit_local::{Access, Part, Store};
+use orbit_logs::Limits;
 use tokio::net::TcpListener;
 use tracing::{info, warn};
 
@@ -84,30 +84,30 @@ impl Config {
         let need = |name: &str| set(name).with_context(|| format!("{name} isn't set"));
         let number = |name: &str, default: u32| set(name).map_or(Ok(default), |v| v.parse().with_context(|| format!("{name} isn't a number: {v:?}")));
         let keys = [(Part::Control, "CONTROL"), (Part::Router, "ROUTER"), (Part::Dashboard, "DASHBOARD")];
-        let keys = keys.into_iter().map(|(part, name)| Ok((part, need(&format!("FORKRAIL_{name}_KEY_ID"))?, need(&format!("FORKRAIL_{name}_KEY"))?)));
+        let keys = keys.into_iter().map(|(part, name)| Ok((part, need(&format!("ORBIT_{name}_KEY_ID"))?, need(&format!("ORBIT_{name}_KEY"))?)));
         let meminfo = std::fs::read_to_string("/proc/meminfo").context("reading /proc/meminfo")?;
-        let address = set("FORKRAIL_ADDRESS").map(|a| a.parse().with_context(|| format!("FORKRAIL_ADDRESS: {a:?}"))).transpose()?;
+        let address = set("ORBIT_ADDRESS").map(|a| a.parse().with_context(|| format!("ORBIT_ADDRESS: {a:?}"))).transpose()?;
         Ok(Self {
-            data: set("FORKRAIL_DATA").map_or_else(|| "/var/lib/forkrail".into(), Into::into),
-            listen: match set("FORKRAIL_STORE_LISTEN") {
-                Some(address) => address.parse().with_context(|| format!("FORKRAIL_STORE_LISTEN: {address:?}"))?,
+            data: set("ORBIT_DATA").map_or_else(|| "/var/lib/orbit".into(), Into::into),
+            listen: match set("ORBIT_STORE_LISTEN") {
+                Some(address) => address.parse().with_context(|| format!("ORBIT_STORE_LISTEN: {address:?}"))?,
                 None => (HOST_ADDRESS, STORE_PORT).into(),
             },
             keys: keys.collect::<Result<_>>()?,
-            base_domain: need("FORKRAIL_BASE_DOMAIN")?,
+            base_domain: need("ORBIT_BASE_DOMAIN")?,
             address,
             logs: logs::Settings {
-                listen: match set("FORKRAIL_LOGS_LISTEN") {
-                    Some(address) => address.parse().with_context(|| format!("FORKRAIL_LOGS_LISTEN: {address:?}"))?,
+                listen: match set("ORBIT_LOGS_LISTEN") {
+                    Some(address) => address.parse().with_context(|| format!("ORBIT_LOGS_LISTEN: {address:?}"))?,
                     None => (HOST_ADDRESS, LOGS_PORT).into(),
                 },
-                key: need("FORKRAIL_LOGS_KEY")?,
-                limits: Limits { days: number("FORKRAIL_LOGS_DAYS", 30)?.clamp(1, 400).into(), bytes: u64::from(number("FORKRAIL_LOGS_GB", 5)?.max(1)) << 30 },
+                key: need("ORBIT_LOGS_KEY")?,
+                limits: Limits { days: number("ORBIT_LOGS_DAYS", 30)?.clamp(1, 400).into(), bytes: u64::from(number("ORBIT_LOGS_GB", 5)?.max(1)) << 30 },
             },
-            router: set("FORKRAIL_ROUTER_ID").unwrap_or_else(|| "server".into()),
+            router: set("ORBIT_ROUTER_ID").unwrap_or_else(|| "server".into()),
             builds: builds::Settings {
-                helper: set("FORKRAIL_HELPER").map_or_else(|| SOCKET.into(), Into::into),
-                memory_mb: match number("FORKRAIL_BUILD_MEMORY_MB", 0)? {
+                helper: set("ORBIT_HELPER").map_or_else(|| SOCKET.into(), Into::into),
+                memory_mb: match number("ORBIT_BUILD_MEMORY_MB", 0)? {
                     0 => builds::memory_for(&meminfo),
                     mb => mb,
                 },
@@ -115,18 +115,18 @@ impl Config {
                     processors: std::thread::available_parallelism().map_or(1, |n| u16::try_from(n.get()).unwrap_or(u16::MAX)),
                     memory_mb: turns::meminfo_mb(&meminfo, "MemTotal"),
                 },
-                time: Duration::from_secs(60 * u64::from(number("FORKRAIL_BUILD_MINUTES", 30)?.clamp(2, 40))),
+                time: Duration::from_secs(60 * u64::from(number("ORBIT_BUILD_MINUTES", 30)?.clamp(2, 40))),
                 address,
             },
-            tools: set("FORKRAIL_TOOLS_LIST").map_or_else(|| "/usr/local/lib/forkrail/tools.json".into(), Into::into),
-            tools_from: set("FORKRAIL_TOOLS_FROM"),
+            tools: set("ORBIT_TOOLS_LIST").map_or_else(|| "/usr/local/lib/orbit/tools.json".into(), Into::into),
+            tools_from: set("ORBIT_TOOLS_FROM"),
         })
     }
 }
 
 fn main() -> Result<()> {
     tracing_subscriber::fmt().with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into())).with_ansi(false).init();
-    // What this process does is a server's, not AWS's (`forkrail_cli::place`).
+    // What this process does is a server's, not AWS's (`orbit_cli::place`).
     // SAFETY: the only thread there is.
     unsafe { std::env::set_var(place::SERVER_ENV, "1") };
     if let [command, server, claim, folder] = &std::env::args().skip(1).collect::<Vec<_>>()[..]
@@ -157,17 +157,17 @@ async fn run(config: Config) -> Result<()> {
     let listener = listen(config.listen).await?;
     let (id, secret) = config.keys.iter().find(|(part, ..)| *part == Part::Control).map(|(_, id, secret)| (id.clone(), secret.clone())).expect("control's keys");
     let (stop, stopping) = tokio::sync::watch::channel(false);
-    let serving = tokio::spawn(forkrail_local::serve(listener, store.clone(), Arc::new(Access::new(config.keys)), stopping));
+    let serving = tokio::spawn(orbit_local::serve(listener, store.clone(), Arc::new(Access::new(config.keys)), stopping));
 
     let aws = aws_config::defaults(aws_config::BehaviorVersion::latest())
         .region(aws_config::Region::new(REGION))
         .endpoint_url(format!("http://{}", config.listen))
-        .credentials_provider(aws_credential_types::Credentials::new(id, secret, None, None, "forkrail"))
+        .credentials_provider(aws_credential_types::Credentials::new(id, secret, None, None, "orbit"))
         .load()
         .await;
     let ctx: &'static Ctx = Box::leak(Box::new(Ctx::connect(aws, REGION, None).await?));
     setup::ensure(ctx, &config.base_domain, config.address).await?;
-    tokio::spawn(forkrail_local::keep(store.clone(), setup::expiries(ctx)));
+    tokio::spawn(orbit_local::keep(store.clone(), setup::expiries(ctx)));
     let (logs, answering) = logs::start(ctx, &config.data.join("logs"), config.logs).await.context("the log store")?;
     let backups = backup::Backups::start(ctx, store.clone(), config.data.join("store"), config.base_domain, config.address.map(|a| a.to_string()), config.router.clone());
     tokio::spawn(care::start(ctx, config.data.clone()));
@@ -182,7 +182,7 @@ async fn run(config: Config) -> Result<()> {
     let _ = store.functions.set(Box::new(functions::Own { ctx, builds, tools: tools.clone(), backups, postgres, notify: notify.clone(), rooms }));
     let unpacked = store.clone();
     tokio::spawn(async move {
-        match forkrail_local::unpack_missing(&unpacked).await {
+        match orbit_local::unpack_missing(&unpacked).await {
             Ok(missing) => missing.iter().for_each(|m| warn!(version = m, "a version's code is gone")),
             Err(e) => warn!(error = e.message, "looking for versions without their code"),
         }
@@ -190,15 +190,15 @@ async fn run(config: Config) -> Result<()> {
     tokio::spawn(async move {
         // Deployments from before an upgrade may need what the base no longer brings.
         let mut again = Duration::from_secs(30);
-        while !tools.renew(&forkrail_local::runtimes(&store).await).await {
+        while !tools.renew(&orbit_local::runtimes(&store).await).await {
             tokio::time::sleep(again).await;
             again = (again * 2).min(Duration::from_secs(3600));
         }
     });
     functions::start(ctx, notify);
-    forkrail_common::service::give_memory_back();
+    orbit_common::service::give_memory_back();
     info!(address = %config.listen, "ready");
-    forkrail_common::service::ready();
+    orbit_common::service::ready();
     kept::forget_rest(|_| true);
     // It ends when it's told to: what's under way in the store is a transaction, and the log store
     // has less to read at the next start. Who comes from now on is the next one's.

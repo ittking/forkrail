@@ -1,4 +1,4 @@
-//! Fields a newer forkrail wrote into a stored record that this one doesn't know. A record is read,
+//! Fields a newer orbit wrote into a stored record that this one doesn't know. A record is read,
 //! changed and written back whole (settings, a project, the routing table), so without these an
 //! older CLI or function would drop what a newer one added each time it wrote: a feature's
 //! settings would vanish after an upgrade went back, or when someone used an older CLI. They're

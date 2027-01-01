@@ -2,7 +2,7 @@
 //!
 //! The router reads a response faster than its visitor takes it, so the worker that made it is free
 //! sooner (`proxy::relay_task`). What waits is held out of one buffer for every app on the router
-//! (`FORKRAIL_BUFFER_TOTAL_BYTES`), up to `FORKRAIL_BUFFER_BYTES` a response. A visitor who stops
+//! (`ORBIT_BUFFER_TOTAL_BYTES`), up to `ORBIT_BUFFER_BYTES` a response. A visitor who stops
 //! reading keeps what's held for them as long as they like, so nobody ever waits for another's to
 //! go: each response, and each owner's responses together, may hold only a part of what is *free*
 //! now (dynamic thresholds, as switches share a buffer between ports: Choudhury and Hahne, 1998).

@@ -5,7 +5,7 @@ import { useHydrated } from '@tanstack/react-router'
 import { q } from '#/lib/api'
 import { cn, hashString } from '#/lib/utils'
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar'
-import { Logo } from './common'
+import { OrbitMark, orbitColors } from './orbit-mark'
 import { FrameworkMark, frameworkLabel } from './logos'
 
 /** Never red or amber (error, building), nor near the signal colour (live). */
@@ -70,11 +70,11 @@ export function ProjectLogo({ name, className }: { name: string; className?: str
     )
   }
 
-  // This dashboard itself: forkrail's logo, white squares on black as on its favicon, in both themes.
+  // Use the same colored mark as the favicon for the dashboard itself.
   if (ref.own) {
     return (
-      <span aria-hidden className={cn(tile, 'bg-black text-white')} style={{ borderRadius: '28%' }}>
-        <Logo className="size-[60%]" />
+      <span aria-hidden className={tile} style={{ borderRadius: '28%', background: orbitColors.tile, color: orbitColors.ring }}>
+        <OrbitMark className="size-[78%]" accent={orbitColors.satellite} />
       </span>
     )
   }

@@ -15,7 +15,7 @@ import { siteView } from '#/lib/site-view'
 import { SiteShell } from '#/site/shell'
 import { HomePage } from '#/site/pages/HomePage'
 import { siteHead } from '#/site/head'
-import { SITE_ORIGIN } from '#/site/links'
+import { siteOriginFrom } from '#/site/links'
 import { ViewModeProvider } from '#/components/demo'
 import { VIEW_COOKIE, VIEW_OFF, parseView } from '#/lib/view-mode'
 
@@ -41,27 +41,28 @@ export const Route = createFileRoute('/_app')({
     const blurNames = view.blur ? (await fetchBlurNames({ data: { kinds: view.kinds.join('') } }).catch(() => ({ names: [] }))).names : null
     return { open, landing, view, blurNames }
   },
-  head: ({ loaderData }) =>
+  head: ({ loaderData, matches }) =>
     loaderData?.landing
       ? siteHead(undefined, undefined, {
+          matches,
           path: '/',
           markdownPath: '/index.md',
           jsonLd: [
             {
               '@context': 'https://schema.org',
               '@type': 'WebSite',
-              name: 'forkrail',
-              url: SITE_ORIGIN,
+              name: 'orbit',
+              url: siteOriginFrom(matches),
             },
             {
               '@context': 'https://schema.org',
               '@type': 'SoftwareApplication',
-              name: 'forkrail',
+              name: 'orbit',
               applicationCategory: 'DeveloperApplication',
               operatingSystem: 'AWS',
               license: 'https://www.apache.org/licenses/LICENSE-2.0',
               isAccessibleForFree: true,
-              url: SITE_ORIGIN,
+              url: siteOriginFrom(matches),
               offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
             },
           ],

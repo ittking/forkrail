@@ -3,12 +3,12 @@ AWSTemplateFormatVersion: "2010-09-09"
 # (deploy/install/guard.yaml) have both failed. AWS's bill is hours late, so this is slow; it only
 # has to be sure.
 #
-# - An AWS budget on everything tagged project=forkrail (fixed costs too), emailed at 80% and 100%
+# - An AWS budget on everything tagged project=orbit (fixed costs too), emailed at 80% and 100%
 #   of `Dollars` and when the month is forecast to pass it.
-# - At 100% of it, a budget action attaches a deny on invoking forkrail's functions to the
+# - At 100% of it, a budget action attaches a deny on invoking orbit's functions to the
 #   routers', control's and the builder's roles: every app stops, the dashboard with them.
 #   Undo it from the AWS console (Budgets → the budget → Actions → reset) or with
-#   `aws iam detach-role-policy --role-name forkrail-router --policy-arn <StopPolicy output>`
+#   `aws iam detach-role-policy --role-name orbit-router --policy-arn <StopPolicy output>`
 #   for each of the three roles.
 # - Cost Anomaly Detection on the same tag, emailed daily when an anomaly's impact passes
 #   `AnomalyDollars`.
@@ -23,14 +23,14 @@ AWSTemplateFormatVersion: "2010-09-09"
 # budgets.amazonaws.com publish) instead: the limit still stops the functions.
 #
 # Set `Dollars` above what the install should ever cost in a month: the install's budget
-# (`forkrail spend show`) plus the fixed costs (`web/src/server/costs.ts`; about $133 for two
+# (`orbit spend show`) plus the fixed costs (`web/src/server/costs.ts`; about $133 for two
 # regions), plus a margin. Its cost: budgets are free, with the first two that have actions
 # (AWS's price, Nov 2026); Anomaly Detection is free.
 #
 # Apply it in us-east-1 (Budgets and Cost Explorer are global, kept there):
 #
 #   deploy/aws/stack.sh apply spend-backstop Dollars=400 AlertEmail=you@example.com
-Description: forkrail's spend backstop, AWS's own budget on the install's tag with an action that stops forkrail's functions.
+Description: orbit's spend backstop, AWS's own budget on the install's tag with an action that stops orbit's functions.
 Metadata:
   AWSToolsMetrics:
     AWSAgentToolkit: aws-cloudformation@3
@@ -39,7 +39,7 @@ Parameters:
   Dollars:
     Type: Number
     MinValue: 1
-    Description: The month's limit for everything tagged project=forkrail, fixed costs included. At it, forkrail's functions are stopped.
+    Description: The month's limit for everything tagged project=orbit, fixed costs included. At it, orbit's functions are stopped.
   AlertEmail:
     Type: String
     Default: ""
@@ -53,7 +53,7 @@ Parameters:
     Type: String
     Default: tag
     AllowedValues: [tag, account]
-    Description: What the budget counts, everything tagged project=forkrail (tag) or everything the account spends (account).
+    Description: What the budget counts, everything tagged project=orbit (tag) or everything the account spends (account).
   AnomalyDollars:
     Type: Number
     Default: 20
@@ -63,7 +63,7 @@ Parameters:
 Conditions:
   HasEmail: !Not [!Equals [!Ref AlertEmail, ""]]
   ByTag: !Equals [!Ref Scope, tag]
-  # Anomaly Detection mails daily, and only a tag monitor is forkrail's own.
+  # Anomaly Detection mails daily, and only a tag monitor is orbit's own.
   WatchAnomalies: !And [!Condition HasEmail, !Condition ByTag]
 
 Resources:
@@ -71,26 +71,26 @@ Resources:
   StopPolicy:
     Type: AWS::IAM::ManagedPolicy
     Properties:
-      ManagedPolicyName: forkrail-spend-stop
-      Description: Attached by forkrail's AWS budget at its limit; stops every forkrail function from being invoked. Detach it to resume.
+      ManagedPolicyName: orbit-spend-stop
+      Description: Attached by orbit's AWS budget at its limit; stops every orbit function from being invoked. Detach it to resume.
       PolicyDocument:
         Version: "2012-10-17"
         Statement:
-          - Sid: StopForkrailFunctions
+          - Sid: StopOrbitFunctions
             Effect: Deny
             Action: lambda:InvokeFunction
             Resource:
-              - !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:forkrail-app-*
-              - !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:forkrail-builder*
+              - !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:orbit-app-*
+              - !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:orbit-builder*
               # The image optimizer, which the routers run for any visitor's /_vercel/image miss.
-              - !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:forkrail-image*
+              - !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:orbit-image*
 
   # What the budget acts as: it may attach and detach that one policy, on those three roles.
   ActionRole:
     Type: AWS::IAM::Role
     Properties:
-      RoleName: forkrail-spend-backstop
-      Description: AWS Budgets acting for forkrail's spend backstop.
+      RoleName: orbit-spend-backstop
+      Description: AWS Budgets acting for orbit's spend backstop.
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -111,21 +111,21 @@ Resources:
                   - iam:AttachRolePolicy
                   - iam:DetachRolePolicy
                 Resource:
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-router
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-control
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-builder
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-router
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-control
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-builder
                 Condition:
                   ArnEquals:
                     iam:PolicyARN: !Ref StopPolicy
       Tags:
         - Key: project
-          Value: forkrail
+          Value: orbit
 
   Budget:
     Type: AWS::Budgets::Budget
     Properties:
       Budget:
-        BudgetName: forkrail-spend-backstop
+        BudgetName: orbit-spend-backstop
         BudgetType: COST
         TimeUnit: MONTHLY
         BudgetLimit:
@@ -134,7 +134,7 @@ Resources:
         CostFilters: !If
           - ByTag
           - TagKeyValue:
-              - user:project$forkrail
+              - user:project$orbit
           - !Ref AWS::NoValue
         CostTypes:
           IncludeCredit: false
@@ -191,9 +191,9 @@ Resources:
         IamActionDefinition:
           PolicyArn: !Ref StopPolicy
           Roles:
-            - forkrail-router
-            - forkrail-control
-            - forkrail-builder
+            - orbit-router
+            - orbit-control
+            - orbit-builder
       Subscribers: !If
         - HasEmail
         - - Type: EMAIL
@@ -205,15 +205,15 @@ Resources:
     Type: AWS::CE::AnomalyMonitor
     Condition: WatchAnomalies
     Properties:
-      MonitorName: forkrail
+      MonitorName: orbit
       MonitorType: CUSTOM
-      MonitorSpecification: '{"Tags": {"Key": "project", "Values": ["forkrail"], "MatchOptions": ["EQUALS"]}}'
+      MonitorSpecification: '{"Tags": {"Key": "project", "Values": ["orbit"], "MatchOptions": ["EQUALS"]}}'
 
   AnomalyAlerts:
     Type: AWS::CE::AnomalySubscription
     Condition: WatchAnomalies
     Properties:
-      SubscriptionName: forkrail
+      SubscriptionName: orbit
       Frequency: DAILY
       MonitorArnList:
         - !Ref AnomalyMonitor
@@ -224,5 +224,5 @@ Resources:
 
 Outputs:
   StopPolicy:
-    Description: Detach this from forkrail-router, forkrail-control and forkrail-builder to resume after the backstop acted.
+    Description: Detach this from orbit-router, orbit-control and orbit-builder to resume after the backstop acted.
     Value: !Ref StopPolicy

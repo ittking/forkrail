@@ -10,7 +10,7 @@
 //! set `ours`): at the one that visitors see of a server behind a NAT, which often can't be reached from
 //! inside, and at the server's that the apps moved here from, for as long as DNS may still say that.
 //!
-//! The rules are one nftables table of our own, `inet forkrail`, replaced whole when the helper
+//! The rules are one nftables table of our own, `inet orbit`, replaced whole when the helper
 //! starts. A packet that claims an address its box doesn't have is dropped before anything else.
 //! Boxes have no IPv6 for now.
 
@@ -18,30 +18,30 @@ use std::net::Ipv4Addr;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use forkrail_common::boxes::{BUILD_API_PORT, BUILD_SLOTS, HOST_ADDRESS, LOGS_PORT, OWN_PORT, OWN_SLOTS, POSTGRES_PORT, POSTGRES_PORT_IN_BOX, RUNTIME_API_PORT, STORE_PORT, TUNNEL_PORT, address, valid_slot};
+use orbit_common::boxes::{BUILD_API_PORT, BUILD_SLOTS, HOST_ADDRESS, LOGS_PORT, OWN_PORT, OWN_SLOTS, POSTGRES_PORT, POSTGRES_PORT_IN_BOX, RUNTIME_API_PORT, STORE_PORT, TUNNEL_PORT, address, valid_slot};
 
 use crate::run::run;
 
 /// What a box's `/etc/resolv.conf` is, mounted read-only (`unit.rs`).
-pub const RESOLV_CONF: &str = "/run/forkrail/resolv.conf";
+pub const RESOLV_CONF: &str = "/run/orbit/resolv.conf";
 /// The server's interface with `HOST_ADDRESS`, there while no box is.
-const HOST_INTERFACE: &str = "forkrail0";
+const HOST_INTERFACE: &str = "orbit0";
 /// The apps' ports, as the router said last: kept for a helper that starts again.
-const PORTS: &str = "/run/forkrail/ports";
+const PORTS: &str = "/run/orbit/ports";
 /// There while the router listens at `OWN_PORT` for what boxes ask of the server's own addresses. (One
 /// of a version before that doesn't.)
-const APART: &str = "/run/forkrail/ports-apart";
+const APART: &str = "/run/orbit/ports-apart";
 /// There while it's this helper that has the server pass packets on.
-const PASSES_ON: &str = "/run/forkrail/passes-on";
+const PASSES_ON: &str = "/run/orbit/passes-on";
 /// The router's settings, for the address that visitors have for this server; and, where the apps moved
-/// here (`forkrail server move`), the address they had, and until when that counts.
-const ROUTER_ENV: &str = "/etc/forkrail/router.env";
-const MOVED_FROM_ENV: &str = "/etc/forkrail/moved-from.env";
+/// here (`orbit server move`), the address they had, and until when that counts.
+const ROUTER_ENV: &str = "/etc/orbit/router.env";
+const MOVED_FROM_ENV: &str = "/etc/orbit/moved-from.env";
 /// Used when the server names no DNS server but itself.
 const PUBLIC_DNS: [Ipv4Addr; 2] = [Ipv4Addr::new(1, 1, 1, 1), Ipv4Addr::new(9, 9, 9, 9)];
 /// Connections one box may have open at once, so it can't fill the server's table of them.
 const MAX_CONNECTIONS: u32 = 4096;
-/// Those to forkrail's own ports, of which a box needs a handful.
+/// Those to orbit's own ports, of which a box needs a handful.
 const MAX_TO_ROUTER: u32 = 256;
 /// The table's size, if it's smaller. An entry takes memory (about 300 bytes) only when used.
 const CONNECTION_TABLE: u32 = 262_144;
@@ -56,9 +56,9 @@ const OTHERS_SETTLED: Duration = Duration::from_secs(2);
 const RULES_CHANGES: u32 = 1 << (7 - 1);
 /// What's said to it, as iptables' arguments: uninstall.sh takes them out again.
 const OTHERS_RULES: [&[&str]; 3] = [
-    &["INPUT", "-i", "frb+", "-m", "comment", "--comment", "forkrail", "-j", "ACCEPT"],
-    &["FORWARD", "-i", "frb+", "-m", "comment", "--comment", "forkrail", "-j", "ACCEPT"],
-    &["FORWARD", "-o", "frb+", "-m", "comment", "--comment", "forkrail", "-j", "ACCEPT"],
+    &["INPUT", "-i", "frb+", "-m", "comment", "--comment", "orbit", "-j", "ACCEPT"],
+    &["FORWARD", "-i", "frb+", "-m", "comment", "--comment", "orbit", "-j", "ACCEPT"],
+    &["FORWARD", "-o", "frb+", "-m", "comment", "--comment", "orbit", "-j", "ACCEPT"],
 ];
 
 /// Addresses that aren't the internet's (IANA's special-purpose registry).
@@ -120,14 +120,14 @@ fn ours() -> String {
 
 fn ours_of(router: &str, moved_from: &str, now: u64) -> String {
     let value = |file: &str, name: &str| file.lines().find_map(|l| l.strip_prefix(name)?.strip_prefix('=')).map(|v| v.trim().to_owned());
-    let own = value(router, "FORKRAIL_ADDRESS").and_then(|a| a.parse::<Ipv4Addr>().ok());
+    let own = value(router, "ORBIT_ADDRESS").and_then(|a| a.parse::<Ipv4Addr>().ok());
     // Later it may be anybody's server.
-    let left = value(moved_from, "FORKRAIL_MOVED_FROM_UNTIL").and_then(|t| t.parse::<u64>().ok()).unwrap_or(0).saturating_sub(now);
-    let before = value(moved_from, "FORKRAIL_MOVED_FROM").filter(|_| left > 0).unwrap_or_default();
+    let left = value(moved_from, "ORBIT_MOVED_FROM_UNTIL").and_then(|t| t.parse::<u64>().ok()).unwrap_or(0).saturating_sub(now);
+    let before = value(moved_from, "ORBIT_MOVED_FROM").filter(|_| left > 0).unwrap_or_default();
     let before = before.split(',').filter_map(|a| a.trim().parse::<Ipv4Addr>().ok()).filter(|a| Some(*a) != own).map(|a| format!("{a} timeout {left}s"));
     let all: Vec<String> = own.iter().map(Ipv4Addr::to_string).chain(before).collect();
-    let add = if all.is_empty() { String::new() } else { format!("add element inet forkrail ours {{ {} }}\n", all.join(", ")) };
-    format!("flush set inet forkrail ours\n{add}")
+    let add = if all.is_empty() { String::new() } else { format!("add element inet orbit ours {{ {} }}\n", all.join(", ")) };
+    format!("flush set inet orbit ours\n{add}")
 }
 
 /// The DNS servers the server uses, by address: `resolv.conf` as systemd-resolved got it, or the
@@ -162,10 +162,10 @@ fn there_already() -> Vec<u16> {
 /// ufw drop what they don't know, and either may be put here, or turned on, at any time. What a box
 /// may do isn't theirs to say but `rules`', which come first and whose drop is the last word.
 pub fn stay_let_through() {
-    let changes = Changes::listen().inspect_err(|e| eprintln!("forkrail-helper: the kernel's word of its rules: {e}")).ok();
+    let changes = Changes::listen().inspect_err(|e| eprintln!("orbit-helper: the kernel's word of its rules: {e}")).ok();
     loop {
         if let Err(e) = let_through() {
-            eprintln!("forkrail-helper: another firewall: {e}");
+            eprintln!("orbit-helper: another firewall: {e}");
         }
         match &changes {
             Some(changes) => changes.wait(OTHERS_LOOK),
@@ -238,14 +238,14 @@ fn let_through() -> Result<(), String> {
 
 /// Let boxes reach these of the server's ports, and no other of the apps'; `apart`, at `OWN_PORT`.
 pub fn open(ports: &[u16], apart: bool) -> Result<(), String> {
-    if let Some(port) = ports.iter().find(|p| !forkrail_common::ports::is_a_hosts(**p)) {
+    if let Some(port) = ports.iter().find(|p| !orbit_common::ports::is_a_hosts(**p)) {
         return Err(format!("{port} isn't an app's port"));
     }
     let list = ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ");
-    let add = if ports.is_empty() { String::new() } else { format!("add element inet forkrail ports {{ {list} }}\n") };
-    let asked = format!("flush map inet forkrail asked\nadd element inet forkrail asked {{ {} }}\n", asked(&list, apart));
+    let add = if ports.is_empty() { String::new() } else { format!("add element inet orbit ports {{ {list} }}\n") };
+    let asked = format!("flush map inet orbit asked\nadd element inet orbit asked {{ {} }}\n", asked(&list, apart));
     // The router says its ports when it starts, as it does once apps have moved here.
-    run("nft", &["-f", "-"], &format!("flush set inet forkrail ports\n{add}{asked}{}", ours()))?;
+    run("nft", &["-f", "-"], &format!("flush set inet orbit ports\n{add}{asked}{}", ours()))?;
     match apart {
         true => crate::unit::write(APART, "", 0o400)?,
         false => drop(std::fs::remove_file(APART)),
@@ -261,7 +261,7 @@ fn asked(ports: &str, apart: bool) -> String {
 
 /// Let boxes reach the server's Postgres, from when there is one: until then the port is whoever's.
 pub fn open_postgres() -> Result<(), String> {
-    run("nft", &["add", "element", "inet", "forkrail", "postgres", &format!("{{ {POSTGRES_PORT} }}")], "").map(drop)
+    run("nft", &["add", "element", "inet", "orbit", "postgres", &format!("{{ {POSTGRES_PORT} }}")], "").map(drop)
 }
 
 /// The table: `boxes` are those that run, `ports` the apps' that are open, as in `PORTS`, `apart` is as
@@ -280,9 +280,9 @@ fn rules(dns: &[Ipv4Addr], boxes: &[u16], ports: &str, apart: bool, postgres: bo
     let range = |slots: std::ops::RangeInclusive<u16>| format!("{}-{}", address(*slots.start()), address(*slots.end()));
     let (own, builds) = (range(OWN_SLOTS), range(BUILD_SLOTS));
     format!(
-        r#"table inet forkrail {{}}
-delete table inet forkrail
-table inet forkrail {{
+        r#"table inet orbit {{}}
+delete table inet orbit
+table inet orbit {{
   set boxes {{ type ifname . ipv4_addr; {boxes} }}
   set dns {{ type ipv4_addr; elements = {{ {dns} }} }}
   set ports {{ type inet_service; {ports} }}
@@ -376,7 +376,7 @@ pub fn add(slot: u16) -> Result<(), String> {
         run("ip", &["-batch", "-"], &format!("link set {name} up\nroute replace {ip}/32 dev {name}\n"))?;
         let inside = format!("link set lo up\naddress add {ip}/32 dev eth0\nlink set eth0 up\nroute add {HOST_ADDRESS} dev eth0\nroute add default via {HOST_ADDRESS} dev eth0\n");
         run("ip", &["-netns", &name, "-batch", "-"], &inside)?;
-        run("nft", &["add", "element", "inet", "forkrail", "boxes", &format!("{{ {} }}", element(slot))], "")
+        run("nft", &["add", "element", "inet", "orbit", "boxes", &format!("{{ {} }}", element(slot))], "")
     })();
     if made.is_err() {
         let _ = remove(slot);
@@ -387,7 +387,7 @@ pub fn add(slot: u16) -> Result<(), String> {
 /// Take box `slot`'s network away: its namespace, and both ends of its interface with it.
 pub fn remove(slot: u16) -> Result<(), String> {
     let name = interface(slot);
-    let _ = run("nft", &["delete", "element", "inet", "forkrail", "boxes", &format!("{{ {} }}", element(slot))], "");
+    let _ = run("nft", &["delete", "element", "inet", "orbit", "boxes", &format!("{{ {} }}", element(slot))], "");
     // The interface first: the namespace lives on while anything holds it.
     let _ = run("ip", &["link", "delete", &name], "");
     match std::path::Path::new(&namespace_path(slot)).exists() {
@@ -408,11 +408,11 @@ mod tests {
 
     #[test]
     fn its_addresses_before_a_move_count_for_a_while() {
-        let router = "FORKRAIL_BASE_DOMAIN=apps.example.com\nFORKRAIL_ADDRESS=203.0.113.7\n";
-        assert_eq!(ours_of(router, "", 5), "flush set inet forkrail ours\nadd element inet forkrail ours { 203.0.113.7 }\n");
-        let moved = "FORKRAIL_MOVED_FROM=198.51.100.4,203.0.113.7,x\nFORKRAIL_MOVED_FROM_UNTIL=1000\n";
-        assert_eq!(ours_of(router, moved, 400), "flush set inet forkrail ours\nadd element inet forkrail ours { 203.0.113.7, 198.51.100.4 timeout 600s }\n");
-        assert_eq!(ours_of("", moved, 1000), "flush set inet forkrail ours\n");
+        let router = "ORBIT_BASE_DOMAIN=apps.example.com\nORBIT_ADDRESS=203.0.113.7\n";
+        assert_eq!(ours_of(router, "", 5), "flush set inet orbit ours\nadd element inet orbit ours { 203.0.113.7 }\n");
+        let moved = "ORBIT_MOVED_FROM=198.51.100.4,203.0.113.7,x\nORBIT_MOVED_FROM_UNTIL=1000\n";
+        assert_eq!(ours_of(router, moved, 400), "flush set inet orbit ours\nadd element inet orbit ours { 203.0.113.7, 198.51.100.4 timeout 600s }\n");
+        assert_eq!(ours_of("", moved, 1000), "flush set inet orbit ours\n");
     }
 
     #[test]

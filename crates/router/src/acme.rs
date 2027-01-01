@@ -31,8 +31,8 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
-use forkrail_common::domains::{CertMethod, DnsFindings};
-use forkrail_common::routes::acme_delegation;
+use orbit_common::domains::{CertMethod, DnsFindings};
+use orbit_common::routes::acme_delegation;
 use http_body_util::{BodyExt, Full};
 use hyper::{Method as HttpMethod, Request, StatusCode};
 use hyper_rustls::HttpsConnector;
@@ -91,7 +91,7 @@ pub struct Acme {
     pub ssm: aws_sdk_ssm::Client,
     /// Where HTTP-01 key authorizations go, for every router to answer from.
     pub http01: Option<Store>,
-    /// The install's public IPv4 addresses (`FORKRAIL_PUBLIC_ADDRESSES`); otherwise what the base
+    /// The install's public IPv4 addresses (`ORBIT_PUBLIC_ADDRESSES`); otherwise what the base
     /// domain's wildcard resolves to.
     pub addresses: Vec<Ipv4Addr>,
     /// On a server of one's own, where it answers DNS questions about the base domain's challenge
@@ -234,7 +234,7 @@ impl Acme {
         {
             return Ok(found.clone());
         }
-        let resolved = resolve(http, &format!("forkrail-addresses.{}", self.base)).await?;
+        let resolved = resolve(http, &format!("orbit-addresses.{}", self.base)).await?;
         if resolved.v4.is_empty() {
             return Err(format!("the base domain's wildcard, *.{}, has no addresses", self.base).into());
         }
@@ -352,7 +352,7 @@ async fn look(acme: &Acme, http: &Https, name: &str, findings: &mut DnsFindings)
         Err(e) => debug!(%challenge, error = %e, "looking up the challenge's CNAME failed"),
     }
     // A wildcard points here when a name under it does.
-    let probe = if name.starts_with("*.") { format!("forkrail-probe.{bare}") } else { bare.to_owned() };
+    let probe = if name.starts_with("*.") { format!("orbit-probe.{bare}") } else { bare.to_owned() };
     let resolved = resolve(http, &probe).await?;
     findings.cname = resolved.cnames.first().cloned();
     findings.addresses = resolved.v4.iter().map(ToString::to_string).chain(resolved.v6.iter().map(ToString::to_string)).collect();
@@ -570,7 +570,7 @@ async fn self_check(name: &str, token: &str, key_authorization: &str) -> Result<
         if attempt > 0 {
             tokio::time::sleep(Duration::from_secs(2)).await;
         }
-        let request = Request::get(&url).header("user-agent", "forkrail-acme-self-check").body(Full::new(Bytes::new()))?;
+        let request = Request::get(&url).header("user-agent", "orbit-acme-self-check").body(Full::new(Bytes::new()))?;
         match tokio::time::timeout(HTTP_TIMEOUT, client.request(request)).await {
             Ok(Ok(response)) => {
                 let status = response.status();
@@ -728,7 +728,7 @@ impl Cloudflare {
     }
 
     async fn create_txt(&self, name: &str, content: &str) -> Result<String, BoxError> {
-        let record = json!({"type": "TXT", "name": name, "content": content, "ttl": 60, "comment": "forkrail ACME challenge"});
+        let record = json!({"type": "TXT", "name": name, "content": content, "ttl": 60, "comment": "orbit ACME challenge"});
         let created = self.call(HttpMethod::POST, "/dns_records", Some(record)).await?;
         Ok(created["result"]["id"].as_str().ok_or("Cloudflare returned no record id")?.to_owned())
     }
@@ -912,7 +912,7 @@ async fn query(server: SocketAddr, name: &str, rtype: u16) -> Result<Answer, Box
 
 /// One query over UDP, without recursion.
 async fn query_udp(server: SocketAddr, name: &str, rtype: u16) -> Result<Answer, BoxError> {
-    let id = u16::from_str_radix(&forkrail_common::random_hex(2), 16)?;
+    let id = u16::from_str_radix(&orbit_common::random_hex(2), 16)?;
     let socket = tokio::net::UdpSocket::bind("0.0.0.0:0").await?;
     socket.send_to(&make_query(id, name, rtype)?, server).await?;
     let mut buf = [0u8; 4096];
@@ -928,7 +928,7 @@ async fn query_udp(server: SocketAddr, name: &str, rtype: u16) -> Result<Answer,
 /// One query over TCP (RFC 1035 section 4.2.2), without recursion. Each message carries a two-byte
 /// length, which lets answers that don't fit a UDP datagram through too.
 async fn query_tcp(server: SocketAddr, name: &str, rtype: u16) -> Result<Answer, BoxError> {
-    let id = u16::from_str_radix(&forkrail_common::random_hex(2), 16)?;
+    let id = u16::from_str_radix(&orbit_common::random_hex(2), 16)?;
     let query = make_query(id, name, rtype)?;
     let mut stream = tokio::time::timeout(DNS_TIMEOUT, tokio::net::TcpStream::connect(server))
         .await
@@ -1056,16 +1056,16 @@ mod tests {
 
     #[test]
     fn reads_ns_answers() {
-        let body = br#"{"Status":0,"Answer":[{"name":"forkrail.com","type":2,"TTL":86400,"data":"roxy.ns.cloudflare.com."},
-            {"name":"forkrail.com","type":2,"data":"rudy.ns.cloudflare.com."},{"name":"x","type":5,"data":"y."}]}"#;
-        assert_eq!(answers(body, 2, "forkrail.com"), ["roxy.ns.cloudflare.com.", "rudy.ns.cloudflare.com."]);
-        assert!(answers(b"{\"Status\":3}", 2, "forkrail.com").is_empty());
-        assert!(answers(b"not json", 2, "forkrail.com").is_empty());
+        let body = br#"{"Status":0,"Answer":[{"name":"apps.oopc.cc","type":2,"TTL":86400,"data":"roxy.ns.cloudflare.com."},
+            {"name":"apps.oopc.cc","type":2,"data":"rudy.ns.cloudflare.com."},{"name":"x","type":5,"data":"y."}]}"#;
+        assert_eq!(answers(body, 2, "apps.oopc.cc"), ["roxy.ns.cloudflare.com.", "rudy.ns.cloudflare.com."]);
+        assert!(answers(b"{\"Status\":3}", 2, "apps.oopc.cc").is_empty());
+        assert!(answers(b"not json", 2, "apps.oopc.cc").is_empty());
         // A CNAME to a zone apex: the NS records are the target's, not the name's.
-        let chain = br#"{"Status":0,"Answer":[{"name":"atlas.example.net.","type":5,"data":"forkrail.com."},
-            {"name":"forkrail.com.","type":2,"data":"roxy.ns.cloudflare.com."}]}"#;
+        let chain = br#"{"Status":0,"Answer":[{"name":"atlas.example.net.","type":5,"data":"apps.oopc.cc."},
+            {"name":"apps.oopc.cc.","type":2,"data":"roxy.ns.cloudflare.com."}]}"#;
         assert!(answers(chain, 2, "atlas.example.net").is_empty());
-        assert_eq!(answers(chain, 2, "forkrail.com.").len(), 1);
+        assert_eq!(answers(chain, 2, "apps.oopc.cc.").len(), 1);
     }
 
     /// A response to `query`: its question, then `records` (rtype, rdata) owned by the question's
@@ -1086,7 +1086,7 @@ mod tests {
 
     #[test]
     fn txt_over_udp_wire_format() {
-        let query = make_query(0xbeef, "_acme-challenge.forkrail.com", TXT).unwrap();
+        let query = make_query(0xbeef, "_acme-challenge.apps.oopc.cc", TXT).unwrap();
         assert_eq!(&query[..4], &[0xbe, 0xef, 0, 0]);
         assert_eq!(&query[12..28], b"\x0f_acme-challenge");
         assert_eq!(&query[query.len() - 5..], &[0, 0, 16, 0, 1]);
@@ -1096,9 +1096,9 @@ mod tests {
         let rdata = |strings: &[&[u8]]| strings.iter().flat_map(|s| std::iter::once(s.len() as u8).chain(s.iter().copied())).collect::<Vec<u8>>();
         let response = respond(&query, 0, &[(TXT, rdata(&[b"abc-123"])), (TXT, rdata(&[b"part1", b"part2"]))]);
         let answer = parse_answer(0xbeef, &response).unwrap();
-        assert_eq!(answer.txt("_acme-challenge.forkrail.com"), ["abc-123", "part1part2"]);
-        assert_eq!(answer.txt("_ACME-challenge.forkrail.com."), ["abc-123", "part1part2"]);
-        assert!(answer.txt("other.forkrail.com").is_empty());
+        assert_eq!(answer.txt("_acme-challenge.apps.oopc.cc"), ["abc-123", "part1part2"]);
+        assert_eq!(answer.txt("_ACME-challenge.apps.oopc.cc."), ["abc-123", "part1part2"]);
+        assert!(answer.txt("other.apps.oopc.cc").is_empty());
         assert!(parse_answer(0xbeee, &response).is_err());
         // NXDOMAIN is no values; a truncated answer is an error.
         let nx = respond(&query, 3, &[]);
@@ -1113,10 +1113,10 @@ mod tests {
     fn cnames_and_addresses_on_the_wire() {
         let query = make_query(7, "www.example.com", A).unwrap();
         // A CNAME whose target ends in a pointer back to the question's `example.com`.
-        let mut target = b"\x04shop\x08forkrail\x03com\x00".to_vec();
+        let mut target = b"\x04shop\x08orbit\x03com\x00".to_vec();
         let response = respond(&query, 0, &[(CNAME, target.clone())]);
         let answer = parse_answer(7, &response).unwrap();
-        assert_eq!(answer.cname("www.example.com").as_deref(), Some("shop.forkrail.com"));
+        assert_eq!(answer.cname("www.example.com").as_deref(), Some("shop.apps.oopc.cc"));
         target = b"\x03api\xc0\x10".to_vec(); // offset 16: `example.com` in the question
         let answer = parse_answer(7, &respond(&query, 0, &[(CNAME, target)])).unwrap();
         assert_eq!(answer.cname("www.example.com").as_deref(), Some("api.example.com"));
@@ -1174,14 +1174,14 @@ mod tests {
     async fn live_authoritative_query() {
         let _ = rustls::crypto::ring::default_provider().install_default();
         let http = https_client().unwrap();
-        let servers = nameservers(&http, "forkrail.com").await.unwrap();
+        let servers = nameservers(&http, "apps.oopc.cc").await.unwrap();
         assert!(!servers.is_empty());
         for server in servers {
-            let values = query(server, "_dmarc.forkrail.com", TXT).await.unwrap().txt("_dmarc.forkrail.com");
+            let values = query(server, "_dmarc.apps.oopc.cc", TXT).await.unwrap().txt("_dmarc.apps.oopc.cc");
             assert!(values.iter().any(|v| v.starts_with("v=DMARC1")), "{server}: {values:?}");
-            assert!(query(server, "_nothing-here.forkrail.com", TXT).await.unwrap().txt("_nothing-here.forkrail.com").is_empty());
+            assert!(query(server, "_nothing-here.apps.oopc.cc", TXT).await.unwrap().txt("_nothing-here.apps.oopc.cc").is_empty());
         }
-        let wildcard = resolve(&http, "forkrail-addresses.forkrail.com").await.unwrap();
+        let wildcard = resolve(&http, "orbit-addresses.apps.oopc.cc").await.unwrap();
         assert_eq!(wildcard.v4.len(), 2, "{wildcard:?}");
     }
 }

@@ -1,6 +1,6 @@
 /*
  * The seeded sample data (`lib/data/fixtures.ts`) behind the same functions as
- * `live.ts`. Used when FORKRAIL_DATA=sample: offline, or to show the dashboard
+ * `live.ts`. Used when ORBIT_DATA=sample: offline, or to show the dashboard
  * without an AWS account.
  */
 
@@ -41,7 +41,7 @@ export const sample = true
 /** The sample's domains with the records each needs, which the fixtures leave out (they need the public suffix list). */
 function domainsOf(project: string | undefined, now: number): Domain[] {
   const list = project ? fx.domainsOf(project, now) : fx.allDomains(now)
-  return list.map((d) => (d.kind === 'custom' ? { ...d, records: domainRecords(d.name, d.project, 'forkrail.com', fx.SAMPLE_ADDRESSES) } : d))
+  return list.map((d) => (d.kind === 'custom' ? { ...d, records: domainRecords(d.name, d.project, 'apps.oopc.cc', fx.SAMPLE_ADDRESSES) } : d))
 }
 
 export async function overview(now: number) {
@@ -145,7 +145,7 @@ export async function buildLog(id: string, after: number): Promise<BuildLogPage>
     const end = at + (s.ms ?? 0)
     for (; next < build.lines.length && (build.lines[next].t < end || s.status === 'running' || s.status === 'failed'); next++) {
       const l = build.lines[next]
-      raw.push({ t: d.createdAt + l.t, stream: l.level === 'error' ? 'stderr' : l.level === 'muted' || l.text.startsWith('warning: ') ? 'forkrail' : 'stdout', text: l.text })
+      raw.push({ t: d.createdAt + l.t, stream: l.level === 'error' ? 'stderr' : l.level === 'muted' || l.text.startsWith('warning: ') ? 'orbit' : 'stdout', text: l.text })
     }
     at = end
   }
@@ -305,7 +305,7 @@ export async function regionStatus(_fresh = false): Promise<RegionStatus[] | nul
     region: r.region,
     router: SAMPLE_ROUTERS.includes(r.region),
     home: r.region === 'us-east-1',
-    missing: SAMPLE_READY.includes(r.region) || sampleSetUp.has(r.region) ? [] : [`its code bucket s3://forkrail-artifacts-123456789012-${r.region}`, 'the env var key there (alias/forkrail-env)'],
+    missing: SAMPLE_READY.includes(r.region) || sampleSetUp.has(r.region) ? [] : [`its code bucket s3://orbit-artifacts-123456789012-${r.region}`, 'the env var key there (alias/orbit-env)'],
     setsUp: true,
   }))
 }
@@ -387,7 +387,7 @@ export async function gitRepos(query: string, _fresh: boolean, _actor: string): 
   }))
   const repos = all.filter((r) => r.fullName.includes(query.trim().toLowerCase()))
   return {
-    app: { name: 'forkrail (sample)', url: 'https://github.com/apps/forkrail', installUrl: 'https://github.com/apps/forkrail/installations/new' },
+    app: { name: 'orbit (sample)', url: 'https://github.com/apps/orbit', installUrl: 'https://github.com/apps/orbit/installations/new' },
     accounts: [{ login: 'maya', avatar: null, organization: false, all: false, manageUrl: 'https://github.com/settings/installations', suspended: false }],
     repos,
     total: repos.length,
@@ -435,7 +435,7 @@ export async function projectNames(now: number): Promise<ProjectRef[]> {
   return fx.listProjects(now).map((p) => ({
     name: p.name,
     kind: p.kind,
-    domain: p.domains[0] ?? `${p.name}.forkrail.com`,
+    domain: p.domains[0] ?? `${p.name}.apps.oopc.cc`,
     production: p.production,
     runtime: p.runtime,
     memoryMb: p.memoryMb,
@@ -473,7 +473,7 @@ export async function domainPlan(domain: string, project: string): Promise<Domai
   const all = fx.allDomains(now).filter((d) => d.kind === 'custom')
   const entries = Object.fromEntries(all.map((d) => [d.name, { project: d.project, redirect: d.mode.kind === 'redirect' ? d.mode : undefined }]))
   const git = fx.getProject(project, now)?.git
-  return planOf(domain, project, 'forkrail.com', fx.SAMPLE_ADDRESSES, entries, git ? { repo: git.repo, production_branch: git.branch } : null)
+  return planOf(domain, project, 'apps.oopc.cc', fx.SAMPLE_ADDRESSES, entries, git ? { repo: git.repo, production_branch: git.branch } : null)
 }
 
 export async function env(project: string | undefined, now: number) {

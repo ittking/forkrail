@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Where visitors come from: DB-IP's free City and ASN databases ("IP Geolocation by DB-IP",
 # db-ip.com, CC BY 4.0), this month's, or last month's while DB-IP hasn't published yet.
-# forkrail-geoip.service runs it as the router's user, daily; the router takes new files up by
+# orbit-geoip.service runs it as the router's user, daily; the router takes new files up by
 # itself. Does nothing when the newest are there. (Like deploy/install/box/geoip.sh, on AWS.)
 set -euo pipefail
-dir=/var/lib/forkrail/geoip
+dir=/var/lib/orbit/geoip
 this="$(date -u +%Y-%m)"
 last="$(date -u -d "$(date -u +%Y-%m-01) -1 day" +%Y-%m)"
 have="$(cat "$dir/.month" 2>/dev/null || true)"

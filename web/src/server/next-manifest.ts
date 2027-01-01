@@ -1,7 +1,7 @@
 /*
  * A Next.js build's manifest, read as the pages show it.
  *
- * `forkrail build` leaves `next.json` in a Next build's folder (format 1,
+ * `orbit build` leaves `next.json` in a Next build's folder (format 1,
  * crates/cli/src/next.rs `Manifest`; its fields are listed in
  * docs/deploying.md, "Next.js"). `buildOf` turns one into the dashboard's
  * `NextBuild`: its routes grouped the way `next build` prints them, the

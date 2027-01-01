@@ -1,7 +1,7 @@
 //! Python functions in `api/` (Vercel's zero-config `api/*.py`): every file a function, all served
 //! by one Python app in the deployment's one Lambda function. The project's requirements are
 //! installed once for all of them, as for any Python app (package.rs), and
-//! `.forkrail/functions.py` lists the functions, each with its file and URL paths, for the
+//! `.orbit/functions.py` lists the functions, each with its file and URL paths, for the
 //! runtime's shim (crates/runtime/src/shim.py), which imports each on its first request and serves
 //! its `handler` class, or its ASGI or WSGI `app`.
 
@@ -9,7 +9,7 @@ use crate::functions;
 
 /// The app's entry, relative to the package's `app/`: the runtime passes the router's function
 /// header to it (crates/runtime/src/app.rs, `DISPATCHERS`), and the shim reads its `FUNCTIONS`.
-pub const ENTRY: &str = ".forkrail/functions.py";
+pub const ENTRY: &str = ".orbit/functions.py";
 
 /// A Python function: its file, and the top-level name it serves (`app`, `application`, or the
 /// `handler` class).
@@ -100,9 +100,9 @@ fn binds(line: &str, name: &str) -> bool {
 
 /// The entry's source: the functions, as Python literals.
 pub fn entry_source(functions: &[PyFunction]) -> String {
-    let mut out = String::from("# Written by forkrail: the project's functions in api/, served by forkrail's runtime (shim.py).\nFUNCTIONS = [\n");
+    let mut out = String::from("# Written by orbit: the project's functions in api/, served by orbit's runtime (shim.py).\nFUNCTIONS = [\n");
     for f in functions {
-        let paths = forkrail_common::rules::file_paths(&f.file);
+        let paths = orbit_common::rules::file_paths(&f.file);
         // JSON strings and lists are Python literals too.
         out.push_str(&format!(
             "    {{\"file\": {}, \"variable\": {}, \"paths\": {}}},\n",

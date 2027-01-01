@@ -1,8 +1,8 @@
 /*
  * The operator's Infrastructure page: each router's host metrics (as
- * `forkrail routers` reads them), the accelerator, each region's functions and
+ * `orbit routers` reads them), the accelerator, each region's functions and
  * their limit, the analytics box and certificates. Read-only calls only, and
- * only to forkrail's own resources (fleet.ts).
+ * only to orbit's own resources (fleet.ts).
  */
 
 import { LambdaClient, GetAccountSettingsCommand } from '@aws-sdk/client-lambda'
@@ -57,7 +57,7 @@ export async function hosts(): Promise<Host[]> {
               argMax(h.value, h.time) AS last,
               dateDiff('millisecond', min(h.time), max(h.time)) / 1000 AS seconds,
               toUnixTimestamp64Milli(max(h.time)) AS latest
-       FROM forkrail.host_metrics AS h
+       FROM orbit.host_metrics AS h
        WHERE h.time >= now() - INTERVAL 15 MINUTE AND (h.tags['mountpoint'] = '/' OR h.name NOT LIKE 'filesystem%')
          AND h.name NOT LIKE 'cgroup%'
        GROUP BY router_region, router, name, core, mode, state, device
@@ -72,7 +72,7 @@ export async function cpuSeries(): Promise<{ router: string; t: number; cpu: num
      FROM (
        SELECT h.router AS router, toUnixTimestamp(toStartOfMinute(h.time)) * 1000 AS t, h.tags['cpu'] AS core, h.tags['mode'] AS mode,
               greatest(argMax(h.value, h.time) - argMin(h.value, h.time), 0) AS used
-       FROM forkrail.host_metrics AS h
+       FROM orbit.host_metrics AS h
        WHERE h.name = 'cpu_seconds_total' AND h.time >= now() - INTERVAL 61 MINUTE
        GROUP BY router, t, core, mode
      ) AS m
@@ -81,7 +81,7 @@ export async function cpuSeries(): Promise<{ router: string; t: number; cpu: num
 }
 
 /**
- * CPU and memory of each forkrail service by cgroup, and which router colour is
+ * CPU and memory of each orbit service by cgroup, and which router colour is
  * live. `samples` is how many readings the window has of it: a job a timer
  * starts for a few seconds (the log export) exists only while it runs, so it
  * turns up in a reading or two on one router and none on another.
@@ -96,10 +96,10 @@ async function services(): Promise<{ router: string; cgroup: string; cpu: number
        SELECT h.router AS router, h.tags['cgroup'] AS cgroup, h.name AS name,
               greatest(argMax(h.value, h.time) - argMin(h.value, h.time), 0) AS used, argMax(h.value, h.time) AS last,
               dateDiff('millisecond', min(h.time), max(h.time)) / 1000 AS seconds, count() AS n
-       FROM forkrail.host_metrics AS h
+       FROM orbit.host_metrics AS h
        WHERE h.time >= now() - INTERVAL 15 MINUTE AND h.name LIKE 'cgroup%'
          AND h.tags['cgroup'] LIKE '%.service'
-         AND (h.tags['cgroup'] LIKE '%forkrail%' OR h.tags['cgroup'] LIKE '%amazon-ssm-agent%' OR h.tags['cgroup'] LIKE '%systemd-journald%')
+         AND (h.tags['cgroup'] LIKE '%orbit%' OR h.tags['cgroup'] LIKE '%amazon-ssm-agent%' OR h.tags['cgroup'] LIKE '%systemd-journald%')
        GROUP BY router, cgroup, name
      ) AS s
      GROUP BY router, cgroup HAVING cpu > 0 OR mem > 0`,
@@ -109,7 +109,7 @@ async function services(): Promise<{ router: string; cgroup: string; cpu: number
 async function traffic(): Promise<{ router_region: string; rps: number }[]> {
   return query(
     `SELECT r.router_region AS router_region, sum(r.requests) / 900 AS rps
-     FROM forkrail.requests_1m AS r WHERE r.minute >= now() - INTERVAL 15 MINUTE GROUP BY router_region`,
+     FROM orbit.requests_1m AS r WHERE r.minute >= now() - INTERVAL 15 MINUTE GROUP BY router_region`,
   )
 }
 
@@ -170,7 +170,7 @@ async function concurrency(region: string, windowMs: number, period: number) {
 }
 
 /**
- * The store's own state. `reader` may read forkrail's tables and little of
+ * The store's own state. `reader` may read orbit's tables and little of
  * `system` (not `disks` or `parts`), so the disk comes from the functions that
  * report on the data path and the stored size and rows from `system.tables`.
  */
@@ -181,7 +181,7 @@ const analytics = cached(60_000, async () => {
             filesystemCapacity() AS disk_total,
             (SELECT sum(t.total_bytes) FROM system.tables AS t WHERE t.database = currentDatabase()) AS stored,
             (SELECT sum(t.total_rows) FROM system.tables AS t WHERE t.database = currentDatabase()) AS total_rows,
-            (SELECT if(count() = 0, NULL, dateDiff('millisecond', max(q.time), now64(6)) / 1000) FROM forkrail.requests AS q WHERE q.time >= now() - INTERVAL 1 HOUR) AS lag_s`,
+            (SELECT if(count() = 0, NULL, dateDiff('millisecond', max(q.time), now64(6)) / 1000) FROM orbit.requests AS q WHERE q.time >= now() - INTERVAL 1 HOUR) AS lag_s`,
   )
   return info
 })
@@ -204,8 +204,8 @@ export async function infrastructure(): Promise<Infrastructure> {
     // Only what runs all the time: a service is in every reading, a timer's job in one or two.
     const most = Math.max(0, ...all.map((s) => s.samples))
     const mine = all.filter((s) => s.samples >= most / 2)
-    const blue = mine.filter((s) => s.cgroup.includes('forkrail-router@blue')).reduce((a, s) => a + s.cpu, 0)
-    const green = mine.filter((s) => s.cgroup.includes('forkrail-router@green')).reduce((a, s) => a + s.cpu, 0)
+    const blue = mine.filter((s) => s.cgroup.includes('orbit-router@blue')).reduce((a, s) => a + s.cpu, 0)
+    const green = mine.filter((s) => s.cgroup.includes('orbit-router@green')).reduce((a, s) => a + s.cpu, 0)
     const pts: HostSeries[] = series.filter((s) => s.router === h.router).map((s) => ({ t: s.t, cpu: s.cpu * 100, mem: 0, rps: 0, netMbps: 0 }))
     const name = (c: string) => c.replace(/^.*\//, '').replace(/\.service$/, '').replace(/\\x40/g, '@')
     return {
@@ -238,7 +238,7 @@ export async function infrastructure(): Promise<Infrastructure> {
     routers,
     accelerator: acc
       ? { name: acc.name, ips: acc.ips, ports: acc.ports, healthCheck: acc.healthCheck, status: acc.status }
-      : { name: 'forkrail', ips: [], ports: '', healthCheck: '', status: 'in-progress' },
+      : { name: 'orbit', ips: [], ports: '', healthCheck: '', status: 'in-progress' },
     analytics: {
       ok: !!an,
       version: an ? `ClickHouse ${an.version}` : 'ClickHouse',

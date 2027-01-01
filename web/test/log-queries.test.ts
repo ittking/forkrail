@@ -1,4 +1,4 @@
-// `forkrail logs` asks how many lines each request wrote (server/log-queries.ts): all the ids of one answer in one parameter.
+// `orbit logs` asks how many lines each request wrote (server/log-queries.ts): all the ids of one answer in one parameter.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 

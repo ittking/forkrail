@@ -42,7 +42,7 @@ pub fn is_a_hosts(port: u16) -> bool {
 const HELD_S: u64 = 86_400;
 
 /// The user the router runs as (`deploy/server/setup.sh`), whose own ports are the table's.
-const ROUTER: &str = "forkrail";
+const ROUTER: &str = "orbit";
 
 /// The ports that a program other than the router listens on here, on whatever address: the router
 /// takes a port on all of them, and can't have such a one. Were one given to an app, it would never
@@ -164,9 +164,9 @@ mod tests {
     fn put(routes: &mut Routes, id: &str, project: &str, live: bool) {
         let deployment: Deployment = serde_json::from_value(serde_json::json!({"project": project, "function": "f", "qualifier": "1"})).unwrap();
         routes.deployments.insert(id.into(), deployment);
-        routes.hosts.insert(format!("{project}-{id}.forkrail.internal"), id.into());
+        routes.hosts.insert(format!("{project}-{id}.orbit.internal"), id.into());
         if live {
-            routes.hosts.insert(format!("{project}.forkrail.internal"), id.into());
+            routes.hosts.insert(format!("{project}.orbit.internal"), id.into());
         }
     }
 
@@ -185,18 +185,18 @@ mod tests {
         changed(&mut routes, |r| {
             r.hosts.insert("shop.example.com".into(), "a1".into());
         });
-        let port = |r: &Routes, h: &str| r.ports.get(&format!("{h}.forkrail.internal")).copied();
-        assert_eq!((port(&routes, "shop"), port(&routes, "api"), port(&routes, "forkrail-web")), (Some(5001), Some(5002), Some(4747)));
+        let port = |r: &Routes, h: &str| r.ports.get(&format!("{h}.orbit.internal")).copied();
+        assert_eq!((port(&routes, "shop"), port(&routes, "api"), port(&routes, "orbit-web")), (Some(5001), Some(5002), Some(4747)));
         assert_eq!((port(&routes, "shop-a1"), port(&routes, "api-b1")), (Some(20_000), Some(20_001)));
         assert!(!routes.ports.contains_key("shop.example.com"), "a domain has port 443");
         // The first store names the storage host, which has a port of its own, whatever comes and goes.
-        changed(&mut routes, |r| r.storage_host = Some("storage.forkrail.internal".into()));
+        changed(&mut routes, |r| r.storage_host = Some("storage.orbit.internal".into()));
         assert_eq!(port(&routes, "storage"), Some(STORAGE));
-        assert_eq!(storage_at(&routes, "storage.forkrail.internal"), format!("{}:4748", routes.address.as_deref().unwrap()));
+        assert_eq!(storage_at(&routes, "storage.orbit.internal"), format!("{}:4748", routes.address.as_deref().unwrap()));
         // A new deployment takes production over, and the old one goes.
         changed(&mut routes, |r| put(r, "a2", "shop", true));
         changed(&mut routes, |r| {
-            r.hosts.remove("shop-a1.forkrail.internal");
+            r.hosts.remove("shop-a1.orbit.internal");
             r.deployments.remove("a1");
         });
         assert_eq!(port(&routes, "storage"), Some(STORAGE));
@@ -205,15 +205,15 @@ mod tests {
         assert_eq!(port(&routes, "docs-c1"), Some(20_000), "the lowest that's free");
         // With a domain for its apps, only the dashboard and the storage host have one.
         changed(&mut routes, |r| {
-            r.hosts = std::mem::take(&mut r.hosts).into_iter().map(|(host, id)| (host.replace("forkrail.internal", "apps.example.com"), id)).collect();
+            r.hosts = std::mem::take(&mut r.hosts).into_iter().map(|(host, id)| (host.replace("orbit.internal", "apps.example.com"), id)).collect();
             r.storage_host = Some("storage.apps.example.com".into());
         });
-        let there = [("forkrail-web.apps.example.com", DASHBOARD), ("storage.apps.example.com", STORAGE)];
+        let there = [("orbit-web.apps.example.com", DASHBOARD), ("storage.apps.example.com", STORAGE)];
         assert_eq!(routes.ports.iter().map(|(host, port)| (host.as_str(), *port)).collect::<Vec<_>>(), there);
         assert_eq!(storage_at(&routes, "storage.apps.example.com"), "storage.apps.example.com");
         changed(&mut routes, |r| {
             put(r, "a3", "shop", false);
-            r.hosts = std::mem::take(&mut r.hosts).into_iter().map(|(host, id)| (host.replace("forkrail.internal", "apps.example.com"), id)).collect();
+            r.hosts = std::mem::take(&mut r.hosts).into_iter().map(|(host, id)| (host.replace("orbit.internal", "apps.example.com"), id)).collect();
         });
         assert_eq!(routes.ports.len(), 2);
         // Elsewhere there are none.
@@ -224,34 +224,34 @@ mod tests {
     #[test]
     fn a_builds_ports_are_held_for_a_day() {
         let mut routes = Routes { address: Some("203.0.113.7".into()), ..Default::default() };
-        let hosts = ["shop-a1.forkrail.internal".to_owned(), "shop.forkrail.internal".to_owned()];
+        let hosts = ["shop-a1.orbit.internal".to_owned(), "shop.orbit.internal".to_owned()];
         hold_but(&mut routes, "shop", &hosts, 1000, &BTreeSet::new());
         let given = routes.ports.clone();
         assert_eq!(given.values().copied().collect::<Vec<_>>(), [20_000, 5001]);
         changed(&mut routes, |r| put(r, "b1", "api", true));
-        assert_eq!(routes.ports["shop.forkrail.internal"], 5001);
-        assert_eq!(routes.ports["api.forkrail.internal"], 5002);
+        assert_eq!(routes.ports["shop.orbit.internal"], 5001);
+        assert_eq!(routes.ports["api.orbit.internal"], 5002);
         changed(&mut routes, |r| put(r, "a1", "shop", true));
         assert!(routes.held_ports.is_empty() && hosts.iter().all(|h| routes.ports[h] == given[h]));
         // One that failed.
-        hold_but(&mut routes, "shop", &["shop-a2.forkrail.internal".into()], 1000, &BTreeSet::new());
+        hold_but(&mut routes, "shop", &["shop-a2.orbit.internal".into()], 1000, &BTreeSet::new());
         let before = routes.clone();
         keep_but(&before, &mut routes, 1000 + HELD_S, BTreeSet::new);
-        assert!(!routes.ports.contains_key("shop-a2.forkrail.internal") && routes.ports.len() == 4);
+        assert!(!routes.ports.contains_key("shop-a2.orbit.internal") && routes.ports.len() == 4);
     }
 
     #[test]
     fn a_port_that_another_program_has_is_left_to_it() {
         let taken = || BTreeSet::from([5001, 20_000, 20_001, DASHBOARD]);
         let mut routes = Routes { address: Some("203.0.113.7".into()), ..Default::default() };
-        hold_but(&mut routes, "shop", &["shop-a1.forkrail.internal".into(), "shop.forkrail.internal".into()], 1000, &taken());
+        hold_but(&mut routes, "shop", &["shop-a1.orbit.internal".into(), "shop.orbit.internal".into()], 1000, &taken());
         assert_eq!(routes.ports.values().copied().collect::<Vec<_>>(), [20_002, 5002]);
         let before = routes.clone();
         put(&mut routes, "a1", "shop", true);
         put(&mut routes, "b1", "api", true);
         put(&mut routes, "d1", DASHBOARD_PROJECT, true);
         keep_but(&before, &mut routes, 1000, taken);
-        let port = |h: &str| routes.ports[&format!("{h}.forkrail.internal")];
+        let port = |h: &str| routes.ports[&format!("{h}.orbit.internal")];
         assert_eq!((port("shop"), port("shop-a1"), port("api"), port("api-b1"), port(DASHBOARD_PROJECT)), (5002, 20_002, 5003, 20_003, DASHBOARD));
         // What a host has it keeps: its address is known.
         let before = routes.clone();
@@ -280,7 +280,7 @@ mod tests {
     #[test]
     fn elsewhere_nothing_has_a_port() {
         let mut routes = Routes::default();
-        hold_but(&mut routes, "shop", &["shop.forkrail.internal".into()], 1, &BTreeSet::new());
+        hold_but(&mut routes, "shop", &["shop.orbit.internal".into()], 1, &BTreeSet::new());
         changed(&mut routes, |r| put(r, "a1", "shop", true));
         assert!(routes.ports.is_empty() && routes.held_ports.is_empty());
     }

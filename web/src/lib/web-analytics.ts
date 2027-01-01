@@ -4,11 +4,11 @@ import type { Framework, ProjectRef } from './data/types'
  * Web Analytics: who visits a project's pages, from where, on what, and the
  * events its pages send. It's off until someone switches it on for the project
  * (the routing table's `projects.<name>.analytics`, crates/common/src/routes.rs);
- * then the routers answer `/_forkrail/insights/*` and `/_vercel/insights/*`
+ * then the routers answer `/_orbit/insights/*` and `/_vercel/insights/*`
  * themselves (crates/router/src/insights.rs), so pages load the script with
- * `@forkrail/analytics`, or `@vercel/analytics` unchanged, and nothing goes to Vercel. Each page view lands in ClickHouse's
+ * `@orbit/analytics`, or `@vercel/analytics` unchanged, and nothing goes to Vercel. Each page view lands in ClickHouse's
  * `web_events`: server/web-analytics.ts reads it, and
- * server/web-analytics-sample.ts makes it up for FORKRAIL_DATA=sample.
+ * server/web-analytics-sample.ts makes it up for ORBIT_DATA=sample.
  *
  * No cookies: a visitor is a number the routers derive from the address, the
  * browser and the project with a salt that changes every day (UTC), so the same
@@ -170,11 +170,11 @@ export const showsAnalytics = (ref: Pick<ProjectRef, 'site' | 'framework' | 'ana
 /* ── getting started ─────────────────────────────────────────── */
 
 /**
- * The package pages load the script with: forkrail's own (forkrail's
+ * The package pages load the script with: orbit's own (orbit's
  * packages/analytics). Vercel's MIT `@vercel/analytics` works unchanged too: the
  * routers answer its requests as Vercel would.
  */
-export const PACKAGE = '@forkrail/analytics'
+export const PACKAGE = '@orbit/analytics'
 export const VERCEL_PACKAGE = '@vercel/analytics'
 
 export const MANAGERS = [
@@ -189,7 +189,7 @@ export type Manager = (typeof MANAGERS)[number]['value']
 export const SCRIPT_TAG = `<script>
   window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
 </script>
-<script defer src="/_forkrail/insights/script.js"></script>`
+<script defer src="/_orbit/insights/script.js"></script>`
 
 /**
  * How a framework loads it: where, and the lines to add there, as short as

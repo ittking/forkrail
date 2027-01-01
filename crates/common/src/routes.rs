@@ -39,6 +39,9 @@ pub struct Routes {
     /// the router keeps a certificate for it.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub domains: BTreeMap<String, CustomDomain>,
+    /// Public and console hosts explicitly bound by native server setup.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_domains: Option<crate::install::ServerDomains>,
     /// Project name → what applies to every deployment of it and changes without a redeploy:
     /// kept apart from deployment entries, whose change replaces their pools.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -70,7 +73,7 @@ pub struct Routes {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub storage_host: Option<String>,
     /// On a server of one's own without a domain for its apps: its public address, where each host
-    /// has an HTTPS port of its own (`crate::ports`): `shop.forkrail.internal` → 5001. Installs
+    /// has an HTTPS port of its own (`crate::ports`): `shop.orbit.internal` → 5001. Installs
     /// elsewhere have none of the three.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub address: Option<String>,
@@ -79,11 +82,11 @@ pub struct Routes {
     /// The ports held for builds that aren't published yet, and until when (Unix seconds).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub held_ports: BTreeMap<String, u64>,
-    /// Forkrail Cloud sends this server visitors (`crate::connected`). None: nobody's word for one is
+    /// Orbit Cloud sends this server visitors (`crate::connected`). None: nobody's word for one is
     /// taken.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub connected: Option<crate::connected::Connected>,
-    /// What a newer forkrail wrote here that this one doesn't know: written back as it was.
+    /// What a newer orbit wrote here that this one doesn't know: written back as it was.
     #[serde(flatten)]
     pub unknown: crate::unknown::Unknown,
 }
@@ -101,7 +104,7 @@ pub struct InstallSpend {
     /// The last month (`YYYYMM`) whose end was looked at for the default's step: each is once.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stepped: Option<u32>,
-    /// What a newer forkrail wrote here that this one doesn't know: written back as it was.
+    /// What a newer orbit wrote here that this one doesn't know: written back as it was.
     #[serde(flatten)]
     pub unknown: crate::unknown::Unknown,
 }
@@ -124,7 +127,7 @@ pub struct ProjectSpend {
     /// builds), and every router counts it toward the project's budgets and the install's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub builds: Option<BuildSpend>,
-    /// What a newer forkrail wrote here that this one doesn't know: written back as it was.
+    /// What a newer orbit wrote here that this one doesn't know: written back as it was.
     #[serde(flatten)]
     pub unknown: crate::unknown::Unknown,
 }
@@ -347,7 +350,7 @@ pub struct ProjectRouting {
     pub purges: Vec<crate::purge::Purge>,
     /// Environments the routers keep alive for its production deployment in each region it runs
     /// in, so a request after a quiet spell finds one ready instead of waiting for a cold start:
-    /// a number (0 keeps none) or `auto`. None: the router's own default (`FORKRAIL_KEEP_WARM`).
+    /// a number (0 keeps none) or `auto`. None: the router's own default (`ORBIT_KEEP_WARM`).
     /// Routers from before it ignore it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub keep_warm: Option<KeepWarm>,
@@ -384,11 +387,11 @@ pub struct ProjectRouting {
     /// ignore it.
     #[serde(default, skip_serializing_if = "crate::busy::Busy::is_default")]
     pub busy: crate::busy::Busy,
-    /// On a server that's connected to Forkrail Cloud (`crate::connected`): production here is Cloud's,
+    /// On a server that's connected to Orbit Cloud (`crate::connected`): production here is Cloud's,
     /// which sends its visitors. Nobody who comes through Cloud reaches a project without it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub from_cloud: bool,
-    /// What a newer forkrail wrote here that this one doesn't know: written back as it was.
+    /// What a newer orbit wrote here that this one doesn't know: written back as it was.
     #[serde(flatten)]
     pub unknown: crate::unknown::Unknown,
 }
@@ -593,7 +596,7 @@ pub struct CustomDomain {
     /// value has the issuing router look again at once.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub checked_at: Option<String>,
-    /// What a newer forkrail wrote here that this one doesn't know: written back as it was.
+    /// What a newer orbit wrote here that this one doesn't know: written back as it was.
     #[serde(flatten)]
     pub unknown: crate::unknown::Unknown,
 }
@@ -636,7 +639,7 @@ pub struct Deployment {
     #[serde(default)]
     pub qualifier: String,
     /// The region `qualifier` was published in. Entries from before regions were recorded have
-    /// none: a router takes its home region for them (`FORKRAIL_HOME_REGION`).
+    /// none: a router takes its home region for them (`ORBIT_HOME_REGION`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub region: Option<String>,
     /// The same deployment in other regions: region → version of `function` there, published from
@@ -647,7 +650,7 @@ pub struct Deployment {
     /// Concurrent requests per worker; the router's default if unset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_inflight: Option<u32>,
-    /// CPU budget per worker (see `FORKRAIL_CPU_TARGET_PCT`); the router's default if unset.
+    /// CPU budget per worker (see `ORBIT_CPU_TARGET_PCT`); the router's default if unset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cpu_target_pct: Option<u32>,
     /// Workers the router may run for this deployment at once; the router's default if unset.
@@ -657,11 +660,11 @@ pub struct Deployment {
     /// one. Production has one, previews another.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub disk_gb: Option<u32>,
-    /// Retire a worker this long after its last request, in ms (see `FORKRAIL_IDLE_MS`); the
+    /// Retire a worker this long after its last request, in ms (see `ORBIT_IDLE_MS`); the
     /// router's default if unset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub idle_ms: Option<u64>,
-    /// Free slots to keep ahead of demand (see `FORKRAIL_HEADROOM_PCT`); the router's default if
+    /// Free slots to keep ahead of demand (see `ORBIT_HEADROOM_PCT`); the router's default if
     /// unset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub headroom_pct: Option<u32>,
@@ -681,8 +684,8 @@ pub struct Deployment {
     pub runtime: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub entry: Option<String>,
-    /// Local spawner only: environment for the worker processes, such as `FORKRAIL_APP_DIR` and
-    /// `FORKRAIL_APP_ENTRY`. A Lambda version carries its own environment.
+    /// Local spawner only: environment for the worker processes, such as `ORBIT_APP_DIR` and
+    /// `ORBIT_APP_ENTRY`. A Lambda version carries its own environment.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub env: BTreeMap<String, String>,
     /// The deployment's static files, served by the router before the function: the id of their
@@ -691,7 +694,7 @@ pub struct Deployment {
     #[serde(default, rename = "static", skip_serializing_if = "Option::is_none")]
     pub static_files: Option<String>,
     /// Private addresses the app may reach through its router, by name (`analytics`). Each router
-    /// maps names to addresses its own network reaches (`FORKRAIL_EGRESS_TARGETS`).
+    /// maps names to addresses its own network reaches (`ORBIT_EGRESS_TARGETS`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub egress: Vec<String>,
     /// The deployment's routing rules (`vercel.json`'s redirects, rewrites, headers and the
@@ -734,7 +737,7 @@ pub struct Deployment {
     /// anything publishes a Next.js deployment.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next: Option<NextRef>,
-    /// What a newer forkrail wrote here that this one doesn't know: written back as it was.
+    /// What a newer orbit wrote here that this one doesn't know: written back as it was.
     #[serde(flatten)]
     pub unknown: crate::unknown::Unknown,
 }
@@ -844,6 +847,30 @@ fn default_memory() -> u32 {
 }
 
 impl Routes {
+    /// Bind both public names to the signed dashboard's production deployment. The generated
+    /// name remains the internal production pointer, and the custom names drive TLS and promotes.
+    pub fn bind_server_hosts(&mut self, production: &str) -> Result<(), String> {
+        let Some(domains) = &self.server_domains else { return Ok(()) };
+        use crate::install::DASHBOARD_PROJECT;
+        let id = self.hosts.get(production).filter(|id| {
+            self.deployments.get(*id).is_some_and(|d| d.project == DASHBOARD_PROJECT)
+        }).ok_or("the dashboard has no production deployment")?.clone();
+        for host in [&domains.public_host, &domains.console_host] {
+            if self.domain(host).is_some_and(|(_, d)| d.project != DASHBOARD_PROJECT)
+                || self.lookup(host).is_some_and(|(_, d)| d.project != DASHBOARD_PROJECT)
+            {
+                return Err(format!("{host} is already used by another project"));
+            }
+            self.domains.insert(host.clone(), CustomDomain {
+                project: DASHBOARD_PROJECT.to_owned(),
+                added_at: None, added_by: Some("orbit".to_owned()), redirect: None,
+                branch: None, checked_at: None, unknown: Default::default(),
+            });
+            self.hosts.insert(host.clone(), id.clone());
+        }
+        Ok(())
+    }
+
     /// The deployment serving `host`, which must already be normalised: its own entry, else a
     /// wildcard domain's one label up (`*.example.com` serves `a.example.com`, not `a.b.example.com`).
     pub fn lookup(&self, host: &str) -> Option<(&str, &Deployment)> {
@@ -1092,18 +1119,18 @@ pub fn wildcard_above(host: &str) -> Option<String> {
 pub fn acme_delegation(domain: &str, base: &str) -> String {
     use sha2::Digest;
     let name = domain.strip_prefix("*.").unwrap_or(domain);
-    let digest = sha2::Sha256::digest(format!("forkrail-acme:{name}").as_bytes());
+    let digest = sha2::Sha256::digest(format!("orbit-acme:{name}").as_bytes());
     format!("{}._acme.{base}", crate::hex(&digest[..8]))
 }
 
-/// Whether `base` is a name that only means something inside (`forkrail.internal`, on a server
-/// without a domain; `forkrail.test`): nobody's browser finds it, and it gets no certificate.
+/// Whether `base` is a name that only means something inside (`orbit.internal`, on a server
+/// without a domain; `orbit.test`): nobody's browser finds it, and it gets no certificate.
 pub fn private_base(base: &str) -> bool {
     ["test", "internal"].contains(&base.rsplit('.').next().unwrap_or_default())
 }
 
-/// Whether `host` is exactly one label under `base`, as `<project>.forkrail.com` and
-/// `<project>-<id>.forkrail.com` are: what the base domain's wildcard certificate covers. Both
+/// Whether `host` is exactly one label under `base`, as `<project>.apps.oopc.cc` and
+/// `<project>-<id>.apps.oopc.cc` are: what the base domain's wildcard certificate covers. Both
 /// must already be normalised.
 pub fn one_label_under(host: &str, base: &str) -> bool {
     host.strip_suffix(base)
@@ -1134,7 +1161,7 @@ mod tests {
     fn deployment(project: &str, qualifier: &str) -> Deployment {
         Deployment {
             project: project.into(),
-            function: format!("forkrail-app-{project}"),
+            function: format!("orbit-app-{project}"),
             qualifier: qualifier.into(),
             region: None,
             replicas: BTreeMap::new(),
@@ -1348,13 +1375,13 @@ mod tests {
     fn round_trip() {
         let mut routes = Routes::default();
         routes.deployments.insert("a1b2c3d4".into(), deployment("pyapp", "3"));
-        routes.hosts.insert("pyapp.forkrail.test".into(), "a1b2c3d4".into());
-        routes.hosts.insert("pyapp-a1b2c3d4.forkrail.test".into(), "a1b2c3d4".into());
+        routes.hosts.insert("pyapp.orbit.test".into(), "a1b2c3d4".into());
+        routes.hosts.insert("pyapp-a1b2c3d4.orbit.test".into(), "a1b2c3d4".into());
         let json = serde_json::to_string_pretty(&routes).unwrap();
         let back: Routes = serde_json::from_str(&json).unwrap();
         assert_eq!(back, routes);
         assert!(back.validate().is_ok());
-        let (id, d) = back.lookup("pyapp.forkrail.test").unwrap();
+        let (id, d) = back.lookup("pyapp.orbit.test").unwrap();
         assert_eq!((id, d.qualifier.as_str()), ("a1b2c3d4", "3"));
         assert_eq!(back.hosts_of("a1b2c3d4").count(), 2);
         // Unset options stay out of the file.
@@ -1399,9 +1426,9 @@ mod tests {
 
     #[test]
     fn host_normalisation() {
-        assert_eq!(normalize_host("PyApp.Forkrail.Test"), "pyapp.forkrail.test");
-        assert_eq!(normalize_host("pyapp.forkrail.test:8080"), "pyapp.forkrail.test");
-        assert_eq!(normalize_host("pyapp.forkrail.test."), "pyapp.forkrail.test");
+        assert_eq!(normalize_host("PyApp.Orbit.Test"), "pyapp.orbit.test");
+        assert_eq!(normalize_host("pyapp.orbit.test:8080"), "pyapp.orbit.test");
+        assert_eq!(normalize_host("pyapp.orbit.test."), "pyapp.orbit.test");
         assert_eq!(normalize_host(" 127.0.0.1:18080 "), "127.0.0.1");
         assert_eq!(normalize_host("[::1]:8080"), "[::1]");
         assert_eq!(normalize_host("[::1]"), "[::1]");
@@ -1410,13 +1437,13 @@ mod tests {
 
     #[test]
     fn labels_under_the_base() {
-        assert!(one_label_under("pyapp.forkrail.com", "forkrail.com"));
-        assert!(one_label_under("pyapp-a1b2c3d4.forkrail.com", "forkrail.com"));
-        assert!(!one_label_under("forkrail.com", "forkrail.com"));
-        assert!(!one_label_under(".forkrail.com", "forkrail.com"));
-        assert!(!one_label_under("a.b.forkrail.com", "forkrail.com"));
-        assert!(!one_label_under("evilforkrail.com", "forkrail.com"));
-        assert!(!one_label_under("pyapp.forkrail.test", "forkrail.com"));
+        assert!(one_label_under("pyapp.apps.oopc.cc", "apps.oopc.cc"));
+        assert!(one_label_under("pyapp-a1b2c3d4.apps.oopc.cc", "apps.oopc.cc"));
+        assert!(!one_label_under("apps.oopc.cc", "apps.oopc.cc"));
+        assert!(!one_label_under(".apps.oopc.cc", "apps.oopc.cc"));
+        assert!(!one_label_under("a.b.apps.oopc.cc", "apps.oopc.cc"));
+        assert!(!one_label_under("evilapps.oopc.cc", "apps.oopc.cc"));
+        assert!(!one_label_under("pyapp.orbit.test", "apps.oopc.cc"));
     }
 
     #[test]
@@ -1504,12 +1531,12 @@ mod tests {
     #[cfg(feature = "domains")]
     #[test]
     fn acme_delegations() {
-        let name = acme_delegation("example.com", "forkrail.com");
-        assert!(name.ends_with("._acme.forkrail.com") && name.len() == 16 + "._acme.forkrail.com".len(), "{name}");
-        assert_eq!(acme_delegation("*.example.com", "forkrail.com"), name);
-        assert_ne!(acme_delegation("www.example.com", "forkrail.com"), name);
+        let name = acme_delegation("example.com", "apps.oopc.cc");
+        assert!(name.ends_with("._acme.apps.oopc.cc") && name.len() == 16 + "._acme.apps.oopc.cc".len(), "{name}");
+        assert_eq!(acme_delegation("*.example.com", "apps.oopc.cc"), name);
+        assert_ne!(acme_delegation("www.example.com", "apps.oopc.cc"), name);
         // Fixed: the dashboard computes the same (web/src/server/state.ts).
-        assert_eq!(name, "c7b767492adfc8be._acme.forkrail.com");
+        assert_eq!(name, "c7b767492adfc8be._acme.apps.oopc.cc");
     }
 
     #[test]

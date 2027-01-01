@@ -1,4 +1,4 @@
-//! `forkrail server move root@NEW`, as root on the server whose apps move: everything on it goes to
+//! `orbit server move root@NEW`, as root on the server whose apps move: everything on it goes to
 //! another one, over the person's own SSH. Nothing here is lost or changed on the way: until the new
 //! server has shown that it answers, this one stays what it was.
 //!
@@ -7,7 +7,7 @@
 //!    That may take long.
 //! 2. The router here stops answering, with its visitors waiting in its sockets (the router's
 //!    `moved.rs`), the apps stop, and what has changed since is copied: seconds.
-//! 3. The new server puts the copy in place (`forkrail server restore`), and is asked for every
+//! 3. The new server puts the copy in place (`orbit server restore`), and is asked for every
 //!    project: each has to answer as it did here.
 //! 4. The router here passes on whoever still comes, until DNS points to the new server.
 //!
@@ -22,10 +22,10 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, bail};
 use aws_sdk_s3::config::Credentials;
-use forkrail_common::boxes::{self, BUILD_SLOTS, DAEMON_SLOTS, Job};
-use forkrail_common::install::{DASHBOARD_PROJECT, PROJECTS_PREFIX, ROUTES_KEY};
-use forkrail_common::random_hex;
-use forkrail_common::routes::{Routes, private_base};
+use orbit_common::boxes::{self, BUILD_SLOTS, DAEMON_SLOTS, Job};
+use orbit_common::install::{DASHBOARD_PROJECT, PROJECTS_PREFIX, ROUTES_KEY};
+use orbit_common::random_hex;
+use orbit_common::routes::{Routes, private_base};
 use futures_util::{StreamExt, stream};
 use serde_json::{Value, json};
 use tokio::io::AsyncWriteExt;
@@ -39,11 +39,11 @@ use crate::server_install::{self, Ssh, word};
 use crate::state::{Ports, now_secs};
 
 /// Where this server's apps have gone: its router passes visitors on there, and nothing else starts.
-const MOVED_TO: &str = "/etc/forkrail/moved-to.env";
-const MOVED_FROM: &str = "/etc/forkrail/moved-from.env";
+const MOVED_TO: &str = "/etc/orbit/moved-to.env";
+const MOVED_FROM: &str = "/etc/orbit/moved-from.env";
 /// The router's `moved.rs` has the same: visitors wait while someone has it locked.
-const MOVING: &str = "/run/forkrail/moving";
-const DATA: [&str; 4] = ["/var/lib/forkrail/store", "/var/lib/forkrail/deployments", "/var/lib/forkrail/disks", "/var/lib/forkrail/postgres"];
+const MOVING: &str = "/run/orbit/moving";
+const DATA: [&str; 4] = ["/var/lib/orbit/store", "/var/lib/orbit/deployments", "/var/lib/orbit/disks", "/var/lib/orbit/postgres"];
 /// The new server's store, as it's reached there.
 const STORE: &str = "198.18.0.1:9003";
 /// Where copies go in its bucket.
@@ -84,12 +84,12 @@ echo "from=${SSH_CONNECTION%% *}"
 echo "processor=$(uname -m)"
 echo "processors=$(nproc)"
 echo "free=$(df -Pk /var/lib | awk 'NR==2{print $4}')"
-if [ -x /usr/local/lib/forkrail/forkrail-server ]; then
-  echo "version=$(forkrail --version | awk '{print $2}')"
-  sed -n 's/^FORKRAIL_ADDRESS=/address=/p' /etc/forkrail/server.env
-  sed -n 's/^FORKRAIL_CONTROL_KEY_ID=/key_id=/p;s/^FORKRAIL_CONTROL_KEY=/key=/p' /etc/forkrail/keys.env
-  [ ! -e /etc/forkrail/moved-to.env ] || echo moved=yes
-  [ ! -e /var/lib/forkrail/moving-here ] || echo half=yes
+if [ -x /usr/local/lib/orbit/orbit-server ]; then
+  echo "version=$(orbit --version | awk '{print $2}')"
+  sed -n 's/^ORBIT_ADDRESS=/address=/p' /etc/orbit/server.env
+  sed -n 's/^ORBIT_CONTROL_KEY_ID=/key_id=/p;s/^ORBIT_CONTROL_KEY=/key=/p' /etc/orbit/keys.env
+  [ ! -e /etc/orbit/moved-to.env ] || echo moved=yes
+  [ ! -e /var/lib/orbit/moving-here ] || echo half=yes
 fi
 "#;
 
@@ -112,7 +112,7 @@ fn as_root(script: &str) -> String {
 
 /// Where this server's apps have gone, if they have.
 pub fn moved_to() -> Option<String> {
-    Some(std::fs::read_to_string(MOVED_TO).ok()?.lines().find_map(|l| l.strip_prefix("FORKRAIL_MOVED_TO="))?.to_owned())
+    Some(std::fs::read_to_string(MOVED_TO).ok()?.lines().find_map(|l| l.strip_prefix("ORBIT_MOVED_TO="))?.to_owned())
 }
 
 pub async fn move_to(ctx: &Ctx, o: Move) -> Result<()> {
@@ -120,7 +120,7 @@ pub async fn move_to(ctx: &Ctx, o: Move) -> Result<()> {
         bail!("this is run as root on the server whose apps move");
     }
     if let Some(to) = moved_to() {
-        bail!("this server's apps have moved to {to} already. `forkrail server move --undo` starts them here again");
+        bail!("this server's apps have moved to {to} already. `orbit server move --undo` starts them here again");
     }
     let ssh = Ssh::new(&o.to)?;
     println!("Connecting to {}…", o.to);
@@ -139,21 +139,21 @@ pub async fn move_to(ctx: &Ctx, o: Move) -> Result<()> {
     };
     if there.get("version").is_err() {
         fits(&there)?;
-        println!("Forkrail isn't there yet: installing it.");
+        println!("Orbit isn't there yet: installing it.");
         server_install::install(server_install::Options { server: o.to.clone(), domain: None, check_only: false, release: o.release.clone(), for_move: true, cloud: None }).await?;
         there = There::ask(&ssh).await?;
     }
     let (here, version) = (env!("CARGO_PKG_VERSION"), there.get("version")?);
     if newer(here, version) {
-        bail!("the new server has version {version} and this one {here}: run `forkrail upgrade` there first");
+        bail!("the new server has version {version} and this one {here}: run `orbit upgrade` there first");
     }
     if there.facts.contains_key("moved") {
-        bail!("that server's apps have moved away: `forkrail server move --undo` there first, if it's really the one");
+        bail!("that server's apps have moved away: `orbit server move --undo` there first, if it's really the one");
     }
     let half = there.facts.contains_key("half");
     if half {
         println!("A move to this server was cut short before: starting over.");
-        ssh.ask(&as_root("systemctl start forkrail-server.service forkrail-router.service"), Stdio::null()).await.context("starting forkrail there")?;
+        ssh.ask(&as_root("systemctl start orbit-server.service orbit-router.service"), Stdio::null()).await.context("starting orbit there")?;
     }
     let address: IpAddr = there.get("address")?.parse().context("its address")?;
     for port in [443, 80] {
@@ -169,8 +169,8 @@ pub async fn move_to(ctx: &Ctx, o: Move) -> Result<()> {
     match projects(Some(&new)).await {
         Some(_) if half => {}
         Some(0) => {}
-        Some(n) => bail!("the new server has {n} project{} of its own, which a move would replace: if nothing there is needed, `forkrail uninstall` there first, or take another server", if n == 1 { "" } else { "s" }),
-        None => bail!("the new server's store doesn't answer: `forkrail server doctor` there says why"),
+        Some(n) => bail!("the new server has {n} project{} of its own, which a move would replace: if nothing there is needed, `orbit uninstall` there first, or take another server", if n == 1 { "" } else { "s" }),
+        None => bail!("the new server's store doesn't answer: `orbit server doctor` there says why"),
     }
 
     // Copies of moves that were cut short, which nobody can open any more.
@@ -200,8 +200,8 @@ pub async fn move_to(ctx: &Ctx, o: Move) -> Result<()> {
     };
     let Err(e) = moved else { return Ok(()) };
     // Its lock is gone with `finish`: the router here goes on by itself.
-    if started && ssh.ask(&as_root("systemctl stop forkrail-router.service forkrail-server.service"), Stdio::null()).await.is_err() {
-        eprintln!("warning: forkrail may still run on the new server: stop it there, or both run the same scheduled jobs");
+    if started && ssh.ask(&as_root("systemctl stop orbit-router.service orbit-server.service"), Stdio::null()).await.is_err() {
+        eprintln!("warning: orbit may still run on the new server: stop it there, or both run the same scheduled jobs");
     }
     Err(e.context("nothing has moved: this server goes on as it was"))
 }
@@ -215,14 +215,14 @@ async fn finish(ctx: &Ctx, ssh: &Ssh<'_>, there: &There, tunnel: &Tunnel, addres
     lock.try_lock().map_err(|_| anyhow!("another move is on its way"))?;
     // The router looks whether it's locked, as a user of its own.
     std::fs::set_permissions(MOVING, std::os::unix::fs::PermissionsExt::from_mode(0o644))?;
-    run("systemctl", &["restart", "forkrail-router.service"]).await?;
+    run("systemctl", &["restart", "orbit-router.service"]).await?;
     apps_end().await?;
     ask(ctx, copy.clone()).await?;
     copied(ctx).await?;
 
     println!("Putting it in place on the new server…");
     let from: Vec<String> = [there.get("from").ok().map(str::to_owned), Some(this_address()?)].into_iter().flatten().filter(|a| a.parse::<IpAddr>().is_ok()).collect();
-    let trusts = format!("(umask 077; printf 'FORKRAIL_MOVED_FROM=%s\\nFORKRAIL_MOVED_FROM_UNTIL=%s\\n' {} {} > {MOVED_FROM}); ", word(&from.join(",")), now_secs() + PASSED_ON_SECS);
+    let trusts = format!("(umask 077; printf 'ORBIT_MOVED_FROM=%s\\nORBIT_MOVED_FROM_UNTIL=%s\\n' {} {} > {MOVED_FROM}); ", word(&from.join(",")), now_secs() + PASSED_ON_SECS);
     *started = true;
     restore(ssh, there, copy, "last", &trusts).await.context("the new server couldn't put it in place")?;
 
@@ -235,19 +235,19 @@ async fn finish(ctx: &Ctx, ssh: &Ssh<'_>, there: &There, tunnel: &Tunnel, addres
     }
     ssh.ask(&as_root(&format!("rm -f {MOVING_HERE}")), Stdio::null()).await?;
 
-    std::fs::write(MOVED_TO, format!("FORKRAIL_MOVED_TO={address}\n")).with_context(|| MOVED_TO.to_owned())?;
+    std::fs::write(MOVED_TO, format!("ORBIT_MOVED_TO={address}\n")).with_context(|| MOVED_TO.to_owned())?;
     drop(lock);
     let _ = std::fs::remove_file(MOVING);
-    for service in ["forkrail-server.service", "forkrail-postgres.service"] {
+    for service in ["orbit-server.service", "orbit-postgres.service"] {
         let _ = Command::new("systemctl").args(["stop", "-q", service]).stderr(Stdio::null()).status().await;
     }
-    run("systemctl", &["restart", "forkrail-router.service"]).await?;
+    run("systemctl", &["restart", "orbit-router.service"]).await?;
     println!("Done: visitors go to the new server. They waited for {} s.", began.elapsed().as_secs());
     // One after the other: the visitors who waited have their apps started now.
     let worse = Projects { at_once: 1, ..now.clone() }.compare(&later, None).await.0;
     match worse.is_empty() {
         true => println!("Every project answers there as it did here."),
-        false => println!("warning: not everything answers there as it did here: {}. If that's bad, `forkrail server move --undo` starts the apps here again.", worse.join("; ")),
+        false => println!("warning: not everything answers there as it did here: {}. If that's bad, `orbit server move --undo` starts the apps here again.", worse.join("; ")),
     }
     // GitHub may be away: that's no reason to go back.
     let pointed = async {
@@ -257,7 +257,7 @@ async fn finish(ctx: &Ctx, ssh: &Ssh<'_>, there: &There, tunnel: &Tunnel, addres
     match pointed.await {
         Ok(false) => {}
         Ok(true) => println!("GitHub sends pushes to the new server from now on."),
-        Err(e) => println!("GitHub couldn't be told where to send pushes now ({e:#}): run `forkrail server github` on the new server."),
+        Err(e) => println!("GitHub couldn't be told where to send pushes now ({e:#}): run `orbit server github` on the new server."),
     }
     said_next(&new, &now, before, address).await
 }
@@ -284,7 +284,7 @@ async fn said_next(new: &Ctx, now: &Projects, before: &Answers, address: IpAddr)
         println!("Each project has the same port as here, at {address} instead of {here}. An app's own settings (VERCEL_URL and the like) say so from its next deploy on.");
     }
     println!("The dashboard is at {}. Sign in as before.", new.store.settings().await?.dashboard.unwrap_or_else(|| format!("https://{address}:4747")));
-    println!("Delete this server once nobody comes to it any more. Until then `forkrail server move --undo` starts its apps here again, as they were now.");
+    println!("Delete this server once nobody comes to it any more. Until then `orbit server move --undo` starts its apps here again, as they were now.");
     Ok(())
 }
 
@@ -295,10 +295,10 @@ pub async fn undo() -> Result<()> {
         bail!("this is run as root");
     }
     std::fs::remove_file(MOVED_TO)?;
-    run("systemctl", &["start", "forkrail-server.service"]).await?;
-    run("systemctl", &["restart", "forkrail-router.service"]).await?;
+    run("systemctl", &["start", "orbit-server.service"]).await?;
+    run("systemctl", &["restart", "orbit-router.service"]).await?;
     println!("This server's apps run here again, as they were when they moved. What has happened at {to} since isn't here.");
-    println!("Stop forkrail there (systemctl disable forkrail-router forkrail-server forkrail-helper forkrail-geoip.timer; systemctl stop 'forkrail*'), or both run the same scheduled jobs, and point DNS back here if it was changed.");
+    println!("Stop orbit there (systemctl disable orbit-router orbit-server orbit-helper orbit-geoip.timer; systemctl stop 'orbit*'), or both run the same scheduled jobs, and point DNS back here if it was changed.");
     Ok(())
 }
 
@@ -312,7 +312,7 @@ pub async fn undone(ctx: Option<&Ctx>) -> Result<()> {
     match pointed.await {
         Ok(false) => {}
         Ok(true) => println!("GitHub sends pushes here again."),
-        Err(e) => println!("GitHub couldn't be told where to send pushes now ({e:#}): run `forkrail server github` here."),
+        Err(e) => println!("GitHub couldn't be told where to send pushes now ({e:#}): run `orbit server github` here."),
     }
     Ok(())
 }
@@ -335,8 +335,8 @@ async fn needed_kb() -> Result<u64> {
 }
 
 fn this_address() -> Result<String> {
-    let settings = std::fs::read_to_string("/etc/forkrail/server.env").context("/etc/forkrail/server.env")?;
-    settings.lines().find_map(|l| l.strip_prefix("FORKRAIL_ADDRESS=")).map(str::to_owned).context("this server's address")
+    let settings = std::fs::read_to_string("/etc/orbit/server.env").context("/etc/orbit/server.env")?;
+    settings.lines().find_map(|l| l.strip_prefix("ORBIT_ADDRESS=")).map(str::to_owned).context("this server's address")
 }
 
 /// Wait for the copy that was asked for.
@@ -396,7 +396,7 @@ async fn apps_end() -> Result<()> {
 async fn restore(ssh: &Ssh<'_>, there: &There, copy: &Value, part: &str, before: &str) -> Result<()> {
     let text = |v: &Value| v.as_str().unwrap_or_default().to_owned();
     let script = format!(
-        "{before}read -r FORKRAIL_BACKUP_KEY; read -r FORKRAIL_RECOVERY_KEY; export FORKRAIL_BACKUP_KEY FORKRAIL_RECOVERY_KEY; exec env {MOVE}={part} forkrail server restore --yes --endpoint http://{STORE} --bucket-region us-east-1 --key-id {} --from {} < /dev/null",
+        "{before}read -r ORBIT_BACKUP_KEY; read -r ORBIT_RECOVERY_KEY; export ORBIT_BACKUP_KEY ORBIT_RECOVERY_KEY; exec env {MOVE}={part} orbit server restore --yes --endpoint http://{STORE} --bucket-region us-east-1 --key-id {} --from {} < /dev/null",
         word(there.get("key_id")?),
         word(&format!("{}/{}", text(&copy["place"]["bucket"]), text(&copy["place"]["folder"]))),
     );
@@ -445,7 +445,7 @@ impl Tunnel {
 
     /// The new server's install, as this program asks an install.
     async fn ctx(&self, here: &Ctx, there: &There) -> Result<Ctx> {
-        let key = Credentials::new(there.get("key_id")?, there.get("key")?, None, None, "forkrail-move");
+        let key = Credentials::new(there.get("key_id")?, there.get("key")?, None, None, "orbit-move");
         // Made anew: in a copy of this server's, AWS_ENDPOINT_URL would win over the address.
         let region = aws_config::Region::new(here.install.home_region.clone());
         let config = aws_config::defaults(aws_config::BehaviorVersion::latest()).region(region).endpoint_url(format!("http://127.0.0.1:{}", self.port)).credentials_provider(key).load().await;
@@ -486,7 +486,7 @@ impl Projects {
         let reached = Ports::reached(self.ports.as_ref(), host);
         let mut curl = Command::new("curl");
         // The certificate is another matter: the new server gets its own.
-        curl.args(["-ks", "-o", "/dev/null", "-w", "%{http_code}", "-m", "45", "-A", "forkrail-move", "--noproxy", &format!("{host},{}", self.address)]);
+        curl.args(["-ks", "-o", "/dev/null", "-w", "%{http_code}", "-m", "45", "-A", "orbit-move", "--noproxy", &format!("{host},{}", self.address)]);
         curl.args(["--resolve", &format!("{host}:443:{}", self.address), &format!("https://{reached}/")]);
         let out = curl.stdin(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true).output().await;
         out.ok().and_then(|out| String::from_utf8_lossy(&out.stdout).trim().parse().ok()).unwrap_or(0)
@@ -537,7 +537,7 @@ fn as_good(was: u16, now: u16) -> bool {
     was == now || was == 0 || was >= 500 || (200..400).contains(&was) && (200..400).contains(&now)
 }
 
-/// `forkrail server github`: have GitHub tell this server of pushes, once it's the one to stay.
+/// `orbit server github`: have GitHub tell this server of pushes, once it's the one to stay.
 pub async fn github(ctx: &Ctx) -> Result<()> {
     let Some((now, here)) = crate::connect::missed::elsewhere(ctx).await? else {
         println!("GitHub sends what happens to this server already, or isn't connected.");

@@ -1,15 +1,15 @@
 //! Signed releases. An install's upgrader (deploy/install/upgrade.yaml) takes a release it was
 //! never built with: the one an owner picks in the dashboard. A CLI names the one release it
 //! installs by its SHA-256, built into it (download.rs `pinned`); the upgrader can't, so it takes
-//! only a release whose `.sha256` file is signed with forkrail's release key, whose public half is
+//! only a release whose `.sha256` file is signed with orbit's release key, whose public half is
 //! built into it here. Whoever could change the published files (a GitHub account, a mirror) can't
 //! sign them, so they can't put code of theirs in every install that upgrades.
 //!
-//! The signature is Ed25519 over the exact bytes of `forkrail-release-<version>.tar.sha256`
-//! (`<sha256>  forkrail-release-<version>.tar`), as base64 in `<that file>.sig`. The file names
+//! The signature is Ed25519 over the exact bytes of `orbit-release-<version>.tar.sha256`
+//! (`<sha256>  orbit-release-<version>.tar`), as base64 in `<that file>.sig`. The file names
 //! the version, so an older release's signature can't be passed off as a newer one's.
-//! `forkrail release-key new` makes the key, kept on the machine that publishes; deploy/release/
-//! publish.sh signs with it (`forkrail release-key sign`).
+//! `orbit release-key new` makes the key, kept on the machine that publishes; deploy/release/
+//! publish.sh signs with it (`orbit release-key sign`).
 
 use std::path::Path;
 
@@ -18,9 +18,9 @@ use base64::Engine as _;
 use ring::signature::{ED25519, Ed25519KeyPair, KeyPair as _, UnparsedPublicKey};
 
 /// The public key releases are signed with, as base64: deploy/release/release-key.pub, or the
-/// `FORKRAIL_RELEASE_KEY` the build was given (a test release's own key).
+/// `ORBIT_RELEASE_KEY` the build was given (a test release's own key).
 fn public_key_text() -> &'static str {
-    match option_env!("FORKRAIL_RELEASE_KEY") {
+    match option_env!("ORBIT_RELEASE_KEY") {
         Some(key) if !key.trim().is_empty() => key,
         _ => include_str!("../../../../deploy/release/release-key.pub"),
     }
@@ -55,7 +55,7 @@ fn verify_with(key: &[u8], named: &str, sha256_file: &[u8], signature: &str) -> 
     let signature = base64::engine::general_purpose::STANDARD.decode(signature.trim()).context("the release's signature isn't base64")?;
     UnparsedPublicKey::new(&ED25519, key)
         .verify(sha256_file, &signature)
-        .map_err(|_| anyhow::anyhow!("the release's signature isn't forkrail's: its files may have been changed since forkrail published them"))?;
+        .map_err(|_| anyhow::anyhow!("the release's signature isn't orbit's: its files may have been changed since orbit published them"))?;
     let text = std::str::from_utf8(sha256_file).context("the release's .sha256 isn't text")?;
     let mut words = text.split_whitespace();
     let (Some(sha256), Some(name)) = (words.next(), words.next()) else { bail!("the release's .sha256 says nothing") };
@@ -69,7 +69,7 @@ fn verify_with(key: &[u8], named: &str, sha256_file: &[u8], signature: &str) -> 
     Ok(sha256.to_owned())
 }
 
-/// `forkrail release-key new DIR`: a new release key, the private half in `DIR/release-key.pk8`
+/// `orbit release-key new DIR`: a new release key, the private half in `DIR/release-key.pk8`
 /// (only this user can read it) and the public half in `DIR/release-key.pub`, for
 /// deploy/release/release-key.pub.
 pub fn new_key(dir: &Path) -> Result<()> {
@@ -99,7 +99,7 @@ fn write_private(path: &Path, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
-/// `forkrail release-key sign --key KEY FILE`: `FILE.sig`, the signature of FILE's bytes. Only
+/// `orbit release-key sign --key KEY FILE`: `FILE.sig`, the signature of FILE's bytes. Only
 /// with the key this build names (deploy/release/release-key.pub): a mixed-up key file is caught
 /// here, not by every install that refuses the release.
 pub fn sign_file(key: &Path, file: &Path) -> Result<()> {
@@ -125,9 +125,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn forkrail_has_a_release_key() {
-        // Builds made without FORKRAIL_RELEASE_KEY take deploy/release/release-key.pub's.
-        if option_env!("FORKRAIL_RELEASE_KEY").is_none() {
+    fn orbit_has_a_release_key() {
+        // Builds made without ORBIT_RELEASE_KEY take deploy/release/release-key.pub's.
+        if option_env!("ORBIT_RELEASE_KEY").is_none() {
             assert_eq!(public_key().map(|k| k.len()), Some(32), "deploy/release/release-key.pub holds a 32-byte Ed25519 key");
         }
     }
@@ -146,11 +146,11 @@ mod tests {
     fn a_signed_release_gives_its_sha256() {
         let pair = pair();
         let sha = "ab".repeat(32);
-        let file = format!("{sha}  forkrail-release-0.2.0.tar\n");
+        let file = format!("{sha}  orbit-release-0.2.0.tar\n");
         let sig = signed(&pair, &file);
         assert_eq!(verify_with(pair.public_key().as_ref(), &tar_name("0.2.0"), file.as_bytes(), &sig).unwrap(), sha);
         // shasum's binary mark.
-        let starred = format!("{sha} *forkrail-release-0.2.0.tar\n");
+        let starred = format!("{sha} *orbit-release-0.2.0.tar\n");
         assert_eq!(verify_with(pair.public_key().as_ref(), &tar_name("0.2.0"), starred.as_bytes(), &signed(&pair, &starred)).unwrap(), sha);
     }
 
@@ -158,17 +158,17 @@ mod tests {
     fn anything_else_is_refused() {
         let (pair, other) = (pair(), pair());
         let sha = "ab".repeat(32);
-        let file = format!("{sha}  forkrail-release-0.2.0.tar\n");
+        let file = format!("{sha}  orbit-release-0.2.0.tar\n");
         let key = pair.public_key().as_ref();
         // Another key's signature.
         assert!(verify_with(key, &tar_name("0.2.0"), file.as_bytes(), &signed(&other, &file)).is_err());
         // A changed file.
-        let changed = format!("{}  forkrail-release-0.2.0.tar\n", "cd".repeat(32));
+        let changed = format!("{}  orbit-release-0.2.0.tar\n", "cd".repeat(32));
         assert!(verify_with(key, &tar_name("0.2.0"), changed.as_bytes(), &signed(&pair, &file)).is_err());
         // An older release's signed file, offered as a newer one's.
         assert!(verify_with(key, &tar_name("0.3.0"), file.as_bytes(), &signed(&pair, &file)).is_err());
         // Not a SHA-256.
-        let short = "abc  forkrail-release-0.2.0.tar\n";
+        let short = "abc  orbit-release-0.2.0.tar\n";
         assert!(verify_with(key, &tar_name("0.2.0"), short.as_bytes(), &signed(&pair, short)).is_err());
         assert!(verify_with(key, &tar_name("0.2.0"), file.as_bytes(), "not base64!").is_err());
     }
@@ -185,12 +185,12 @@ mod tests {
         }
         let public = std::fs::read_to_string(dir.path().join("release-key.pub")).unwrap();
         let key = base64::engine::general_purpose::STANDARD.decode(public.trim()).unwrap();
-        let file = dir.path().join("forkrail-release-0.2.0.tar.sha256");
+        let file = dir.path().join("orbit-release-0.2.0.tar.sha256");
         let sha = "ef".repeat(32);
-        std::fs::write(&file, format!("{sha}  forkrail-release-0.2.0.tar\n")).unwrap();
+        std::fs::write(&file, format!("{sha}  orbit-release-0.2.0.tar\n")).unwrap();
         // This build's key is another: refused, nothing written.
         assert!(sign_file(&dir.path().join("release-key.pk8"), &file).is_err());
-        assert!(!dir.path().join("forkrail-release-0.2.0.tar.sha256.sig").exists());
+        assert!(!dir.path().join("orbit-release-0.2.0.tar.sha256.sig").exists());
         let pair = Ed25519KeyPair::from_pkcs8(&std::fs::read(dir.path().join("release-key.pk8")).unwrap()).unwrap();
         let sig = signature(&pair, &std::fs::read(&file).unwrap());
         assert_eq!(verify_with(&key, &tar_name("0.2.0"), &std::fs::read(&file).unwrap(), &sig).unwrap(), sha);

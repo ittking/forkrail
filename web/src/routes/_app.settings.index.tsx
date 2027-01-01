@@ -9,7 +9,6 @@ import { Copyable, Soon } from '#/components/common'
 import { SaveButton, SettingCard } from '#/components/settings'
 import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
-import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '#/components/ui/input-group'
 import { q, renameTeam } from '#/lib/api'
 import { dateTime } from '#/lib/format'
 import { onServer, say } from '#/lib/place'
@@ -57,20 +56,6 @@ function General() {
           <Input value={name} onChange={(e) => setName(e.target.value.slice(0, 32))} disabled={!data.manage || busy} className="max-w-sm" aria-label={tr('settings.teamName')} />
         </form>
       </SettingCard>
-      {/* A server's dashboard is at the server's own address, and has the one team. */}
-      {!onServer && <SettingCard
-        title={tr('settings.teamUrl')}
-        description={tr('settings.yourTeamSAddressOnForkrail')}
-        hint={tr('settings.lowercaseLettersDigitsAndDashes')}
-        action={<Soon />}
-      >
-        <InputGroup className="max-w-sm">
-          <InputGroupAddon>
-            <InputGroupText>forkrail.com/</InputGroupText>
-          </InputGroupAddon>
-          <InputGroupInput value={team.slug} disabled readOnly aria-label={tr('settings.teamUrl')} />
-        </InputGroup>
-      </SettingCard>}
       <SettingCard title={tr('settings.teamId')} description={tr('settings.usedByTheCliAndThe')} hint={team.createdAt ? tr('settings.created', { v0: dateTime(team.createdAt, i18n.language) }) : undefined}>
         <div className="inline-flex rounded-lg border bg-muted/40 px-3 py-1.5">
           <Copyable text={`team_${team.slug}`} />

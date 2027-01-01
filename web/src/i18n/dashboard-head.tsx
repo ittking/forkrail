@@ -37,7 +37,7 @@ export function DashboardHead() {
     const parts = [t(key)]
     if (route.startsWith('observability/')) parts.push(t('nav.observability'))
     if (project) parts.push(projectTitle(matches, project))
-    title = [...parts, 'forkrail'].join(' – ')
+    title = [...parts, 'orbit'].join(' – ')
   } else if (route === 'new') title = t('create.newProjectPageTitle')
   else if (id === '/cli/login') title = t('create.cliPageTitle')
   else if (id === '/oauth/approve') title = t('create.oauthPageTitle')

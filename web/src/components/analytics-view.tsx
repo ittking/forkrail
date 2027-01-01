@@ -883,7 +883,7 @@ function SetUp({ framework, on }: { framework?: Framework; on: boolean }) {
           <Snippet code={guide.code} label={location ? t('observe.guideLocation', { file, where: location }) : file} />
         </Step>
         <Step n={3} title={t('observe.deploy')}>
-          <Command code="forkrail deploy --prod" />
+          <Command code="orbit deploy --prod" />
           <p className="text-xs text-muted-foreground">{t('observe.viewsAfterFirstVisit')}</p>
         </Step>
       </ol>

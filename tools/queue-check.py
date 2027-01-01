@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Do apps that use Vercel Queues (`@vercel/queue`) work on forkrail unchanged? End-to-end, on a
+"""Do apps that use Vercel Queues (`@vercel/queue`) work on orbit unchanged? End-to-end, on a
 local router with workers as local processes (the runtime and its Node shim, as on Lambda) and the
-queue kept in the router's memory (`FORKRAIL_QUEUE=memory`):
+queue kept in the router's memory (`ORBIT_QUEUE=memory`):
 
 - two projects (`alpha`, `beta`), each its own deployment of one Node app using the published
   package as an app would (`send`, `sendBatch`, `handleCallback`), with consumers set the way the
@@ -12,7 +12,7 @@ queue kept in the router's memory (`FORKRAIL_QUEUE=memory`):
   a visitor's forged queue headers never reach the app; one project can't use another's receipt
   handle; and another project's consumers never see a project's messages.
 
-Usage (after `cargo build -p forkrail-router -p forkrail-runtime`):
+Usage (after `cargo build -p orbit-router -p orbit-runtime`):
     python3 tools/queue-check.py [--port 28580] [--tunnel-port 28543] [--keep]
 Needs node and npm (installs @vercel/queue once into a temporary folder). Exit status 0 when every
 check passed. Prints one line per check.
@@ -30,7 +30,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PACKAGE = "@vercel/queue@0.12.1"
-BASE = "forkrail.test"
+BASE = "orbit.test"
 
 APP = r"""
 import http from 'node:http';
@@ -134,7 +134,7 @@ def install_package(folder):
 class Local:
     def __init__(self, port, tunnel_port, modules):
         self.port = port
-        self.dir = tempfile.mkdtemp(prefix="forkrail-queues-")
+        self.dir = tempfile.mkdtemp(prefix="orbit-queues-")
         deployments, hosts = {}, {}
         for project in ("alpha", "beta"):
             app = os.path.join(self.dir, project)
@@ -157,7 +157,7 @@ class Local:
                 "entry": "server.mjs",
                 "queues": CONSUMERS,
                 # As the build sets them (`system_env.rs`).
-                "env": {"FORKRAIL_APP_DIR": app, "FORKRAIL_APP_ENTRY": "server.mjs", "VERCEL_DEPLOYMENT_ID": dpl, "VERCEL_ENV": "production", "VERCEL_REGION": "iad1"},
+                "env": {"ORBIT_APP_DIR": app, "ORBIT_APP_ENTRY": "server.mjs", "VERCEL_DEPLOYMENT_ID": dpl, "VERCEL_ENV": "production", "VERCEL_REGION": "iad1"},
             }
             hosts[f"{project}.{BASE}"] = dpl
             hosts[f"{project}-{dpl}.{BASE}"] = dpl
@@ -166,21 +166,21 @@ class Local:
         self.log = open(os.path.join(self.dir, "router.log"), "w")
         env = {
             **os.environ,
-            "FORKRAIL_RUNTIME_BIN": os.path.join(ROOT, "target/debug/forkrail-runtime"),
-            "FORKRAIL_LISTEN": f"127.0.0.1:{port}",
-            "FORKRAIL_TUNNEL_LISTEN": f"127.0.0.1:{tunnel_port}",
-            "FORKRAIL_TUNNEL_ADDR": f"127.0.0.1:{tunnel_port}",
-            "FORKRAIL_ROUTES": os.path.join(self.dir, "routes.json"),
-            "FORKRAIL_STATIC_DIR": self.dir,
-            "FORKRAIL_DEFAULT_POOL": "0",
-            "FORKRAIL_BOTS": "0",
-            "FORKRAIL_HOME_REGION": "us-east-1",
-            "FORKRAIL_BASE_DOMAIN": BASE,
-            "FORKRAIL_PAGES_DIR": os.path.join(self.dir, "pages"),
-            "FORKRAIL_QUEUE": "memory",
+            "ORBIT_RUNTIME_BIN": os.path.join(ROOT, "target/debug/orbit-runtime"),
+            "ORBIT_LISTEN": f"127.0.0.1:{port}",
+            "ORBIT_TUNNEL_LISTEN": f"127.0.0.1:{tunnel_port}",
+            "ORBIT_TUNNEL_ADDR": f"127.0.0.1:{tunnel_port}",
+            "ORBIT_ROUTES": os.path.join(self.dir, "routes.json"),
+            "ORBIT_STATIC_DIR": self.dir,
+            "ORBIT_DEFAULT_POOL": "0",
+            "ORBIT_BOTS": "0",
+            "ORBIT_HOME_REGION": "us-east-1",
+            "ORBIT_BASE_DOMAIN": BASE,
+            "ORBIT_PAGES_DIR": os.path.join(self.dir, "pages"),
+            "ORBIT_QUEUE": "memory",
             "RUST_LOG": "info",
         }
-        self.proc = subprocess.Popen([os.path.join(ROOT, "target/debug/forkrail-router")], env=env, stdout=self.log, stderr=subprocess.STDOUT, cwd=ROOT)
+        self.proc = subprocess.Popen([os.path.join(ROOT, "target/debug/orbit-router")], env=env, stdout=self.log, stderr=subprocess.STDOUT, cwd=ROOT)
         for _ in range(100):
             try:
                 socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
@@ -226,7 +226,7 @@ def main():
     ap.add_argument("--tunnel-port", type=int, default=28543)
     ap.add_argument("--keep", action="store_true")
     args = ap.parse_args()
-    packages = tempfile.mkdtemp(prefix="forkrail-queue-package-")
+    packages = tempfile.mkdtemp(prefix="orbit-queue-package-")
     modules = install_package(packages)
     local = Local(args.port, args.tunnel_port, modules)
     checks = Checks()
@@ -296,10 +296,10 @@ def main():
         checks.ok("private: a visitor's request to a consumer route is 404", status == 404, str(status))
         status, _ = local.call("alpha", "POST", "/api/consumer/", {"x": 1})
         checks.ok("private: with a trailing slash too", status == 404, str(status))
-        status, headers = local.call("alpha", "GET", "/headers", None, {"ce-vqsreceipthandle": "forged", "ce-vqsdeliverycount": "9", "x-forkrail-delivery": "forged"})
-        forged = [k for k in headers if k.startswith("ce-vqs") or k == "x-forkrail-delivery"] if isinstance(headers, dict) else ["?"]
+        status, headers = local.call("alpha", "GET", "/headers", None, {"ce-vqsreceipthandle": "forged", "ce-vqsdeliverycount": "9", "x-orbit-delivery": "forged"})
+        forged = [k for k in headers if k.startswith("ce-vqs") or k == "x-orbit-delivery"] if isinstance(headers, dict) else ["?"]
         checks.ok("visitors' queue headers never reach the app", status == 200 and not forged, str(forged))
-        status, _ = http(args.port, f"alpha.{BASE}", "GET", "/seen", None, {"x-forkrail-delivery": "anything"})
+        status, _ = http(args.port, f"alpha.{BASE}", "GET", "/seen", None, {"x-orbit-delivery": "anything"})
         checks.ok("the loopback-only delivery token means nothing on the tester's port", status == 200, str(status))
 
         # Another project's receipt handle.

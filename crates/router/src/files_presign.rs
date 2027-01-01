@@ -17,7 +17,7 @@
 //!   and `head` go to the file's URL (a private store's file then needs no token; `get` covers
 //!   `head`); `put` (and multipart's `/mpu`) and `delete` go to the API, `/_api/?pathname=`.
 //! - **Upload callbacks** of presigned uploads are signed with Ed25519, as `handleUploadPresigned`
-//!   checks them with `BLOB_WEBHOOK_PUBLIC_KEY` (`forkrail_common::files::webhook_public_key`),
+//!   checks them with `BLOB_WEBHOOK_PUBLIC_KEY` (`orbit_common::files::webhook_public_key`),
 //!   each store's own.
 //!
 //! `presignUrl` with a pathname builds a vercel-storage.com URL for `get`/`head`: pass the file's
@@ -26,7 +26,7 @@
 
 use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
-use forkrail_common::files::{self as wire, CONTROL_TOKEN, hmac_sha256};
+use orbit_common::files::{self as wire, CONTROL_TOKEN, hmac_sha256};
 use serde_json::{Map, Value, json};
 
 use crate::files::{ClientPayload, Query, check_pathname, file_url, rule_allowed, same};
@@ -270,7 +270,7 @@ pub fn verify(r: &Request, tokens: &[String], key: &[u8], now: u64) -> Result<Pr
 /// signature of `body`, with that store's key.
 pub fn sign_webhook(key: &[u8], store: &str, body: &[u8]) -> String {
     let pair = ring::signature::Ed25519KeyPair::from_seed_unchecked(&wire::webhook_seed(key, store)).expect("any 32 bytes are a seed");
-    forkrail_common::hex(pair.sign(body).as_ref())
+    orbit_common::hex(pair.sign(body).as_ref())
 }
 
 /// Standard base64 (client tokens' parts).

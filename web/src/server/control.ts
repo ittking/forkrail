@@ -1,5 +1,5 @@
 /*
- * The dashboard's changes go through forkrail's control function
+ * The dashboard's changes go through orbit's control function
  * (crates/control, deploy/install/control.yaml), never straight to AWS: this
  * server's role may only read, and invoke that one function. It does a fixed
  * list of things with the CLI's own code, under a role this server doesn't have.
@@ -23,7 +23,7 @@ import type { UpgradeOp } from '../lib/updates.ts'
 import type { QueuesOp, WorkflowsOp } from '../lib/jobs.ts'
 import type { Role } from './accounts.ts'
 
-const FUNCTION = process.env.FORKRAIL_CONTROL_FUNCTION ?? 'forkrail-control'
+const FUNCTION = process.env.ORBIT_CONTROL_FUNCTION ?? 'orbit-control'
 
 /**
  * Never retried: a redeploy whose answer was lost may still have published,
@@ -33,7 +33,7 @@ const FUNCTION = process.env.FORKRAIL_CONTROL_FUNCTION ?? 'forkrail-control'
 const lambda = new LambdaClient({ region: HOME_REGION, credentials, maxAttempts: 1, requestHandler: { requestTimeout: 14 * 60_000 } })
 
 export type Target = 'production' | 'preview'
-/** Where an env var applies: a deployment's target, or Development, which no deployment uses (`forkrail env pull`). */
+/** Where an env var applies: a deployment's target, or Development, which no deployment uses (`orbit env pull`). */
 export type EnvTarget = Target | 'development'
 
 /** What the function does, as it reads it (crates/control/src/main.rs). */
@@ -381,10 +381,10 @@ export type ActResult = { ok: true; result: Changed } | { ok: false; error: stri
 
 /**
  * Development only, never read on Lambda: a command that answers one request
- * from stdin (`target/debug/forkrail-control --once`), in place of the function
+ * from stdin (`target/debug/orbit-control --once`), in place of the function
  * on AWS, for trying a change to it before it's released.
  */
-const LOCAL = process.env.AWS_LAMBDA_FUNCTION_NAME ? undefined : process.env.FORKRAIL_CONTROL_CMD
+const LOCAL = process.env.AWS_LAMBDA_FUNCTION_NAME ? undefined : process.env.ORBIT_CONTROL_CMD
 
 async function local(command: string, payload: string): Promise<string> {
   const { spawn } = await import('node:child_process')

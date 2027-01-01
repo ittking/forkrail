@@ -9,9 +9,9 @@
  * whatever was picked, where they're drawn (components/blur.tsx). Both can be on.
  */
 
-export const VIEW_COOKIE = 'forkrail-view'
+export const VIEW_COOKIE = 'orbit-view'
 /** Demo names this browser chose itself, by an id of the real name (server/demo.ts `nameId`), never the name. */
-export const NAMES_COOKIE = 'forkrail-demo-names'
+export const NAMES_COOKIE = 'orbit-demo-names'
 
 /** What blur hides by itself, without picking: each kind of name the install knows. */
 export const BLUR_KINDS = [

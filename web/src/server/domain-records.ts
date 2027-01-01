@@ -17,7 +17,7 @@ import { domainFromInput, validDomainEntry } from '../lib/domains.ts'
 /** The list's private section too (github.io, …), as the CLI's `psl` reads it. */
 const PSL = { allowPrivateDomains: true }
 
-/** The names kept for forkrail's own site (crates/cli/src/deploy.rs, `RESERVED_NAMES`): no project has them, so they may be domains. */
+/** The names kept for orbit's own site (crates/cli/src/deploy.rs, `RESERVED_NAMES`): no project has them, so they may be domains. */
 const RESERVED_NAMES = ['www', 'api', 'app', 'docs', 'dashboard', 'admin', 'status', 'mail']
 
 const bareOf = (domain: string) => (domain.startsWith('*.') ? domain.slice(2) : domain)
@@ -30,10 +30,10 @@ export function registeredDomain(name: string): string {
 /**
  * Where `_acme-challenge.<domain>` is delegated, in the install's own zone:
  * the same for `example.com` and `*.example.com`. For `example.com` under
- * `forkrail.com` it's `c7b767492adfc8be._acme.forkrail.com`.
+ * `apps.oopc.cc` it's `c7b767492adfc8be._acme.apps.oopc.cc`.
  */
 export function acmeDelegation(domain: string, base: string): string {
-  const digest = createHash('sha256').update(`forkrail-acme:${bareOf(domain)}`).digest('hex')
+  const digest = createHash('sha256').update(`orbit-acme:${bareOf(domain)}`).digest('hex')
   return `${digest.slice(0, 16)}._acme.${base}`
 }
 

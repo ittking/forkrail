@@ -54,7 +54,7 @@ test('.env files never go; their values are offered as env vars, later files win
     'api',
     files({
       'server.mjs': 'x',
-      '.env': 'A=1\nB="two words"\n# comment\nexport C=3 # inline\nPATH=/bin\nFORKRAIL_X=1\nFORKRAIL_CODE_CACHE=0\nEMPTY=\n',
+      '.env': 'A=1\nB="two words"\n# comment\nexport C=3 # inline\nPATH=/bin\nORBIT_X=1\nORBIT_CODE_CACHE=0\nEMPTY=\n',
       '.env.local': "B='local'\nD=\"line\\nbreak\"\n",
       '.env.development': 'A=dev',
       '.env.example': 'A=',
@@ -63,8 +63,8 @@ test('.env files never go; their values are offered as env vars, later files win
   )
   assert.deepEqual(p.files.map((f) => f.path).sort(), ['.env.example', 'server.mjs'])
   assert.deepEqual(p.env.files, ['.env', '.env.local'])
-  assert.deepEqual(p.env.values, { A: '1', B: 'local', C: '3', D: 'line\nbreak', FORKRAIL_CODE_CACHE: '0' })
-  assert.deepEqual(p.env.left.sort(), ['EMPTY', 'FORKRAIL_X', 'PATH'])
+  assert.deepEqual(p.env.values, { A: '1', B: 'local', C: '3', D: 'line\nbreak', ORBIT_CODE_CACHE: '0' })
+  assert.deepEqual(p.env.left.sort(), ['EMPTY', 'ORBIT_X', 'PATH'])
   assert.equal(p.skipped.find((s) => s.reason === 'env')!.files, 4)
 })
 

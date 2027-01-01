@@ -9,11 +9,11 @@
 # 2. Start new connections at 64 packets (about 90 KB) instead of 10, so 1 MB far away takes about
 #    4 round trips instead of 7. Sydney through Global Accelerator went from 1.97 to 1.34 s.
 # Congestion control stays cubic, Linux's default: BBR made reused requests 40–50% slower.
-cat > /etc/sysctl.d/91-forkrail-tcp.conf <<'SYSCTL'
+cat > /etc/sysctl.d/91-orbit-tcp.conf <<'SYSCTL'
 net.ipv4.tcp_slow_start_after_idle = 0
 net.ipv4.tcp_congestion_control = cubic
 SYSCTL
-sysctl -q -p /etc/sysctl.d/91-forkrail-tcp.conf
+sysctl -q -p /etc/sysctl.d/91-orbit-tcp.conf
 
 # The initial window belongs to the route. systemd 252 (Amazon Linux 2023) can't put it on the
 # route DHCP installs ([DHCPv4] InitialCongestionWindow= came in a later systemd), and a window set
@@ -29,8 +29,8 @@ if [ -z "$tcp_iface" ] || [ ! -f "/run/systemd/network/70-$tcp_iface.network" ];
   echo "tcp: no amazon-ec2-net-utils network file for '$tcp_iface'; initial window left at Linux's default" >&2
 else
   mkdir -p "/etc/systemd/network/70-$tcp_iface.network.d"
-  cat > "/etc/systemd/network/70-$tcp_iface.network.d/forkrail-tcp.conf" <<'NETWORK'
-# forkrail (deploy/aws/tcp-tuning.sh): new TCP connections start at 64 packets, not 10.
+  cat > "/etc/systemd/network/70-$tcp_iface.network.d/orbit-tcp.conf" <<'NETWORK'
+# orbit (deploy/aws/tcp-tuning.sh): new TCP connections start at 64 packets, not 10.
 [Route]
 Gateway=_dhcp4
 Metric=100

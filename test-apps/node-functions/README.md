@@ -1,7 +1,7 @@
 # node-functions
 
 Vercel's zero-config Node functions beside a static site (Vite): every `.js`, `.mjs`, `.ts` and
-`.tsx` file in `api/` is a function, served at its path without the extension. forkrail runs them
+`.tsx` file in `api/` is a function, served at its path without the extension. orbit runs them
 all in one Node app (the runtime's shim dispatches by the router's routes).
 
 - `GET /`: the Vite site, which calls `/api/hello`

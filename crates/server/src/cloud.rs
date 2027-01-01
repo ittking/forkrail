@@ -1,5 +1,5 @@
-//! Connecting this server to Forkrail Cloud, and taking it back (`forkrail server connect` and
-//! `disconnect`; what being connected means: `forkrail_common::connected`).
+//! Connecting this server to Orbit Cloud, and taking it back (`orbit server connect` and
+//! `disconnect`; what being connected means: `orbit_common::connected`).
 //!
 //! Someone at Cloud asks for a code and gives it to this server, as root. The server makes itself two
 //! keys, which never leave it: one that it proves its live link with, and one for a certificate for
@@ -16,13 +16,13 @@ use std::time::Duration;
 use anyhow::{Context, Result, bail};
 use aws_sdk_ssm::types::ParameterType;
 use bytes::Bytes;
-use forkrail_cli::deploy::Ctx;
-use forkrail_cli::edge::update_routes;
-use forkrail_cli::fetch::Http;
-use forkrail_cli::state::{ROUTES_KEY, now_secs};
-use forkrail_common::connected::{self, Connected, PASS};
-use forkrail_common::install::CLOUD_KEY_PARAM;
-use forkrail_common::routes::{Routes, normalize_host};
+use orbit_cli::deploy::Ctx;
+use orbit_cli::edge::update_routes;
+use orbit_cli::fetch::Http;
+use orbit_cli::state::{ROUTES_KEY, now_secs};
+use orbit_common::connected::{self, Connected, PASS};
+use orbit_common::install::CLOUD_KEY_PARAM;
+use orbit_common::routes::{Routes, normalize_host};
 use hyper::Method;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -31,8 +31,8 @@ use tracing::{info, warn};
 use crate::cloud_projects;
 
 /// Where Cloud's API is, and another in its place for a test.
-const CLOUD: &str = "https://dashboard.forkrail.com";
-const CLOUD_ENV: &str = "FORKRAIL_CLOUD_URL";
+const CLOUD: &str = "https://console.orbit.oopc.cc";
+const CLOUD_ENV: &str = "ORBIT_CLOUD_URL";
 /// One question to it.
 const ANSWERS_WITHIN: Duration = Duration::from_secs(40);
 const LOOK_FOR_IPV4: Duration = Duration::from_secs(10);
@@ -40,7 +40,7 @@ const LOOK_FOR_IPV4: Duration = Duration::from_secs(10);
 /// to the world first.
 const REACHED_WITHIN: Duration = Duration::from_secs(120);
 const LOOK_EVERY: Duration = Duration::from_secs(4);
-/// The certificate's store (`FORKRAIL_TLS_CERTS`, deploy/server/settings.sh).
+/// The certificate's store (`ORBIT_TLS_CERTS`, deploy/server/settings.sh).
 const CERTS: &str = "state/certs";
 
 /// Cloud's answer to a code.
@@ -61,7 +61,7 @@ pub async fn answer(ctx: &'static Ctx, request: &Value) -> Result<Value> {
     match (request["op"].as_str(), connected) {
         (Some("cloud_connect"), connected) => connect(ctx, request["code"].as_str().unwrap_or_default().trim(), connected).await,
         (Some("cloud_disconnect"), Some(connected)) => disconnect(ctx, &connected).await,
-        (Some("cloud_disconnect" | "cloud_put" | "cloud_look" | "cloud_leave"), None) => bail!("this server isn't connected to Forkrail Cloud"),
+        (Some("cloud_disconnect" | "cloud_put" | "cloud_look" | "cloud_leave"), None) => bail!("this server isn't connected to Orbit Cloud"),
         (Some("cloud_put" | "cloud_look" | "cloud_leave"), Some(connected)) => cloud_projects::answer(ctx, request, &connected.server).await,
         (_, connected) => Ok(json!({"connected": connected.map(|c| json!({"server": c.server, "host": c.host}))})),
     }
@@ -99,19 +99,19 @@ async fn ask_at(at: Option<SocketAddr>, path: &str, headers: &[(&str, &str)], bo
     let headers: Vec<_> = [("content-type", "application/json")].into_iter().chain(headers.iter().copied()).collect();
     let http = Http::new()?;
     let answered = tokio::time::timeout(ANSWERS_WITHIN, http.exchange_at(at, Method::POST, &url, &headers, Some(Bytes::from(body.to_string())))).await;
-    let (status, text) = answered.map_err(|_| anyhow::anyhow!("Forkrail Cloud didn't answer")).and_then(|r| r).with_context(|| format!("asking {base}"))?;
+    let (status, text) = answered.map_err(|_| anyhow::anyhow!("Orbit Cloud didn't answer")).and_then(|r| r).with_context(|| format!("asking {base}"))?;
     let answer: Value = serde_json::from_slice(&text).unwrap_or_default();
     match answer["error"].as_str() {
         Some(why) => bail!("{why}"),
         None if status == 200 => Ok(answer),
-        None => bail!("Forkrail Cloud answered HTTP {status}"),
+        None => bail!("Orbit Cloud answered HTTP {status}"),
     }
 }
 
 async fn connect(ctx: &Ctx, code: &str, before: Option<Connected>) -> Result<Value> {
-    let (server, _) = code.split_once('-').filter(|(server, secret)| server.starts_with("srv") && secret.len() >= 32).context("that isn't a whole code: copy the command from Forkrail Cloud again")?;
+    let (server, _) = code.split_once('-').filter(|(server, secret)| server.starts_with("srv") && secret.len() >= 32).context("that isn't a whole code: copy the command from Orbit Cloud again")?;
     if let Some(before) = before.filter(|before| before.server != server) {
-        bail!("this server is connected to Forkrail Cloud already, as {}. To connect it anew, disconnect it first: forkrail server disconnect", before.server);
+        bail!("this server is connected to Orbit Cloud already, as {}. To connect it anew, disconnect it first: orbit server disconnect", before.server);
     }
     let (private, public) = connected::new_key();
     let key = rcgen::KeyPair::generate()?;
@@ -125,7 +125,7 @@ async fn connect(ctx: &Ctx, code: &str, before: Option<Connected>) -> Result<Val
         "memory_mb": memory_mb(),
     });
     let welcome = ask_at(by_ipv4(&cloud()).await, "connect", &[], json!({"code": code, "key": public, "csr": asks, "machine": machine})).await?;
-    let welcome: Welcome = serde_json::from_value(welcome).context("Forkrail Cloud's answer couldn't be read: this server may need a newer Forkrail")?;
+    let welcome: Welcome = serde_json::from_value(welcome).context("Orbit Cloud's answer couldn't be read: this server may need a newer Orbit")?;
     let host = checked(&welcome, server)?;
 
     // The keys first: the router looks for them as soon as the table says that it's connected.
@@ -137,7 +137,7 @@ async fn connect(ctx: &Ctx, code: &str, before: Option<Connected>) -> Result<Val
     put.map_err(|e| anyhow::anyhow!("{}", aws_sdk_ssm::error::DisplayErrorContext(&e))).context("keeping this server's key")?;
     let now = Connected { server: welcome.server, keys: welcome.keys, command_keys: welcome.command_keys, link: Some(welcome.link), host: Some(host), ..Connected::default() };
     set(ctx, Some(now.clone())).await?;
-    info!(server = %now.server, team = %welcome.team, "connected to Forkrail Cloud");
+    info!(server = %now.server, team = %welcome.team, "connected to Orbit Cloud");
 
     // Both ways: its live link, and Cloud reaching it.
     let started = tokio::time::Instant::now();
@@ -157,10 +157,10 @@ async fn connect(ctx: &Ctx, code: &str, before: Option<Connected>) -> Result<Val
 fn checked(welcome: &Welcome, server: &str) -> Result<String> {
     // A host's letters alone: it's a folder's name in the store too.
     let named = |host: &String| host.contains(server) && !host.contains("..") && host.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'.');
-    let host = Some(normalize_host(&welcome.host)).filter(named).context("Forkrail Cloud gave this server a name that isn't one")?;
+    let host = Some(normalize_host(&welcome.host)).filter(named).context("Orbit Cloud gave this server a name that isn't one")?;
     let keys = [&welcome.keys, &welcome.command_keys];
     if welcome.server != server || !welcome.link.starts_with("wss://") || keys.iter().any(|keys| keys.is_empty() || keys.iter().any(|key| key.len() != 64)) {
-        bail!("Forkrail Cloud's answer isn't for this server");
+        bail!("Orbit Cloud's answer isn't for this server");
     }
     Ok(host)
 }
@@ -179,18 +179,18 @@ async fn disconnect(ctx: &Ctx, connected: &Connected) -> Result<Value> {
         let proof = connected::link_proof(&key, &connected.server, now_secs() + 300);
         ask("disconnect", &[(PASS, &proof)], json!({"server": connected.server})).await
     };
-    let told = told.await.inspect_err(|e| warn!(server = %connected.server, error = %format!("{e:#}"), "Forkrail Cloud wasn't told that this server left")).is_ok();
+    let told = told.await.inspect_err(|e| warn!(server = %connected.server, error = %format!("{e:#}"), "Orbit Cloud wasn't told that this server left")).is_ok();
     set(ctx, None).await?;
     cloud_projects::leave_all(ctx).await;
     if let Err(e) = secrets.delete_parameter().name(CLOUD_KEY_PARAM).send().await {
-        warn!(error = %aws_sdk_ssm::error::DisplayErrorContext(&e), "the key for Forkrail Cloud is still kept");
+        warn!(error = %aws_sdk_ssm::error::DisplayErrorContext(&e), "the key for Orbit Cloud is still kept");
     }
     if let Some(host) = &connected.host {
         for file in ["key.pem", "cert.pem"] {
             ctx.store.delete(&format!("{CERTS}/{host}/{file}")).await?;
         }
     }
-    info!(server = %connected.server, told, "disconnected from Forkrail Cloud");
+    info!(server = %connected.server, told, "disconnected from Orbit Cloud");
     Ok(json!({"disconnected": connected.server, "told": told}))
 }
 

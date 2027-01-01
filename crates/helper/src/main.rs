@@ -1,7 +1,7 @@
-//! `forkrail-helper`: the only part of a server install that runs as root. It makes the locked
+//! `orbit-helper`: the only part of a server install that runs as root. It makes the locked
 //! box each app and each build runs in, freezes and thaws it, moves its memory to swap, and
 //! removes it. The router, which faces the internet, and control each run as an ordinary user and
-//! ask it over a Unix socket for one of the jobs in `forkrail_common::boxes`, and nothing else: no
+//! ask it over a Unix socket for one of the jobs in `orbit_common::boxes`, and nothing else: no
 //! job holds a path, a command or a Linux setting. The router's are about apps' boxes, control's
 //! about builds', and going to another release (`upgrade.rs`), which the dashboard may ask for.
 //!
@@ -11,7 +11,7 @@
 //!
 //! It runs no shell. The programs it starts are `systemd-run`, `systemctl`, `ip`, `nft`, for a
 //! build's disk and a project's (`disk.rs`) `mkfs.ext4`, `mount` and the few that make a user and grow
-//! one, and `forkrail upgrade`, each with arguments made here from numbers and checked names. What a
+//! one, and `orbit upgrade`, each with arguments made here from numbers and checked names. What a
 //! backup keeps of a project's disk, or of the server's Postgres (`postgres.rs`), is read by another
 //! program, as the user whose files they are (`pipe.rs`).
 
@@ -33,11 +33,11 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use forkrail_common::boxes::{Answer, Job, Kind, MAX_LINE, MAX_SLOT, SOCKET, TOOLS, valid_id, valid_slot, valid_var};
+use orbit_common::boxes::{Answer, Job, Kind, MAX_LINE, MAX_SLOT, SOCKET, TOOLS, valid_id, valid_slot, valid_var};
 
 /// The user the router runs as, whose group may reach the socket, and the one control does.
-const ROUTER_USER: &str = "forkrail";
-const CONTROL_USER: &str = "forkrail-control";
+const ROUTER_USER: &str = "orbit";
+const CONTROL_USER: &str = "orbit-control";
 /// Connections at once: the router and control hold a few each.
 const MAX_CONNECTIONS: usize = 64;
 /// Less than this and Node doesn't start; more than any server has.
@@ -52,7 +52,7 @@ struct Helper {
 
 fn main() {
     if let Err(e) = serve() {
-        eprintln!("forkrail-helper: {e}");
+        eprintln!("orbit-helper: {e}");
         std::process::exit(1);
     }
 }
@@ -83,15 +83,15 @@ fn serve() -> Result<(), String> {
     let listener = UnixListener::bind(SOCKET).map_err(|e| format!("{SOCKET}: {e}"))?;
     own(Path::new(SOCKET), 0, group, 0o660)?;
     let helper = Arc::new(Helper { users: [(router, Kind::App), (control, Kind::Build)], boxes: (0..=MAX_SLOT).map(|_| Mutex::new(())).collect() });
-    eprintln!("forkrail-helper: ready");
+    eprintln!("orbit-helper: ready");
     // The boxes' network and the socket are there: who needs them may start.
-    forkrail_common::service::ready();
+    orbit_common::service::ready();
     let open = Arc::new(());
     for stream in listener.incoming() {
         let stream = match stream {
             Ok(stream) => stream,
             Err(e) => {
-                eprintln!("forkrail-helper: accept: {e}");
+                eprintln!("orbit-helper: accept: {e}");
                 std::thread::sleep(std::time::Duration::from_millis(50));
                 continue;
             }
@@ -104,7 +104,7 @@ fn serve() -> Result<(), String> {
         let _ = std::thread::Builder::new().stack_size(256 << 10).spawn(move || {
             let _held = held;
             if let Err(e) = helper.connection(stream) {
-                eprintln!("forkrail-helper: {e}");
+                eprintln!("orbit-helper: {e}");
             }
         });
     }

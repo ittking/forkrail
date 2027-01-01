@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"runtime"
 
-	"github.com/forkrail/forkrail/test-apps/go-functions/api/_lib"
+	"github.com/ittking/orbit/test-apps/go-functions/api/_lib"
 )
 
 func Handler(w http.ResponseWriter, r *http.Request) {

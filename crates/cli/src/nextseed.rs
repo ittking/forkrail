@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
 use aws_sdk_s3::primitives::ByteStream;
-use forkrail_common::nextcache::{SEED_PREFIX, SeedIndex, seed_entry_key, seed_index_key};
+use orbit_common::nextcache::{SEED_PREFIX, SeedIndex, seed_entry_key, seed_index_key};
 use serde::Deserialize;
 use tokio::sync::Semaphore;
 
@@ -170,11 +170,11 @@ async fn get(s3: &aws_sdk_s3::Client, bucket: &str, key: &str) -> Result<Option<
 /// written again as deployment `to`'s: its JSON's `deployment` and `hash` (its name in the store,
 /// `nextcache::hash_input`), the rest as it was.
 pub fn rescope(page: &[u8], to: &str, key_hash: &str) -> Option<Vec<u8>> {
-    const MAGIC: &[u8] = b"forkrail-response 1\n";
+    const MAGIC: &[u8] = b"orbit-response 1\n";
     let rest = page.strip_prefix(MAGIC)?;
     let at = rest.iter().position(|&b| b == b'\n')?;
     let mut meta: serde_json::Map<String, serde_json::Value> = serde_json::from_slice(&rest[..at]).ok()?;
-    let hash = forkrail_common::hex(&<sha2::Sha256 as sha2::Digest>::digest(forkrail_common::nextcache::hash_input(to, key_hash).as_bytes()));
+    let hash = orbit_common::hex(&<sha2::Sha256 as sha2::Digest>::digest(orbit_common::nextcache::hash_input(to, key_hash).as_bytes()));
     meta.insert("deployment".to_owned(), to.into());
     meta.insert("hash".to_owned(), hash.into());
     let mut out = Vec::with_capacity(page.len() + 64);
@@ -238,7 +238,7 @@ mod tests {
 
     #[test]
     fn the_tools_are_written_and_ids_stay_in_their_prefix() {
-        let dir = std::env::temp_dir().join(format!("forkrail-seed-tools-{}", forkrail_common::random_hex(6)));
+        let dir = std::env::temp_dir().join(format!("orbit-seed-tools-{}", orbit_common::random_hex(6)));
         let script = write_tools(&dir).unwrap();
         assert!(script.ends_with("next-seed.mjs") && dir.join("next-cache.mjs").exists());
         // The script imports the handlers from beside it.
@@ -253,12 +253,12 @@ mod tests {
     #[test]
     fn a_seed_entry_is_written_again_for_another_deployment() {
         let key = "ab".repeat(32);
-        let hash = |scope: &str| forkrail_common::hex(&<sha2::Sha256 as sha2::Digest>::digest(forkrail_common::nextcache::hash_input(scope, &key).as_bytes()));
-        let headers = [("x-forkrail-next".to_owned(), "1".to_owned()), ("vercel-cache-tag".to_owned(), "_N_T_/x".to_owned())];
-        let page = forkrail_common::nextcache::encode_page("shop-old1", &hash("shop-old1"), 200, 1_000, Some(31_000), &headers, b"body\nwith lines\n");
+        let hash = |scope: &str| orbit_common::hex(&<sha2::Sha256 as sha2::Digest>::digest(orbit_common::nextcache::hash_input(scope, &key).as_bytes()));
+        let headers = [("x-orbit-next".to_owned(), "1".to_owned()), ("vercel-cache-tag".to_owned(), "_N_T_/x".to_owned())];
+        let page = orbit_common::nextcache::encode_page("shop-old1", &hash("shop-old1"), 200, 1_000, Some(31_000), &headers, b"body\nwith lines\n");
         let again = rescope(&page, "shop-new2", &key).unwrap();
         // What the router would have written for the new deployment, byte for byte.
-        assert_eq!(again, forkrail_common::nextcache::encode_page("shop-new2", &hash("shop-new2"), 200, 1_000, Some(31_000), &headers, b"body\nwith lines\n"));
+        assert_eq!(again, orbit_common::nextcache::encode_page("shop-new2", &hash("shop-new2"), 200, 1_000, Some(31_000), &headers, b"body\nwith lines\n"));
         assert!(rescope(b"not a page", "shop-new2", &key).is_none());
     }
 }

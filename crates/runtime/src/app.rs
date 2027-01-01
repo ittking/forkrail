@@ -4,33 +4,33 @@
 //! and the runtime proxies each tunnel request to it over pooled HTTP/1.1 connections.
 //!
 //! Configuration (the function's environment variables):
-//! - `FORKRAIL_APP_ENTRY`: the app's entry, relative to the app directory. Unset means the
+//! - `ORBIT_APP_ENTRY`: the app's entry, relative to the app directory. Unset means the
 //!   built-in echo app.
 //!   - Node: the script that starts the server, e.g. `server.mjs`. The shim is preloaded.
 //!   - Python: an ASGI or WSGI app's file and attribute, the way Vercel finds it: `api/main.py`
 //!     for its `app`, or `api/main.py:application`. The shim serves it with uvicorn, which must be
 //!     among the app's packages.
-//!   - `.forkrail/functions.mjs` or `.forkrail/functions.py`: a Node or Python deployment of
+//!   - `.orbit/functions.mjs` or `.orbit/functions.py`: a Node or Python deployment of
 //!     several functions (Vercel's `api/*.ts`, `api/*.py`), as a Node or Python app whose shim
-//!     dispatches to them: it gets the router's `x-forkrail-function` header, which any other app
+//!     dispatches to them: it gets the router's `x-orbit-function` header, which any other app
 //!     never sees.
 //!   - A `.json` file: a deployment of several functions (Vercel's `api/*.go` and `api/*.rs`
 //!     files), as its manifest lists them (`Manifest`): programs, each serving some of the
 //!     functions' paths, run side by side. A request goes to the one whose function the router's
-//!     `x-forkrail-function` header names, else the one its path is; no function is 404.
+//!     `x-orbit-function` header names, else the one its path is; no function is 404.
 //!   - Anything else (no `.py`, `.mjs`, `.js` or `.cjs`): an executable, run as it is, that serves
 //!     HTTP on `127.0.0.1:$PORT` (or every address). It has no shim, so the runtime tells it's
 //!     ready when the port takes a connection, and a line it prints is kept with the request it
 //!     was serving when only one was in flight.
-//! - `FORKRAIL_APP_DIR`: the app directory, default `/var/task`. It becomes the working
+//! - `ORBIT_APP_DIR`: the app directory, default `/var/task`. It becomes the working
 //!   directory, and for Python the first entry on the import path.
-//! - `FORKRAIL_NODE`, `FORKRAIL_PYTHON`: the interpreter, default `node` or `python3` on the
+//! - `ORBIT_NODE`, `ORBIT_PYTHON`: the interpreter, default `node` or `python3` on the
 //!   `PATH`. On Lambda's managed runtimes, which run this runtime as their exec wrapper, those are
 //!   in `/var/lang/bin`.
 //! - `PORT`: passed to the app. If unset, the runtime picks a free port. A Node app may listen
 //!   somewhere else; the shim reports where.
-//! - `FORKRAIL_EGRESS`: private targets the app reaches through the router; the app gets
-//!   `FORKRAIL_EGRESS_<NAME>=127.0.0.1:<port>` for each (see `egress.rs`).
+//! - `ORBIT_EGRESS`: private targets the app reaches through the router; the app gets
+//!   `ORBIT_EGRESS_<NAME>=127.0.0.1:<port>` for each (see `egress.rs`).
 
 use std::collections::VecDeque;
 use std::net::{IpAddr, Ipv4Addr, TcpListener};
@@ -43,11 +43,11 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
-use forkrail_common::{
+use orbit_common::{
     APP_ERROR_HEADER, CRASHED_HEADER, FUNCTION_HEADER, LOCAL_PAYLOAD_ENV, RETRY_APP_CONNECTION, RETRY_APP_EXITED, RETRY_HEADER, START_SECS_ENV,
     strip_hop_by_hop,
 };
-use forkrail_common::install::ROLE_KEY_VARS;
+use orbit_common::install::ROLE_KEY_VARS;
 use http_body_util::{BodyExt, Empty};
 use http_body_util::combinators::BoxBody;
 use hyper::body::Incoming;
@@ -68,14 +68,14 @@ use crate::logs::LineSplitter;
 use crate::{env_id, logs, mem};
 
 const NODE_SHIM: &str = include_str!("shim.mjs");
-/// The workflow SDK's backend on forkrail (`WORKFLOW_TARGET_WORLD`): runs and their steps kept by
+/// The workflow SDK's backend on orbit (`WORKFLOW_TARGET_WORLD`): runs and their steps kept by
 /// the router, on the queue's pipe (workflow-world.mjs, the router's workflow.rs).
 const WORKFLOW_WORLD: &str = include_str!("workflow-world.mjs");
 const PYTHON_SHIM: &str = include_str!("shim.py");
-const REQUEST_ID: &str = "x-forkrail-request-id";
+const REQUEST_ID: &str = "x-orbit-request-id";
 /// On a shimmed app's answers: the id of the request it answers (shim.mjs, shim.py). Checked and
 /// taken off here.
-const REPLY_HEADER: &str = "x-forkrail-reply-to";
+const REPLY_HEADER: &str = "x-orbit-reply-to";
 /// The fd the shim writes its messages to.
 const CONTROL_FD: i32 = 3;
 /// The app must be listening within this long. Lambda allows 10 s for init; a server of one's own
@@ -116,7 +116,7 @@ enum Language {
     Functions,
 }
 
-/// A deployment of several functions in one: `.forkrail/functions.json` in its package, written by
+/// A deployment of several functions in one: `.orbit/functions.json` in its package, written by
 /// the CLI (crates/cli/src/functions.rs).
 #[derive(Debug, Deserialize)]
 pub struct Manifest {
@@ -133,7 +133,7 @@ pub struct Program {
     /// Rust runtime listens on `VERCEL_DEV_PORT`).
     #[serde(default)]
     pub env: std::collections::BTreeMap<String, String>,
-    /// It picks the function itself, from the `x-forkrail-function` header (Go's dispatcher):
+    /// It picks the function itself, from the `x-orbit-function` header (Go's dispatcher):
     /// otherwise the header is taken off.
     #[serde(default)]
     pub dispatches: bool,
@@ -186,8 +186,8 @@ fn file_segments(file: &str) -> Vec<String> {
 }
 
 /// The entries of Node and Python deployments of several functions, whose shims pick the function
-/// from the router's `x-forkrail-function` header (crates/cli/src/{nodefns,pyfns}.rs).
-const DISPATCHERS: [&str; 2] = [".forkrail/functions.mjs", ".forkrail/functions.py"];
+/// from the router's `x-orbit-function` header (crates/cli/src/{nodefns,pyfns}.rs).
+const DISPATCHERS: [&str; 2] = [".orbit/functions.mjs", ".orbit/functions.py"];
 
 /// Entries the Node shim runs.
 const NODE_EXTENSIONS: [&str; 6] = ["mjs", "js", "cjs", "ts", "mts", "cts"];
@@ -204,14 +204,14 @@ pub struct Config {
 impl Config {
     /// The app from the environment, or `None` for the built-in echo app.
     pub fn from_env() -> Option<Config> {
-        let entry = std::env::var("FORKRAIL_APP_ENTRY").ok()?;
+        let entry = std::env::var("ORBIT_APP_ENTRY").ok()?;
         let file = entry.split(':').next().unwrap_or_default();
-        let dir: PathBuf = std::env::var_os("FORKRAIL_APP_DIR").map_or_else(|| "/var/task".into(), PathBuf::from);
+        let dir: PathBuf = std::env::var_os("ORBIT_APP_DIR").map_or_else(|| "/var/task".into(), PathBuf::from);
         let extension = file.rsplit_once('.').map(|(_, ext)| ext).filter(|ext| !ext.contains('/'));
         let (language, interpreter) = match extension {
-            Some("py") => (Language::Python, std::env::var_os("FORKRAIL_PYTHON").map_or_else(|| "python3".into(), PathBuf::from)),
+            Some("py") => (Language::Python, std::env::var_os("ORBIT_PYTHON").map_or_else(|| "python3".into(), PathBuf::from)),
             Some("json") => (Language::Functions, dir.join(&entry)),
-            Some(ext) if NODE_EXTENSIONS.contains(&ext) => (Language::Node, std::env::var_os("FORKRAIL_NODE").map_or_else(|| "node".into(), PathBuf::from)),
+            Some(ext) if NODE_EXTENSIONS.contains(&ext) => (Language::Node, std::env::var_os("ORBIT_NODE").map_or_else(|| "node".into(), PathBuf::from)),
             _ => (Language::Binary, dir.join(&entry)),
         };
         Some(Config { language, interpreter, dir, entry })
@@ -290,7 +290,7 @@ pub struct UserApp {
     serving: Option<Arc<Serving>>,
     /// Several programs: which serves what (`authority` is the first's).
     table: Option<Table>,
-    /// The app dispatches to several functions itself: it gets `x-forkrail-function`.
+    /// The app dispatches to several functions itself: it gets `x-orbit-function`.
     dispatches: bool,
 }
 
@@ -441,7 +441,7 @@ impl UserApp {
             return Self::start_functions(config).await;
         }
         let started = Instant::now();
-        let dir = std::env::temp_dir().join(format!("forkrail-{}", env_id()));
+        let dir = std::env::temp_dir().join(format!("orbit-{}", env_id()));
         std::fs::create_dir_all(&dir)?;
         let shim = match config.language {
             Language::Node => Some(("shim.mjs", NODE_SHIM)),
@@ -463,8 +463,8 @@ impl UserApp {
         let writer = OwnedFd::from(writer);
         let mut command = app_command(&config.interpreter, &config.dir, &port);
         // On a server that vouches for itself: its apps take its word (`own_cert.rs`).
-        if let Ok(cert) = std::env::var(forkrail_common::own_cert::ENV) {
-            let trust = forkrail_common::own_cert::trust(&cert, &dir)?;
+        if let Ok(cert) = std::env::var(orbit_common::own_cert::ENV) {
+            let trust = orbit_common::own_cert::trust(&cert, &dir)?;
             command.envs(trust.into_iter().filter(|(name, _)| !crate::userenv::is_set(name)));
         }
         match config.language {
@@ -490,7 +490,7 @@ impl UserApp {
                 // The workflow SDK's backend: ours, unless the app names its own. Without it the SDK
                 // takes VERCEL_DEPLOYMENT_ID for Vercel's own and every run fails.
                 if !crate::userenv::is_set("WORKFLOW_TARGET_WORLD") {
-                    let path = dir.join("forkrail-world.mjs");
+                    let path = dir.join("orbit-world.mjs");
                     std::fs::write(&path, WORKFLOW_WORLD)?;
                     command.env("WORKFLOW_TARGET_WORLD", &path);
                 }
@@ -506,7 +506,7 @@ impl UserApp {
             Language::Binary | Language::Functions => {}
             Language::Python => {
                 command.arg(shim.as_ref().expect("Python has a shim")).arg(&config.entry);
-                command.env("FORKRAIL_MAX_HEADER_BYTES", APP_MAX_HEADER_BYTES.to_string());
+                command.env("ORBIT_MAX_HEADER_BYTES", APP_MAX_HEADER_BYTES.to_string());
                 // Output goes to a pipe, where Python would otherwise buffer it.
                 if !crate::userenv::is_set("PYTHONUNBUFFERED") {
                     command.env("PYTHONUNBUFFERED", "1");
@@ -516,7 +516,7 @@ impl UserApp {
         let shimmed = config.language != Language::Binary;
         // A program without a shim has nothing to say on the control fd.
         if shimmed {
-            command.env("FORKRAIL_CONTROL_FD", CONTROL_FD.to_string());
+            command.env("ORBIT_CONTROL_FD", CONTROL_FD.to_string());
         }
         let fd = writer.as_raw_fd();
         // SAFETY: only async-signal-safe calls run between fork and exec.
@@ -814,7 +814,7 @@ impl UserApp {
 
     /// Open a WebSocket the router sent on the tunnel (`websocket.rs`), on the program that serves
     /// its path. `guard` counts it as open until it ends; `closing` ends it with the invocation.
-    pub async fn upgrade(&self, mut req: Request<Incoming>, guard: forkrail_common::InflightGuard, closing: watch::Receiver<bool>) -> Result<Response<AppBody>, Error> {
+    pub async fn upgrade(&self, mut req: Request<Incoming>, guard: orbit_common::InflightGuard, closing: watch::Receiver<bool>) -> Result<Response<AppBody>, Error> {
         let on_router = hyper::upgrade::on(&mut req);
         let (mut parts, _) = req.into_parts();
         let Some(authority) = self.prepare(&mut parts)? else { return Ok(not_found()) };
@@ -919,11 +919,11 @@ pub(crate) fn app_command(program: &std::path::Path, dir: &std::path::Path, port
         .current_dir(dir)
         // A sealed file's variables, before the runtime's own; its key stays here.
         .envs(crate::userenv::from_file())
-        .env_remove(forkrail_common::envfile::KEY_VAR)
+        .env_remove(orbit_common::envfile::KEY_VAR)
         // Where the deployment's own code cache is stored is the runtime's to know (livecache.rs), and
         // so is the token control asks for it with (main.rs `code_cache_asked`).
-        .env_remove(forkrail_common::codecache::PLACE_ENV)
-        .env_remove(forkrail_common::codecache::TOKEN_ENV)
+        .env_remove(orbit_common::codecache::PLACE_ENV)
+        .env_remove(orbit_common::codecache::TOKEN_ENV)
         .envs(crate::userenv::region_vars())
         .env("PORT", port)
         .envs(crate::egress::app_env().iter().map(|(k, v)| (k, v)))
@@ -934,7 +934,7 @@ pub(crate) fn app_command(program: &std::path::Path, dir: &std::path::Path, port
         .envs(crate::edgeconfig::app_env())
         // Local mode passes the worker's token this way; the app has no business with it.
         .env_remove(LOCAL_PAYLOAD_ENV)
-        .env_remove(forkrail_common::own_cert::ENV)
+        .env_remove(orbit_common::own_cert::ENV)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -943,7 +943,7 @@ pub(crate) fn app_command(program: &std::path::Path, dir: &std::path::Path, port
 }
 
 /// Keep Lambda's keys for the function's role from the app `command` starts. Run as the shared role
-/// (`shared_role`, publish's FORKRAIL_SHARED_ROLE), none of them: the role has no rights, the app
+/// (`shared_role`, publish's ORBIT_SHARED_ROLE), none of them: the role has no rights, the app
 /// has no use for them (an app on Vercel gets no AWS keys either), and something in the account
 /// that lets in any principal of it would let the app in too. Else, when the project set its own
 /// keys without a token (`own_keys_without_token`), the token alone: it belongs to the role's
@@ -977,7 +977,7 @@ fn not_found() -> Response<AppBody> {
     let mut response = Response::new(body);
     *response.status_mut() = StatusCode::NOT_FOUND;
     response.headers_mut().insert(hyper::header::CONTENT_TYPE, HeaderValue::from_static("text/plain; charset=utf-8"));
-    response.headers_mut().insert("x-forkrail-error", HeaderValue::from_static("NOT_FOUND"));
+    response.headers_mut().insert("x-orbit-error", HeaderValue::from_static("NOT_FOUND"));
     response
 }
 
@@ -988,7 +988,7 @@ fn crashed() -> Response<AppBody> {
     let mut response = Response::new(body);
     *response.status_mut() = StatusCode::INTERNAL_SERVER_ERROR;
     response.headers_mut().insert(hyper::header::CONTENT_TYPE, HeaderValue::from_static("text/plain; charset=utf-8"));
-    response.headers_mut().insert("x-forkrail-error", HeaderValue::from_static("FUNCTION_INVOCATION_FAILED"));
+    response.headers_mut().insert("x-orbit-error", HeaderValue::from_static("FUNCTION_INVOCATION_FAILED"));
     response.headers_mut().insert(CRASHED_HEADER, HeaderValue::from_static("1"));
     response
 }
@@ -1126,7 +1126,7 @@ mod tests {
     #[test]
     fn the_runtimes_own_variables_never_reach_the_app() {
         let command = app_command("node".as_ref(), ".".as_ref(), "3000");
-        for key in [forkrail_common::codecache::TOKEN_ENV, forkrail_common::codecache::PLACE_ENV, forkrail_common::envfile::KEY_VAR, LOCAL_PAYLOAD_ENV] {
+        for key in [orbit_common::codecache::TOKEN_ENV, orbit_common::codecache::PLACE_ENV, orbit_common::envfile::KEY_VAR, LOCAL_PAYLOAD_ENV] {
             assert_eq!(env_of(&command, key), Some(None), "{key}");
         }
         assert_eq!(env_of(&command, "PORT"), Some(Some("3000".as_ref())));

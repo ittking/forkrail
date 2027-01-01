@@ -1,9 +1,0 @@
-{
-  "mcpServers": {
-    "forkrail": {
-      "type": "stdio",
-      "command": "forkrail",
-      "args": ["mcp"]
-    }
-  }
-}

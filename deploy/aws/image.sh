@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The image optimizer, forkrail-image (deploy/image, deploy/install/image.yaml): Image
+# The image optimizer, orbit-image (deploy/image, deploy/install/image.yaml): Image
 # Optimization's resizer, which the routers invoke on a cache miss for `/_vercel/image`. One per
 # region a router runs in, beside that region's bucket (its sources); what every one makes is kept
 # once, in the home bucket's images/ (Vercel's shared cache).
@@ -9,32 +9,32 @@
 #                                         each region with it (stack.sh shows the changes and asks
 #                                         first); then the home bucket's rule that deletes optimized
 #                                         images 31 days after they're made (its other lifecycle
-#                                         rules are read and kept). Regions: FORKRAIL_IMAGE_REGIONS,
+#                                         rules are read and kept). Regions: ORBIT_IMAGE_REGIONS,
 #                                         default "us-east-1 us-west-1"
 #   deploy/aws/image.sh plan              the same, but only show what applying would change
 #   deploy/aws/image.sh test              its tests, with sharp for this Mac
 #   deploy/aws/image.sh serve [PORT]      run it here (default port 3090) over a local router's
-#                                         FORKRAIL_STATIC_DIR (FORKRAIL_IMAGE_DIR): the router's
-#                                         FORKRAIL_IMAGE_URL=http://127.0.0.1:PORT/
+#                                         ORBIT_STATIC_DIR (ORBIT_IMAGE_DIR): the router's
+#                                         ORBIT_IMAGE_URL=http://127.0.0.1:PORT/
 #   deploy/aws/image.sh try KEY W Q [FORMAT]
 #                                         invoke the deployed one with your own credentials on a
 #                                         static file (static/<sha256>); the image goes to ./image.out
 set -euo pipefail
 
-export AWS_PROFILE="${AWS_PROFILE:-forkrail}"
+export AWS_PROFILE="${AWS_PROFILE:-orbit}"
 export AWS_REGION="${AWS_REGION:-us-east-1}"
 export AWS_PAGER=""
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 SRC="$ROOT/deploy/image"
 OUT="$ROOT/target/image"
-FUNCTION=forkrail-image
-HOME_REGION="${FORKRAIL_HOME_REGION:-us-east-1}"
-REGIONS="${FORKRAIL_IMAGE_REGIONS:-us-east-1 us-west-1}"
+FUNCTION=orbit-image
+HOME_REGION="${ORBIT_HOME_REGION:-us-east-1}"
+REGIONS="${ORBIT_IMAGE_REGIONS:-us-east-1 us-west-1}"
 # Optimized images live this long in the home bucket, counted from when they were made (S3's
 # lifecycle can't count from the last read); the next request makes one again.
 IMAGE_DAYS=31
-IMAGE_RULE_ID=forkrail-optimized-images
+IMAGE_RULE_ID=orbit-optimized-images
 
 log() { echo "==> $*" >&2; }
 die() { echo "$*" >&2; exit 1; }
@@ -61,7 +61,7 @@ build() {
 bucket_of() {
   local account
   account="$(aws sts get-caller-identity --query Account --output text)"
-  if [ "$1" = "$HOME_REGION" ]; then echo "forkrail-artifacts-$account"; else echo "forkrail-artifacts-$account-$1"; fi
+  if [ "$1" = "$HOME_REGION" ]; then echo "orbit-artifacts-$account"; else echo "orbit-artifacts-$account-$1"; fi
 }
 
 # Upload the zip to `region`'s bucket under its hash, unless it's there; prints the key. Lambda
@@ -70,7 +70,7 @@ upload() {
   local zip="$1" region="$2" bucket sha key
   bucket="$(bucket_of "$region")"
   sha="$(shasum -a 256 "$zip" | cut -c1-16)"
-  key="image/forkrail-image-$sha.zip"
+  key="image/orbit-image-$sha.zip"
   if aws s3api head-object --region "$region" --bucket "$bucket" --key "$key" >/dev/null 2>&1; then
     log "s3://$bucket/$key is there already"
   else
@@ -119,7 +119,7 @@ dev() {
 cmd="${1:-}"
 [ -n "$cmd" ] && shift
 case "$cmd" in
-  # Build the zip only and print its path (deploy/aws/bundle.sh, for `forkrail install`).
+  # Build the zip only and print its path (deploy/aws/bundle.sh, for `orbit install`).
   zip) build ;;
   release | plan)
     zip="$(build)"
@@ -140,8 +140,8 @@ case "$cmd" in
     ;;
   serve)
     dev
-    : "${FORKRAIL_IMAGE_DIR:?set FORKRAIL_IMAGE_DIR to the local router FORKRAIL_STATIC_DIR}"
-    FORKRAIL_IMAGE_DIR="$FORKRAIL_IMAGE_DIR" exec node "$OUT/dev/index.mjs" serve "${1:-3090}"
+    : "${ORBIT_IMAGE_DIR:?set ORBIT_IMAGE_DIR to the local router ORBIT_STATIC_DIR}"
+    ORBIT_IMAGE_DIR="$ORBIT_IMAGE_DIR" exec node "$OUT/dev/index.mjs" serve "${1:-3090}"
     ;;
   try)
     [ $# -ge 3 ] || die "usage: image.sh try KEY W Q [FORMAT]"

@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: "2010-09-09"
-# The screenshot function, forkrail-screenshot: the dashboard's page previews. Given one URL of the
+# The screenshot function, orbit-screenshot: the dashboard's page previews. Given one URL of the
 # install's own hosts, it opens it in headless Chromium and answers a JPEG of the first screen
 # (deploy/screenshot/index.mjs). The dashboard keeps each image in S3 under previews/, one per
 # deployment, so a page is shot once. Apply it in the home region with the zip
@@ -11,7 +11,7 @@ AWSTemplateFormatVersion: "2010-09-09"
 # administrators through IAM. Its role has no rights at all (not even CloudWatch Logs): what a page
 # runs inside the browser can reach nothing of the install. It runs on x86_64 because the Chromium
 # package for Lambda ships x86_64 binaries on npm.
-Description: forkrail's screenshot function, which the dashboard invokes for its page previews.
+Description: orbit's screenshot function, which the dashboard invokes for its page previews.
 Metadata:
   AWSToolsMetrics:
     AWSAgentToolkit: aws-cloudformation@3
@@ -19,11 +19,11 @@ Metadata:
 Parameters:
   CodeKey:
     Type: String
-    AllowedPattern: "screenshot/forkrail-screenshot-[0-9a-f]{16}\\.zip"
+    AllowedPattern: "screenshot/orbit-screenshot-[0-9a-f]{16}\\.zip"
     Description: The function's zip in the install's bucket, as deploy/aws/screenshot.sh uploaded it.
   DashboardRole:
     Type: String
-    Default: forkrail-dashboard
+    Default: orbit-dashboard
     AllowedPattern: "[A-Za-z0-9+=,.@_-]{1,64}"
     Description: The role the dashboard runs as, the one role allowed to invoke the function.
   MemorySize:
@@ -39,8 +39,8 @@ Resources:
   Role:
     Type: AWS::IAM::Role
     Properties:
-      RoleName: forkrail-screenshot
-      Description: forkrail's screenshot function. No rights.
+      RoleName: orbit-screenshot
+      Description: orbit's screenshot function. No rights.
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -52,8 +52,8 @@ Resources:
   Function:
     Type: AWS::Lambda::Function
     Properties:
-      FunctionName: forkrail-screenshot
-      Description: forkrail's page previews (deploy/screenshot). The dashboard invokes it.
+      FunctionName: orbit-screenshot
+      Description: orbit's page previews (deploy/screenshot). The dashboard invokes it.
       Runtime: nodejs22.x
       Architectures: [x86_64]
       Handler: index.handler
@@ -62,7 +62,7 @@ Resources:
       Timeout: 30
       Role: !GetAtt Role.Arn
       Code:
-        S3Bucket: !Sub forkrail-artifacts-${AWS::AccountId}
+        S3Bucket: !Sub orbit-artifacts-${AWS::AccountId}
         S3Key: !Ref CodeKey
 
   DashboardInvokes:

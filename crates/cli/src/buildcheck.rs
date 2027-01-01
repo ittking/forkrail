@@ -1,12 +1,12 @@
 //! Remote builds whose end never reached the control function.
 //!
-//! Lambda reports a builder's end once, to the topic `forkrail-builds` (remote.rs). When that report
+//! Lambda reports a builder's end once, to the topic `orbit-builds` (remote.rs). When that report
 //! is lost, the deployment would read `building` until its time is up (`state::STALE_AFTER_S`),
 //! built or not, and its commit would wait for a status that never comes. So the builder also leaves
 //! how the build ended beside its output (`remote::END_FILE`), and the control function looks at every
 //! build once in a while until it has ended:
 //!
-//! - `begin` sends the first look as a message of the queue `forkrail-code-cache`, held back for
+//! - `begin` sends the first look as a message of the queue `orbit-code-cache`, held back for
 //!   `EVERY_S`. That queue is one the control function sends itself messages in already
 //!   (codecache.rs); one of its own would be read all day long for nothing, and cost for it.
 //! - `take` is a look. An end that has been there for `SETTLED_AFTER_S`, and that nobody is handling
@@ -18,9 +18,9 @@
 use std::time::Duration;
 
 use anyhow::{Context, Result};
-use forkrail_common::codecache::QUEUE;
-use forkrail_common::install::build_key;
-use forkrail_common::routes::valid_id;
+use orbit_common::codecache::QUEUE;
+use orbit_common::install::build_key;
+use orbit_common::routes::valid_id;
 use serde::{Deserialize, Serialize};
 
 use crate::deploy::{Ctx, check_project};
@@ -171,9 +171,9 @@ mod tests {
 
     /// Against a stand-in AWS:
     ///
-    ///   moto_server -p 5055   (with `127.0.0.1 forkrail-e2e.localhost` in /etc/hosts)
+    ///   moto_server -p 5055   (with `127.0.0.1 orbit-e2e.localhost` in /etc/hosts)
     ///   AWS_ENDPOINT_URL=http://localhost:5055 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test \
-    ///   AWS_REGION=us-east-1 cargo test -p forkrail-cli --lib buildcheck_e2e -- --ignored --nocapture
+    ///   AWS_REGION=us-east-1 cargo test -p orbit-cli --lib buildcheck_e2e -- --ignored --nocapture
     #[test]
     #[ignore = "needs a stand-in AWS: moto_server on localhost:5055 (see its comment)"]
     fn buildcheck_e2e_a_build_whose_report_is_lost_ends() {
@@ -183,12 +183,12 @@ mod tests {
     }
 
     async fn a_build_whose_report_is_lost_ends() {
-        const BUCKET: &str = "forkrail-e2e";
+        const BUCKET: &str = "orbit-e2e";
         let aws = aws_config::defaults(aws_config::BehaviorVersion::latest()).load().await;
         let _ = aws_sdk_s3::Client::new(&aws).create_bucket().bucket(BUCKET).send().await;
         let ctx = &Ctx::connect(aws, "us-east-1", Some(BUCKET)).await.unwrap();
         let queue = crate::schedules::sqs(ctx).create_queue().queue_name(QUEUE).send().await.unwrap().queue_url.unwrap();
-        let project = format!("bc-{}", forkrail_common::random_hex(3));
+        let project = format!("bc-{}", orbit_common::random_hex(3));
         let put = async |key: &str, value: serde_json::Value| ctx.store.put_bytes(key, serde_json::to_vec(&value).unwrap(), "application/json").await.unwrap();
         // Looks sent, held back or due.
         let held = async || {
@@ -205,7 +205,7 @@ mod tests {
             put(&state::project_key(&project), file).await;
             let mut record = json!({
                 "id": id, "project": project, "target": "preview", "created": since, "building_at": since, "status": "building",
-                "builder": "forkrail-builder", "log": {"key_sha256": forkrail_common::hex(&Sha256::digest(b"the key"))},
+                "builder": "orbit-builder", "log": {"key_sha256": orbit_common::hex(&Sha256::digest(b"the key"))},
             });
             record.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
             put(&state::deployment_key(id), record).await;
@@ -233,15 +233,15 @@ mod tests {
         assert_eq!(held().await - before, 2);
 
         // The builder said how it ended, just now: Lambda's report goes first.
-        put(&build_key(&project, &id, END_FILE), said(&id, "the key", "forkrail-builder")).await;
+        put(&build_key(&project, &id, END_FILE), said(&id, "the key", "orbit-builder")).await;
         assert!(take(ctx, &look(&id), "one").await.unwrap().is_none());
         // And others' ends: one with another build's key, one of the build before it on the
         // smaller builder, one that's no end at all, and one that another request is handling.
         let (forged, again, odd, taken) = (format!("{project}-bbbb2222"), format!("{project}-cccc3333"), format!("{project}-dddd4444"), format!("{project}-eeee5555"));
-        put(&build_key(&project, &forged, END_FILE), said(&forged, "a guess", "forkrail-builder")).await;
-        put(&build_key(&project, &again, END_FILE), said(&again, "the key", "forkrail-builder")).await;
+        put(&build_key(&project, &forged, END_FILE), said(&forged, "a guess", "orbit-builder")).await;
+        put(&build_key(&project, &again, END_FILE), said(&again, "the key", "orbit-builder")).await;
         put(&build_key(&project, &odd, END_FILE), json!(["?"])).await;
-        put(&build_key(&project, &taken, END_FILE), said(&taken, "the key", "forkrail-builder")).await;
+        put(&build_key(&project, &taken, END_FILE), said(&taken, "the key", "orbit-builder")).await;
         settled().await;
 
         // No report came: its end is handled, once, and the build looked at no more.
@@ -256,7 +256,7 @@ mod tests {
         assert!(take(ctx, &look(&id), "two").await.unwrap().is_none());
         assert_eq!(held().await, before);
 
-        for (id, more) in [(&forged, json!({})), (&again, json!({"builder": "forkrail-builder-large"})), (&odd, json!({}))] {
+        for (id, more) in [(&forged, json!({})), (&again, json!({"builder": "orbit-builder-large"})), (&odd, json!({}))] {
             building(id, 90, more).await;
             assert!(take(ctx, &look(id), "one").await.unwrap().is_none(), "{id}");
             assert_eq!((record(id).await.status, files(id).await), (Status::Building, 3), "{id}");
@@ -266,7 +266,7 @@ mod tests {
         building(&taken, 90, json!({"closing": {"by": "another", "until": state::now_secs() + 5}})).await;
         assert!(take(ctx, &look(&taken), "one").await.unwrap().is_none());
         let notice = json!({
-            "requestContext": {"condition": "Success", "functionArn": "arn:aws:lambda:us-east-1:123456789012:function:forkrail-builder"},
+            "requestContext": {"condition": "Success", "functionArn": "arn:aws:lambda:us-east-1:123456789012:function:orbit-builder"},
             "requestPayload": {"id": taken, "project": project, "key": "the key", "order_url": "o", "source_url": "s", "record_url": "r", "output_url": "u", "log_url": "l", "sent_ms": 1},
             "responsePayload": said(&taken, "", "")["outcome"],
         });
@@ -297,7 +297,7 @@ mod tests {
 
         // Its project was deleted while it built: what the builder left goes.
         let gone = format!("{project}-cdcd8888");
-        put(&build_key(&project, &gone, END_FILE), said(&gone, "the key", "forkrail-builder")).await;
+        put(&build_key(&project, &gone, END_FILE), said(&gone, "the key", "orbit-builder")).await;
         settled().await;
         assert!(take(ctx, &look(&gone), "one").await.unwrap().unwrap().unwrap_err().is::<Rejected>());
         assert_eq!((files(&gone).await, held().await), (0, before));

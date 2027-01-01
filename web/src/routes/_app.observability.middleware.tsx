@@ -10,7 +10,7 @@ export const Route = createFileRoute('/_app/observability/middleware')({
   loader: ({ context, deps }) => {
     void context.queryClient.prefetchQuery(q.middlewareStats(undefined, deps.range))
   },
-  head: () => ({ meta: [{ title: 'Middleware – Observability – forkrail' }] }),
+  head: () => ({ meta: [{ title: 'Middleware – Observability – orbit' }] }),
   component: TeamTab,
 })
 

@@ -1,5 +1,5 @@
 /*
- * A server's backups with FORKRAIL_DATA=sample: the same functions as `backups.ts`, kept in this
+ * A server's backups with ORBIT_DATA=sample: the same functions as `backups.ts`, kept in this
  * server's memory, so the page can be tried. Nothing is written anywhere.
  */
 
@@ -16,7 +16,7 @@ function s(): Backups {
   if (state) return state
   const night = Math.floor(Date.now() / 1000 / DAY) * DAY + 9600 - (Date.now() / 1000 % DAY < 9600 ? DAY : 0)
   state = {
-    place: { endpoint: 'https://3f1c9a7e.r2.cloudflarestorage.com', region: 'auto', bucket: 'acme-backups', folder: 'forkrail/web-1-5d0c41ae' },
+    place: { endpoint: 'https://3f1c9a7e.r2.cloudflarestorage.com', region: 'auto', bucket: 'acme-backups', folder: 'orbit/web-1-5d0c41ae' },
     last: { name: nameAt(night), at: night, took_ms: 41_200, files: 1312, new_files: 24, disks: 2, bytes: 2_140_000_000, sent: 38_400_000 },
     failed: null,
     tested: { name: nameAt(night - 3 * DAY), at: night - 3 * DAY + 60, why: null },
@@ -60,7 +60,7 @@ export async function diskUse(project: string): Promise<DiskUse> {
 
 export async function backupsTo(place: BackupPlace): Promise<string> {
   await need('owner')
-  state = { place: { endpoint: place.endpoint || null, region: place.region || (place.endpoint ? 'auto' : 'us-east-1'), bucket: place.bucket, folder: `${place.folder || 'forkrail'}/web-1-5d0c41ae` }, last: null, failed: null, tested: null, kept: [] }
+  state = { place: { endpoint: place.endpoint || null, region: place.region || (place.endpoint ? 'auto' : 'us-east-1'), bucket: place.bucket, folder: `${place.folder || 'orbit'}/web-1-5d0c41ae` }, last: null, failed: null, tested: null, kept: [] }
   make()
   return 'SAMP-LEKE-YTHA-TOPE-NSNO-THIN-GATA-LL00'
 }

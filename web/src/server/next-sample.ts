@@ -1,5 +1,5 @@
 /*
- * The sample's Next.js data (FORKRAIL_DATA=sample): what a deployment's build
+ * The sample's Next.js data (ORBIT_DATA=sample): what a deployment's build
  * made, what the routers keep for it, keep-warm and how requests got their
  * worker. Keep-warm settings and purges are held in this server's memory, so
  * the controls can be tried; a restart starts over.

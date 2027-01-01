@@ -11,7 +11,7 @@ export const Route = createFileRoute('/_app/projects/$project/observability/exte
   loader: ({ context, params, deps }) => {
     void context.queryClient.prefetchQuery(q.externalStats(params.project, deps.range))
   },
-  head: ({ params, matches }) => ({ meta: [{ title: `External APIs – Observability – ${projectTitle(matches, params.project)} – forkrail` }] }),
+  head: ({ params, matches }) => ({ meta: [{ title: `External APIs – Observability – ${projectTitle(matches, params.project)} – orbit` }] }),
   component: ProjectTab,
 })
 

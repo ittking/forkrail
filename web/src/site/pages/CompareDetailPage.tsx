@@ -81,7 +81,7 @@ export function CompareDetailPage({ slug }: { slug?: string }) {
 
         <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-end">
           <div className="lg:col-span-8">
-            <Eyebrow>{tx('forkrail vs {name}').replace('{name}', tx(c.name))}</Eyebrow>
+            <Eyebrow>{tx('orbit vs {name}').replace('{name}', tx(c.name))}</Eyebrow>
             <h1 className="font-statement mt-4 text-[clamp(2rem,3.8vw,3rem)] leading-[1.1] text-foreground">{c.headline}</h1>
             <p className="mt-5 max-w-[62ch] text-base leading-relaxed text-muted-foreground sm:text-[17px]">{c.verdict}</p>
           </div>
@@ -92,7 +92,7 @@ export function CompareDetailPage({ slug }: { slug?: string }) {
       <FrameSection inner="p-0">
         <div className="grid grid-cols-[1fr_1fr] border-b border-border text-[12px] font-medium tracking-[0.06em] uppercase sm:grid-cols-[1.1fr_1fr_1fr]">
           <div className="hidden px-5 py-4 font-mono text-subtle sm:block sm:px-8">{tx("At a glance")}</div>
-          <div className="border-r border-border bg-signal-soft px-5 py-4 font-mono text-signal-ink sm:border-x sm:px-8">forkrail</div>
+          <div className="border-r border-border bg-signal-soft px-5 py-4 font-mono text-signal-ink sm:border-x sm:px-8">orbit</div>
           <div className="px-5 py-4 font-mono text-muted-foreground sm:px-8">{tx(c.name)}</div>
         </div>
         {c.facts.map((f, i) => (
@@ -104,7 +104,7 @@ export function CompareDetailPage({ slug }: { slug?: string }) {
               {f.label}
             </div>
             <div className="border-r border-border bg-signal-soft/40 px-5 py-3 text-[15px] font-medium text-foreground sm:border-x sm:px-8 sm:py-5">
-              {f.forkrail}
+              {f.orbit}
             </div>
             <div className="px-5 py-3 text-[15px] text-muted-foreground sm:px-8 sm:py-5">{f.competitor}</div>
           </div>
@@ -136,10 +136,10 @@ export function CompareDetailPage({ slug }: { slug?: string }) {
               >
                 <div className="px-5 pt-5 text-[15px] font-medium text-foreground sm:px-8 sm:py-5">{r.feature}</div>
                 <div className="flex items-start gap-3 px-5 pt-3 sm:border-x sm:border-border sm:px-8 sm:py-5">
-                  <Mark state={r.forkrailState} />
+                  <Mark state={r.orbitState} />
                   <span className="text-[14.5px] text-foreground">
-                    <span className="mr-1 font-mono text-[11px] text-signal-ink uppercase sm:hidden">forkrail</span>
-                    {r.forkrail}
+                    <span className="mr-1 font-mono text-[11px] text-signal-ink uppercase sm:hidden">orbit</span>
+                    {r.orbit}
                   </span>
                 </div>
                 <div className="flex items-start gap-3 px-5 pt-2 pb-5 sm:px-8 sm:py-5">
@@ -162,7 +162,7 @@ export function CompareDetailPage({ slug }: { slug?: string }) {
       <FrameSection inner="p-0">
         <div className="grid grid-cols-1 md:grid-cols-2">
           {[
-            { title: tx('Pick forkrail if'), items: c.chooseForkrail, ours: true },
+            { title: tx('Pick orbit if'), items: c.chooseOrbit, ours: true },
             { title: tx('Pick {name} if').replace('{name}', tx(c.name)), items: c.chooseCompetitor, ours: false },
           ].map((col, i) => (
             <div key={col.title} className={cn('px-5 py-10 sm:px-8 sm:py-12', i === 0 && 'border-b border-border md:border-r md:border-b-0')}>

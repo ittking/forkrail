@@ -1,4 +1,4 @@
-//! `forkrail redirects …` and `forkrail routes …`: a project's own bulk redirects and routing
+//! `orbit redirects …` and `orbit routes …`: a project's own bulk redirects and routing
 //! rules (project_routing.rs), as Vercel's `vercel redirects` and `vercel routes` manage them.
 //! Signed in, each op goes through the dashboard's API as you; with `--aws`, straight to the
 //! install. Changes are staged until `publish`.
@@ -430,7 +430,7 @@ pub async fn redirects(via: Via<'_>, command: RedirectsCommand) -> Result<()> {
         }
         RedirectsCommand::Versions { project } => versions(&send(project, json!({"op": "versions"}), false).await?),
         RedirectsCommand::Add { project, source, destination, status, permanent, case_sensitive, preserve_query_params } => {
-            let r = forkrail_common::rules::bulk::BulkRedirect::new(&source, &destination, Some(permanent), status, case_sensitive, preserve_query_params).map_err(anyhow::Error::msg)?;
+            let r = orbit_common::rules::bulk::BulkRedirect::new(&source, &destination, Some(permanent), status, case_sensitive, preserve_query_params).map_err(anyhow::Error::msg)?;
             let answer = send(project, json!({"op": "add", "redirects": [r]}), true).await?;
             staged(&answer, &format!("{source} → {destination}"));
         }
@@ -445,7 +445,7 @@ pub async fn redirects(via: Via<'_>, command: RedirectsCommand) -> Result<()> {
             let text = std::fs::read_to_string(&file).with_context(|| format!("reading {}", file.display()))?;
             let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             // Checked here first, so a mistake is found before anything is sent.
-            let n = forkrail_common::rules::bulk::parse(&name, &text).map_err(anyhow::Error::msg)?.len();
+            let n = orbit_common::rules::bulk::parse(&name, &text).map_err(anyhow::Error::msg)?.len();
             if matches!(via, Via::Api(_)) && text.len() > 5 * 1024 * 1024 {
                 bail!("{} is larger than the 5 MB the dashboard takes at once: split it, or import it with --aws", file.display());
             }
@@ -688,10 +688,10 @@ mod tests {
         let mut r = Map::new();
         r.insert("name".into(), json!("Auth"));
         args.apply(&mut r).unwrap();
-        let rule = forkrail_common::rules::project::from_json(&json!([r])).unwrap();
-        assert_eq!(rule[0].kind(), forkrail_common::rules::project::RuleType::Redirect);
+        let rule = orbit_common::rules::project::from_json(&json!([r])).unwrap();
+        assert_eq!(rule[0].kind(), orbit_common::rules::project::RuleType::Redirect);
         assert_eq!(rule[0].route.status, Some(307));
-        forkrail_common::rules::project::compile(&rule).unwrap();
+        orbit_common::rules::project::compile(&rule).unwrap();
         assert!(condition("nope").is_err());
         assert_eq!(position("after:rt_1").unwrap(), json!({"placement": "after", "id": "rt_1"}));
     }

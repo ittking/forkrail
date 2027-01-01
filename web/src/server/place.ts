@@ -1,15 +1,15 @@
 /*
  * Where this dashboard's install runs: on AWS, or on a server of one's own. There its router starts
- * the dashboard with FORKRAIL_SERVER=1 and the server's own store as its AWS endpoint, so everything
+ * the dashboard with ORBIT_SERVER=1 and the server's own store as its AWS endpoint, so everything
  * that reads and writes state works as it does on AWS. What only AWS has (its regions, prices, the
  * machines routers run on) isn't there, and people can sign in without a GitHub App.
  */
 
 import os from 'node:os'
 
-export const onServer = process.env.FORKRAIL_SERVER === '1'
+export const onServer = process.env.ORBIT_SERVER === '1'
 
-const UPLOADS_PATH = '/_forkrail/upload/'
+const UPLOADS_PATH = '/_orbit/upload/'
 
 /**
  * Where this process itself sends a source, to the address control signed. On a server that's a path

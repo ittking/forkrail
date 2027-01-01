@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
-use forkrail_common::routes::valid_id;
+use orbit_common::routes::valid_id;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -40,13 +40,13 @@ pub const PACKAGE_FILE: &str = "package.zip";
 /// with a default keep the version; one that changes what an old reader would do changes it.
 pub const FORMAT: u32 = 1;
 /// The importer that reads a project the way Vercel does (`vercel.json`, `vercel.ts`/`vercel.toml`,
-/// framework presets) into forkrail's build. Other importers (Next.js's adapter) get their own name.
+/// framework presets) into orbit's build. Other importers (Next.js's adapter) get their own name.
 pub const IMPORTER: &str = "vercel";
 /// The importer that takes a framework's Vercel Build Output (`.vercel/output`) as it is.
 pub const BUILD_OUTPUT_IMPORTER: &str = "build-output";
 
 /// What to build, for which deployment. The CLI makes one from the install's state; a builder
-/// elsewhere gets one as a file (`forkrail build --request`).
+/// elsewhere gets one as a file (`orbit build --request`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Request {
     pub id: String,
@@ -152,7 +152,7 @@ pub fn out_of_memory(status: std::process::ExitStatus, what: &str) -> Option<Out
     Some(OutOfMemory(format!("the {what} build was killed (SIGKILL), which is what running out of memory looks like: {here}")))
 }
 
-/// `build.json`: what a build made, and what the deployment asks for. This is forkrail's own format:
+/// `build.json`: what a build made, and what the deployment asks for. This is orbit's own format:
 /// an importer reads a project (today `IMPORTER`: `vercel.json` and framework presets) and writes
 /// it; publishing, the router and the dashboard read only this and what it names (the package, the
 /// static files' manifest, the routing program), never the project's own config files.
@@ -223,14 +223,14 @@ pub struct Build {
     /// `crons` and `schedules`, checked. Kept in the deployment's record, so a redeploy, promote or
     /// rollback brings back the deployment's own.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub schedules: Vec<forkrail_common::schedules::Schedule>,
+    pub schedules: Vec<orbit_common::schedules::Schedule>,
     /// Its queue consumers (`vercel.json`'s and the Build Output's `experimentalTriggers`), kept in
     /// the deployment's record like its schedules.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub queues: Vec<forkrail_common::queue::Consumer>,
+    pub queues: Vec<orbit_common::queue::Consumer>,
     /// `daemons`: programs its deployment runs beside the app while it's production (`daemons.rs`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub daemons: Vec<forkrail_common::daemons::Daemon>,
+    pub daemons: Vec<orbit_common::daemons::Daemon>,
     /// Its package is for its daemons alone: nothing in it answers requests.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub background: bool,
@@ -258,7 +258,7 @@ pub struct Build {
     /// the router's config, `static/next/<id>.json` in the folder. Kept in the deployment's
     /// record, so a redeploy, promote or rollback keeps the router's Next rules.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub next_router: Option<forkrail_common::routes::NextRef>,
+    pub next_router: Option<orbit_common::routes::NextRef>,
 }
 
 /// What `build.json` says of a Next.js build's manifest.
@@ -275,7 +275,7 @@ pub struct NextBuild {
     /// only in the folder's `next/prerender/` (`seed`).
     pub prerenders: usize,
     pub prerender_files: crate::next::Kept,
-    /// Next's caches are forkrail's shared cache: the function gets `FORKRAIL_NEXT_CACHE=1`.
+    /// Next's caches are orbit's shared cache: the function gets `ORBIT_NEXT_CACHE=1`.
     #[serde(default)]
     pub shared_cache: bool,
     /// The shared cache's seed, in the folder's `next-seed/` (`next::SEED_DIR`), put under
@@ -283,7 +283,7 @@ pub struct NextBuild {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seed: Option<NextSeed>,
     /// The server the package runs: Next's own (`next`, also every record from before this
-    /// field) or forkrail's of Next's entrypoints (`direct`, next_handlers.rs).
+    /// field) or orbit's of Next's entrypoints (`direct`, next_handlers.rs).
     #[serde(default, skip_serializing_if = "crate::next_handlers::Server::is_next")]
     pub server: crate::next_handlers::Server,
 }
@@ -300,10 +300,10 @@ impl Build {
     /// is the one it describes.
     pub fn read(out: &Path) -> Result<Self> {
         let path = out.join(BUILD_FILE);
-        let text = std::fs::read(&path).with_context(|| format!("reading {}; is {} a folder `forkrail build` made?", path.display(), out.display()))?;
+        let text = std::fs::read(&path).with_context(|| format!("reading {}; is {} a folder `orbit build` made?", path.display(), out.display()))?;
         let build: Build = serde_json::from_slice(&text).with_context(|| format!("{} isn't a build description", path.display()))?;
         if build.format != FORMAT {
-            bail!("{} is format {}; this forkrail reads format {FORMAT}", path.display(), build.format);
+            bail!("{} is format {}; this orbit reads format {FORMAT}", path.display(), build.format);
         }
         if !valid_id(&build.id) {
             bail!("{}: {:?} isn't a deployment id", path.display(), build.id);
@@ -311,7 +311,7 @@ impl Build {
         check_project(&build.project)?;
         if let Some(described) = &build.package {
             let package = out.join(PACKAGE_FILE);
-            let sha256 = forkrail_common::hex(&package::file_sha256(&package)?);
+            let sha256 = orbit_common::hex(&package::file_sha256(&package)?);
             if sha256 != described.sha256 {
                 bail!("{} isn't the package {} describes", package.display(), path.display());
             }
@@ -321,14 +321,14 @@ impl Build {
         // Named by their content, which they must hold (`statics::check_content`): another
         // project's deployment may name the same.
         if let Some(rules) = &build.rules {
-            let key = forkrail_common::statics::rules_key(rules);
+            let key = orbit_common::statics::rules_key(rules);
             if !crate::statics::content_id(rules) || !out.join(&key).is_file() {
                 bail!("{} names routing rules {rules:?} it doesn't have", path.display());
             }
             crate::statics::check_content(&key, &out.join(&key), None)?;
         }
         if let Some(images) = &build.images {
-            let key = forkrail_common::statics::images_key(images);
+            let key = orbit_common::statics::images_key(images);
             if !crate::statics::content_id(images) || !out.join(&key).is_file() {
                 bail!("{} names image settings {images:?} it doesn't have", path.display());
             }
@@ -336,13 +336,13 @@ impl Build {
         }
         if let Some(next) = &build.next {
             let manifest = out.join(&next.manifest);
-            if next.manifest.contains(['/', '\\']) || forkrail_common::hex(&package::file_sha256(&manifest)?) != next.sha256 {
+            if next.manifest.contains(['/', '\\']) || orbit_common::hex(&package::file_sha256(&manifest)?) != next.sha256 {
                 bail!("{} isn't the Next.js manifest {} describes", manifest.display(), path.display());
             }
         }
         if let Some(kept) = &build.kept_source {
             let archive = out.join(source::ARCHIVE_FILE);
-            if forkrail_common::hex(&package::file_sha256(&archive)?) != kept.sha256 {
+            if orbit_common::hex(&package::file_sha256(&archive)?) != kept.sha256 {
                 bail!("{} isn't the source {} describes", archive.display(), path.display());
             }
         }
@@ -387,7 +387,7 @@ pub fn build(dir: &Path, request: &Request, opts: &Options, out: &Path, log: &dy
     for (warning, note) in crate::build_settings::notes(&request.build_settings, &spec) {
         log.info(&if warning { format!("warning: {note}") } else { note });
     }
-    // Checked before anything is built: a region forkrail doesn't know fails the build at once.
+    // Checked before anything is built: a region orbit doesn't know fails the build at once.
     let regions = vercel::regions(spec.config.as_ref())?;
     if let Some(regions) = &regions {
         log.info(&format!("functions run in {} (vercel.json's `regions`)", crate::regions::describe(regions)));
@@ -419,17 +419,17 @@ pub fn build(dir: &Path, request: &Request, opts: &Options, out: &Path, log: &dy
     {
         ignore_step(dir, command, &env, log)?;
     }
-    // The folder as it is before anything builds in it. A forkrail release's dashboard is built
-    // without it (`FORKRAIL_NO_SOURCE=1`, deploy/aws/bundle.sh): that build is published for anyone
+    // The folder as it is before anything builds in it. A orbit release's dashboard is built
+    // without it (`ORBIT_NO_SOURCE=1`, deploy/aws/bundle.sh): that build is published for anyone
     // to download, and the source isn't.
-    let kept_source = if std::env::var_os("FORKRAIL_NO_SOURCE").is_some_and(|v| v == "1") { None } else { source::keep(dir, out, log)? };
+    let kept_source = if std::env::var_os("ORBIT_NO_SOURCE").is_some_and(|v| v == "1") { None } else { source::keep(dir, out, log)? };
 
     // The Node major the project asks for, when this machine has more than one (the builder's
-    // image says where each is with FORKRAIL_NODE_<major>): its own `node` and `npm` build it.
+    // image says where each is with ORBIT_NODE_<major>): its own `node` and `npm` build it.
     let mut env = env;
     if spec.language == Language::Node
         && let Some(version) = &spec.version
-        && let Some(bin) = std::env::var_os(format!("FORKRAIL_NODE_{}", version.version)).filter(|b| Path::new(b).is_dir())
+        && let Some(bin) = std::env::var_os(format!("ORBIT_NODE_{}", version.version)).filter(|b| Path::new(b).is_dir())
     {
         let path = std::env::var_os("PATH").unwrap_or_default();
         let joined = std::env::join_paths(std::iter::once(std::path::PathBuf::from(&bin)).chain(std::env::split_paths(&path)))?;
@@ -451,12 +451,12 @@ pub fn build(dir: &Path, request: &Request, opts: &Options, out: &Path, log: &dy
             let manifest = match files {
                 crate::backends::FileFunctions::Go(files) => {
                     let program = crate::functions::build_go(dir, files, made.path(), &cache, &env, log)?;
-                    extra.files.push((".forkrail/functions".to_owned(), program));
+                    extra.files.push((".orbit/functions".to_owned(), program));
                     Some(crate::functions::go_manifest(files))
                 }
                 crate::backends::FileFunctions::Rust(functions) => {
                     for (f, program) in crate::functions::build_rust(dir, functions, &cache, &env, log)? {
-                        extra.files.push((format!(".forkrail/fn/{}", f.bin), program));
+                        extra.files.push((format!(".orbit/fn/{}", f.bin), program));
                     }
                     Some(crate::functions::rust_manifest(functions))
                 }
@@ -486,7 +486,7 @@ pub fn build(dir: &Path, request: &Request, opts: &Options, out: &Path, log: &dy
             extra.collect_static = Some(made.path().join("static"));
         }
     } else if spec.language == Language::Node && spec.framework.is_none() && spec.file_functions().is_none() && !spec.static_only() {
-        // forkrail's own `server.mjs` (or `builds`' Node entry, `@vercel/node`): run as it is,
+        // orbit's own `server.mjs` (or `builds`' Node entry, `@vercel/node`): run as it is,
         // with the packages it runs with, installed first as `@vercel/node` installs them. A push
         // brings no `node_modules`: without the install the app shipped with none and failed at
         // its first `require` (`Cannot find module 'dotenv'`).
@@ -508,7 +508,7 @@ pub fn build(dir: &Path, request: &Request, opts: &Options, out: &Path, log: &dy
         }
     }
     // A project of programs that run in the background alone (daemons.rs): its files are their
-    // source and not a site, and a page of forkrail's own answers at its address. Unless its build
+    // source and not a site, and a page of orbit's own answers at its address. Unless its build
     // makes a `public` folder.
     let background = crate::daemons::alone(dir, &spec).then(|| spec.framework.take()).flatten();
     if let Some(other) = &background {
@@ -540,7 +540,7 @@ pub fn build(dir: &Path, request: &Request, opts: &Options, out: &Path, log: &dy
         // Nitro built for its `node-server` preset, not Vercel's: that server is the deployment.
         if let Some((server, why)) = framework.nitro_server(dir, &env) {
             log.info(&format!(
-                "warning: Nitro built with its node-server preset ({why}), not the `vercel` preset Vercel builds it with: forkrail runs it as one server, so its route rules, `isr` and scheduled tasks run inside it, not as on Vercel"
+                "warning: Nitro built with its node-server preset ({why}), not the `vercel` preset Vercel builds it with: orbit runs it as one server, so its route rules, `isr` and scheduled tasks run inside it, not as on Vercel"
             ));
             if framework::Framework::nuxt_image(dir) {
                 log.info("warning: Nuxt Image still picks its Vercel provider (VERCEL=1), so pages ask /_vercel/image for their images, which a node-server build has no image settings for: they won't load. Build with Nitro's `vercel` preset, or set `image.provider` (such as \"ipx\")");
@@ -589,7 +589,7 @@ pub fn build(dir: &Path, request: &Request, opts: &Options, out: &Path, log: &dy
     };
     // On Next 16.2 and later the folder now also has `next-handlers.json` (`next::Handlers`): every
     // entrypoint with its traced files, still where the build left them. On a Next release
-    // forkrail's own server is verified on, the package becomes that server's (next_handlers.rs).
+    // orbit's own server is verified on, the package becomes that server's (next_handlers.rs).
     let next_server = match next.as_mut() {
         Some(built) => crate::next_handlers::choose(out, built, log)?,
         None => crate::next_handlers::Server::Next,
@@ -659,7 +659,7 @@ pub fn build(dir: &Path, request: &Request, opts: &Options, out: &Path, log: &dy
         let node_functions = matches!(spec.file_functions(), Some(crate::backends::FileFunctions::Node(_)));
         if !(spec.static_only() || imported.is_some() || node_functions) {
             bail!(
-                "{}: Routing Middleware beside {} isn't supported yet (forkrail runs it beside a static site, Node functions in api/, or a framework's Build Output)",
+                "{}: Routing Middleware beside {} isn't supported yet (orbit runs it beside a static site, Node functions in api/, or a framework's Build Output)",
                 found.entry,
                 spec.describe()
             );
@@ -692,7 +692,7 @@ pub fn build(dir: &Path, request: &Request, opts: &Options, out: &Path, log: &dy
         }
         // The Build Output's queue consumers, after `vercel.json`'s.
         spec.queues.extend(imported.queues.iter().cloned());
-        forkrail_common::queue::check(&spec.queues).map_err(anyhow::Error::msg)?;
+        orbit_common::queue::check(&spec.queues).map_err(anyhow::Error::msg)?;
         let path = made.path().join("functions.mjs");
         let dispatcher = match &middleware {
             Some(found) => crate::build_output::with_function(&imported.dispatcher, &found.dispatcher_entry()),
@@ -709,7 +709,7 @@ pub fn build(dir: &Path, request: &Request, opts: &Options, out: &Path, log: &dy
             consumer.path = format!("{base_path}{}", consumer.path);
         }
         spec.queues.extend(crate::workflows::next_consumers(dir, &base_path)?);
-        forkrail_common::queue::check(&spec.queues).map_err(anyhow::Error::msg)?;
+        orbit_common::queue::check(&spec.queues).map_err(anyhow::Error::msg)?;
     }
     let static_only = match &imported {
         Some(imported) => imported.functions.is_empty(),
@@ -733,7 +733,7 @@ pub fn build(dir: &Path, request: &Request, opts: &Options, out: &Path, log: &dy
     {
         log.info(&format!("the Workflow SDK ({}): its runs are delivered to {}", made.file, made.path));
         spec.queues.push(made);
-        forkrail_common::queue::check(&spec.queues).map_err(anyhow::Error::msg)?;
+        orbit_common::queue::check(&spec.queues).map_err(anyhow::Error::msg)?;
     }
     // Packages that work only on Vercel (vercel_services.rs), in what runs Node here: a
     // framework's functions, Node functions or server, or middleware. Names of env vars only.
@@ -765,14 +765,14 @@ pub fn build(dir: &Path, request: &Request, opts: &Options, out: &Path, log: &dy
         let routes: serde_json::Value = serde_json::from_str(&text).with_context(|| format!("{GATSBY_ROUTES_FILE} isn't JSON"))?;
         let empty = serde_json::Map::new();
         let top = spec.config.as_ref().and_then(serde_json::Value::as_object).unwrap_or(&empty);
-        routing = forkrail_common::rules::Program::from_vercel(top, &forkrail_common::rules::Function::default(), Some(("Gatsby", &routes))).map_err(anyhow::Error::msg)?;
+        routing = orbit_common::rules::Program::from_vercel(top, &orbit_common::rules::Function::default(), Some(("Gatsby", &routes))).map_err(anyhow::Error::msg)?;
         log.info(&format!("routes from Gatsby's {GATSBY_ROUTES_FILE}"));
     }
     // The middleware's route, where Vercel's `mergeRoutes` puts a project's middleware.
     if let Some(route) = middleware_route {
-        let program = routing.get_or_insert_with(forkrail_common::rules::Program::default);
+        let program = routing.get_or_insert_with(orbit_common::rules::Program::default);
         program.insert_middleware(route);
-        forkrail_common::rules::Engine::new(program).map_err(|e| anyhow::anyhow!("the middleware's route: {e}"))?;
+        orbit_common::rules::Engine::new(program).map_err(|e| anyhow::anyhow!("the middleware's route: {e}"))?;
     }
     // A Django app's static files are collected with its requirements, while it's packaged: its
     // package comes first, then the static files, its own beside `public/`'s.
@@ -907,10 +907,10 @@ pub fn build(dir: &Path, request: &Request, opts: &Options, out: &Path, log: &dy
     // names, so a deployment with nothing else to route gets a program for them.
     if let Some(path) = &spec.bulk_redirects {
         let redirects = read_bulk(dir, path)?;
-        let table = forkrail_common::rules::bulk::build(&redirects).map_err(|e| anyhow::anyhow!("bulkRedirectsPath: {e}"))?;
+        let table = orbit_common::rules::bulk::build(&redirects).map_err(|e| anyhow::anyhow!("bulkRedirectsPath: {e}"))?;
         let id = statics::write_redirects(&table, out)?;
         log.info(&format!("bulk redirects: {} from {path} ({:.1} MB table), {}", redirects.len(), table.len() as f64 / 1e6, &id[..12]));
-        let program = routing.get_or_insert_with(|| forkrail_common::rules::Program { fallback: !spec.static_only(), ..Default::default() });
+        let program = routing.get_or_insert_with(|| orbit_common::rules::Program { fallback: !spec.static_only(), ..Default::default() });
         program.bulk = Some(id);
     }
     let rules = match &routing {
@@ -931,8 +931,8 @@ pub fn build(dir: &Path, request: &Request, opts: &Options, out: &Path, log: &dy
     };
     let own_images = match imported.as_ref().and_then(|i| i.images.as_ref()) {
         Some(value) => {
-            let config = forkrail_common::images::parse(value).map_err(|e| anyhow::anyhow!("the Build Output's images: {e}"))?;
-            if spec.config.as_ref().and_then(|c| c.get("images")).is_some_and(|v| forkrail_common::images::parse(v).ok().as_ref() != Some(&config)) {
+            let config = orbit_common::images::parse(value).map_err(|e| anyhow::anyhow!("the Build Output's images: {e}"))?;
+            if spec.config.as_ref().and_then(|c| c.get("images")).is_some_and(|v| orbit_common::images::parse(v).ok().as_ref() != Some(&config)) {
                 log.info("warning: vercel.json's `images` differ from the framework's; the framework's are used");
             }
             Some(config)
@@ -1010,8 +1010,8 @@ pub fn build(dir: &Path, request: &Request, opts: &Options, out: &Path, log: &dy
         skew_id: imported
             .as_ref()
             .and_then(|i| i.deployment_id.clone())
-            .or_else(|| next.as_ref().and_then(|n| n.manifest.deployment_id.clone()).filter(|name| forkrail_common::routes::valid_skew_id(name)))
-            .or_else(|| export.as_ref().and_then(|e| e.deployment_id.clone()).filter(|name| forkrail_common::routes::valid_skew_id(name)))
+            .or_else(|| next.as_ref().and_then(|n| n.manifest.deployment_id.clone()).filter(|name| orbit_common::routes::valid_skew_id(name)))
+            .or_else(|| export.as_ref().and_then(|e| e.deployment_id.clone()).filter(|name| orbit_common::routes::valid_skew_id(name)))
             .filter(|name| *name != request.id),
         outline: {
             let mut outline = imported.as_ref().map(|i| i.outline.clone()).or_else(|| next.as_ref().map(|n| n.outline.clone())).unwrap_or_default();
@@ -1025,7 +1025,7 @@ pub fn build(dir: &Path, request: &Request, opts: &Options, out: &Path, log: &dy
             Some(next) => Some(NextBuild {
                 version: next.manifest.next_version.clone(),
                 manifest: crate::next::MANIFEST_FILE.to_owned(),
-                sha256: forkrail_common::hex(&package::file_sha256(&out.join(crate::next::MANIFEST_FILE))?),
+                sha256: orbit_common::hex(&package::file_sha256(&out.join(crate::next::MANIFEST_FILE))?),
                 build_id: next.manifest.build_id.clone(),
                 prerenders: next.manifest.prerenders.len(),
                 prerender_files: next.manifest.prerender_files,
@@ -1087,7 +1087,7 @@ fn function_files(spec: &vercel::Spec, functions: &crate::backends::FileFunction
 /// merges them: crons appended (`mergeCrons`; a path on an expression already listed is the same
 /// job here, since a schedule is keyed by both), schedules by name, a name given by both refused
 /// (its `SCHEDULE_NAME_CONFLICT`). How many were added.
-fn merge_schedules(schedules: &mut Vec<forkrail_common::schedules::Schedule>, imported: &crate::build_output::Imported) -> Result<usize> {
+fn merge_schedules(schedules: &mut Vec<orbit_common::schedules::Schedule>, imported: &crate::build_output::Imported) -> Result<usize> {
     let mut top = serde_json::Map::new();
     if !imported.crons.is_empty() {
         top.insert("crons".to_owned(), Value::Array(imported.crons.iter().map(|c| serde_json::json!({ "path": c.path, "schedule": c.schedule })).collect()));
@@ -1133,16 +1133,16 @@ const GATSBY_ROUTES_FILE: &str = "__now_routes_g4t5bY.json";
 
 /// The redirects in `bulkRedirectsPath` (relative to `dir`): one file, or every `.csv`, `.json`
 /// and `.jsonl` in a folder (at most `MAX_FILES`), in name order.
-/// `vercel.json`'s `images`, checked as Vercel's schema has it (`forkrail_common::images::parse`).
-pub fn images(config: Option<&serde_json::Value>) -> Result<Option<forkrail_common::images::ImagesConfig>> {
+/// `vercel.json`'s `images`, checked as Vercel's schema has it (`orbit_common::images::parse`).
+pub fn images(config: Option<&serde_json::Value>) -> Result<Option<orbit_common::images::ImagesConfig>> {
     match config.and_then(|c| c.get("images")) {
         None | Some(serde_json::Value::Null) => Ok(None),
-        Some(value) => forkrail_common::images::parse(value).map(Some).map_err(|e| anyhow::anyhow!("vercel.json: {e}")),
+        Some(value) => orbit_common::images::parse(value).map(Some).map_err(|e| anyhow::anyhow!("vercel.json: {e}")),
     }
 }
 
-fn read_bulk(dir: &Path, path: &str) -> Result<Vec<forkrail_common::rules::bulk::BulkRedirect>> {
-    use forkrail_common::rules::bulk;
+fn read_bulk(dir: &Path, path: &str) -> Result<Vec<orbit_common::rules::bulk::BulkRedirect>> {
+    use orbit_common::rules::bulk;
     let full = dir.join(path);
     let files: Vec<std::path::PathBuf> = if full.is_dir() {
         let mut files = Vec::new();
@@ -1180,10 +1180,10 @@ fn read_bulk(dir: &Path, path: &str) -> Result<Vec<forkrail_common::rules::bulk:
 }
 
 /// Which of `vercel.json`'s routing keys a program came from, for the build log.
-fn describe_rules(program: &forkrail_common::rules::Program) -> String {
+fn describe_rules(program: &orbit_common::rules::Program) -> String {
     let mut kinds: Vec<String> = Vec::new();
     for route in &program.routes {
-        if let forkrail_common::rules::Route::Source(r) = route
+        if let orbit_common::rules::Route::Source(r) = route
             && let Some(from) = &r.from
         {
             let kind = from.split('[').next().unwrap_or(from).to_owned();
@@ -1347,7 +1347,7 @@ mod tests {
         assert_eq!(env["API_KEY"], "k");
         assert_eq!(env["CI"], "0");
         assert!(env.contains_key("AWS_REGION"));
-        assert_eq!(env["FORKRAIL_ENV"], env["VERCEL_ENV"]);
+        assert_eq!(env["ORBIT_ENV"], env["VERCEL_ENV"]);
         // Without a commit, no VERCEL_GIT_*.
         assert!(!build_env(&request(), None, false).keys().any(|k| k.starts_with("VERCEL_GIT_")));
     }
@@ -1432,13 +1432,13 @@ mod tests {
         assert!(Build::read(&out).unwrap_err().to_string().contains("isn't the package"));
     }
 
-    /// A Next.js static export (`output: 'export'`) deploys as a static site, where forkrail used to
+    /// A Next.js static export (`output: 'export'`) deploys as a static site, where orbit used to
     /// refuse it: a visitor gets what Vercel serves for one, the pages by their names without
     /// `.html`, Next's redirects and the project's own routing keys around them, and the export's
     /// 404 page for what's not there; with a base path, all of it under that path.
     #[test]
     fn a_next_static_export_deploys_as_a_static_site() {
-        use forkrail_common::rules::{Engine, Outcome, Program, Request as Visit};
+        use orbit_common::rules::{Engine, Outcome, Program, Request as Visit};
         let dir = package::TempDir::new("next-export").unwrap();
         let opts = Options { prebuilt: true, ..options(dir.path()) };
         let site = |name: &str, config: &str, redirects: &str, files: &[&str], vercel_json: Option<&str>| -> PathBuf {
@@ -1466,11 +1466,11 @@ mod tests {
             let out = project.with_extension("out");
             let built = build(project, &request(), &opts, &out, &crate::buildlog::Terminal).unwrap();
             let read = |key: String| std::fs::read(out.join(key)).unwrap();
-            let program: Program = serde_json::from_slice(&read(forkrail_common::statics::rules_key(built.rules.as_deref().unwrap()))).unwrap();
-            let manifest: forkrail_common::statics::Manifest = serde_json::from_slice(&read(forkrail_common::statics::manifest_key(&built.static_files.as_ref().unwrap().id))).unwrap();
+            let program: Program = serde_json::from_slice(&read(orbit_common::statics::rules_key(built.rules.as_deref().unwrap()))).unwrap();
+            let manifest: orbit_common::statics::Manifest = serde_json::from_slice(&read(orbit_common::statics::manifest_key(&built.static_files.as_ref().unwrap().id))).unwrap();
             (built, program, manifest)
         };
-        let visit = |program: &Program, manifest: &forkrail_common::statics::Manifest, path: &str| {
+        let visit = |program: &Program, manifest: &orbit_common::statics::Manifest, path: &str| {
             let headers = hyper::HeaderMap::new();
             let d = Engine::new(program).unwrap().route(&Visit { method: "GET", path, query: None, host: "shop.example.dev", headers: &headers }, manifest);
             (d.outcome, d.status)
@@ -1506,7 +1506,7 @@ mod tests {
         ] {
             assert_eq!(visit(&program, &manifest, path), (outcome, status), "{path}");
         }
-        assert_eq!(manifest.files["/_next/static/chunks/a.js"].cache_control, forkrail_common::statics::IMMUTABLE, "Next's hashed files are cached for good");
+        assert_eq!(manifest.files["/_next/static/chunks/a.js"].cache_control, orbit_common::statics::IMMUTABLE, "Next's hashed files are cached for good");
 
         // With a trailing slash and a base path, as Next writes them both.
         let based = site(

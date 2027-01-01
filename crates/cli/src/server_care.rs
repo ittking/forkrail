@@ -1,4 +1,4 @@
-//! `forkrail server backup` and `restore`, as root on a server of one's own. The backups are made by
+//! `orbit server backup` and `restore`, as root on a server of one's own. The backups are made by
 //! the server's own process (`crates/server/src/backup`), which this asks as it asks control; a
 //! restore can't be, since it puts another store in that process's place. It's done here: the
 //! same program fills a new store from the bucket beside the old one, and only once it's whole do
@@ -12,8 +12,8 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, bail};
 use aws_sdk_lambda::primitives::Blob;
-use forkrail_common::boxes::{self, Job};
-use forkrail_common::install::{DASHBOARD_PROJECT, PROJECTS_PREFIX, SERVER_FUNCTION};
+use orbit_common::boxes::{self, Job};
+use orbit_common::install::{DASHBOARD_PROJECT, PROJECTS_PREFIX, SERVER_FUNCTION};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
@@ -21,24 +21,24 @@ use tokio::process::Command;
 use crate::deploy::Ctx;
 use crate::state::now_secs;
 
-pub const DATA: &str = "/var/lib/forkrail";
+pub const DATA: &str = "/var/lib/orbit";
 /// What a restore puts aside has this in its name.
 pub const BEFORE_RESTORE: &str = ".before-restore-";
 /// What Postgres may take to start with data that was just brought back.
 const POSTGRES_STARTS: Duration = Duration::from_secs(90);
 /// Set for a restore that's part of a move: which one of its two.
-pub(crate) const MOVE: &str = "FORKRAIL_MOVE";
+pub(crate) const MOVE: &str = "ORBIT_MOVE";
 /// The first, while the other server still runs: only fetches.
 pub(crate) const MOVE_AHEAD: &str = "ahead";
 /// There from when the second one puts everything in place until the move is over: what a server has
 /// of a move that was cut short may be replaced.
-pub(crate) const MOVING_HERE: &str = "/var/lib/forkrail/moving-here";
+pub(crate) const MOVING_HERE: &str = "/var/lib/orbit/moving-here";
 /// Says from where the folders are filled that wait for the second one.
-const AHEAD: &str = "/var/lib/forkrail/ahead";
-const PROGRAM: &str = "/usr/local/lib/forkrail/forkrail-server";
-const SETTINGS: &str = "/usr/local/lib/forkrail/settings.sh";
+const AHEAD: &str = "/var/lib/orbit/ahead";
+const PROGRAM: &str = "/usr/local/lib/orbit/orbit-server";
+const SETTINGS: &str = "/usr/local/lib/orbit/settings.sh";
 /// The user the store is, and nobody else.
-const USER: &str = "forkrail-control";
+const USER: &str = "orbit-control";
 /// The store and the code of its versions, unpacked: what a restore replaces.
 const FOLDERS: [&str; 2] = ["store", "deployments"];
 
@@ -52,7 +52,7 @@ pub struct At {
     /// The bucket's region, if the storage has regions.
     #[arg(long)]
     pub bucket_region: Option<String>,
-    /// The access key's ID. Its secret is asked for, or read from FORKRAIL_BACKUP_KEY.
+    /// The access key's ID. Its secret is asked for, or read from ORBIT_BACKUP_KEY.
     #[arg(long, value_name = "ID")]
     pub key_id: Option<String>,
 }
@@ -133,7 +133,7 @@ fn ago(at: u64) -> String {
 pub async fn backups_to(ctx: &Ctx, to: &str, at: &At) -> Result<()> {
     let (bucket, folder) = bucket(to)?;
     let key_id = asked("key-id", "The access key's ID", at.key_id.as_deref())?;
-    let key = secret("FORKRAIL_BACKUP_KEY", "the access key's secret")?;
+    let key = secret("ORBIT_BACKUP_KEY", "the access key's secret")?;
     eprintln!("Trying to write to {bucket}, and to read it again…");
     let answer = ask(ctx, json!({"op": "backups_to", "endpoint": at.endpoint, "region": at.bucket_region, "bucket": bucket, "folder": folder, "key_id": key_id, "key": key})).await?;
     let recovery = answer["recovery"].as_str().context("no recovery key in the answer")?;
@@ -202,7 +202,7 @@ pub async fn backups(ctx: &Ctx) -> Result<()> {
     let answer = ask(ctx, json!({"op": "backups"})).await?;
     let state = &answer["backups"];
     let Some(place) = state["place"].as_object() else {
-        println!("This server has no backups. `forkrail server backup --to BUCKET` starts them, on any S3-compatible storage.");
+        println!("This server has no backups. `orbit server backup --to BUCKET` starts them, on any S3-compatible storage.");
         return Ok(());
     };
     let text = |name: &str| place.get(name).and_then(Value::as_str);
@@ -211,7 +211,7 @@ pub async fn backups(ctx: &Ctx) -> Result<()> {
         println!("Last one {}, with {}", ago(at), size(state["last"]["bytes"].as_u64().unwrap_or_default()));
         said_of_disks(&state["last"]);
     } else {
-        println!("None is made yet{}. The first is made tonight, or now with `forkrail server backup`.", brought_back(state).unwrap_or_default());
+        println!("None is made yet{}. The first is made tonight, or now with `orbit server backup`.", brought_back(state).unwrap_or_default());
     }
     if let Some(folder) = state["from"]["folder"].as_str() {
         println!("Those from before {} are still in {}/{folder}", state["from"]["at"].as_u64().map(crate::state::rfc3339).unwrap_or_default(), text("bucket").unwrap_or_default());
@@ -314,16 +314,16 @@ pub(crate) async fn projects(ctx: Option<&Ctx>) -> Option<usize> {
 /// Put a backup in the place of what's on this server.
 pub async fn restore(ctx: Option<&Ctx>, ask: &Restore) -> Result<()> {
     if !root() || !Path::new(PROGRAM).exists() || !Path::new(SETTINGS).exists() {
-        bail!("this is run as root on a server that has forkrail: `forkrail install root@SERVER` puts it there, and this then brings the backup back");
+        bail!("this is run as root on a server that has orbit: `orbit install root@SERVER` puts it there, and this then brings the backup back");
     }
     let (bucket, folder_there) = bucket(&ask.from)?;
     let move_part = std::env::var(MOVE).ok();
     let key_id = asked("key-id", "The access key's ID", ask.at.key_id.as_deref())?;
-    let key = secret("FORKRAIL_BACKUP_KEY", "the access key's secret")?;
-    let recovery = secret("FORKRAIL_RECOVERY_KEY", "the backups' recovery key")?;
+    let key = secret("ORBIT_BACKUP_KEY", "the access key's secret")?;
+    let recovery = secret("ORBIT_RECOVERY_KEY", "the backups' recovery key")?;
     let region = ask.at.bucket_region.clone().unwrap_or_else(|| if ask.at.endpoint.is_some() { "auto".into() } else { "us-east-1".into() });
     let request = json!({
-        "place": {"endpoint": ask.at.endpoint, "region": region, "bucket": bucket, "folder": folder_there.unwrap_or_else(|| "forkrail".into())},
+        "place": {"endpoint": ask.at.endpoint, "region": region, "bucket": bucket, "folder": folder_there.unwrap_or_else(|| "orbit".into())},
         "access": {"key_id": key_id, "key": key}, "recovery": recovery, "name": ask.name, "list": ask.list, "ahead": move_part.as_deref() == Some(MOVE_AHEAD),
     });
 
@@ -375,11 +375,11 @@ pub async fn restore(ctx: Option<&Ctx>, ask: &Restore) -> Result<()> {
     }
 
     eprintln!("Putting it in place…");
-    let domain = ask.domain.clone().unwrap_or_else(|| about["base_domain"].as_str().filter(|d| *d != "forkrail.internal").unwrap_or("none").to_owned());
+    let domain = ask.domain.clone().unwrap_or_else(|| about["base_domain"].as_str().filter(|d| *d != "orbit.internal").unwrap_or("none").to_owned());
     if move_part.is_some() {
         std::fs::write(MOVING_HERE, &ask.from).context(MOVING_HERE)?;
     }
-    run("systemctl", &["stop", "forkrail-router.service", "forkrail-server.service"]).await?;
+    run("systemctl", &["stop", "orbit-router.service", "orbit-server.service"]).await?;
     let stamp = now_secs();
     let old = format!("before-restore-{stamp}");
     let mut moved = Vec::new();
@@ -394,13 +394,13 @@ pub async fn restore(ctx: Option<&Ctx>, ask: &Restore) -> Result<()> {
     disks(&Job::UseFilled { stamp }).await?;
     moved.extend(["disks", "postgres"].map(|name| Path::new(DATA).join(format!("{name}.{old}"))).into_iter().filter(|path| path.exists()));
     own_settings(&about)?;
-    let set = Command::new("bash").arg(SETTINGS).env("FORKRAIL_BASE_DOMAIN", &domain).status().await.context("running settings.sh")?;
-    let started = if set.success() { run("systemctl", &["start", "forkrail-server.service", "forkrail-router.service"]).await } else { Err(anyhow!("this server's settings couldn't be written")) };
+    let set = Command::new("bash").arg(SETTINGS).env("ORBIT_BASE_DOMAIN", &domain).env(orbit_common::install::APPS_DOMAIN_ENV, &domain).status().await.context("running settings.sh")?;
+    let started = if set.success() { run("systemctl", &["start", "orbit-server.service", "orbit-router.service"]).await } else { Err(anyhow!("this server's settings couldn't be written")) };
     if let Err(e) = started {
-        return Err(e.context(format!("the backup is in place, but forkrail doesn't start with it. What was here before is in {DATA}/*.{old}")));
+        return Err(e.context(format!("the backup is in place, but orbit doesn't start with it. What was here before is in {DATA}/*.{old}")));
     }
     if about["postgres"] == true && !listens(SocketAddr::from((boxes::HOST_ADDRESS, boxes::POSTGRES_PORT)), POSTGRES_STARTS).await {
-        eprintln!("warning: Postgres hasn't started yet, and the projects that use it wait for it: `journalctl -u forkrail-postgres -u forkrail-server` says why");
+        eprintln!("warning: Postgres hasn't started yet, and the projects that use it wait for it: `journalctl -u orbit-postgres -u orbit-server` says why");
     }
     // A new server's own: only its dashboard, which the backup has too.
     if had == Some(0) {
@@ -413,9 +413,13 @@ pub async fn restore(ctx: Option<&Ctx>, ask: &Restore) -> Result<()> {
     if move_part.is_some() {
         return Ok(());
     }
-    let address = std::fs::read_to_string("/etc/forkrail/server.env").ok().and_then(|s| s.lines().find_map(|l| l.strip_prefix("FORKRAIL_ADDRESS=").map(str::to_owned))).unwrap_or_default();
+    let env = std::fs::read_to_string("/etc/orbit/server.env").unwrap_or_default();
+    let value = |key: &str| env.lines().filter_map(|line| line.split_once('=')).find_map(|(name, value)| (name == key).then_some(value));
+    let address = value("ORBIT_ADDRESS").unwrap_or_default();
+    let console = value(orbit_common::install::CONSOLE_ORIGIN_ENV).filter(|origin| !origin.is_empty())
+        .map_or_else(|| format!("https://{address}:4747"), str::to_owned);
     println!("This server is what {} was at {}.", about["name"].as_str().unwrap_or("the other"), crate::state::rfc3339(about["at"].as_u64().unwrap_or_default()));
-    println!("The dashboard is at https://{address}:4747, and `forkrail sign-in` makes a link that signs you in.");
+    println!("The dashboard is at {console}, and `orbit sign-in` makes a link that signs you in.");
     if domain != "none" {
         println!("Point the DNS of {domain} and *.{domain} to {address}: visitors come here from then on.");
     }
@@ -423,7 +427,7 @@ pub async fn restore(ctx: Option<&Ctx>, ask: &Restore) -> Result<()> {
     if let Some(ctx) = ctx
         && let Ok(Some((now, _))) = crate::connect::missed::elsewhere(ctx).await
     {
-        println!("GitHub still tells {now} of pushes. Once this server is the one to stay: `forkrail server github`.");
+        println!("GitHub still tells {now} of pushes. Once this server is the one to stay: `orbit server github`.");
     }
     Ok(())
 }
@@ -456,7 +460,7 @@ async fn fill(new: &[PathBuf], request: &Value) -> Result<Option<Value>> {
         .stdout(Stdio::piped())
         .kill_on_drop(true)
         .spawn()
-        .context("running forkrail-server")?;
+        .context("running orbit-server")?;
     let mut input = child.stdin.take().context("its input")?;
     input.write_all(request.to_string().as_bytes()).await?;
     drop(input);
@@ -503,7 +507,7 @@ fn own_settings(about: &Value) -> Result<()> {
     std::os::unix::fs::OpenOptionsExt::mode(&mut new, 0o600);
     for (name, text) in about["settings"].as_object().into_iter().flatten() {
         let (true, Some(text)) = (matches!(name.as_str(), "server-more.env" | "router-more.env"), text.as_str()) else { continue };
-        match new.open(Path::new("/etc/forkrail").join(name)) {
+        match new.open(Path::new("/etc/orbit").join(name)) {
             Ok(mut file) => file.write_all(text.as_bytes())?,
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(e) => return Err(e).with_context(|| name.clone()),
@@ -512,29 +516,29 @@ fn own_settings(about: &Value) -> Result<()> {
     Ok(())
 }
 
-/// `forkrail server connect CODE` (`crates/server/src/cloud.rs`).
+/// `orbit server connect CODE` (`crates/server/src/cloud.rs`).
 pub async fn connect(ctx: &Ctx, code: &str) -> Result<()> {
-    eprintln!("Connecting this server to Forkrail Cloud (up to two minutes)...");
+    eprintln!("Connecting this server to Orbit Cloud (up to two minutes)...");
     let answer = ask(ctx, json!({"op": "cloud_connect", "code": code})).await?;
     let (server, team) = (answer["server"].as_str().unwrap_or_default(), answer["team"].as_str().unwrap_or_default());
     // The installer's page reads it too.
-    if std::env::var_os("FORKRAIL_MARKS").is_some() {
+    if std::env::var_os("ORBIT_MARKS").is_some() {
         println!("::cloud {} {server}", if answer["ready"] == true { "ready" } else { "waiting" });
     }
     if answer["ready"] == true {
-        println!("Connected to {team} on Forkrail Cloud, as {server}. Choose there which projects run on this server.");
+        println!("Connected to {team} on Orbit Cloud, as {server}. Choose there which projects run on this server.");
         return Ok(());
     }
     let why = answer["why"].as_str().unwrap_or("it didn't say why");
-    println!("Connected to {team} on Forkrail Cloud, as {server}, but it can't reach this server yet: {why}");
+    println!("Connected to {team} on Orbit Cloud, as {server}, but it can't reach this server yet: {why}");
     println!("Port 443 has to be open to the internet, here and in your provider's firewall. Cloud looks again by itself.");
     Ok(())
 }
 
-/// `forkrail server disconnect`.
+/// `orbit server disconnect`.
 pub async fn disconnect(ctx: &Ctx) -> Result<()> {
     let answer = ask(ctx, json!({"op": "cloud_disconnect"})).await?;
-    println!("This server isn't connected to Forkrail Cloud any more. What's on it stays, and goes on at its own addresses.");
+    println!("This server isn't connected to Orbit Cloud any more. What's on it stays, and goes on at its own addresses.");
     if answer["told"] != true {
         println!("Cloud couldn't be told: remove {} there too, under Servers.", answer["disconnected"].as_str().unwrap_or("the server"));
     }

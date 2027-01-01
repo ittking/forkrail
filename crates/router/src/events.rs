@@ -1,5 +1,5 @@
 //! What the router sees that a team wants to hear about, sent to the install's events queue
-//! (`FORKRAIL_EVENTS_QUEUE`, deploy/install/notify.yaml): an attack the system mitigations are
+//! (`ORBIT_EVENTS_QUEUE`, deploy/install/notify.yaml): an attack the system mitigations are
 //! refusing (`attack.detected`, shield.rs, at most every 10 minutes) and a custom domain's
 //! certificate failing to renew (`domain.certificate.renew.failed`, certs.rs, the issuer only, once
 //! as it starts failing). The notifier (deploy/notify) posts them to the team's webhooks and tells
@@ -23,7 +23,7 @@ struct Queue {
 }
 
 static QUEUE: OnceLock<Queue> = OnceLock::new();
-/// Control's queue for spend pauses (`FORKRAIL_SPEND_QUEUE`, deploy/install/control.yaml): it
+/// Control's queue for spend pauses (`ORBIT_SPEND_QUEUE`, deploy/install/control.yaml): it
 /// records each, and sets the paused function's reserved concurrency to 0.
 static SPEND_QUEUE: OnceLock<Queue> = OnceLock::new();
 
@@ -43,12 +43,12 @@ pub async fn start(url: String) {
     let _ = QUEUE.set(Queue { client, url, region });
 }
 
-/// An event's whole body, as forkrail's other events are (crates/cli/src/events.rs). `id` None: a
+/// An event's whole body, as orbit's other events are (crates/cli/src/events.rs). `id` None: a
 /// new one.
 fn envelope(kind: &str, id: Option<&str>, region: &str, payload: Value) -> Value {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
     json!({
-        "id": id.map_or_else(|| format!("evt_{}", forkrail_common::random_hex(12)), str::to_owned),
+        "id": id.map_or_else(|| format!("evt_{}", orbit_common::random_hex(12)), str::to_owned),
         "type": kind,
         "createdAt": now,
         "payload": payload,
@@ -60,7 +60,7 @@ fn envelope(kind: &str, id: Option<&str>, region: &str, payload: Value) -> Value
 /// notifier, which handles each id once, tells the team once (both regions see a budget reached).
 pub fn id_of(what: &str) -> String {
     use sha2::Digest;
-    format!("evt_{}", &forkrail_common::hex(&sha2::Sha256::digest(what.as_bytes()))[..24])
+    format!("evt_{}", &orbit_common::hex(&sha2::Sha256::digest(what.as_bytes()))[..24])
 }
 
 /// Send one, in the background (a spend pause to control's queue too).

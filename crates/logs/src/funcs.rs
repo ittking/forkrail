@@ -1064,7 +1064,7 @@ mod tests {
     #[test]
     fn like_patterns() {
         for (s, p, yes) in [
-            ("system.slice/forkrail-router@a.service", "%forkrail-router@%", true),
+            ("system.slice/orbit-router@a.service", "%orbit-router@%", true),
             ("abc", "a%c", true),
             ("abcabd", "a%d", true),
             ("abc", "a_c", true),

@@ -8,7 +8,7 @@ how much memory, how long it waits on I/O, and how its traffic arrives. So it's 
 simulated, per function:
 
 1. Profile: run the function's requests one at a time at a reference size (1,769 MB), with the
-   router's FORKRAIL_PROFILE_PCT=100. For each request the worker reports the CPU it used over
+   router's ORBIT_PROFILE_PCT=100. For each request the worker reports the CPU it used over
    time (`cpu_profile`: samples a few ms apart), its memory cost and how long it took. A request
    becomes a list of phases: CPU work, then waiting, then CPU work, and so on.
 2. Model Lambda's CPU: below 1,769 MB the environment gets a quota of s = MB / 1769 of a core in
@@ -22,7 +22,7 @@ simulated, per function:
    a worker is kept idle only while that's cheaper than a new invocation, so the time depends on
    the memory size), cold starts and warm thaws, and the workers' CPU shared among their
    requests' CPU phases under the quota.
-4. Search: every memory size and CPU budget (FORKRAIL_CPU_TARGET_PCT). Keep those whose p50 and
+4. Search: every memory size and CPU budget (ORBIT_CPU_TARGET_PCT). Keep those whose p50 and
    p95 latency, per route and overall, stay within the tolerance (default 20%, plus --slack-ms,
    default 50 ms) of the same requests run alone at the reference size. Pick the cheapest. The
    slack is for sparse traffic: there, most requests wake a frozen environment (15-25 ms), at
@@ -66,7 +66,7 @@ RETIRE_BEFORE_WORKER_MS = 5_000
 
 
 def economic_idle_ms(memory_mb):
-    """FORKRAIL_IDLE_MS=auto: how long an idle worker is worth keeping, as in
+    """ORBIT_IDLE_MS=auto: how long an idle worker is worth keeping, as in
     crates/common/src/routes.rs (an invocation costs about what this much idle time does)."""
     return max(5, 15_360 // max(128, memory_mb))
 
@@ -670,8 +670,8 @@ def cmd_tune(args):
     print(row(best_any) + "   cheapest at any latency")
     if ok:
         best = min(ok, key=lambda r: r["cost_month"])
-        print(f"\nrecommended: --memory-size {best['memory_mb']}, FORKRAIL_CPU_TARGET_PCT={best['cpu_target']}, "
-              f"FORKRAIL_MAX_INFLIGHT={best['max_inflight']}: ${best['cost_month']:.2f}/month at this traffic, "
+        print(f"\nrecommended: --memory-size {best['memory_mb']}, ORBIT_CPU_TARGET_PCT={best['cpu_target']}, "
+              f"ORBIT_MAX_INFLIGHT={best['max_inflight']}: ${best['cost_month']:.2f}/month at this traffic, "
               f"p50 {best['p50']:.0f} ms, p95 {best['p95']:.0f} ms")
     if args.json:
         with open(args.json, "w") as f:
@@ -794,8 +794,8 @@ def main():
     common.add_argument("--tolerance", type=float, default=0.2, help="allowed latency increase at p50 and p95")
     common.add_argument("--slack-ms", type=float, default=50.0, help="allowed on top of the tolerance, in ms (thaws on sparse traffic)")
     common.add_argument("--max-inflight", type=int, nargs="+", default=[10, 64])
-    common.add_argument("--idle-ms", default="auto", help="the router's FORKRAIL_IDLE_MS: auto (by memory size) or milliseconds")
-    common.add_argument("--headroom-pct", type=int, default=0, help="the router's FORKRAIL_HEADROOM_PCT (0: no spares)")
+    common.add_argument("--idle-ms", default="auto", help="the router's ORBIT_IDLE_MS: auto (by memory size) or milliseconds")
+    common.add_argument("--headroom-pct", type=int, default=0, help="the router's ORBIT_HEADROOM_PCT (0: no spares)")
     common.add_argument("--seed", type=int, default=1)
     tune = sub.add_parser("tune", parents=[common])
     tune.add_argument("profile")

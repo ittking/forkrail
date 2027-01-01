@@ -1,16 +1,16 @@
 /*
- * The dashboard's own table, `forkrail-web` (deploy/install/web.yaml): people and their ways of
+ * The dashboard's own table, `orbit-web` (deploy/install/web.yaml): people and their ways of
  * signing in, the team and its members, sessions, terminals' tokens, logins under way and the
  * audit trail. `accounts.ts` and `tokens.ts` say what each item is; this file only reads and
  * writes them.
  *
- * Notifications (`notifications.ts`; the sender function `forkrail-notify` writes some of them):
+ * Notifications (`notifications.ts`; the sender function `orbit-notify` writes some of them):
  * - `user#<uid>` / `notify`: a person's settings: `email`, `email_verified_at`, `email_pending
  *   {email, token_sha256, expires}` and `off {<type>: ['web'|'email']}`, the channels turned off.
  * - `notif#<uid>` / `<ISO time with ms>#<8 hex>`: one notification, written by the sender:
  *   `type, title, body, link?, project?, at`, then `read_at` and `archived_at` set here; `ttl` a year.
  * - `notify` / `email`: how the install sends email (`mode` off, ses or smtp, and its settings);
- *   `smtp_password` is KMS ciphertext under `alias/forkrail-notify`, which only the sender decrypts.
+ *   `smtp_password` is KMS ciphertext under `alias/orbit-notify`, which only the sender decrypts.
  * - `notify` / `webhook#<id>`: a webhook (`url, events, projects, secret`: ciphertext the same way),
  *   with `last`, its last delivery, written by the sender; at most 20.
  * - `webhook#<id>` / `<ISO time with ms>#<8 hex>`: one try of a delivery, written by the sender, 30 days.
@@ -52,22 +52,22 @@ import {
 import { client } from './aws.ts'
 
 /** The install's table, as deploy/install/web.yaml names it. */
-export const TABLE_NAME = 'forkrail-web'
+export const TABLE_NAME = 'orbit-web'
 
 const onLambda = !!process.env.AWS_LAMBDA_FUNCTION_NAME
 
 /**
- * The table this server uses: always the install's on forkrail. A laptop can use another one, a
- * table of its own shaped like deploy/install/web.yaml's, with FORKRAIL_WEB_TABLE. A dev server still set up for the
- * Postgres days (FORKRAIL_POSTGRES_SCHEMA, a schema of its own) is refused rather than let it
+ * The table this server uses: always the install's on orbit. A laptop can use another one, a
+ * table of its own shaped like deploy/install/web.yaml's, with ORBIT_WEB_TABLE. A dev server still set up for the
+ * Postgres days (ORBIT_POSTGRES_SCHEMA, a schema of its own) is refused rather than let it
  * write its stand-in people into the real table.
  */
 export function table(): string {
   if (onLambda) return TABLE_NAME
-  const named = process.env.FORKRAIL_WEB_TABLE
+  const named = process.env.ORBIT_WEB_TABLE
   if (named) return named
-  if (process.env.FORKRAIL_POSTGRES_SCHEMA) {
-    throw new Error('FORKRAIL_POSTGRES_SCHEMA asks for test data, but people are kept in DynamoDB now: set FORKRAIL_WEB_TABLE to a table of your own')
+  if (process.env.ORBIT_POSTGRES_SCHEMA) {
+    throw new Error('ORBIT_POSTGRES_SCHEMA asks for test data, but people are kept in DynamoDB now: set ORBIT_WEB_TABLE to a table of your own')
   }
   return TABLE_NAME
 }
@@ -312,7 +312,7 @@ export const keys = {
   passwords: { pk: 'signin', sk: 'passwords' } as Key,
   /** The passwords tried in one ten-minute window: from an address, for a name, or all the wrong ones (`all`). */
   signInTries: (of: string, window: number): Key => ({ pk: `signin-tries#${of}`, sk: String(window) }),
-  /** A one-time link into the dashboard, by its secret's hash: root's, made on the server (`forkrail sign-in`), or an owner's for someone on the team (`uid`). */
+  /** A one-time link into the dashboard, by its secret's hash: root's, made on the server (`orbit sign-in`), or an owner's for someone on the team (`uid`). */
   signInLink: (hash: string): Key => ({ pk: `signin#${hash}`, sk: 'link' }),
   /** The last user id given out. */
   userIds: { pk: 'counter', sk: 'users' } as Key,

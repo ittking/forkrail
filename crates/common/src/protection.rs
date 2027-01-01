@@ -41,7 +41,7 @@ pub struct ProtectionConfig {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub keys: Vec<String>,
     /// Where a browser without access is sent: the dashboard's origin
-    /// (`https://forkrail-web.forkrail.com`), whose `/protection` page grants it.
+    /// (`https://orbit-web.apps.oopc.cc`), whose `/protection` page grants it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub login: Option<String>,
     /// The scope of projects without settings of their own. Off when unset, as before C3.
@@ -68,7 +68,7 @@ fn is_off(scope: &ProtectionScope) -> bool {
 pub struct Protection {
     #[serde(default)]
     pub scope: ProtectionScope,
-    /// Any member of the project's team may sign in (forkrail Authentication).
+    /// Any member of the project's team may sign in (orbit Authentication).
     #[serde(default = "yes", skip_serializing_if = "is_true")]
     pub members: bool,
     /// The password's version while one is set: changing it makes a new version, which ends every
@@ -269,7 +269,7 @@ mod tests {
     #[test]
     fn validation() {
         let key = "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo";
-        let ok = ProtectionConfig { keys: vec![key.into()], login: Some("https://forkrail-web.forkrail.com".into()), default: ProtectionScope::Standard };
+        let ok = ProtectionConfig { keys: vec![key.into()], login: Some("https://orbit-web.apps.oopc.cc".into()), default: ProtectionScope::Standard };
         assert!(ok.validate().is_ok());
         for bad in [&key[1..], "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURp", "11qYAYKxCrfVS+7TyWQHOg7hcvPapiMlrwIaaPcHURo"] {
             assert!(ProtectionConfig { keys: vec![bad.into()], ..ok.clone() }.validate().is_err(), "{bad}");
@@ -281,7 +281,7 @@ mod tests {
         let p = Protection {
             trusted_ips: Some(TrustedIps { scope: TrustedScope::All, addresses: vec!["10.0.0.0/8".into(), "2001:db8::1".into()] }),
             options_paths: vec!["/api".into()],
-            exceptions: vec!["app-git-main.forkrail.com".into()],
+            exceptions: vec!["app-git-main.apps.oopc.cc".into()],
             bypass: vec!["ab".repeat(32)],
             ..Protection::default()
         };
@@ -289,7 +289,7 @@ mod tests {
         assert!(Protection { trusted_ips: Some(TrustedIps { addresses: vec!["10.0.0.0/40".into()], ..Default::default() }), ..p.clone() }.validate().is_err());
         assert!(Protection { trusted_ips: Some(TrustedIps::default()), ..p.clone() }.validate().is_err());
         assert!(Protection { options_paths: vec!["api".into()], ..p.clone() }.validate().is_err());
-        assert!(Protection { exceptions: vec!["App.forkrail.com".into()], ..p.clone() }.validate().is_err());
+        assert!(Protection { exceptions: vec!["App.apps.oopc.cc".into()], ..p.clone() }.validate().is_err());
         assert!(Protection { bypass: vec!["AB".repeat(32)], ..p.clone() }.validate().is_err());
     }
 }

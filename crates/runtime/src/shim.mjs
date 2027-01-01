@@ -1,5 +1,5 @@
-// forkrail shim, preloaded into the user's Node app with `node --import`. The app's code is
-// never changed. It talks to the runtime with JSON lines on the fd in FORKRAIL_CONTROL_FD,
+// orbit shim, preloaded into the user's Node app with `node --import`. The app's code is
+// never changed. It talks to the runtime with JSON lines on the fd in ORBIT_CONTROL_FD,
 // written synchronously so nothing is lost when the process dies right after.
 //
 // - Reports where the app's HTTP server listens. That tells the runtime the app is ready and
@@ -8,7 +8,7 @@
 //   default (5 s) would close pooled connections under it, at once after Lambda thaws a frozen
 //   environment.
 // - Runs each request in an AsyncLocalStorage context holding the router's request id.
-// - Stamps each answer with the id of the request it answers (`x-forkrail-reply-to`), which the
+// - Stamps each answer with the id of the request it answers (`x-orbit-reply-to`), which the
 //   runtime checks and takes off: bytes an app writes outside an answer (to its socket, after the
 //   answer ended) would otherwise be read as the next request's answer on that connection, which
 //   may be another visitor's.
@@ -21,18 +21,18 @@
 // - Reports each outgoing HTTP call (fetch and undici, node:http and node:https) with the request
 //   it was made for, as a `fetch` message: method, URL, status or error, start and duration. It
 //   listens on Node's diagnostics channels, so nothing is patched. The router masks the URL.
-// - Carries the loop guard's mark (`x-forkrail-loop`, from the request being served) on each
+// - Carries the loop guard's mark (`x-orbit-loop`, from the request being served) on each
 //   outgoing call to one of the install's own hosts, and on no other call, so the router can stop
 //   a chain of calls back to the install (crates/router/src/loops.rs). The hosts are in the file
-//   FORKRAIL_OWN_HOSTS_FILE names, which the runtime rewrites when the router's list changes.
+//   ORBIT_OWN_HOSTS_FILE names, which the runtime rewrites when the router's list changes.
 // - Exits if the runtime dies. On Lambda the environment goes with it anyway, but a local
 //   router kills workers with SIGKILL, which would leave the app running and holding its port.
 // - Sends Vercel Queues' calls (`*.vercel-queue.com`) to the runtime, which makes them to the
-//   router as the live worker (FORKRAIL_QUEUE).
+//   router as the live worker (ORBIT_QUEUE).
 // - Puts Vercel's cache purges and `addCacheTag` in the request context (`@vercel/functions`'
 //   `invalidateByTag`, `dangerouslyDeleteByTag`, by source image, and `addCacheTag`): purges go to
 //   the runtime (`purge.rs`), tags onto the answer's `Vercel-Cache-Tag` as its head goes out.
-// - Lets a server prime itself before the runtime is told it's ready (`forkrail.prime`, below).
+// - Lets a server prime itself before the runtime is told it's ready (`orbit.prime`, below).
 // - Compiles CommonJS modules with the code cache the deployment was shipped with, and makes the
 //   next one when the runtime asks, from what the app has compiled by then (`compileCommonJs`,
 //   below; crates/runtime/src/codecache.rs).
@@ -52,7 +52,7 @@ import net from 'node:net';
 import querystring from 'node:querystring';
 import { PassThrough, Readable } from 'node:stream';
 
-const control = Number(process.env.FORKRAIL_CONTROL_FD) || null;
+const control = Number(process.env.ORBIT_CONTROL_FD) || null;
 const runtime = process.ppid;
 const requests = new AsyncLocalStorage();
 let server = null;
@@ -82,19 +82,19 @@ globalThis[Symbol.for('@vercel/request-context')] ??= { get: () => vercelContext
 // router the worker) until it settles; without it Next would track the work only in its own
 // process, which Lambda freezes as soon as the invocation returns. A server that calls Next's
 // handlers itself (crates/runtime/src/next) passes the same function as `ctx.waitUntil`, from
-// `globalThis[Symbol.for('forkrail.waitUntil')]`.
+// `globalThis[Symbol.for('orbit.waitUntil')]`.
 globalThis[Symbol.for('@next/request-context')] ??= { get: () => ({ waitUntil }) };
-globalThis[Symbol.for('forkrail.waitUntil')] = waitUntil;
+globalThis[Symbol.for('orbit.waitUntil')] = waitUntil;
 
-// Edge Config: the stores this project reads, which the runtime keeps in FORKRAIL_EDGE_CONFIG_DIR
+// Edge Config: the stores this project reads, which the runtime keeps in ORBIT_EDGE_CONFIG_DIR
 // as `<id>.json` (`{"digest","items"}`) and replaces, by a rename, before a request that needs a
 // newer version reaches the app (crates/runtime/src/edgeconfig.rs). `@vercel/edge-config` and
 // `@vercel/global-config` ask this global first, for any connection string, so their reads are a
 // lookup here and never a request. A store that isn't here (not connected to the project, or the
 // app run some other way) gives null, and the SDK asks the network. Each version is parsed once and
 // frozen: one request can't change what the next reads.
-const EDGE_CONFIG_DIR = process.env.FORKRAIL_EDGE_CONFIG_DIR ?? '';
-delete process.env.FORKRAIL_EDGE_CONFIG_DIR;
+const EDGE_CONFIG_DIR = process.env.ORBIT_EDGE_CONFIG_DIR ?? '';
+delete process.env.ORBIT_EDGE_CONFIG_DIR;
 const edgeConfigs = new Map();
 
 function deepFreeze(value) {
@@ -127,15 +127,15 @@ function edgeConfig(id) {
 }
 if (EDGE_CONFIG_DIR) globalThis[Symbol.for('privateEdgeConfig')] ??= { get: edgeConfig };
 
-// Purges by tag go to the runtime on the loopback port it names in FORKRAIL_PURGE, with its
+// Purges by tag go to the runtime on the loopback port it names in ORBIT_PURGE, with its
 // secret (`127.0.0.1:<port>:<secret>`, taken out of the app's environment), which sends them to
 // the router as this invocation's worker: they purge this deployment's project and environment,
 // as Vercel's do. One line of JSON each way; the promise settles when the router has it (and, on a
 // router that isn't home, when home has it). A raw socket, so it isn't reported as the app's own
-// outgoing call. Without FORKRAIL_PURGE (the app run some other way) purges do nothing, as off
+// outgoing call. Without ORBIT_PURGE (the app run some other way) purges do nothing, as off
 // Vercel.
-const PURGE_AT = process.env.FORKRAIL_PURGE ?? '';
-delete process.env.FORKRAIL_PURGE;
+const PURGE_AT = process.env.ORBIT_PURGE ?? '';
+delete process.env.ORBIT_PURGE;
 const PURGE_TIMEOUT_MS = 30_000;
 
 function purgeCall(op, value, { src = false, options } = {}) {
@@ -178,14 +178,14 @@ const purge = {
 
 // Vercel Queues (`@vercel/queue`, and the Workflow SDK's queue): its calls to the queue service,
 // `https://<region>.vercel-queue.com/api/v3/topic/…`, go to the runtime on the loopback port it
-// names in FORKRAIL_QUEUE, with its secret (`127.0.0.1:<port>:<secret>`, taken out of the app's
+// names in ORBIT_QUEUE, with its secret (`127.0.0.1:<port>:<secret>`, taken out of the app's
 // environment), which makes each one again to the router as this invocation's worker: messages are
 // this deployment's own (crates/common/src/queue.rs). Method, path, headers and body are the
 // app's; the token the client sends is never read. Every other call is the platform's own fetch,
-// untouched. Without FORKRAIL_QUEUE (the app run some other way) the calls go out as they are.
-const QUEUE_AT = process.env.FORKRAIL_QUEUE ?? '';
-delete process.env.FORKRAIL_QUEUE;
-const QUEUE_SECRET_HEADER = 'x-forkrail-queue';
+// untouched. Without ORBIT_QUEUE (the app run some other way) the calls go out as they are.
+const QUEUE_AT = process.env.ORBIT_QUEUE ?? '';
+delete process.env.ORBIT_QUEUE;
+const QUEUE_SECRET_HEADER = 'x-orbit-queue';
 const QUEUE_HOST_SUFFIX = '.vercel-queue.com';
 const [queueHost, queuePort, queueSecret] = QUEUE_AT.split(':');
 const QUEUE_ORIGIN = queueSecret ? `http://${queueHost}:${queuePort}` : null;
@@ -254,7 +254,7 @@ function cacheTagging(res) {
   };
 }
 
-const REPLY_HEADER = 'x-forkrail-reply-to';
+const REPLY_HEADER = 'x-orbit-reply-to';
 
 // ---- WebSockets ----
 //
@@ -267,7 +267,7 @@ const REPLY_HEADER = 'x-forkrail-reply-to';
 // `@vercel/functions`' `upgradeWebSocket()`, which asks the request context's `upgradeWebSocket()`
 // for `{ req, socket, head }`, as on Vercel. A handler that doesn't answers as it would any request,
 // and the connection closes behind it.
-const UPGRADE = Symbol('forkrail.upgrade');
+const UPGRADE = Symbol('orbit.upgrade');
 
 function takesUpgrades() {}
 
@@ -348,7 +348,7 @@ http.Server.prototype.emit = function (event, ...args) {
     const [req, socket, head] = args;
     if (!ownUpgradeListeners(this)) return this.emit('request', req, upgradeAsRequest(req, socket, head));
     upgradeState(req, socket, head, null);
-    const id = req.headers['x-forkrail-request-id'];
+    const id = req.headers['x-orbit-request-id'];
     return requests.run(id, () => vercelContext.run(contextOf(req, null), () => emit.call(this, event, ...args)));
   }
   if (event === 'request') {
@@ -357,7 +357,7 @@ http.Server.prototype.emit = function (event, ...args) {
       serveCodeCache(res);
       return true;
     }
-    const id = req.headers['x-forkrail-request-id'];
+    const id = req.headers['x-orbit-request-id'];
     if (typeof id === 'string') {
       requestsServed += 1;
       if (!res.headersSent) res.setHeader(REPLY_HEADER, id);
@@ -386,7 +386,7 @@ http.Server.prototype.emit = function (event, ...args) {
 // otherwise fall to the first request. On Lambda the start runs at full speed whatever the
 // function's size, and a request at the size's share of a core (0.36 at 640 MB), so what a
 // framework loads and compiles for its first render costs a visitor two to three times what it
-// costs here. A server entry sets `globalThis[Symbol.for('forkrail.prime')]` to a function before
+// costs here. A server entry sets `globalThis[Symbol.for('orbit.prime')]` to a function before
 // it listens; it's called once the server listens, with `{ host, port, origin, deadline }` (the
 // server's own loopback address; `deadline` in ms since the epoch), and may ask its own server for
 // pages or call its handlers. The runtime hears "ready" when the function settles, throws, or
@@ -394,13 +394,13 @@ http.Server.prototype.emit = function (event, ...args) {
 // The deadline keeps the whole start inside what the runtime allows an app (9 s; Lambda's init
 // ends at 10): PRIME_END_MS after the process began, and never more than PRIME_MAX_MS of priming.
 // A function that returns an object has it kept with the outcome, for the runtime's log.
-// FORKRAIL_PRIME=0 in the project's env vars turns it off.
+// ORBIT_PRIME=0 in the project's env vars turns it off.
 const PRIME_END_MS = 5000;
-const PRIME_MAX_MS = Math.min(Number(process.env.FORKRAIL_PRIME_MAX_MS) || 3000, 4000);
+const PRIME_MAX_MS = Math.min(Number(process.env.ORBIT_PRIME_MAX_MS) || 3000, 4000);
 
 async function primed(address) {
-  const prime = globalThis[Symbol.for('forkrail.prime')];
-  if (typeof prime !== 'function' || process.env.FORKRAIL_PRIME === '0' || typeof address === 'string') return null;
+  const prime = globalThis[Symbol.for('orbit.prime')];
+  if (typeof prime !== 'function' || process.env.ORBIT_PRIME === '0' || typeof address === 'string') return null;
   const began = performance.now();
   const budget = Math.min(PRIME_MAX_MS, PRIME_END_MS - process.uptime() * 1000);
   if (budget < 50) return { ms: 0, outcome: 'skipped' };
@@ -418,7 +418,7 @@ async function primed(address) {
     outcome = await Promise.race([work.then((did) => (did && typeof did === 'object' ? `ok ${JSON.stringify(did)}`.slice(0, 300) : 'ok')), late]);
   } catch (error) {
     outcome = 'failed';
-    console.error('forkrail: priming failed (the app starts without it):', error);
+    console.error('orbit: priming failed (the app starts without it):', error);
   }
   clearTimeout(timer);
   return { ms: Math.round(performance.now() - began), outcome };
@@ -428,13 +428,13 @@ async function primed(address) {
 // that a cold start reads compiled code instead of compiling every module again. It's made after
 // the app has run, as Vercel makes theirs: what V8 compiled to start the app and to answer the
 // requests since, the functions it compiled only when a request first called them included.
-// FORKRAIL_CODE_CACHE_SECRET turns it on; the runtime asks for the cache with it, on a request of
+// ORBIT_CODE_CACHE_SECRET turns it on; the runtime asks for the cache with it, on a request of
 // its own (CODE_CACHE_HEADER), which the app never sees, and the deploy ships it with the
-// project's next deployment, at FORKRAIL_CJS_CACHE. Never fails the app.
+// project's next deployment, at ORBIT_CJS_CACHE. Never fails the app.
 //
 // A production deployment has one of its own too, which grows as its requests reach more of its
 // code. The runtime downloads it while Node starts (livecache.rs) and puts it, whole, at
-// FORKRAIL_CJS_LIVE, an empty file when there's none: modules are read from it as soon as it's
+// ORBIT_CJS_LIVE, an empty file when there's none: modules are read from it as soon as it's
 // there, and from the shipped one until then. Nothing waits for it.
 //
 // It's one file (`cjsPack`), read whole at the first module: a new Lambda environment reads each
@@ -449,16 +449,16 @@ async function primed(address) {
 // while source maps are on or after something replaced Node's wrapper. ES modules have none: Node
 // compiles them itself, and its own compile cache, a file per module, made cold starts on Lambda
 // slower, not faster.
-const CODE_CACHE_HEADER = 'x-forkrail-code-cache';
-const CODE_CACHE_SECRET = process.env.FORKRAIL_CODE_CACHE_SECRET ?? '';
-const CJS_SHIPPED = process.env.FORKRAIL_CJS_CACHE ?? '';
-const CJS_LIVE = process.env.FORKRAIL_CJS_LIVE ?? '';
-delete process.env.FORKRAIL_CODE_CACHE_SECRET;
-delete process.env.FORKRAIL_CJS_CACHE;
-delete process.env.FORKRAIL_CJS_LIVE;
+const CODE_CACHE_HEADER = 'x-orbit-code-cache';
+const CODE_CACHE_SECRET = process.env.ORBIT_CODE_CACHE_SECRET ?? '';
+const CJS_SHIPPED = process.env.ORBIT_CJS_CACHE ?? '';
+const CJS_LIVE = process.env.ORBIT_CJS_LIVE ?? '';
+delete process.env.ORBIT_CODE_CACHE_SECRET;
+delete process.env.ORBIT_CJS_CACHE;
+delete process.env.ORBIT_CJS_LIVE;
 // The most of a cache one answer holds, zipped: the runtime's answer carries it in base64, under
 // Lambda's 6 MB.
-const CODE_CACHE_MAX_BYTES = Number(process.env.FORKRAIL_CODE_CACHE_MAX_BYTES) || 4 << 20;
+const CODE_CACHE_MAX_BYTES = Number(process.env.ORBIT_CODE_CACHE_MAX_BYTES) || 4 << 20;
 // The modules compiled here, by the name of their cache; and how many took one, `live` of them the
 // deployment's own.
 const cjsScripts = new Map();
@@ -467,8 +467,8 @@ const cjsCounts = { read: 0, live: 0, compiled: 0, rejected: 0 };
 let requestsServed = 0;
 // What the module pack's reader (module-pack.cjs), loaded before this, says of itself: how many
 // modules it read, and the last one's text with the name its code cache goes by.
-const modulePack = globalThis[Symbol.for('forkrail.modulePack')];
-delete globalThis[Symbol.for('forkrail.modulePack')];
+const modulePack = globalThis[Symbol.for('orbit.modulePack')];
+delete globalThis[Symbol.for('orbit.modulePack')];
 if (CODE_CACHE_SECRET) compileCommonJs();
 
 // The pack: `FRCC1\n`, the index's length (u32, little-endian), the index (JSON, each module's
@@ -633,10 +633,10 @@ async function serveCodeCache(res) {
     }
     res.writeHead(200, {
       'content-type': 'application/zstd',
-      'x-forkrail-code-cache-files': String(kept.length),
-      'x-forkrail-code-cache-left': String(caches.length - kept.length),
-      'x-forkrail-code-cache-node': process.version,
-      'x-forkrail-code-cache-requests': String(requestsServed),
+      'x-orbit-code-cache-files': String(kept.length),
+      'x-orbit-code-cache-left': String(caches.length - kept.length),
+      'x-orbit-code-cache-node': process.version,
+      'x-orbit-code-cache-requests': String(requestsServed),
     });
     res.end(zipped);
   } catch (error) {
@@ -650,7 +650,7 @@ function sameSecret(given) {
   return process.getBuiltinModule('node:crypto').timingSafeEqual(Buffer.from(given), Buffer.from(CODE_CACHE_SECRET));
 }
 
-// `caches` ([name, data]) as one pack, zipped (forkrail_common's codecache.rs reads it).
+// `caches` ([name, data]) as one pack, zipped (orbit_common's codecache.rs reads it).
 function zippedPack(caches) {
   const { constants, zstdCompress } = process.getBuiltinModule('node:zlib');
   // A quarter smaller than gzip makes it, in less time; higher levels take many times as long.
@@ -724,7 +724,7 @@ async function viaFetch(app, req, res) {
   stream.pipe(res);
 }
 
-globalThis[Symbol.for('forkrail.serve')] = (module, entry) => {
+globalThis[Symbol.for('orbit.serve')] = (module, entry) => {
   // After the entry's own start-up: an app that listened, or asked to, is left alone.
   setImmediate(() => {
     if (listenAsked || server !== null) return;
@@ -753,10 +753,10 @@ globalThis[Symbol.for('forkrail.serve')] = (module, entry) => {
 
 // ---- Per-file functions (Vercel's `api/*.js`, `api/*.ts`) ----
 //
-// A deployment of them is one Node app: the build writes `.forkrail/functions.mjs`
+// A deployment of them is one Node app: the build writes `.orbit/functions.mjs`
 // (crates/cli/src/nodefns.rs), which hands this its functions, each with the file it came from,
 // its URL paths and a loader. One server takes every request and runs the function the router's
-// routes reached (`x-forkrail-function`), else the one the path is. A function's module is loaded
+// routes reached (`x-orbit-function`), else the one the path is. A function's module is loaded
 // on its first request, so one that fails to load fails only its own requests.
 //
 // Each runs as on Vercel (`@vercel/node`, Apache-2.0, whose shapes and helpers this follows):
@@ -766,7 +766,7 @@ globalThis[Symbol.for('forkrail.serve')] = (module, entry) => {
 //   `req.query`, `req.cookies`, `req.body`, `res.status()`, `res.send()`, `res.json()` and
 //   `res.redirect()`. An app with its own `listen` (Express) is called as it is.
 
-const FUNCTION_HEADER = 'x-forkrail-function';
+const FUNCTION_HEADER = 'x-orbit-function';
 const HTTP_METHODS = ['GET', 'HEAD', 'OPTIONS', 'POST', 'PUT', 'DELETE', 'PATCH'];
 const NOT_FOUND = 'The page could not be found.\n\nNOT_FOUND\n';
 const FAILED = 'A server error has occurred\n\nFUNCTION_INVOCATION_FAILED\n';
@@ -780,7 +780,7 @@ function segmentsOf(file) {
 
 const dynamicName = (segment) => (segment.startsWith('[') && segment.endsWith(']') && segment.length > 2 ? segment.slice(1, -1) : null);
 
-globalThis[Symbol.for('forkrail.functions')] = (functions, { middleware = [] } = {}) => {
+globalThis[Symbol.for('orbit.functions')] = (functions, { middleware = [] } = {}) => {
   const exact = new Map();
   const dynamic = [];
   // The project's Routing Middleware: named by the router only, never a path anyone can ask for.
@@ -822,13 +822,13 @@ globalThis[Symbol.for('forkrail.functions')] = (functions, { middleware = [] } =
 
 // ---- A Build Output's functions (Vercel's `.vercel/output/functions`) ----
 //
-// The build writes `.forkrail/functions.mjs` (crates/cli/src/build_output.rs): each real function
+// The build writes `.orbit/functions.mjs` (crates/cli/src/build_output.rs): each real function
 // with the paths it answers at (its `.func` names, symlinked ones included) and a loader for its
-// handler. The router's routes name the function in `x-forkrail-function`. Each handler runs as
+// handler. The router's routes name the function in `x-orbit-function`. Each handler runs as
 // Vercel's Node launcher runs it: a Web `fetch` or method export, or a Node `(req, res)`, with
 // Vercel's helpers only when its `.vc-config.json` asks (`shouldAddHelpers`). One process runs them
 // all, in the working directory of the function most routes reach, with their own env vars.
-globalThis[Symbol.for('forkrail.buildOutput')] = ({ cwd, env, functions }) => {
+globalThis[Symbol.for('orbit.buildOutput')] = ({ cwd, env, functions }) => {
   // NODE_ENV is production already unless the project set it (the runtime starts every Node app
   // so, as Vercel runs its functions); a function's own `environment` may still set it.
   for (const [key, value] of Object.entries(env ?? {})) process.env[key] = value;
@@ -870,7 +870,7 @@ async function serveFunction(req, res, pick) {
   const path = at === -1 ? url : url.slice(0, at);
   const found = pick(typeof named === 'string' ? named : null, path);
   if (found === null) {
-    res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8', 'x-forkrail-error': 'NOT_FOUND' });
+    res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8', 'x-orbit-error': 'NOT_FOUND' });
     res.end(NOT_FOUND);
     return;
   }
@@ -907,7 +907,7 @@ async function serveFunction(req, res, pick) {
 
 function failed(res, code = 'FUNCTION_INVOCATION_FAILED') {
   if (res.headersSent) return res.destroy();
-  res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8', 'x-forkrail-error': code });
+  res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8', 'x-orbit-error': code });
   res.end(`A server error has occurred\n\n${code}\n`);
 }
 
@@ -921,7 +921,7 @@ function failed(res, code = 'FUNCTION_INVOCATION_FAILED') {
 // WebAssembly the function's config binds by name (`wasm`) is a global `WebAssembly.Module` of
 // that name, as Vercel's Edge runtime gives it.
 
-const MIDDLEWARE_HEADER = 'x-forkrail-middleware';
+const MIDDLEWARE_HEADER = 'x-orbit-middleware';
 
 // Work a handler hands `waitUntil` (its context's, or `@vercel/functions`' through the request
 // context above) goes on after its response, and the runtime keeps the invocation open until it
@@ -1444,8 +1444,8 @@ function listen(channel, handler) {
 // The loop guard: the mark of the request being served, for a call to one of the install's own
 // hosts (`*.<domain>` entries cover every name under it). The file is looked at again at most once
 // a second, and read only when it changed; without it no call is marked.
-const LOOP_HEADER = 'x-forkrail-loop';
-const OWN_HOSTS_FILE = process.env.FORKRAIL_OWN_HOSTS_FILE;
+const LOOP_HEADER = 'x-orbit-loop';
+const OWN_HOSTS_FILE = process.env.ORBIT_OWN_HOSTS_FILE;
 const own = { checked: 0, mtime: null, names: new Set(), domains: [] };
 
 function ownHosts() {

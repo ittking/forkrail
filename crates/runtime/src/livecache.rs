@@ -22,8 +22,8 @@ use std::sync::OnceLock;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use bytes::Bytes;
-use forkrail_common::codecache::{PLACE_ENV, Place};
-use forkrail_common::{hex, install};
+use orbit_common::codecache::{PLACE_ENV, Place};
+use orbit_common::{hex, install};
 use http_body_util::{BodyExt, Empty, Limited};
 use hyper::{Request, StatusCode};
 use hyper_util::rt::TokioIo;
@@ -35,12 +35,12 @@ use tokio::sync::watch;
 use tracing::{debug, info, warn};
 
 use crate::codecache::{Mode, mode};
-use forkrail_common::own_cert::AUTHORITIES;
+use orbit_common::own_cert::AUTHORITIES;
 
 /// The whole download: one that takes longer is no use to the start it's for.
 const TIMEOUT: Duration = Duration::from_secs(3);
 /// The most a cache may be, as stored and unzipped: twice what the control function writes.
-const MAX_BYTES: usize = 2 * forkrail_common::codecache::MAX_LIVE_BYTES;
+const MAX_BYTES: usize = 2 * orbit_common::codecache::MAX_LIVE_BYTES;
 
 /// Whether the download has ended, whatever came of it. None while there's none to make.
 static ENDED: OnceLock<watch::Receiver<bool>> = OnceLock::new();
@@ -94,7 +94,7 @@ pub async fn ended() {
 
 /// Where the downloaded cache is put: a pack, or an empty file when there's none.
 pub fn file() -> PathBuf {
-    std::env::temp_dir().join(format!("forkrail-{}", crate::env_id())).join("live.pack")
+    std::env::temp_dir().join(format!("orbit-{}", crate::env_id())).join("live.pack")
 }
 
 /// Whole or not at all: the shim may look at any moment.
@@ -217,7 +217,7 @@ async fn get(Asked { object, headers }: &Asked) -> Result<Option<Vec<u8>>, Strin
         status => return Err(format!("the storage answered {status}")),
     }
     let zipped = Limited::new(response.into_body(), MAX_BYTES).collect().await.map_err(|e| said("reading it", e))?.to_bytes();
-    tokio::task::spawn_blocking(move || forkrail_common::codecache::unzipped(&zipped, MAX_BYTES)).await.map_err(|e| said("reading it", e))?.map(Some)
+    tokio::task::spawn_blocking(move || orbit_common::codecache::unzipped(&zipped, MAX_BYTES)).await.map_err(|e| said("reading it", e))?.map(Some)
 }
 
 fn said(what: &str, e: impl std::fmt::Display) -> String {
@@ -338,11 +338,11 @@ mod tests {
 
     #[test]
     fn each_region_reads_its_own_bucket() {
-        let place = Place::parse("123456789012/forkrail-artifacts-123456789012/code-cache/AROA5:forkrail-app-shop/shop-1a.pack.zst").unwrap();
+        let place = Place::parse("123456789012/orbit-artifacts-123456789012/code-cache/AROA5:orbit-app-shop/shop-1a.pack.zst").unwrap();
         let home = Object::at(&place, "us-east-1", "us-east-1");
-        assert_eq!(home.host, "forkrail-artifacts-123456789012.s3.us-east-1.amazonaws.com");
-        assert_eq!(home.path, "/code-cache/AROA5%3Aforkrail-app-shop/shop-1a.pack.zst");
-        assert_eq!(Object::at(&place, "us-east-1", "eu-west-1").host, "forkrail-artifacts-123456789012-eu-west-1.s3.eu-west-1.amazonaws.com");
+        assert_eq!(home.host, "orbit-artifacts-123456789012.s3.us-east-1.amazonaws.com");
+        assert_eq!(home.path, "/code-cache/AROA5%3Aorbit-app-shop/shop-1a.pack.zst");
+        assert_eq!(Object::at(&place, "us-east-1", "eu-west-1").host, "orbit-artifacts-123456789012-eu-west-1.s3.eu-west-1.amazonaws.com");
         // Its owner is signed for, with the token.
         let keys = Keys { id: "id".into(), secret: "secret".into(), token: "token".into() };
         let headers = signed(&home, &keys, at(0));
@@ -354,7 +354,7 @@ mod tests {
 
     #[test]
     fn the_file_is_there_whole() {
-        let dir = std::env::temp_dir().join(format!("forkrail-live-{}", forkrail_common::random_hex(6)));
+        let dir = std::env::temp_dir().join(format!("orbit-live-{}", orbit_common::random_hex(6)));
         let file = dir.join("live.pack");
         put(&file, b"pack").unwrap();
         assert_eq!(std::fs::read(&file).unwrap(), b"pack");

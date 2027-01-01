@@ -1,5 +1,5 @@
 /*
- * Made-up Web Analytics for FORKRAIL_DATA=sample: the same shapes as
+ * Made-up Web Analytics for ORBIT_DATA=sample: the same shapes as
  * web-analytics.ts, for the sample websites that have it on. Numbers are
  * seeded by project and time, so a page reloads to the same figures, and a
  * filter scales them by its share of the visitors, as if every dimension
@@ -411,7 +411,7 @@ function weights(site: SiteAnalytics, project: string, demo = false): Record<Exc
     route: norm(site.routes, 1.35),
     host: norm([
       [host, 92],
-      [demo ? 'example.forkrail.com' : `${project}.forkrail.com`, 7],
+      [demo ? 'example.apps.oopc.cc' : `${project}.apps.oopc.cc`, 7],
       [`www.${host}`, 1],
     ]),
     referrer: norm(REFERRERS, REFERRED),

@@ -1,5 +1,5 @@
 /**
- * The regions a project's functions may run in, as forkrail offers them
+ * The regions a project's functions may run in, as orbit offers them
  * (crates/common/src/regions.rs `FUNCTION_REGIONS`): every region Vercel runs
  * functions in, by AWS's name, with Vercel's (`iad1`) and where it is.
  */
@@ -53,7 +53,7 @@ export function awsRegions(names: readonly string[]): string[] {
   return [...new Set(names.map((n) => functionRegion(n)?.region).filter((r): r is string => !!r))]
 }
 
-/** `Washington, D.C. (iad1)`, or the name itself for one forkrail doesn't list. */
+/** `Washington, D.C. (iad1)`, or the name itself for one orbit doesn't list. */
 export function regionLabel(name: string): string {
   const r = functionRegion(name)
   return r ? `${r.city} (${r.vercel})` : name

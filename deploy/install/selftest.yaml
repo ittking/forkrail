@@ -2,7 +2,7 @@ AWSTemplateFormatVersion: "2010-09-09"
 # For checking deploy/aws/stack.sh against an account: nothing here costs anything or is read by
 # anything. Extra=yes adds a resource; a new Label replaces one, which stack.sh refuses without
 # --allow-replace. Delete it when done (stack.sh delete selftest).
-Description: forkrail's self-test stack for deploy/aws/stack.sh; it holds nothing that costs or is used.
+Description: orbit's self-test stack for deploy/aws/stack.sh; it holds nothing that costs or is used.
 Metadata:
   AWSToolsMetrics:
     AWSAgentToolkit: aws-cloudformation@3
@@ -31,7 +31,7 @@ Resources:
       Name: !Sub /${AWS::StackName}/${Label}
       Type: String
       Value: deploy/aws/stack.sh self-test
-      Description: Made by forkrail's stack.sh self-test; deleted with the stack.
+      Description: Made by orbit's stack.sh self-test; deleted with the stack.
 
   # Holds nothing at all.
   ExtraHandle:

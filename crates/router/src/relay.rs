@@ -55,20 +55,20 @@ use crate::proxy::{ProxyBody, ResponseBody};
 use crate::routers::Routers;
 
 /// On a request to another router: the deployment to run it on.
-pub const RUN_HEADER: &str = "x-forkrail-run";
+pub const RUN_HEADER: &str = "x-orbit-run";
 /// With it: the request must have a worker to itself (it was there when one died).
-const ALONE_HEADER: &str = "x-forkrail-run-alone";
+const ALONE_HEADER: &str = "x-orbit-run-alone";
 /// With it: the function's own maxDuration under the deployment's, in ms.
-const MAX_MS_HEADER: &str = "x-forkrail-run-max-ms";
+const MAX_MS_HEADER: &str = "x-orbit-run-max-ms";
 /// On the answer: `<start>;<queue ms>;<memory KiB or empty>;<worker>`, as the running router's
 /// access log would have said.
-const RAN_HEADER: &str = "x-forkrail-ran";
+const RAN_HEADER: &str = "x-orbit-ran";
 /// On the answer when it didn't run it, and why: `elsewhere` (not a version it runs), `unknown`
 /// (not in its table, or no function), `draining` (it's stopping).
-const REFUSED_HEADER: &str = "x-forkrail-run-refused";
+const REFUSED_HEADER: &str = "x-orbit-run-refused";
 /// On every answer to a request it was sent, refusals included: a router from before this, which
 /// doesn't run requests for others, answers one with a 404 of its own and without it.
-pub const ANSWER_HEADER: &str = "x-forkrail-run-answer";
+pub const ANSWER_HEADER: &str = "x-orbit-run-answer";
 /// The worker id a pool leases the link to `region` under.
 const ID_PREFIX: &str = "relay:";
 /// Back-off between attempts to open a link that's down.
@@ -303,7 +303,7 @@ pub fn refusal(why: &'static str) -> Response<ResponseBody> {
 }
 
 /// Take off a worker's answer what only routers may say to each other: an app that answered
-/// `x-forkrail-run-refused` would have the asking router drop its link to this region and run the
+/// `x-orbit-run-refused` would have the asking router drop its link to this region and run the
 /// request again, though it ran here.
 pub fn take_apps(headers: &mut HeaderMap) {
     for name in [RUN_HEADER, ALONE_HEADER, MAX_MS_HEADER, RAN_HEADER, REFUSED_HEADER, ANSWER_HEADER, crate::cache::peers::AUTH_HEADER] {
@@ -354,7 +354,7 @@ pub fn counted(mut response: Response<ResponseBody>) -> Response<ResponseBody> {
     response.headers_mut().insert(ANSWER_HEADER, HeaderValue::from_static("1"));
     RUNNING.fetch_add(1, Ordering::Relaxed);
     // Its small pieces go together: the other router may leave them unread for a slow visitor.
-    response.map(|inner| Counted { inner: forkrail_common::gather::Gather::sending(inner).boxed() }.boxed())
+    response.map(|inner| Counted { inner: orbit_common::gather::Gather::sending(inner).boxed() }.boxed())
 }
 
 struct Counted {

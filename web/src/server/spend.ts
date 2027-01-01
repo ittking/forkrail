@@ -8,7 +8,7 @@
  * The ledger is at list price, every cost the install's usage makes as it
  * happens (no free allowances), which is what the budgets are checked against.
  * What runs for the team without passing a router (storage, the tables,
- * control and forkrail's other functions) the guard counts from AWS's numbers
+ * control and orbit's other functions) the guard counts from AWS's numbers
  * into `state/spend/own.json` (crates/guard/src/own.rs); the routers add it to
  * the month, and so does this.
  * The routers see their own last seconds sooner than this does: a page is at
@@ -62,7 +62,7 @@ type Row = { project: string; meter: string; n: number }
 /** `state/spend/own.json` as the guard writes it (crates/guard/src/own.rs `Own`): nano-dollars. */
 type Own = { at: number; month: number; parts: Record<string, number>; projects: Record<string, number> }
 
-/** forkrail's own costs this month, as the guard counted them; null if there are none to add. */
+/** orbit's own costs this month, as the guard counted them; null if there are none to add. */
 async function own(now: number): Promise<Own | null> {
   const d = new Date(now)
   const got = await getJson<Own>('state/spend/own.json').catch(() => null)

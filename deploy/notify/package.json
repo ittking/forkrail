@@ -1,5 +1,5 @@
 {
-  "name": "forkrail-notify",
+  "name": "orbit-notify",
   "private": true,
   "type": "module",
   "description": "The install's events to its team: webhooks, the dashboard's notifications, and email through the install's own SES or SMTP (deploy/install/notify.yaml).",

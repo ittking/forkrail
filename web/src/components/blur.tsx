@@ -21,9 +21,9 @@ import { Button } from './ui/button'
  * values cover those.
  */
 
-export const HIGHLIGHT = 'forkrail-blur'
-const PICKS_KEY = 'forkrail-blur-picks'
-const PICKS_EVENT = 'forkrail-blur-picks'
+export const HIGHLIGHT = 'orbit-blur'
+const PICKS_KEY = 'orbit-blur-picks'
+const PICKS_EVENT = 'orbit-blur-picks'
 
 /* what was picked, kept in this browser */
 
@@ -423,7 +423,7 @@ export function BlurLayer({ view, names: initial }: { view: ViewMode; names: { v
   return picking ? createPortal(<Picker onDone={done} />, document.body) : null
 }
 
-const PICK_EVENT = 'forkrail-blur-pick'
+const PICK_EVENT = 'orbit-blur-pick'
 
 /** Starts pick mode on the page that's open (the tag's button, ⌘K). */
 export function startPicking() {

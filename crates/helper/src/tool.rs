@@ -36,7 +36,7 @@ mod tests {
 
     #[test]
     fn only_a_pack_that_nothing_uses_goes() {
-        let tools = std::env::temp_dir().join(format!("forkrail-tool-{}", std::process::id()));
+        let tools = std::env::temp_dir().join(format!("orbit-tool-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tools);
         let (old, new) = ("postgres18-0123456789abcdef", "postgres18-fedcba9876543210");
         for folder in [old, new] {

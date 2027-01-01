@@ -17,10 +17,10 @@ import { fileURLToPath } from 'node:url';
 import { createNextServer } from './server.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const routingPath = process.env.FORKRAIL_TEST_NEXT_ROUTING ?? path.join(here, '../../../../tools/next-n8/node_modules/@next/routing');
+const routingPath = process.env.ORBIT_TEST_NEXT_ROUTING ?? path.join(here, '../../../../tools/next-n8/node_modules/@next/routing');
 const routing = createRequire(import.meta.url)(routingPath);
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'forkrail-next-i18n-test-'));
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-next-i18n-test-'));
 fs.writeFileSync(path.join(root, 'package.json'), '{}');
 fs.mkdirSync(path.join(root, 'fn'));
 fs.writeFileSync(
@@ -124,7 +124,7 @@ test("a config rewrite onto a public file under locales finds the file without t
   for (const target of ['/files/dot.png', '/fr/files/dot.png']) {
     const res = await fetch(`http://127.0.0.1:${port}${target}`);
     assert.equal(res.status, 200, target);
-    assert.equal(res.headers.get('x-forkrail-static'), '/dot.png', target);
+    assert.equal(res.headers.get('x-orbit-static'), '/dot.png', target);
   }
   // A path that is no file stays a 404.
   assert.equal((await get('/fr/files/nope.png')).status, 404);

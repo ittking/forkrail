@@ -13,12 +13,12 @@ use serde::{Deserialize, Serialize};
 /// router and the logs (`3f2a91bc~worker.<hex>`). In no deployment's id and no daemon's name.
 pub const SEPARATOR: char = '~';
 /// Tells the runtime which one its box is for: a `Run`, as JSON.
-pub const RUN_ENV: &str = "FORKRAIL_DAEMON";
+pub const RUN_ENV: &str = "ORBIT_DAEMON";
 /// The project as its build left it, in a package whose app has only what it was found to read.
 pub const FOLDER: &str = "daemons";
 /// What the router asks a daemon's runtime for at its end: SIGTERM, and after `Daemon::grace_s`
 /// SIGKILL. Answered once the program has ended.
-pub const STOP_PATH: &str = "/_forkrail/stop";
+pub const STOP_PATH: &str = "/_orbit/stop";
 
 pub const MAX_DAEMONS: usize = 100;
 pub const MAX_INSTANCES: u32 = 100;

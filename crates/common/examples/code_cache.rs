@@ -1,11 +1,11 @@
 //! Caches a function answered with (zipped packs), made one as the control function makes them:
 //!
-//!   cargo run -p forkrail-common --features codecache --example code_cache -- OUT IN...
+//!   cargo run -p orbit-common --features codecache --example code_cache -- OUT IN...
 //!
 //! Writes `OUT.zst` (as it's stored) and `OUT.pack` (as a layer has it), and says what's in each.
 //! To look at what a deployment's functions answered by hand.
 
-use forkrail_common::codecache::{MAX_LIVE_BYTES, merge, read, unzipped, write, zipped};
+use orbit_common::codecache::{MAX_LIVE_BYTES, merge, read, unzipped, write, zipped};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();

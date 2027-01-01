@@ -9,7 +9,7 @@ export const FUNCTION_PAGES: DocPage[] = [
     summary:
       'Memory, maximum duration, keep warm, worker caps and IAM roles: what each setting does, where to set it, and what it costs.',
     description:
-      'Configure forkrail functions on AWS Lambda: memory and CPU, maxDuration, keep warm, worker caps, IAM roles for AWS access, and request size limits.',
+      'Configure orbit functions on AWS Lambda: memory and CPU, maxDuration, keep warm, worker caps, IAM roles for AWS access, and request size limits.',
     sections: [
       {
         id: 'settings',
@@ -35,10 +35,10 @@ export const FUNCTION_PAGES: DocPage[] = [
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail project my-api                                   # show the settings
-forkrail project my-api --memory 1024 --max-duration 60    # 'default' clears one
-forkrail project my-api --concurrent false                 # one request per worker
-forkrail project my-api --keep-warm 2                      # or auto, or 0`,
+            code: `orbit project my-api                                   # show the settings
+orbit project my-api --memory 1024 --max-duration 60    # 'default' clears one
+orbit project my-api --concurrent false                 # one request per worker
+orbit project my-api --keep-warm 2                      # or auto, or 0`,
           },
         ],
       },
@@ -54,10 +54,10 @@ forkrail project my-api --keep-warm 2                      # or auto, or 0`,
             type: 'list',
             ordered: true,
             items: [
-              'The deploy’s own flag: `forkrail deploy --memory 1024` (that deployment only; a redeploy doesn’t keep it).',
+              'The deploy’s own flag: `orbit deploy --memory 1024` (that deployment only; a redeploy doesn’t keep it).',
               'The deployment’s `vercel.json`: `functions` patterns and `fluid`.',
               'The project’s settings.',
-              'forkrail’s defaults: 640 MB, 300 seconds, concurrent compute on.',
+              'orbit’s defaults: 640 MB, 300 seconds, concurrent compute on.',
             ],
           },
           {
@@ -97,7 +97,7 @@ forkrail project my-api --keep-warm 2                      # or auto, or 0`,
             type: 'callout',
             tone: 'note',
             title: 'New AWS accounts',
-            body: 'Some new accounts can give a function only 512 MB at first. forkrail sizes every function to fit, the deployment’s log says so, and the dashboard shows the limit under Infrastructure and in Settings → Functions. AWS raises it as the account is used, or sooner through a free support case.',
+            body: 'Some new accounts can give a function only 512 MB at first. orbit sizes every function to fit, the deployment’s log says so, and the dashboard shows the limit under Infrastructure and in Settings → Functions. AWS raises it as the account is used, or sooner through a free support case.',
           },
         ],
       },
@@ -126,9 +126,9 @@ forkrail project my-api --keep-warm 2                      # or auto, or 0`,
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail project my-app --keep-warm 2       # two environments per region
-forkrail project my-app --keep-warm auto    # as many as were busy at once at the last day's peak
-forkrail project my-app --keep-warm 0       # off (the default)`,
+            code: `orbit project my-app --keep-warm 2       # two environments per region
+orbit project my-app --keep-warm auto    # as many as were busy at once at the last day's peak
+orbit project my-app --keep-warm 0       # off (the default)`,
           },
           {
             type: 'list',
@@ -156,9 +156,9 @@ forkrail project my-app --keep-warm 0       # off (the default)`,
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail limits my-api --max-workers 300   # applies within seconds, no redeploy
-forkrail limits my-api                     # show it
-forkrail limits my-api --max-workers default`,
+            code: `orbit limits my-api --max-workers 300   # applies within seconds, no redeploy
+orbit limits my-api                     # show it
+orbit limits my-api --max-workers default`,
           },
           {
             type: 'p',
@@ -172,13 +172,13 @@ forkrail limits my-api --max-workers default`,
         blocks: [
           {
             type: 'p',
-            text: 'On Vercel you’d put access keys in environment variables. Your forkrail app already runs in your AWS account, so give its project an IAM role instead, and the AWS SDK picks it up with no keys at all:',
+            text: 'On Vercel you’d put access keys in environment variables. Your orbit app already runs in your AWS account, so give its project an IAM role instead, and the AWS SDK picks it up with no keys at all:',
           },
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail project my-app --role my-app-role    # by name or ARN; needs the install's AWS credentials
-forkrail project my-app --role default        # back to the shared forkrail-worker role`,
+            code: `orbit project my-app --role my-app-role    # by name or ARN; needs the install's AWS credentials
+orbit project my-app --role default        # back to the shared orbit-worker role`,
           },
           {
             type: 'p',
@@ -214,7 +214,7 @@ forkrail project my-app --role default        # back to the shared forkrail-work
     summary:
       'Run a project’s functions next to its database. Pick one region or several, by Vercel’s names or AWS’s, with no router needed in that region.',
     description:
-      'Choose where forkrail functions run: 20 AWS regions with Vercel region codes, several regions per project, how requests reach them, and cross-region cost.',
+      'Choose where orbit functions run: 20 AWS regions with Vercel region codes, several regions per project, how requests reach them, and cross-region cost.',
     sections: [
       {
         id: 'pick',
@@ -227,9 +227,9 @@ forkrail project my-app --role default        # back to the shared forkrail-work
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail project my-api --regions iad1               # Vercel's names or AWS's (us-east-1)
-forkrail project my-api --regions us-east-1,fra1     # several: each visitor gets the nearest
-forkrail project my-api --regions default            # no setting: where production runs now`,
+            code: `orbit project my-api --regions iad1               # Vercel's names or AWS's (us-east-1)
+orbit project my-api --regions us-east-1,fra1     # several: each visitor gets the nearest
+orbit project my-api --regions default            # no setting: where production runs now`,
           },
           {
             type: 'p',
@@ -237,7 +237,7 @@ forkrail project my-api --regions default            # no setting: where product
           },
           {
             type: 'p',
-            text: 'The first time a project picks a region, forkrail sets it up: a code bucket and an encryption key there (about $1 a month). `forkrail regions setup eu-central-1` does it ahead of time, and `forkrail regions ls` lists the regions in use.',
+            text: 'The first time a project picks a region, orbit sets it up: a code bucket and an encryption key there (about $1 a month). `orbit regions setup eu-central-1` does it ahead of time, and `orbit regions ls` lists the regions in use.',
           },
         ],
       },
@@ -307,7 +307,7 @@ forkrail project my-api --regions default            # no setting: where product
     summary:
       'The router sends several requests at once to one warm worker, so an API that spends its time waiting on a database pays for one environment instead of ten.',
     description:
-      'How forkrail concurrent compute runs many requests on one Lambda worker, how to set max requests per instance, when to turn it off, and what it saves.',
+      'How orbit concurrent compute runs many requests on one Lambda worker, how to set max requests per instance, when to turn it off, and what it saves.',
     sections: [
       {
         id: 'how-it-works',
@@ -327,7 +327,7 @@ forkrail project my-api --regions default            # no setting: where product
           },
           {
             type: 'p',
-            text: 'It’s forkrail’s version of what Vercel calls fluid compute, and it reads Vercel’s `fluid` key in `vercel.json`.',
+            text: 'It’s orbit’s version of what Vercel calls fluid compute, and it reads Vercel’s `fluid` key in `vercel.json`.',
           },
         ],
       },
@@ -342,14 +342,14 @@ forkrail project my-api --regions default            # no setting: where product
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail project my-api --max-inflight 3        # 2 to 50
-forkrail project my-api --max-inflight default  # back to 10`,
+            code: `orbit project my-api --max-inflight 3        # 2 to 50
+orbit project my-api --max-inflight default  # back to 10`,
           },
           {
             type: 'callout',
             tone: 'note',
             title: 'A limit per worker, not per project',
-            body: 'This number caps how many requests share **one** worker. It doesn’t limit the project: there’s no cap on requests per second, and when every worker is full the router starts another. How many workers run at once is bounded only by your AWS account’s Lambda concurrency quota (1,000 per region by default, lower on some new accounts; AWS raises it on request), by a cap you choose with [`forkrail limits --max-workers`](/docs/functions#max-workers) (none by default), and by a [spend limit](/docs/spend-budgets) pause. A worker can also take fewer requests than the setting while its CPU is busy.',
+            body: 'This number caps how many requests share **one** worker. It doesn’t limit the project: there’s no cap on requests per second, and when every worker is full the router starts another. How many workers run at once is bounded only by your AWS account’s Lambda concurrency quota (1,000 per region by default, lower on some new accounts; AWS raises it on request), by a cap you choose with [`orbit limits --max-workers`](/docs/functions#max-workers) (none by default), and by a [spend limit](/docs/spend-budgets) pause. A worker can also take fewer requests than the setting while its CPU is busy.',
           },
           {
             type: 'p',
@@ -369,13 +369,13 @@ forkrail project my-api --max-inflight default  # back to 10`,
             type: 'code',
             language: 'bash',
             code: `# For one deploy
-forkrail deploy --concurrent false
+orbit deploy --concurrent false
 
 # In vercel.json (Vercel reads the same key)
 #   { "fluid": false }
 
 # As the project's setting
-forkrail project my-api --concurrent false`,
+orbit project my-api --concurrent false`,
           },
           {
             type: 'p',
@@ -416,7 +416,7 @@ forkrail project my-api --concurrent false`,
     summary:
       'Your functions accept WebSocket connections, as they do on Vercel. Apps that use ws, Socket.IO, Hono or upgradeWebSocket() from @vercel/functions run unchanged.',
     description:
-      'How WebSockets work on forkrail: Node.js, Next.js and Python examples, reconnects, shared state, how long a socket stays open, limits and what they cost on AWS.',
+      'How WebSockets work on orbit: Node.js, Next.js and Python examples, reconnects, shared state, how long a socket stays open, limits and what they cost on AWS.',
     sections: [
       {
         id: 'how-it-works',
@@ -527,7 +527,7 @@ forkrail project my-api --concurrent false`,
         blocks: [
           {
             type: 'p',
-            text: 'forkrail closes a socket with code `1012` (service restart), to the visitor and to your app, when:',
+            text: 'orbit closes a socket with code `1012` (service restart), to the visitor and to your app, when:',
           },
           {
             type: 'list',
@@ -600,7 +600,7 @@ forkrail project my-api --concurrent false`,
           },
           {
             type: 'p',
-            text: 'One visitor address holds at most 256 connections open, and each socket is one. When more people than that use sockets behind one address, such as a large office, an owner of the install raises it: `forkrail firewall limits --connections 1024`. Once a router is three quarters full, an address that already holds a sixteenth of its sockets (about 300) gets `429` for more, so one visitor can’t take everyone’s. To keep one address from holding many of your sockets sooner, add a [rate limit](/docs/firewall#rate-limits) on your socket’s path: one address can hold at most what it may open in the time a socket stays open. For example, 60 a minute on `/api/ws` keeps one address under 300 open sockets at the default 300 seconds. Opening a socket is a request, so the firewall’s per-address request limit counts it too.',
+            text: 'One visitor address holds at most 256 connections open, and each socket is one. When more people than that use sockets behind one address, such as a large office, an owner of the install raises it: `orbit firewall limits --connections 1024`. Once a router is three quarters full, an address that already holds a sixteenth of its sockets (about 300) gets `429` for more, so one visitor can’t take everyone’s. To keep one address from holding many of your sockets sooner, add a [rate limit](/docs/firewall#rate-limits) on your socket’s path: one address can hold at most what it may open in the time a socket stays open. For example, 60 a minute on `/api/ws` keeps one address under 300 open sockets at the default 300 seconds. Opening a socket is a request, so the firewall’s per-address request limit counts it too.',
           },
           {
             type: 'p',

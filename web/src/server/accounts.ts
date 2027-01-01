@@ -8,12 +8,12 @@
  * signed in gets their user at once (from their public GitHub profile), so
  * adding and signing in are one path; `seen` stays unset until they come.
  *
- * A person's id is forkrail's own, a number from a counter, and they sign in
+ * A person's id is orbit's own, a number from a counter, and they sign in
  * through an identity that points at it: their GitHub account for now
  * (`identity#github#<id>`, unique by its key, as GitHub's id never changes while
  * a username can). On a server of one's own (`place.ts`) there are others, and a
  * person's `github_id` can be missing: whoever opened a link root made there
- * (`forkrail sign-in`, `identity#server#owner`), and a name with a password
+ * (`orbit sign-in`, `identity#server#owner`), and a name with a password
  * (`identity#name#<name>`), which anyone on the team can have beside their
  * GitHub account or without one.
  *
@@ -221,7 +221,7 @@ const SERVER_OWNER = 'owner'
 
 /**
  * Sign in by the secret of a link (`signin#<its hash>`), which works once, for as long as it says.
- * One that root made on the server (`forkrail sign-in`) is for the person who holds the server,
+ * One that root made on the server (`orbit sign-in`) is for the person who holds the server,
  * always the same and an owner of the team; one an owner made (`makeLink`) is for whoever it names.
  * Null if there's no such link any more, or its person has left the team.
  */

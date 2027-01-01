@@ -1,12 +1,12 @@
-//! Edge Config for the app (`forkrail_common::edge_config` has the design): the stores its
+//! Edge Config for the app (`orbit_common::edge_config` has the design): the stores its
 //! project reads, kept in this environment's `/tmp`, where the shim's hook reads them
 //! (`globalThis[Symbol.for('privateEdgeConfig')]`, which `@vercel/edge-config` and
 //! `@vercel/global-config` try before the network). A read in the app is a lookup in memory.
 //!
 //! The router names, on each request, the stores and the version of each in force
-//! (`x-forkrail-edge-config`). Before the request reaches the app, a version this environment
+//! (`x-orbit-edge-config`). Before the request reaches the app, a version this environment
 //! hasn't got is asked of the router (dialing the tunnel port as the invocation's worker,
-//! `FORKRAIL-CONFIG/1`) and written in place of the older one: so a request never reads a version
+//! `ORBIT-CONFIG/1`) and written in place of the older one: so a request never reads a version
 //! older than the one in force when the router sent it. Requests at once share one fetch. One
 //! that fails leaves the older copy (or none, and the SDK asks the network), and is said in the
 //! log.
@@ -16,8 +16,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
-use forkrail_common::edge_config::{self as wire, Fetch, Reply};
-use forkrail_common::{PurgeHello, send_config};
+use orbit_common::edge_config::{self as wire, Fetch, Reply};
+use orbit_common::{PurgeHello, send_config};
 use hyper::header::HeaderValue;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -25,8 +25,8 @@ use tracing::{info, warn};
 
 use crate::{egress, tls};
 
-/// What the app is told: `FORKRAIL_EDGE_CONFIG_DIR`, the folder of `<id>.json` files.
-pub const DIR_ENV: &str = "FORKRAIL_EDGE_CONFIG_DIR";
+/// What the app is told: `ORBIT_EDGE_CONFIG_DIR`, the folder of `<id>.json` files.
+pub const DIR_ENV: &str = "ORBIT_EDGE_CONFIG_DIR";
 /// A fetch waits this long for the router at most: the request goes on without it after.
 const TIMEOUT: Duration = Duration::from_secs(3);
 
@@ -38,7 +38,7 @@ static FETCHING: Mutex<Option<HashMap<String, Arc<tokio::sync::Mutex<()>>>>> = M
 
 /// Make the folder. Called once, before the app starts; without it the app reads from the network.
 pub fn start() {
-    let dir = std::env::temp_dir().join(format!("forkrail-edge-config-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbit-edge-config-{}", std::process::id()));
     match std::fs::create_dir_all(&dir) {
         Ok(()) => {
             let _ = DIR.set(dir);
@@ -163,7 +163,7 @@ mod tests {
 
     #[test]
     fn writes_what_the_shim_reads() {
-        let dir = std::env::temp_dir().join(format!("forkrail-edge-config-test-{}", forkrail_common::random_hex(4)));
+        let dir = std::env::temp_dir().join(format!("orbit-edge-config-test-{}", orbit_common::random_hex(4)));
         std::fs::create_dir_all(&dir).unwrap();
         write(&dir, "ecfg_a1", "ab12", br#"{"flag":true}"#).unwrap();
         let parsed: serde_json::Value = serde_json::from_slice(&std::fs::read(dir.join("ecfg_a1.json")).unwrap()).unwrap();

@@ -1,4 +1,4 @@
-// forkrail's Next.js server ("H"), for Next 16.2 and later: every request is resolved with Next's
+// orbit's Next.js server ("H"), for Next 16.2 and later: every request is resolved with Next's
 // own `@next/routing` and answered by calling the build's entrypoint `handler(req, res, ctx)`
 // directly (Next's Adapters API). There is no Next server in the process: no `next start`, no
 // router-server, no standalone `server.js`. About half the cold start and a sixth of the package
@@ -18,7 +18,7 @@
 //     route's params and the resolved query in `requestMeta`;
 //   - 404 and error pages, `res.revalidate()`, `waitUntil`.
 //
-// Static files are the router's on forkrail; this server answers them only when it has the file
+// Static files are the router's on orbit; this server answers them only when it has the file
 // (a local run, or a rewrite that ends on one).
 
 import crypto from 'node:crypto';
@@ -65,10 +65,10 @@ const builtin = createRequire(import.meta.url);
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 const NO_STORE = 'private, no-cache, no-store, max-age=0, must-revalidate';
 // The worker's word to the router that the answer is one of the deployment's static files.
-const STATIC_HEADER = 'x-forkrail-static';
+const STATIC_HEADER = 'x-orbit-static';
 const RSC_VARY = 'rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch';
 // On priming's own request for Next's error page (`prime`): no visitor's request can carry it.
-const PRIMING = Symbol('forkrail.next.priming');
+const PRIMING = Symbol('orbit.next.priming');
 // `Sec-Fetch-Dest` values of requests that can never show HTML (an image, a script, a font): a
 // 404 for one is three words, not the app's not-found page (Next's
 // `server/lib/is-non-html-sec-fetch-dest.ts`).
@@ -93,7 +93,7 @@ const NON_HTML_DESTS = new Set([
 ]);
 
 /// The router's resume of a partly prerendered page (`fromRouter`), naming the build's preview id.
-export const RESUME_HEADER = 'x-forkrail-resume';
+export const RESUME_HEADER = 'x-orbit-resume';
 /// Next's mark between a partly prerendered page's shell and its resumed part, in test builds.
 const PPR_SENTINEL = '<!-- PPR_BOUNDARY_SENTINEL -->';
 
@@ -170,14 +170,14 @@ export function createNextServer({ root, manifest, routing = createRequire(impor
   }
 
   // Work handed to `waitUntil` (Next's `after()`, a revalidation behind a stale answer) goes on
-  // after the response. Under forkrail's runtime it is also handed to the runtime's own
-  // (`forkrail.waitUntil`, shim.mjs), which keeps the worker's invocation open until it settles;
+  // after the response. Under orbit's runtime it is also handed to the runtime's own
+  // (`orbit.waitUntil`, shim.mjs), which keeps the worker's invocation open until it settles;
   // a failure is reported, never an unhandled rejection.
   function waitUntil(promise) {
     const settled = Promise.resolve(promise).catch((error) => log.error('waitUntil:', error));
     background.add(settled);
     settled.finally(() => background.delete(settled));
-    const runtime = globalThis[Symbol.for('forkrail.waitUntil')];
+    const runtime = globalThis[Symbol.for('orbit.waitUntil')];
     if (typeof runtime === 'function') runtime(settled);
   }
 
@@ -467,7 +467,7 @@ export function createNextServer({ root, manifest, routing = createRequire(impor
       return res.end();
     }
 
-    // An image to optimize: the router's on forkrail, this server's where it has Next's optimizer.
+    // An image to optimize: the router's on orbit, this server's where it has Next's optimizer.
     if (result.resolvedPathname === imagePath || result.resolvedPathname === `${imagePath}/`) {
       if (await images.serve(state)) return;
       return plain(res, 404, 'Not Found');
@@ -514,7 +514,7 @@ export function createNextServer({ root, manifest, routing = createRequire(impor
     const named = localeOf(found.pathname).rest.slice(basePath.length);
     const own = named === '/404' || named === '/_not-found' ? 404 : named === '/500' ? 500 : undefined;
     if (own && !result.status) result.status = own;
-    if (process.env.FORKRAIL_NEXT_TRACE)
+    if (process.env.ORBIT_NEXT_TRACE)
       log.error(
         'trace',
         req.method,
@@ -767,7 +767,7 @@ export function createNextServer({ root, manifest, routing = createRequire(impor
       cache?.resetRequestCache?.();
       return cache;
     } catch (error) {
-      if (!cacheFailed) log.error("forkrail next: no incremental cache for a Pages API route or an Edge function (Next's own server would have made one):", error);
+      if (!cacheFailed) log.error("orbit next: no incremental cache for a Pages API route or an Edge function (Next's own server would have made one):", error);
       cacheFailed = true;
       return undefined;
     }
@@ -898,7 +898,7 @@ export function createNextServer({ root, manifest, routing = createRequire(impor
     // A file the router serves and the package doesn't hold (`null` in the manifest): known to
     // routing, so no rewrite shadows it, and reached here only through one (`/docs/:path*` to
     // `/:path*`), since the router answers a request for the file's own path itself. The router
-    // is told to answer with it (`x-forkrail-static`, `forkrail_common::next::STATIC_HEADER`),
+    // is told to answer with it (`x-orbit-static`, `orbit_common::next::STATIC_HEADER`),
     // with what routing set on the way; the answer has nothing else.
     if (found.file === null) {
       res.setHeader(STATIC_HEADER, encodeURI(found.pathname));
@@ -928,7 +928,7 @@ export function createNextServer({ root, manifest, routing = createRequire(impor
     return new Promise((resolve) => {
       const headers = {};
       for (const [name, value] of Object.entries(req.headers)) {
-        if (!isHopByHop(name) && name !== 'host' && !name.startsWith('x-forkrail-')) headers[name] = value;
+        if (!isHopByHop(name) && name !== 'host' && !name.startsWith('x-orbit-')) headers[name] = value;
       }
       headers['x-forwarded-host'] = req.headers.host ?? state.hostname;
       headers['x-forwarded-proto'] = state.proto;
@@ -1013,7 +1013,7 @@ export function createNextServer({ root, manifest, routing = createRequire(impor
     state.rendering500 = true;
     state.errorPage = true;
     try {
-      for (const name of res.getHeaderNames()) if (name !== 'x-forkrail-reply-to') res.removeHeader(name);
+      for (const name of res.getHeaderNames()) if (name !== 'x-orbit-reply-to') res.removeHeader(name);
       res.statusCode = 500;
       res.setHeader('cache-control', NO_STORE);
       const found = errorOutput(['/500', '/_error']);
@@ -1047,7 +1047,7 @@ export function createNextServer({ root, manifest, routing = createRequire(impor
   // On Lambda the start runs on a whole core whatever the function's memory size, a request on
   // the size's share of one, and most of a first request is loading Next's page runtime and the
   // page's code and running its first render. What can be done before a visitor asks is done in
-  // the start: `prime` under forkrail's runtime, `preload` where there is none.
+  // the start: `prime` under orbit's runtime, `preload` where there is none.
 
   // The entrypoints to load, in order: first what every request of a kind needs, one entry per
   // kind (the middleware, the App Router's not-found page for Next's page runtime and the root
@@ -1082,7 +1082,7 @@ export function createNextServer({ root, manifest, routing = createRequire(impor
     }
   }
 
-  // Without forkrail's runtime (or with its priming turned off): the shared entrypoints, then
+  // Without orbit's runtime (or with its priming turned off): the shared entrypoints, then
   // the others while `budgetMs` lasts, before the server listens.
   function preload({ budgetMs = 0 } = {}) {
     const started = performance.now();
@@ -1095,15 +1095,15 @@ export function createNextServer({ root, manifest, routing = createRequire(impor
     return { loaded, of: files.length, ms: Math.round(performance.now() - started) };
   }
 
-  // Priming, called from the runtime's `forkrail.prime` hook (main.mjs, shim.mjs) once the server
+  // Priming, called from the runtime's `orbit.prime` hook (main.mjs, shim.mjs) once the server
   // listens, before the runtime calls the worker ready; everything stops at `deadline` (ms since
-  // the epoch). The same steps as Next's own server gets under forkrail (next-standalone.cjs):
+  // the epoch). The same steps as Next's own server gets under orbit (next-standalone.cjs):
   //   1. the shared entrypoints (`entryFiles`), Next's `/_global-error` page's first;
   //   2. that page rendered once, where the build prerendered it, asked for as an on-demand
   //      revalidation (`x-prerender-revalidate` with the build's preview id): Next's whole App
   //      Router render path runs, and none of the app's request code (the page is Next's own,
   //      with no layout of the app's, and the middleware is skipped for it);
-  //   3. the pages the project named (FORKRAIL_PRIME_PATHS), each asked for as a visitor of the
+  //   3. the pages the project named (ORBIT_PRIME_PATHS), each asked for as a visitor of the
   //      deployment's own URL would, middleware included;
   //   4. the other entrypoints, one at a time, until the deadline or until the process holds
   //      `memoryLimit` bytes (`next start` loads every one at its start).

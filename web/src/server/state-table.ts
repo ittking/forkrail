@@ -12,10 +12,10 @@ import { BatchGetItemCommand, DynamoDBClient, GetItemCommand, QueryCommand, type
 
 import { cached, client, getJson } from './aws.ts'
 
-/** Where project files and deployment records are kept (`forkrail state mode`). */
+/** Where project files and deployment records are kept (`orbit state mode`). */
 export type StoreConfig = { mode: 's3' | 'mirror' | 'dynamodb'; table: string; s3_copy: boolean }
 
-const DEFAULT: StoreConfig = { mode: 's3', table: 'forkrail-state', s3_copy: true }
+const DEFAULT: StoreConfig = { mode: 's3', table: 'orbit-state', s3_copy: true }
 
 /**
  * `state/store.json`, read again once it's 30 s old (the control function goes by the same): a
@@ -25,10 +25,10 @@ export const storeConfig = cached(30_000, async (): Promise<StoreConfig> => ({ .
 
 /**
  * A laptop's dev server can read another table than the install says, a test one, with
- * FORKRAIL_STORE='{"mode":"dynamodb","table":"forkrail-state-test"}'. Never on Lambda.
+ * ORBIT_STORE='{"mode":"dynamodb","table":"orbit-state-test"}'. Never on Lambda.
  */
 function override(): Partial<StoreConfig> | null {
-  const text = process.env.AWS_LAMBDA_FUNCTION_NAME ? '' : (process.env.FORKRAIL_STORE ?? '')
+  const text = process.env.AWS_LAMBDA_FUNCTION_NAME ? '' : (process.env.ORBIT_STORE ?? '')
   return text ? (JSON.parse(text) as Partial<StoreConfig>) : null
 }
 

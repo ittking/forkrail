@@ -1,34 +1,34 @@
-//! forkrail router: public HTTP entry point and concurrent compute scheduler.
+//! orbit router: public HTTP entry point and concurrent compute scheduler.
 //!
 //! Configuration (environment variables):
-//! - `FORKRAIL_LISTEN`: plain HTTP for the tester (load tests, the default pool), default
+//! - `ORBIT_LISTEN`: plain HTTP for the tester (load tests, the default pool), default
 //!   `127.0.0.1:8080`: this machine only, whatever its firewall lets through. A test router
 //!   reached from the tester's own machine sets `0.0.0.0:8080` (`deploy/aws/router-init.sh`), and
 //!   its security group opens it to the tester's IP only
-//! - `FORKRAIL_TLS_LISTEN`: HTTPS for everyone, e.g. `0.0.0.0:443`; off by default. TLS 1.2 and
+//! - `ORBIT_TLS_LISTEN`: HTTPS for everyone, e.g. `0.0.0.0:443`; off by default. TLS 1.2 and
 //!   1.3, h2 and http/1.1, with the base domain's wildcard certificate (see `certs.rs`). It starts
 //!   once there's a certificate. Hosts the table doesn't have get 404 `DEPLOYMENT_NOT_FOUND`
-//! - `FORKRAIL_REDIRECT_LISTEN`: plain HTTP that answers 308 to the same URL over HTTPS, e.g.
+//! - `ORBIT_REDIRECT_LISTEN`: plain HTTP that answers 308 to the same URL over HTTPS, e.g.
 //!   `0.0.0.0:80`; off by default
-//! - `FORKRAIL_LISTEN_IPV6`: `1` has both of these take visitors at the machine's IPv6 addresses too,
+//! - `ORBIT_LISTEN_IPV6`: `1` has both of these take visitors at the machine's IPv6 addresses too,
 //!   where it has any
-//! - `FORKRAIL_OWN_LISTEN`: on a server of one's own, where its boxes' connections to its own public
+//! - `ORBIT_OWN_LISTEN`: on a server of one's own, where its boxes' connections to its own public
 //!   addresses arrive (`boxes::OWN_PORT`), so an app that calls itself is answered to the last while
 //!   the router stops. Without it they come in among the visitors'
-//! - `FORKRAIL_BASE_DOMAIN`: deployments' hosts are one label under it, e.g. `forkrail.com`. Only
+//! - `ORBIT_BASE_DOMAIN`: deployments' hosts are one label under it, e.g. `apps.oopc.cc`. Only
 //!   such hosts make the router read the table again when it doesn't know them, and it's the name
-//!   on the certificate. Required with `FORKRAIL_TLS_LISTEN`
-//! - `FORKRAIL_TLS_CERTS`: where the certificate is kept, `s3://bucket/prefix` or a directory, under
+//!   on the certificate. Required with `ORBIT_TLS_LISTEN`
+//! - `ORBIT_TLS_CERTS`: where the certificate is kept, `s3://bucket/prefix` or a directory, under
 //!   `<base>/` (`<base>/staging/` with staging): `cert.pem`, `key.pem` and the ACME `account.json`
-//! - `FORKRAIL_CLOUDFLARE_ZONE`: the base domain's Cloudflare zone. With it (or with
-//!   `FORKRAIL_ACME=1`, which finds the zone by name), this router is the issuer: it issues and
+//! - `ORBIT_CLOUDFLARE_ZONE`: the base domain's Cloudflare zone. With it (or with
+//!   `ORBIT_ACME=1`, which finds the zone by name), this router is the issuer: it issues and
 //!   renews certificates itself through Let's Encrypt (see `acme.rs`); without, it only loads what
 //!   the store has: with several routers, one issues, and the others pick its certificates up from
 //!   the store (a missing one within a minute)
-//! - `FORKRAIL_CLOUDFLARE_TOKEN_PARAM`: the SSM SecureString holding the Cloudflare API token,
-//!   default `/forkrail/cloudflare-api-token`. Read when it's needed, kept in memory for at most
+//! - `ORBIT_CLOUDFLARE_TOKEN_PARAM`: the SSM SecureString holding the Cloudflare API token,
+//!   default `/orbit/cloudflare-api-token`. Read when it's needed, kept in memory for at most
 //!   10 minutes, never logged. Without it only HTTP-01 works
-//! - `FORKRAIL_ACME_STAGING`: `1` uses Let's Encrypt's staging server, for tests
+//! - `ORBIT_ACME_STAGING`: `1` uses Let's Encrypt's staging server, for tests
 //! - Custom domains in the routing table (`domains`, `*.example.com` included) get their own
 //!   certificate, under `<domain>/` in the same store, with `status.json` beside it saying how it
 //!   stands. The issuer proves each one ours the first way that works: its own Cloudflare zone
@@ -36,11 +36,11 @@
 //!   in the base domain's zone, or HTTP-01 once it points here. HTTPS serves them as soon as their
 //!   certificate is in use; there's no default pool for them. A domain whose entry `redirect`s
 //!   answers every request with that redirect
-//! - `FORKRAIL_ACME_CHALLENGES`: where HTTP-01 key authorizations are kept, `s3://bucket/prefix`
-//!   or a directory; by default `acme/http-01` beside `FORKRAIL_TLS_CERTS` (`state/acme/http-01`).
+//! - `ORBIT_ACME_CHALLENGES`: where HTTP-01 key authorizations are kept, `s3://bucket/prefix`
+//!   or a directory; by default `acme/http-01` beside `ORBIT_TLS_CERTS` (`state/acme/http-01`).
 //!   The issuer writes them; every router's port 80 answers
 //!   `/.well-known/acme-challenge/<token>` from there for the table's custom domains
-//! - `FORKRAIL_PUBLIC_ADDRESSES`: the install's public IPv4 addresses, comma-separated, which a
+//! - `ORBIT_PUBLIC_ADDRESSES`: the install's public IPv4 addresses, comma-separated, which a
 //!   domain pointing here resolves to; by default what the base domain's wildcard resolves to
 //! - SIGHUP renews the wildcard now, without a restart (a duplicate certificate: Let's Encrypt
 //!   allows 5 a week). SIGUSR1 has custom domains check theirs now, issuing only what's missing or
@@ -49,217 +49,217 @@
 //! - Deployment protection (`protection.rs`): the table's `protection` (verifying keys, the
 //!   dashboard's address, the default scope) and each project's `protection` decide which hosts
 //!   need access. HTTPS only: the tester's port is never protected. A browser without access goes
-//!   to the dashboard; anything else gets 401 `DEPLOYMENT_PROTECTED`. `/_forkrail/auth` takes the
+//!   to the dashboard; anything else gets 401 `DEPLOYMENT_PROTECTED`. `/_orbit/auth` takes the
 //!   dashboard's token back and keeps it as a cookie for that host
 //! - Skew protection (`skew.rs`): with a project's `skew` on, a request naming one of its
 //!   deployments (`?dpl=`, `x-deployment-id`, the `__vdpl` cookie) is served by it while it's young
 //!   enough; `skew` in the access log says what happened (`pinned` when it was)
-//! - `FORKRAIL_GEOIP_DIR`: DB-IP's City and ASN databases (`city.mmdb`, `asn.mmdb`; default
-//!   `/var/lib/forkrail/geoip`), for each client's location in the log and the app's
+//! - `ORBIT_GEOIP_DIR`: DB-IP's City and ASN databases (`city.mmdb`, `asn.mmdb`; default
+//!   `/var/lib/orbit/geoip`), for each client's location in the log and the app's
 //!   `x-vercel-ip-*` headers; reopened within an hour of being replaced. Without them, no location
-//! - `FORKRAIL_LOG_DIR`: write the log to hourly files there (`router.YYYY-MM-DD-HH.log`) from a
+//! - `ORBIT_LOG_DIR`: write the log to hourly files there (`router.YYYY-MM-DD-HH.log`) from a
 //!   background thread, with warnings also on stderr; without it, everything goes to stdout
-//! - `GET /_forkrail/health` on any host is answered by the router itself (200 `ok`), for health
+//! - `GET /_orbit/health` on any host is answered by the router itself (200 `ok`), for health
 //!   checks: it reaches no app and isn't in the access log. Port 80 answers it too, without the
 //!   redirect, for Global Accelerator's health checks
 //! - Every request's access log line (`request`) has the query string (secret-looking parameters
 //!   masked), the client's address, `h1.1` or `h2`, and the user agent. Failed TLS handshakes are
 //!   summed up once a minute
-//! - `FORKRAIL_EVENTS_QUEUE`: the install's events queue's URL (`forkrail-events`, see
+//! - `ORBIT_EVENTS_QUEUE`: the install's events queue's URL (`orbit-events`, see
 //!   `events.rs`), where the router says an attack is being refused and a custom domain's
 //!   certificate failed to renew, for the team's webhooks and owners; unset sends none
-//! - `FORKRAIL_SCHEDULE_QUEUE`: the SQS queue's URL that EventBridge Scheduler sends schedules'
-//!   runs to (`forkrail-schedules`, see `schedules.rs`); unset polls none. Every router polls it,
+//! - `ORBIT_SCHEDULE_QUEUE`: the SQS queue's URL that EventBridge Scheduler sends schedules'
+//!   runs to (`orbit-schedules`, see `schedules.rs`); unset polls none. Every router polls it,
 //!   and runs each message it takes on the project's production deployment (`<project>.<base>`, so
-//!   it needs `FORKRAIL_BASE_DOMAIN`) like a visitor's request, sent to a loopback listener of the
+//!   it needs `ORBIT_BASE_DOMAIN`) like a visitor's request, sent to a loopback listener of the
 //!   process's own and logged with entry `schedule`. The tester's port takes a message from this
-//!   machine at `POST /_forkrail/schedule-run`, for tests
-//! - `FORKRAIL_QUEUE_URL`: Queues' SQS queue (`forkrail-queue`, see `queue.rs` and
-//!   `deploy/install/queues.yaml`), with `FORKRAIL_QUEUE_BUCKET` (bodies over 192 KB),
-//!   `FORKRAIL_QUEUE_TABLE` (idempotency keys, default `forkrail-queue`) and
-//!   `FORKRAIL_QUEUE_SCHEDULER_ROLE` (the role Scheduler puts messages due later on the queue as);
-//!   `FORKRAIL_QUEUE=memory` keeps all of it in the process instead, for tests. Unset refuses apps'
-//!   queue calls. `FORKRAIL_QUEUE_POLL=0` takes calls but delivers nothing (a router outside the
-//!   queue's region, so `maxConcurrency` is counted in one place); `FORKRAIL_QUEUE_POLLERS` (2)
-//!   long polls at once and `FORKRAIL_QUEUE_INFLIGHT` (1000) deliveries at once, at most
-//! - `FORKRAIL_WORKFLOW_TABLE`: Workflows' DynamoDB table (`forkrail-workflows`, see `workflow.rs`
-//!   and `deploy/install/queues.yaml`), in this router's region or `FORKRAIL_WORKFLOW_REGION`;
-//!   `FORKRAIL_QUEUE=memory` keeps it in the process. Unset refuses the World's calls
-//! - `FORKRAIL_TUNNEL_LISTEN`: listener workers dial into, default `0.0.0.0:7443`; a comma-separated
+//!   machine at `POST /_orbit/schedule-run`, for tests
+//! - `ORBIT_QUEUE_URL`: Queues' SQS queue (`orbit-queue`, see `queue.rs` and
+//!   `deploy/install/queues.yaml`), with `ORBIT_QUEUE_BUCKET` (bodies over 192 KB),
+//!   `ORBIT_QUEUE_TABLE` (idempotency keys, default `orbit-queue`) and
+//!   `ORBIT_QUEUE_SCHEDULER_ROLE` (the role Scheduler puts messages due later on the queue as);
+//!   `ORBIT_QUEUE=memory` keeps all of it in the process instead, for tests. Unset refuses apps'
+//!   queue calls. `ORBIT_QUEUE_POLL=0` takes calls but delivers nothing (a router outside the
+//!   queue's region, so `maxConcurrency` is counted in one place); `ORBIT_QUEUE_POLLERS` (2)
+//!   long polls at once and `ORBIT_QUEUE_INFLIGHT` (1000) deliveries at once, at most
+//! - `ORBIT_WORKFLOW_TABLE`: Workflows' DynamoDB table (`orbit-workflows`, see `workflow.rs`
+//!   and `deploy/install/queues.yaml`), in this router's region or `ORBIT_WORKFLOW_REGION`;
+//!   `ORBIT_QUEUE=memory` keeps it in the process. Unset refuses the World's calls
+//! - `ORBIT_TUNNEL_LISTEN`: listener workers dial into, default `0.0.0.0:7443`; a comma-separated
 //!   list takes the first that's free, so two routers can run at once during a restart
-//! - `FORKRAIL_TUNNEL_ADDR`: tunnel address as reachable from workers, default `127.0.0.1:7443`;
+//! - `ORBIT_TUNNEL_ADDR`: tunnel address as reachable from workers, default `127.0.0.1:7443`;
 //!   workers get its host with the port the tunnel listener took
-//! - `FORKRAIL_ROUTES`: the routing table, `s3://bucket/key` or a local file (see
-//!   `forkrail_common::routes`): which deployment serves each hostname. Read at start-up, when a
-//!   request names an unknown host (at most once a second), and every `FORKRAIL_ROUTES_POLL_MS`
+//! - `ORBIT_ROUTES`: the routing table, `s3://bucket/key` or a local file (see
+//!   `orbit_common::routes`): which deployment serves each hostname. Read at start-up, when a
+//!   request names an unknown host (at most once a second), and every `ORBIT_ROUTES_POLL_MS`
 //!   (default 1000, so a firewall change is in force within about a second) with a conditional GET
-//! - `FORKRAIL_STATE_REGION`: the region of the bucket holding the routing table and the
+//! - `ORBIT_STATE_REGION`: the region of the bucket holding the routing table and the
 //!   certificates, and of the Cloudflare token; the router's own region when unset. A router in
 //!   another region reads the same table, so it knows every host
 //! - Lambda runs in the router's own region (`AWS_REGION`). A deployment published there too
 //!   (`replicas` in its table entry) runs its version there; one that isn't runs in the nearest
 //!   region it was published in (its project's function regions), with workers dialling back
 //!   across regions
-//! - `FORKRAIL_HOME_REGION`: the region of deployments whose table entry names none (those from
+//! - `ORBIT_HOME_REGION`: the region of deployments whose table entry names none (those from
 //!   before regions were recorded); the router's own region when unset
-//! - `FORKRAIL_FUNCTION`: a Lambda function for the default pool, which serves hosts the table
+//! - `ORBIT_FUNCTION`: a Lambda function for the default pool, which serves hosts the table
 //!   doesn't have. Deployments run on Lambda, each at its own version.
-//! - `FORKRAIL_RUNTIME_BIN`: path to the runtime binary, to run workers as local processes instead:
-//!   the default pool runs the app the router's environment names (`FORKRAIL_APP_DIR`,
-//!   `FORKRAIL_APP_ENTRY`, or echo), and each deployment the app its table entry's `env` names
-//! - `FORKRAIL_BOXES`: the helper's socket (`/run/forkrail/helper.sock`), to run deployments in
-//!   locked boxes on this server instead (`boxes.rs`), with `FORKRAIL_BOX_SLEEP_SECS` (60: an unused
-//!   box's memory goes to swap after this long), `FORKRAIL_BOX_STOP_SECS` (86400: it ends) and
-//!   `FORKRAIL_BOX_SHORT_PCT` (15: with less of the server's memory available than this, unused
+//! - `ORBIT_RUNTIME_BIN`: path to the runtime binary, to run workers as local processes instead:
+//!   the default pool runs the app the router's environment names (`ORBIT_APP_DIR`,
+//!   `ORBIT_APP_ENTRY`, or echo), and each deployment the app its table entry's `env` names
+//! - `ORBIT_BOXES`: the helper's socket (`/run/orbit/helper.sock`), to run deployments in
+//!   locked boxes on this server instead (`boxes.rs`), with `ORBIT_BOX_SLEEP_SECS` (60: an unused
+//!   box's memory goes to swap after this long), `ORBIT_BOX_STOP_SECS` (86400: it ends) and
+//!   `ORBIT_BOX_SHORT_PCT` (15: with less of the server's memory available than this, unused
 //!   boxes go to swap at once). Workers dial the tunnel at the boxes' side of the server, so
-//!   `FORKRAIL_TUNNEL_LISTEN` and `FORKRAIL_TUNNEL_ADDR` are `198.18.0.1:7443`
-//! - `FORKRAIL_DEFAULT_POOL`: `0` turns the default pool off, so unknown hosts get 404
-//!   `DEPLOYMENT_NOT_FOUND`. Without `FORKRAIL_FUNCTION` or `FORKRAIL_RUNTIME_BIN` there's none
-//! - `FORKRAIL_MAX_WORKERS`: workers open at once across all pools, or `none` (the default): as
+//!   `ORBIT_TUNNEL_LISTEN` and `ORBIT_TUNNEL_ADDR` are `198.18.0.1:7443`
+//! - `ORBIT_DEFAULT_POOL`: `0` turns the default pool off, so unknown hosts get 404
+//!   `DEPLOYMENT_NOT_FOUND`. Without `ORBIT_FUNCTION` or `ORBIT_RUNTIME_BIN` there's none
+//! - `ORBIT_MAX_WORKERS`: workers open at once across all pools, or `none` (the default): as
 //!   many as the account's Lambda concurrency allows. Past that, Lambda throttles and the router
 //!   backs off
-//! - `FORKRAIL_POOL_MAX_WORKERS`: workers open at once per pool, or `none` (the default); a table
+//! - `ORBIT_POOL_MAX_WORKERS`: workers open at once per pool, or `none` (the default); a table
 //!   entry's `max_workers` overrides it. Requests beyond a cap wait for a slot, then get 503
-//! - `FORKRAIL_MAX_DURATION_SECS`: the default pool's maxDuration, default 300: a request
+//! - `ORBIT_MAX_DURATION_SECS`: the default pool's maxDuration, default 300: a request
 //!   unanswered by then gets 504 `FUNCTION_INVOCATION_TIMEOUT`, and its stream is reset.
 //!   Deployments set their own (`max_duration_s`)
-//! - `FORKRAIL_MAX_INFLIGHT`: concurrent requests per worker, default 10, or 800 in boxes
-//! - `FORKRAIL_IDLE_MS`: retire a worker after this long idle; `auto` (the default) keeps it only as
+//! - `ORBIT_MAX_INFLIGHT`: concurrent requests per worker, default 10, or 800 in boxes
+//! - `ORBIT_IDLE_MS`: retire a worker after this long idle; `auto` (the default) keeps it only as
 //!   long as that's cheaper than a new invocation, from the deployment's memory size (24 ms at
 //!   640 MB, see `economic_idle_ms`). Once the function has had nothing in flight for this long,
 //!   every worker retires, spares included. 0 retires a worker the moment its last request ends,
 //!   unless a request is waiting for it, which makes a busy API start a worker every few requests;
 //!   requests that overlap still share it, and the next one after a gap thaws a frozen environment
-//! - `FORKRAIL_MAX_AGE_SECS`: stop routing to a worker after this long, default 780 (13 min)
-//! - `FORKRAIL_HEADROOM_PCT`: free slots to keep ahead of demand, as a percentage of demand
+//! - `ORBIT_MAX_AGE_SECS`: stop routing to a worker after this long, default 780 (13 min)
+//! - `ORBIT_HEADROOM_PCT`: free slots to keep ahead of demand, as a percentage of demand
 //!   (at least 30% of one worker), default 10; 0 turns pre-spawning off
-//! - `FORKRAIL_BUFFER_BYTES`: request bodies up to this size are read in full before dispatch, and
+//! - `ORBIT_BUFFER_BYTES`: request bodies up to this size are read in full before dispatch, and
 //!   responses are pulled up to this far ahead of the client, default 8 MiB
-//! - `FORKRAIL_BUFFER_TOTAL_BYTES`: what all requests and responses together may hold that way,
+//! - `ORBIT_BUFFER_TOTAL_BYTES`: what all requests and responses together may hold that way,
 //!   default 512 MiB, each project's at most a part of it (`buffers.rs`)
-//! - `FORKRAIL_CPU_TARGET_PCT`: CPU budget per worker, as a percentage of the CPU its memory size
+//! - `ORBIT_CPU_TARGET_PCT`: CPU budget per worker, as a percentage of the CPU its memory size
 //!   buys (at most one core): a request joins a busy worker only if the learned CPU shares of its
 //!   requests stay within it, default 0 (off). `tools/tune-memory.py` suggests a value
-//! - `FORKRAIL_PROFILE_PCT`: share of requests admitted to an empty worker whose CPU use is sampled
+//! - `ORBIT_PROFILE_PCT`: share of requests admitted to an empty worker whose CPU use is sampled
 //!   over time and written to the access log (`cpu_profile`), for the tuner, default 0
 //! - Static files: a deployment whose table entry names a manifest (`static`) has its files served
 //!   by the router from S3 in its own region (see `statics.rs`), before the function, logged with
-//!   outcome `static`. `FORKRAIL_STATIC_BUCKET` is that bucket; by default the routing table's
+//!   outcome `static`. `ORBIT_STATIC_BUCKET` is that bucket; by default the routing table's
 //!   bucket in its own region, `<bucket>-<region>` elsewhere, as the CLI names them.
-//!   `FORKRAIL_STATIC_CACHE_MB` (default 64) keeps recently served files in memory.
-//!   `FORKRAIL_STATIC_DIR` reads the same layout from a directory instead, for local runs.
-//!   `FORKRAIL_STATIC=0` sends every request to the function instead
+//!   `ORBIT_STATIC_CACHE_MB` (default 64) keeps recently served files in memory.
+//!   `ORBIT_STATIC_DIR` reads the same layout from a directory instead, for local runs.
+//!   `ORBIT_STATIC=0` sends every request to the function instead
 //! - Image Optimization (see `images.rs`): a deployment whose table entry names image settings
 //!   (`images`) answers `/_vercel/image` and `/_next/image` itself, as Vercel does, from optimized
-//!   images kept in memory (`FORKRAIL_IMAGE_CACHE_MB`, default 64) and once for the whole install
-//!   under `images/` in the home bucket (the routing table's, in `FORKRAIL_STATE_REGION`;
-//!   `FORKRAIL_IMAGE_BUCKET` names another), logged with outcome `image_hit`, `image_miss`, `image_stale`,
+//!   images kept in memory (`ORBIT_IMAGE_CACHE_MB`, default 64) and once for the whole install
+//!   under `images/` in the home bucket (the routing table's, in `ORBIT_STATE_REGION`;
+//!   `ORBIT_IMAGE_BUCKET` names another), logged with outcome `image_hit`, `image_miss`, `image_stale`,
 //!   `image_refused` or `image_failed`. Misses are made by the optimizer function,
-//!   `FORKRAIL_IMAGE_FUNCTION` (default `forkrail-image`) in the router's own region, invoked
-//!   directly; `FORKRAIL_IMAGE_URL` posts to a local one instead (`deploy/image/index.mjs serve`).
-//!   Needs static files (`FORKRAIL_STATIC` not `0`)
-//! - Web Analytics (see `insights.rs`): `/_vercel/insights/*` and `/_forkrail/insights/*` on every
+//!   `ORBIT_IMAGE_FUNCTION` (default `orbit-image`) in the router's own region, invoked
+//!   directly; `ORBIT_IMAGE_URL` posts to a local one instead (`deploy/image/index.mjs serve`).
+//!   Needs static files (`ORBIT_STATIC` not `0`)
+//! - Web Analytics (see `insights.rs`): `/_vercel/insights/*` and `/_orbit/insights/*` on every
 //!   deployment: the script, and page views' and events' beacons, each kept as a `web event` line
 //!   for projects that have it on. Visitors' numbers come from a salt a day, shared by the routers
-//!   under `state/insights/salts/` in the routing table's bucket (`FORKRAIL_INSIGHTS_SALTS`,
+//!   under `state/insights/salts/` in the routing table's bucket (`ORBIT_INSIGHTS_SALTS`,
 //!   `s3://bucket/prefix`, names another place; `local` keeps this router's own)
 //! - Response cache (see `cache.rs`): a Build Output's prerenders (Vercel's ISR) and function
 //!   answers that ask for the CDN (`s-maxage`, `CDN-Cache-Control`, `Vercel-CDN-Cache-Control`)
 //!   are kept and served again, logged with outcome `cache` and `cache` (`x-vercel-cache`'s
 //!   value; `background` for what the router makes again itself, `peer` for what home makes for
-//!   another router). CDN answers in `FORKRAIL_RESPONSE_CACHE_MB` (default 64) of memory; pages in
-//!   `FORKRAIL_PAGES_MEMORY_MB` (default 32) and on disk in `FORKRAIL_PAGES_DIR` (default
-//!   `/var/lib/forkrail/pages`), at most `FORKRAIL_PAGES_DISK_MB` (default 2048) and never leaving
-//!   the filesystem less than `FORKRAIL_PAGES_FREE_MB` (default 1024) free; least used out, unused
-//!   31 days deleted. `FORKRAIL_RESPONSE_CACHE=0` keeps nothing. `FORKRAIL_CACHE_DEFAULTS=0` leaves
+//!   another router). CDN answers in `ORBIT_RESPONSE_CACHE_MB` (default 64) of memory; pages in
+//!   `ORBIT_PAGES_MEMORY_MB` (default 32) and on disk in `ORBIT_PAGES_DIR` (default
+//!   `/var/lib/orbit/pages`), at most `ORBIT_PAGES_DISK_MB` (default 2048) and never leaving
+//!   the filesystem less than `ORBIT_PAGES_FREE_MB` (default 1024) free; least used out, unused
+//!   31 days deleted. `ORBIT_RESPONSE_CACHE=0` keeps nothing. `ORBIT_CACHE_DEFAULTS=0` leaves
 //!   out Vercel's headers on answers not kept (`age: 0`, `x-vercel-cache: MISS`, and
 //!   `cache-control: public, max-age=0, must-revalidate` when the app sets none).
-//!   `FORKRAIL_PAGES_VISITOR_HEADERS`: `strip` (default) makes a page without the visitor's
+//!   `ORBIT_PAGES_VISITOR_HEADERS`: `strip` (default) makes a page without the visitor's
 //!   `Cookie` and `Authorization` (it's kept for everyone); `pass` sends them as they came.
 //! - Next.js's shared cache (`cache/next.rs`): a Next.js deployment's ISR pages, data cache and
 //!   `'use cache'` entries are kept in the page store, one copy for every worker and region, and
-//!   reached over each worker's tunnel (or `FORKRAIL-CACHE/1` on the tunnel port once its tunnel
-//!   is gone). `FORKRAIL_NEXT_DATA_MB` (default 256): the data cache each project and environment
+//!   reached over each worker's tunnel (or `ORBIT-CACHE/1` on the tunnel port once its tunnel
+//!   is gone). `ORBIT_NEXT_DATA_MB` (default 256): the data cache each project and environment
 //!   may keep on disk. The build's prerenders are read from `static/next-seed/<deployment>/` among the
 //!   static files when first asked for. Pages of deployments that left the table are deleted by
 //!   the hourly sweep.
 //! - Cache tags (`cache/tags.rs`): kept answers and pages keep their `Vercel-Cache-Tag`; purges by
-//!   tag come from functions (the runtime dials the tunnel port as its worker: `FORKRAIL-PURGE/1`,
+//!   tag come from functions (the runtime dials the tunnel port as its worker: `ORBIT-PURGE/1`,
 //!   logged `purge`), from home over the peer link, and from the routing table
-//!   (`projects.<name>.purges`, the CLI's `forkrail cache`). Kept in `tags.json` beside the pages
-//! - The install's routers (`routers.rs`), which every router knows, in memory: `FORKRAIL_PEERS`
+//!   (`projects.<name>.purges`, the CLI's `orbit cache`). Kept in `tags.json` beside the pages
+//! - The install's routers (`routers.rs`), which every router knows, in memory: `ORBIT_PEERS`
 //!   (`region=host:port`, `us-east-1=3.3.3.3:7445,us-west-1=4.4.4.4:7445`), and what each router
 //!   says of itself in the state bucket (`state/routers/<region>/<host:port>`, from
-//!   `FORKRAIL_PEER_ADDR`, else its `FORKRAIL_PEERS` entry, else its tunnel host with the peer
+//!   `ORBIT_PEER_ADDR`, else its `ORBIT_PEERS` entry, else its tunnel host with the peer
 //!   port), read again every 5 minutes. This router's region is `AWS_REGION`.
-//! - Pages between routers (`cache/peers.rs`): the router in `FORKRAIL_STATE_REGION` (home) makes
+//! - Pages between routers (`cache/peers.rs`): the router in `ORBIT_STATE_REGION` (home) makes
 //!   pages and pushes them to the others, which ask it for theirs. Routers listen for each other on
-//!   `FORKRAIL_PEER_LISTEN` (default `0.0.0.0:7445`, beside the other process during a restart),
-//!   and prove they're the install's with `FORKRAIL_PEER_KEY` (hex, local runs) or the shared key
-//!   in SSM (`FORKRAIL_PEER_KEY_PARAM`, default `/forkrail/router/peer-key`). Without a key, or
-//!   (a local run) without `FORKRAIL_PEERS`, a router keeps its own pages
+//!   `ORBIT_PEER_LISTEN` (default `0.0.0.0:7445`, beside the other process during a restart),
+//!   and prove they're the install's with `ORBIT_PEER_KEY` (hex, local runs) or the shared key
+//!   in SSM (`ORBIT_PEER_KEY_PARAM`, default `/orbit/router/peer-key`). Without a key, or
+//!   (a local run) without `ORBIT_PEERS`, a router keeps its own pages
 //! - Requests between routers (`relay.rs`): a deployment with no version in this router's region
 //!   whose nearest version is in another router's region runs there: its requests go to that
 //!   router over the same link, which runs them on its own workers, rather than this router
 //!   starting workers there that dial back across regions. One whose version is in a region with
 //!   no router is invoked there from here, its workers dialing back. Which way is settled when
 //!   the deployment's pool is made, from the routers known then, not per request.
-//!   `FORKRAIL_RELAY=0` turns it off (other routers' requests are still run here); while the
+//!   `ORBIT_RELAY=0` turns it off (other routers' requests are still run here); while the
 //!   link is down, workers start there from here as before
 //! - Firewall (see `firewall.rs`): the install's configuration (`firewall` in the routing table) and
 //!   each project's (`projects.<name>.firewall`), read from the same place as static files and in
 //!   force before the listeners open (up to 10 s); requests it answers have outcome `firewall`, and
 //!   every request it acted on has `firewall` (deny, rate_limit, redirect, bypass, log, held) and
 //!   `firewall_rule` in the access log. Rate limits are counted here (`ratelimit.rs`), in at most
-//!   `FORKRAIL_RATE_LIMIT_BUCKETS` buckets at once (default 1,000,000, about 30 MB). Apps ask
-//!   about their own rate limits at `/.well-known/forkrail/rate-limit-api/<id>` (outcome
-//!   `rate_limit_api`). The challenge (`challenge.rs`): `FORKRAIL_CHALLENGE_KEY` (hex, local runs)
-//!   or the shared key in SSM (`FORKRAIL_CHALLENGE_KEY_PARAM`), `FORKRAIL_CHALLENGE_BITS` (default
-//!   18). Attack mode lets verified crawlers by (`bots.rs`; `FORKRAIL_BOTS=0` fetches no lists,
-//!   `FORKRAIL_BOTS_DIR` keeps them)
+//!   `ORBIT_RATE_LIMIT_BUCKETS` buckets at once (default 1,000,000, about 30 MB). Apps ask
+//!   about their own rate limits at `/.well-known/orbit/rate-limit-api/<id>` (outcome
+//!   `rate_limit_api`). The challenge (`challenge.rs`): `ORBIT_CHALLENGE_KEY` (hex, local runs)
+//!   or the shared key in SSM (`ORBIT_CHALLENGE_KEY_PARAM`), `ORBIT_CHALLENGE_BITS` (default
+//!   18). Attack mode lets verified crawlers by (`bots.rs`; `ORBIT_BOTS=0` fetches no lists,
+//!   `ORBIT_BOTS_DIR` keeps them)
 //! - CloudFront in front of the routers (see `front.rs`), off unless one of these is set:
-//!   `FORKRAIL_CLOUDFRONT_SECRET` (the distribution's origin secret, 32+ characters) or
-//!   `FORKRAIL_CLOUDFRONT_SECRET_PARAM` (the SSM parameter holding it). A request with the secret
+//!   `ORBIT_CLOUDFRONT_SECRET` (the distribution's origin secret, 32+ characters) or
+//!   `ORBIT_CLOUDFRONT_SECRET_PARAM` (the SSM parameter holding it). A request with the secret
 //!   from CloudFront's origin-facing addresses is the viewer's (address, host, JA4), is priced at
 //!   CloudFront's rates, and its connection stays open while idle for `front::IDLE`
 //! - What CloudFront may keep of the routers' answers (see `edge_cache.rs`), off unless
-//!   `FORKRAIL_EDGE_CACHE` is `all` or names projects (commas between): a deployment's files and
+//!   `ORBIT_EDGE_CACHE` is `all` or names projects (commas between): a deployment's files and
 //!   the answers whose own headers ask for it are then kept at CloudFront for those projects, and
 //!   every other answer through CloudFront is marked `private`. Unset, every answer through
 //!   CloudFront is marked `private` (nothing is kept there, whatever the app's headers say);
 //!   answers that don't come through CloudFront are never changed
-//! - CloudFront's real-time log stream (see `edge_stream.rs`), off unless `FORKRAIL_EDGE_STREAM`
-//!   names the Kinesis stream (its name or ARN; `FORKRAIL_EDGE_STREAM_REGION` where that isn't the
-//!   table's, `FORKRAIL_EDGE_STREAM_SAMPLE` the log configuration's rate, default 100): one router
+//! - CloudFront's real-time log stream (see `edge_stream.rs`), off unless `ORBIT_EDGE_STREAM`
+//!   names the Kinesis stream (its name or ARN; `ORBIT_EDGE_STREAM_REGION` where that isn't the
+//!   table's, `ORBIT_EDGE_STREAM_SAMPLE` the log configuration's rate, default 100): one router
 //!   reads it and counts the requests CloudFront answered without a router (its cache, its
 //!   redirects, its own errors) for each host's project
 //! - Projects' drains (see `drains.rs`): on a router with a base domain whose table is in S3, a
 //!   project's logs and Web Analytics events go to the HTTPS endpoints its drains name, within
-//!   seconds; `FORKRAIL_DRAINS=off` sends nothing
+//!   seconds; `ORBIT_DRAINS=off` sends nothing
 //! - JA4 (see `ja4.rs`): every HTTPS connection's ClientHello is fingerprinted before rustls reads
 //!   it (`ja4` in the access log, `ja4_digest` conditions, `ja4` rate-limit keys)
 //! - System mitigations (see `shield.rs`), before everything for every project:
-//!   `FORKRAIL_SHIELD_CONNECTIONS` (default 256 open per address), `FORKRAIL_SHIELD_REQUESTS`
-//!   (default 5,000 per address in 10 s, then a block of `FORKRAIL_SHIELD_BLOCK_S`, default 600),
-//!   `FORKRAIL_SHIELD_OPEN` (connections open from all addresses together: on a server of one's own
+//!   `ORBIT_SHIELD_CONNECTIONS` (default 256 open per address), `ORBIT_SHIELD_REQUESTS`
+//!   (default 5,000 per address in 10 s, then a block of `ORBIT_SHIELD_BLOCK_S`, default 600),
+//!   `ORBIT_SHIELD_OPEN` (connections open from all addresses together: on a server of one's own
 //!   as many as take a quarter of its memory, else no limit);
 //!   the routing table's `mitigations` set the install's own limits in their place, pause them,
 //!   or leave addresses alone
 //! - Bulk redirects (a deployment's `bulkRedirectsPath`, and a project's own from `projects` in the
 //!   routing table) are tables read from the same place; one of 16 MB or more is written to
-//!   `FORKRAIL_REDIRECTS_DIR` (default `/var/lib/forkrail/redirects`) and mapped from there
-//! - `FORKRAIL_CLICKHOUSE_URL`: send app log lines and outgoing calls straight to ClickHouse
+//!   `ORBIT_REDIRECTS_DIR` (default `/var/lib/orbit/redirects`) and mapped from there
+//! - `ORBIT_CLICKHOUSE_URL`: send app log lines and outgoing calls straight to ClickHouse
 //!   (`http://host:8123` or `https://host:8443`) instead of writing them to the router's log for
 //!   Vector, which costs about ten times the CPU (see `sink.rs`). With it:
-//!   `FORKRAIL_CLICKHOUSE_DATABASE` (default `forkrail`), `FORKRAIL_CLICKHOUSE_USER` (default
-//!   `ingest`), `FORKRAIL_CLICKHOUSE_PASSWORD_FILE` (default `/etc/forkrail/ch_password`) or
-//!   the password itself in `FORKRAIL_CLICKHOUSE_PASSWORD`,
-//!   `FORKRAIL_CLICKHOUSE_CA` (a PEM file: the server's certificate must be one of these),
-//!   `FORKRAIL_CLICKHOUSE_GZIP` (default `1` for https, `0` for http), `FORKRAIL_ROUTER_ID` (this
+//!   `ORBIT_CLICKHOUSE_DATABASE` (default `orbit`), `ORBIT_CLICKHOUSE_USER` (default
+//!   `ingest`), `ORBIT_CLICKHOUSE_PASSWORD_FILE` (default `/etc/orbit/ch_password`) or
+//!   the password itself in `ORBIT_CLICKHOUSE_PASSWORD`,
+//!   `ORBIT_CLICKHOUSE_CA` (a PEM file: the server's certificate must be one of these),
+//!   `ORBIT_CLICKHOUSE_GZIP` (default `1` for https, `0` for http), `ORBIT_ROUTER_ID` (this
 //!   router's name on every row, the instance id), and for when ClickHouse can't be reached
-//!   `FORKRAIL_LOG_SPILL_DIR` (default `spill` under `FORKRAIL_LOG_DIR`) and
-//!   `FORKRAIL_LOG_SPILL_MB` (default 2048)
-//! - `FORKRAIL_LOG_ROWS=1`: the router's own log goes the same way, as the rows Vector makes of it
+//!   `ORBIT_LOG_SPILL_DIR` (default `spill` under `ORBIT_LOG_DIR`) and
+//!   `ORBIT_LOG_SPILL_MB` (default 2048)
+//! - `ORBIT_LOG_ROWS=1`: the router's own log goes the same way, as the rows Vector makes of it
 //!   (see `rows.rs`), and requests aren't printed: on a server without Vector
 //! - App logs: each request keeps what Vercel allows it (256 lines, 1 MB of text, all of its
 //!   outgoing call reports), with no limit per second; lines outside any request share a bucket
@@ -267,48 +267,48 @@
 //!   (`lines_dropped`, `calls_dropped`). See `logs.rs`
 //! - Keep-warm (see `keepwarm.rs`): a project that asks for it (`projects.<name>.keep_warm`) has
 //!   its production deployment's environments kept alive in this router's region by a warm
-//!   invocation every `FORKRAIL_KEEP_WARM_EVERY_S` (default 120), so a request after a quiet spell
-//!   doesn't start cold. `FORKRAIL_KEEP_WARM` is how many for a project that doesn't say (default
+//!   invocation every `ORBIT_KEEP_WARM_EVERY_S` (default 120), so a request after a quiet spell
+//!   doesn't start cold. `ORBIT_KEEP_WARM` is how many for a project that doesn't say (default
 //!   0, none: the author's decision of 2026-11-18, off unless a project turns it on; `auto` as many
 //!   as it had in use at once at its busiest in the last day). A round
 //!   sends them all at once. Real traffic counts in a round's place when it had as many open at
-//!   once, and a deployment with no request for `FORKRAIL_KEEP_WARM_UNUSED_S` (default 604800, a
+//!   once, and a deployment with no request for `ORBIT_KEEP_WARM_UNUSED_S` (default 604800, a
 //!   week; 0 = never) is left alone until its next one. Of two routers on one machine (a restart)
-//!   only the one holding `FORKRAIL_KEEP_WARM_LOCK` sends (a loopback listener, default
+//!   only the one holding `ORBIT_KEEP_WARM_LOCK` sends (a loopback listener, default
 //!   `127.0.0.1:7446`; `none` for no lock); the busiest hours pass from one to the other in
-//!   `FORKRAIL_KEEP_WARM_STATE` (default `/var/lib/forkrail/keepwarm/busiest.json`; `none` keeps
-//!   them in memory). Needs `FORKRAIL_BASE_DOMAIN` to know production by (`<project>.<base>`),
+//!   `ORBIT_KEEP_WARM_STATE` (default `/var/lib/orbit/keepwarm/busiest.json`; `none` keeps
+//!   them in memory). Needs `ORBIT_BASE_DOMAIN` to know production by (`<project>.<base>`),
 //!   else only production's custom domains count
-//! - `FORKRAIL_HANDSHAKE_START`: `1` starts a worker at a visitor's TLS handshake when the host's
+//! - `ORBIT_HANDSHAKE_START`: `1` starts a worker at a visitor's TLS handshake when the host's
 //!   deployment would otherwise start cold for the request that follows (see `early.rs`); off by
 //!   default
 //! - Spend budgets (see `budgets.rs`): checked every second against each project's month to date;
 //!   a paused project answers 503 `DEPLOYMENT_PAUSED` and its workers are stopped. Pauses go to
-//!   control's queue, `FORKRAIL_SPEND_QUEUE`, which records them and sets the function's reserved
-//!   concurrency to 0; thresholds and fast spending to the events queue (`FORKRAIL_EVENTS_QUEUE`).
-//!   `FORKRAIL_SPEND_BLIND_FACTOR` (default: the number of regions with a router, at least 2): how
+//!   control's queue, `ORBIT_SPEND_QUEUE`, which records them and sets the function's reserved
+//!   concurrency to 0; thresholds and fast spending to the events queue (`ORBIT_EVENTS_QUEUE`).
+//!   `ORBIT_SPEND_BLIND_FACTOR` (default: the number of regions with a router, at least 2): how
 //!   many times over this router's own spend counts while ClickHouse can't be read. A router with a base domain publishes its month to date
 //!   every 5 minutes to `state/spend/<region>.json` in the routing table's bucket, for the guard
 //!   (crates/guard) to hold AWS's own numbers against; every router reads `state/spend/own.json`
-//!   as often, what the guard counted of forkrail's own costs (storage, the tables, control), and
+//!   as often, what the guard counted of orbit's own costs (storage, the tables, control), and
 //!   adds it to the team's spend
 //! - The spend ledger (see `spend.rs`): what each project costs, counted as it's spent at AWS's
-//!   list price (`forkrail_common::prices`): function time accrued every second while a worker is
+//!   list price (`orbit_common::prices`): function time accrued every second while a worker is
 //!   open, invocations, visitors' bytes as the kernel counted them on each connection (by the
 //!   visitor's zone), tunnel bytes, S3 requests. Sent to ClickHouse's `usage` table every 10 s
 //!   with the sink (spilled to disk while it's away). The image optimizer's invocations are billed
-//!   at `FORKRAIL_IMAGE_MEMORY_MB` (default 2048, its stack's default)
+//!   at `ORBIT_IMAGE_MEMORY_MB` (default 2048, its stack's default)
 //! - The loop guard (see `loops.rs`): a function's calls back to its own install carry the mark of
-//!   the request they were made for, and past `FORKRAIL_LOOP_MAX_DEPTH` such calls in a chain
+//!   the request they were made for, and past `ORBIT_LOOP_MAX_DEPTH` such calls in a chain
 //!   (default 5) the router answers 508 `INFINITE_LOOP_DETECTED` (outcome `loop`), as Vercel does;
-//!   so it does past `FORKRAIL_LOOP_MAX_CHAIN` requests at depth 2 and deeper in one chain (default
+//!   so it does past `ORBIT_LOOP_MAX_CHAIN` requests at depth 2 and deeper in one chain (default
 //!   1,000, counted per router). The key is derived from the challenge's, so both regions read
 //!   each other's marks
-//! - `FORKRAIL_EGRESS_TARGETS`: private addresses apps may reach through this router, as comma-separated
+//! - `ORBIT_EGRESS_TARGETS`: private addresses apps may reach through this router, as comma-separated
 //!   `name=host:port` (`analytics=172.31.9.153:8443`); a deployment allows names in its table entry
 //!   (`egress`). See `tunnel.rs`
 //!
-//! `FORKRAIL_MAX_INFLIGHT`, `FORKRAIL_IDLE_MS`, `FORKRAIL_HEADROOM_PCT`, `FORKRAIL_CPU_TARGET_PCT`
+//! `ORBIT_MAX_INFLIGHT`, `ORBIT_IDLE_MS`, `ORBIT_HEADROOM_PCT`, `ORBIT_CPU_TARGET_PCT`
 //! and the worker caps are defaults a table entry may override per deployment. A deployment with
 //! concurrent compute off (`"fluid": false`) runs one request per worker, idle 0 and no spares,
 //! whatever the defaults.
@@ -323,8 +323,8 @@
 //! Restarts without a gap: the public listeners are bound with `SO_REUSEPORT`, so the new router
 //! binds them beside the old one, and tells systemd it's ready (`Type=notify`) once all of them are
 //! up, HTTPS included. Only then is the old one stopped; its listeners close at once and it drains
-//! in the background. `deploy/aws/test-env.sh` runs the two as `forkrail-router@blue` and
-//! `forkrail-router@green`.
+//! in the background. `deploy/aws/test-env.sh` runs the two as `orbit-router@blue` and
+//! `orbit-router@green`.
 
 mod acme;
 mod bots;
@@ -402,8 +402,8 @@ use std::time::Duration;
 use aws_config::{BehaviorVersion, ConfigLoader, Region};
 use aws_config::retry::RetryConfig;
 use aws_config::timeout::TimeoutConfig;
-use forkrail_common::kept;
-use forkrail_common::routes::{DEFAULT_MEMORY_MB, economic_idle_ms, normalize_host};
+use orbit_common::kept;
+use orbit_common::routes::{DEFAULT_MEMORY_MB, economic_idle_ms, normalize_host};
 use hyper::service::service_fn;
 use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use hyper_util::server::conn::auto;
@@ -526,16 +526,16 @@ fn env_num(name: &str, default: u64) -> Result<u64, BoxError> {
     }
 }
 
-/// The challenge's key: `FORKRAIL_CHALLENGE_KEY` (hex, for local runs), else the routers' shared
-/// one from SSM (`FORKRAIL_CHALLENGE_KEY_PARAM`, default `/forkrail/router/challenge-key`), else
+/// The challenge's key: `ORBIT_CHALLENGE_KEY` (hex, for local runs), else the routers' shared
+/// one from SSM (`ORBIT_CHALLENGE_KEY_PARAM`, default `/orbit/router/challenge-key`), else
 /// one of this process's own (passes then hold on this router only, until it restarts).
-/// `FORKRAIL_CHALLENGE_BITS` (default 18) is how hard the work is.
+/// `ORBIT_CHALLENGE_BITS` (default 18) is how hard the work is.
 async fn challenger_from_env() -> Result<challenge::Challenger, BoxError> {
-    let bits = env_num("FORKRAIL_CHALLENGE_BITS", challenge::DEFAULT_BITS.into())?.clamp(challenge::MIN_BITS.into(), challenge::MAX_BITS.into()) as u8;
-    let hex = match std::env::var("FORKRAIL_CHALLENGE_KEY") {
+    let bits = env_num("ORBIT_CHALLENGE_BITS", challenge::DEFAULT_BITS.into())?.clamp(challenge::MIN_BITS.into(), challenge::MAX_BITS.into()) as u8;
+    let hex = match std::env::var("ORBIT_CHALLENGE_KEY") {
         Ok(hex) => Some(hex),
-        Err(_) if std::env::var("FORKRAIL_ROUTES").is_ok_and(|r| r.starts_with("s3://")) => {
-            let name = env_or("FORKRAIL_CHALLENGE_KEY_PARAM", forkrail_common::install::CHALLENGE_KEY_PARAM);
+        Err(_) if std::env::var("ORBIT_ROUTES").is_ok_and(|r| r.starts_with("s3://")) => {
+            let name = env_or("ORBIT_CHALLENGE_KEY_PARAM", orbit_common::install::CHALLENGE_KEY_PARAM);
             match ssm_client().await.get_parameter().name(&name).with_decryption(true).send().await {
                 Ok(out) => out.parameter.and_then(|p| p.value),
                 Err(e) => {
@@ -560,7 +560,7 @@ async fn challenger_from_env() -> Result<challenge::Challenger, BoxError> {
 /// unreadable stops the start (the router it would replace keeps serving), since every request
 /// through CloudFront would otherwise reach no app.
 async fn front_from_env() -> Result<front::Front, BoxError> {
-    let secret = match (std::env::var("FORKRAIL_CLOUDFRONT_SECRET"), std::env::var("FORKRAIL_CLOUDFRONT_SECRET_PARAM")) {
+    let secret = match (std::env::var("ORBIT_CLOUDFRONT_SECRET"), std::env::var("ORBIT_CLOUDFRONT_SECRET_PARAM")) {
         (Ok(secret), _) => secret,
         (Err(_), Ok(name)) if !name.trim().is_empty() => {
             let out = ssm_client().await.get_parameter().name(name.trim()).with_decryption(true).send().await.map_err(|e| format!("CloudFront secret {name}: {}", aws_sdk_ssm::error::DisplayErrorContext(&e)))?;
@@ -568,12 +568,12 @@ async fn front_from_env() -> Result<front::Front, BoxError> {
         }
         _ => return Ok(front::Front::default()),
     };
-    Ok(front::Front::new(&secret).ok_or("FORKRAIL_CLOUDFRONT_SECRET: at least 32 printable characters")?)
+    Ok(front::Front::new(&secret).ok_or("ORBIT_CLOUDFRONT_SECRET: at least 32 printable characters")?)
 }
 
-/// This server's private key at Forkrail Cloud (`link.rs`).
+/// This server's private key at Orbit Cloud (`link.rs`).
 async fn cloud_key() -> Result<String, String> {
-    let name = forkrail_common::install::CLOUD_KEY_PARAM;
+    let name = orbit_common::install::CLOUD_KEY_PARAM;
     let out = ssm_client().await.get_parameter().name(name).with_decryption(true).send().await.map_err(|e| format!("{name}: {}", aws_sdk_ssm::error::DisplayErrorContext(&e)))?;
     out.parameter.and_then(|p| p.value).ok_or_else(|| format!("{name}: no value"))
 }
@@ -594,9 +594,9 @@ async fn lambda_config() -> aws_config::SdkConfig {
             .await
 }
 
-/// In `FORKRAIL_STATE_REGION`, where the routing table, the certificates and the token are kept.
+/// In `ORBIT_STATE_REGION`, where the routing table, the certificates and the token are kept.
 fn in_state_region(loader: ConfigLoader) -> ConfigLoader {
-    match std::env::var("FORKRAIL_STATE_REGION") {
+    match std::env::var("ORBIT_STATE_REGION") {
         Ok(region) if !region.is_empty() => loader.region(Region::new(region)),
         _ => loader,
     }
@@ -656,32 +656,35 @@ async fn files_s3_client() -> aws_sdk_s3::Client {
 /// store is in this router's own settings, and that it's on a server. Nothing without one.
 fn dashboard_key() -> std::collections::BTreeMap<String, String> {
     let set = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
-    let (Some(id), Some(secret)) = (set("FORKRAIL_DASHBOARD_KEY_ID"), set("FORKRAIL_DASHBOARD_KEY")) else { return Default::default() };
-    let shared = ["AWS_REGION", "AWS_ENDPOINT_URL"].into_iter().filter_map(|name| Some((name.to_owned(), set(name)?)));
-    shared.chain([("AWS_ACCESS_KEY_ID".to_owned(), id), ("AWS_SECRET_ACCESS_KEY".to_owned(), secret), ("FORKRAIL_SERVER".to_owned(), "1".to_owned())]).collect()
+    let (Some(id), Some(secret)) = (set("ORBIT_DASHBOARD_KEY_ID"), set("ORBIT_DASHBOARD_KEY")) else { return Default::default() };
+    let shared = [
+        "AWS_REGION", "AWS_ENDPOINT_URL", "ORBIT_BASE_DOMAIN",
+        orbit_common::install::PUBLIC_ORIGIN_ENV, orbit_common::install::CONSOLE_ORIGIN_ENV, orbit_common::install::APPS_DOMAIN_ENV,
+    ].into_iter().filter_map(|name| Some((name.to_owned(), set(name)?)));
+    shared.chain([("AWS_ACCESS_KEY_ID".to_owned(), id), ("AWS_SECRET_ACCESS_KEY".to_owned(), secret), ("ORBIT_SERVER".to_owned(), "1".to_owned())]).collect()
 }
 
-/// On a server of one's own: the socket of the helper that makes apps' boxes (`FORKRAIL_BOXES`).
+/// On a server of one's own: the socket of the helper that makes apps' boxes (`ORBIT_BOXES`).
 fn boxes_helper() -> Option<String> {
-    std::env::var("FORKRAIL_BOXES").ok().filter(|p| !p.is_empty())
+    std::env::var("ORBIT_BOXES").ok().filter(|p| !p.is_empty())
 }
 
 /// The routing table's source, how workers start, and the default pool, from the environment.
 async fn registry_from_env(template: PoolConfig, base_domain: Option<String>) -> Result<Arc<Registry>, BoxError> {
-    let function = std::env::var("FORKRAIL_FUNCTION").ok();
-    let runtime_bin = std::env::var("FORKRAIL_RUNTIME_BIN").ok().map(PathBuf::from);
-    let routes = std::env::var("FORKRAIL_ROUTES").ok();
+    let function = std::env::var("ORBIT_FUNCTION").ok();
+    let runtime_bin = std::env::var("ORBIT_RUNTIME_BIN").ok().map(PathBuf::from);
+    let routes = std::env::var("ORBIT_ROUTES").ok();
     if function.is_none() && runtime_bin.is_none() && routes.is_none() {
-        return Err("set FORKRAIL_ROUTES, FORKRAIL_FUNCTION or FORKRAIL_RUNTIME_BIN".into());
+        return Err("set ORBIT_ROUTES, ORBIT_FUNCTION or ORBIT_RUNTIME_BIN".into());
     }
     let backend = match (&function, runtime_bin) {
         _ if let Some(helper) = boxes_helper() => Backend::Boxes(
             boxes::Boxes::start(
                 boxes::Settings {
                     helper: helper.into(),
-                    sleep_after: Duration::from_secs(env_num("FORKRAIL_BOX_SLEEP_SECS", 60)?),
-                    stop_after: Duration::from_secs(env_num("FORKRAIL_BOX_STOP_SECS", 24 * 3600)?),
-                    short_pct: env_num("FORKRAIL_BOX_SHORT_PCT", 15)?,
+                    sleep_after: Duration::from_secs(env_num("ORBIT_BOX_SLEEP_SECS", 60)?),
+                    stop_after: Duration::from_secs(env_num("ORBIT_BOX_STOP_SECS", 24 * 3600)?),
+                    short_pct: env_num("ORBIT_BOX_SHORT_PCT", 15)?,
                     dashboard: dashboard_key(),
                 },
                 aws_sdk_lambda::Client::new(&in_state_region(aws_config::defaults(BehaviorVersion::latest())).timeout_config(TimeoutConfig::builder().operation_timeout(Duration::from_secs(10)).build()).load().await),
@@ -689,7 +692,7 @@ async fn registry_from_env(template: PoolConfig, base_domain: Option<String>) ->
             .await?,
         ),
         (None, Some(bin)) => Backend::Local(bin),
-        _ => Backend::Lambda(Lambdas::new(lambda_config().await, std::env::var("FORKRAIL_HOME_REGION").ok())),
+        _ => Backend::Lambda(Lambdas::new(lambda_config().await, std::env::var("ORBIT_HOME_REGION").ok())),
     };
     // The spend ledger prices bytes by this router's region: made before anything is counted, and
     // the first read of the table below is.
@@ -698,7 +701,7 @@ async fn registry_from_env(template: PoolConfig, base_domain: Option<String>) ->
         Backend::Local(_) | Backend::Boxes(_) => "",
     });
     let default_pool = match (&backend, function) {
-        _ if env_or("FORKRAIL_DEFAULT_POOL", "1") == "0" => None,
+        _ if env_or("ORBIT_DEFAULT_POOL", "1") == "0" => None,
         (Backend::Lambda(lambdas), Some(function)) => {
             Some(Spawner::Lambda { client: lambdas.client(&lambdas.here), function, qualifier: None })
         }
@@ -721,7 +724,7 @@ async fn registry_from_env(template: PoolConfig, base_domain: Option<String>) ->
     let registry = Registry::new(source, backend, template, default_pool, base_domain);
     if polled {
         registry.refresh().await;
-        let every = Duration::from_millis(env_num("FORKRAIL_ROUTES_POLL_MS", 1000)?.max(100));
+        let every = Duration::from_millis(env_num("ORBIT_ROUTES_POLL_MS", 1000)?.max(100));
         match boxes_helper() {
             Some(_) => tokio::spawn(registry.clone().follow(every)),
             None => tokio::spawn(registry.clone().poll(every)),
@@ -730,15 +733,15 @@ async fn registry_from_env(template: PoolConfig, base_domain: Option<String>) ->
     Ok(registry)
 }
 
-/// Where static files are read from: `FORKRAIL_STATIC_BUCKET`, or the routing table's bucket named
-/// for this router's region, as the CLI's `code_bucket` names it. `None` with `FORKRAIL_STATIC=0`,
+/// Where static files are read from: `ORBIT_STATIC_BUCKET`, or the routing table's bucket named
+/// for this router's region, as the CLI's `code_bucket` names it. `None` with `ORBIT_STATIC=0`,
 /// or without a bucket to read.
 async fn statics_from_env() -> Result<Option<Arc<statics::Statics>>, BoxError> {
-    if env_or("FORKRAIL_STATIC", "1") == "0" {
+    if env_or("ORBIT_STATIC", "1") == "0" {
         return Ok(None);
     }
-    let cache = env_num("FORKRAIL_STATIC_CACHE_MB", 64)? as usize * (1 << 20);
-    if let Ok(dir) = std::env::var("FORKRAIL_STATIC_DIR") {
+    let cache = env_num("ORBIT_STATIC_CACHE_MB", 64)? as usize * (1 << 20);
+    if let Ok(dir) = std::env::var("ORBIT_STATIC_DIR") {
         info!(%dir, "static files from a directory");
         return Ok(Some(Arc::new(statics::Statics::new(statics::Source::Dir(PathBuf::from(dir)), cache))));
     }
@@ -752,17 +755,17 @@ async fn statics_from_env() -> Result<Option<Arc<statics::Statics>>, BoxError> {
         .load()
         .await;
     let here = config.region().map(|r| r.to_string()).unwrap_or_default();
-    let bucket = match std::env::var("FORKRAIL_STATIC_BUCKET") {
+    let bucket = match std::env::var("ORBIT_STATIC_BUCKET") {
         Ok(bucket) if !bucket.is_empty() => bucket,
         _ => {
-            let Some(routes_bucket) = std::env::var("FORKRAIL_ROUTES")
+            let Some(routes_bucket) = std::env::var("ORBIT_ROUTES")
                 .ok()
                 .and_then(|r| r.strip_prefix("s3://").and_then(|r| r.split_once('/')).map(|(b, _)| b.to_owned()))
             else {
                 return Ok(None);
             };
-            let state_region = std::env::var("FORKRAIL_STATE_REGION").ok().filter(|r| !r.is_empty()).unwrap_or_else(|| here.clone());
-            if here.is_empty() { routes_bucket } else { forkrail_common::install::code_bucket(&routes_bucket, &state_region, &here) }
+            let state_region = std::env::var("ORBIT_STATE_REGION").ok().filter(|r| !r.is_empty()).unwrap_or_else(|| here.clone());
+            if here.is_empty() { routes_bucket } else { orbit_common::install::code_bucket(&routes_bucket, &state_region, &here) }
         }
     };
     info!(%bucket, region = %here, cache_mb = cache >> 20, "static files from S3");
@@ -771,21 +774,21 @@ async fn statics_from_env() -> Result<Option<Arc<statics::Statics>>, BoxError> {
 }
 
 /// Image Optimization, when there are static files to make images of: the optimizer function in
-/// this region, on a server the same in a box, or a local one at `FORKRAIL_IMAGE_URL`, keeping what
+/// this region, on a server the same in a box, or a local one at `ORBIT_IMAGE_URL`, keeping what
 /// it makes in the install's one store (`image_store`).
 async fn images_from_env(statics: Option<Arc<statics::Statics>>) -> Result<Option<Arc<images::Images>>, BoxError> {
     let Some(statics) = statics else { return Ok(None) };
     let kept = image_store(&statics).await;
-    let memory = env_num("FORKRAIL_IMAGE_CACHE_MB", 64)? as usize * (1 << 20);
-    let optimizer = match std::env::var("FORKRAIL_IMAGE_URL").ok().filter(|u| !u.is_empty()) {
+    let memory = env_num("ORBIT_IMAGE_CACHE_MB", 64)? as usize * (1 << 20);
+    let optimizer = match std::env::var("ORBIT_IMAGE_URL").ok().filter(|u| !u.is_empty()) {
         Some(url) => {
             info!(%url, "image optimizer: a local one");
             let client = hyper_util::client::legacy::Client::builder(hyper_util::rt::TokioExecutor::new()).build_http();
-            images::Optimizer::Http { url: url.parse().map_err(|e| format!("FORKRAIL_IMAGE_URL: {e}"))?, client }
+            images::Optimizer::Http { url: url.parse().map_err(|e| format!("ORBIT_IMAGE_URL: {e}"))?, client }
         }
         None if boxes_helper().is_some() => images::Optimizer::Boxed(Default::default()),
         None => {
-            let function = env_or("FORKRAIL_IMAGE_FUNCTION", "forkrail-image");
+            let function = env_or("ORBIT_IMAGE_FUNCTION", "orbit-image");
             let config = aws_config::defaults(BehaviorVersion::latest())
                 .timeout_config(TimeoutConfig::builder().connect_timeout(Duration::from_secs(5)).operation_timeout(Duration::from_secs(30)).build())
                 // A retried invoke would resize the same image twice; the next request asks again.
@@ -800,18 +803,18 @@ async fn images_from_env(statics: Option<Arc<statics::Statics>>) -> Result<Optio
 }
 
 /// Where optimized images are kept: the home bucket's `images/`, one copy for every region (Vercel's
-/// shared cache), read from here across regions on a memory miss. `FORKRAIL_IMAGE_BUCKET` names the
-/// bucket; by default it's the routing table's, in `FORKRAIL_STATE_REGION`. Local runs
-/// (`FORKRAIL_STATIC_DIR`), and a table not in S3, keep them beside the static files.
+/// shared cache), read from here across regions on a memory miss. `ORBIT_IMAGE_BUCKET` names the
+/// bucket; by default it's the routing table's, in `ORBIT_STATE_REGION`. Local runs
+/// (`ORBIT_STATIC_DIR`), and a table not in S3, keep them beside the static files.
 async fn image_store(statics: &Arc<statics::Statics>) -> Arc<statics::Statics> {
-    if std::env::var("FORKRAIL_STATIC_DIR").is_ok() {
+    if std::env::var("ORBIT_STATIC_DIR").is_ok() {
         return statics.clone();
     }
-    let bucket = std::env::var("FORKRAIL_IMAGE_BUCKET").ok().filter(|b| !b.is_empty()).or_else(|| {
-        std::env::var("FORKRAIL_ROUTES").ok().and_then(|r| r.strip_prefix("s3://").and_then(|r| r.split_once('/')).map(|(b, _)| b.to_owned()))
+    let bucket = std::env::var("ORBIT_IMAGE_BUCKET").ok().filter(|b| !b.is_empty()).or_else(|| {
+        std::env::var("ORBIT_ROUTES").ok().and_then(|r| r.strip_prefix("s3://").and_then(|r| r.split_once('/')).map(|(b, _)| b.to_owned()))
     });
     let Some(bucket) = bucket else { return statics.clone() };
-    info!(%bucket, region = std::env::var("FORKRAIL_STATE_REGION").unwrap_or_default(), "optimized images kept in the home bucket");
+    info!(%bucket, region = std::env::var("ORBIT_STATE_REGION").unwrap_or_default(), "optimized images kept in the home bucket");
     // Nothing kept in memory here: `Images` keeps the images themselves.
     Arc::new(statics::Statics::new(statics::Source::S3 { client: s3_client().await, bucket }, 0))
 }
@@ -819,16 +822,16 @@ async fn image_store(statics: &Arc<statics::Statics>) -> Arc<statics::Statics> {
 /// The response cache (`cache.rs`), from the environment, with its page store on disk and its link
 /// to the other routers.
 async fn cache_from_env(routers: &routers::Routers) -> Result<Option<Arc<cache::ResponseCache>>, BoxError> {
-    if env_or("FORKRAIL_RESPONSE_CACHE", "1") == "0" {
-        info!("FORKRAIL_RESPONSE_CACHE=0: no function answer is kept");
+    if env_or("ORBIT_RESPONSE_CACHE", "1") == "0" {
+        info!("ORBIT_RESPONSE_CACHE=0: no function answer is kept");
         return Ok(None);
     }
-    let memory = env_num("FORKRAIL_RESPONSE_CACHE_MB", 64)? as usize * (1 << 20);
-    let page_memory = env_num("FORKRAIL_PAGES_MEMORY_MB", 32)? as usize * (1 << 20);
-    let defaults = env_or("FORKRAIL_CACHE_DEFAULTS", "1") != "0";
-    let dir = PathBuf::from(env_or("FORKRAIL_PAGES_DIR", cache::DEFAULT_PAGES_DIR));
-    let disk_max = env_num("FORKRAIL_PAGES_DISK_MB", 2048)? << 20;
-    let free_floor = env_num("FORKRAIL_PAGES_FREE_MB", 1024)? << 20;
+    let memory = env_num("ORBIT_RESPONSE_CACHE_MB", 64)? as usize * (1 << 20);
+    let page_memory = env_num("ORBIT_PAGES_MEMORY_MB", 32)? as usize * (1 << 20);
+    let defaults = env_or("ORBIT_CACHE_DEFAULTS", "1") != "0";
+    let dir = PathBuf::from(env_or("ORBIT_PAGES_DIR", cache::DEFAULT_PAGES_DIR));
+    let disk_max = env_num("ORBIT_PAGES_DISK_MB", 2048)? << 20;
+    let free_floor = env_num("ORBIT_PAGES_FREE_MB", 1024)? << 20;
     let disk = match cache::Disk::open(dir.clone(), disk_max, free_floor) {
         Ok(disk) => Some(disk),
         Err(e) => {
@@ -852,13 +855,13 @@ async fn cache_from_env(routers: &routers::Routers) -> Result<Option<Arc<cache::
     Ok(Some(Arc::new(cache)))
 }
 
-/// The install's routers (`routers.rs`): `FORKRAIL_PEERS`, and what the routers say of themselves
+/// The install's routers (`routers.rs`): `ORBIT_PEERS`, and what the routers say of themselves
 /// in the state bucket (when the table is in S3), this one included, read once now.
 async fn routers_from_env(registry: &Registry, tunnel_addr: &str) -> Result<Arc<routers::Directory>, BoxError> {
-    let pinned = cache::peers::parse_peers(&env_or("FORKRAIL_PEERS", "")).map_err(|e| format!("FORKRAIL_PEERS: {e}"))?;
+    let pinned = cache::peers::parse_peers(&env_or("ORBIT_PEERS", "")).map_err(|e| format!("ORBIT_PEERS: {e}"))?;
     let me = std::env::var("AWS_REGION").ok().filter(|r| !r.is_empty()).unwrap_or_else(|| registry.here());
-    let peer_listen = env_or("FORKRAIL_PEER_LISTEN", cache::peers::DEFAULT_LISTEN);
-    let own = routers::own_addr(std::env::var("FORKRAIL_PEER_ADDR").ok().as_deref(), &me, &pinned, tunnel_addr, &peer_listen);
+    let peer_listen = env_or("ORBIT_PEER_LISTEN", cache::peers::DEFAULT_LISTEN);
+    let own = routers::own_addr(std::env::var("ORBIT_PEER_ADDR").ok().as_deref(), &me, &pinned, tunnel_addr, &peer_listen);
     let bucket = match state_bucket() {
         Some(name) if !me.is_empty() => Some(routers::Bucket { client: s3_client().await, name }),
         _ => None,
@@ -868,29 +871,29 @@ async fn routers_from_env(registry: &Registry, tunnel_addr: &str) -> Result<Arc<
     Ok(directory)
 }
 
-/// The state bucket, when the routing table is in S3 (`FORKRAIL_ROUTES=s3://bucket/key`).
+/// The state bucket, when the routing table is in S3 (`ORBIT_ROUTES=s3://bucket/key`).
 fn state_bucket() -> Option<String> {
-    std::env::var("FORKRAIL_ROUTES").ok().and_then(|r| r.strip_prefix("s3://").and_then(|r| r.split_once('/')).map(|(b, _)| b.to_owned()))
+    std::env::var("ORBIT_ROUTES").ok().and_then(|r| r.strip_prefix("s3://").and_then(|r| r.split_once('/')).map(|(b, _)| b.to_owned()))
 }
 
 /// The link to the other routers (`cache/peers.rs`): the routers known now (`routers.rs`), this
-/// router's region (`AWS_REGION`), home's (`FORKRAIL_STATE_REGION`), and the routers' shared key.
+/// router's region (`AWS_REGION`), home's (`ORBIT_STATE_REGION`), and the routers' shared key.
 /// Every router of an install whose table is in S3 has one, alone or not, so a router added later
-/// links to it; a local run, and a server of one's own, only with `FORKRAIL_PEERS`.
+/// links to it; a local run, and a server of one's own, only with `ORBIT_PEERS`.
 async fn link_from(routers: &routers::Routers) -> Result<Option<Arc<cache::Link>>, BoxError> {
-    let named = !env_or("FORKRAIL_PEERS", "").trim().is_empty();
+    let named = !env_or("ORBIT_PEERS", "").trim().is_empty();
     if !named && (state_bucket().is_none() || boxes_helper().is_some()) {
         return Ok(None);
     }
     let me = routers.me.clone();
     if me.is_empty() {
         if named {
-            return Err("FORKRAIL_PEERS needs AWS_REGION, this router's region".into());
+            return Err("ORBIT_PEERS needs AWS_REGION, this router's region".into());
         }
         warn!("this router's region isn't known (AWS_REGION): no link to the other routers");
         return Ok(None);
     }
-    let home = std::env::var("FORKRAIL_STATE_REGION").ok().filter(|r| !r.is_empty()).unwrap_or_else(|| me.clone());
+    let home = std::env::var("ORBIT_STATE_REGION").ok().filter(|r| !r.is_empty()).unwrap_or_else(|| me.clone());
     if !routers.has(&home) {
         warn!(%home, "no router is known in the home region");
     }
@@ -903,15 +906,15 @@ async fn link_from(routers: &routers::Routers) -> Result<Option<Arc<cache::Link>
     Ok(Some(Arc::new(cache::Link::new(me, home, peers, &key)?)))
 }
 
-/// The routers' shared key for their link: `FORKRAIL_PEER_KEY` (hex, for local runs), else the
-/// one in SSM (`FORKRAIL_PEER_KEY_PARAM`, default `/forkrail/router/peer-key`).
+/// The routers' shared key for their link: `ORBIT_PEER_KEY` (hex, for local runs), else the
+/// one in SSM (`ORBIT_PEER_KEY_PARAM`, default `/orbit/router/peer-key`).
 async fn peer_key() -> Option<Vec<u8>> {
-    let hex = match std::env::var("FORKRAIL_PEER_KEY") {
+    let hex = match std::env::var("ORBIT_PEER_KEY") {
         Ok(hex) => hex,
         // A local run has no SSM to ask.
-        Err(_) if !std::env::var("FORKRAIL_ROUTES").is_ok_and(|r| r.starts_with("s3://")) => return None,
+        Err(_) if !std::env::var("ORBIT_ROUTES").is_ok_and(|r| r.starts_with("s3://")) => return None,
         Err(_) => {
-            let name = env_or("FORKRAIL_PEER_KEY_PARAM", forkrail_common::install::PEER_KEY_PARAM);
+            let name = env_or("ORBIT_PEER_KEY_PARAM", orbit_common::install::PEER_KEY_PARAM);
             match ssm_client().await.get_parameter().name(&name).with_decryption(true).send().await {
                 Ok(out) => out.parameter.and_then(|p| p.value)?,
                 Err(e) => {
@@ -931,30 +934,30 @@ async fn peer_key() -> Option<Vec<u8>> {
 
 /// The certificate for the TLS listener, from the environment.
 async fn certs_from_env(base: &str, own: Vec<String>) -> Result<Arc<Certs>, BoxError> {
-    let spec = std::env::var("FORKRAIL_TLS_CERTS").map_err(|_| "FORKRAIL_TLS_LISTEN needs FORKRAIL_TLS_CERTS")?;
+    let spec = std::env::var("ORBIT_TLS_CERTS").map_err(|_| "ORBIT_TLS_LISTEN needs ORBIT_TLS_CERTS")?;
     let store = if spec.starts_with("s3://") {
         let client = s3_client().await;
         certs::Store::parse(&spec, || client)?
     } else {
         certs::Store::parse(&spec, || unreachable!("a directory needs no S3 client"))?
     };
-    let zone = std::env::var("FORKRAIL_CLOUDFLARE_ZONE").ok().filter(|z| !z.is_empty());
-    let acme = if zone.is_some() || env_or("FORKRAIL_ACME", "0") == "1" {
-        let addresses = env_or("FORKRAIL_PUBLIC_ADDRESSES", "")
+    let zone = std::env::var("ORBIT_CLOUDFLARE_ZONE").ok().filter(|z| !z.is_empty());
+    let acme = if zone.is_some() || env_or("ORBIT_ACME", "0") == "1" {
+        let addresses = env_or("ORBIT_PUBLIC_ADDRESSES", "")
             .split(',')
             .filter(|a| !a.trim().is_empty())
-            .map(|a| a.trim().parse::<std::net::Ipv4Addr>().map_err(|e| format!("FORKRAIL_PUBLIC_ADDRESSES: {a}: {e}")))
+            .map(|a| a.trim().parse::<std::net::Ipv4Addr>().map_err(|e| format!("ORBIT_PUBLIC_ADDRESSES: {a}: {e}")))
             .collect::<Result<Vec<_>, _>>()?;
         Some(acme::Acme {
-            staging: env_or("FORKRAIL_ACME_STAGING", "0") == "1",
+            staging: env_or("ORBIT_ACME_STAGING", "0") == "1",
             base: base.to_owned(),
             zone,
-            token_param: env_or("FORKRAIL_CLOUDFLARE_TOKEN_PARAM", forkrail_common::install::CLOUDFLARE_TOKEN_PARAM),
+            token_param: env_or("ORBIT_CLOUDFLARE_TOKEN_PARAM", orbit_common::install::CLOUDFLARE_TOKEN_PARAM),
             ssm: ssm_client().await,
             http01: Some(challenge_store(&store).await?),
             addresses,
-            dns: match std::env::var("FORKRAIL_DNS_LISTEN").ok().filter(|v| !v.is_empty()) {
-                Some(listen) => Some(listen.parse().map_err(|e| format!("FORKRAIL_DNS_LISTEN: {listen}: {e}"))?),
+            dns: match std::env::var("ORBIT_DNS_LISTEN").ok().filter(|v| !v.is_empty()) {
+                Some(listen) => Some(listen.parse().map_err(|e| format!("ORBIT_DNS_LISTEN: {listen}: {e}"))?),
                 None => None,
             },
             cache: Default::default(),
@@ -965,10 +968,10 @@ async fn certs_from_env(base: &str, own: Vec<String>) -> Result<Arc<Certs>, BoxE
     Ok(Certs::new(base, store, acme, own))
 }
 
-/// Where HTTP-01 key authorizations are kept: `FORKRAIL_ACME_CHALLENGES`, or `acme/http-01` beside
+/// Where HTTP-01 key authorizations are kept: `ORBIT_ACME_CHALLENGES`, or `acme/http-01` beside
 /// the certificates.
 async fn challenge_store(certs: &certs::Store) -> Result<certs::Store, BoxError> {
-    match std::env::var("FORKRAIL_ACME_CHALLENGES") {
+    match std::env::var("ORBIT_ACME_CHALLENGES") {
         Ok(spec) if spec.starts_with("s3://") => {
             let client = s3_client().await;
             certs::Store::parse(&spec, || client)
@@ -978,14 +981,14 @@ async fn challenge_store(certs: &certs::Store) -> Result<certs::Store, BoxError>
     }
 }
 
-/// Where Web Analytics' daily salts are shared (`insights.rs`): `FORKRAIL_INSIGHTS_SALTS`
+/// Where Web Analytics' daily salts are shared (`insights.rs`): `ORBIT_INSIGHTS_SALTS`
 /// (`s3://bucket/prefix`, or `local` for this router's own), else `state/insights/salts/` in the
 /// routing table's bucket, else this router's own.
 async fn salts_from_env() -> insights::Salts {
-    let place = match std::env::var("FORKRAIL_INSIGHTS_SALTS") {
+    let place = match std::env::var("ORBIT_INSIGHTS_SALTS") {
         Ok(v) if v == "local" => None,
         Ok(v) => v.strip_prefix("s3://").and_then(|r| r.split_once('/')).map(|(b, p)| (b.to_owned(), p.to_owned())),
-        Err(_) => std::env::var("FORKRAIL_ROUTES")
+        Err(_) => std::env::var("ORBIT_ROUTES")
             .ok()
             .and_then(|r| r.strip_prefix("s3://").and_then(|r| r.split_once('/')).map(|(b, _)| b.to_owned()))
             .map(|bucket| (bucket, insights::SALTS_PREFIX.to_owned())),
@@ -1001,7 +1004,7 @@ async fn salts_from_env() -> insights::Salts {
 
 /// What port 80 answers HTTP-01 challenges from: the challenge store, when there are certificates.
 async fn challenges_from_env() -> Result<Option<proxy::Challenges>, BoxError> {
-    let Ok(spec) = std::env::var("FORKRAIL_TLS_CERTS") else { return Ok(None) };
+    let Ok(spec) = std::env::var("ORBIT_TLS_CERTS") else { return Ok(None) };
     let certs = if spec.starts_with("s3://") {
         let client = s3_client().await;
         certs::Store::parse(&spec, || client)?
@@ -1022,7 +1025,7 @@ fn tls_acceptor(certs: &Certs) -> Result<TlsAcceptor, BoxError> {
     Ok(TlsAcceptor::from(Arc::new(config)))
 }
 
-/// `tls` with HTTP/1.1 alone, for Forkrail Cloud's connections (`Cloud::is_front`). Cloudflare puts
+/// `tls` with HTTP/1.1 alone, for Orbit Cloud's connections (`Cloud::is_front`). Cloudflare puts
 /// all the visitors of a place on one HTTP/2 connection, and what it takes in on one it takes in for
 /// all: a few who read a large file slowly fill that, and everybody else there waits for them. With
 /// HTTP/1.1 it opens as many connections as it needs, and each visitor waits for themselves.
@@ -1055,7 +1058,7 @@ async fn serve(listener: TcpListener, kind: Listener, proxy: Arc<Proxy>, tls: Op
     // CloudFront's connections (`front.rs`): the same, kept while idle until CloudFront lets go.
     let mut edge_server = server.clone();
     edge_server.http1().header_read_timeout(front::IDLE);
-    // Forkrail Cloud's, on a server connected to it (`connected.rs`): the same.
+    // Orbit Cloud's, on a server connected to it (`connected.rs`): the same.
     let mut cloud_server = server.clone();
     cloud_server.http1().header_read_timeout(connected::IDLE);
     let server = Arc::new(server);
@@ -1114,7 +1117,7 @@ async fn serve(listener: TcpListener, kind: Listener, proxy: Arc<Proxy>, tls: Op
         // install's CloudFront carries many viewers: each of its requests is held to the limits as
         // its viewer's (`front.rs`).
         let edge = matches!(kind, Listener::Tls) && proxy.front.is_edge(peer.ip());
-        // Forkrail Cloud's carry many visitors too, whom it has judged: they only count as open. Who
+        // Orbit Cloud's carry many visitors too, whom it has judged: they only count as open. Who
         // else sends from Cloudflare's addresses is held to an address's limits, once it has said
         // what it's here for.
         let cloud = matches!(kind, Listener::Tls) && proxy.registry.cloud.is_edge(peer.ip());
@@ -1138,7 +1141,7 @@ async fn serve(listener: TcpListener, kind: Listener, proxy: Arc<Proxy>, tls: Op
             Listener::Plain(Entry::Schedule) => None,
             _ if edge => None,
             _ => {
-                let zone = proxy.geo.lookup(peer.ip().to_canonical()).country.as_deref().and_then(forkrail_common::prices::Zone::of_country);
+                let zone = proxy.geo.lookup(peer.ip().to_canonical()).country.as_deref().and_then(orbit_common::prices::Zone::of_country);
                 Some(spend::ledger().client(wire::hold(&tcp), zone))
             }
         };
@@ -1442,11 +1445,11 @@ fn shared_listener(addr: &str) -> Result<TcpListener, BoxError> {
     listener_at(addr.parse().map_err(|e| format!("{addr}: {e}"))?, false)
 }
 
-/// The listeners of a port that's everyone's: `addr`'s own, and with `FORKRAIL_LISTEN_IPV6` one for
+/// The listeners of a port that's everyone's: `addr`'s own, and with `ORBIT_LISTEN_IPV6` one for
 /// the machine's IPv6 addresses. A machine without IPv6 goes on without it.
 fn public_listeners(addr: &str) -> Result<Vec<TcpListener>, BoxError> {
     let mut listeners = vec![shared_listener(addr)?];
-    if std::env::var("FORKRAIL_LISTEN_IPV6").is_ok_and(|v| v == "1")
+    if std::env::var("ORBIT_LISTEN_IPV6").is_ok_and(|v| v == "1")
         && let Some(also) = beside(addr.parse()?)
     {
         match listener_at(also, true) {
@@ -1500,7 +1503,7 @@ async fn tunnel_listener(listen: &str, advertise: &str) -> Result<(TcpListener, 
     Err(format!("no tunnel address free in {listen:?} ({})", last.unwrap_or_default()).into())
 }
 
-/// Without `FORKRAIL_LOG_DIR`, everything goes to stdout. With it, to hourly files there
+/// Without `ORBIT_LOG_DIR`, everything goes to stdout. With it, to hourly files there
 /// (`router.YYYY-MM-DD-HH.log`), written by a background thread through a buffer, so a request
 /// never waits on a write; warnings also go to stderr, which systemd keeps in the journal. The
 /// journal can't keep up: at 1,000 requests a second it cost as much CPU as the router, and it
@@ -1513,14 +1516,14 @@ fn init_logging() -> Result<Option<tracing_appender::non_blocking::WorkerGuard>,
     use tracing_subscriber::filter::LevelFilter;
     use tracing_subscriber::prelude::*;
     let filter = || EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into());
-    if env_or("FORKRAIL_LOG_ROWS", "0") == "1" {
+    if env_or("ORBIT_LOG_ROWS", "0") == "1" {
         tracing_subscriber::registry()
             .with(rows::Rows(sink::get).with_filter(filter()))
             .with(tracing_subscriber::fmt::layer().with_ansi(false).with_filter(rows::Printed::new(filter())))
             .init();
         return Ok(None);
     }
-    let Ok(dir) = std::env::var("FORKRAIL_LOG_DIR") else {
+    let Ok(dir) = std::env::var("ORBIT_LOG_DIR") else {
         tracing_subscriber::fmt().with_env_filter(filter()).init();
         return Ok(None);
     };
@@ -1555,7 +1558,7 @@ fn start_pages(proxy: &Arc<Proxy>, cache: Arc<cache::ResponseCache>, routers: to
     let deployments = move || registry.deployment_ids();
     // A port that can't be had leaves this router unable to answer the others, not to serve: it
     // still follows home (as an edge) and serves its own pages.
-    let listen = env_or("FORKRAIL_PEER_LISTEN", cache::peers::DEFAULT_LISTEN);
+    let listen = env_or("ORBIT_PEER_LISTEN", cache::peers::DEFAULT_LISTEN);
     let listener = cache.link.as_ref().and_then(|_| match shared_listener(&listen) {
         Ok(listener) => Some(listener),
         Err(e) => {
@@ -1566,7 +1569,7 @@ fn start_pages(proxy: &Arc<Proxy>, cache: Arc<cache::ResponseCache>, routers: to
     let renders = proxy::peer_renders(proxy.clone());
     let runs = proxy::peer_runs(proxy.clone());
     // Next.js's caches live in the same store (`cache/next.rs`), their seeds beside the statics.
-    let data_max = env_num("FORKRAIL_NEXT_DATA_MB", 256).unwrap_or(256) << 20;
+    let data_max = env_num("ORBIT_NEXT_DATA_MB", 256).unwrap_or(256) << 20;
     let next = cache::next::start(cache.clone(), proxy.statics.clone(), data_max);
     let table = proxy.registry.clone();
     tokio::spawn(async move {
@@ -1587,8 +1590,8 @@ fn start_pages(proxy: &Arc<Proxy>, cache: Arc<cache::ResponseCache>, routers: to
                 if let Some(listener) = listener {
                     tokio::spawn(link.clone().serve(listener, cache.clone(), renders, runs));
                 }
-                if env_or("FORKRAIL_RELAY", "1") == "0" {
-                    info!("FORKRAIL_RELAY=0: deployments that run in another region start their workers there from here");
+                if env_or("ORBIT_RELAY", "1") == "0" {
+                    info!("ORBIT_RELAY=0: deployments that run in another region start their workers there from here");
                 } else {
                     relay::start(link.clone(), routers);
                 }
@@ -1608,10 +1611,10 @@ async fn main() -> Result<(), BoxError> {
     }
     // The AWS SDK brings aws-lc-rs too; make ring the default for clients that don't pick one.
     let _ = rustls::crypto::ring::default_provider().install_default();
-    if let Some(queue) = std::env::var("FORKRAIL_EVENTS_QUEUE").ok().filter(|q| !q.is_empty()) {
+    if let Some(queue) = std::env::var("ORBIT_EVENTS_QUEUE").ok().filter(|q| !q.is_empty()) {
         events::start(queue).await;
     }
-    if let Some(queue) = std::env::var("FORKRAIL_SPEND_QUEUE").ok().filter(|q| !q.is_empty()) {
+    if let Some(queue) = std::env::var("ORBIT_SPEND_QUEUE").ok().filter(|q| !q.is_empty()) {
         events::start_spend(queue).await;
     }
 
@@ -1624,46 +1627,46 @@ async fn main() -> Result<(), BoxError> {
         }
     };
 
-    let listen = env_or("FORKRAIL_LISTEN", "127.0.0.1:8080");
-    let tunnel_listen = env_or("FORKRAIL_TUNNEL_LISTEN", "0.0.0.0:7443");
+    let listen = env_or("ORBIT_LISTEN", "127.0.0.1:8080");
+    let tunnel_listen = env_or("ORBIT_TUNNEL_LISTEN", "0.0.0.0:7443");
     let (tunnel_listener, tunnel_addr) =
-        tunnel_listener(&tunnel_listen, &env_or("FORKRAIL_TUNNEL_ADDR", "127.0.0.1:7443")).await?;
-    let tls_listen = std::env::var("FORKRAIL_TLS_LISTEN").ok();
-    let redirect_listen = std::env::var("FORKRAIL_REDIRECT_LISTEN").ok();
-    let own_listen = std::env::var("FORKRAIL_OWN_LISTEN").ok().filter(|listen| !listen.is_empty());
+        tunnel_listener(&tunnel_listen, &env_or("ORBIT_TUNNEL_ADDR", "127.0.0.1:7443")).await?;
+    let tls_listen = std::env::var("ORBIT_TLS_LISTEN").ok();
+    let redirect_listen = std::env::var("ORBIT_REDIRECT_LISTEN").ok();
+    let own_listen = std::env::var("ORBIT_OWN_LISTEN").ok().filter(|listen| !listen.is_empty());
     let address = ports::address_from_env()?;
-    let base_domain = std::env::var("FORKRAIL_BASE_DOMAIN").ok().map(|b| normalize_host(&b)).filter(|b| !b.is_empty());
+    let base_domain = std::env::var("ORBIT_BASE_DOMAIN").ok().map(|b| normalize_host(&b)).filter(|b| !b.is_empty());
     // Registered before anything else, since SIGHUP's default action is to exit.
     let mut hangup = signal(SignalKind::hangup())?;
     let mut user1 = signal(SignalKind::user_defined1())?;
     let mut terminate = signal(SignalKind::terminate())?;
 
     let tls = tls::self_signed()?;
-    let idle_auto = env_or("FORKRAIL_IDLE_MS", "auto") == "auto";
+    let idle_auto = env_or("ORBIT_IDLE_MS", "auto") == "auto";
     let registry = registry_from_env(
         PoolConfig {
             name: String::new(),
-            max_inflight: env_num("FORKRAIL_MAX_INFLIGHT", if boxes_helper().is_some() { 800 } else { 10 })? as u32,
+            max_inflight: env_num("ORBIT_MAX_INFLIGHT", if boxes_helper().is_some() { 800 } else { 10 })? as u32,
             idle: Duration::from_millis(match idle_auto {
                 true => economic_idle_ms(DEFAULT_MEMORY_MB),
-                false => env_num("FORKRAIL_IDLE_MS", 0)?,
+                false => env_num("ORBIT_IDLE_MS", 0)?,
             }),
             idle_auto,
-            max_age: Duration::from_secs(env_num("FORKRAIL_MAX_AGE_SECS", 780)?),
-            headroom_pct: env_num("FORKRAIL_HEADROOM_PCT", 10)? as u32,
+            max_age: Duration::from_secs(env_num("ORBIT_MAX_AGE_SECS", 780)?),
+            headroom_pct: env_num("ORBIT_HEADROOM_PCT", 10)? as u32,
             on_server: boxes_helper().is_some(),
             tunnel_addr: tunnel_addr.clone(),
             cert_sha256: tls.cert_sha256,
             acquire_timeout: if boxes_helper().is_some() { ACQUIRE_TIMEOUT_IN_BOXES } else { ACQUIRE_TIMEOUT },
             connect_timeout: if boxes_helper().is_some() { CONNECT_TIMEOUT_IN_BOXES } else { CONNECT_TIMEOUT },
-            cpu_target_pct: env_num("FORKRAIL_CPU_TARGET_PCT", 0)? as u32,
-            profile_pct: env_num("FORKRAIL_PROFILE_PCT", 0)?.min(100) as u32,
-            max_workers: match env_cap("FORKRAIL_POOL_MAX_WORKERS")? {
+            cpu_target_pct: env_num("ORBIT_CPU_TARGET_PCT", 0)? as u32,
+            profile_pct: env_num("ORBIT_PROFILE_PCT", 0)?.min(100) as u32,
+            max_workers: match env_cap("ORBIT_POOL_MAX_WORKERS")? {
                 usize::MAX if boxes_helper().is_some() => std::thread::available_parallelism().map_or(1, usize::from),
                 n => n,
             },
-            budget: WorkerBudget::new(env_cap("FORKRAIL_MAX_WORKERS")?),
-            max_duration: Duration::from_secs(env_num("FORKRAIL_MAX_DURATION_SECS", 300)?.max(1)),
+            budget: WorkerBudget::new(env_cap("ORBIT_MAX_WORKERS")?),
+            max_duration: Duration::from_secs(env_num("ORBIT_MAX_DURATION_SECS", 300)?.max(1)),
             project: String::new(),
             region: String::new(),
             memory_mb: 0,
@@ -1679,7 +1682,7 @@ async fn main() -> Result<(), BoxError> {
     .await?;
     // The spend ledger (made in `registry_from_env`), before any worker starts.
     tokio::spawn(spend::ledger().clone().run());
-    // Every router with its table in S3 reads forkrail's own costs as the guard counted them; a
+    // Every router with its table in S3 reads orbit's own costs as the guard counted them; a
     // public one (with a base domain) also publishes its month to date for the guard.
     let files = match state_bucket() {
         Some(bucket) => Some(budgets::Files { client: s3_client().await, bucket, publish: base_domain.is_some().then(|| format!("state/spend/{}.json", registry.here())) }),
@@ -1694,26 +1697,26 @@ async fn main() -> Result<(), BoxError> {
                 let kinesis = kinesis_client(stream.region.clone()).await;
                 tokio::spawn(edge_stream::run(stream, registry.clone(), s3_client().await, bucket, kinesis));
             }
-            None => warn!("FORKRAIL_EDGE_STREAM is set, but the routing table isn't in S3 (FORKRAIL_ROUTES): the stream's lease is kept beside it, so it isn't read"),
+            None => warn!("ORBIT_EDGE_STREAM is set, but the routing table isn't in S3 (ORBIT_ROUTES): the stream's lease is kept beside it, so it isn't read"),
         }
     }
     // Projects' drains (drains.rs), on a public router whose table is in S3 (unless
-    // `FORKRAIL_DRAINS=off`).
-    if let (Some(bucket), Some(_), false) = (state_bucket(), base_domain.as_ref(), env_or("FORKRAIL_DRAINS", "on") == "off") {
+    // `ORBIT_DRAINS=off`).
+    if let (Some(bucket), Some(_), false) = (state_bucket(), base_domain.as_ref(), env_or("ORBIT_DRAINS", "on") == "off") {
         let config = in_state_region(aws_config::defaults(BehaviorVersion::latest()))
             .timeout_config(TimeoutConfig::builder().connect_timeout(Duration::from_secs(3)).operation_timeout(Duration::from_secs(10)).build())
             .load()
             .await;
         let aws = drains::Aws { kms: aws_sdk_kms::Client::new(&config), s3: s3_client().await, bucket: bucket.clone() };
         let here = registry.here();
-        let router = format!("{here}/{}", forkrail_common::random_hex(6));
+        let router = format!("{here}/{}", orbit_common::random_hex(6));
         drains::start(registry.clone(), aws, router.clone(), here.clone())?;
         // (A server of one's own is in no region: there's no other home.)
-        let home = here.is_empty() || std::env::var("FORKRAIL_STATE_REGION").ok().filter(|r| !r.is_empty()).is_none_or(|home| home == here);
+        let home = here.is_empty() || std::env::var("ORBIT_STATE_REGION").ok().filter(|r| !r.is_empty()).is_none_or(|home| home == here);
         tokio::spawn(drains::builds(s3_client().await, bucket, router, home));
     }
 
-    let egress = tunnel::parse_egress(&env_or("FORKRAIL_EGRESS_TARGETS", "")).map_err(|e| format!("FORKRAIL_EGRESS_TARGETS: {e}"))?;
+    let egress = tunnel::parse_egress(&env_or("ORBIT_EGRESS_TARGETS", "")).map_err(|e| format!("ORBIT_EGRESS_TARGETS: {e}"))?;
     if !egress.is_empty() {
         info!(targets = ?egress.keys().collect::<Vec<_>>(), "egress targets");
     }
@@ -1757,26 +1760,26 @@ async fn main() -> Result<(), BoxError> {
     }
     tokio::spawn(tunnel::serve(tunnel_listener, tls.acceptor, registry.clone(), Arc::new(egress), cache.clone()));
     let keep_warm = keepwarm::Settings {
-        keep: match env_or("FORKRAIL_KEEP_WARM", "0").parse()? {
-            forkrail_common::routes::KeepWarm::Count(n) => forkrail_common::routes::KeepWarm::Count(n.min(forkrail_common::routes::KEEP_WARM_MAX)),
+        keep: match env_or("ORBIT_KEEP_WARM", "0").parse()? {
+            orbit_common::routes::KeepWarm::Count(n) => orbit_common::routes::KeepWarm::Count(n.min(orbit_common::routes::KEEP_WARM_MAX)),
             auto => auto,
         },
-        every: Duration::from_secs(env_num("FORKRAIL_KEEP_WARM_EVERY_S", keepwarm::EVERY.as_secs())?.max(10)),
-        lock: Some(env_or("FORKRAIL_KEEP_WARM_LOCK", keepwarm::DEFAULT_LOCK)).filter(|l| l != "none" && !l.is_empty()),
-        unused_after: Duration::from_secs(env_num("FORKRAIL_KEEP_WARM_UNUSED_S", keepwarm::UNUSED_AFTER.as_secs())?),
-        state: Some(env_or("FORKRAIL_KEEP_WARM_STATE", keepwarm::DEFAULT_STATE)).filter(|p| p != "none" && !p.is_empty()).map(PathBuf::from),
+        every: Duration::from_secs(env_num("ORBIT_KEEP_WARM_EVERY_S", keepwarm::EVERY.as_secs())?.max(10)),
+        lock: Some(env_or("ORBIT_KEEP_WARM_LOCK", keepwarm::DEFAULT_LOCK)).filter(|l| l != "none" && !l.is_empty()),
+        unused_after: Duration::from_secs(env_num("ORBIT_KEEP_WARM_UNUSED_S", keepwarm::UNUSED_AFTER.as_secs())?),
+        state: Some(env_or("ORBIT_KEEP_WARM_STATE", keepwarm::DEFAULT_STATE)).filter(|p| p != "none" && !p.is_empty()).map(PathBuf::from),
     };
-    early::set(matches!(env_or("FORKRAIL_HANDSHAKE_START", "0").as_str(), "1" | "on" | "true"));
+    early::set(matches!(env_or("ORBIT_HANDSHAKE_START", "0").as_str(), "1" | "on" | "true"));
     tokio::spawn(keepwarm::run(registry.clone(), keep_warm));
 
     let default_pool = registry.default_pool().is_some();
     let programs = registry.clone();
     let mut proxy = Proxy::new(
         registry,
-        env_num("FORKRAIL_BUFFER_BYTES", 8 << 20)? as usize,
-        env_num("FORKRAIL_BUFFER_TOTAL_BYTES", 512 << 20)? as usize,
+        env_num("ORBIT_BUFFER_BYTES", 8 << 20)? as usize,
+        env_num("ORBIT_BUFFER_TOTAL_BYTES", 512 << 20)? as usize,
         {
-            let dir = std::env::var("FORKRAIL_GEOIP_DIR").unwrap_or_else(|_| geo::DEFAULT_DIR.to_owned());
+            let dir = std::env::var("ORBIT_GEOIP_DIR").unwrap_or_else(|_| geo::DEFAULT_DIR.to_owned());
             let geo = geo::Geo::open(PathBuf::from(dir));
             geo.watch();
             geo
@@ -1799,40 +1802,40 @@ async fn main() -> Result<(), BoxError> {
     }
     // Files, from the home bucket (`files.rs`): answered on the storage host once the table names
     // one.
-    if let Some(bucket) = std::env::var("FORKRAIL_FILES_BUCKET").ok().filter(|b| !b.is_empty()).or_else(state_bucket) {
+    if let Some(bucket) = std::env::var("ORBIT_FILES_BUCKET").ok().filter(|b| !b.is_empty()).or_else(state_bucket) {
         let here = proxy.registry.here();
         // (A server of one's own is in no region: nothing there goes from one to another.)
-        let home = std::env::var("FORKRAIL_STATE_REGION").ok().filter(|r| !r.is_empty() && !here.is_empty()).unwrap_or_else(|| here.clone());
-        let ssm = if std::env::var("FORKRAIL_FILES_TOKEN_KEY").is_ok() { None } else { Some(ssm_client().await) };
+        let home = std::env::var("ORBIT_STATE_REGION").ok().filter(|r| !r.is_empty() && !here.is_empty()).unwrap_or_else(|| here.clone());
+        let ssm = if std::env::var("ORBIT_FILES_TOKEN_KEY").is_ok() { None } else { Some(ssm_client().await) };
         let s3 = files_s3_client().await;
         files::init(files_bucket::Bucket { s3, bucket, home, here }, ssm, &proxy.registry.current_routes());
     }
-    proxy.firewalls = firewall::Firewalls::with_buckets(env_num("FORKRAIL_RATE_LIMIT_BUCKETS", ratelimit::DEFAULT_BUCKETS as u64)? as usize);
+    proxy.firewalls = firewall::Firewalls::with_buckets(env_num("ORBIT_RATE_LIMIT_BUCKETS", ratelimit::DEFAULT_BUCKETS as u64)? as usize);
     tokio::spawn(proxy.firewalls.counters.clone().sweep_every(ratelimit::SWEEP_EVERY));
     let defaults = shield::Settings::default();
     proxy.shield.set_settings(shield::Settings {
-        connections: env_num("FORKRAIL_SHIELD_CONNECTIONS", defaults.connections.into())? as u32,
-        requests: env_num("FORKRAIL_SHIELD_REQUESTS", defaults.requests.into())? as u32,
-        block_for: Duration::from_secs(env_num("FORKRAIL_SHIELD_BLOCK_S", defaults.block_for.as_secs())?),
-        open: env_num("FORKRAIL_SHIELD_OPEN", if boxes_helper().is_some() { boxes::memory_mb().map_or(defaults.open, shield::most_for) } else { defaults.open }.into())?.min(u32::MAX.into()) as u32,
+        connections: env_num("ORBIT_SHIELD_CONNECTIONS", defaults.connections.into())? as u32,
+        requests: env_num("ORBIT_SHIELD_REQUESTS", defaults.requests.into())? as u32,
+        block_for: Duration::from_secs(env_num("ORBIT_SHIELD_BLOCK_S", defaults.block_for.as_secs())?),
+        open: env_num("ORBIT_SHIELD_OPEN", if boxes_helper().is_some() { boxes::memory_mb().map_or(defaults.open, shield::most_for) } else { defaults.open }.into())?.min(u32::MAX.into()) as u32,
     });
     tokio::spawn(proxy.shield.clone().follow(proxy.registry.shield_policy()));
     tokio::spawn(proxy.shield.clone().maintain());
     proxy.challenger = Arc::new(challenger_from_env().await?);
-    proxy.vouches = Arc::new(visitor::Vouches::new(proxy.challenger.derive(b"forkrail-visitor")));
+    proxy.vouches = Arc::new(visitor::Vouches::new(proxy.challenger.derive(b"orbit-visitor")));
     proxy.loops = Arc::new(loops::Marks::new(
-        proxy.challenger.derive(b"forkrail-loop"),
-        env_num("FORKRAIL_LOOP_MAX_DEPTH", loops::DEFAULT_MAX_DEPTH.into())? as u32,
-        env_num("FORKRAIL_LOOP_MAX_CHAIN", loops::DEFAULT_MAX_CHAIN.into())? as u32,
+        proxy.challenger.derive(b"orbit-loop"),
+        env_num("ORBIT_LOOP_MAX_DEPTH", loops::DEFAULT_MAX_DEPTH.into())? as u32,
+        env_num("ORBIT_LOOP_MAX_CHAIN", loops::DEFAULT_MAX_CHAIN.into())? as u32,
     ));
     info!(shared_key = proxy.challenger.shared, bits = proxy.challenger.bits(), "firewall challenge ready");
-    if env_or("FORKRAIL_BOTS", "1") != "0" {
-        tokio::spawn(proxy.bots.clone().follow(PathBuf::from(env_or("FORKRAIL_BOTS_DIR", bots::DEFAULT_DIR))));
+    if env_or("ORBIT_BOTS", "1") != "0" {
+        tokio::spawn(proxy.bots.clone().follow(PathBuf::from(env_or("ORBIT_BOTS_DIR", bots::DEFAULT_DIR))));
     }
     proxy.front = Arc::new(front_from_env().await?);
     if proxy.front.enabled() {
         info!("CloudFront in front: requests with its secret are their viewers'");
-        tokio::spawn(proxy.front.clone().follow(PathBuf::from(env_or("FORKRAIL_BOTS_DIR", bots::DEFAULT_DIR))));
+        tokio::spawn(proxy.front.clone().follow(PathBuf::from(env_or("ORBIT_BOTS_DIR", bots::DEFAULT_DIR))));
     }
     proxy.edge_cache = edge_cache::switch().clone();
     let edge_cache = proxy.edge_cache.set(&env_or(edge_cache::ENV, ""));
@@ -1851,7 +1854,7 @@ async fn main() -> Result<(), BoxError> {
             warn!(wait_s = FIREWALL_LOAD_WAIT.as_secs(), "firewall configurations not all loaded yet; starting anyway");
         }
     } else if proxy.registry.firewall_refs().borrow().install.is_some() || !proxy.registry.firewall_refs().borrow().projects.is_empty() {
-        warn!("FORKRAIL_STATIC=0: the routing table names firewall configurations, but there's nowhere to read them; no firewall");
+        warn!("ORBIT_STATIC=0: the routing table names firewall configurations, but there's nowhere to read them; no firewall");
     }
     // Schedules' runs come back in through a loopback listener of this process's own (see
     // `schedules.rs`), never shared with another router during a restart.
@@ -1861,57 +1864,57 @@ async fn main() -> Result<(), BoxError> {
     // Queues' deliveries come back in through the same listener (`queue.rs`).
     let queues = match queue_line::from_env().await? {
         Some(line) => {
-            let inflight = env_num("FORKRAIL_QUEUE_INFLIGHT", queue::DEFAULT_INFLIGHT as u64)? as usize;
+            let inflight = env_num("ORBIT_QUEUE_INFLIGHT", queue::DEFAULT_INFLIGHT as u64)? as usize;
             let here = proxy.registry.here();
-            let queues = queue::Queues::new(proxy.registry.clone(), schedule_listener.local_addr()?, line, proxy.challenger.derive(b"forkrail-queue"), &here, inflight);
+            let queues = queue::Queues::new(proxy.registry.clone(), schedule_listener.local_addr()?, line, proxy.challenger.derive(b"orbit-queue"), &here, inflight);
             queue::init(queues.clone());
             Some(queues)
         }
         None => {
-            info!("FORKRAIL_QUEUE_URL unset: apps' queue calls are refused");
+            info!("ORBIT_QUEUE_URL unset: apps' queue calls are refused");
             None
         }
     };
     match workflow::Workflows::from_env(&proxy.registry.here()).await {
         Some(store) => workflow::init(workflow::Workflows::new(store, &proxy.registry.here(), spend::ledger().clone())),
-        None => info!("FORKRAIL_WORKFLOW_TABLE unset: workflows' calls are refused"),
+        None => info!("ORBIT_WORKFLOW_TABLE unset: workflows' calls are refused"),
     }
     let proxy = Arc::new(proxy);
     if let Some(images) = &proxy.images {
-        let function = env_or("FORKRAIL_IMAGE_FUNCTION", "forkrail-image");
+        let function = env_or("ORBIT_IMAGE_FUNCTION", "orbit-image");
         images.run_with(|| images::Own { app: proxy::own_app(proxy.clone(), &function, images::BOXED_AT_ONCE), page: own_page::reader(proxy.clone()) });
     }
     if let Some(cache) = proxy.cache.clone() {
         start_pages(&proxy, cache, directory.subscribe());
     }
     let (stop_tx, stop) = watch::channel(false);
-    // The live link to Forkrail Cloud, for as long as the table says that there is one (`link.rs`).
+    // The live link to Orbit Cloud, for as long as the table says that there is one (`link.rs`).
     tokio::spawn(link::keep(proxy.registry.cloud.changes(), proxy.registry.cloud.clock.clone(), cloud_key, stop.clone()));
     let mut servers = Vec::new();
     servers.push(tokio::spawn(serve(schedule_listener, Listener::Plain(Entry::Schedule), proxy.clone(), None, stop.clone())));
-    match std::env::var("FORKRAIL_SCHEDULE_QUEUE").ok().filter(|q| !q.is_empty()) {
+    match std::env::var("ORBIT_SCHEDULE_QUEUE").ok().filter(|q| !q.is_empty()) {
         Some(queue) => {
             if base_domain.is_none() {
-                warn!("FORKRAIL_SCHEDULE_QUEUE without FORKRAIL_BASE_DOMAIN: no run can find its production deployment");
+                warn!("ORBIT_SCHEDULE_QUEUE without ORBIT_BASE_DOMAIN: no run can find its production deployment");
             }
             let client = schedules::sqs_client(&queue).await;
             tokio::spawn(runs.clone().poll(client, queue, stop.clone()));
         }
-        None => info!("FORKRAIL_SCHEDULE_QUEUE unset: schedules run only from the tester's port"),
+        None => info!("ORBIT_SCHEDULE_QUEUE unset: schedules run only from the tester's port"),
     }
     if let Some(queues) = queues {
-        match env_or("FORKRAIL_QUEUE_POLL", "1") != "0" {
+        match env_or("ORBIT_QUEUE_POLL", "1") != "0" {
             true => {
                 if base_domain.is_none() {
-                    warn!("queues without FORKRAIL_BASE_DOMAIN: no delivery can find its deployment");
+                    warn!("queues without ORBIT_BASE_DOMAIN: no delivery can find its deployment");
                 }
-                let pollers = env_num("FORKRAIL_QUEUE_POLLERS", 2)?.max(1);
+                let pollers = env_num("ORBIT_QUEUE_POLLERS", 2)?.max(1);
                 for _ in 0..pollers {
                     tokio::spawn(queues.clone().poll(stop.clone()));
                 }
                 tokio::spawn(queues.clone().tend(stop.clone()));
             }
-            false => info!("FORKRAIL_QUEUE_POLL=0: this router takes apps' queue calls and delivers none"),
+            false => info!("ORBIT_QUEUE_POLL=0: this router takes apps' queue calls and delivers none"),
         }
     }
 
@@ -1930,11 +1933,11 @@ async fn main() -> Result<(), BoxError> {
         if let Some(port) = tls_listen.rsplit_once(':').and_then(|(_, port)| port.parse::<u16>().ok()).filter(|port| *port != 443) {
             let _ = proxy::HTTPS_PORT.set(port);
         }
-        let base = base_domain.clone().ok_or("FORKRAIL_TLS_LISTEN needs FORKRAIL_BASE_DOMAIN")?;
+        let base = base_domain.clone().ok_or("ORBIT_TLS_LISTEN needs ORBIT_BASE_DOMAIN")?;
         // A server of one's own has a certificate for its address, and one for its domain's names
         // once there's a domain; neither holds up what works without it.
         let own: Vec<String> = match address {
-            Some(address) => [address.to_string()].into_iter().chain((!forkrail_common::routes::private_base(&base)).then(|| format!("*.{base}"))).collect(),
+            Some(address) => [address.to_string()].into_iter().chain((!orbit_common::routes::private_base(&base)).then(|| format!("*.{base}"))).collect(),
             None => Vec::new(),
         };
         let certs = certs_from_env(&base, own).await?;
@@ -2007,7 +2010,7 @@ async fn main() -> Result<(), BoxError> {
     info!(%listen, %tunnel_listen, %tunnel_addr, tls_listen, redirect_listen, base_domain, default_pool, "router up");
     servers.push(tokio::spawn(serve(listener, Listener::Plain(Entry::Tester), proxy, None, stop)));
     if boxes_helper().is_some() {
-        forkrail_common::service::give_memory_back();
+        orbit_common::service::give_memory_back();
     }
     // Kept sockets nothing listens on now: its port is gone. (443 waits for its certificates.)
     if kept::on() {
@@ -2018,7 +2021,7 @@ async fn main() -> Result<(), BoxError> {
     }
     if https_up.is_none() {
         // A restart waits for this before it stops the old router.
-        forkrail_common::service::ready();
+        orbit_common::service::ready();
     }
 
     loop {
@@ -2026,7 +2029,7 @@ async fn main() -> Result<(), BoxError> {
             up = async { https_up.as_mut().expect("guarded").await }, if https_up.is_some() => {
                 https_up = None;
                 if up.is_ok() {
-                    forkrail_common::service::ready();
+                    orbit_common::service::ready();
                 }
             }
             _ = hangup.recv() => {
@@ -2091,34 +2094,34 @@ async fn main() -> Result<(), BoxError> {
 
 /// Where app logs go when not into the router's own log: see `sink.rs`.
 fn sink_config() -> Result<Option<sink::Config>, BoxError> {
-    let Some(url) = std::env::var("FORKRAIL_CLICKHOUSE_URL").ok().filter(|url| !url.is_empty()) else {
+    let Some(url) = std::env::var("ORBIT_CLICKHOUSE_URL").ok().filter(|url| !url.is_empty()) else {
         return Ok(None);
     };
-    let password = match std::env::var("FORKRAIL_CLICKHOUSE_PASSWORD") {
+    let password = match std::env::var("ORBIT_CLICKHOUSE_PASSWORD") {
         Ok(password) => password,
         Err(_) => {
-            let file = env_or("FORKRAIL_CLICKHOUSE_PASSWORD_FILE", "/etc/forkrail/ch_password");
-            std::fs::read_to_string(&file).map_err(|e| format!("FORKRAIL_CLICKHOUSE_PASSWORD_FILE {file}: {e}"))?
+            let file = env_or("ORBIT_CLICKHOUSE_PASSWORD_FILE", "/etc/orbit/ch_password");
+            std::fs::read_to_string(&file).map_err(|e| format!("ORBIT_CLICKHOUSE_PASSWORD_FILE {file}: {e}"))?
         }
     };
-    let ca_pem = match std::env::var("FORKRAIL_CLICKHOUSE_CA") {
-        Ok(path) => Some(std::fs::read(&path).map_err(|e| format!("FORKRAIL_CLICKHOUSE_CA {path}: {e}"))?),
+    let ca_pem = match std::env::var("ORBIT_CLICKHOUSE_CA") {
+        Ok(path) => Some(std::fs::read(&path).map_err(|e| format!("ORBIT_CLICKHOUSE_CA {path}: {e}"))?),
         Err(_) => None,
     };
-    let spill_dir = match std::env::var("FORKRAIL_LOG_SPILL_DIR") {
+    let spill_dir = match std::env::var("ORBIT_LOG_SPILL_DIR") {
         Ok(dir) => Some(dir.into()),
-        Err(_) => std::env::var("FORKRAIL_LOG_DIR").ok().map(|dir| std::path::Path::new(&dir).join("spill")),
+        Err(_) => std::env::var("ORBIT_LOG_DIR").ok().map(|dir| std::path::Path::new(&dir).join("spill")),
     };
     Ok(Some(sink::Config {
-        gzip: env_or("FORKRAIL_CLICKHOUSE_GZIP", if url.starts_with("https://") { "1" } else { "0" }) == "1",
+        gzip: env_or("ORBIT_CLICKHOUSE_GZIP", if url.starts_with("https://") { "1" } else { "0" }) == "1",
         url,
-        database: env_or("FORKRAIL_CLICKHOUSE_DATABASE", "forkrail"),
-        user: env_or("FORKRAIL_CLICKHOUSE_USER", "ingest"),
+        database: env_or("ORBIT_CLICKHOUSE_DATABASE", "orbit"),
+        user: env_or("ORBIT_CLICKHOUSE_USER", "ingest"),
         password: password.trim().to_owned(),
         ca_pem,
         spill_dir,
-        spill_limit: env_num("FORKRAIL_LOG_SPILL_MB", 2048)? << 20,
-        router: env_or("FORKRAIL_ROUTER_ID", "unknown"),
+        spill_limit: env_num("ORBIT_LOG_SPILL_MB", 2048)? << 20,
+        router: env_or("ORBIT_ROUTER_ID", "unknown"),
         router_region: env_or("AWS_REGION", "unknown"),
     }))
 }

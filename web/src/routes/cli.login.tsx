@@ -18,7 +18,7 @@ import { useArmed } from '#/lib/armed'
 type Search = { code?: string }
 
 /*
- * Where `forkrail login` sends its person: the terminal shows a code and opens
+ * Where `orbit login` sends its person: the terminal shows a code and opens
  * this page at it, and whoever is signed in here says whether that terminal may
  * act as them (server/tokens.ts). Behind the sign-in like every page, so someone
  * not signed in passes through GitHub first and lands back here.
@@ -88,7 +88,7 @@ function CliLogin() {
 
 function loginError(message: string, t: TFunction, language: string) {
   if (message === "This dashboard is running without sign-in, so there's no account for a terminal to sign in as.") return t('create.cliNoAccount')
-  if (message === 'That code isn’t waiting any more. Run `forkrail login` again.') return t('create.cliExpired')
+  if (message === 'That code isn’t waiting any more. Run `orbit login` again.') return t('create.cliExpired')
   return localizeError(message, language)
 }
 

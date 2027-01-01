@@ -99,7 +99,7 @@ async function loadFixedParts(daysInMonth: number): Promise<FixedPart[]> {
   const hours = daysInMonth * 24
   const parts: FixedPart[] = []
   for (const m of [...fleet.values()].sort((a, b) => a.launchedAt - b.launchedAt)) {
-    const item = m.name === 'forkrail-router' ? 'routing' : m.name === 'forkrail-analytics' ? 'logs' : 'other'
+    const item = m.name === 'orbit-router' ? 'routing' : m.name === 'orbit-analytics' ? 'logs' : 'other'
     const what = item === 'routing' ? `Router in ${m.region}` : item === 'logs' ? 'Logs and metrics store' : `${m.name || m.id} in ${m.region}`
     const hour = machineHour(m.type, m.region)
     // A stopped machine keeps its disk, and its address if that's a fixed one.
@@ -237,18 +237,18 @@ export function networkTraffic(from: number, to?: number) {
 
 /* ── builds and the dashboard's actions ──────────────────────── */
 
-/** forkrail's own functions: the builder that builds deployments, and the one behind the dashboard's actions. */
+/** orbit's own functions: the builder that builds deployments, and the one behind the dashboard's actions. */
 const OWN_FUNCTIONS: [name: string, label: string, detail: string, memoryMb?: number][] = [
-  ['forkrail-builder', 'Builds', 'Installing, building and packaging your deployments'],
+  ['orbit-builder', 'Builds', 'Installing, building and packaging your deployments'],
   // A build that ran out of the builder's memory, and its project's builds after it (builder.yaml `LargeMemorySize`).
-  ['forkrail-builder-large', 'Large builds', 'Builds that needed more memory than the builder has'],
-  ['forkrail-control', 'Dashboard actions', 'Promote, roll back, redeploy, settings and env vars'],
-  ['forkrail-guard', 'Spend checks', "Watches your budgets every few minutes, and what's running"],
-  ['forkrail-notify', 'Notifications', 'Emails, Slack messages and webhooks about your deployments'],
-  ['forkrail-screenshot', 'Screenshots', "The picture of each deployment's home page"],
-  ['forkrail-cost-tags', 'Cost labels', 'Keeps this install recognizable on your bill'],
+  ['orbit-builder-large', 'Large builds', 'Builds that needed more memory than the builder has'],
+  ['orbit-control', 'Dashboard actions', 'Promote, roll back, redeploy, settings and env vars'],
+  ['orbit-guard', 'Spend checks', "Watches your budgets every few minutes, and what's running"],
+  ['orbit-notify', 'Notifications', 'Emails, Slack messages and webhooks about your deployments'],
+  ['orbit-screenshot', 'Screenshots', "The picture of each deployment's home page"],
+  ['orbit-cost-tags', 'Cost labels', 'Keeps this install recognizable on your bill'],
   // Its settings aren't this role's to read, nor its memory: what the install gives it (deploy/install/upgrade.yaml).
-  ['forkrail-upgrade', 'Upgrades', 'Putting a new version in place', 1024],
+  ['orbit-upgrade', 'Upgrades', 'Putting a new version in place', 1024],
 ]
 const GB_SECOND = ARM_GB_SECOND
 const INVOCATION = 0.2 / 1e6
@@ -428,13 +428,13 @@ export function databaseUse(from: number, to?: number) {
 
 /* ── keys and monitoring ─────────────────────────────────────── */
 
-/** What each of forkrail's keys encrypts, by its alias. */
+/** What each of orbit's keys encrypts, by its alias. */
 const KEY_USE: Record<string, string> = {
-  'alias/forkrail-env': 'Key for env var values',
-  'alias/forkrail-state': 'Key for the database',
-  'alias/forkrail-web': 'Key for the sign-in database',
-  'alias/forkrail-install': "Key for the install's own secrets",
-  'alias/forkrail-notify': 'Key for notifications on their way',
+  'alias/orbit-env': 'Key for env var values',
+  'alias/orbit-state': 'Key for the database',
+  'alias/orbit-web': 'Key for the sign-in database',
+  'alias/orbit-install': "Key for the install's own secrets",
+  'alias/orbit-notify': 'Key for notifications on their way',
 }
 
 const KEY_MONTH = 1
@@ -457,11 +457,11 @@ export async function upkeepParts(): Promise<FixedPart[]> {
   const [keys, alarms, metrics] = await Promise.all([
     ownKeys().catch(() => []),
     cw
-      .send(new DescribeAlarmsCommand({ AlarmNamePrefix: 'forkrail-' }))
+      .send(new DescribeAlarmsCommand({ AlarmNamePrefix: 'orbit-' }))
       .then((r) => r.MetricAlarms ?? [])
       .catch(() => []),
     cw
-      .send(new ListMetricsCommand({ Namespace: 'forkrail' }))
+      .send(new ListMetricsCommand({ Namespace: 'orbit' }))
       .then((r) => r.Metrics ?? [])
       .catch(() => []),
   ])
@@ -490,7 +490,7 @@ export async function upkeepParts(): Promise<FixedPart[]> {
     })
   for (const m of metrics)
     parts.push({ item: 'upkeep', label: 'Metrics the alarms watch', detail: m.MetricName ?? 'Metric', rate: month(METRIC_MONTH), monthly: METRIC_MONTH, since: 0, free: { key: 'metrics', perMonth: 1, price: METRIC_MONTH } })
-  // The health checks are the ones forkrail's alarms watch: the account may have others.
+  // The health checks are the ones orbit's alarms watch: the account may have others.
   const r53 = client(Route53Client, 'us-east-1')
   for (const a of alarms) {
     const id = a.Namespace === 'AWS/Route53' ? a.Dimensions?.find((d) => d.Name === 'HealthCheckId')?.Value : undefined

@@ -1,9 +1,9 @@
-//! A project's background work, as `forkrail queues` and `forkrail workflows` show and change it:
+//! A project's background work, as `orbit queues` and `orbit workflows` show and change it:
 //! its queue topics (the consumers production's `vercel.json` sets, what was sent, delivered and
 //! given up on) and its workflow runs (each run's steps, sleeps and hooks).
 //!
-//! Read from what the routers recorded in the analytics store: `forkrail.queue_events` and
-//! `forkrail.workflow_events`, and the deliveries themselves in `forkrail.requests` (entry
+//! Read from what the routers recorded in the analytics store: `orbit.queue_events` and
+//! `orbit.workflow_events`, and the deliveries themselves in `orbit.requests` (entry
 //! `queue`). Messages given up on are read where they're kept (queues.rs); Cancel run and Run
 //! again are asks on the line to the run's deployment (workflows.rs).
 //!
@@ -26,8 +26,8 @@ use crate::deploy::{Ctx, check_project};
 use crate::queues::{self, QueuesOp};
 use crate::state::{self, ROUTES_KEY, now_ms};
 use crate::workflows::{self, WorkflowsOp};
-use forkrail_common::queue::{self as q, Consumer as RouteConsumer};
-use forkrail_common::routes::Routes;
+use orbit_common::queue::{self as q, Consumer as RouteConsumer};
+use orbit_common::routes::Routes;
 
 const HOUR: u64 = 3_600_000;
 /// Running at once, averaged over this long.
@@ -43,7 +43,7 @@ const MARK_EVENTS: u32 = 300;
 /// How long a run's data is kept once it ended (router workflow.rs `KEPT_S`).
 const KEPT_MS: u64 = 7 * 86_400_000;
 
-/// What `forkrail queues` and `forkrail workflows` ask, and the dashboard's API takes.
+/// What `orbit queues` and `orbit workflows` ask, and the dashboard's API takes.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum JobsOp {
@@ -495,14 +495,14 @@ fn queue_sql(one: bool) -> [String; 5] {
     let since = |days: u32| format!("time > fromUnixTimestamp64Milli({{now:Int64}}, 'UTC') - INTERVAL {days} DAY");
     let counts = format!(
         "SELECT topic, countIf(event = 'sent' AND {s1}) AS sent
-       FROM forkrail.queue_events WHERE project = {{project:String}} AND {s7} {topic} AND event IN ('sent', 'gave_up', 'expired', 'deployment_gone')
+       FROM orbit.queue_events WHERE project = {{project:String}} AND {s7} {topic} AND event IN ('sent', 'gave_up', 'expired', 'deployment_gone')
        GROUP BY topic",
         s1 = since(1),
         s7 = since(7),
     );
     let consumers = format!(
         "SELECT topic, c AS consumer, countIf(event = 'sent') AS copies, countIf(event != 'sent') AS finished
-       FROM forkrail.queue_events ARRAY JOIN splitByChar('\\n', consumer) AS c
+       FROM orbit.queue_events ARRAY JOIN splitByChar('\\n', consumer) AS c
        WHERE project = {{project:String}} AND {s7} {topic} AND (event = 'sent' OR event IN {FINISHED}) AND consumer != ''
        GROUP BY topic, c",
         s7 = since(7),
@@ -510,8 +510,8 @@ fn queue_sql(one: bool) -> [String; 5] {
     let gave_up = format!(
         "SELECT topic, consumer, countIf(last IN {GAVE_UP}) AS gave_up, sum(n) - count() AS again FROM (
          SELECT topic, consumer, message, count() AS n, argMax(event, time) AS last
-         FROM forkrail.queue_events WHERE project = {{project:String}} AND {s7} {topic} AND event IN {FINISHED}
-           AND message IN (SELECT message FROM forkrail.queue_events WHERE project = {{project:String}} AND {s7} {topic} AND event IN {GAVE_UP})
+         FROM orbit.queue_events WHERE project = {{project:String}} AND {s7} {topic} AND event IN {FINISHED}
+           AND message IN (SELECT message FROM orbit.queue_events WHERE project = {{project:String}} AND {s7} {topic} AND event IN {GAVE_UP})
          GROUP BY topic, consumer, message)
        GROUP BY topic, consumer",
         s7 = since(7),
@@ -524,14 +524,14 @@ fn queue_sql(one: bool) -> [String; 5] {
               toUnixTimestamp64Milli(maxIf(q.time, q.status = 0 OR q.status >= 400)) AS error_at,
               argMaxIf(q.status, q.time, q.status = 0 OR q.status >= 400) AS error_status,
               argMaxIf(q.outcome, q.time, q.status = 0 OR q.status >= 400) AS error_outcome
-       FROM forkrail.requests AS q
+       FROM orbit.requests AS q
        WHERE q.project = {{project:String}} AND q.entry = 'queue' AND q.time > fromUnixTimestamp64Milli({{now:Int64}}, 'UTC') - INTERVAL 1 DAY {one}
        GROUP BY topic, consumer",
         one = if one { "AND q.queue_topic = {topic:String}" } else { "" },
     );
     let hourly = format!(
         "SELECT topic, toUnixTimestamp(toStartOfHour(time)) * 1000 AS h, count() AS n
-       FROM forkrail.queue_events WHERE project = {{project:String}} AND event = 'sent' AND time >= fromUnixTimestamp64Milli({{hour:Int64}}, 'UTC') {topic}
+       FROM orbit.queue_events WHERE project = {{project:String}} AND event = 'sent' AND time >= fromUnixTimestamp64Milli({{hour:Int64}}, 'UTC') {topic}
        GROUP BY topic, h"
     );
     [counts, consumers, gave_up, deliveries, hourly]
@@ -733,7 +733,7 @@ mod workflow_sql {
             toUnixTimestamp64Milli(min(time)) AS started, toUnixTimestamp64Milli(max(time)) AS last,
             argMax(deployment, slot) AS deployment, argMax(environment, slot) AS environment,
             groupArray({MARK_EVENTS})((slot, event, correlation)) AS events
-     FROM forkrail.workflow_events WHERE project = {{project:String}} AND {since}
+     FROM orbit.workflow_events WHERE project = {{project:String}} AND {since}
      GROUP BY run ORDER BY started DESC LIMIT {LIST_MAX}",
             status = status(),
             since = since(),
@@ -741,17 +741,17 @@ mod workflow_sql {
     }
 
     pub fn counts() -> String {
-        format!("SELECT s, count() AS n FROM (SELECT run, {status} AS s FROM forkrail.workflow_events WHERE project = {{project:String}} AND {since} GROUP BY run) GROUP BY s", status = status(), since = since())
+        format!("SELECT s, count() AS n FROM (SELECT run, {status} AS s FROM orbit.workflow_events WHERE project = {{project:String}} AND {since} GROUP BY run) GROUP BY s", status = status(), since = since())
     }
 
     pub fn workflows() -> String {
-        format!("SELECT DISTINCT workflow FROM forkrail.workflow_events WHERE project = {{project:String}} AND {since} AND workflow != '' ORDER BY workflow LIMIT 200", since = since())
+        format!("SELECT DISTINCT workflow FROM orbit.workflow_events WHERE project = {{project:String}} AND {since} AND workflow != '' ORDER BY workflow LIMIT 200", since = since())
     }
 
     pub fn run() -> String {
         format!(
             "SELECT toUnixTimestamp64Milli(time) AS at, slot, event, step, correlation, status, workflow, deployment, environment, until, bytes
-     FROM forkrail.workflow_events WHERE project = {{project:String}} AND run = {{run:String}} AND {since}
+     FROM orbit.workflow_events WHERE project = {{project:String}} AND run = {{run:String}} AND {since}
      ORDER BY slot, time LIMIT {EVENTS_MAX}",
             since = since(),
         )

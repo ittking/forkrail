@@ -19,9 +19,9 @@
 //!   home's copy replaces it once home has a newer one, which is asked for when the page is next
 //!   served (`cached.rs`).
 //!
-//! Security: a port of its own (`FORKRAIL_PEER_LISTEN`, 7445), which the security group opens to
+//! Security: a port of its own (`ORBIT_PEER_LISTEN`, 7445), which the security group opens to
 //! the other routers' addresses only. TLS 1.3 with a certificate made at start (nothing to renew);
-//! both sides then prove they hold the install's peer key (`FORKRAIL_PEER_KEY_PARAM`, an SSM
+//! both sides then prove they hold the install's peer key (`ORBIT_PEER_KEY_PARAM`, an SSM
 //! SecureString under the install key) by an HMAC of the TLS session's exported keying material
 //! (RFC 5705, as RFC 9266 binds a channel), on every request and every answer. Someone between two
 //! routers has two sessions with different keying material and can't make either proof, so neither
@@ -56,17 +56,17 @@ use crate::BoxError;
 use crate::proxy::ResponseBody;
 
 pub const DEFAULT_LISTEN: &str = "0.0.0.0:7445";
-pub(crate) const AUTH_HEADER: &str = "x-forkrail-peer-auth";
+pub(crate) const AUTH_HEADER: &str = "x-orbit-peer-auth";
 /// What home's answer to an `Ask` is: `kept` (a page, also stored here), `unkept` (an answer that
 /// couldn't be one), `none`, `rendering` (none yet, being made), `not-found`, `failed`, `unknown`.
-const REPLY_HEADER: &str = "x-forkrail-peer-reply";
+const REPLY_HEADER: &str = "x-orbit-peer-reply";
 /// With `rendering`: the page may have existed before every copy was lost (`ResponseCache::lost`).
-const LOST_HEADER: &str = "x-forkrail-peer-lost";
+const LOST_HEADER: &str = "x-orbit-peer-lost";
 /// With `kept`: made for this ask, rather than kept from before.
-const MADE_HEADER: &str = "x-forkrail-peer-made";
-const EXPORTER_LABEL: &[u8] = b"EXPORTER-forkrail-peer-link";
+const MADE_HEADER: &str = "x-orbit-peer-made";
+const EXPORTER_LABEL: &[u8] = b"EXPORTER-orbit-peer-link";
 /// The name the client asks for; neither side reads certificates' names.
-const SERVER_NAME: &str = "forkrail-peer";
+const SERVER_NAME: &str = "orbit-peer";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 /// Home says it's there this often on a quiet `/subscribe`; nothing for `SILENT_FOR` and the edge
 /// takes the link as down and connects again.
@@ -103,7 +103,7 @@ const RUN_STREAMS: u32 = 10_000;
 const STREAM_WINDOW: u32 = 4 << 20;
 const CONNECTION_WINDOW: u32 = 8 << 20;
 
-/// `FORKRAIL_PEERS`: comma-separated `region=host:port`, every router of the install (this one
+/// `ORBIT_PEERS`: comma-separated `region=host:port`, every router of the install (this one
 /// may be among them).
 pub fn parse_peers(spec: &str) -> Result<BTreeMap<String, String>, String> {
     let mut peers = BTreeMap::new();
@@ -259,7 +259,7 @@ impl Link {
             .with_no_client_auth();
         // Its own on every router: home pushes a router's purges to every other one but the one
         // with the sender's id (several routers in a region can have one PID).
-        let id = format!("{me}-{}", forkrail_common::random_hex(6));
+        let id = format!("{me}-{}", orbit_common::random_hex(6));
         Ok(Link {
             me,
             home,
@@ -299,7 +299,7 @@ impl Link {
     }
 
     fn proofs(&self, exporter: &[u8]) -> (String, String) {
-        let proof = |side: &[u8]| forkrail_common::hex(hmac::sign(&self.key, &[side, exporter].concat()).as_ref());
+        let proof = |side: &[u8]| orbit_common::hex(hmac::sign(&self.key, &[side, exporter].concat()).as_ref());
         (proof(b"client"), proof(b"server"))
     }
 
@@ -810,7 +810,7 @@ impl Link {
                     return plain(StatusCode::PAYLOAD_TOO_LARGE);
                 }
                 // Only Next.js's entries come this way: C16's pages are made at home.
-                let Some((hash, entry)) = super::decode(bytes).filter(|(_, e)| e.headers.contains_key(forkrail_common::nextcache::MARK_HEADER)) else { return plain(StatusCode::BAD_REQUEST) };
+                let Some((hash, entry)) = super::decode(bytes).filter(|(_, e)| e.headers.contains_key(orbit_common::nextcache::MARK_HEADER)) else { return plain(StatusCode::BAD_REQUEST) };
                 cache.receive_from(&hash, entry, Some(&from).filter(|f| !f.is_empty()).map(String::as_str));
                 plain(StatusCode::OK)
             }
@@ -1171,7 +1171,7 @@ pub(crate) mod tests {
         let home = Arc::new(ResponseCache::new(1 << 20, 1 << 20, None, Some(home_link.clone()), true));
         home.put("before", page(10), None);
         home.apply_group("dep", 1, 5);
-        let joined = forkrail_common::purge::Purge { op: forkrail_common::purge::PurgeOp::Delete, tags: vec!["old".into()], src_images: false, target: None, deadline_s: None, at_ms: super::super::now_ms(), by: None };
+        let joined = orbit_common::purge::Purge { op: orbit_common::purge::PurgeOp::Delete, tags: vec!["old".into()], src_images: false, target: None, deadline_s: None, at_ms: super::super::now_ms(), by: None };
         home.take_marks(&super::super::TagMarks::marks_of("shop", &joined), None);
         let renders: Renders = Arc::new(|ask: Ask| Box::pin(async move { Answer::None { rendering: ask.render, lost: ask.render } }));
         tokio::spawn(home_link.clone().serve(listener, home.clone(), renders, no_runs()));
@@ -1200,7 +1200,7 @@ pub(crate) mod tests {
         assert!(until(|| edge.groups() == [("dep".to_owned(), 1, 40)]).await, "groups revalidated on demand are pushed");
 
         // Purges by tag: home's are pushed; an edge's go to home, which pushes them to the rest.
-        let purge = |tag: &str, at_ms| forkrail_common::purge::Purge { op: forkrail_common::purge::PurgeOp::Invalidate, tags: vec![tag.to_owned()], src_images: false, target: Some("production".into()), deadline_s: None, at_ms, by: None };
+        let purge = |tag: &str, at_ms| orbit_common::purge::Purge { op: orbit_common::purge::PurgeOp::Invalidate, tags: vec![tag.to_owned()], src_images: false, target: Some("production".into()), deadline_s: None, at_ms, by: None };
         let mut tagged = HeaderMap::new();
         tagged.insert("vercel-cache-tag", "a,b".parse().unwrap());
         let stale = |cache: &Arc<ResponseCache>, tagged: &HeaderMap| cache.tags.judge("shop", "production", tagged, 50, 1_000) == Some(super::super::Verdict::Stale);

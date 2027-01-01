@@ -1,6 +1,6 @@
 //! Apps by port, on a server of one's own that has no domain for them: the routing table names an
 //! HTTPS port for each host (`Routes::ports`), and `https://203.0.113.7:5001` is
-//! `shop.forkrail.internal`. The certificate is the address's own (`certs.rs`).
+//! `shop.orbit.internal`. The certificate is the address's own (`certs.rs`).
 //!
 //! From its first line a request that came in on such a port is one for the port's host, so the
 //! firewall, protection, the cache and the routes know it by the name the table has. Only the app
@@ -17,9 +17,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use forkrail_common::boxes::{Job, ask};
-use forkrail_common::kept;
-use forkrail_common::routes::normalize_host;
+use orbit_common::boxes::{Job, ask};
+use orbit_common::kept;
+use orbit_common::routes::normalize_host;
 use hyper::header::{COOKIE, HOST, HeaderMap, HeaderValue, SET_COOKIE};
 use hyper::{Request, StatusCode, Uri};
 use tokio::net::TcpStream;
@@ -65,11 +65,11 @@ pub fn is_address(host: &str, address: Option<IpAddr>) -> bool {
     address.is_some_and(|a| host.parse() == Ok(a))
 }
 
-/// Whether a cookie's name is one of the dashboard's (forkrail-web, src/server/auth.ts).
+/// Whether a cookie's name is one of the dashboard's (orbit-web, src/server/auth.ts).
 fn dashboards(name: &str) -> bool {
     let name = name.trim();
     let bare = name.strip_prefix("__Host-").or_else(|| name.strip_prefix("__Secure-")).unwrap_or(name);
-    bare.starts_with("forkrail_") || bare.starts_with("forkrail-")
+    bare.starts_with("orbit_") || bare.starts_with("orbit-")
 }
 
 /// The cookies the router itself sets for one host. A browser would send them to every port of the
@@ -85,7 +85,7 @@ pub struct Own;
 /// are nothing to this one's app, and one without a port was never set here.
 pub fn take_own(headers: &mut HeaderMap, port: u16) {
     let sent: Vec<HeaderValue> = headers.get_all(COOKIE).iter().cloned().collect();
-    if !sent.iter().any(|v| v.as_bytes().windows(8).any(|w| w == b"forkrail")) {
+    if !sent.iter().any(|v| v.as_bytes().windows(8).any(|w| w == b"orbit")) {
         return;
     }
     headers.remove(COOKIE);
@@ -125,7 +125,7 @@ pub fn name_own(headers: &mut HeaderMap, port: u16) {
 /// Take the dashboard's cookies out of a request to another project.
 pub fn strip_dashboards(headers: &mut HeaderMap) {
     let sent: Vec<HeaderValue> = headers.get_all(COOKIE).iter().cloned().collect();
-    if !sent.iter().any(|v| v.as_bytes().windows(8).any(|w| w == b"forkrail")) {
+    if !sent.iter().any(|v| v.as_bytes().windows(8).any(|w| w == b"orbit")) {
         return;
     }
     headers.remove(COOKIE);
@@ -140,7 +140,7 @@ pub fn strip_dashboards(headers: &mut HeaderMap) {
 }
 
 /// Take the cookies in the router's own names, or the dashboard's, out of an answer from another
-/// address: there may be a forkrail there too.
+/// address: there may be a orbit there too.
 pub fn refuse_own(headers: &mut HeaderMap) {
     let set: Vec<HeaderValue> = headers.get_all(SET_COOKIE).iter().cloned().collect();
     headers.remove(SET_COOKIE);
@@ -234,7 +234,7 @@ pub async fn keep(proxy: Arc<Proxy>, tls: TlsAcceptor, helper: Option<PathBuf>, 
         // What the router before this one had open for others: a visitor there is refused now, not
         // left waiting. (An empty table is one that hasn't been read.)
         if !ports.is_empty() && !std::mem::replace(&mut tidied, true) {
-            kept::forget_rest(forkrail_common::ports::is_a_hosts);
+            kept::forget_rest(orbit_common::ports::is_a_hosts);
         }
         // Boxes may reach them too: an app calls itself by its public address.
         let now: Vec<u16> = open.keys().copied().collect();
@@ -263,10 +263,10 @@ pub async fn keep(proxy: Arc<Proxy>, tls: TlsAcceptor, helper: Option<PathBuf>, 
     }
 }
 
-/// `FORKRAIL_ADDRESS`: the server's public address, for its certificate and its apps' ports.
+/// `ORBIT_ADDRESS`: the server's public address, for its certificate and its apps' ports.
 pub fn address_from_env() -> Result<Option<IpAddr>, crate::BoxError> {
-    match std::env::var("FORKRAIL_ADDRESS").ok().filter(|a| !a.is_empty()) {
-        Some(a) => Ok(Some(normalize_host(&a).parse().map_err(|_| format!("FORKRAIL_ADDRESS isn't an address: {a:?}"))?)),
+    match std::env::var("ORBIT_ADDRESS").ok().filter(|a| !a.is_empty()) {
+        Some(a) => Ok(Some(normalize_host(&a).parse().map_err(|_| format!("ORBIT_ADDRESS isn't an address: {a:?}"))?)),
         None => Ok(None),
     }
 }
@@ -288,9 +288,9 @@ mod tests {
     #[test]
     fn a_port_is_its_hosts() {
         for mut req in [asked("/a?b=1", Some("203.0.113.7:5001")), asked("https://203.0.113.7:5001/a?b=1", None), asked("https://203.0.113.7:5001/a?b=1", Some("203.0.113.7:5001"))] {
-            enter(&mut req, ADDRESS, 5001, Some("shop.forkrail.internal")).unwrap();
-            assert_eq!(req.headers()[HOST], "shop.forkrail.internal");
-            assert!(req.uri().host().is_none_or(|h| h == "shop.forkrail.internal"));
+            enter(&mut req, ADDRESS, 5001, Some("shop.orbit.internal")).unwrap();
+            assert_eq!(req.headers()[HOST], "shop.orbit.internal");
+            assert!(req.uri().host().is_none_or(|h| h == "shop.orbit.internal"));
             assert_eq!(req.uri().path_and_query().unwrap(), "/a?b=1");
             assert_eq!(&*req.extensions().get::<Visible>().unwrap().0, "203.0.113.7:5001");
         }
@@ -298,23 +298,23 @@ mod tests {
 
     #[test]
     fn only_by_its_own_address() {
-        for host in [None, Some("evil.example:5001"), Some("203.0.113.7"), Some("203.0.113.7:5002"), Some("shop.forkrail.internal"), Some("203.0.113.8:5001")] {
-            assert_eq!(enter(&mut asked("/", host), ADDRESS, 5001, Some("shop.forkrail.internal")), Err(StatusCode::MISDIRECTED_REQUEST), "{host:?}");
+        for host in [None, Some("evil.example:5001"), Some("203.0.113.7"), Some("203.0.113.7:5002"), Some("shop.orbit.internal"), Some("203.0.113.8:5001")] {
+            assert_eq!(enter(&mut asked("/", host), ADDRESS, 5001, Some("shop.orbit.internal")), Err(StatusCode::MISDIRECTED_REQUEST), "{host:?}");
         }
-        assert!(enter(&mut asked("https://203.0.113.7:5001/", Some("evil.example")), ADDRESS, 5001, Some("shop.forkrail.internal")).is_err());
+        assert!(enter(&mut asked("https://203.0.113.7:5001/", Some("evil.example")), ADDRESS, 5001, Some("shop.orbit.internal")).is_err());
         assert_eq!(enter(&mut asked("/", Some("203.0.113.7:5001")), ADDRESS, 5001, None), Err(StatusCode::NOT_FOUND));
     }
 
     #[test]
     fn the_dashboards_cookies_stay_its_own() {
         let mut headers = HeaderMap::new();
-        headers.append(COOKIE, "a=1; __Host-forkrail_sid=secret; b=forkrail".parse().unwrap());
-        headers.append(COOKIE, "forkrail_oauth=x".parse().unwrap());
-        headers.append(COOKIE, "forkrail-view=demo;c=3".parse().unwrap());
+        headers.append(COOKIE, "a=1; __Host-orbit_sid=secret; b=orbit".parse().unwrap());
+        headers.append(COOKIE, "orbit_oauth=x".parse().unwrap());
+        headers.append(COOKIE, "orbit-view=demo;c=3".parse().unwrap());
         strip_dashboards(&mut headers);
-        assert_eq!(headers.get_all(COOKIE).iter().collect::<Vec<_>>(), ["a=1; b=forkrail", "c=3"]);
+        assert_eq!(headers.get_all(COOKIE).iter().collect::<Vec<_>>(), ["a=1; b=orbit", "c=3"]);
         let mut headers = HeaderMap::new();
-        for cookie in ["__Host-forkrail_sid=mine; Secure; Path=/", "session=1; HttpOnly", " forkrail_sid=x"] {
+        for cookie in ["__Host-orbit_sid=mine; Secure; Path=/", "session=1; HttpOnly", " orbit_sid=x"] {
             headers.append(SET_COOKIE, cookie.trim_start().parse().unwrap());
         }
         refuse_dashboards(&mut headers);
@@ -324,17 +324,17 @@ mod tests {
     #[test]
     fn the_routers_own_cookies_are_one_ports() {
         let mut headers = HeaderMap::new();
-        for cookie in ["__Host-forkrail_nonce=n; Path=/; Secure", "_forkrail_challenge=a.b; Path=/", "theme=dark"] {
+        for cookie in ["__Host-orbit_nonce=n; Path=/; Secure", "_orbit_challenge=a.b; Path=/", "theme=dark"] {
             headers.append(SET_COOKIE, cookie.parse().unwrap());
         }
         name_own(&mut headers, 5001);
-        assert_eq!(headers.get_all(SET_COOKIE).iter().collect::<Vec<_>>(), ["__Host-forkrail_nonce_5001=n; Path=/; Secure", "_forkrail_challenge_5001=a.b; Path=/", "theme=dark"]);
+        assert_eq!(headers.get_all(SET_COOKIE).iter().collect::<Vec<_>>(), ["__Host-orbit_nonce_5001=n; Path=/; Secure", "_orbit_challenge_5001=a.b; Path=/", "theme=dark"]);
 
         let mut headers = HeaderMap::new();
-        headers.append(COOKIE, "a=1; __Host-forkrail_nonce_5001=mine; __Host-forkrail_nonce=an-apps; __Host-forkrail_jwt_5002=another's".parse().unwrap());
-        headers.append(COOKIE, "__Host-forkrail_jwt_5001=x.y.z".parse().unwrap());
-        headers.append(COOKIE, "__Host-forkrail_bypass=an-apps".parse().unwrap());
+        headers.append(COOKIE, "a=1; __Host-orbit_nonce_5001=mine; __Host-orbit_nonce=an-apps; __Host-orbit_jwt_5002=another's".parse().unwrap());
+        headers.append(COOKIE, "__Host-orbit_jwt_5001=x.y.z".parse().unwrap());
+        headers.append(COOKIE, "__Host-orbit_bypass=an-apps".parse().unwrap());
         take_own(&mut headers, 5001);
-        assert_eq!(headers.get_all(COOKIE).iter().collect::<Vec<_>>(), ["a=1; __Host-forkrail_nonce=mine", "__Host-forkrail_jwt=x.y.z"]);
+        assert_eq!(headers.get_all(COOKIE).iter().collect::<Vec<_>>(), ["a=1; __Host-orbit_nonce=mine", "__Host-orbit_jwt=x.y.z"]);
     }
 }

@@ -1,7 +1,7 @@
 /*
  * AWS clients for the dashboard's server. On Lambda they use the function's
- * role; on a laptop, the `forkrail` profile (an `aws login` session), or
- * whatever FORKRAIL_AWS_PROFILE names. Everything here only reads.
+ * role; on a laptop, the `orbit` profile (an `aws login` session), or
+ * whatever ORBIT_AWS_PROFILE names. Everything here only reads.
  */
 
 import { S3Client, GetObjectCommand, ListObjectsV2Command, PutObjectCommand } from '@aws-sdk/client-s3'
@@ -10,10 +10,10 @@ import { STSClient, GetCallerIdentityCommand } from '@aws-sdk/client-sts'
 import { fromNodeProviderChain } from '@aws-sdk/credential-providers'
 
 /** Where the install keeps its state: every deployment's environment names it; before it did, us-east-1. */
-export const HOME_REGION = process.env.FORKRAIL_HOME_REGION ?? 'us-east-1'
+export const HOME_REGION = process.env.ORBIT_HOME_REGION ?? 'us-east-1'
 
 const onLambda = !!process.env.AWS_LAMBDA_FUNCTION_NAME
-const profile = process.env.FORKRAIL_AWS_PROFILE ?? (onLambda || process.env.AWS_ACCESS_KEY_ID ? undefined : 'forkrail')
+const profile = process.env.ORBIT_AWS_PROFILE ?? (onLambda || process.env.AWS_ACCESS_KEY_ID ? undefined : 'orbit')
 
 export const credentials = fromNodeProviderChain(profile ? { profile } : {})
 
@@ -37,13 +37,13 @@ export function client<T>(Kind: new (cfg: { region: string; credentials: typeof 
 }
 
 let bucketName: Promise<string> | null = null
-/** The state bucket: `forkrail-artifacts-<account>`, as the CLI names it. */
+/** The state bucket: `orbit-artifacts-<account>`, as the CLI names it. */
 export function bucket(): Promise<string> {
-  if (process.env.FORKRAIL_BUCKET) return Promise.resolve(process.env.FORKRAIL_BUCKET)
+  if (process.env.ORBIT_BUCKET) return Promise.resolve(process.env.ORBIT_BUCKET)
   // `aws login` and SSO credentials carry the account id, which saves a call to STS.
   bucketName ??= credentials()
     .then(async (c) => (c as { accountId?: string }).accountId ?? (await client(STSClient).send(new GetCallerIdentityCommand({}))).Account)
-    .then((account) => `forkrail-artifacts-${account}`)
+    .then((account) => `orbit-artifacts-${account}`)
     .catch((e) => {
       bucketName = null
       throw e
@@ -123,7 +123,7 @@ export async function parameter(name: string): Promise<string | null> {
 
 /**
  * Work that goes on after the answer has gone out, such as a stale value's
- * refresh. On forkrail it goes to the runtime's `waitUntil` (crates/runtime/src/shim.mjs),
+ * refresh. On orbit it goes to the runtime's `waitUntil` (crates/runtime/src/shim.mjs),
  * so the invocation stays open and the router keeps the worker until the work
  * settles, the way Vercel keeps a function running for `waitUntil`. Without
  * that, the router retires an idle worker about 15 ms after its last answer.
@@ -138,7 +138,7 @@ export function behind(work: Promise<unknown>): void {
     () => {},
     (e: unknown) => console.warn(`background work failed: ${e instanceof Error ? e.message : String(e)}`),
   )
-  const waitUntil = (globalThis as Record<symbol, unknown>)[Symbol.for('forkrail.waitUntil')]
+  const waitUntil = (globalThis as Record<symbol, unknown>)[Symbol.for('orbit.waitUntil')]
   if (typeof waitUntil === 'function') (waitUntil as (p: Promise<unknown>) => void)(settled)
 }
 
@@ -148,7 +148,7 @@ export function behind(work: Promise<unknown>): void {
  * background, until it's `staleMs` old; then callers wait for a new one.
  * Concurrent callers share one fetch, and a failed refresh keeps the last value.
  *
- * The background refresh goes to `behind`, so on forkrail the worker is kept
+ * The background refresh goes to `behind`, so on orbit the worker is kept
  * until it's done. Each Lambda environment still has a value of its own age,
  * though, and a person's next request may land on another one. What a person
  * is waiting to see change (a deployment's status) must therefore never be

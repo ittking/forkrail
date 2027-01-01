@@ -131,7 +131,7 @@ export function buildDefaults(preset: string): BuildDefaults {
   }
   if (PYTHON.has(preset)) return { build: 'None', output: 'N/A: the app serves its own files', install: PYTHON_INSTALL, own: { build: '', output: '' } }
   if (NODE_SERVERS.has(preset)) return { build: 'npm run build, if the package has one', output: 'N/A: the server serves its own files', install: INSTALL, own: { build: 'npm run build', output: '' } }
-  if (NATIVE.has(preset)) return { build: 'Compiled by forkrail', output: 'N/A', install: 'None', own: { build: '', output: '' } }
+  if (NATIVE.has(preset)) return { build: 'Compiled by orbit', output: 'N/A', install: 'None', own: { build: '', output: '' } }
   // Found at build: whatever the framework does.
   return { build: "npm run build, or the framework's own", output: "The framework's own (dist, build, public…)", install: INSTALL, own: { build: 'npm run build', output: 'dist' } }
 }

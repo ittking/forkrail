@@ -3,7 +3,7 @@
 same questions to both, and what differs between the answers.
 
     pip install chdb
-    cargo build --release -p forkrail-logs --example serve
+    cargo build --release -p orbit-logs --example serve
     tools/logs/compare.py --serve target/release/examples/serve [--rows 60000] [--listen 8181]
 
 Without `--listen` it asks what's in tools/logs/questions.sql. With it, it answers POSTs of
@@ -96,7 +96,7 @@ def rows(n, seed, now):
         if r.random() < 0.05:
             message = pick(("shield", 40), ("late drops", 20), ("flood refused", 20), ("certificate renewed", 20))
             fields = {"ip": r.choice(clients), "refused": r.randrange(500), "blocks": r.randrange(5), "addresses": r.randrange(50), "lines_dropped": r.randrange(9), "calls_dropped": r.randrange(4), "requests": r.randrange(900), "connections": r.randrange(90), "kind": pick(("requests", 1), ("connections", 1)), "project": p}
-            out["router_events"].append({"time": t, "level": pick(("INFO", 70), ("WARN", 30)), "target": "forkrail_router::shield", "message": message, **where, "fields": json.dumps(fields)})
+            out["router_events"].append({"time": t, "level": pick(("INFO", 70), ("WARN", 30)), "target": "orbit_router::shield", "message": message, **where, "fields": json.dumps(fields)})
         for meter in r.sample(["requests", "gb_second_ns", "inter_region_bytes", "tunnel_bytes", "egress_bytes", "edge_log_lines"], 1 if r.random() < 0.5 else 0):
             out["usage"].append({"time": int(t), "project": p, "deployment": d, "region": "us-east-1", **where, "meter": meter, "zone": pick(("", 60), ("us", 20), ("eu", 20)), "quantity": r.randrange(10**7), "cost_n": r.randrange(-1000, 10**6)})
         if r.random() < 0.3:
@@ -120,7 +120,7 @@ def rows(n, seed, now):
             out["build_logs"].append({"deployment": d, "project": "shop", "seq": seq, "time": round(now - 9000 + seq / 10, 3), "stream": pick(("stdout", 80), ("stderr", 20)), "text": "line %d of the build" % seq})
     for i in range(24 * 60):
         t = now - 120 - 60 * i
-        many = [("load1", {}, r.random()), ("memory_total_bytes", {}, 4e9), ("memory_available_bytes", {}, 2e9 + r.random() * 1e9), ("cgroup_memory_current_bytes", {"cgroup": "/system.slice/forkrail-router.service"}, 3e7 + i), ("cgroup_cpu_usage_seconds_total", {"cgroup": "/system.slice/forkrail-router.service"}, (24 * 60 - i) * 0.7),
+        many = [("load1", {}, r.random()), ("memory_total_bytes", {}, 4e9), ("memory_available_bytes", {}, 2e9 + r.random() * 1e9), ("cgroup_memory_current_bytes", {"cgroup": "/system.slice/orbit-router.service"}, 3e7 + i), ("cgroup_cpu_usage_seconds_total", {"cgroup": "/system.slice/orbit-router.service"}, (24 * 60 - i) * 0.7),
                 ("network_transmit_bytes_total", {"device": "ens5"}, (24 * 60 - i) * 1e6), ("network_receive_bytes_total", {"device": "ens5"}, (24 * 60 - i) * 2e6), ("filesystem_total_bytes", {"mountpoint": "/"}, 4e10), ("filesystem_used_bytes", {"mountpoint": "/"}, 1e10), ("tcp_connections_total", {"state": "established"}, 100 + i % 7)]
         many += [("cpu_seconds_total", {"cpu": str(c), "mode": m}, (24 * 60 - i) * k) for c in (0, 1) for m, k in (("idle", 50.5), ("iowait", 0.5), ("user", 7.25), ("system", 1.75))]
         out["host_metrics"] += [{"time": round(t, 3), **where, "name": name, "tags": tags, "kind": "counter" if "total" in name else "gauge", "value": v} for name, tags, v in many]
@@ -134,10 +134,10 @@ class Clickhouse:
         self.s = session.Session(folder)
         for statement in split(open(SCHEMA).read()):
             self.s.query(statement)
-        self.s.query("USE forkrail")
+        self.s.query("USE orbit")
 
     def insert(self, table, body):
-        self.s.query("INSERT INTO forkrail.%s SETTINGS date_time_input_format = 'best_effort', input_format_skip_unknown_fields = 1 FORMAT JSONEachRow\n%s" % (table, body))
+        self.s.query("INSERT INTO orbit.%s SETTINGS date_time_input_format = 'best_effort', input_format_skip_unknown_fields = 1 FORMAT JSONEachRow\n%s" % (table, body))
 
     def ask(self, sql, params):
         settings = " SETTINGS output_format_json_quote_64bit_integers = 0, output_format_json_quote_denormals = 0"
@@ -179,7 +179,7 @@ class Ours:
         self.post({"query": "INSERT INTO %s FORMAT JSONEachRow" % table}, body)
 
     def ask(self, sql, params):
-        return parse(self.post({"database": "forkrail", "default_format": "JSONEachRow", **{"param_" + k: v for k, v in params.items()}}, sql), named(sql)[1])
+        return parse(self.post({"database": "orbit", "default_format": "JSONEachRow", **{"param_" + k: v for k, v in params.items()}}, sql), named(sql)[1])
 
 
 def split(text):

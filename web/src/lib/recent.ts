@@ -9,8 +9,8 @@ import { readView } from './view-mode'
  */
 
 // Demo values (lib/view-mode.ts) give projects other ids: their list is kept apart, so neither shows the other's.
-const KEY = readView().mode === 'demo' ? 'forkrail-recent-projects-demo' : 'forkrail-recent-projects'
-const EVENT = 'forkrail-recent-projects'
+const KEY = readView().mode === 'demo' ? 'orbit-recent-projects-demo' : 'orbit-recent-projects'
+const EVENT = 'orbit-recent-projects'
 const MAX = 5
 
 function read(): string[] {

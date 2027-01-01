@@ -1,5 +1,5 @@
 // An Express app written in TypeScript that exports its app rather than listening, which Vercel's
-// Express preset takes: forkrail compiles it with esbuild and serves the export.
+// Express preset takes: orbit compiles it with esbuild and serves the export.
 import express, { type Request, type Response } from 'express'
 import { greeting } from './greeting'
 

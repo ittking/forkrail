@@ -57,13 +57,13 @@ impl Recovery {
     /// the content to one without this key.
     pub fn name_of(&self, content: &[u8]) -> String {
         let secret = Salt::new(HKDF_SHA256, &[]).extract(&self.0);
-        let key: ring::hmac::Key = secret.expand(&[b"forkrail backup names"], ring::hmac::HMAC_SHA256).expect("one key's length").into();
+        let key: ring::hmac::Key = secret.expand(&[b"orbit backup names"], ring::hmac::HMAC_SHA256).expect("one key's length").into();
         ring::hmac::sign(&key, content).as_ref()[..16].iter().map(|b| format!("{b:02x}")).collect()
     }
 
     fn key_of(&self, salt: &[u8], name: &str) -> LessSafeKey {
         let secret = Salt::new(HKDF_SHA256, salt).extract(&self.0);
-        let info = [b"forkrail backup ".as_slice(), name.as_bytes()];
+        let info = [b"orbit backup ".as_slice(), name.as_bytes()];
         LessSafeKey::new(UnboundKey::from(secret.expand(&info, &AES_256_GCM).expect("one key's length")))
     }
 }
@@ -155,7 +155,7 @@ impl<R: Read> Opener<R> {
         let mut head = [0; MAGIC.len() + SALT];
         from.read_exact(&mut head)?;
         if head[..MAGIC.len()] != *MAGIC {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, "it isn't one of Forkrail's backups"));
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "it isn't one of Orbit's backups"));
         }
         let mut opener = Self { from, key: recovery.key_of(&head[MAGIC.len()..], name), open: Vec::new(), at: 0, next: Vec::new(), number: 0, done: false };
         opener.next = opener.piece()?;

@@ -12,8 +12,8 @@ import glob, json, os, resource, subprocess, sys, time
 
 name, seconds, connections, host, path, rate = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], sys.argv[5], int(sys.argv[6])
 CG = "/sys/fs/cgroup/system.slice/"
-ROUTER = CG + "system-forkrail\\x2drouter.slice/cpu.stat"
-VECTOR = CG + "forkrail-vector.service/cpu.stat"
+ROUTER = CG + "system-orbit\\x2drouter.slice/cpu.stat"
+VECTOR = CG + "orbit-vector.service/cpu.stat"
 
 
 def cpu(path):
@@ -33,13 +33,13 @@ def box():
 
 
 def log_size():
-    files = glob.glob("/var/log/forkrail/router.*.log")
+    files = glob.glob("/var/log/orbit/router.*.log")
     return sum(os.path.getsize(f) for f in files)
 
 
 def log_lines():
     n = 0
-    for f in glob.glob("/var/log/forkrail/router.*.log"):
+    for f in glob.glob("/var/log/orbit/router.*.log"):
         n += int(subprocess.run(["wc", "-l", f], capture_output=True, text=True).stdout.split()[0])
     return n
 

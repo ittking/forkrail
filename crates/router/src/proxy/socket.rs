@@ -7,7 +7,7 @@
 //! comes back as its `101` (a `200` to an HTTP/2 visitor), with its headers, the router's own and
 //! the routes' headers, as any answer; anything else the app answers goes back as it is.
 //!
-//! Once open, the socket's bytes go through as they are, both ways (`forkrail_common::websocket`).
+//! Once open, the socket's bytes go through as they are, both ways (`orbit_common::websocket`).
 //! It stays on the worker that took it, which keeps it apart from every other app and visitor as a
 //! request is. It holds no request slot: a worker takes `MAX_PER_WORKER` of them beside its
 //! requests, and isn't idle while one is open. The router ends it, with a close of code 1012
@@ -23,8 +23,8 @@
 use std::sync::atomic::AtomicUsize;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
-use forkrail_common::kept;
-use forkrail_common::websocket::{self, Activity, End, Room, Signal, Source, Way, pump};
+use orbit_common::kept;
+use orbit_common::websocket::{self, Activity, End, Room, Signal, Source, Way, pump};
 use hyper::header::{CONNECTION, SEC_WEBSOCKET_ACCEPT, SEC_WEBSOCKET_KEY, TRANSFER_ENCODING, UPGRADE};
 use hyper::upgrade::OnUpgrade;
 use tokio::sync::watch;
@@ -87,7 +87,7 @@ const FULL_RETRY: Duration = Duration::from_secs(5);
 
 /// Sockets open now, which a stopping router waits for (`close_all`).
 static OPEN: AtomicUsize = AtomicUsize::new(0);
-/// What the runtime puts its carrier status on: see `forkrail_common::websocket::ANSWER_STATUS`.
+/// What the runtime puts its carrier status on: see `orbit_common::websocket::ANSWER_STATUS`.
 const ANSWER_STATUS: &str = websocket::ANSWER_STATUS;
 
 fn draining() -> &'static watch::Sender<bool> {
@@ -103,13 +103,13 @@ fn room() -> &'static Arc<Room> {
 /// Most sockets the router holds open at once, over every project, those still opening included:
 /// what half the box's memory holds past the rooms, at `SEAT_BYTES` each, and half its open files.
 /// The other half of each is for everything else the router does, so requests and pages never wait
-/// on sockets. `FORKRAIL_SOCKETS_MAX` sets it instead. Past it, a new socket gets a 503 with
+/// on sockets. `ORBIT_SOCKETS_MAX` sets it instead. Past it, a new socket gets a 503 with
 /// `Retry-After`; past three quarters, so does one from an address already holding a sixteenth
 /// (a 429). The firewall's rate limits, which run before an upgrade, limit an address sooner.
 fn seats() -> usize {
     static SEATS: OnceLock<usize> = OnceLock::new();
     *SEATS.get_or_init(|| {
-        let set = std::env::var("FORKRAIL_SOCKETS_MAX").ok().and_then(|v| v.trim().parse::<usize>().ok());
+        let set = std::env::var("ORBIT_SOCKETS_MAX").ok().and_then(|v| v.trim().parse::<usize>().ok());
         let seats = set.unwrap_or_else(|| {
             let memory = memory_bytes().map(|total| (total / 2).saturating_sub(ROOM + OVERDRAFT) / SEAT_BYTES);
             let files = open_files().map(|n| n / 2);
@@ -365,7 +365,7 @@ fn charge_edge(log: &mut AccessLog, wire: Option<Wire>, base: (u64, u64)) {
     };
     let (charged_in, charged_out) = log.edge_charged;
     if now_in > charged_in || now_out > charged_out {
-        let zone = log.location.country.as_deref().and_then(forkrail_common::prices::Zone::of_country);
+        let zone = log.location.country.as_deref().and_then(orbit_common::prices::Zone::of_country);
         crate::spend::ledger().edge_bytes(&log.spend_owner(), zone, now_in.saturating_sub(charged_in), now_out.saturating_sub(charged_out));
         log.edge_charged = (now_in.max(charged_in), now_out.max(charged_out));
     }
@@ -387,14 +387,14 @@ const PRESSURE_EVERY: Duration = Duration::from_secs(1);
 
 /// Whether the kernel's memory for every TCP connection of the box is past its first mark
 /// (tcp_mem's "low", under which the kernel lets every connection have what it asks for):
-/// `FORKRAIL_SOCKETS_TCP_PAGES` sets the mark instead, in pages. While it is, no new socket opens
+/// `ORBIT_SOCKETS_TCP_PAGES` sets the mark instead, in pages. While it is, no new socket opens
 /// and sockets whose visitors hold more than `HELD_WHEN_PRESSED` in the kernel with nothing moving
 /// end, so the pages and tunnels every project shares keep theirs. Linux only.
 fn pressed() -> watch::Receiver<bool> {
     static PRESSED: OnceLock<watch::Sender<bool>> = OnceLock::new();
     PRESSED
         .get_or_init(|| {
-            let mark = std::env::var("FORKRAIL_SOCKETS_TCP_PAGES").ok().and_then(|v| v.trim().parse::<u64>().ok()).or_else(|| {
+            let mark = std::env::var("ORBIT_SOCKETS_TCP_PAGES").ok().and_then(|v| v.trim().parse::<u64>().ok()).or_else(|| {
                 let tcp_mem = std::fs::read_to_string("/proc/sys/net/ipv4/tcp_mem").ok()?;
                 tcp_mem.split_whitespace().next()?.parse().ok()
             });
@@ -480,10 +480,10 @@ fn accept(key: &[u8]) -> HeaderValue {
 }
 
 /// What the router keeps of the app's answer to the upgrade: the app's own headers, never the
-/// platform's (`x-forkrail-*`) or one about the connection.
+/// platform's (`x-orbit-*`) or one about the connection.
 fn app_headers(headers: &mut HeaderMap) {
     strip_hop_by_hop(headers);
-    let internal: Vec<HeaderName> = headers.keys().filter(|k| k.as_str().starts_with("x-forkrail-")).cloned().collect();
+    let internal: Vec<HeaderName> = headers.keys().filter(|k| k.as_str().starts_with("x-orbit-")).cloned().collect();
     for name in internal {
         headers.remove(name);
     }
@@ -931,8 +931,8 @@ mod tests {
         for (name, value) in [
             ("sec-websocket-protocol", "chat"),
             ("set-cookie", "a=1"),
-            ("x-forkrail-worker", "w"),
-            ("x-forkrail-env", "e"),
+            ("x-orbit-worker", "w"),
+            ("x-orbit-env", "e"),
             ("connection", "upgrade"),
             ("upgrade", "websocket"),
             ("content-length", "0"),

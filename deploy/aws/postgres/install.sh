@@ -7,15 +7,15 @@
 #   BUCKET    the install's bucket, for backups
 #   VERIFIER  the dashboard user's password as a SCRAM-SHA-256 verifier. The password itself never
 #             comes to this box: it's in SSM, for the dashboard alone
-#   FILES     the folder holding forkrail.conf, pg_hba.conf, backup.sh and the two units
+#   FILES     the folder holding orbit.conf, pg_hba.conf, backup.sh and the two units
 set -euo pipefail
 
 : "${BUCKET:?}" "${VERIFIER:?}" "${FILES:?}"
 VERSION=18
 DATA=/var/lib/pgsql/data
 TLS=/var/lib/pgsql/tls
-DATABASE=forkrail
-ROLE=forkrail_web
+DATABASE=orbit
+ROLE=orbit_web
 
 sql() { runuser -u postgres -- psql -v ON_ERROR_STOP=1 -qAt "$@"; }
 
@@ -29,7 +29,7 @@ if [ ! -f "$DATA/PG_VERSION" ]; then
 fi
 
 # What a restart depends on, before and after (the files are missing on a first run).
-settings() { { cat "$DATA/conf.d/forkrail.conf" "$DATA/pg_hba.conf" "$TLS/cert.pem" 2>/dev/null || true; } | sha256sum; }
+settings() { { cat "$DATA/conf.d/orbit.conf" "$DATA/pg_hba.conf" "$TLS/cert.pem" 2>/dev/null || true; } | sha256sum; }
 before="$(settings)"
 
 # The box's one certificate (the dashboard pins it, as it does for ClickHouse).
@@ -39,7 +39,7 @@ install -o postgres -g postgres -m 600 /etc/clickhouse-server/tls/key.pem "$TLS/
 
 install -d -o postgres -g postgres -m 700 "$DATA/conf.d"
 grep -q "^include_dir = 'conf.d'" "$DATA/postgresql.conf" || echo "include_dir = 'conf.d'" >> "$DATA/postgresql.conf"
-install -o postgres -g postgres -m 600 "$FILES/forkrail.conf" "$DATA/conf.d/forkrail.conf"
+install -o postgres -g postgres -m 600 "$FILES/orbit.conf" "$DATA/conf.d/orbit.conf"
 install -o postgres -g postgres -m 600 "$FILES/pg_hba.conf" "$DATA/pg_hba.conf"
 
 after="$(settings)"
@@ -62,11 +62,11 @@ SQL
 sql -c "REVOKE ALL ON DATABASE $DATABASE FROM PUBLIC"
 
 # Backups: a dump to S3 every 6 hours (the bucket's lifecycle rule keeps them 30 days).
-sed "s|@BUCKET@|$BUCKET|g" "$FILES/backup.sh" > /usr/local/bin/forkrail-pg-backup
-chmod 755 /usr/local/bin/forkrail-pg-backup
-install -m 644 "$FILES/forkrail-pg-backup.service" /etc/systemd/system/forkrail-pg-backup.service
-install -m 644 "$FILES/forkrail-pg-backup.timer" /etc/systemd/system/forkrail-pg-backup.timer
+sed "s|@BUCKET@|$BUCKET|g" "$FILES/backup.sh" > /usr/local/bin/orbit-pg-backup
+chmod 755 /usr/local/bin/orbit-pg-backup
+install -m 644 "$FILES/orbit-pg-backup.service" /etc/systemd/system/orbit-pg-backup.service
+install -m 644 "$FILES/orbit-pg-backup.timer" /etc/systemd/system/orbit-pg-backup.timer
 systemctl daemon-reload
-systemctl enable --quiet --now forkrail-pg-backup.timer
+systemctl enable --quiet --now orbit-pg-backup.timer
 
 sql -c "SELECT 'postgres ' || current_setting('server_version') || ', ssl ' || current_setting('ssl') || ', ' || current_setting('max_connections') || ' connections'"

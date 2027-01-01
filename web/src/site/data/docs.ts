@@ -1,5 +1,5 @@
 /**
- * The docs at forkrail.com/docs: every page, in the order the sidebar and Previous/Next follow.
+ * The Orbit product documentation: every page, in the order the sidebar and Previous/Next follow.
  * Each page's text lives in `doc-pages/<category>.ts`; the shapes are in `doc-pages/types.ts`.
  */
 import { DEPLOY_PAGES } from './doc-pages/deploy'

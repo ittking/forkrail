@@ -8,11 +8,11 @@
 //! runtime writes to a file the shims read: a call anywhere else goes out as the app made it.
 
 /// The header: `<chain>.<depth>.<hex HMAC>`, from the router only.
-pub const HEADER: &str = "x-forkrail-loop";
+pub const HEADER: &str = "x-orbit-loop";
 
 /// The app's variable naming the file of the install's own hosts, one per line: a name, or
 /// `*.<domain>` for every name under that domain.
-pub const OWN_HOSTS_FILE_ENV: &str = "FORKRAIL_OWN_HOSTS_FILE";
+pub const OWN_HOSTS_FILE_ENV: &str = "ORBIT_OWN_HOSTS_FILE";
 
 /// Whether `host` (a name, any case, without a port) is one of `own`'s entries, by its name or
 /// under a `*.` entry's domain (at any depth: everything under the install's base domain is its).
@@ -39,18 +39,18 @@ mod tests {
     use super::*;
 
     fn own() -> Vec<String> {
-        vec!["*.forkrail.com".into(), "atlas.example.net".into()]
+        vec!["*.apps.oopc.cc".into(), "atlas.example.net".into()]
     }
 
     #[test]
     fn names_and_domains() {
         let own = own();
-        assert!(own_host(&own, "orbit.forkrail.com"));
-        assert!(own_host(&own, "Orbit.Forkrail.com."));
-        assert!(own_host(&own, "a.b.forkrail.com"));
+        assert!(own_host(&own, "orbit.apps.oopc.cc"));
+        assert!(own_host(&own, "Orbit.Orbit.com."));
+        assert!(own_host(&own, "a.b.apps.oopc.cc"));
         assert!(own_host(&own, "atlas.example.net"));
-        assert!(!own_host(&own, "forkrail.com"));
-        assert!(!own_host(&own, "evilforkrail.com"));
+        assert!(!own_host(&own, "apps.oopc.cc"));
+        assert!(!own_host(&own, "evilapps.oopc.cc"));
         assert!(!own_host(&own, "harbor.example.net"));
         assert!(!own_host(&own, "www.example.org"));
         assert!(!own_host(&own, ""));
@@ -58,6 +58,6 @@ mod tests {
 
     #[test]
     fn file() {
-        assert_eq!(own_hosts_file(&own()), "*.forkrail.com\natlas.example.net\n");
+        assert_eq!(own_hosts_file(&own()), "*.apps.oopc.cc\natlas.example.net\n");
     }
 }

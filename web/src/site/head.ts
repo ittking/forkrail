@@ -1,10 +1,11 @@
-import { SITE_ORIGIN } from '#/site/links'
+import { siteOriginFrom } from '#/site/links'
 
-const DEFAULT_TITLE = 'forkrail: the open-source alternative to Vercel and Netlify, on your own AWS'
+const DEFAULT_TITLE = 'orbit: the open-source alternative to Vercel and Netlify, on your own AWS'
 const DEFAULT_DESCRIPTION =
   'Free, open-source hosting for websites and APIs that runs in your own AWS account: git deploys, preview URLs, instant rollbacks, a firewall and spend limits, billed by AWS at cost.'
 
 type HeadOptions = {
+  matches?: readonly { loaderData?: unknown }[]
   /** The page's path (`/docs/domains`): its canonical address and og:url, on the site's own host. */
   path?: string
   /** Per-page clean Markdown mirror (e.g. `/docs/domains.md`, `/frameworks/fastapi.md`, `/index.md`). */
@@ -30,11 +31,11 @@ function ldJson(data: Record<string, unknown>) {
  */
 export function siteHead(title = DEFAULT_TITLE, description?: string, options: HeadOptions = {}) {
   const summary = (description ?? DEFAULT_DESCRIPTION).replace(/`/g, '')
-  const url = options.path ? `${SITE_ORIGIN}${options.path}` : undefined
+  const url = options.path ? `${siteOriginFrom(options.matches)}${options.path}` : undefined
   const links: { rel: string; href: string; type?: string; title?: string }[] = [
     ...(url ? [{ rel: 'canonical', href: url }] : []),
-    { rel: 'alternate', type: 'text/plain', href: '/llms.txt', title: 'forkrail llms.txt' },
-    { rel: 'alternate', type: 'text/markdown', href: '/llms-full.txt', title: 'forkrail full documentation (Markdown)' },
+    { rel: 'alternate', type: 'text/plain', href: '/llms.txt', title: 'orbit llms.txt' },
+    { rel: 'alternate', type: 'text/markdown', href: '/llms-full.txt', title: 'orbit full documentation (Markdown)' },
     { rel: 'sitemap', type: 'application/xml', href: '/sitemap.xml' },
     ...(options.markdownPath
       ? [{ rel: 'alternate', type: 'text/markdown', href: options.markdownPath, title: `${title} (Markdown)` }]
@@ -48,7 +49,7 @@ export function siteHead(title = DEFAULT_TITLE, description?: string, options: H
       ...(url
         ? [
             { property: 'og:type', content: options.type ?? 'website' },
-            { property: 'og:site_name', content: 'forkrail' },
+            { property: 'og:site_name', content: 'orbit' },
             { property: 'og:title', content: title },
             { property: 'og:description', content: summary },
             { property: 'og:url', content: url },

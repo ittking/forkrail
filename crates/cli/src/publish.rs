@@ -15,8 +15,8 @@ use std::path::Path;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result, bail};
-use forkrail_common::install::{DASHBOARD_PROJECT, lock_key};
-use forkrail_common::routes::{DEFAULT_MAX_DURATION_S, DEFAULT_MEMORY_MB, Deployment, Routes};
+use orbit_common::install::{DASHBOARD_PROJECT, lock_key};
+use orbit_common::routes::{DEFAULT_MAX_DURATION_S, DEFAULT_MEMORY_MB, Deployment, Routes};
 use serde::{Deserialize, Serialize};
 
 use crate::build::{Build, Request};
@@ -58,7 +58,7 @@ pub struct Destination {
     /// values of its own, preview's with the branch's over them, as on Vercel.
     env: BTreeMap<String, String>,
     /// Its skew protection setting in the routing table, if it has one (skew.rs).
-    pub skew: Option<forkrail_common::routes::SkewProtection>,
+    pub skew: Option<orbit_common::routes::SkewProtection>,
 }
 
 impl Destination {
@@ -173,7 +173,7 @@ pub struct Options {
 /// Where the build's package and static files are.
 #[derive(Clone, Copy)]
 pub enum Files<'a> {
-    /// In the folder `forkrail build` made, uploaded as needed.
+    /// In the folder `orbit build` made, uploaded as needed.
     Folder(&'a Path),
     /// Already in the install's buckets: a deployment's build, published again.
     Uploaded,
@@ -205,7 +205,7 @@ pub struct Published {
     pub urls: Vec<String>,
 }
 
-/// Publish a build: from the folder `forkrail build` made, or (`Files::Uploaded`) a deployment's
+/// Publish a build: from the folder `orbit build` made, or (`Files::Uploaded`) a deployment's
 /// build that's in the buckets already. `started` is when the deploy began, for the time it reports.
 pub async fn publish(ctx: &Ctx, dest: &Destination, files: Files<'_>, build: &Build, opts: &Options, started: Instant) -> Result<Published> {
     if build.project != dest.project || build.target != dest.target {
@@ -231,7 +231,7 @@ pub async fn publish(ctx: &Ctx, dest: &Destination, files: Files<'_>, build: &Bu
     }
     let (user_env, egress, role) = (dest.env(), dest.egress(), dest.role());
     if answers && !build.schedules.is_empty() {
-        check_cron_secret(user_env.get(forkrail_common::schedules::SECRET_ENV).map(String::as_str))?;
+        check_cron_secret(user_env.get(orbit_common::schedules::SECRET_ENV).map(String::as_str))?;
     }
     let branch_alias = branch_alias(ctx, dest, build).await?;
     // The branch whose host it takes: that branch's domains follow it too.
@@ -252,10 +252,10 @@ pub async fn publish(ctx: &Ctx, dest: &Destination, files: Files<'_>, build: &Bu
     });
     // Where the install keeps its state, which a function in another region can't tell from its own
     // (the dashboard reads it for its tables, bucket and functions).
-    system.insert(forkrail_common::install::HOME_REGION_ENV.to_owned(), ctx.install.home_region.clone());
+    system.insert(orbit_common::install::HOME_REGION_ENV.to_owned(), ctx.install.home_region.clone());
     // Run as the shared role, the runtime hands the app none of its keys (the runtime's app.rs).
-    if forkrail_common::install::shared_role(role.as_deref()) {
-        system.insert(forkrail_common::install::SHARED_ROLE_ENV.to_owned(), "1".to_owned());
+    if orbit_common::install::shared_role(role.as_deref()) {
+        system.insert(orbit_common::install::SHARED_ROLE_ENV.to_owned(), "1".to_owned());
     }
     // The token control asks a production Node app's function for its code cache with, whatever role
     // it runs as (codecache.rs); and where it finds a code cache of its own, on the shared role.
@@ -263,7 +263,7 @@ pub async fn publish(ctx: &Ctx, dest: &Destination, files: Files<'_>, build: &Bu
         system.extend(code_cache_token(target, build.runtime(), &build.entry));
         system.extend(crate::codecache::place(ctx, target, build.runtime(), &build.entry, role.as_deref(), function, id).await);
     }
-    // Next.js's caches are the router's (N2): the runtime hands Next forkrail's handlers.
+    // Next.js's caches are the router's (N2): the runtime hands Next orbit's handlers.
     if has_function && build.next.as_ref().is_some_and(|n| n.shared_cache) {
         system.insert(crate::next::CACHE_SWITCH.to_owned(), "1".to_owned());
     }
@@ -278,7 +278,7 @@ pub async fn publish(ctx: &Ctx, dest: &Destination, files: Files<'_>, build: &Bu
             let without = function_env(&build.entry, build.language, &user_env, &BTreeMap::new(), &egress)?;
             if without.sealed.is_none() {
                 warn(&format!(
-                    "deployment {id} was built with an older forkrail runtime, so its app goes without the system variables (VERCEL_ENV, VERCEL_URL …): they don't fit beside the project's env vars in Lambda's 4 KB. Deploy again to build it with a current one"
+                    "deployment {id} was built with an older orbit runtime, so its app goes without the system variables (VERCEL_ENV, VERCEL_URL …): they don't fit beside the project's env vars in Lambda's 4 KB. Deploy again to build it with a current one"
                 ));
                 system_included = false;
                 planned = without;
@@ -295,16 +295,16 @@ pub async fn publish(ctx: &Ctx, dest: &Destination, files: Files<'_>, build: &Bu
         Some(FunctionEnv { mut lambda, sealed: Some(sealed) }) => {
             if !reads_sealed {
                 bail!(
-                    "{project}'s env vars need a sealed file (they take {} bytes, past what Lambda's environment holds, or have names Lambda keeps for itself, like AWS_ACCESS_KEY_ID), and deployment {id} was built with an older forkrail runtime, which can't open one: build it again with a current one (deploy again)",
-                    forkrail_common::envfile::size(&user_env)
+                    "{project}'s env vars need a sealed file (they take {} bytes, past what Lambda's environment holds, or have names Lambda keeps for itself, like AWS_ACCESS_KEY_ID), and deployment {id} was built with an older orbit runtime, which can't open one: build it again with a current one (deploy again)",
+                    orbit_common::envfile::size(&user_env)
                 );
             }
             if !app_aws_keys && sealed.keys().any(|k| AWS_KEY_NAMES.contains(&k.as_str())) {
-                bail!("{project} sets its app's own AWS credentials (AWS_ACCESS_KEY_ID …), and deployment {id} was built with a forkrail runtime too old to hand them over: build it again with a current one (deploy again)");
+                bail!("{project} sets its app's own AWS credentials (AWS_ACCESS_KEY_ID …), and deployment {id} was built with a orbit runtime too old to hand them over: build it again with a current one (deploy again)");
             }
-            let (key, file) = forkrail_common::envfile::seal(&sealed).map_err(anyhow::Error::msg)?;
-            lambda.insert(forkrail_common::envfile::KEY_VAR.to_owned(), key);
-            log(&format!("env vars: {} in a sealed file ({} bytes)", sealed.len(), forkrail_common::envfile::size(&sealed)));
+            let (key, file) = orbit_common::envfile::seal(&sealed).map_err(anyhow::Error::msg)?;
+            lambda.insert(orbit_common::envfile::KEY_VAR.to_owned(), key);
+            log(&format!("env vars: {} in a sealed file ({} bytes)", sealed.len(), orbit_common::envfile::size(&sealed)));
             (lambda, Some(file))
         }
         Some(FunctionEnv { lambda, sealed: None }) => (lambda, None),
@@ -376,7 +376,7 @@ pub async fn publish(ctx: &Ctx, dest: &Destination, files: Files<'_>, build: &Bu
             Files::Uploaded => None,
         };
         for region in &regions {
-            statics::upload_object(ctx, region, out, &forkrail_common::statics::images_key(images), "application/json")
+            statics::upload_object(ctx, region, out, &orbit_common::statics::images_key(images), "application/json")
                 .await
                 .with_context(|| format!("image settings in {region}"))?;
         }
@@ -395,7 +395,7 @@ pub async fn publish(ctx: &Ctx, dest: &Destination, files: Files<'_>, build: &Bu
             Files::Uploaded => None,
         };
         for region in &regions {
-            statics::upload_object(ctx, region, out, &forkrail_common::next::config_key(&next.config), "application/json")
+            statics::upload_object(ctx, region, out, &orbit_common::next::config_key(&next.config), "application/json")
                 .await
                 .with_context(|| format!("Next.js router config in {region}"))?;
         }
@@ -416,7 +416,7 @@ pub async fn publish(ctx: &Ctx, dest: &Destination, files: Files<'_>, build: &Bu
         env_file,
     });
     let code_sha256 = build.package.as_ref().map(|p| p.sha256_b64()).transpose()?;
-    let description = format!("forkrail deployment {id}");
+    let description = format!("orbit deployment {id}");
     // The project's code cache, for a production Node app's function versions (codecache.rs): read
     // while the lock is taken.
     let ships_cache = cfg.as_ref().is_some_and(|cfg| crate::codecache::ships(target, &cfg.runtime, &build.entry)) && !crate::codecache::turned_off(&user_env);
@@ -597,7 +597,7 @@ pub async fn publish(ctx: &Ctx, dest: &Destination, files: Files<'_>, build: &Bu
             images: record.images.clone(),
             schedules: if answers { record.schedules.clone() } else { Vec::new() },
             queues: if answers { record.queues.clone() } else { Vec::new() },
-            daemons: (has_function && !record.daemons.is_empty()).then(|| forkrail_common::daemons::Daemons { function: record.function.clone(), qualifier: version.clone(), run: record.daemons.clone() }),
+            daemons: (has_function && !record.daemons.is_empty()).then(|| orbit_common::daemons::Daemons { function: record.function.clone(), qualifier: version.clone(), run: record.daemons.clone() }),
             // For skew protection's maximum age, counted from creation as on Vercel: for a build
             // in the builder, when it was asked for.
             created: state::parse_rfc3339(&record.created),
@@ -690,9 +690,9 @@ pub async fn publish(ctx: &Ctx, dest: &Destination, files: Files<'_>, build: &Bu
         println!("{url}");
     }
     if held {
-        log(&format!("{project}: \"Auto-assign custom domains\" is off, so production is unchanged; `forkrail promote {id}` puts this deployment live"));
+        log(&format!("{project}: \"Auto-assign custom domains\" is off, so production is unchanged; `orbit promote {id}` puts this deployment live"));
     } else if !live && target == Target::Production {
-        log(&format!("{project}: production is unchanged; `forkrail promote {id}` puts this deployment live"));
+        log(&format!("{project}: production is unchanged; `orbit promote {id}` puts this deployment live"));
     }
     Ok(Published { id: id.clone(), project: project.clone(), target, live, urls })
 }
@@ -742,7 +742,7 @@ pub fn check_cron_secret(value: Option<&str>) -> Result<()> {
     if value.trim() != value || hyper::header::HeaderValue::from_str(&format!("Bearer {value}")).is_err() || value.chars().any(char::is_control) {
         bail!(
             "{} has characters a header can't carry (a line break, spaces at either end, or a control character): every schedule's run would be refused. Set it again and deploy",
-            forkrail_common::schedules::SECRET_ENV
+            orbit_common::schedules::SECRET_ENV
         );
     }
     Ok(())
@@ -875,7 +875,7 @@ async fn keep_one_source(ctx: &Ctx, record: &DeploymentRecord) {
     if upload.sha256 != kept.sha256 {
         return;
     }
-    let key = forkrail_common::install::upload_key(&record.project, &upload.sha256);
+    let key = orbit_common::install::upload_key(&record.project, &upload.sha256);
     match ctx.store.exists(&source::archive_key(&record.project, &kept.sha256)).await {
         Ok(true) => {}
         _ => return,
@@ -1026,7 +1026,7 @@ fn now_secs() -> u64 {
 /// A new token for a version whose code cache control takes (codecache.rs `ships`): a production
 /// Node app's, on the shared role or its own.
 fn code_cache_token(target: Target, runtime: &str, entry: &str) -> Option<(String, String)> {
-    crate::codecache::ships(target, runtime, entry).then(|| (forkrail_common::codecache::TOKEN_ENV.to_owned(), forkrail_common::random_hex(32)))
+    crate::codecache::ships(target, runtime, entry).then(|| (orbit_common::codecache::TOKEN_ENV.to_owned(), orbit_common::random_hex(32)))
 }
 
 #[cfg(test)]
@@ -1040,7 +1040,7 @@ mod tests {
         let record = |status: &str| -> DeploymentRecord {
             serde_json::from_value(serde_json::json!({
                 "id": "a1b2c3d4", "project": "shop", "target": "preview", "created": "2026-12-28T14:00:00Z", "status": status,
-                "function": "forkrail-shop", "version": "", "runtime": "nodejs24.x", "entry": "server.js", "memory_mb": 640,
+                "function": "orbit-shop", "version": "", "runtime": "nodejs24.x", "entry": "server.js", "memory_mb": 640,
                 "max_duration_s": 300, "concurrent": true, "source_sha256": "", "package_sha256": "", "package_key": "", "package_bytes": 0
             }))
             .unwrap()
@@ -1060,7 +1060,7 @@ mod tests {
     fn every_version_control_asks_for_its_code_cache_has_a_token_of_its_own() {
         // On its own role too: it has no place of its own, but control asks it and ships its cache.
         let (name, one) = code_cache_token(Target::Production, "nodejs24.x", "server.js").unwrap();
-        assert_eq!(name, forkrail_common::codecache::TOKEN_ENV);
+        assert_eq!(name, orbit_common::codecache::TOKEN_ENV);
         assert_eq!(one.len(), 64);
         assert_ne!(code_cache_token(Target::Production, "nodejs24.x", "server.js").unwrap().1, one);
         // Nothing asks these.

@@ -14,7 +14,7 @@ export const Route = createFileRoute('/_app/storage/edge-config/$store')({
     void context.queryClient.prefetchQuery(q.edgeConfigVersions(params.store))
   },
   pendingComponent: StoragePending,
-  head: () => ({ meta: [{ title: 'Edge Config – forkrail' }] }),
+  head: () => ({ meta: [{ title: 'Edge Config – orbit' }] }),
   component: StorePage,
 })
 

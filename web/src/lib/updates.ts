@@ -1,9 +1,9 @@
 /*
- * Updates (Settings > Updates): which release of forkrail the install runs,
+ * Updates (Settings > Updates): which release of orbit the install runs,
  * the newest one published, and an upgrade or a going back as it goes. The
  * upgrader in the install's own account does the work
  * (crates/cli/src/install/upgrade.rs, `in_account`), started by the control
- * function at an owner's asking; `forkrail upgrade` in a terminal does the same
+ * function at an owner's asking; `orbit upgrade` in a terminal does the same
  * and shows here too. Nothing here reaches AWS: the pages use it too.
  */
 
@@ -49,7 +49,7 @@ export type UpdatesView = {
   /** What the upgrader last refused before changing anything (not signed, not newer, one running),
    * when it's newer than the run: an owner's to read. */
   refused?: { op: 'start' | 'back' | 'continue'; to: string; by: string; at: number; why: string }
-  /** Whether the install has an upgrader: one from before upgrades needs `forkrail upgrade` once. */
+  /** Whether the install has an upgrader: one from before upgrades needs `orbit upgrade` once. */
   upgrader: boolean
   /** Upgrading, going back and checking are an owner's. */
   owner: boolean

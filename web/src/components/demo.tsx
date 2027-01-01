@@ -112,7 +112,7 @@ function AddressGuard() {
 /**
  * Links to other sites go nowhere while demo values are on: their addresses
  * are made up, and a made-up name can belong to someone else. The dashboard's
- * own pages, and the public site's (`forkrail.com/docs`), still open.
+ * own pages, and the public site's (`orbit.oopc.cc/docs`), still open.
  */
 function LinkGuard() {
   const { t } = useTranslation()

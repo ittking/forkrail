@@ -10,7 +10,7 @@ over TLS from this computer.
     python3 tools/websocket-live.py remove                    deletes the test projects
 
 --domain is the install's apps domain (`example.com` for `my-app.example.com`), --prefix what the
-test projects' names start with, --cli the forkrail command (`forkrail --aws`). Only projects with
+test projects' names start with, --cli the orbit command (`orbit --aws`). Only projects with
 the prefix are ever changed or deleted. Needs Python 3.9 and no packages. The install counts a
 month's spend by project name, a deleted project's too: for `budget`, a prefix not used that month.
 """
@@ -99,7 +99,7 @@ class Live:
     def cli(self, *words, check=True, timeout=900):
         run = subprocess.run([*self.cli_words, *words], capture_output=True, text=True, timeout=timeout)
         if check and run.returncode != 0:
-            raise RuntimeError(f"forkrail {' '.join(words)}: {run.stdout[-800:]}{run.stderr[-800:]}")
+            raise RuntimeError(f"orbit {' '.join(words)}: {run.stdout[-800:]}{run.stderr[-800:]}")
         return run.stdout + run.stderr
 
 
@@ -192,13 +192,13 @@ def eventually(what, seconds=30, every=1.0):
 
 def handshake(live, checks):
     spoof = {k: "spoofed" for k in (
-        "X-Forkrail-Answer-Status", "X-Forkrail-Route", "X-Forkrail-Function", "X-Forkrail-Visitor", "X-Forkrail-Loop",
-        "X-Forkrail-Request-Id", "X-Vercel-IP-Country", "X-Vercel-Forwarded-For", "X-Vercel-Id", "X-Middleware-Subrequest")}
+        "X-Orbit-Answer-Status", "X-Orbit-Route", "X-Orbit-Function", "X-Orbit-Visitor", "X-Orbit-Loop",
+        "X-Orbit-Request-Id", "X-Vercel-IP-Country", "X-Vercel-Forwarded-For", "X-Vercel-Id", "X-Middleware-Subrequest")}
     spoof |= {"X-Forwarded-For": "6.6.6.6", "X-Real-IP": "6.6.6.6", "Cookie": "sid=1", "Origin": "https://elsewhere.example"}
     status, ws = upgrade("live", "/chat?room=1", spoof)
     checks.ok("handshake: 101", status == 101, str(status))
     checks.ok("handshake: the accept is this key's", ws.h("sec-websocket-accept") == base.accept_of(ws.key), str(ws.headers))
-    leaked = [k for k in ws.headers if k.startswith("x-middleware-") or (k.startswith("x-forkrail-") and k not in ("x-forkrail-request-id", "x-forkrail-deployment"))]
+    leaked = [k for k in ws.headers if k.startswith("x-middleware-") or (k.startswith("x-orbit-") and k not in ("x-orbit-request-id", "x-orbit-deployment"))]
     checks.ok("handshake: no platform header of the app's making reaches the visitor", not leaked, str(leaked))
     ws.text("headers")
     seen = json.loads(ws.message()[1])["headers"]
@@ -466,7 +466,7 @@ def main():
     parser.add_argument("dir", nargs="?")
     parser.add_argument("--domain", default="example.com")
     parser.add_argument("--prefix", default="wstest-")
-    parser.add_argument("--cli", default="forkrail")
+    parser.add_argument("--cli", default="orbit")
     parser.add_argument("--only", default="", help="comma-separated: " + ", ".join(CHECKS))
     parser.add_argument("--seconds", type=int, default=900)
     parser.add_argument("--count", type=int, default=20)

@@ -4,7 +4,7 @@
 use std::io::{Read, Write};
 use std::process::{Child, Command, Stdio};
 
-use forkrail_common::boxes::MAX_FRAME;
+use orbit_common::boxes::MAX_FRAME;
 
 use crate::run::command;
 
@@ -46,7 +46,7 @@ pub fn locked(unit: &str, user: &str, properties: &[String]) -> Command {
         "IOSchedulingClass=idle",
     ];
     let mut command = command("systemd-run");
-    command.args(["--quiet", "--pipe", "--wait", "--collect", "--slice=forkrail-builds.slice"]);
+    command.args(["--quiet", "--pipe", "--wait", "--collect", "--slice=orbit-builds.slice"]);
     command.args([format!("--unit={unit}.service"), format!("--property=User={user}")]);
     command.args(LOCKS.iter().map(|p| format!("--property={p}")));
     command.args(properties.iter().map(|p| format!("--property={p}")));
@@ -124,7 +124,7 @@ fn said(child: Child) -> Result<(), String> {
         true if said.is_empty() => Ok(()),
         // Something it could do, though not as it wished.
         true => {
-            eprintln!("forkrail-helper: a backup: {said}");
+            eprintln!("orbit-helper: a backup: {said}");
             Ok(())
         }
         false => Err(if said.is_empty() { format!("the program for it ended with {}", out.status) } else { said }),

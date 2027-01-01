@@ -9,9 +9,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
-use forkrail_cli::deploy::Ctx;
-use forkrail_common::install::{ANALYTICS_CERT_KEY, ANALYTICS_ENDPOINT_KEY, CLICKHOUSE_BUILDLOG_PARAM, CLICKHOUSE_READER_PARAM};
-use forkrail_logs::{Limits, Logs, User, Writes};
+use orbit_cli::deploy::Ctx;
+use orbit_common::install::{ANALYTICS_CERT_KEY, ANALYTICS_ENDPOINT_KEY, CLICKHOUSE_BUILDLOG_PARAM, CLICKHOUSE_READER_PARAM};
+use orbit_logs::{Limits, Logs, User, Writes};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
 use tokio_rustls::TlsAcceptor;
@@ -24,7 +24,7 @@ use crate::setup;
 
 /// The user the CLI and the dashboard ask as, and the database's name: as on the analytics box.
 const READER: &str = "reader";
-const DATABASE: &str = "forkrail";
+const DATABASE: &str = "orbit";
 /// How long a new connection may take to say what it is.
 const GREETING: Duration = Duration::from_secs(10);
 /// The first byte of a TLS connection: a handshake record.
@@ -48,7 +48,7 @@ pub async fn start(ctx: &Ctx, dir: &Path, settings: Settings) -> Result<(Arc<Log
     ];
     std::fs::create_dir_all(dir).with_context(|| format!("making {}", dir.display()))?;
     let (config, limits) = (dir.join("rows"), settings.limits);
-    let logs = tokio::task::spawn_blocking(move || Logs::open(forkrail_logs::Config { dir: config, users, limits })).await?.map_err(anyhow::Error::msg)?;
+    let logs = tokio::task::spawn_blocking(move || Logs::open(orbit_logs::Config { dir: config, users, limits })).await?.map_err(anyhow::Error::msg)?;
     let (certificate, acceptor) = tls(&dir.join("tls.pem"), settings.listen).context("the log store's certificate")?;
     let listener = crate::listen(settings.listen).await?;
     let serving = tokio::spawn(answer(listener, acceptor, logs.clone()));
@@ -120,7 +120,7 @@ mod tests {
 
     #[test]
     fn the_certificate_is_made_once_and_its_key_stays_in_the_file() {
-        let file = std::env::temp_dir().join(format!("forkrail-logs-tls-{}.pem", std::process::id()));
+        let file = std::env::temp_dir().join(format!("orbit-logs-tls-{}.pem", std::process::id()));
         let _ = std::fs::remove_file(&file);
         let address = "198.18.0.1:9004".parse().unwrap();
         let (first, _) = tls(&file, address).unwrap();

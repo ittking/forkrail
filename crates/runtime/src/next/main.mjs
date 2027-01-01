@@ -1,20 +1,20 @@
-// Entry of forkrail's Next.js server ("H"): `node --import shim.mjs server.mjs`, where the
-// package's `server.mjs` imports this file. Reads the build's manifest (`forkrail-next.json`,
-// written by forkrail's Next adapter at build), sets up Node the way Next's entrypoints expect,
+// Entry of orbit's Next.js server ("H"): `node --import shim.mjs server.mjs`, where the
+// package's `server.mjs` imports this file. Reads the build's manifest (`orbit-next.json`,
+// written by orbit's Next adapter at build), sets up Node the way Next's entrypoints expect,
 // and listens. See server.mjs for what a request goes through.
 //
-// What the start does before the first request (server.mjs, "the start"): under forkrail's
+// What the start does before the first request (server.mjs, "the start"): under orbit's
 // runtime, priming, which the runtime asks for once the server listens and waits for before it
-// calls the worker ready (shim.mjs, `forkrail.prime`); elsewhere, or with FORKRAIL_PRIME=0, the
+// calls the worker ready (shim.mjs, `orbit.prime`); elsewhere, or with ORBIT_PRIME=0, the
 // entrypoints every request of a kind needs, loaded before listening.
 //
 // Environment (all optional):
-//   FORKRAIL_PRIME=0          no priming (the project's env vars; read by the runtime too)
-//   FORKRAIL_PRIME_PATHS      pages to render once at the start, as a visitor of the
+//   ORBIT_PRIME=0          no priming (the project's env vars; read by the runtime too)
+//   ORBIT_PRIME_PATHS      pages to render once at the start, as a visitor of the
 //                             deployment's own URL would ask for them (`/,/pricing`, at most 8):
 //                             only for pages safe to render with no visitor
-//   FORKRAIL_NEXT_HOST        the address to listen on (default 127.0.0.1)
-//   FORKRAIL_NEXT_DEBUG=1     a line when listening, with the start's timings
+//   ORBIT_NEXT_HOST        the address to listen on (default 127.0.0.1)
+//   ORBIT_NEXT_DEBUG=1     a line when listening, with the start's timings
 const T0 = performance.now();
 import fs from 'node:fs';
 import http from 'node:http';
@@ -26,14 +26,14 @@ const marks = [['node', T0]];
 const mark = (name) => marks.push([name, performance.now()]);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.dirname(here);
-const manifest = JSON.parse(fs.readFileSync(path.join(root, 'forkrail-next.json'), 'utf8'));
+const manifest = JSON.parse(fs.readFileSync(path.join(root, 'orbit-next.json'), 'utf8'));
 const projectDir = path.join(root, manifest.projectDir);
 
 // This server is built against Next's internals, which move: it runs only the release lines it
 // has passed Next's deploy tests on (verified.json), with the `@next/routing` of exactly the
 // app's Next version. The build decides that (anything else is packaged with Next's own
 // server); a package that got here otherwise is a packaging mistake, refused at start, where a
-// deployment's warm-up meets it before any visitor does. FORKRAIL_NEXT_UNVERIFIED=1 runs it
+// deployment's warm-up meets it before any visitor does. ORBIT_NEXT_UNVERIFIED=1 runs it
 // anyway (for trying a new Next release against the test suite).
 const { versionVerdict, primePaths, primeVisitor, PRELOAD_MEMORY_PCT } = await import('./routing.mjs');
 const verified = JSON.parse(fs.readFileSync(path.join(here, 'verified.json'), 'utf8')).next;
@@ -41,11 +41,11 @@ const routingVersion = JSON.parse(fs.readFileSync(path.join(here, 'node_modules'
 const verdict = versionVerdict(manifest.nextVersion, verified);
 const problem = routingVersion !== manifest.nextVersion ? `@next/routing is ${routingVersion}, the app's Next is ${manifest.nextVersion}` : verdict.ok ? null : `Next ${verdict.reason}`;
 if (problem) {
-  if (process.env.FORKRAIL_NEXT_UNVERIFIED !== '1') {
-    console.error(`forkrail next: not starting: ${problem}. This build should run on Next's own server.`);
+  if (process.env.ORBIT_NEXT_UNVERIFIED !== '1') {
+    console.error(`orbit next: not starting: ${problem}. This build should run on Next's own server.`);
     process.exit(1);
   }
-  console.warn(`forkrail next: ${problem}; running anyway (FORKRAIL_NEXT_UNVERIFIED=1)`);
+  console.warn(`orbit next: ${problem}; running anyway (ORBIT_NEXT_UNVERIFIED=1)`);
 }
 
 // Next's entrypoints read their manifests relative to the working directory, and are built for
@@ -76,7 +76,7 @@ if (['.env', '.env.production', '.env.local', '.env.production.local'].some((nam
   try {
     createRequire(require.resolve('next/dist/build/adapter/setup-node-env.external.js'))('@next/env').loadEnvConfig(projectDir, false, { info() {}, error: console.error });
   } catch (error) {
-    console.error(`forkrail next: the project's .env files were not read (${error.code ?? error.message}): @next/env is missing from the package`);
+    console.error(`orbit next: the project's .env files were not read (${error.code ?? error.message}): @next/env is missing from the package`);
   }
 }
 
@@ -106,17 +106,17 @@ if (fs.existsSync(path.join(projectDir, manifest.distDir, 'server', 'instrumenta
   await ensureInstrumentationRegistered(projectDir, manifest.distDir);
 }
 
-// forkrail's runtime gives the server its `waitUntil` and calls a `forkrail.prime` hook (both
+// orbit's runtime gives the server its `waitUntil` and calls a `orbit.prime` hook (both
 // from its shim, which ran before this file). The hook's result goes into the runtime's line for
 // the start.
-const runtimePrimes = typeof globalThis[Symbol.for('forkrail.waitUntil')] === 'function' && process.env.FORKRAIL_PRIME !== '0';
+const runtimePrimes = typeof globalThis[Symbol.for('orbit.waitUntil')] === 'function' && process.env.ORBIT_PRIME !== '0';
 let preloaded = null;
 if (runtimePrimes) {
-  globalThis[Symbol.for('forkrail.prime')] = ({ deadline }) =>
+  globalThis[Symbol.for('orbit.prime')] = ({ deadline }) =>
     app.prime({
       deadline,
       previewId,
-      paths: primePaths(process.env.FORKRAIL_PRIME_PATHS),
+      paths: primePaths(process.env.ORBIT_PRIME_PATHS),
       visitor: primeVisitor(process.env.VERCEL_URL),
       memoryLimit: (Number(process.env.AWS_LAMBDA_FUNCTION_MEMORY_SIZE) || 0) * 1024 * 1024 * (PRELOAD_MEMORY_PCT / 100),
     });
@@ -129,11 +129,11 @@ const server = http.createServer((req, res) => app.handle(req, res));
 // The runtime (or a local router) is the only client and keeps its connections.
 server.keepAliveTimeout = 0;
 const port = Number(process.env.PORT || 3000);
-const host = process.env.FORKRAIL_NEXT_HOST || '127.0.0.1';
+const host = process.env.ORBIT_NEXT_HOST || '127.0.0.1';
 server.listen(port, host, () => {
   // Where Next sends a server action on to the worker that has its page: this process.
   process.env.__NEXT_PRIVATE_ORIGIN ??= `http://${host}:${server.address().port}`;
-  if (process.env.FORKRAIL_NEXT_DEBUG) {
+  if (process.env.ORBIT_NEXT_DEBUG) {
     mark('listen');
     const steps = marks
       .slice(1)
@@ -143,7 +143,7 @@ server.listen(port, host, () => {
     // `node`: Node's own bootstrap; `preloads`: what ran before this file (the runtime's shim).
     const boot = performance.nodeTiming.bootstrapComplete;
     console.log(
-      `forkrail next: listening on ${port} ${performance.now().toFixed(0)} ms after the process started (Next ${manifest.nextVersion}; ms: node ${boot.toFixed(0)}, preloads ${(T0 - boot).toFixed(0)}, ${steps}; ${loaded})`,
+      `orbit next: listening on ${port} ${performance.now().toFixed(0)} ms after the process started (Next ${manifest.nextVersion}; ms: node ${boot.toFixed(0)}, preloads ${(T0 - boot).toFixed(0)}, ${steps}; ${loaded})`,
     );
   }
 });

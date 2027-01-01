@@ -81,7 +81,7 @@ fn fetch(version: &str, os: &str, arch: &str, into: &Path) -> Result<String> {
     let want = sums.iter().find(|(_, name)| *name == file).map(|(sha, _)| sha.to_ascii_lowercase()).expect("picked from the list");
     let archive = into.join("archive.tar.gz");
     block_on(http.download(&format!("{base}/{file}"), &[], &archive, MAX_BYTES)).with_context(|| format!("downloading {file}"))?;
-    let got = forkrail_common::hex(&Sha256::digest(std::fs::read(&archive)?));
+    let got = orbit_common::hex(&Sha256::digest(std::fs::read(&archive)?));
     if got != want {
         bail!("{file} isn't the one Hugo's checksums name (SHA-256 {got}, not {want})");
     }
@@ -212,7 +212,7 @@ mod tests {
         impl BuildLog for Quiet {
             fn line(&self, _: crate::buildlog::Stream, _: &str) {}
         }
-        let dir = std::env::temp_dir().join(format!("forkrail-hugo-{}", forkrail_common::random_hex(6)));
+        let dir = std::env::temp_dir().join(format!("orbit-hugo-{}", orbit_common::random_hex(6)));
         for bad in ["latest", "0.58.2/../x", "1..2"] {
             assert!(install(&dir, Some(bad), &Quiet).unwrap_err().to_string().contains("isn't a Hugo version"), "{bad}");
         }

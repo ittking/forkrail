@@ -1,21 +1,21 @@
-//! A server whose apps move to another one (`forkrail server move`, crates/cli/src/server_move.rs).
+//! A server whose apps move to another one (`orbit server move`, crates/cli/src/server_move.rs).
 //!
 //! While the last changes are copied (`MOVING` is locked by whoever moves them), the old one's
 //! router runs nothing and answers nobody: its visitors wait in the queues of the kept sockets
 //! (`kept.rs`). If the move fails, or whoever does it is gone, it goes on as before.
 //!
 //! Once the new server answers, the old one's router passes on whoever still comes to it, until the
-//! domains' DNS points to the new one (`FORKRAIL_MOVED_TO`). That's below HTTPS, so there's nothing
+//! domains' DNS points to the new one (`ORBIT_MOVED_TO`). That's below HTTPS, so there's nothing
 //! here to read, and a line before what a visitor says tells who they are (the PROXY protocol's
 //! first version). The new server takes that line from the old one's address alone, and for as long
-//! as DNS may take (`FORKRAIL_MOVED_FROM`).
+//! as DNS may take (`ORBIT_MOVED_FROM`).
 
 use std::net::{IpAddr, SocketAddr};
 use std::os::fd::AsRawFd;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use forkrail_common::kept;
+use orbit_common::kept;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::signal::unix::{SignalKind, signal};
@@ -25,7 +25,7 @@ use tracing::{debug, info, warn};
 use crate::{BoxError, public_listeners};
 
 /// Locked while a move copies its last changes.
-pub const MOVING: &str = "/run/forkrail/moving";
+pub const MOVING: &str = "/run/orbit/moving";
 /// The new server is on another network, and may be busy starting apps.
 const CONNECT: Duration = Duration::from_secs(10);
 /// The line comes with the connection.
@@ -54,7 +54,7 @@ pub async fn instead() -> Result<bool, BoxError> {
     let mut terminate = signal(SignalKind::terminate())?;
     if moving() {
         info!("this server's apps are being moved: visitors wait");
-        forkrail_common::service::ready();
+        orbit_common::service::ready();
         loop {
             tokio::select! {
                 () = tokio::time::sleep(Duration::from_secs(1)) => {}
@@ -67,11 +67,11 @@ pub async fn instead() -> Result<bool, BoxError> {
             }
         }
     }
-    let Ok(to) = std::env::var("FORKRAIL_MOVED_TO") else { return Ok(false) };
-    let to: IpAddr = to.trim().parse().map_err(|e| format!("FORKRAIL_MOVED_TO {to}: {e}"))?;
+    let Ok(to) = std::env::var("ORBIT_MOVED_TO") else { return Ok(false) };
+    let to: IpAddr = to.trim().parse().map_err(|e| format!("ORBIT_MOVED_TO {to}: {e}"))?;
     let room = Arc::new(Semaphore::new(AT_ONCE));
     let (stop, stopping) = watch::channel(false);
-    for listen in ["FORKRAIL_TLS_LISTEN", "FORKRAIL_REDIRECT_LISTEN"].iter().filter_map(|name| std::env::var(name).ok()) {
+    for listen in ["ORBIT_TLS_LISTEN", "ORBIT_REDIRECT_LISTEN"].iter().filter_map(|name| std::env::var(name).ok()) {
         for listener in public_listeners(&listen)? {
             let port = listener.local_addr()?.port();
             tokio::spawn(pass_on(listener, SocketAddr::new(to, port), room.clone(), stopping.clone()));
@@ -80,7 +80,7 @@ pub async fn instead() -> Result<bool, BoxError> {
     // The ports of its own address are the new server's own now: whoever asks here is refused.
     kept::forget_rest(|_| true);
     info!(%to, "this server's apps have moved: visitors are passed on");
-    forkrail_common::service::ready();
+    orbit_common::service::ready();
     let _ = terminate.recv().await;
     // Whoever comes from here on waits in the kept sockets for the router that follows.
     stop.send_replace(true);
@@ -179,7 +179,7 @@ fn parse(from: &str, until: &str) -> Option<From> {
 /// Whether whoever connects from `ip` passes visitors on.
 pub fn passes_on(ip: IpAddr) -> bool {
     static FROM: OnceLock<Option<From>> = OnceLock::new();
-    let from = FROM.get_or_init(|| parse(&std::env::var("FORKRAIL_MOVED_FROM").ok()?, &std::env::var("FORKRAIL_MOVED_FROM_UNTIL").ok()?));
+    let from = FROM.get_or_init(|| parse(&std::env::var("ORBIT_MOVED_FROM").ok()?, &std::env::var("ORBIT_MOVED_FROM_UNTIL").ok()?));
     from.as_ref().is_some_and(|from| from.addresses.contains(&ip.to_canonical()) && SystemTime::now().duration_since(UNIX_EPOCH).is_ok_and(|now| now.as_secs() < from.until))
 }
 

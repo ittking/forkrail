@@ -7,17 +7,17 @@ export const GET_STARTED_PAGES: DocPage[] = [
     title: 'Introduction',
     seoTitle: 'Self-hosted Vercel alternative on your AWS',
     summary:
-      'forkrail is a free, open-source hosting platform for websites and APIs. You install it in your own AWS account, and it works the way Vercel works: push code, get a preview URL, ship to production, roll back in seconds.',
+      'orbit is a free, open-source hosting platform for websites and APIs. You install it in your own AWS account, and it works the way Vercel works: push code, get a preview URL, ship to production, roll back in seconds.',
     description:
-      'Learn how forkrail deploys websites and APIs into your own AWS account with git previews, instant rollbacks, custom domains, logs, a firewall and spend limits.',
+      'Learn how orbit deploys websites and APIs into your own AWS account with git previews, instant rollbacks, custom domains, logs, a firewall and spend limits.',
     sections: [
       {
         id: 'what-it-is',
-        title: 'What forkrail is',
+        title: 'What orbit is',
         blocks: [
           {
             type: 'p',
-            text: 'forkrail is a complete hosting platform that runs inside an AWS account you own. One command sets it up. After that your team gets the workflow it already knows from Vercel: connect a GitHub repository, push a branch to get a preview URL, merge to deploy production, and roll back any release instantly.',
+            text: 'orbit is a complete hosting platform that runs inside an AWS account you own. One command sets it up. After that your team gets the workflow it already knows from Vercel: connect a GitHub repository, push a branch to get a preview URL, merge to deploy production, and roll back any release instantly.',
           },
           {
             type: 'p',
@@ -30,16 +30,16 @@ export const GET_STARTED_PAGES: DocPage[] = [
           {
             type: 'list',
             items: [
-              '**Open source and free.** forkrail is Apache-2.0 licensed. There is no forkrail bill, no seat price and no usage tier. The source is on [GitHub](https://github.com/forkrail/forkrail).',
+              '**Open source and free.** orbit is Apache-2.0 licensed. There is no orbit bill, no seat price and no usage tier. The source is on [GitHub](https://github.com/ittking/orbit).',
               '**Your account, your bill.** Functions, files, logs and secrets stay in your AWS account. AWS bills you directly at its own prices, and your AWS credits and discounts apply. See [Pricing and costs](/docs/pricing).',
-              '**Production-ready building blocks.** Requests go through forkrail’s own router, functions run on AWS Lambda, static files are served from S3, and logs land in ClickHouse, all in your account.',
+              '**Production-ready building blocks.** Requests go through orbit’s own router, functions run on AWS Lambda, static files are served from S3, and logs land in ClickHouse, all in your account.',
             ],
           },
           {
             type: 'callout',
             tone: 'note',
             title: 'Public beta',
-            body: 'forkrail is in public beta. Install it with one command or the Mac app (see the [Quickstart](/docs/quickstart)). Releases are published on GitHub at `github.com/forkrail/forkrail`.',
+            body: 'Orbit releases are published on GitHub at `github.com/ittking/orbit`. See the [Quickstart](/docs/quickstart) to install it.',
           },
         ],
       },
@@ -52,8 +52,8 @@ export const GET_STARTED_PAGES: DocPage[] = [
             headers: ['Feature', 'What it does'],
             rows: [
               ['[Git deploys](/docs/deploy-from-github)', 'Every push builds. Branches get preview URLs, the production branch goes live, pull requests get a status comment.'],
-              ['[CLI deploys](/docs/deploy)', '`forkrail deploy` uploads a folder and builds it in your account. `--prod` ships it.'],
-              ['[Coding agents](/docs/agents)', 'Claude Code, Codex and Cursor deploy, read logs and roll back through `forkrail mcp`, as you and within your budget.'],
+              ['[CLI deploys](/docs/deploy)', '`orbit deploy` uploads a folder and builds it in your account. `--prod` ships it.'],
+              ['[Coding agents](/docs/agents)', 'Claude Code, Codex and Cursor deploy, read logs and roll back through `orbit mcp`, as you and within your budget.'],
               ['[Instant rollback](/docs/deployments-and-rollbacks)', 'Every deployment keeps its own URL and Lambda version. Rolling back moves production in about five seconds, with no rebuild.'],
               ['[Frameworks](/docs/frameworks)', 'SvelteKit, Astro, Nuxt, TanStack Start, React Router, Remix, static sites, and Next.js.'],
               ['[APIs](/docs/languages)', 'Python (FastAPI, Flask, Django), Node.js (Express, Hono, Fastify, NestJS), Go and Rust.'],
@@ -72,7 +72,7 @@ export const GET_STARTED_PAGES: DocPage[] = [
         blocks: [
           {
             type: 'p',
-            text: 'A visitor’s request reaches a forkrail **router**, a small EC2 server in your account. The router checks the firewall, serves static files and cached pages itself, and sends everything else to your app’s **function** on AWS Lambda. Builds run in a **builder** function in the same account. The **dashboard** is itself a forkrail project, served at `dashboard.<your domain>`. [How forkrail works](/docs/how-forkrail-works) walks through each part.',
+            text: 'A visitor’s request reaches a orbit **router**, a small EC2 server in your account. The router checks the firewall, serves static files and cached pages itself, and sends everything else to your app’s **function** on AWS Lambda. Builds run in a **builder** function in the same account. The **dashboard** is itself a orbit project, served at `dashboard.<your domain>`. [How orbit works](/docs/how-orbit-works) walks through each part.',
           },
         ],
       },
@@ -83,11 +83,11 @@ export const GET_STARTED_PAGES: DocPage[] = [
           {
             type: 'cards',
             items: [
-              { title: 'Quickstart', text: 'Install forkrail and deploy your first app.', href: '/docs/quickstart' },
+              { title: 'Quickstart', text: 'Install orbit and deploy your first app.', href: '/docs/quickstart' },
               { title: 'Moving from Vercel', text: 'Move a project, check a preview side by side, switch DNS.', href: '/docs/moving-from-vercel' },
               { title: 'Pricing and costs', text: 'What the install costs a day, and what traffic costs on AWS.', href: '/docs/pricing' },
               { title: 'Differences from Vercel', text: 'What works the same, what works differently, and what is not built yet.', href: '/docs/vercel-differences' },
-              { title: 'CLI reference', text: 'Every `forkrail` command and its options.', href: '/docs/cli' },
+              { title: 'CLI reference', text: 'Every `orbit` command and its options.', href: '/docs/cli' },
               { title: 'Limits', text: 'Sizes, timeouts and counts, side by side with Vercel’s.', href: '/docs/limits' },
             ],
           },
@@ -100,9 +100,9 @@ export const GET_STARTED_PAGES: DocPage[] = [
     category: 'Get started',
     title: 'Quickstart',
     seoTitle: 'Quickstart: install and deploy your first app',
-    summary: 'Install the CLI, set forkrail up in your AWS account, and deploy a preview and then production. It takes about 20 minutes, most of it waiting.',
+    summary: 'Install the CLI, set orbit up in your AWS account, and deploy a preview and then production. It takes about 20 minutes, most of it waiting.',
     description:
-      'Install the forkrail CLI, set forkrail up in your AWS account with one command, sign in with GitHub, and deploy your first preview and production URL.',
+      'Install the orbit CLI, set orbit up in your AWS account with one command, sign in with GitHub, and deploy your first preview and production URL.',
     sections: [
       {
         id: 'before-you-start',
@@ -118,7 +118,7 @@ export const GET_STARTED_PAGES: DocPage[] = [
           },
           {
             type: 'p',
-            text: 'You don’t need Docker, Rust or the AWS CLI. [Install forkrail](/docs/install) covers every requirement and option in detail.',
+            text: 'You don’t need Docker, Rust or the AWS CLI. [Install orbit](/docs/install) covers every requirement and option in detail.',
           },
         ],
       },
@@ -131,22 +131,22 @@ export const GET_STARTED_PAGES: DocPage[] = [
             items: [
               {
                 title: 'Install the CLI',
-                text: 'On macOS or Linux, run the install script. On Windows, use PowerShell: `irm https://forkrail.com/install.ps1 | iex`. On a Mac you can also download the app from `forkrail.com/download/mac`, which runs the same installer in a window.',
-                code: 'curl -fsSL https://forkrail.com/install | sh',
+                text: 'Run the install script on Ubuntu 24.04 (Linux x86_64).',
+                code: 'curl -fsSL https://orbit.oopc.cc/install | sh',
               },
               {
                 title: 'Run the installer',
-                text: 'A page opens in your browser and asks where forkrail should run. For your AWS account, sign in to AWS, answer a few questions (domain, region, alert email, Cloudflare token) and click once on GitHub to create your install’s GitHub App. The installer checks the account before it changes anything, then sets everything up on its own in about 15 minutes. For a server of your own, give its address: see [Install on a server](/docs/server).',
-                code: 'forkrail install',
+                text: 'A page opens in your browser and asks where orbit should run. For your AWS account, sign in to AWS, answer a few questions (domain, region, alert email, Cloudflare token) and click once on GitHub to create your install’s GitHub App. The installer checks the account before it changes anything, then sets everything up on its own in about 15 minutes. For a server of your own, give its address: see [Install on a server](/docs/server).',
+                code: 'orbit install',
               },
               {
                 title: 'Open the dashboard',
-                text: 'When it finishes, open `https://dashboard.<your domain>` and choose **Continue with GitHub**. Whoever created the GitHub App is the install’s first owner.',
+                text: 'When setup finishes, open the console at the configured console origin. If a GitHub App is configured, choose **Continue with GitHub**. Whoever created the GitHub App is the install’s first owner.',
               },
               {
                 title: 'Sign in the CLI',
                 text: 'This links your terminal to the install. A page opens where you approve it with your GitHub sign-in. No AWS keys are needed for day-to-day work.',
-                code: 'forkrail login https://dashboard.example.com',
+                code: 'orbit login https://dashboard.example.com',
               },
             ],
           },
@@ -161,18 +161,18 @@ export const GET_STARTED_PAGES: DocPage[] = [
             items: [
               {
                 title: 'Deploy a preview',
-                text: 'Run `forkrail` in your project’s folder (it’s short for `forkrail deploy`). forkrail finds the framework, uploads the source, builds it in your account and prints a preview URL. The project is named after the folder unless you pass `--project`.',
-                code: 'cd ~/code/my-app\nforkrail\n# Preview: https://my-app-9f4a2d1c.example.com',
+                text: 'Run `orbit` in your project’s folder (it’s short for `orbit deploy`). orbit finds the framework, uploads the source, builds it in your account and prints a preview URL. The project is named after the folder unless you pass `--project`.',
+                code: 'cd ~/code/my-app\norbit\n# Preview: https://my-app-9f4a2d1c.example.com',
               },
               {
                 title: 'Ship it to production',
                 text: 'Add `--prod`. The production URL is `https://<project>.<your domain>`, and you can add your own domain to it later.',
-                code: 'forkrail --prod\n# Production: https://my-app.example.com',
+                code: 'orbit --prod\n# Production: https://my-app.example.com',
               },
               {
                 title: 'Roll back if you need to',
                 text: 'Production moves back to the previous production deployment in about five seconds, without a rebuild.',
-                code: 'forkrail rollback my-app',
+                code: 'orbit rollback my-app',
               },
             ],
           },
@@ -204,12 +204,12 @@ export const GET_STARTED_PAGES: DocPage[] = [
   {
     slug: 'install',
     category: 'Get started',
-    title: 'Install forkrail',
-    seoTitle: 'Install forkrail in your AWS account',
+    title: 'Install orbit',
+    seoTitle: 'Install orbit in your AWS account',
     summary:
-      'One command, `forkrail install`, sets forkrail up in an AWS account. It checks the account first, changes nothing until the checks pass, and picks up where it stopped if you run it again.',
+      'One command, `orbit install`, sets orbit up in an AWS account. It checks the account first, changes nothing until the checks pass, and picks up where it stopped if you run it again.',
     description:
-      'Install forkrail in your own AWS account with one command: requirements, setup steps, what gets created, the daily AWS cost, and how to uninstall.',
+      'Install orbit in your own AWS account with one command: requirements, setup steps, what gets created, the daily AWS cost, and how to uninstall.',
     sections: [
       {
         id: 'get-the-cli',
@@ -217,19 +217,14 @@ export const GET_STARTED_PAGES: DocPage[] = [
         blocks: [
           {
             type: 'code',
-            title: 'Install the forkrail CLI',
+            title: 'Install the orbit CLI',
             tabs: [
-              { label: 'macOS and Linux', language: 'bash', install: 'unix', code: 'curl -fsSL https://forkrail.com/install | sh' },
-              { label: 'Windows (PowerShell)', language: 'bash', install: 'windows', code: 'irm https://forkrail.com/install.ps1 | iex' },
+              { label: 'Ubuntu 24.04 (Linux x86_64)', language: 'bash', install: 'unix', code: 'curl -fsSL https://orbit.oopc.cc/install | sh' },
             ],
           },
           {
             type: 'p',
-            text: 'The script downloads the newest release from GitHub, checks it against its SHA-256, and puts `forkrail` in `~/.local/bin` (set `FORKRAIL_BIN` to choose another folder). It runs on macOS (Apple silicon and Intel), Linux (x86_64 and arm64) and Windows (x64 and Arm64). The macOS builds are signed and notarized by Apple.',
-          },
-          {
-            type: 'p',
-            text: '**On a Mac without Terminal:** download Forkrail.dmg from `forkrail.com/download/mac`, drag Forkrail to Applications and open it. The app is the same installer with its page in a window of its own. AWS and GitHub sign-in still open in your browser, where passkeys work.',
+            text: 'The script downloads the newest release from GitHub, checks its SHA-256, and installs `orbit` in `~/.local/bin`. Set `ORBIT_BIN` to choose another folder. The initial release supports Ubuntu 24.04 (Linux x86_64).',
           },
         ],
       },
@@ -271,7 +266,7 @@ export const GET_STARTED_PAGES: DocPage[] = [
             items: [
               { title: 'Add the domain to Cloudflare', text: 'Use the free plan.' },
               { title: 'Change the nameservers', text: 'Where you bought the domain, replace its nameservers with the two Cloudflare shows.' },
-              { title: 'Run the installer again', text: 'When Cloudflare says the domain is active (usually within an hour), run `forkrail install` again.' },
+              { title: 'Run the installer again', text: 'When Cloudflare says the domain is active (usually within an hour), run `orbit install` again.' },
             ],
           },
         ],
@@ -283,16 +278,16 @@ export const GET_STARTED_PAGES: DocPage[] = [
           {
             type: 'code',
             language: 'bash',
-            code: 'forkrail install aws',
+            code: 'orbit install aws',
           },
           {
             type: 'p',
-            text: 'Without `aws`, it asks first where forkrail should run: in your AWS account or on [a server of your own](/docs/server). Everything you do happens in the first few minutes:',
+            text: 'Without `aws`, it asks first where orbit should run: in your AWS account or on [a server of your own](/docs/server). Everything you do happens in the first few minutes:',
           },
           {
             type: 'steps',
             items: [
-              { title: 'Sign in to AWS', text: 'Click **Sign in to AWS** on the page. AWS’s sign-in page opens in your browser. Sign in to the account forkrail goes in.' },
+              { title: 'Sign in to AWS', text: 'Click **Sign in to AWS** on the page. AWS’s sign-in page opens in your browser. Sign in to the account orbit goes in.' },
               {
                 title: 'Answer the questions',
                 text: 'Where your DNS is, the domain, the AWS region (US East, N. Virginia unless you pick another), an alert email and the Cloudflare token.',
@@ -324,7 +319,7 @@ export const GET_STARTED_PAGES: DocPage[] = [
           {
             type: 'code',
             language: 'bash',
-            code: 'FORKRAIL_CLOUDFLARE_TOKEN=... forkrail install --yes \\\n  --domain example.com --region us-east-1 --email you@example.com\n\n# Only run the checks, change nothing\nforkrail install --check',
+            code: 'ORBIT_CLOUDFLARE_TOKEN=... orbit install --yes \\\n  --domain example.com --region us-east-1 --email you@example.com\n\n# Only run the checks, change nothing\norbit install --check',
           },
         ],
       },
@@ -334,21 +329,21 @@ export const GET_STARTED_PAGES: DocPage[] = [
         blocks: [
           {
             type: 'p',
-            text: 'Everything is made with CloudFormation stacks named `forkrail-*` and tagged `project=forkrail`. Steps that don’t depend on each other run side by side.',
+            text: 'Everything is made with CloudFormation stacks named `orbit-*` and tagged `project=orbit`. Steps that don’t depend on each other run side by side.',
           },
           {
             type: 'table',
             headers: ['Part', 'What it is'],
             rows: [
-              ['Bucket', '`forkrail-artifacts-<account>`: packages, static files, build logs and state.'],
+              ['Bucket', '`orbit-artifacts-<account>`: packages, static files, build logs and state.'],
               ['Encryption keys', 'AWS KMS keys for environment variables and the install’s own secrets.'],
               ['Roles', 'IAM roles for the router, the log server, the dashboard and your apps, each allowed only what it needs.'],
               ['Router', 'A t4g.small EC2 server with a fixed address. It takes every request, gets certificates from Let’s Encrypt, and runs apps on Lambda.'],
               ['Log server', 'ClickHouse on a t4g.medium with a 50 GB disk, for request logs, app output and Web Analytics.'],
               ['Services', 'Lambda functions for builds, deploys, notifications, image optimization and page screenshots, plus DynamoDB tables, queues and schedules.'],
               ['DNS record', '`*.<domain>`, pointed at the router.'],
-              ['Dashboard', 'Deployed as a forkrail project at `dashboard.<domain>`.'],
-              ['Spend protection', 'An AWS Budget on everything forkrail runs (see below).'],
+              ['Dashboard', 'Deployed as a orbit project at `dashboard.<domain>`.'],
+              ['Spend protection', 'An AWS Budget on everything orbit runs (see below).'],
               ['GitHub App', 'Your install’s own app, with its keys stored encrypted in your account.'],
             ],
           },
@@ -360,7 +355,7 @@ export const GET_STARTED_PAGES: DocPage[] = [
         blocks: [
           {
             type: 'p',
-            text: 'forkrail itself is free. The servers it runs on are billed by AWS. A fresh install in one region costs about **$1.80 a day** before any traffic (us-east-1 prices):',
+            text: 'orbit itself is free. The servers it runs on are billed by AWS. A fresh install in one region costs about **$1.80 a day** before any traffic (us-east-1 prices):',
           },
           {
             type: 'table',
@@ -374,7 +369,7 @@ export const GET_STARTED_PAGES: DocPage[] = [
           },
           {
             type: 'p',
-            text: 'The install also creates an AWS Budget of $150 a month on everything it runs (`FORKRAIL_INSTALL_BUDGET=300` changes it). At 100% it stops forkrail’s functions, so a runaway bill can’t happen, and AWS emails you at 80% and 100%. Inside forkrail, the team’s [spend limit](/docs/spend-budgets) starts at $20 a month. [Pricing and costs](/docs/pricing) has the full breakdown.',
+            text: 'The install also creates an AWS Budget of $150 a month on everything it runs (`ORBIT_INSTALL_BUDGET=300` changes it). At 100% it stops orbit’s functions, so a runaway bill can’t happen, and AWS emails you at 80% and 100%. Inside orbit, the team’s [spend limit](/docs/spend-budgets) starts at $20 a month. [Pricing and costs](/docs/pricing) has the full breakdown.',
           },
         ],
       },
@@ -384,7 +379,7 @@ export const GET_STARTED_PAGES: DocPage[] = [
         blocks: [
           {
             type: 'p',
-            text: 'Each AWS call is tried twice. If it still fails, the installer stops and prints what it was doing, what went wrong in plain words, how to fix it, and AWS’s own message. Run `forkrail install` again to continue from that step; the steps before it are kept.',
+            text: 'Each AWS call is tried twice. If it still fails, the installer stops and prints what it was doing, what went wrong in plain words, how to fix it, and AWS’s own message. Run `orbit install` again to continue from that step; the steps before it are kept.',
           },
           {
             type: 'table',
@@ -428,11 +423,11 @@ export const GET_STARTED_PAGES: DocPage[] = [
           {
             type: 'code',
             language: 'bash',
-            code: 'curl -fsSL https://forkrail.com/install | sh   # the newest CLI\nforkrail upgrade --check   # what would change, and what it costs a month\nforkrail upgrade           # upgrade to this CLI’s release\nforkrail upgrade --back    # go back to the release before',
+            code: 'curl -fsSL https://orbit.oopc.cc/install | sh   # the newest CLI\norbit upgrade --check   # what would change, and what it costs a month\norbit upgrade           # upgrade to this CLI’s release\norbit upgrade --back    # go back to the release before',
           },
           {
             type: 'p',
-            text: 'An install from 0.1.6 or before upgrades from a terminal the first time; that upgrade adds the upgrader the dashboard’s button uses. The router is swapped behind a health check and the dashboard goes last, so a step that fails leaves the release before serving, and running the upgrade again carries on where it stopped. The dashboard only takes releases signed with forkrail’s release key.',
+            text: 'An install from 0.1.6 or before upgrades from a terminal the first time; that upgrade adds the upgrader the dashboard’s button uses. The router is swapped behind a health check and the dashboard goes last, so a step that fails leaves the release before serving, and running the upgrade again carries on where it stopped. The dashboard only takes releases signed with orbit’s release key.',
           },
           {
             type: 'p',
@@ -447,7 +442,7 @@ export const GET_STARTED_PAGES: DocPage[] = [
           {
             type: 'code',
             language: 'bash',
-            code: 'forkrail uninstall',
+            code: 'orbit uninstall',
           },
           {
             type: 'p',
@@ -458,14 +453,14 @@ export const GET_STARTED_PAGES: DocPage[] = [
     ],
   },
   {
-    slug: 'how-forkrail-works',
+    slug: 'how-orbit-works',
     category: 'Get started',
-    title: 'How forkrail works',
+    title: 'How orbit works',
     seoTitle: 'How it works: routers, Lambda and regions',
     summary:
       'A router in your AWS account takes every request, answers what it can by itself, and runs your code on AWS Lambda workers that keep a connection open to it.',
     description:
-      'The architecture behind forkrail: routers on EC2, Lambda workers over HTTP/2 tunnels, static files in S3, a shared response cache and ClickHouse logs.',
+      'The architecture behind orbit: routers on EC2, Lambda workers over HTTP/2 tunnels, static files in S3, a shared response cache and ClickHouse logs.',
     sections: [
       {
         id: 'request-path',
@@ -475,7 +470,7 @@ export const GET_STARTED_PAGES: DocPage[] = [
             type: 'code',
             title: 'A request, from visitor to function',
             language: 'text',
-            code: `visitor ──▶ *.example.com (DNS) ──▶ forkrail router (EC2, your account)
+            code: `visitor ──▶ *.example.com (DNS) ──▶ orbit router (EC2, your account)
                                           │
         ┌──────────────┬──────────────────┼──────────────────┬───────────────┐
         ▼              ▼                  ▼                  ▼               ▼
@@ -505,7 +500,7 @@ export const GET_STARTED_PAGES: DocPage[] = [
             type: 'list',
             items: [
               '**Idle costs nothing.** Every deployment is a published Lambda version. Previews and old releases cost nothing until someone opens them.',
-              '**Warm before it’s live.** Before production moves to a new deployment, forkrail starts a few of its environments so the first visitors don’t wait for a cold start.',
+              '**Warm before it’s live.** Before production moves to a new deployment, orbit starts a few of its environments so the first visitors don’t wait for a cold start.',
               '**Keep warm, if you want it.** A project can ask the routers to keep environments ready around the clock. See [Function settings](/docs/functions#keep-warm).',
             ],
           },
@@ -525,7 +520,7 @@ export const GET_STARTED_PAGES: DocPage[] = [
               ['Control', 'AWS Lambda', 'Publishes deployments, promotes, rolls back, and holds the rights to decrypt env vars.'],
               ['Storage', 'S3 and DynamoDB', 'Packages, static files, the routing table, project settings and deployment records.'],
               ['Logs', 'ClickHouse on EC2', 'Every request, app log line, outgoing call and Web Analytics event.'],
-              ['Dashboard', 'A forkrail project', 'The web app your team signs in to, deployed like any other project.'],
+              ['Dashboard', 'A orbit project', 'The web app your team signs in to, deployed like any other project.'],
             ],
           },
         ],
@@ -567,17 +562,17 @@ export const GET_STARTED_PAGES: DocPage[] = [
     title: 'Pricing and costs',
     seoTitle: 'Pricing: free software, AWS at cost',
     summary:
-      'forkrail is free and open source. You pay AWS for the servers and the traffic, at AWS’s own prices, on your own AWS bill.',
+      'orbit is free and open source. You pay AWS for the servers and the traffic, at AWS’s own prices, on your own AWS bill.',
     description:
-      'What forkrail costs: free open-source software, about $1.80 a day for the install on AWS, plus Lambda, transfer and storage at AWS prices, with examples.',
+      'What orbit costs: free open-source software, about $1.80 a day for the install on AWS, plus Lambda, transfer and storage at AWS prices, with examples.',
     sections: [
       {
         id: 'free',
-        title: 'forkrail is free',
+        title: 'orbit is free',
         blocks: [
           {
             type: 'p',
-            text: 'There is no forkrail plan, seat price, bandwidth tier or invoice. forkrail is Apache-2.0 software you install in your own AWS account. AWS bills you for what runs there, and AWS credits, Savings Plans and private pricing apply as they do for anything else in the account.',
+            text: 'There is no orbit plan, seat price, bandwidth tier or invoice. orbit is Apache-2.0 software you install in your own AWS account. AWS bills you for what runs there, and AWS credits, Savings Plans and private pricing apply as they do for anything else in the account.',
           },
         ],
       },
@@ -613,7 +608,7 @@ export const GET_STARTED_PAGES: DocPage[] = [
         blocks: [
           {
             type: 'p',
-            text: 'Everything else is billed by use at AWS list prices. These are the rates forkrail’s own meters use for [spend limits](/docs/spend-budgets):',
+            text: 'Everything else is billed by use at AWS list prices. These are the rates orbit’s own meters use for [spend limits](/docs/spend-budgets):',
           },
           {
             type: 'table',
@@ -632,7 +627,7 @@ export const GET_STARTED_PAGES: DocPage[] = [
             type: 'callout',
             tone: 'note',
             title: 'Free tiers',
-            body: 'AWS’s free allowances (for example a million Lambda requests and 100 GB of data transfer out a month) come off your bill as usual. forkrail’s spend meters leave them out on purpose, so a budget errs high, never low.',
+            body: 'AWS’s free allowances (for example a million Lambda requests and 100 GB of data transfer out a month) come off your bill as usual. orbit’s spend meters leave them out on purpose, so a budget errs high, never low.',
           },
         ],
       },
@@ -655,7 +650,7 @@ export const GET_STARTED_PAGES: DocPage[] = [
           },
           {
             type: 'p',
-            text: 'Lambda time is memory × duration: 5 million requests × 0.15 s × 0.625 GB = 468,750 GB-seconds, about $6.25, plus $1 for invocations if every request had its own. Run `forkrail usage` to see what each project actually used and cost, next to an estimate of the same traffic on Vercel.',
+            text: 'Lambda time is memory × duration: 5 million requests × 0.15 s × 0.625 GB = 468,750 GB-seconds, about $6.25, plus $1 for invocations if every request had its own. Run `orbit usage` to see what each project actually used and cost, next to an estimate of the same traffic on Vercel.',
           },
         ],
       },
@@ -684,7 +679,7 @@ export const GET_STARTED_PAGES: DocPage[] = [
     seoTitle: 'Migrate from Vercel to your own AWS account',
     summary: 'Most projects move without a code change. Copy the environment variables, compare a preview side by side, then switch the domain with no downtime.',
     description:
-      'Move a project from Vercel to forkrail step by step: env vars, side-by-side preview checks, a zero-downtime domain move, and fixes for Vercel-only services.',
+      'Move a project from Vercel to orbit step by step: env vars, side-by-side preview checks, a zero-downtime domain move, and fixes for Vercel-only services.',
     sections: [
       {
         id: 'what-carries-over',
@@ -697,7 +692,7 @@ export const GET_STARTED_PAGES: DocPage[] = [
               'Framework adapters: `@sveltejs/adapter-vercel`, `@astrojs/vercel`, Nitro’s `vercel` preset, `@vercel/react-router` and `@vercel/remix`.',
               'System variables your code reads: `VERCEL=1`, `VERCEL_ENV`, `VERCEL_URL`, `VERCEL_BRANCH_URL`, `VERCEL_PROJECT_PRODUCTION_URL`, `VERCEL_REGION`, `VERCEL_DEPLOYMENT_ID` and the `VERCEL_GIT_*` variables.',
               'Request headers: `x-vercel-forwarded-for`, `x-vercel-id` and the `x-vercel-ip-*` location headers.',
-              'Packages: `@vercel/functions` (`waitUntil`, `geolocation`, `ipAddress`), `@vercel/analytics` (reports to forkrail’s [Web Analytics](/docs/web-analytics)), `@vercel/firewall` rate limit checks, `@vercel/og`, `@vercel/otel`, `@vercel/blob` and `@vercel/edge-config` (see [Storage](/docs/storage)), and services you reach with your own key (Neon, Upstash).',
+              'Packages: `@vercel/functions` (`waitUntil`, `geolocation`, `ipAddress`), `@vercel/analytics` (reports to orbit’s [Web Analytics](/docs/web-analytics)), `@vercel/firewall` rate limit checks, `@vercel/og`, `@vercel/otel`, `@vercel/blob` and `@vercel/edge-config` (see [Storage](/docs/storage)), and services you reach with your own key (Neon, Upstash).',
             ],
           },
         ],
@@ -712,12 +707,12 @@ export const GET_STARTED_PAGES: DocPage[] = [
               {
                 title: 'Create the project',
                 text: 'Import the repository in the dashboard (**New project → Import**) or deploy it once from your terminal. Use the same root directory as on Vercel for a monorepo.',
-                code: 'cd ~/code/storefront\nforkrail',
+                code: 'cd ~/code/storefront\norbit',
               },
               {
                 title: 'Copy the environment variables',
-                text: 'Paste your `.env` into the dashboard’s Environment variables page, or add them with `forkrail env add`. Leave out `VERCEL_OIDC_TOKEN`: it’s a 12-hour Vercel token.',
-                code: "printf '%s' \"$DATABASE_URL\" | forkrail env add storefront DATABASE_URL --target production",
+                text: 'Paste your `.env` into the dashboard’s Environment variables page, or add them with `orbit env add`. Leave out `VERCEL_OIDC_TOKEN`: it’s a 12-hour Vercel token.',
+                code: "printf '%s' \"$DATABASE_URL\" | orbit env add storefront DATABASE_URL --target production",
               },
               {
                 title: 'Check a preview side by side',
@@ -726,12 +721,12 @@ export const GET_STARTED_PAGES: DocPage[] = [
               {
                 title: 'Deploy production',
                 text: 'Production is live at `https://<project>.<your domain>` while Vercel keeps serving your real domain.',
-                code: 'forkrail --prod',
+                code: 'orbit --prod',
               },
               {
                 title: 'Move the domain without a gap',
-                text: 'Add the domain in forkrail and let it get a certificate before DNS moves (the `_acme-challenge` record, or automatically on Cloudflare). Lower the record’s TTL, then point it at forkrail. Keep the Vercel deployment until traffic has moved. See [Domains](/docs/domains#move-without-downtime).',
-                code: 'forkrail domains add shop.example.com storefront\nforkrail domains ls storefront   # wait for "issued"',
+                text: 'Add the domain in orbit and let it get a certificate before DNS moves (the `_acme-challenge` record, or automatically on Cloudflare). Lower the record’s TTL, then point it at orbit. Keep the Vercel deployment until traffic has moved. See [Domains](/docs/domains#move-without-downtime).',
+                code: 'orbit domains add shop.example.com storefront\norbit domains ls storefront   # wait for "issued"',
               },
             ],
           },
@@ -743,7 +738,7 @@ export const GET_STARTED_PAGES: DocPage[] = [
         blocks: [
           {
             type: 'p',
-            text: 'Some Vercel services sign in with an OIDC token that only Vercel can issue to its own functions. On forkrail they build and deploy, then fail at their first call. The build looks for them and prints a warning with the fix:',
+            text: 'Some Vercel services sign in with an OIDC token that only Vercel can issue to its own functions. On orbit they build and deploy, then fail at their first call. The build looks for them and prints a warning with the fix:',
           },
           {
             type: 'table',
@@ -752,7 +747,7 @@ export const GET_STARTED_PAGES: DocPage[] = [
               ['`ai` 5+ / `@ai-sdk/gateway` (AI Gateway)', 'Set `AI_GATEWAY_API_KEY`, or call a provider directly, such as `@ai-sdk/amazon-bedrock` with a project IAM role.'],
               ['`@vercel/flags-core`, `@flags-sdk/vercel`', 'Set the `FLAGS` SDK key.'],
               ['`@vercel/sandbox`', 'Pass a `VERCEL_TOKEN`, team id and project id to `Sandbox.create`.'],
-              ['`@vercel/kms`, `@vercel/oidc-aws-credentials-provider`', 'Give the project an IAM role: `forkrail project NAME --role ROLE`. The AWS SDK picks it up with no keys.'],
+              ['`@vercel/kms`, `@vercel/oidc-aws-credentials-provider`', 'Give the project an IAM role: `orbit project NAME --role ROLE`. The AWS SDK picks it up with no keys.'],
               ['`@vercel/passport`', 'Sign-in in the app, or [deployment protection](/docs/deployment-protection) for a team-only site.'],
               ['`upgradeWebSocket()`', 'Nothing to do: it works as it is. See [WebSockets](/docs/websockets).'],
             ],
@@ -783,10 +778,10 @@ export const GET_STARTED_PAGES: DocPage[] = [
     slug: 'vercel-differences',
     category: 'Get started',
     title: 'Differences from Vercel',
-    seoTitle: 'forkrail vs Vercel: what differs',
-    summary: 'forkrail follows Vercel’s behavior wherever it can, down to headers and error codes. This page lists where it differs on purpose, and what isn’t built yet.',
+    seoTitle: 'orbit vs Vercel: what differs',
+    summary: 'orbit follows Vercel’s behavior wherever it can, down to headers and error codes. This page lists where it differs on purpose, and what isn’t built yet.',
     description:
-      'How forkrail differs from Vercel: where it runs, billing, functions, builds, caching and regions, and the features that aren’t built yet, such as edge regions.',
+      'How orbit differs from Vercel: where it runs, billing, functions, builds, caching and regions, and the features that aren’t built yet, such as edge regions.',
     sections: [
       {
         id: 'same',
@@ -811,12 +806,12 @@ export const GET_STARTED_PAGES: DocPage[] = [
         blocks: [
           {
             type: 'table',
-            headers: ['Area', 'Vercel', 'forkrail'],
+            headers: ['Area', 'Vercel', 'orbit'],
             rows: [
               ['Where it runs', 'Vercel’s cloud', 'Your AWS account'],
               ['Billing', 'Vercel plans, seats and usage', 'Free software; AWS bills you at its prices'],
               ['Team sign-in', 'Vercel accounts, SSO on Enterprise', 'GitHub, through your install’s own GitHub App; unlimited members'],
-              ['Concurrency', 'Fluid compute', '[Concurrent compute](/docs/concurrent-compute): up to 10 requests share one worker by default (2 to 50, set per project). More workers start as traffic grows, with no cap of forkrail’s own.'],
+              ['Concurrency', 'Fluid compute', '[Concurrent compute](/docs/concurrent-compute): up to 10 requests share one worker by default (2 to 50, set per project). More workers start as traffic grows, with no cap of orbit’s own.'],
               ['A deployment’s functions', 'Each function runs on its own', 'All of a deployment’s functions share one Lambda function at the largest memory any of them asks for'],
               ['Edge functions and middleware', 'Edge runtime', 'Run on Node.js in the deployment’s own function (Vercel now recommends Node for both)'],
               ['Build time limit', '45 minutes', '15 minutes in the builder (Lambda’s limit); longer builds can run on your machine with `--local`'],
@@ -846,7 +841,7 @@ export const GET_STARTED_PAGES: DocPage[] = [
           },
           {
             type: 'p',
-            text: 'For the full picture of features and plans, see [forkrail vs Vercel](/compare/vercel). For hard numbers, see [Limits](/docs/limits).',
+            text: 'For the full picture of features and plans, see [orbit vs Vercel](/compare/vercel). For hard numbers, see [Limits](/docs/limits).',
           },
         ],
       },

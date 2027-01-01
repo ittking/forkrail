@@ -13,9 +13,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
-use forkrail_common::envfile;
-use forkrail_common::install::{ENV_KEY_ALIAS, Install};
-use forkrail_common::routes::{Deployment, Routes, valid_id};
+use orbit_common::envfile;
+use orbit_common::install::{ENV_KEY_ALIAS, Install};
+use orbit_common::routes::{Deployment, Routes, valid_id};
 
 use crate::build;
 use crate::buildlog::{self, Stream};
@@ -72,7 +72,7 @@ impl Ctx {
             .await
             .map_err(|e| anyhow::anyhow!("{}", aws_sdk_sts::error::DisplayErrorContext(&e)))?;
         let account = identity.account().context("no account id")?;
-        let partition = identity.arn().and_then(forkrail_common::install::partition_of).unwrap_or("aws");
+        let partition = identity.arn().and_then(orbit_common::install::partition_of).unwrap_or("aws");
         let install = Install::new(account, partition, home_region, bucket);
         Ok(Ctx {
             store: Store::new(aws_sdk_s3::Client::new(&config), install.bucket.clone(), Some(aws_sdk_dynamodb::Client::new(&config))),
@@ -106,7 +106,7 @@ impl Ctx {
         match described {
             Ok(out) => out.key_metadata.and_then(|k| k.arn).with_context(|| format!("{ENV_KEY_ALIAS} in {region} has no ARN")),
             Err(e) if e.as_service_error().is_some_and(|e| e.is_not_found_exception()) => bail!(
-                "no {ENV_KEY_ALIAS} in {region}: set the region up with `forkrail regions setup {region}`, or pick it for a project in the dashboard"
+                "no {ENV_KEY_ALIAS} in {region}: set the region up with `orbit regions setup {region}`, or pick it for a project in the dashboard"
             ),
             Err(e) => bail!("reading {ENV_KEY_ALIAS} in {region}: {}", aws_sdk_kms::error::DisplayErrorContext(&e)),
         }
@@ -173,7 +173,7 @@ pub async fn deploy(ctx: &Ctx, args: DeployArgs) -> Result<()> {
         function_env(&spec.entry, spec.language, &dest.env(), &BTreeMap::new(), &dest.egress())?;
     }
     // The id comes first, so the build knows its deployment's URL.
-    let id = forkrail_common::random_hex(4);
+    let id = orbit_common::random_hex(4);
     let mut request = dest.request(&id);
     request.git = git;
     request.deployer = git::deployer(&dir);
@@ -319,7 +319,7 @@ pub async fn redeploy(ctx: &Ctx, args: Redeploy) -> Result<Published> {
     // build it again with production's.
     if rec.target == Target::Preview && target == Target::Production && rec.built_with_env() {
         bail!(
-            "{} is a preview built where it was deployed from, so forkrail has no source to build it again, and its build holds the preview env vars (Next.js puts them in its pages and client code): deploy its source with --prod instead, or `forkrail promote {} --allow-preview-env` to serve production with the preview's",
+            "{} is a preview built where it was deployed from, so orbit has no source to build it again, and its build holds the preview env vars (Next.js puts them in its pages and client code): deploy its source with --prod instead, or `orbit promote {} --allow-preview-env` to serve production with the preview's",
             rec.id,
             rec.id
         );
@@ -339,7 +339,7 @@ pub async fn redeploy(ctx: &Ctx, args: Redeploy) -> Result<Published> {
     let pinned = rec.pinned_settings();
     let build = build::Build {
         format: build::FORMAT,
-        id: forkrail_common::random_hex(4),
+        id: orbit_common::random_hex(4),
         project: rec.project.clone(),
         target,
         built: now_rfc3339(),
@@ -518,9 +518,9 @@ pub struct PreviewEnvDiffers {
 impl std::fmt::Display for PreviewEnvDiffers {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let how = match (self.rebuild, self.source) {
-            (true, true) => "Its build has them in its pages and client code (Next.js), so it's built again with production's: `forkrail redeploy {id} --prod` does that from its source",
+            (true, true) => "Its build has them in its pages and client code (Next.js), so it's built again with production's: `orbit redeploy {id} --prod` does that from its source",
             (true, false) => "Its build has them in its pages and client code (Next.js), and it was built where it was deployed from, so the install has no source to build it again with production's: deploy its source with --prod",
-            (false, _) => "`forkrail redeploy {id} --prod` publishes its build with production's",
+            (false, _) => "`orbit redeploy {id} --prod` publishes its build with production's",
         };
         write!(
             f,
@@ -568,9 +568,9 @@ pub async fn promote(ctx: &Ctx, id: &str, preview_env: PreviewEnv, actor: Option
         let mut differ = preview_env_differs(&preview, &production, &record);
         // None of the project's own do: there's nothing for whoever asked to decide.
         let preview_env = if differ.is_empty() && preview_env == PreviewEnv::Refuse { PreviewEnv::Republish } else { preview_env };
-        // Its app was told it's a preview (FORKRAIL_ENV, FORKRAIL_URL …): production's say otherwise.
+        // Its app was told it's a preview (ORBIT_ENV, ORBIT_URL …): production's say otherwise.
         if record.system_env {
-            differ.push("FORKRAIL_ENV".to_owned());
+            differ.push("ORBIT_ENV".to_owned());
         }
         if !differ.is_empty() {
             let rebuild = record.built_with_env();
@@ -741,7 +741,7 @@ pub async fn limits(ctx: &Ctx, project: &str, max_workers: Option<Option<u32>>) 
             "max workers: {n} per deployment{}",
             if single { format!(", so production runs at most {n} requests at once") } else { String::new() }
         ),
-        None => println!("max workers: no cap of its own (as many as Lambda's concurrency allows, unless the router sets FORKRAIL_POOL_MAX_WORKERS)"),
+        None => println!("max workers: no cap of its own (as many as Lambda's concurrency allows, unless the router sets ORBIT_POOL_MAX_WORKERS)"),
     }
     Ok(())
 }
@@ -760,15 +760,15 @@ pub async fn remove_as(ctx: &Ctx, id: &str, actor: Option<&str>) -> Result<()> {
         bail!("{id} is {}'s production deployment; promote another first", record.project);
     }
     let Some(listed) = p.deployments.iter().find(|d| d.id == id) else {
-        bail!("{id} isn't one of {}'s deployments (deleted already? `forkrail retention --project {}` lists the deleted)", record.project, record.project);
+        bail!("{id} isn't one of {}'s deployments (deleted already? `orbit retention --project {}` lists the deleted)", record.project, record.project);
     };
     // One still being built would publish into a deleted deployment: it's canceled first.
     if listed.status.at(&listed.created, state::now_secs()).in_progress() {
-        bail!("{id} is still being built: `forkrail cancel {id}` stops it, then it can be deleted");
+        bail!("{id} is still being built: `orbit cancel {id}` stops it, then it can be deleted");
     }
     retention::trash(ctx, &record.project, &[id.to_owned()], &retention::Removal::by_hand(actor)).await?;
     let until = project_record(ctx, &record.project).await?.deleted.iter().find(|t| t.id == id).map(|t| t.until.clone()).unwrap_or_default();
-    log(&format!("deleted {id}; `forkrail restore {id}` brings it back until {until}"));
+    log(&format!("deleted {id}; `orbit restore {id}` brings it back until {until}"));
     Ok(())
 }
 
@@ -861,7 +861,7 @@ pub fn branch_host(project: &str, branch: &str, base: &str) -> String {
     }
     let slug = slug.trim_end_matches('-');
     let room = MAX_LABEL - project.len().min(MAX_PROJECT_LEN) - BRANCH_INFIX.len();
-    let hash = || forkrail_common::hex(&<sha2::Sha256 as sha2::Digest>::digest(branch.as_bytes()))[..6].to_owned();
+    let hash = || orbit_common::hex(&<sha2::Sha256 as sha2::Digest>::digest(branch.as_bytes()))[..6].to_owned();
     let slug = if slug.is_empty() {
         hash()
     } else if slug.len() > room {
@@ -874,7 +874,7 @@ pub fn branch_host(project: &str, branch: &str, base: &str) -> String {
 
 /// A function's environment: what goes in Lambda's (4 KB at most), and, when the project's env
 /// vars don't fit there with the runtime's own, those vars, for publishing to seal into a file the
-/// runtime opens (forkrail_common::envfile).
+/// runtime opens (orbit_common::envfile).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FunctionEnv {
     pub lambda: BTreeMap<String, String>,
@@ -899,10 +899,10 @@ pub(crate) fn function_env(entry: &str, language: Language, user: &BTreeMap<Stri
     if !language.compiled() {
         runtime.insert("AWS_LAMBDA_EXEC_WRAPPER".to_owned(), "/var/task/bootstrap".to_owned());
     }
-    runtime.insert("FORKRAIL_APP_DIR".to_owned(), "/var/task/app".to_owned());
-    runtime.insert("FORKRAIL_APP_ENTRY".to_owned(), entry.to_owned());
+    runtime.insert("ORBIT_APP_DIR".to_owned(), "/var/task/app".to_owned());
+    runtime.insert("ORBIT_APP_ENTRY".to_owned(), entry.to_owned());
     if !egress.is_empty() {
-        runtime.insert("FORKRAIL_EGRESS".to_owned(), egress.join(","));
+        runtime.insert("ORBIT_EGRESS".to_owned(), egress.join(","));
     }
     if language == Language::Python {
         runtime.insert("PYTHONPATH".to_owned(), "/var/task/python".to_owned());
@@ -934,28 +934,28 @@ pub(crate) fn function_env(entry: &str, language: Language, user: &BTreeMap<Stri
 /// System variables the runtime keeps to itself (`function_env`): the token control asks a function
 /// version for its code cache with, which the control function reads from the version's
 /// configuration (codecache.rs).
-const RUNTIME_ONLY_ENV: [&str; 1] = [forkrail_common::codecache::TOKEN_ENV];
+const RUNTIME_ONLY_ENV: [&str; 1] = [orbit_common::codecache::TOKEN_ENV];
 
 /// The env var a project's chosen bypass secret reaches its deployments as (protection.rs).
-pub const BYPASS_SECRET_ENV: &str = "FORKRAIL_AUTOMATION_BYPASS_SECRET";
-/// `FORKRAIL_*` names forkrail sets for a project through its own settings, never typed in: they
+pub const BYPASS_SECRET_ENV: &str = "ORBIT_AUTOMATION_BYPASS_SECRET";
+/// `ORBIT_*` names orbit sets for a project through its own settings, never typed in: they
 /// pass at publish, and `check_user_env_key` refuses them.
 pub const SYSTEM_ENV: [&str; 1] = [BYPASS_SECRET_ENV];
-/// The `FORKRAIL_*` names a project does set itself: the switches docs/deploying.md names, which
+/// The `ORBIT_*` names a project does set itself: the switches docs/deploying.md names, which
 /// the build or the runtime reads from the project's env vars.
 pub const SWITCH_ENV: [&str; 6] = [
     crate::codecache::SETTING,
     crate::modulepack::SETTING,
     crate::next_images::SETTING,
-    "FORKRAIL_PRIME",
-    "FORKRAIL_PRIME_PATHS",
+    "ORBIT_PRIME",
+    "ORBIT_PRIME_PATHS",
     crate::nodeapp::WHOLE_PACKAGES,
 ];
 
 /// A name someone types in: what `check_env_key` refuses, and the system ones.
 pub fn check_user_env_key(key: &str) -> Result<()> {
     if SYSTEM_ENV.contains(&key) {
-        bail!("{key} is set by deployment protection: `forkrail protection bypass add --env`, or Use as {key} in the dashboard");
+        bail!("{key} is set by deployment protection: `orbit protection bypass add --env`, or Use as {key} in the dashboard");
     }
     check_env_key(key)
 }
@@ -978,10 +978,10 @@ pub const RESERVED_ENV: [&str; 13] = [
     "TZ",
 ];
 /// Whole families: Lambda's own (`AWS_LAMBDA_*`, the exec wrapper the runtime is started by
-/// among them), and forkrail's (`FORKRAIL_*`: the runtime's and the system variables).
-pub const RESERVED_ENV_PREFIXES: [&str; 3] = ["AWS_LAMBDA_", "FORKRAIL_", "_X_AMZN_"];
+/// among them), and orbit's (`ORBIT_*`: the runtime's and the system variables).
+pub const RESERVED_ENV_PREFIXES: [&str; 3] = ["AWS_LAMBDA_", "ORBIT_", "_X_AMZN_"];
 /// Names Lambda keeps out of a function's environment but Vercel lets a project set, for the AWS
-/// SDK: they reach the app through the sealed file (forkrail_common::envfile).
+/// SDK: they reach the app through the sealed file (orbit_common::envfile).
 pub const AWS_SDK_ENV: [&str; 5] = ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_REGION", "AWS_DEFAULT_REGION"];
 
 /// Whether Lambda takes `key` in a function's environment: `[a-zA-Z][a-zA-Z0-9_]+`, and not one
@@ -1003,7 +1003,7 @@ pub fn check_env_key(key: &str) -> Result<()> {
         bail!("{key:?}: env var names are letters, digits and _, not starting with a digit");
     }
     if RESERVED_ENV.contains(&key) || RESERVED_ENV_PREFIXES.iter().any(|p| key.starts_with(p)) {
-        bail!("{key} is reserved: the platform sets it (AWS_LAMBDA_*, FORKRAIL_*, PATH, HOME, TZ and the like)");
+        bail!("{key} is reserved: the platform sets it (AWS_LAMBDA_*, ORBIT_*, PATH, HOME, TZ and the like)");
     }
     Ok(())
 }
@@ -1058,7 +1058,7 @@ pub fn check_project(name: &str) -> Result<()> {
 /// answers nothing until then. `production` is the command that deploys the preview's source to
 /// production from here, when there is one (`production_command`).
 pub fn preview_ready_note(project: &str, id: &str, has_production: bool, production: Option<&str>) -> String {
-    let mut how = format!("`forkrail promote {id}` makes this preview production");
+    let mut how = format!("`orbit promote {id}` makes this preview production");
     if let Some(command) = production {
         how.push_str(&format!(", or `{command}` deploys production"));
     }
@@ -1068,11 +1068,11 @@ pub fn preview_ready_note(project: &str, id: &str, has_production: bool, product
 /// What a terminal says once a production deployment is ready that didn't go live
 /// (`progress::went_live`): what puts it live, and where to read more, as its steps don't say why.
 pub fn not_live_note(project: &str, id: &str) -> String {
-    format!("Not live: {project}'s production is unchanged. `forkrail promote {id}` puts this deployment live; `forkrail inspect {id} --logs` has its build log")
+    format!("Not live: {project}'s production is unchanged. `orbit promote {id}` puts this deployment live; `orbit inspect {id} --logs` has its build log")
 }
 
-/// The command that deploys production of what `forkrail DIR --project NAME` deployed:
-/// `forkrail --prod` in the folder it was run in, with the folder as it was named when it was
+/// The command that deploys production of what `orbit DIR --project NAME` deployed:
+/// `orbit --prod` in the folder it was run in, with the folder as it was named when it was
 /// another (`dir` is its full path), and the project when it isn't the folder's name.
 pub fn production_command(named: &Path, dir: &Path, project: Option<&str>) -> String {
     let here = std::env::current_dir().and_then(|cwd| cwd.canonicalize()).is_ok_and(|cwd| cwd == dir);
@@ -1082,7 +1082,7 @@ pub fn production_command(named: &Path, dir: &Path, project: Option<&str>) -> St
 }
 
 fn command_line(folder: Option<&str>, project: Option<&str>) -> String {
-    let mut words = vec!["forkrail".to_owned()];
+    let mut words = vec!["orbit".to_owned()];
     words.extend(folder.map(shell_word));
     if let Some(project) = project {
         words.extend(["--project".to_owned(), shell_word(project)]);
@@ -1103,8 +1103,8 @@ fn shell_word(word: &str) -> String {
     }
 }
 
-/// The folder `forkrail deploy DIR` deploys, as a full path. Refused unless it's a folder, and
-/// when it's the home folder or the disk's root: `forkrail` alone deploys the folder it's run
+/// The folder `orbit deploy DIR` deploys, as a full path. Refused unless it's a folder, and
+/// when it's the home folder or the disk's root: `orbit` alone deploys the folder it's run
 /// in, and every file in those would be uploaded.
 pub fn project_dir(dir: &Path) -> Result<PathBuf> {
     let full = dir.canonicalize().with_context(|| format!("{}", dir.display()))?;
@@ -1119,13 +1119,13 @@ pub fn project_dir(dir: &Path) -> Result<PathBuf> {
     } else {
         return Ok(full);
     };
-    bail!("{} is {what}, not a project: run forkrail in the project's folder, or name it (`forkrail DIR`)", full.display())
+    bail!("{} is {what}, not a project: run orbit in the project's folder, or name it (`orbit DIR`)", full.display())
 }
 
-/// One of forkrail's lines: to the deployment's build log while one is being made (which shows
+/// One of orbit's lines: to the deployment's build log while one is being made (which shows
 /// it in the terminal too), else to the terminal.
 pub fn log(message: &str) {
-    if !report::emit(Stream::Forkrail, message) {
+    if !report::emit(Stream::Orbit, message) {
         eprintln!("==> {message}");
     }
 }
@@ -1133,7 +1133,7 @@ pub fn log(message: &str) {
 /// A warning, the same way.
 pub fn warn(message: &str) {
     let message = format!("warning: {message}");
-    if !report::emit(Stream::Forkrail, &message) {
+    if !report::emit(Stream::Orbit, &message) {
         eprintln!("{message}");
     }
 }
@@ -1152,25 +1152,25 @@ mod tests {
 
     #[test]
     fn preview_note_says_how_to_deploy_production() {
-        assert_eq!(command_line(None, None), "forkrail --prod");
-        assert_eq!(command_line(Some("../app"), None), "forkrail ../app --prod");
-        assert_eq!(command_line(Some("/srv/shop"), Some("shop-2")), "forkrail /srv/shop --project shop-2 --prod");
+        assert_eq!(command_line(None, None), "orbit --prod");
+        assert_eq!(command_line(Some("../app"), None), "orbit ../app --prod");
+        assert_eq!(command_line(Some("/srv/shop"), Some("shop-2")), "orbit /srv/shop --project shop-2 --prod");
         if !cfg!(windows) {
-            assert_eq!(command_line(Some("my app"), None), "forkrail 'my app' --prod");
-            assert_eq!(command_line(Some("it's"), None), r"forkrail 'it'\''s' --prod");
+            assert_eq!(command_line(Some("my app"), None), "orbit 'my app' --prod");
+            assert_eq!(command_line(Some("it's"), None), r"orbit 'it'\''s' --prod");
         }
         // Deployed from the folder it was run in; the project named as its folder is.
         let cwd = std::env::current_dir().unwrap().canonicalize().unwrap();
-        assert_eq!(production_command(Path::new("."), &cwd, None), "forkrail --prod");
+        assert_eq!(production_command(Path::new("."), &cwd, None), "orbit --prod");
         let name = project_from_dir(&cwd).unwrap();
-        assert_eq!(production_command(Path::new("."), &cwd, Some(&name)), "forkrail --prod");
-        assert_eq!(production_command(Path::new("."), &cwd, Some("shop")), "forkrail --project shop --prod");
+        assert_eq!(production_command(Path::new("."), &cwd, Some(&name)), "orbit --prod");
+        assert_eq!(production_command(Path::new("."), &cwd, Some("shop")), "orbit --project shop --prod");
         let other = cwd.parent().unwrap();
-        assert_eq!(production_command(Path::new(".."), other, None), "forkrail .. --prod");
-        let note = preview_ready_note("shop", "1223d40b", true, Some("forkrail --prod"));
-        assert_eq!(note, "shop's production is unchanged: `forkrail promote 1223d40b` makes this preview production, or `forkrail --prod` deploys production");
+        assert_eq!(production_command(Path::new(".."), other, None), "orbit .. --prod");
+        let note = preview_ready_note("shop", "1223d40b", true, Some("orbit --prod"));
+        assert_eq!(note, "shop's production is unchanged: `orbit promote 1223d40b` makes this preview production, or `orbit --prod` deploys production");
         let note = preview_ready_note("shop", "1223d40b", false, None);
-        assert_eq!(note, "shop has no production deployment yet, so its domain answers nothing: `forkrail promote 1223d40b` makes this preview production");
+        assert_eq!(note, "shop has no production deployment yet, so its domain answers nothing: `orbit promote 1223d40b` makes this preview production");
     }
 
     #[test]
@@ -1328,10 +1328,10 @@ mod tests {
         let next = DeploymentRecord { framework: Some("Next.js".into()), ..plain.clone() };
         assert!(next.built_with_env());
         let message = PreviewEnvDiffers { id: "a1b2c3d4".into(), keys: vec!["NEXT_PUBLIC_API".into()], rebuild: true, source: true }.to_string();
-        assert!(message.contains("NEXT_PUBLIC_API. Its build has them") && message.contains("built again with production's: `forkrail redeploy a1b2c3d4 --prod`") && message.contains("--allow-preview-env"), "{message}");
+        assert!(message.contains("NEXT_PUBLIC_API. Its build has them") && message.contains("built again with production's: `orbit redeploy a1b2c3d4 --prod`") && message.contains("--allow-preview-env"), "{message}");
         // Deployed with --local: nothing to build it again from, so `redeploy` isn't offered.
         let message = PreviewEnvDiffers { id: "a1b2c3d4".into(), keys: vec!["NEXT_PUBLIC_API".into()], rebuild: true, source: false }.to_string();
-        assert!(message.contains("deploy its source with --prod") && !message.contains("forkrail redeploy"), "{message}");
+        assert!(message.contains("deploy its source with --prod") && !message.contains("orbit redeploy"), "{message}");
         let message = PreviewEnvDiffers { id: "a1b2c3d4".into(), keys: vec!["KEY".into()], rebuild: false, source: false }.to_string();
         assert!(message.contains("publishes its build with production's"), "{message}");
     }
@@ -1340,14 +1340,14 @@ mod tests {
     fn env_checks() {
         let user: BTreeMap<String, String> = [("SKIP_KEY_CHECK".to_owned(), "1".to_owned())].into();
         let env = function_env("api/main.py", Language::Python, &user, &BTreeMap::new(), &[]).unwrap().lambda;
-        assert_eq!(env["FORKRAIL_APP_ENTRY"], "api/main.py");
+        assert_eq!(env["ORBIT_APP_ENTRY"], "api/main.py");
         assert_eq!(env["PYTHONPATH"], "/var/task/python");
         assert_eq!(env["SKIP_KEY_CHECK"], "1");
         let node = function_env("server.mjs", Language::Node, &BTreeMap::new(), &BTreeMap::new(), &["analytics".to_owned()]).unwrap().lambda;
         assert!(!node.contains_key("PYTHONPATH"));
-        assert_eq!(node["FORKRAIL_EGRESS"], "analytics");
-        assert!(!env.contains_key("FORKRAIL_EGRESS"));
-        for bad in ["AWS_LAMBDA_EXEC_WRAPPER", "AWS_EXECUTION_ENV", "FORKRAIL_APP_DIR", "PYTHONPATH", "_HANDLER", "_X_AMZN_TRACE_ID", "PATH", "HOME", "TZ", "1ABC", "A-B", ""] {
+        assert_eq!(node["ORBIT_EGRESS"], "analytics");
+        assert!(!env.contains_key("ORBIT_EGRESS"));
+        for bad in ["AWS_LAMBDA_EXEC_WRAPPER", "AWS_EXECUTION_ENV", "ORBIT_APP_DIR", "PYTHONPATH", "_HANDLER", "_X_AMZN_TRACE_ID", "PATH", "HOME", "TZ", "1ABC", "A-B", ""] {
             assert!(check_env_key(bad).is_err(), "{bad}");
         }
         // What Vercel lets a project set, the AWS SDK's names among them.
@@ -1360,7 +1360,7 @@ mod tests {
             let set: BTreeMap<String, String> = [(switch.to_owned(), "0".to_owned())].into();
             assert_eq!(function_env("server.mjs", Language::Node, &set, &BTreeMap::new(), &[]).unwrap().lambda[switch], "0");
         }
-        for bad in ["FORKRAIL_PRIME_MAX_MS", "FORKRAIL_NEXT_CACHE", "FORKRAIL_ENV_KEY", "FORKRAIL_code_cache"] {
+        for bad in ["ORBIT_PRIME_MAX_MS", "ORBIT_NEXT_CACHE", "ORBIT_ENV_KEY", "ORBIT_code_cache"] {
             assert!(check_user_env_key(bad).is_err(), "{bad}");
         }
         // Names Lambda won't take go in the sealed file; the rest stay where they were.
@@ -1377,9 +1377,9 @@ mod tests {
         let mine: BTreeMap<String, String> = [("VERCEL_ENV".to_owned(), "mine".to_owned())].into();
         let both = function_env("server.mjs", Language::Node, &mine, &system, &[]).unwrap().lambda;
         assert_eq!((both["VERCEL_ENV"].as_str(), both["VERCEL"].as_str()), ("mine", "1"));
-        // The bypass secret's env var: forkrail sets it, so it publishes; nobody types it in.
+        // The bypass secret's env var: orbit sets it, so it publishes; nobody types it in.
         assert!(check_env_key(BYPASS_SECRET_ENV).is_ok() && check_user_env_key(BYPASS_SECRET_ENV).is_err());
-        assert!(check_user_env_key("FORKRAIL_APP_DIR").is_err() && check_user_env_key("API_KEY").is_ok());
+        assert!(check_user_env_key("ORBIT_APP_DIR").is_err() && check_user_env_key("API_KEY").is_ok());
         let secret: BTreeMap<String, String> = [(BYPASS_SECRET_ENV.to_owned(), "s".to_owned())].into();
         assert_eq!(function_env("server.mjs", Language::Node, &secret, &BTreeMap::new(), &[]).unwrap().lambda[BYPASS_SECRET_ENV], "s");
         // Past Lambda's 4 KB, the project's go into a sealed file and Lambda keeps the runtime's.
@@ -1387,9 +1387,9 @@ mod tests {
         let sealed = function_env("api/main.py", Language::Python, &big, &BTreeMap::new(), &[]).unwrap();
         assert_eq!(sealed.sealed.as_ref(), Some(&big));
         assert!(!sealed.lambda.contains_key("BIG") && !sealed.lambda.contains_key("SMALL"));
-        assert_eq!(sealed.lambda["FORKRAIL_APP_ENTRY"], "api/main.py");
+        assert_eq!(sealed.lambda["ORBIT_APP_ENTRY"], "api/main.py");
         // The code cache's token stays in Lambda's environment, sealed file or not, and out of the file.
-        let token = forkrail_common::codecache::TOKEN_ENV;
+        let token = orbit_common::codecache::TOKEN_ENV;
         let system: BTreeMap<String, String> = [(token.to_owned(), "t".repeat(64)), ("VERCEL".to_owned(), "1".to_owned())].into();
         let sealed = function_env("server.js", Language::Node, &big, &system, &[]).unwrap();
         assert_eq!(sealed.lambda[token], "t".repeat(64));
@@ -1423,15 +1423,15 @@ mod tests {
         assert!(check_project("pyapp-a1b2c3d").is_ok());
         assert!(check_project("pyapp-a1b2c3d4e").is_ok());
         assert!(check_project("pyapp-a1b2c3dg").is_ok());
-        assert_eq!(hosts_for("pyapp", "ab12cd34", "forkrail.test", true), ["pyapp-ab12cd34.forkrail.test", "pyapp.forkrail.test"]);
+        assert_eq!(hosts_for("pyapp", "ab12cd34", "orbit.test", true), ["pyapp-ab12cd34.orbit.test", "pyapp.orbit.test"]);
     }
 
     #[test]
     fn a_branch_has_a_host_of_one_label() {
-        let host = |project: &str, branch: &str| branch_host(project, branch, "forkrail.test");
-        assert_eq!(host("pyapp", "feature/Logs"), "pyapp-git-feature-logs.forkrail.test");
-        assert_eq!(host("pyapp", "fix_#12--again."), "pyapp-git-fix-12-again.forkrail.test");
-        assert_eq!(host("pyapp", "dependabot/npm_and_yarn/vite-8.0.1"), "pyapp-git-dependabot-npm-and-yarn-vite-8-0-1.forkrail.test");
+        let host = |project: &str, branch: &str| branch_host(project, branch, "orbit.test");
+        assert_eq!(host("pyapp", "feature/Logs"), "pyapp-git-feature-logs.orbit.test");
+        assert_eq!(host("pyapp", "fix_#12--again."), "pyapp-git-fix-12-again.orbit.test");
+        assert_eq!(host("pyapp", "dependabot/npm_and_yarn/vite-8.0.1"), "pyapp-git-dependabot-npm-and-yarn-vite-8-0-1.orbit.test");
         // Too long for a label: cut, with a few digits of the whole name's hash, so two long
         // branches that start alike keep hosts of their own.
         let long = host("pyapp", &format!("feature/{}", "a-very-long-name-".repeat(6)));
@@ -1444,7 +1444,7 @@ mod tests {
         // A name with nothing a host can hold still gets one.
         assert_eq!(label(&host("pyapp", "///")).len(), "pyapp-git-".len() + 6);
         for h in [long, other, widest] {
-            assert!(forkrail_common::routes::one_label_under(&h, "forkrail.test") && !label(&h).ends_with('-'), "{h}");
+            assert!(orbit_common::routes::one_label_under(&h, "orbit.test") && !label(&h).ends_with('-'), "{h}");
         }
         // No project can be named into another's branch hosts.
         assert!(check_project("pyapp-git-main").unwrap_err().to_string().contains("-git-"));

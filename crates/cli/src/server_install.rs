@@ -1,5 +1,5 @@
-//! `forkrail install root@SERVER`: forkrail on a server of one's own, over the person's own SSH; and
-//! `forkrail install here`, on this very machine. What it does there is deploy/server/install.sh, the
+//! `orbit install root@SERVER`: orbit on a server of one's own, over the person's own SSH; and
+//! `orbit install here`, on this very machine. What it does there is deploy/server/install.sh, the
 //! script `curl … | sh` runs on the server itself; here it only gets there, with this version's number,
 //! and its output is shown as it comes.
 //!
@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use anyhow::{Context, Result, anyhow, bail};
+use orbit_common::install::{APPS_DOMAIN_ENV, CONSOLE_ORIGIN_ENV, PUBLIC_ORIGIN_ENV};
 use tokio::process::Command;
 
 use crate::askpass::Asker;
@@ -35,7 +36,7 @@ pub struct Options {
     pub release: Option<PathBuf>,
     /// For a server that another one's apps move to (server_move.rs): nothing to open there yet.
     pub for_move: bool,
-    /// A code from Forkrail Cloud, which the server is connected to afterwards.
+    /// A code from Orbit Cloud, which the server is connected to afterwards.
     pub cloud: Option<String>,
 }
 
@@ -175,26 +176,31 @@ pub(crate) fn word(value: &str) -> String {
 }
 
 /// What setup.sh can be told besides, taken along when this computer's environment has it.
-const TOLD: [&str; 4] = ["FORKRAIL_ADDRESS", "FORKRAIL_ACME_STAGING", "FORKRAIL_TOOLS_FROM", MARKS];
+const TOLD: [&str; 7] = ["ORBIT_ADDRESS", "ORBIT_ACME_STAGING", "ORBIT_TOOLS_FROM", PUBLIC_ORIGIN_ENV, CONSOLE_ORIGIN_ENV, APPS_DOMAIN_ENV, MARKS];
 
 /// Has the scripts say what they do in lines for a program too.
-pub(crate) const MARKS: &str = "FORKRAIL_MARKS";
+pub(crate) const MARKS: &str = "ORBIT_MARKS";
 
 /// The script with what it's told, from the folder it's in: a line for a shell.
 pub(crate) fn script(o: &Options, folder: &str, told: impl Fn(&str) -> Option<String>) -> String {
-    let mut vars = vec![format!("FORKRAIL_VERSION={}", download::version())];
+    let mut vars = vec![format!("ORBIT_VERSION={}", download::version())];
     vars.extend(TOLD.iter().filter_map(|name| Some(format!("{name}={}", told(name)?))));
-    vars.extend(o.domain.as_ref().map(|d| format!("FORKRAIL_BASE_DOMAIN={d}")));
+    vars.extend(o.domain.as_ref().map(|d| format!("ORBIT_BASE_DOMAIN={d}")));
+    // The installer accepts the explicit --domain in preference to this machine's env.
+    if let Some(domain) = &o.domain {
+        vars.retain(|v| !v.starts_with("ORBIT_APPS_DOMAIN="));
+        vars.push(format!("{APPS_DOMAIN_ENV}={domain}"));
+    }
     if o.check_only {
-        vars.push("FORKRAIL_CHECK=1".to_owned());
+        vars.push("ORBIT_CHECK=1".to_owned());
     }
     if o.release.is_some() && !o.check_only {
-        vars.push(format!("FORKRAIL_SERVER_RELEASE={folder}/release.tar.gz"));
+        vars.push(format!("ORBIT_SERVER_RELEASE={folder}/release.tar.gz"));
     }
     if o.for_move {
-        vars.push("FORKRAIL_FOR_MOVE=1".to_owned());
+        vars.push("ORBIT_FOR_MOVE=1".to_owned());
     }
-    vars.extend(o.cloud.as_ref().filter(|_| !o.check_only).map(|code| format!("FORKRAIL_CLOUD={code}")));
+    vars.extend(o.cloud.as_ref().filter(|_| !o.check_only).map(|code| format!("ORBIT_CLOUD={code}")));
     let vars: Vec<String> = vars.iter().map(|v| word(v)).collect();
     format!("env {} sh {}", vars.join(" "), word(&format!("{folder}/install.sh")))
 }
@@ -206,7 +212,7 @@ fn command(o: &Options, folder: &str, told: impl Fn(&str) -> Option<String>) -> 
     format!("if [ \"$(id -u)\" = 0 ]; then {run}; else sudo {run}; fi; ended=$?; rm -rf {}; exit $ended", word(folder))
 }
 
-/// Whether `code` can be one of Forkrail Cloud's for a server: which one, and its secret.
+/// Whether `code` can be one of Orbit Cloud's for a server: which one, and its secret.
 pub fn whole_code(code: &str) -> bool {
     code.split_once('-').is_some_and(|(server, secret)| server.starts_with("srv") && secret.len() >= 32 && code.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'))
 }
@@ -217,19 +223,19 @@ fn sensible(o: &Options) -> Result<()> {
         bail!("{domain:?} isn't a domain: say one you own, such as apps.example.com, or {NO_DOMAIN} to go back to the server's address");
     }
     if let Some(release) = o.release.as_deref().filter(|r| !r.is_file()) {
-        bail!("{} isn't a release's file (forkrail-server-linux-….tar.gz)", release.display());
+        bail!("{} isn't a release's file (orbit-server-linux-….tar.gz)", release.display());
     }
     if o.cloud.as_deref().is_some_and(|code| !whole_code(code)) {
-        bail!("that isn't a whole code: copy the command from Forkrail Cloud again");
+        bail!("that isn't a whole code: copy the command from Orbit Cloud again");
     }
     Ok(())
 }
 
 /// Makes a folder for the script on the server and puts it there from its input, then says where.
-pub(crate) const FOLDER: &str = "umask 077 && d=$(mktemp -d /var/tmp/forkrail-ssh.XXXXXX) && cat > \"$d/install.sh\" && echo \"$d\"";
+pub(crate) const FOLDER: &str = "umask 077 && d=$(mktemp -d /var/tmp/orbit-ssh.XXXXXX) && cat > \"$d/install.sh\" && echo \"$d\"";
 
 pub(crate) fn is_folder(said: &str) -> bool {
-    said.strip_prefix("/var/tmp/forkrail-ssh.").is_some_and(|rest| rest.bytes().all(|b| b.is_ascii_alphanumeric()))
+    said.strip_prefix("/var/tmp/orbit-ssh.").is_some_and(|rest| rest.bytes().all(|b| b.is_ascii_alphanumeric()))
 }
 
 /// `to` is `from`'s file too.
@@ -240,7 +246,7 @@ pub(crate) fn link(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::copy(from, to).map(drop)
 }
 
-/// `forkrail install here`.
+/// `orbit install here`.
 pub async fn install_here(o: Options) -> Result<()> {
     sensible(&o)?;
     let folder = private_folder()?;
@@ -286,7 +292,7 @@ pub async fn install(o: Options) -> Result<()> {
 /// The ports visitors, the dashboard and file storage are at.
 const PORTS: [u16; 4] = [80, 443, 4747, 4748];
 
-/// Which of forkrail's ports don't answer from this computer.
+/// Which of orbit's ports don't answer from this computer.
 pub(crate) async fn closed(address: &str) -> Vec<u16> {
     let tries = PORTS.map(|port| async move {
         let answer = tokio::time::timeout(Duration::from_secs(8), tokio::net::TcpStream::connect((address, port))).await;
@@ -300,7 +306,7 @@ pub(crate) const fn open(domain: bool) -> &'static str {
     if domain { "80, 443, 4747 and 4748 (TCP), and 53 (TCP and UDP)" } else { "80, 443, 4747, 4748, 5001-5999 and 20000-29999 (all TCP)" }
 }
 
-/// Say so when forkrail runs there, but nobody gets to it: a provider's firewall in front of the server
+/// Say so when orbit runs there, but nobody gets to it: a provider's firewall in front of the server
 /// can't be seen from the server.
 async fn reached(server: &str, domain: Option<&str>) {
     // The address behind a name in ssh's own config.
@@ -317,13 +323,13 @@ async fn reached(server: &str, domain: Option<&str>) {
 }
 
 /// What setup.sh left for this.
-const UNINSTALL: &str = "/usr/local/lib/forkrail/uninstall.sh";
+const UNINSTALL: &str = "/usr/local/lib/orbit/uninstall.sh";
 
-/// `forkrail uninstall` on the server itself: everything goes, once its name is typed.
+/// `orbit uninstall` on the server itself: everything goes, once its name is typed.
 pub async fn uninstall(yes: bool) -> Result<()> {
     let name = std::fs::read_to_string("/proc/sys/kernel/hostname").context("this server's name")?;
     let name = name.trim();
-    eprintln!("This deletes forkrail from this server ({name}): every app and its versions, their settings and data kept here, the logs, and forkrail itself.");
+    eprintln!("This deletes orbit from this server ({name}): every app and its versions, their settings and data kept here, the logs, and orbit itself.");
     if !yes {
         eprint!("Type the server's name ({name}) to go on: ");
         let mut line = String::new();
@@ -357,7 +363,7 @@ pub(crate) fn private_folder() -> Result<TempDir> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::DirBuilderExt;
-        let path = PathBuf::from(format!("/tmp/forkrail-{}", forkrail_common::random_hex(8)));
+        let path = PathBuf::from(format!("/tmp/orbit-{}", orbit_common::random_hex(8)));
         std::fs::DirBuilder::new().mode(0o700).create(&path).with_context(|| format!("creating {}", path.display()))?;
         Ok(TempDir::at(path))
     }
@@ -371,7 +377,7 @@ mod tests {
 
     #[test]
     fn a_server_is_a_name_and_never_an_option() {
-        for good in ["root@203.0.113.7", "ada@example.com", "forkrail-test", "root@[2001:db8::1]", "root@fe80::1%eth0"] {
+        for good in ["root@203.0.113.7", "ada@example.com", "orbit-test", "root@[2001:db8::1]", "root@fe80::1%eth0"] {
             assert!(valid_server(good), "{good}");
         }
         for bad in ["", "root@", "@host", "-oProxyCommand=x", "root@a b", "a;b", "$(x)", "a`b`", "a'b", "a\nb", "a/b"] {
@@ -394,15 +400,15 @@ mod tests {
     #[test]
     fn what_runs_there_says_the_version_and_only_what_was_asked() {
         let mut o = Options { server: "a".into(), domain: None, check_only: true, release: Some("/x".into()), for_move: false, cloud: Some(format!("srv0123456789abcdef-{}", "ab".repeat(20))) };
-        let checks = command(&o, "/var/tmp/forkrail-ssh.abc", |_| None);
-        assert!(checks.contains(&format!("'FORKRAIL_VERSION={}'", download::version())) && checks.contains("'FORKRAIL_CHECK=1'") && !checks.contains("RELEASE") && !checks.contains("CLOUD"));
+        let checks = command(&o, "/var/tmp/orbit-ssh.abc", |_| None);
+        assert!(checks.contains(&format!("'ORBIT_VERSION={}'", download::version())) && checks.contains("'ORBIT_CHECK=1'") && !checks.contains("RELEASE") && !checks.contains("CLOUD"));
         assert!(!checks.contains("BASE_DOMAIN"), "the server keeps its own");
         o.check_only = false;
         o.domain = Some("apps.example.com".into());
-        let whole = command(&o, "/var/tmp/forkrail-ssh.abc", |name| (name == "FORKRAIL_ADDRESS").then(|| "203.0.113.7".to_owned()));
-        assert!(whole.contains("'FORKRAIL_ADDRESS=203.0.113.7'") && !whole.contains("STAGING"), "{whole}");
-        assert!(whole.contains("'FORKRAIL_BASE_DOMAIN=apps.example.com'") && whole.contains("'FORKRAIL_SERVER_RELEASE=/var/tmp/forkrail-ssh.abc/release.tar.gz'"));
-        assert!(whole.contains("'FORKRAIL_CLOUD=srv0123456789abcdef-abab") && sensible(&Options { release: None, ..o }).is_ok());
+        let whole = command(&o, "/var/tmp/orbit-ssh.abc", |name| (name == "ORBIT_ADDRESS").then(|| "203.0.113.7".to_owned()));
+        assert!(whole.contains("'ORBIT_ADDRESS=203.0.113.7'") && !whole.contains("STAGING"), "{whole}");
+        assert!(whole.contains("'ORBIT_BASE_DOMAIN=apps.example.com'") && whole.contains("'ORBIT_SERVER_RELEASE=/var/tmp/orbit-ssh.abc/release.tar.gz'"));
+        assert!(whole.contains("'ORBIT_CLOUD=srv0123456789abcdef-abab") && sensible(&Options { release: None, ..o }).is_ok());
         for code in ["", "srv0123456789abcdef", "srv0123456789abcdef-ab", "srv0123456789abcdef-$(reboot)$(reboot)$(reboot)$(reboot)"] {
             assert!(!whole_code(code), "{code}");
         }

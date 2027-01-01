@@ -18,7 +18,7 @@ export const Route = createFileRoute('/api/preview/$project/$id')({
             headers: { 'content-type': 'image/svg+xml', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" },
           })
         }
-        const src = process.env.FORKRAIL_DATA === 'sample' ? await import('../server/sample.ts') : await import('../server/live.ts')
+        const src = process.env.ORBIT_DATA === 'sample' ? await import('../server/sample.ts') : await import('../server/live.ts')
         const ok = /^[a-z0-9-]{1,40}$/.test(params.project) && /^[a-z0-9-]{1,64}$/.test(params.id)
         const found = ok ? await src.previewImage(params.project, params.id).catch(() => null) : null
         if (!found) return new Response(null, { status: 404, headers: { 'cache-control': 'private, no-store' } })

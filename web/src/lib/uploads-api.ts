@@ -15,7 +15,7 @@ import type { ControlRequest, ControlResult } from '../server/control.ts'
 import type { Role } from '../server/accounts.ts'
 import { buildSettingProblem, buildSettingsRequest, hasBuildSettings, type BuildSettings } from './build-settings.ts'
 
-const SAMPLE = process.env.FORKRAIL_DATA === 'sample'
+const SAMPLE = process.env.ORBIT_DATA === 'sample'
 const SAMPLE_MESSAGE = 'This is sample data: changes apply to a live install only.'
 const SHA256 = /^[0-9a-f]{64}$/
 const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,255}$/

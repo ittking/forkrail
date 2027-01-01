@@ -10,7 +10,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 
-use forkrail_common::install::PROJECTS_PREFIX;
+use orbit_common::install::PROJECTS_PREFIX;
 
 use super::*;
 use crate::deploy::log;

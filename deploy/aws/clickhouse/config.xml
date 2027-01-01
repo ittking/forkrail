@@ -1,5 +1,5 @@
-<!-- forkrail's settings for ClickHouse on a t4g.medium (2 vCPU, 4 GiB), installed as
-     /etc/clickhouse-server/config.d/forkrail.xml by deploy/aws/analytics.sh. The box only stores
+<!-- orbit's settings for ClickHouse on a t4g.medium (2 vCPU, 4 GiB), installed as
+     /etc/clickhouse-server/config.d/orbit.xml by deploy/aws/analytics.sh. The box only stores
      and answers queries: the routers' Vector sends batches every 2 seconds. -->
 <clickhouse>
     <!-- Plain HTTP for the router in this VPC (port 8123), HTTPS with the box's own certificate
@@ -23,7 +23,7 @@
     <interserver_http_port remove="1"/>
 
     <!-- Memory: leave a quarter of the box to the OS and the page cache. Queries get less, per
-         user, in users.d/forkrail.xml. -->
+         user, in users.d/orbit.xml. -->
     <max_server_memory_usage_to_ram_ratio>0.75</max_server_memory_usage_to_ram_ratio>
     <mark_cache_size>268435456</mark_cache_size>
     <index_mark_cache_size>67108864</index_mark_cache_size>

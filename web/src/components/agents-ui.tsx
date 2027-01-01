@@ -8,7 +8,7 @@ import settings from '#/i18n/modules/settings.json'
  * an agent's logo, and one step of an agent's setup.
  */
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Check, Copy } from 'lucide-react'
 import { toast } from 'sonner'
@@ -27,27 +27,11 @@ function instruction(text: string, t: TFunction) {
   return key ? t(key) : text
 }
 
-export type Os = 'unix' | 'windows'
-
-export const INSTALL: Record<Os, { line: string; label: string }> = {
-  unix: { line: 'curl -fsSL https://forkrail.com/install | sh', label: 'macOS and Linux' },
-  windows: { line: 'irm https://forkrail.com/install.ps1 | iex', label: 'Windows (PowerShell)' },
-}
+export const INSTALL = 'curl -fsSL https://orbit.oopc.cc/install | sh'
 
 /** This dashboard's own address, https://dashboard.example.com: what `agentsFor` and `loginLine` take. */
 export function useDashboard(): string {
   return useSuspenseQuery(q.shell()).data.dashboard
-}
-
-/** The visitor's system, from what the browser says it runs on: Windows, or anything else. */
-export function useOs(): [Os, (os: Os) => void] {
-  const [os, setOs] = useState<Os>('unix')
-  useEffect(() => {
-    const nav = navigator as Navigator & { userAgentData?: { platform?: string } }
-    const platform = nav.userAgentData?.platform || nav.platform || nav.userAgent
-    if (/win/i.test(platform)) setOs('windows')
-  }, [])
-  return [os, setOs]
 }
 
 /** A command in a line of words: a click copies it. */
@@ -89,7 +73,7 @@ export function AgentLogo({ agent, className }: { agent: Agent; className?: stri
   return <span aria-hidden className={cn('flex items-center justify-center [&>svg]:size-full', className)} dangerouslySetInnerHTML={{ __html: agent.logo }} />
 }
 
-/** Copy what adds forkrail to the agent; for one with its own install link, open that too. */
+/** Copy what adds orbit to the agent; for one with its own install link, open that too. */
 export async function copyFor(agent: Agent, t: TFunction) {
   const copied = await copyText(agent.copy, t)
   if (copied) {

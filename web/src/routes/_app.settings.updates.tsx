@@ -1,3 +1,5 @@
+import { installCommand, siteOriginFrom } from '#/site/links'
+import { useMatches } from '@tanstack/react-router'
 import { localizeError } from '#/i18n/errors'
 import { useTranslation } from 'react-i18next'
 import { useEffect, useState } from 'react'
@@ -22,7 +24,7 @@ export const Route = createFileRoute('/_app/settings/updates')({
     void context.queryClient.prefetchQuery(q.updates())
   },
   pendingComponent: () => <SettingsSkeleton />,
-  head: () => ({ meta: [{ title: 'Updates – forkrail' }] }),
+  head: () => ({ meta: [{ title: 'Updates – orbit' }] }),
   component: UpdatesPage,
 })
 
@@ -58,7 +60,7 @@ function UpdatesPage() {
       setAsked(null)
     } else if (picked) {
       setAsked(null)
-      if (asked.op === 'check') toast.success(data.newer ? tr('settings.forkrailIsOut', { v0: data.latest?.version }) : tr('settings.youHaveTheNewestRelease'))
+      if (asked.op === 'check') toast.success(data.newer ? tr('settings.orbitIsOut', { v0: data.latest?.version }) : tr('settings.youHaveTheNewestRelease'))
     } else if (Date.now() - asked.at > PICKUP_MS) {
       setAsked(null)
       toast.error(tr('settings.theUpgraderDidnTStart'), { description: tr('settings.tryAgainInAMinuteIf'), duration: 15_000 })
@@ -112,7 +114,7 @@ function VersionCard({ data, checking, disabled, onCheck }: { data: UpdatesView;
   return (
     <SettingCard
       title={tr('settings.version')}
-      description={data.version ? (onServer ? tr('settings.theReleaseOfForkrailThisServer') : tr('settings.theReleaseOfForkrailThisTeam')) : tr('settings.thisInstallIsFromBeforeReleases')}
+      description={data.version ? (onServer ? tr('settings.theReleaseOfOrbitThisServer') : tr('settings.theReleaseOfOrbitThisTeam')) : tr('settings.thisInstallIsFromBeforeReleases')}
       hint={data.owner ? `${checked ? tr('settings.lookedForANewRelease', { v0: ago(checked, data.now, i18n.language) }) : tr('settings.itHasnTLookedForA')} ${looks}` : tr('settings.anOwnerOfTheTeamCan287')}
       action={
         data.owner && data.version ? (
@@ -141,11 +143,12 @@ function VersionCard({ data, checking, disabled, onCheck }: { data: UpdatesView;
 /** A server's next release: whoever holds the server brings it in there, as root. */
 /** An install from before upgrades: its first one is from a terminal, after which they're here. */
 function FirstUpgradeCard() {
+  const origin = siteOriginFrom(useMatches())
   const { t: tr } = useTranslation()
   return (
     <SettingCard title={tr('settings.upgrade')} description={tr('settings.upgradeOnceFromATerminalWith')}>
       <pre className="overflow-x-auto rounded-lg border bg-muted/40 px-3 py-2.5 font-mono text-xs leading-relaxed">
-        {'curl -fsSL https://forkrail.com/install | sh\nforkrail upgrade'}
+        {`${installCommand(origin)}\norbit upgrade`}
       </pre>
     </SettingCard>
   )
@@ -181,7 +184,7 @@ function NewReleaseCard({ data, disabled, onUpgrade }: { data: UpdatesView; disa
   const latest = data.latest!
   return (
     <SettingCard
-      title={`forkrail ${latest.version}`}
+      title={`orbit ${latest.version}`}
       description={tr('settings.aNewerReleaseThanTheThis', { v0: data.version, v1: (i18n.language === 'zh-CN' ? say('团队', '服务器') : say('team', 'server')) })}
       hint={say(
         tr('settings.takesAboutMinutesYourAppsKeep'),

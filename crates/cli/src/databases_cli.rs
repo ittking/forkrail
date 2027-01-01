@@ -1,4 +1,4 @@
-//! `forkrail db …`: the install's Postgres, Redis and SQLite databases (databases.rs), made at a
+//! `orbit db …`: the install's Postgres, Redis and SQLite databases (databases.rs), made at a
 //! provider in your own account there (Neon, Supabase, Prisma Postgres, Upstash, Turso), or added
 //! by a connection string; and on a server of your own, on that server's Postgres.
 //! Signed in, each op goes through the dashboard's API as you (`POST /api/v1/databases/op`); with
@@ -72,7 +72,7 @@ pub enum DbCommand {
     /// Take its env vars off PROJECT.
     Disconnect { db: String, project: String },
     Rename { db: String, name: String },
-    /// Remove a database from Forkrail, with its projects' env vars. With --at-partner, delete it
+    /// Remove a database from Orbit, with its projects' env vars. With --at-partner, delete it
     /// at its partner too, with all its data, as one on your own server always is.
     Rm {
         db: String,
@@ -103,7 +103,7 @@ pub async fn run(via: Via<'_>, command: DbCommand) -> Result<()> {
             let list = send(&via, DbOp::List).await?;
             let dbs = list["databases"].as_array().cloned().unwrap_or_default();
             if dbs.is_empty() {
-                println!("no databases yet: forkrail db create postgres NAME{}", if list["here"] == true { "" } else { " --partner neon" });
+                println!("no databases yet: orbit db create postgres NAME{}", if list["here"] == true { "" } else { " --partner neon" });
             } else {
                 println!("{:<24} {:<18} {:<9} {:<17} {:<10}  PROJECTS", "NAME", "ID", "KIND", "PROVIDER", "REGION");
                 for db in &dbs {
@@ -137,7 +137,7 @@ pub async fn run(via: Via<'_>, command: DbCommand) -> Result<()> {
             if let Some(warning) = made["warning"].as_str() {
                 eprintln!("{warning}");
             }
-            println!("connect it to a project: forkrail db connect {name} PROJECT");
+            println!("connect it to a project: orbit db connect {name} PROJECT");
         }
         DbCommand::Show { db } => {
             let id = resolve(&via, &db).await?;
@@ -193,7 +193,7 @@ pub async fn run(via: Via<'_>, command: DbCommand) -> Result<()> {
             if done["atPartner"].as_bool() == Some(true) {
                 println!("{db} deleted, with all its data");
             } else {
-                println!("{db} removed from Forkrail");
+                println!("{db} removed from Orbit");
             }
         }
         DbCommand::Link { partner, email, org } => {
@@ -211,7 +211,7 @@ pub async fn run(via: Via<'_>, command: DbCommand) -> Result<()> {
     Ok(())
 }
 
-/// `forkrail db … --json`, through a login: the install's answer as it is, for scripts and coding
+/// `orbit db … --json`, through a login: the install's answer as it is, for scripts and coding
 /// agents. A connection string is in it only for `url`, as without --json.
 pub async fn json(via: Via<'_>, command: DbCommand) -> Result<Value> {
     let op = match command {
@@ -259,8 +259,8 @@ async fn create_op(via: &Via<'_>, command: DbCommand) -> Result<DbOp> {
 fn link_op(partner: &str, email: Option<String>, org: Option<String>) -> Result<DbOp> {
     let partner = partner_of(partner)?;
     match partner {
-        Partner::Url => bail!("another provider has no account to link: forkrail db create KIND NAME --url"),
-        Partner::Server => bail!("your own server has no account to link: forkrail db create postgres NAME"),
+        Partner::Url => bail!("another provider has no account to link: orbit db create KIND NAME --url"),
+        Partner::Server => bail!("your own server has no account to link: orbit db create postgres NAME"),
         _ => {}
     }
     if partner == Partner::Upstash && email.is_none() {
@@ -284,7 +284,7 @@ fn confirm_rm(db: &str, at_partner: bool, yes: bool) -> Result<()> {
     if at_partner {
         bail!("this deletes {db} at its provider too, with all its data, and its projects' env vars: add --yes");
     }
-    bail!("this removes {db} from Forkrail and its projects' env vars (at a provider it stays there, on your own server its data goes too): add --yes")
+    bail!("this removes {db} from Orbit and its projects' env vars (at a provider it stays there, on your own server its data goes too): add --yes")
 }
 
 fn partner_of(name: &str) -> Result<Partner> {
@@ -318,7 +318,7 @@ async fn resolve(via: &Via<'_>, db: &str) -> Result<String> {
     let list = send(via, DbOp::List).await?;
     let dbs = list["databases"].as_array().cloned().unwrap_or_default();
     let found = dbs.iter().find(|s| s["id"].as_str() == Some(db)).or_else(|| dbs.iter().find(|s| s["name"].as_str() == Some(db))).and_then(|s| s["id"].as_str());
-    found.map(str::to_owned).with_context(|| format!("no database named {db}: forkrail db ls"))
+    found.map(str::to_owned).with_context(|| format!("no database named {db}: orbit db ls"))
 }
 
 fn size(bytes: u64) -> String {

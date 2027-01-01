@@ -216,7 +216,7 @@ function Overview({ name }: { name: string }) {
                     <span className="truncate">{project.git.repo}</span>
                   </Link>
                 ) : onServer && name === DASHBOARD_PROJECT ? (
-                  t('deploy.forkrailItself')
+                  t('deploy.orbitItself')
                 ) : (
                   <Link to="/projects/$project/settings" params={{ project: name }} hash="git" className="flex w-fit items-center gap-1.5 font-medium text-signal-ink underline-offset-4 hover:underline">
                     <GithubMark className="size-4 text-muted-foreground" />
@@ -344,7 +344,7 @@ function NotInProduction({
   onPromote: (d: Deployment) => void
 }) {
   const { t, i18n } = useTranslation()
-  const command = `forkrail deploy --project ${name} --prod`
+  const command = `orbit deploy --project ${name} --prod`
   const waiting = latest?.target === 'production'
   const ways = [
     latest && t(waiting ? 'deploy.promoteWaitingDeploymentAction' : 'deploy.promoteLatestPreviewAction'),
@@ -441,8 +441,8 @@ function NotInProduction({
 function EmptyProject({ name, title, createdAt, git, now }: { name: string; title?: string; createdAt: number; git: string | null; now: number }) {
   const { t, i18n } = useTranslation()
   const commands = [
-    { text: `forkrail deploy --project ${name}`, label: t('deploy.preview') },
-    { text: `forkrail deploy --project ${name} --prod`, label: t('deploy.production') },
+    { text: `orbit deploy --project ${name}`, label: t('deploy.preview') },
+    { text: `orbit deploy --project ${name} --prod`, label: t('deploy.production') },
   ]
   return (
     <Page>

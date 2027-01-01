@@ -1,7 +1,7 @@
-//! On a server that's connected to Forkrail Cloud (`connected.rs`): the live link, by which Cloud
+//! On a server that's connected to Orbit Cloud (`connected.rs`): the live link, by which Cloud
 //! knows at any moment whether the server is there. It's this server that opens it, at an address of
 //! its own (`Connected::link`), so nothing here has to be open for it, and it shows with a key that
-//! never left this server that it's this one (`forkrail_common::connected::link_proof`).
+//! never left this server that it's this one (`orbit_common::connected::link_proof`).
 //!
 //! It's a WebSocket with next to nothing on it: a `ping` from here every `PING_EVERY`, which is
 //! answered with `pong`, and Cloud's `ask …` when one of its routers has waited a little too long for
@@ -17,7 +17,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use base64::Engine;
 use bytes::Bytes;
-use forkrail_common::connected::{Connected, PASS, link_proof, read_key, release};
+use orbit_common::connected::{Connected, PASS, link_proof, read_key, release};
 use http_body_util::{BodyExt, Empty};
 use hyper::header::{CONNECTION, DATE, SEC_WEBSOCKET_KEY, SEC_WEBSOCKET_VERSION, UPGRADE, USER_AGENT};
 use hyper::{Request, StatusCode};
@@ -77,7 +77,7 @@ where
         if opened.elapsed() >= HELD {
             again = AGAIN;
         }
-        warn!(server = %now.server, why = %ended.err().unwrap_or_default(), again_in = ?again, "the live link to Forkrail Cloud ended");
+        warn!(server = %now.server, why = %ended.err().unwrap_or_default(), again_in = ?again, "the live link to Orbit Cloud ended");
         tokio::select! {
             () = tokio::time::sleep(again) => {}
             _ = connected.changed() => {}
@@ -90,7 +90,7 @@ where
 /// Open the link and hold it until it ends. Returns why.
 async fn hold(link: &str, server: &str, key: &str, clock: &AtomicI64) -> Result<(), String> {
     let mut io = tokio::time::timeout(OPEN_WITHIN, open(link, server, key, clock)).await.map_err(|_| "no answer".to_owned())?.map_err(|e| said(&*e))?;
-    info!(server, "the live link to Forkrail Cloud is up");
+    info!(server, "the live link to Orbit Cloud is up");
     let mut ping = tokio::time::interval(PING_EVERY);
     ping.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     // Since when an answer is due.
@@ -158,7 +158,7 @@ async fn open(link: &str, server: &str, key: &str, clock: &AtomicI64) -> Result<
             .header(UPGRADE, "websocket")
             .header(SEC_WEBSOCKET_VERSION, "13")
             .header(SEC_WEBSOCKET_KEY, &nonce)
-            .header(USER_AGENT, format!("forkrail-server/{}", release()))
+            .header(USER_AGENT, format!("orbit-server/{}", release()))
             .header(PASS, link_proof(&key, server, now + PROOF_FOR_S))
             .body(Empty::<Bytes>::new().map_err(|never| match never {}).boxed())?;
         let response = client.request(request).await?;
@@ -167,7 +167,7 @@ async fn open(link: &str, server: &str, key: &str, clock: &AtomicI64) -> Result<
         let was = clock.load(Ordering::Relaxed);
         if let Some(off) = off.filter(|off| (off - was).abs() > CLOCK_OFF_S) {
             clock.store(if off.abs() > CLOCK_OFF_S { off } else { 0 }, Ordering::Relaxed);
-            info!(seconds = off, "this server's clock differs from Forkrail Cloud's");
+            info!(seconds = off, "this server's clock differs from Orbit Cloud's");
         }
         match response.status() {
             StatusCode::SWITCHING_PROTOCOLS => return Ok(TokioIo::new(hyper::upgrade::on(response).await?)),
@@ -261,7 +261,7 @@ fn encoded(kind: u8, data: &[u8]) -> Vec<u8> {
 mod tests {
     use std::convert::Infallible;
 
-    use forkrail_common::connected::{link_proven, new_key};
+    use orbit_common::connected::{link_proven, new_key};
     use hyper::Response;
     use hyper::body::Incoming;
     use tokio::sync::mpsc;

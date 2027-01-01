@@ -6,7 +6,7 @@ import { createFileRoute } from '@tanstack/react-router'
  * is the proof, as GitHub's signature is for its webhook.
  */
 const handle = async ({ request, params }: { request: Request; params: { project: string; secret: string } }) => {
-  if (process.env.FORKRAIL_DATA === 'sample') return Response.json({ error: { code: 'not_found', message: 'Sample data has no deploy hooks' } }, { status: 404, headers: { 'cache-control': 'no-store' } })
+  if (process.env.ORBIT_DATA === 'sample') return Response.json({ error: { code: 'not_found', message: 'Sample data has no deploy hooks' } }, { status: 404, headers: { 'cache-control': 'no-store' } })
   try {
     return await (await import('../server/deploy-hooks.ts')).trigger(request, params.project, params.secret)
   } catch (e) {

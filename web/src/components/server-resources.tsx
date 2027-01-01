@@ -138,7 +138,7 @@ export function ServerResourceCards({ project, f, server, runtime }: { project: 
   )
 }
 
-/** The project's disk: a folder that outlives its app's copies and deployments (crates/helper/src/disk.rs in forkrail/forkrail). */
+/** The project's disk: a folder that outlives its app's copies and deployments (crates/helper/src/disk.rs in ittking/orbit). */
 function DiskCard({ project, gb, busy, onSave }: { project: string; gb: number | null; busy: boolean; onSave: (gb: number | null) => void }) {
   const { t } = useTranslation()
   const [typed, setTyped] = useState(gb === null ? '' : String(gb))

@@ -18,7 +18,7 @@ function Side({ shared }: { shared: boolean }) {
     <div className={cn('group/side relative px-5 py-10 sm:px-10 sm:py-12', !shared && 'border-b border-border lg:border-r lg:border-b-0')}>
       <div className="flex items-baseline justify-between gap-4">
         <div className={cn('font-mono text-[11.5px] font-medium tracking-[0.08em] uppercase', shared ? 'text-signal-ink' : 'text-subtle')}>
-          {shared ? tx('On forkrail') : tx('Typical serverless')}
+          {shared ? tx('On orbit') : tx('Typical serverless')}
         </div>
         <div className="font-mono text-[11.5px] text-subtle">{tx("10 requests, same moment")}</div>
       </div>
@@ -85,7 +85,7 @@ export function ConcurrencySection() {
         <SectionIntro
           eyebrow={tx("Concurrent compute")}
           title={tx("Ten requests at once. One function billed.")}
-          lead={tx("On most serverless platforms, each request that arrives at the same time starts a function of its own, and every one is billed while it waits. forkrail sends up to ten requests to the same warm function, so an API that mostly waits on a database or another API pays for one.")}
+          lead={tx("On most serverless platforms, each request that arrives at the same time starts a function of its own, and every one is billed while it waits. orbit sends up to ten requests to the same warm function, so an API that mostly waits on a database or another API pays for one.")}
         />
       </FrameSection>
       <FrameSection inner="p-0">

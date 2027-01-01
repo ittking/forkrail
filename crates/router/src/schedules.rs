@@ -1,6 +1,6 @@
-//! Schedules: runs of deployments' `crons` and `schedules` (see `forkrail_common::schedules`).
+//! Schedules: runs of deployments' `crons` and `schedules` (see `orbit_common::schedules`).
 //!
-//! EventBridge Scheduler sends a message per run to an SQS queue (`FORKRAIL_SCHEDULE_QUEUE`); every
+//! EventBridge Scheduler sends a message per run to an SQS queue (`ORBIT_SCHEDULE_QUEUE`); every
 //! router long-polls it, so whichever takes a message runs it. A run:
 //!
 //! 1. is taken off the queue at once (no retries, as Vercel), and skipped if this router ran the
@@ -17,7 +17,7 @@
 //!
 //! A skipped run gets an access line too (`schedule_expired`, `schedule_gone`), so its schedule's
 //! history shows it. For tests, the tester's port takes a message from loopback at
-//! `POST /_forkrail/schedule-run`, as if from the queue.
+//! `POST /_orbit/schedule-run`, as if from the queue.
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -25,7 +25,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
 use bytes::Bytes;
-use forkrail_common::schedules::{self as sched, Message, Schedule};
+use orbit_common::schedules::{self as sched, Message, Schedule};
 use http_body_util::{BodyExt, Empty};
 use hyper::Request;
 use hyper::header::{CONTENT_LENGTH, HOST, HeaderValue, USER_AGENT};
@@ -37,7 +37,7 @@ use tracing::{debug, info, warn};
 use crate::registry::Registry;
 
 /// On a run's request to the loopback listener: the token naming it.
-pub const RUN_HEADER: &str = "x-forkrail-run";
+pub const RUN_HEADER: &str = "x-orbit-run";
 /// A run id seen within this long is a repeat delivery.
 const SEEN_FOR: Duration = Duration::from_secs(600);
 /// Beyond the deployment's maxDuration, how long a run's request may take before it's dropped
@@ -125,7 +125,7 @@ impl Runs {
             skipped_line(&msg, &info, None, "schedule_gone");
             return Err(Skipped::Gone);
         };
-        let token = forkrail_common::random_hex(16);
+        let token = orbit_common::random_hex(16);
         self.pending.lock().unwrap().insert(token.clone(), info.clone());
         let runs = self.clone();
         let scheduled = if msg.scheduled.is_empty() || msg.manual { rfc3339_now() } else { msg.scheduled.clone() };
@@ -277,7 +277,7 @@ fn skipped_line(msg: &Message, info: &RunInfo, found: Option<&Found>, outcome: &
         None => (None, None),
     };
     info!(
-        request = %forkrail_common::quick_id(),
+        request = %orbit_common::quick_id(),
         entry = "schedule",
         host = found.map(|f| f.host.as_str()),
         deployment = found.map(|f| f.deployment.as_str()),

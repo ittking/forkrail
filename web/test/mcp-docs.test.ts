@@ -5,6 +5,7 @@ import './as-built.ts'
 import './memory-table.ts'
 
 const tools = await import('../src/server/mcp/tools.ts')
+const { publicOrigin } = await import('../src/server/site.ts')
 
 test('read_docs answers from the dashboard’s own docs, asking nobody', async () => {
   const fetching = globalThis.fetch
@@ -15,7 +16,8 @@ test('read_docs answers from the dashboard’s own docs, asking nobody', async (
     const read = async (page?: string) => (await call(page)).structuredContent as { url: string; markdown: string }
     const index = await read()
     assert.match(index.markdown, /\/docs\/deploy/)
-    for (const page of ['deploy', 'docs/deploy', '/docs/deploy.md']) assert.equal((await read(page)).url, 'https://www.forkrail.com/docs/open-source/deploy')
+    assert.equal(index.url, `${publicOrigin}/llms.txt`)
+    for (const page of ['deploy', 'docs/deploy', '/docs/deploy.md']) assert.equal((await read(page)).url, `${publicOrigin}/docs/deploy`)
     assert.match((await read('frameworks/nextjs')).markdown, /Next\.js/)
     for (const page of ['no-such-page', '../secrets']) assert.equal((await call(page)).isError, true, page)
   } finally {

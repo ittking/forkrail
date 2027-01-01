@@ -1,5 +1,5 @@
-//! Lambda's functions as forkrail uses them: a project's function whose versions each freeze a
-//! deployment's code and settings, and calling forkrail's own functions (control, the builder).
+//! Lambda's functions as orbit uses them: a project's function whose versions each freeze a
+//! deployment's code and settings, and calling orbit's own functions (control, the builder).
 //!
 //! A version's code is unpacked once into a folder named by what's in it, which the helper gives
 //! to its boxes read-only. An app's own versions aren't called through here: the router makes
@@ -11,7 +11,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use bytes::Bytes;
-use forkrail_common::boxes::{code_folder, layers_folder};
+use orbit_common::boxes::{code_folder, layers_folder};
 use hyper::{Method, Response, StatusCode};
 use ring::digest;
 use rusqlite::{OptionalExtension, Transaction, params};
@@ -32,7 +32,7 @@ const MAX_SYNC_PAYLOAD: usize = 6 << 20;
 const NEW: &str = "new-";
 const AWAY: &str = "old-";
 
-/// How forkrail's own functions run here. `None` when there's no such function.
+/// How orbit's own functions run here. `None` when there's no such function.
 pub trait Functions: Send + Sync {
     /// Run `function` with `payload`; its answer, or the error it ended with, both JSON.
     fn invoke(&self, part: Part, function: &str, payload: Bytes) -> Option<Running>;
@@ -100,7 +100,7 @@ pub async fn answer(store: &Arc<Store>, ask: &Ask, body: Bytes) -> Done {
     }
 }
 
-/// `forkrail-app-shop`, by itself or as an ARN.
+/// `orbit-app-shop`, by itself or as an ARN.
 fn short(name: &str) -> &str {
     name.rsplit_once(":function:").map_or(name, |(_, n)| n.split(':').next().unwrap_or(n))
 }
@@ -592,7 +592,7 @@ mod tests {
 
     #[tokio::test]
     async fn code_goes_when_no_version_uses_it() {
-        let dir = std::env::temp_dir().join(format!("forkrail-code-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbit-code-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let code = dir.join("code");
         std::fs::create_dir_all(code.join("new-half")).unwrap();

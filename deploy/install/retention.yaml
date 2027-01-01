@@ -1,23 +1,23 @@
 AWSTemplateFormatVersion: "2010-09-09"
-# Retention's daily run (crates/cli/src/retention.rs): EventBridge Scheduler asks forkrail-control
+# Retention's daily run (crates/cli/src/retention.rs): EventBridge Scheduler asks orbit-control
 # once a day to run every project's retention policy, as every publish already does for its own
 # project. What a policy no longer keeps is deleted restorably (out of the routing table, every
 # file and Lambda version kept), and deleted deployments whose time is up (30 days at most) are
 # deleted for good. Apply it in the home region, after the control function that knows the
 # `retention` action:
 #
-#   forkrail retention sweep        # first: the dry run, what the first run would delete
+#   orbit retention sweep        # first: the dry run, what the first run would delete
 #   deploy/aws/stack.sh apply retention
 #
-# Who can start a run: Scheduler, as forkrail-retention, which may invoke forkrail-control and
-# nothing else, and only for schedules in this stack's group (forkrail). The run's request is fixed
+# Who can start a run: Scheduler, as orbit-retention, which may invoke orbit-control and
+# nothing else, and only for schedules in this stack's group (orbit). The run's request is fixed
 # here; control acts on it with no person's role (as on a push) and logs it as `schedule`. The group
-# is `forkrail`, not `forkrail-*`, so control (whose Scheduler rights are on projects' forkrail-*
+# is `orbit`, not `orbit-*`, so control (whose Scheduler rights are on projects' orbit-*
 # groups) can't change it, and no project's group can take its name.
 #
 # Cost: one run a day, within Scheduler's free 14 million a month; one control invocation of a few
 # seconds at 1 GB (about $0.0001 a run); the deletes are API calls with no charge.
-Description: forkrail retention - EventBridge Scheduler runs every project's deployment retention policy once a day through forkrail-control.
+Description: orbit retention - EventBridge Scheduler runs every project's deployment retention policy once a day through orbit-control.
 Metadata:
   AWSToolsMetrics:
     AWSAgentToolkit: aws-cloudformation@3
@@ -25,7 +25,7 @@ Metadata:
 Parameters:
   ControlFunction:
     Type: String
-    Default: forkrail-control
+    Default: orbit-control
     AllowedPattern: "[A-Za-z0-9_-]{1,64}"
     Description: The control function the run invokes.
   Schedule:
@@ -43,16 +43,16 @@ Resources:
   Group:
     Type: AWS::Scheduler::ScheduleGroup
     Properties:
-      Name: forkrail
+      Name: orbit
       Tags:
         - Key: project
-          Value: forkrail
+          Value: orbit
 
   Role:
     Type: AWS::IAM::Role
     Properties:
-      RoleName: forkrail-retention
-      Description: EventBridge Scheduler invokes forkrail-control as this role, once a day, to run deployment retention.
+      RoleName: orbit-retention
+      Description: EventBridge Scheduler invokes orbit-control as this role, once a day, to run deployment retention.
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -66,9 +66,9 @@ Resources:
               StringEquals:
                 aws:SourceAccount: !Ref AWS::AccountId
               ArnEquals:
-                aws:SourceArn: !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule-group/forkrail
+                aws:SourceArn: !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule-group/orbit
       Policies:
-        - PolicyName: forkrail-retention
+        - PolicyName: orbit-retention
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
@@ -78,14 +78,14 @@ Resources:
                   - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${ControlFunction}
       Tags:
         - Key: project
-          Value: forkrail
+          Value: orbit
 
   Daily:
     Type: AWS::Scheduler::Schedule
     Properties:
       Name: retention
       GroupName: !Ref Group
-      Description: Runs every project's deployment retention policy (forkrail retention sweep).
+      Description: Runs every project's deployment retention policy (orbit retention sweep).
       ScheduleExpression: !Ref Schedule
       ScheduleExpressionTimezone: UTC
       FlexibleTimeWindow:

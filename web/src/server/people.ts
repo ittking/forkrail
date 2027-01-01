@@ -1,11 +1,11 @@
 /*
  * The team and its members as the pages show and change them: `accounts.ts`
- * (the dashboard's table) put together with the install's owners (SSM, `forkrail owners`)
+ * (the dashboard's table) put together with the install's owners (SSM, `orbit owners`)
  * and GitHub's public profiles, with each change checked against the asker's
  * role first.
  *
  * The install's owners are always owners here and can't be changed from the
- * dashboard: only someone with the AWS account can (`forkrail owners add|rm`),
+ * dashboard: only someone with the AWS account can (`orbit owners add|rm`),
  * which is what makes them the way back in.
  */
 
@@ -55,7 +55,7 @@ async function isInstallOwner(userId: number): Promise<string | null> {
   return row && owners.some((o) => o.id === row.githubId) ? row.login : null
 }
 
-const INSTALL_OWNER = (login: string) => `${login} is one of the install's owners, set with the forkrail CLI: \`forkrail owners rm ${login}\` changes that.`
+const INSTALL_OWNER = (login: string) => `${login} is one of the install's owners, set with the orbit CLI: \`orbit owners rm ${login}\` changes that.`
 
 function role(value: unknown): Role {
   const r = String(value).toLowerCase() as Role
@@ -191,7 +191,7 @@ export async function mine() {
 
 const NO_ACCOUNT = "This dashboard is running without sign-in, so there's no account for a terminal to sign in as."
 
-/** A `forkrail login` waiting for an answer, by the code its terminal shows; null if there's none. */
+/** A `orbit login` waiting for an answer, by the code its terminal shows; null if there's none. */
 export async function cliLogin(code: string) {
   const { viewer } = await actor()
   const clean = tokens.cleanCode(code)
@@ -204,7 +204,7 @@ export async function decideCliLogin(code: string, approve: boolean) {
   const { viewer, by } = await actor()
   if (viewer.userId === null) throw new Error(NO_ACCOUNT)
   const clean = tokens.cleanCode(code)
-  if (!clean || !(await tokens.decideLogin(clean, viewer.userId, approve, by))) throw new Error('That code isn’t waiting any more. Run `forkrail login` again.')
+  if (!clean || !(await tokens.decideLogin(clean, viewer.userId, approve, by))) throw new Error('That code isn’t waiting any more. Run `orbit login` again.')
 }
 
 /** Sign one of the asker's terminals out. */

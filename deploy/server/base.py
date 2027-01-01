@@ -160,8 +160,8 @@ def link_inside(root, name, target):
 SOURCE = """The files of this system are taken unchanged from Amazon Linux 2023 packages, as AWS's Lambda images
 for Node.js and Python have them. `rpm -qa --root` on this folder lists the packages with their
 versions, and their licences are in this folder. The source of each is Amazon Linux 2023's source
-package of the same version: on Amazon Linux 2023, `dnf download --source NAME-VERSION`. The forkrail
-authors also provide it on request, for three years from each forkrail release that carries them.
+package of the same version: on Amazon Linux 2023, `dnf download --source NAME-VERSION`. The orbit
+authors also provide it on request, for three years from each orbit release that carries them.
 """
 
 SHIMS = ("pnpm", "pnpx", "yarn", "yarnpkg")
@@ -210,7 +210,7 @@ def build_tools(work, base):
             for file in files + [f for f in folders if os.path.islink(f"{folder}/{f}")]:
                 if not os.path.lexists(f"{to}/{file}"):
                     os.link(f"{folder}/{file}", f"{to}/{file}", follow_symlinks=False)
-    bin = f"{base}/build/opt/forkrail/bin"
+    bin = f"{base}/build/opt/orbit/bin"
     os.makedirs(bin)
     for tool in SHIMS:
         script(f"{bin}/{tool}", f'exec corepack {tool} "$@"')
@@ -230,7 +230,7 @@ def build_tools(work, base):
 def commands(work, base, arch):
     """The everyday commands Lambda's images haven't got, as the builder's image has them: in the
     system, and git in the builds' `/opt/git`, where only the install of a project's dependencies
-    looks for it (FORKRAIL_GIT)."""
+    looks for it (ORBIT_GIT)."""
     layers.machine(arch)
     layers.commands(f"{work}/commands.tar", layers.commands_packages(f"{os.path.dirname(layers.__file__)}/commands-{arch}.txt", f"{work}/packages"))
     with tarfile.open(f"{work}/commands.tar") as tar:
@@ -284,7 +284,7 @@ def main():
     # What the helper mounts over: the base is read-only, so they must be there.
     for folder in ("proc", "sys", "dev", "run", "tmp", "build", "var/lang", "var/task", "var/runtime", "opt"):
         os.makedirs(f"{base}/os/{folder}", exist_ok=True)
-    for file in ("var/runtime/bootstrap", "var/runtime/forkrail-runtime", "etc/resolv.conf", "etc/hosts"):
+    for file in ("var/runtime/bootstrap", "var/runtime/orbit-runtime", "etc/resolv.conf", "etc/hosts"):
         open(f"{base}/os/{file}", "a").close()
     with open(f"{base}/os/usr/share/licenses/SOURCE.txt", "w") as f:
         f.write(SOURCE)

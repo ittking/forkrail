@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
-const dir = await mkdtemp(path.join(tmpdir(), 'forkrail-image-'))
-process.env.FORKRAIL_IMAGE_DIR = dir
+const dir = await mkdtemp(path.join(tmpdir(), 'orbit-image-'))
+process.env.ORBIT_IMAGE_DIR = dir
 const { animated, fetchRemote, handler, immutable, isPrivate, maxAge, outputType, sniff } = await import('./index.mjs')
 const sharp = (await import('sharp')).default
 
@@ -50,7 +50,7 @@ test('a static PNG resized to the width, as WebP, and kept', async () => {
   assert.deepEqual([m.format, m.width, m.height], ['webp', 640, 480])
   const kept = JSON.parse(await readFile(path.join(dir, `${e.store}.meta.json`), 'utf8'))
   assert.equal(kept['content-type'], 'image/webp')
-  assert.equal(kept['forkrail-expires'], '0')
+  assert.equal(kept['orbit-expires'], '0')
   assert.equal((await readFile(path.join(dir, e.store))).length, a.bytes)
 })
 

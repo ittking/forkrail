@@ -1,4 +1,4 @@
-//! `forkrail firewall …`: a project's firewall, or the install's with `--install` (firewall.rs).
+//! `orbit firewall …`: a project's firewall, or the install's with `--install` (firewall.rs).
 //! Signed in, each op goes through the dashboard's API as you; with `--aws`, straight to the
 //! install. Every change is a draft until `publish`; `diff` shows what publishing would change.
 //!
@@ -380,7 +380,7 @@ pub enum GroupCommand {
         #[arg(long)]
         raw: bool,
     },
-    /// A new group, empty: put rules in it with `forkrail firewall group put`.
+    /// A new group, empty: put rules in it with `orbit firewall group put`.
     Add {
         project: String,
         name: String,
@@ -531,7 +531,7 @@ async fn send(via: &Via<'_>, scope: &Scope, op: Value) -> Result<Value> {
 
 async fn change(via: &Via<'_>, scope: &Scope, changes: Value) -> Result<()> {
     let answer = send(via, scope, json!({"op": "change", "changes": changes})).await?;
-    eprintln!("==> {}: draft {} (publish with `forkrail firewall publish {}`)", scope.label(), answer["staging"].as_str().unwrap_or("?"), scope_args(scope));
+    eprintln!("==> {}: draft {} (publish with `orbit firewall publish {}`)", scope.label(), answer["staging"].as_str().unwrap_or("?"), scope_args(scope));
     Ok(())
 }
 
@@ -706,7 +706,7 @@ fn defaults_op(rule: Option<String>, on: bool) -> Value {
     match rule {
         Some(id) => {
             let id = id.trim();
-            json!({"op": "default_rule", "id": id.strip_prefix(forkrail_common::default_rules::LOG_PREFIX).unwrap_or(id), "on": on})
+            json!({"op": "default_rule", "id": id.strip_prefix(orbit_common::default_rules::LOG_PREFIX).unwrap_or(id), "on": on})
         }
         None => json!({"op": "default_rules", "on": on}),
     }
@@ -725,7 +725,7 @@ fn print_defaults(project: &str, v: &Value) {
         println!("  {state:<3}  {:<18} {}{as_it_comes}: {}", r["id"].as_str().unwrap_or(""), r["name"].as_str().unwrap_or(""), examples.join(", "));
     }
     if !on {
-        println!("turn them on with `forkrail firewall defaults on {project}`");
+        println!("turn them on with `orbit firewall defaults on {project}`");
     }
 }
 
@@ -1001,7 +1001,7 @@ pub async fn run(via: Via<'_>, command: FirewallCommand) -> Result<()> {
                 config = inner;
             }
             let answer = send(&via, &scope, json!({"op": "replace", "config": config})).await?;
-            eprintln!("==> {}: draft {} (see it with `forkrail firewall diff {}`)", scope.label(), answer["staging"].as_str().unwrap_or("?"), scope_args(&scope));
+            eprintln!("==> {}: draft {} (see it with `orbit firewall diff {}`)", scope.label(), answer["staging"].as_str().unwrap_or("?"), scope_args(&scope));
         }
     }
     Ok(())

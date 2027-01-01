@@ -34,7 +34,7 @@ type Target = Environment
 /**
  * The environments a variable can be set for: production's and previews' are
  * what deployments run with; Development's are for running the app on your
- * machine (`forkrail env pull`), and only they can be read back.
+ * machine (`orbit env pull`), and only they can be read back.
  */
 const TARGETS: { value: Target; label: string }[] = [
   { value: 'production', label: 'project.production' },
@@ -55,7 +55,7 @@ const VALID_KEY = /^[A-Za-z_][A-Za-z0-9_]*$/
 export function keyProblem(key: string, t?: TFunction) {
   if (!key) return null
   if (!VALID_KEY.test(key)) return t ? t('project.envInvalidKey') : 'Letters, digits and underscores, not starting with a digit.'
-  if (reservedEnv(key)) return t ? t('project.envReservedKey') : 'Kept for the platform: AWS_LAMBDA_*, FORKRAIL_*, PATH, HOME, TZ and the like.'
+  if (reservedEnv(key)) return t ? t('project.envReservedKey') : 'Kept for the platform: AWS_LAMBDA_*, ORBIT_*, PATH, HOME, TZ and the like.'
   return null
 }
 
@@ -108,7 +108,7 @@ export function EnvView({ project }: { project?: string }) {
     <>
       <PageHeader
         title={project || !data.sample ? t('nav.env') : t('project.envShared')}
-        actions={project ? <Copyable text={`forkrail env pull --project ${project}`} className="rounded-xl bg-muted/60 py-1 pr-1 pl-3" /> : undefined}
+        actions={project ? <Copyable text={`orbit env pull --project ${project}`} className="rounded-xl bg-muted/60 py-1 pr-1 pl-3" /> : undefined}
         description={
           project
             ? t('project.envDescription', { install: t(onServer ? 'project.installServer' : 'project.installAccount') })

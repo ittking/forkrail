@@ -1,0 +1,20 @@
+{
+  "name": "orbit",
+  "version": "1.0.0",
+  "description": "使用 Orbit 部署预览、查看日志和管理生产版本。 Deploy previews, inspect logs and manage production deployments on Orbit.",
+  "author": {
+    "name": "OOPC Orbit",
+    "url": "https://orbit.oopc.cc"
+  },
+  "homepage": "https://orbit.oopc.cc/docs/agents",
+  "repository": "https://github.com/ittking/orbit",
+  "license": "Apache-2.0",
+  "keywords": [
+    "orbit",
+    "deploy",
+    "hosting",
+    "preview",
+    "logs",
+    "rollback"
+  ]
+}

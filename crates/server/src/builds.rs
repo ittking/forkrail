@@ -1,4 +1,4 @@
-//! Builds on a server: `forkrail-builder` (`crates/builder`) as it runs on Lambda, in a locked box
+//! Builds on a server: `orbit-builder` (`crates/builder`) as it runs on Lambda, in a locked box
 //! instead, as many at once as leave the apps the server (`turns.rs`).
 //!
 //! - A build is what the builder's function is asked asynchronously on AWS: a job, whose addresses
@@ -12,7 +12,7 @@
 //! - What a build runs that isn't on the server yet it asks for at the same place (`tools.rs`).
 //! - A project can have its repository's builds made on GitHub's machines, which then ask here for
 //!   the same things a box does (`github.rs`).
-//! - The end goes to control as Lambda's report of it does (`forkrail_cli::remote::finished`), also
+//! - The end goes to control as Lambda's report of it does (`orbit_cli::remote::finished`), also
 //!   when the box ended without an answer or its time ran out.
 
 use std::collections::{BTreeMap, HashMap};
@@ -24,18 +24,18 @@ use std::time::Duration;
 
 use anyhow::{Context, Result};
 use bytes::Bytes;
-use forkrail_cli::builder::ROOT_ENV;
-use forkrail_cli::deploy::Ctx;
-use forkrail_cli::package::NATIVE_PYTHON_ENV;
-use forkrail_cli::place;
-use forkrail_cli::report::Line;
-use forkrail_cli::state::{LONGEST_WAIT_S, now_ms};
-use forkrail_cli::track;
-use forkrail_common::boxes::{BUILD_API_PORT, BUILD_FOLDER, BUILD_SLOTS, HOST_ADDRESS, Job, Kind, Language, RUNTIME_FOR_PACKAGES, Start, TOOLS_IN_BUILD, TOOLS_PATH, ask, slot_of};
-use forkrail_common::install::{BUILDER_FUNCTION, BUILDS_TOPIC};
-use forkrail_common::own_cert;
-use forkrail_common::random_hex;
-use forkrail_logs::Logs;
+use orbit_cli::builder::ROOT_ENV;
+use orbit_cli::deploy::Ctx;
+use orbit_cli::package::NATIVE_PYTHON_ENV;
+use orbit_cli::place;
+use orbit_cli::report::Line;
+use orbit_cli::state::{LONGEST_WAIT_S, now_ms};
+use orbit_cli::track;
+use orbit_common::boxes::{BUILD_API_PORT, BUILD_FOLDER, BUILD_SLOTS, HOST_ADDRESS, Job, Kind, Language, RUNTIME_FOR_PACKAGES, Start, TOOLS_IN_BUILD, TOOLS_PATH, ask, slot_of};
+use orbit_common::install::{BUILDER_FUNCTION, BUILDS_TOPIC};
+use orbit_common::own_cert;
+use orbit_common::random_hex;
+use orbit_logs::Logs;
 use http_body_util::combinators::UnsyncBoxBody;
 use http_body_util::{BodyExt, Limited};
 use hyper::body::Incoming;
@@ -220,7 +220,7 @@ impl Builds {
         Ok(builds)
     }
 
-    pub async fn helper(&self, job: &Job) -> Result<Vec<forkrail_common::boxes::Running>, String> {
+    pub async fn helper(&self, job: &Job) -> Result<Vec<orbit_common::boxes::Running>, String> {
         ask(&self.0.settings.helper, job).await.map(|a| a.boxes)
     }
 
@@ -324,7 +324,7 @@ impl Builds {
             build.job["again"] = AGAIN.into();
         }
         if build.begun && !again {
-            let why = failed("Forkrail.Restarted", "the server restarted twice while it was building; deploy again");
+            let why = failed("Orbit.Restarted", "the server restarted twice while it was building; deploy again");
             self.over(&build, "RetriesExhausted", Err(why)).await;
             return None;
         }
@@ -334,11 +334,11 @@ impl Builds {
         }
         let waited_ms = now_ms().saturating_sub(build.sent_ms);
         if waited_ms > LONGEST_WAIT_S * 1000 {
-            self.over(&build, "EventAgeExceeded", Err(failed("Forkrail.Waited", "no builder was free"))).await;
+            self.over(&build, "EventAgeExceeded", Err(failed("Orbit.Waited", "no builder was free"))).await;
             return None;
         }
         if waited_ms > FRESH.as_millis() as u64 {
-            match forkrail_cli::remote::with_new_addresses(self.0.ctx, &build.job).await {
+            match orbit_cli::remote::with_new_addresses(self.0.ctx, &build.job).await {
                 Ok(job) => build.job = job,
                 Err(e) => warn!(build = %name, error = %format!("{e:#}"), "new addresses for a build that waited long"),
             }
@@ -353,7 +353,7 @@ impl Builds {
         // Others took memory that it would have had by itself.
         if turn.ran_out && turn.beside && !build.alone && has_failed(&answer) {
             info!(build = %name, held_mb = turn.holds_mb, "it ran out of memory beside others: once more, by itself");
-            match forkrail_cli::remote::once_more(self.0.ctx, &build.job).await {
+            match orbit_cli::remote::once_more(self.0.ctx, &build.job).await {
                 Ok(job) => {
                     build.job = job;
                     build.job["again"] = ALONE.into();
@@ -385,7 +385,7 @@ impl Builds {
         }
     }
 
-    /// What the dashboard and `forkrail server builds` ask (`functions.rs`).
+    /// What the dashboard and `orbit server builds` ask (`functions.rs`).
     pub async fn say(&self, request: &Value) -> Result<Value> {
         if request["op"] == "builds_at_once" {
             let at_once = match &request["at_once"] {
@@ -408,7 +408,7 @@ impl Builds {
 
     /// `build` was canceled before it began.
     pub async fn canceled(&self, build: &Build) {
-        self.over(build, "RetriesExhausted", Err(failed("Forkrail.Canceled", "it was canceled while it waited"))).await;
+        self.over(build, "RetriesExhausted", Err(failed("Orbit.Canceled", "it was canceled while it waited"))).await;
     }
 
     /// `build` has ended: control hears how, and it's off the list.
@@ -423,7 +423,7 @@ impl Builds {
     pub async fn running(&self, build: &Build, answer: oneshot::Sender<Answer>) -> Running {
         let text = |name: &str| build.job[name].as_str().unwrap_or_default().to_owned();
         let deployment = build.deployment().to_owned();
-        let environment = forkrail_cli::deploy::record(self.0.ctx, &deployment).await.map_or("", |r| r.target.as_str());
+        let environment = orbit_cli::deploy::record(self.0.ctx, &deployment).await.map_or("", |r| r.target.as_str());
         let mut job = build.job.clone();
         job["log_endpoint"] = format!("http://{HOST_ADDRESS}:{BUILD_API_PORT}{LINES_PATH}{deployment}/log").into();
         Running {
@@ -462,7 +462,7 @@ impl Builds {
         let start = Start { slot, kind: Kind::Build, id: name.to_owned(), layers: None, language: Language::None, memory_mb: self.0.settings.memory_mb, env, disk: None, weight: None };
         let made = self.helper(&Job::Start(start)).await;
         let answer = match made {
-            Err(e) => Err(failed("Forkrail.NoBox", &format!("no box to build in: {e}"))),
+            Err(e) => Err(failed("Orbit.NoBox", &format!("no box to build in: {e}"))),
             Ok(_) => tokio::select! {
                 Ok(answer) = &mut told => answer,
                 () = self.gone(slot) => match told.try_recv() {
@@ -555,12 +555,12 @@ impl Builds {
     /// The same from this server's own programs, which publish what a build made: deployment `id`'s
     /// key is checked against its record, as at the dashboard.
     pub async fn own_lines(&self, id: &str, request: Request<Incoming>) -> Response<Body> {
-        let Ok(record) = forkrail_cli::deploy::record(self.0.ctx, id).await else { return said(StatusCode::UNAUTHORIZED, "no such deployment".into()) };
-        let key = bearer(&request).map(|key| forkrail_common::hex(ring::digest::digest(&ring::digest::SHA256, key.as_bytes()).as_ref()));
+        let Ok(record) = orbit_cli::deploy::record(self.0.ctx, id).await else { return said(StatusCode::UNAUTHORIZED, "no such deployment".into()) };
+        let key = bearer(&request).map(|key| orbit_common::hex(ring::digest::digest(&ring::digest::SHA256, key.as_bytes()).as_ref()));
         if key.is_none() || key != record.log.as_ref().map(|l| l.key_sha256.clone()) {
             return said(StatusCode::UNAUTHORIZED, "wrong key".into());
         }
-        let ended = record.ended_at.as_deref().and_then(forkrail_cli::state::parse_rfc3339_ms);
+        let ended = record.ended_at.as_deref().and_then(orbit_cli::state::parse_rfc3339_ms);
         if !record.status_now().in_progress() && ended.is_none_or(|at| now_ms().saturating_sub(at) > LAST_LINES_MS) {
             return said(StatusCode::CONFLICT, "the deployment has ended".into());
         }
@@ -728,7 +728,7 @@ pub fn variables(memory_mb: u32) -> BTreeMap<String, String> {
         ("LANG", "en_US.UTF-8".to_owned()),
         ("TZ", ":UTC".to_owned()),
         // The base's own first, then the scripts that fetch the others and start them.
-        ("PATH", "/var/lang/bin:/usr/local/bin:/usr/bin/:/bin:/opt/bin:/opt/forkrail/bin:/opt/fetched/bin".to_owned()),
+        ("PATH", "/var/lang/bin:/usr/local/bin:/usr/bin/:/bin:/opt/bin:/opt/orbit/bin:/opt/fetched/bin".to_owned()),
         ("LD_LIBRARY_PATH", format!("/var/lang/lib:/lib64:/usr/lib64:{TOOLS_IN_BUILD}/python3.12/lib:{TOOLS_IN_BUILD}/python3.14/lib")),
         ("AWS_LAMBDA_RUNTIME_API", format!("{HOST_ADDRESS}:{BUILD_API_PORT}")),
         ("AWS_LAMBDA_FUNCTION_NAME", BUILDER_FUNCTION.to_owned()),
@@ -739,12 +739,12 @@ pub fn variables(memory_mb: u32) -> BTreeMap<String, String> {
         (place::SERVER_ENV, "1".to_owned()),
         (ROOT_ENV, BUILD_FOLDER.to_owned()),
         (NATIVE_PYTHON_ENV, "1".to_owned()),
-        ("FORKRAIL_PYTHON", "/var/lang/bin/python3.13".to_owned()),
-        ("FORKRAIL_BOOTSTRAP", RUNTIME_FOR_PACKAGES.to_owned()),
-        ("FORKRAIL_NODE_22", "/opt/fetched/node22".to_owned()),
-        ("FORKRAIL_RUST_CC", "/opt/fetched/cc".to_owned()),
-        ("FORKRAIL_NODE_CC", "/opt/fetched/cc".to_owned()),
-        ("FORKRAIL_GIT", "/opt/git/bin".to_owned()),
+        ("ORBIT_PYTHON", "/var/lang/bin/python3.13".to_owned()),
+        ("ORBIT_BOOTSTRAP", RUNTIME_FOR_PACKAGES.to_owned()),
+        ("ORBIT_NODE_22", "/opt/fetched/node22".to_owned()),
+        ("ORBIT_RUST_CC", "/opt/fetched/cc".to_owned()),
+        ("ORBIT_NODE_CC", "/opt/fetched/cc".to_owned()),
+        ("ORBIT_GIT", "/opt/git/bin".to_owned()),
     ]
     .map(|(name, value)| (name.to_owned(), value))
     .into()

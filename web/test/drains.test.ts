@@ -1,7 +1,7 @@
 // npm test
 //
 // A project's drains (src/lib/drains.ts): what the page and the API send is checked as the control
-// function checks it again (forkrail crates/cli/src/drains.rs), and what comes back never holds a
+// function checks it again (orbit crates/cli/src/drains.rs), and what comes back never holds a
 // secret or a header's value.
 
 import assert from 'node:assert/strict'
@@ -32,7 +32,7 @@ test('a new drain is checked as control checks it, and sent sorted and trimmed',
     [{ ...CREATE, sample: 101 }, /sample/],
     [{ ...CREATE, name: '' }, /name/],
     [{ ...CREATE, type: 'traces' }, /type/],
-    [{ ...CREATE, headers: [{ name: 'Content-Type', value: 'x' }] }, /set by Forkrail/],
+    [{ ...CREATE, headers: [{ name: 'Content-Type', value: 'x' }] }, /set by Orbit/],
     [{ ...CREATE, headers: [{ name: 'X-Bad Name', value: 'x' }] }, /letters/],
     [{ ...CREATE, secret: 'short' }, /16 to 256/],
     [{ ...CREATE, project: '../other' }, /project/],
@@ -74,11 +74,11 @@ test('custom headers are written one a line as Name: Value', () => {
   assert.match(headersOf('just a line').problem!, /Name: Value/)
   assert.match(headersOf('A: 1\na: 2').problem!, /once/)
   assert.match(headersOf(Array.from({ length: 11 }, (_, i) => `H${i}: v`).join('\n')).problem!, /At most 10/)
-  for (const h of RESERVED_HEADERS) assert.match(headersOf(`${h}: v`).problem!, /set by Forkrail/, h)
+  for (const h of RESERVED_HEADERS) assert.match(headersOf(`${h}: v`).problem!, /set by Orbit/, h)
 })
 
 test('deliveries are read from the one table, narrowed to the project, tests left out', () => {
-  assert.deepEqual([...DELIVERIES_SQL.matchAll(/\bforkrail\.(\w+)/g)].map((m) => m[1]), ['drain_deliveries'])
+  assert.deepEqual([...DELIVERIES_SQL.matchAll(/\borbit\.(\w+)/g)].map((m) => m[1]), ['drain_deliveries'])
   assert.match(DELIVERIES_SQL, /project = \{project:String\}/)
   assert.match(DELIVERIES_SQL, /drain IN \{drains:Array\(String\)\}/)
   for (const col of ['records', 'bytes', 'delivered', 'failed']) assert.match(DELIVERIES_SQL, new RegExp(`test = 0\\) AS ${col}`), col)
@@ -102,7 +102,7 @@ test('a drain is failing when its last payload failed, active once one was deliv
   assert.equal(testWords({ pending: false, ok: false, status: 403 }), 'Not delivered: the endpoint answered 403.')
 })
 
-test('the sources offered are those the routers send (forkrail crates/router/src/drains.rs Source)', () => {
+test('the sources offered are those the routers send (orbit crates/router/src/drains.rs Source)', () => {
   assert.deepEqual(SOURCES.map((s) => s.value).sort(), ['build', 'external', 'firewall', 'lambda', 'redirect', 'static'])
   assert.throws(() => checkDrainsOp({ ...CREATE, sources: ['edge'] }), /lambda/)
 })

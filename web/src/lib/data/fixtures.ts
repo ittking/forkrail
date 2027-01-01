@@ -153,7 +153,7 @@ export const STATIC_SAMPLES = new Set(['docs'])
 export const STAGED_SAMPLE = 'pricing'
 
 /**
- * Sites built with frameworks, as forkrail deploys them: the framework's own
+ * Sites built with frameworks, as orbit deploys them: the framework's own
  * adapter writes its output, which becomes several functions in one Lambda,
  * prerendered pages the routers keep, images resized on demand, middleware.
  */
@@ -332,7 +332,7 @@ export const SAMPLE_CONFIG: Record<string, unknown> = {
 }
 
 /** What a sample site's function starts: a Build Output's functions, or Next's entry (crates/cli/src/next.rs `ENTRY`). */
-const siteEntry = (project: string) => (SITES[project]?.next ? '.forkrail/next.mjs' : '.forkrail/functions.mjs')
+const siteEntry = (project: string) => (SITES[project]?.next ? '.orbit/next.mjs' : '.orbit/functions.mjs')
 
 const ALL_SPECS = [...SPECS, ...SITE_SPECS, ...TEST_SPECS]
 const specOf = (name: string) => ALL_SPECS.find((s) => s.name === name)
@@ -357,7 +357,7 @@ function projectOf(spec: Spec, now: number, isTest: boolean): Project {
     kind: isTest ? 'test' : 'api',
     runtime,
     entry: SITES[spec.name] ? siteEntry(spec.name) : runtime === 'nodejs24.x' ? 'server.mjs' : runtime === 'static' ? '' : 'api/main.py',
-    domains: spec.name === 'docs' ? ['example.com'] : SITES[spec.name] ? [spec.site] : isTest ? [] : spec.name === 'reviews' ? ['reviews.forkrail.com'] : [`${spec.name}.acme.dev`],
+    domains: spec.name === 'docs' ? ['example.com'] : SITES[spec.name] ? [spec.site] : isTest ? [] : spec.name === 'reviews' ? ['reviews.apps.oopc.cc'] : [`${spec.name}.acme.dev`],
     memoryMb: memory,
     maxDurationS: spec.maxDuration ?? 300,
     concurrent: true,
@@ -365,7 +365,7 @@ function projectOf(spec: Spec, now: number, isTest: boolean): Project {
     production: prod.id,
     autoAssignDomains: spec.name !== STAGED_SAMPLE,
     createdAt: monthStart(now) + (spec.movedDay - 1) * DAY + 9 * HOUR,
-    host: `${spec.name}.forkrail.com`,
+    host: `${spec.name}.apps.oopc.cc`,
     origin: isTest ? `test-apps/${spec.name === 'nodeapp' ? 'node-http' : 'python-fastapi'}` : SITES[spec.name] ? `../sites/${spec.name}` : `../apps/${spec.name}`,
     // The site deploys from its repository, so its domains can follow a branch.
     ...(spec.name === 'docs'
@@ -418,28 +418,28 @@ export function deploymentsOf(project: string, now: number): Deployment[] {
   let vWest = 0
   const plan: { target: 'production' | 'preview'; status: Deployment['status']; cmd: string; error?: string; promote?: boolean; redeploy?: boolean }[] = []
 
-  plan.push({ target: 'preview', status: 'error', cmd: 'forkrail deploy', error: pick(r, SITES[project] ? SITE_ERRORS : ERRORS) })
-  plan.push({ target: 'preview', status: 'ready', cmd: 'forkrail deploy' })
-  if (r() < 0.6) plan.push({ target: 'preview', status: 'ready', cmd: 'forkrail deploy --memory 768' })
-  plan.push({ target: 'production', status: 'ready', cmd: 'forkrail promote', promote: true })
+  plan.push({ target: 'preview', status: 'error', cmd: 'orbit deploy', error: pick(r, SITES[project] ? SITE_ERRORS : ERRORS) })
+  plan.push({ target: 'preview', status: 'ready', cmd: 'orbit deploy' })
+  if (r() < 0.6) plan.push({ target: 'preview', status: 'ready', cmd: 'orbit deploy --memory 768' })
+  plan.push({ target: 'production', status: 'ready', cmd: 'orbit promote', promote: true })
   const extra = 1 + Math.floor(r() * 4)
   for (let i = 0; i < extra; i++) {
     const roll = r()
-    if (roll < 0.25) plan.push({ target: 'preview', status: 'ready', cmd: 'forkrail deploy' })
-    else if (roll < 0.35) plan.push({ target: 'preview', status: 'canceled', cmd: 'forkrail deploy' })
+    if (roll < 0.25) plan.push({ target: 'preview', status: 'ready', cmd: 'orbit deploy' })
+    else if (roll < 0.35) plan.push({ target: 'preview', status: 'canceled', cmd: 'orbit deploy' })
     else if (roll < 0.45) {
-      plan.push({ target: 'preview', status: 'ready', cmd: 'forkrail deploy' })
-      plan.push({ target: 'production', status: 'ready', cmd: 'forkrail promote', promote: true })
-    } else plan.push({ target: 'production', status: 'ready', cmd: 'forkrail deploy --prod' })
+      plan.push({ target: 'preview', status: 'ready', cmd: 'orbit deploy' })
+      plan.push({ target: 'production', status: 'ready', cmd: 'orbit promote', promote: true })
+    } else plan.push({ target: 'production', status: 'ready', cmd: 'orbit deploy --prod' })
   }
   const sameSource = !isTest
-  if (sameSource) plan.push({ target: 'production', status: 'ready', cmd: project === 'listings' ? 'forkrail deploy --prod --same-source --memory 768' : 'forkrail deploy --prod --same-source' })
+  if (sameSource) plan.push({ target: 'production', status: 'ready', cmd: project === 'listings' ? 'orbit deploy --prod --same-source --memory 768' : 'orbit deploy --prod --same-source' })
   const buildingNow = ['listings', 'pricing', 'pyapp'].includes(project)
-  if (buildingNow) plan.push({ target: 'preview', status: 'building', cmd: 'forkrail deploy' })
+  if (buildingNow) plan.push({ target: 'preview', status: 'building', cmd: 'orbit deploy' })
   // Redeploys of builder-built previews, which build again from their kept source: one done, one building.
   if (project === 'marketplace') {
-    plan.push({ target: 'preview', status: 'ready', cmd: 'forkrail redeploy', redeploy: true })
-    plan.push({ target: 'preview', status: 'building', cmd: 'forkrail redeploy', redeploy: true })
+    plan.push({ target: 'preview', status: 'ready', cmd: 'orbit redeploy', redeploy: true })
+    plan.push({ target: 'preview', status: 'building', cmd: 'orbit redeploy', redeploy: true })
   }
 
   const span = Math.max(HOUR, now - start - 40 * MIN)
@@ -483,7 +483,7 @@ export function deploymentsOf(project: string, now: number): Deployment[] {
       packageBytes: Math.round((9 + dr() * 22) * 1024 * 1024),
       promotedFrom: p.promote && lastPreview ? lastPreview.id : null,
       error: p.error ?? null,
-      url: `${project}-${id}.forkrail.com`,
+      url: `${project}-${id}.apps.oopc.cc`,
       // Two projects in three have their repository connected, to show both kinds of card.
       ...(hash(`git:${project}`) % 3 ? { git: { repo: `maya/${project}`, branch: p.target === 'production' ? 'main' : 'fix', sha: hex(dr, 7), message: pick(dr, COMMITS) } } : {}),
     }
@@ -511,7 +511,7 @@ export function deploymentsOf(project: string, now: number): Deployment[] {
     }
     if (p.promote && lastPreview) {
       // A promotion reuses the preview's package and versions.
-      d.source = { ...lastPreview.source, command: 'forkrail promote' }
+      d.source = { ...lastPreview.source, command: 'orbit promote' }
       d.versions = lastPreview.versions
       d.packageBytes = lastPreview.packageBytes
       d.memoryMb = lastPreview.memoryMb
@@ -560,7 +560,7 @@ export function deploymentsOf(project: string, now: number): Deployment[] {
 /** What a site's build can stop at. */
 const SITE_ERRORS = [
   'build: `vite build` exited with 1: [vite]: Rollup failed to resolve import "$lib/server/stripe" from "src/routes/cart/+page.server.ts"',
-  "build: the Build Output's function /api/legacy runs on `python3.12`; forkrail runs a Build Output's Node and Edge functions",
+  "build: the Build Output's function /api/legacy runs on `python3.12`; orbit runs a Build Output's Node and Edge functions",
   'install: npm ci: package-lock.json is out of date with package.json (npm install to update it)',
 ]
 
@@ -581,7 +581,7 @@ const isTestProject = (name: string) => TEST_SPECS.some((s) => s.name === name)
 /** The steps a deployment goes through, with how long each takes (0: skipped). */
 function stepPlan(d: Deployment): { name: string; ms: number }[] {
   const r = rng(`build:${d.id}`)
-  // A redeploy built again from its kept source, in the builder: forkrail's own steps
+  // A redeploy built again from its kept source, in the builder: orbit's own steps
   // (crates/cli/src/buildlog.rs), as its log has them.
   if (d.redeployOf && d.remote) {
     const own: [string, number][] = [
@@ -593,7 +593,7 @@ function stepPlan(d: Deployment): { name: string; ms: number }[] {
     ]
     return own.map(([name, ms]) => ({ name, ms: Math.round(ms) }))
   }
-  const promote = d.source.command === 'forkrail promote'
+  const promote = d.source.command === 'orbit promote'
   const same = d.source.kind === 'same-source'
   // A static site builds with its framework and has no function to publish.
   const steps: [string, number][] = SITES[d.project] ? [
@@ -659,26 +659,26 @@ export function buildOf(d: Deployment, now: number): { steps: BuildStep[]; lines
   const r = rng(`lines:${d.id}`)
   const raw: [number, number, string, BuildLine['level']][] = []
   const at = (step: number, frac: number, text: string, level: BuildLine['level'] = 'info') => raw.push([step, frac, text, level])
-  const promote = d.source.command === 'forkrail promote'
-  at(0, 0, d.source.command ? `$ ${d.source.command}` : d.redeployOf ? `Redeploy of ${d.redeployOf}, from the dashboard` : '$ forkrail deploy', 'muted')
-  at(0, 0.1, `forkrail 0.9.0 on ${d.source.machine}: ${d.project}, ${d.target}`, 'muted')
+  const promote = d.source.command === 'orbit promote'
+  at(0, 0, d.source.command ? `$ ${d.source.command}` : d.redeployOf ? `Redeploy of ${d.redeployOf}, from the dashboard` : '$ orbit deploy', 'muted')
+  at(0, 0.1, `orbit 0.9.0 on ${d.source.machine}: ${d.project}, ${d.target}`, 'muted')
   if (d.redeployOf && d.remote) {
-    // Built again in the builder: its lines under forkrail's own steps.
-    at(0, 0.4, "Building in forkrail's builder: 4096 MB, linux aarch64, Node 24.22.3, Python 3.13.18")
+    // Built again in the builder: its lines under orbit's own steps.
+    at(0, 0.4, "Building in orbit's builder: 4096 MB, linux aarch64, Node 24.22.3, Python 3.13.18")
     at(0, 0.8, `source: ${(1 + r() * 3).toFixed(1)} MB, read in 0.3 s`)
     at(1, 0.1, '$ pnpm install --frozen-lockfile', 'muted')
     at(1, 0.9, `Done in ${(3 + r() * 3).toFixed(1)}s using pnpm v10.20.0`, 'muted')
     const lines = SITES[d.project]?.build ?? ['$ npm run build']
     lines.forEach((line, i) => at(2, 0.05 + (i / lines.length) * 0.85, line, 'muted'))
     at(3, 0.3, `Package: ${(d.packageBytes / 1024 / 1024).toFixed(1)} MB zip, ${d.memoryMb} MB for its functions`)
-    at(4, 0.1, `Publishing forkrail-app-${d.project} in us-east-1`)
+    at(4, 0.1, `Publishing orbit-app-${d.project} in us-east-1`)
     at(4, 0.5, `Version ${d.versions['us-east-1'] ?? 'next'} is live in us-east-1`)
   } else if (promote) {
     at(0, 0.6, `Promoting ${d.promotedFrom}: no build, its Lambda versions as they are`)
   } else if (SITES[d.project]) {
     const site = SITES[d.project]
     const o = site.outline
-    at(0, 0.8, site.next ? `framework: Next.js ${site.next.manifest.nextVersion}, from package.json; its own build, read through forkrail's adapter` : `framework: ${site.framework}, from package.json; its adapter writes the build output`)
+    at(0, 0.8, site.next ? `framework: Next.js ${site.next.manifest.nextVersion}, from package.json; its own build, read through orbit's adapter` : `framework: ${site.framework}, from package.json; its adapter writes the build output`)
     if (failAt === 0) at(0, 0.9, `Error: ${d.error}`, 'error')
     if (d.source.kind === 'same-source') {
       at(1, 0, 'Same files as production: reusing its build')
@@ -692,7 +692,7 @@ export function buildOf(d: Deployment, now: number): { steps: BuildStep[]; lines
       const m = site.next.manifest
       at(2, 0.2, `Next.js ${m.nextVersion}: ${m.functions.length} routes that run code, ${m.prerenders.length} paths made at build, ${m.staticFiles.length} static files`)
       if (m.middleware) at(2, 0.4, `${m.middleware.runtime === 'edge' ? 'middleware' : 'proxy'}: ${m.middleware.matchers.map((x) => x.source ?? 'every path').join(', ')}`)
-      at(2, 0.6, site.next.server === 'handlers' ? "server: direct handlers (each route's entry called by forkrail, no Next server in between)" : "server: Next's own (.next/standalone)")
+      at(2, 0.6, site.next.server === 'handlers' ? "server: direct handlers (each route's entry called by orbit, no Next server in between)" : "server: Next's own (.next/standalone)")
       site.next.warnings.forEach((w, i) => at(2, 0.7 + i * 0.05, w, 'warn'))
     } else {
       at(2, 0.2, `${site.framework}'s Build Output: ${o.functions.length} ${o.functions.length === 1 ? 'function' : 'functions'} (${named} names), ${12 + o.prerenders.length * 3} routes`)
@@ -700,12 +700,12 @@ export function buildOf(d: Deployment, now: number): { steps: BuildStep[]; lines
       if (o.images) at(2, 0.6, `image optimization: widths ${o.images.sizes.join(', ')}, ${o.images.formats.join(', ')}`)
       for (const m of o.middleware) at(2, 0.7, `Routing Middleware: ${m.entry ?? m.function} on ${m.matcher?.join(', ') ?? 'every path'}`)
     }
-    if (site.skew) at(2, 0.8, 'skew protection: on (FORKRAIL_SKEW_PROTECTION_ENABLED=1)')
+    if (site.skew) at(2, 0.8, 'skew protection: on (ORBIT_SKEW_PROTECTION_ENABLED=1)')
     if (failAt === 2) at(2, 0.9, `Error: ${d.error}`, 'error')
     at(3, 0.3, `Package: ${(d.packageBytes / 1024 / 1024).toFixed(1)} MB zip, ${d.memoryMb} MB for its functions (the most any asks for)`)
     if (d.status === 'canceled') at(3, 0.39, 'Canceled by maya', 'warn')
     at(4, 0.2, `static files: ${d.staticFiles?.files ?? 0} uploaded, and the routing program`)
-    at(5, 0.1, `Publishing forkrail-app-${d.project} in us-east-1`)
+    at(5, 0.1, `Publishing orbit-app-${d.project} in us-east-1`)
     at(5, 0.95, `Version ${d.versions['us-east-1'] ?? 'next'} is live in us-east-1`)
     if (!isTestProject(d.project)) at(6, 0.9, `Version ${d.versions['us-west-1'] ?? 'next'} is live in us-west-1`)
   } else if (STATIC_SAMPLES.has(d.project)) {
@@ -741,8 +741,8 @@ export function buildOf(d: Deployment, now: number): { steps: BuildStep[]; lines
     }
     at(2, 0.1, `Package: ${(d.packageBytes / 1024 / 1024).toFixed(1)} MB zip, sha256 ${d.source.packageSha}`)
     if (d.status === 'canceled') at(2, 0.39, 'Canceled by maya', 'warn')
-    at(3, 0.1, `Uploading to s3://forkrail-artifacts-us-east-1/${d.project}/${d.source.packageSha}.zip`)
-    at(4, 0.05, `Publishing forkrail-app-${d.project} in us-east-1`)
+    at(3, 0.1, `Uploading to s3://orbit-artifacts-us-east-1/${d.project}/${d.source.packageSha}.zip`)
+    at(4, 0.05, `Publishing orbit-app-${d.project} in us-east-1`)
     at(4, 0.6, 'Smoke test: a fresh worker starts the app and answers GET /')
     if (failAt === 4) at(4, 0.79, `Error: ${d.error}`, 'error')
     else at(4, 0.95, `Version ${d.versions['us-east-1'] ?? 'next'} is live in us-east-1, app listening after ${(0.6 + r() * 0.5).toFixed(2)} s`)
@@ -752,7 +752,7 @@ export function buildOf(d: Deployment, now: number): { steps: BuildStep[]; lines
   at(routeStep, 0.2, `Routing ${d.url}`)
   if (d.target === 'production') {
     const p = getProject(d.project, now)
-    at(routeStep, 0.7, `Production now answers on ${[...(p?.domains ?? []), `${d.project}.forkrail.com`].join(', ')}`)
+    at(routeStep, 0.7, `Production now answers on ${[...(p?.domains ?? []), `${d.project}.apps.oopc.cc`].join(', ')}`)
   }
   at(routeStep, 1, `Ready in ${(total / 1000).toFixed(1)} s`)
 
@@ -1048,7 +1048,7 @@ function makeRow(project: string, t: number, seed: string, now: number): LogRow 
     deployment: currentId(project, now),
     environment: 'production',
     method: route.startsWith('/search') && r() < 0.15 ? 'POST' : 'GET',
-    host: project === 'reviews' ? 'reviews.forkrail.com' : TEST_SPECS.includes(spec) ? `${project}.forkrail.com` : `${project}.acme.dev`,
+    host: project === 'reviews' ? 'reviews.apps.oopc.cc' : TEST_SPECS.includes(spec) ? `${project}.apps.oopc.cc` : `${project}.acme.dev`,
     path: concretePath(route, r),
     query: queryFor(route, r),
     route,
@@ -1272,8 +1272,8 @@ const FIXED_PARTS: Record<string, [string, string, string, number][]> = {
     ['Encryption keys', 'Key for env var values, us-east-1', '$1 a month', 1],
     ['Encryption keys', 'Key for env var values, us-west-1', '$1 a month', 1],
     ['Health checks', 'listings.acme.dev, with HTTPS and latency', '$2.5 a month', 2.5],
-    ['Alarms', 'forkrail-5xx', '$0.1 a month', 0.1],
-    ['Alarms', 'forkrail-health-listings.acme.dev', '$0.1 a month', 0.1],
+    ['Alarms', 'orbit-5xx', '$0.1 a month', 0.1],
+    ['Alarms', 'orbit-health-listings.acme.dev', '$0.1 a month', 0.1],
     ['Metrics the alarms watch', 'Requests', '$0.3 a month', 0.3],
     ['Metrics the alarms watch', 'Errors5xx', '$0.3 a month', 0.3],
     ['Metrics the alarms watch', 'P95', '$0.3 a month', 0.3],
@@ -1282,8 +1282,8 @@ const FIXED_PARTS: Record<string, [string, string, string, number][]> = {
 
 /** What an install does in the background each day: label, detail, price, how much, of what, and its cost. */
 const BACKGROUND: [string, string, string, number, string, number][] = [
-  ['Watching the queues', "forkrail's own queues being asked for work, day and night", '$0.40 per million', 52_000, 'requests', 0.0208],
-  ["forkrail's own logs", "What its own functions write down, not your projects' logs", '$0.50 per GB', 9, 'MB', 0.0044],
+  ['Watching the queues', "orbit's own queues being asked for work, day and night", '$0.40 per million', 52_000, 'requests', 0.0208],
+  ["orbit's own logs", "What its own functions write down, not your projects' logs", '$0.50 per GB', 9, 'MB', 0.0044],
   ['Opening its own settings', 'About 15 requests an hour to the encryption keys', '$3.00 per million', 360, 'requests', 0.0011],
   ['Audit trail', 'A record of each change to your projects and deployments', '$1.00 per million', 940, 'events', 0.0009],
   ['Reading your bill', 'For the free use and the tax on this page, once a day', '$0.01 a question', 2, 'requests', 0.02],
@@ -1671,8 +1671,8 @@ export function infrastructure(now: number): Infrastructure {
       healthy: true,
       series,
       services: [
-        { name: 'forkrail-router', cpuPct: last.cpu * 0.62, memMb: 96 + r() * 20 },
-        { name: 'forkrail-vector', cpuPct: last.cpu * 0.21, memMb: 142 + r() * 30 },
+        { name: 'orbit-router', cpuPct: last.cpu * 0.62, memMb: 96 + r() * 20 },
+        { name: 'orbit-vector', cpuPct: last.cpu * 0.21, memMb: 142 + r() * 30 },
         { name: 'amazon-ssm-agent', cpuPct: 0.3, memMb: 38 },
         { name: 'systemd-journald', cpuPct: 0.1, memMb: 21 },
       ],
@@ -1680,23 +1680,23 @@ export function infrastructure(now: number): Infrastructure {
   }
   return {
     routers: [mk('us-east-1', 'i-0a1b2c3d4e5f60718', '203.0.113.11', 0.72), mk('us-west-1', 'i-0b2c3d4e5f6071829', '203.0.113.12', 0.28)],
-    accelerator: { name: 'forkrail', ips: ['203.0.113.10', '203.0.113.20'], ports: 'TCP 80, 443', healthCheck: 'HTTP :80 /_forkrail/health every 10 s', status: 'deployed' },
+    accelerator: { name: 'orbit', ips: ['203.0.113.10', '203.0.113.20'], ports: 'TCP 80, 443', healthCheck: 'HTTP :80 /_orbit/health every 10 s', status: 'deployed' },
     analytics: { ok: true, version: 'ClickHouse 26.8.9.10', diskUsedGb: 6.8, diskGb: 50, storedGb: 0.84, totalRows: 41_870_000, lagS: 2.1 },
     lambda: [
       { region: 'us-east-1', concurrencyNow: 7, concurrencyPeak24h: 41, limit: 400, functions: 47, codeBytes: 9.9 * 2 ** 30, codeLimitBytes: 300 * 2 ** 30 },
       { region: 'us-west-1', concurrencyNow: 2, concurrencyPeak24h: 12, limit: 400, functions: 40, codeBytes: 8.1 * 2 ** 30, codeLimitBytes: 300 * 2 ** 30 },
     ],
     machines: [
-      sampleMachine('i-0a1b2c3d4e5f60718', 'us-east-1', 'forkrail-router', 't4g.small', 20),
-      sampleMachine('i-0b2c3d4e5f6071829', 'us-west-1', 'forkrail-router', 't4g.small', 20),
-      sampleMachine('i-0c3d4e5f607182930', 'us-east-1', 'forkrail-analytics', 't4g.medium', 50),
+      sampleMachine('i-0a1b2c3d4e5f60718', 'us-east-1', 'orbit-router', 't4g.small', 20),
+      sampleMachine('i-0b2c3d4e5f6071829', 'us-west-1', 'orbit-router', 't4g.small', 20),
+      sampleMachine('i-0c3d4e5f607182930', 'us-east-1', 'orbit-analytics', 't4g.medium', 50),
     ],
     regionOptions: [
       ['us-east-2', 0.0168], ['us-west-2', 0.0168], ['ca-central-1', 0.0184], ['eu-central-1', 0.0192], ['eu-west-1', 0.0184], ['eu-west-2', 0.0188],
       ['ap-south-1', 0.0112], ['ap-southeast-1', 0.0212], ['ap-southeast-2', 0.0212], ['ap-northeast-1', 0.0216], ['sa-east-1', 0.0268],
     ].map(([region, hourly]) => ({ region: region as string, hourly: hourly as number })),
     certificates: [
-      { name: '*.forkrail.com', domains: 2, expiresAt: monthStart(now) + 81 * DAY, issuer: "Let's Encrypt R13" },
+      { name: '*.apps.oopc.cc', domains: 2, expiresAt: monthStart(now) + 81 * DAY, issuer: "Let's Encrypt R13" },
       { name: '*.acme.dev', domains: 2, expiresAt: monthStart(now) + 84 * DAY, issuer: "Let's Encrypt R12" },
     ],
   }
@@ -1775,7 +1775,7 @@ function sampleDomains(project: string, now: number): Domain[] {
         config: 'valid',
         certificate: 'issued',
         serves: null,
-        dns: here('docs.forkrail.com'),
+        dns: here('docs.apps.oopc.cc'),
         cert: issued(12),
         check: looked(5 * HOUR, 7 * HOUR, 'http'),
         addedAt: p.createdAt + 3 * HOUR,
@@ -1787,7 +1787,7 @@ function sampleDomains(project: string, now: number): Domain[] {
         config: 'valid',
         certificate: 'pending',
         serves: preview?.id ?? null,
-        dns: here('docs.forkrail.com'),
+        dns: here('docs.apps.oopc.cc'),
         cert: null,
         check: looked(40_000, 20_000, 'http'),
         addedAt: now - 3 * MIN,
@@ -1837,7 +1837,7 @@ export function domainsOf(project: string, now: number): Domain[] {
   const created = p.createdAt
   // Each API's own, added before domains recorded who added them, and before the router said how each stands.
   const own: Domain[] = p.domains
-    .filter((d) => !d.endsWith('.forkrail.com') && d.endsWith('.acme.dev'))
+    .filter((d) => !d.endsWith('.apps.oopc.cc') && d.endsWith('.acme.dev'))
     .map((name) => {
       const failed = project === 'catalog'
       const checked = project === 'listings' || failed
@@ -1851,7 +1851,7 @@ export function domainsOf(project: string, now: number): Domain[] {
         certificate: failed ? 'renewal-failed' : 'issued',
         serves: p.production,
         records: [],
-        dns: { pointsHere: true, cname: `${project}.forkrail.com`, addresses: SAMPLE_ADDRESSES, delegated: false, cloudflare: checked, proxied: false, problem: null, zone: 'acme.dev', host: 'cloudflare' },
+        dns: { pointsHere: true, cname: `${project}.apps.oopc.cc`, addresses: SAMPLE_ADDRESSES, delegated: false, cloudflare: checked, proxied: false, problem: null, zone: 'acme.dev', host: 'cloudflare' },
         cert: failed ? { issuer: ISSUER, issuedAt: now - 84 * DAY, expiresAt: now + 6 * DAY } : { issuer: ISSUER, issuedAt: monthStart(now) - 6 * DAY, expiresAt: monthStart(now) + 84 * DAY },
         check: !checked
           ? null
@@ -1867,15 +1867,15 @@ export function domainsOf(project: string, now: number): Domain[] {
     ...own,
     ...sampleDomains(project, now),
     {
-      name: `${project}.forkrail.com`,
+      name: `${project}.apps.oopc.cc`,
       project,
-      kind: 'forkrail',
+      kind: 'orbit',
       mode: { kind: 'production' },
       wildcard: false,
       config: 'valid',
       certificate: 'issued',
       serves: p.production,
-      records: SAMPLE_ADDRESSES.map((ip) => ({ type: 'A', fqdn: '*.forkrail.com', name: '*', value: ip, purpose: 'serve', required: true })),
+      records: SAMPLE_ADDRESSES.map((ip) => ({ type: 'A', fqdn: '*.apps.oopc.cc', name: '*', value: ip, purpose: 'serve', required: true })),
       dns: { pointsHere: true, cname: null, addresses: SAMPLE_ADDRESSES, delegated: false, cloudflare: false, proxied: false, problem: null, zone: null, host: null },
       cert: { issuer: "Let's Encrypt R13", issuedAt: monthStart(now) - 9 * DAY, expiresAt: monthStart(now) + 81 * DAY },
       check: null,
@@ -1967,7 +1967,7 @@ export function team(): Team {
   return {
     slug: 'acme',
     name: 'Acme',
-    hosting: { kind: 'own-aws', profile: 'forkrail', regions: ['us-east-1', 'us-west-1'] },
+    hosting: { kind: 'own-aws', profile: 'orbit', regions: ['us-east-1', 'us-west-1'] },
     createdAt: Date.UTC(2026, 10, 3, 10),
   }
 }
@@ -2055,7 +2055,7 @@ export function pagePreview(project: string, id: string | undefined, now: number
   const d = id ? deploymentsOf(project, now).find((x) => x.id === id) : deploymentsOf(project, now).find((x) => x.current)
   if (!p || !d || d.status !== 'ready') return null
   const r = rng(`preview:${project}:${d.id}`)
-  const url = d.current ? `https://${project}.forkrail.com/` : `https://${d.url}/`
+  const url = d.current ? `https://${project}.apps.oopc.cc/` : `https://${d.url}/`
   const at = Math.floor(now / (5 * MIN)) * 5 * MIN - Math.floor(r() * 30) * MIN
   if (project === 'docs' || SITES[project]) {
     const title = project === 'docs' ? 'Docs' : `${project[0].toUpperCase()}${project.slice(1)}`
@@ -2258,7 +2258,7 @@ function runRow(project: string, s: ScheduleSpec, key: string, at: number, manua
     deployment: currentId(project, now),
     environment: 'production',
     method: s.method ?? 'GET',
-    host: `${project}.forkrail.com`,
+    host: `${project}.apps.oopc.cc`,
     path: s.path,
     query: '',
     route: s.path,
@@ -2280,7 +2280,7 @@ function runRow(project: string, s: ScheduleSpec, key: string, at: number, manua
     country: '-',
     city: '',
     asOrg: '',
-    agent: 'forkrail-cron/1.0',
+    agent: 'orbit-cron/1.0',
     appLines: lines,
     outgoing: [],
     schedule: key,
@@ -2663,7 +2663,7 @@ export function emailConfig(now: number): EmailConfig {
   return {
     mode: 'ses',
     fromEmail: 'notifications@acme.dev',
-    fromName: 'forkrail',
+    fromName: 'orbit',
     sesRegion: 'us-east-1',
     smtpHost: '',
     smtpPort: 587,
@@ -2691,7 +2691,7 @@ export function webhooks(now: number): Webhook[] {
   return [
     {
       id: 'a7c3e9f01b24',
-      url: 'https://hooks.acme.dev/forkrail',
+      url: 'https://hooks.acme.dev/orbit',
       events: ['deployment.succeeded', 'deployment.error', 'deployment.promoted', 'attack.detected'],
       projects: 'all',
       createdAt: now - 5 * DAY,

@@ -4,8 +4,8 @@
  * members and sessions; logs and metrics stay in ClickHouse, and what the
  * routers serve stays in S3.
  *
- * On forkrail the box is reached through the router (egress `postgres`): the
- * runtime gives this app FORKRAIL_EGRESS_POSTGRES=127.0.0.1:<port> and carries
+ * On orbit the box is reached through the router (egress `postgres`): the
+ * runtime gives this app ORBIT_EGRESS_POSTGRES=127.0.0.1:<port> and carries
  * each connection to the router, which connects to the box. TLS runs end to end
  * inside that, so the name isn't checked; the box's own certificate is pinned,
  * as for ClickHouse. On a laptop the box is reached at its public address (it
@@ -30,33 +30,33 @@ export type Query = postgres.Sql | postgres.TransactionSql
 
 type Endpoint = { private_ip?: string; public_ip: string; postgres_port?: number; postgres_database?: string; postgres_user?: string }
 
-const PASSWORD_PARAM = '/forkrail/web/postgres'
+const PASSWORD_PARAM = '/orbit/web/postgres'
 const onLambda = !!process.env.AWS_LAMBDA_FUNCTION_NAME
 /** For development only: keep the tables in another schema, so tests never touch the real ones. */
-const SCHEMA = onLambda ? undefined : process.env.FORKRAIL_POSTGRES_SCHEMA
+const SCHEMA = onLambda ? undefined : process.env.ORBIT_POSTGRES_SCHEMA
 /** Any number, the same in every dashboard: one server migrates at a time. */
 const MIGRATION_LOCK = 7_305_001
 
 /** Whether this server has a way to the database at all. */
 export function reachable() {
-  return !onLambda || !!process.env.FORKRAIL_EGRESS_POSTGRES
+  return !onLambda || !!process.env.ORBIT_EGRESS_POSTGRES
 }
 
 async function connect(): Promise<Sql> {
   if (!reachable()) {
-    throw new Error("This deployment can't reach Postgres: its project needs the egress target `postgres` (forkrail project <name> --egress analytics,postgres) and its router the target's address.")
+    throw new Error("This deployment can't reach Postgres: its project needs the egress target `postgres` (orbit project <name> --egress analytics,postgres) and its router the target's address.")
   }
   const [endpoint, pem, password] = await Promise.all([getJson<Endpoint>('state/analytics/endpoint.json'), getObject('state/analytics/ca.pem'), secret(PASSWORD_PARAM)])
   if (!endpoint?.postgres_port || !pem) throw new Error('This install has no Postgres yet: deploy/aws/analytics.sh postgres sets it up.')
-  if (SCHEMA && !/^[a-z_][a-z0-9_]{0,40}$/.test(SCHEMA)) throw new Error('FORKRAIL_POSTGRES_SCHEMA: lowercase letters, digits and _')
+  if (SCHEMA && !/^[a-z_][a-z0-9_]{0,40}$/.test(SCHEMA)) throw new Error('ORBIT_POSTGRES_SCHEMA: lowercase letters, digits and _')
   const pinned = new X509Certificate(pem).fingerprint256
-  const egress = process.env.FORKRAIL_EGRESS_POSTGRES?.split(':')
-  const host = egress ? egress[0] : process.env.FORKRAIL_CLICKHOUSE_PRIVATE ? (endpoint.private_ip ?? endpoint.public_ip) : endpoint.public_ip
+  const egress = process.env.ORBIT_EGRESS_POSTGRES?.split(':')
+  const host = egress ? egress[0] : process.env.ORBIT_CLICKHOUSE_PRIVATE ? (endpoint.private_ip ?? endpoint.public_ip) : endpoint.public_ip
   return postgres({
     host,
     port: egress ? Number(egress[1]) : endpoint.postgres_port,
-    database: endpoint.postgres_database ?? 'forkrail',
-    username: endpoint.postgres_user ?? 'forkrail_web',
+    database: endpoint.postgres_database ?? 'orbit',
+    username: endpoint.postgres_user ?? 'orbit_web',
     password,
     ssl: {
       ca: pem,
@@ -70,7 +70,7 @@ async function connect(): Promise<Sql> {
     max_lifetime: 10 * 60,
     connect_timeout: 10,
     onnotice: () => {},
-    connection: { application_name: 'forkrail-dashboard', ...(SCHEMA ? { search_path: SCHEMA } : {}) },
+    connection: { application_name: 'orbit-dashboard', ...(SCHEMA ? { search_path: SCHEMA } : {}) },
     // Ids fit a JavaScript number with room to spare (GitHub's are below 2^32).
     types: { bigint: { to: 20, from: [20], parse: (x: string) => Number(x), serialize: (x: number) => String(x) } },
   })

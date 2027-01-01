@@ -1,7 +1,7 @@
 /*
  * Everything the pages read, as server functions. By default they answer from
- * forkrail itself: the CLI's state in S3, ClickHouse on the analytics box, and
- * the AWS APIs (`server/live.ts`). With FORKRAIL_DATA=sample they answer from
+ * orbit itself: the CLI's state in S3, ClickHouse on the analytics box, and
+ * the AWS APIs (`server/live.ts`). With ORBIT_DATA=sample they answer from
  * seeded sample data instead (`server/sample.ts`). Pages only see these shapes.
  */
 
@@ -61,7 +61,7 @@ import { SPEND_LOOKS, type SpendOp, type SpendView, checkSpendOp } from './spend
 import { type UpgradeOp, checkUpgradeOp } from './updates'
 import { WEB_RANGE_DEFAULT, type WebEnv, type WebFilters, type WebRange, isWebEnv, isWebRange, webFilters } from './web-analytics'
 
-const SAMPLE = process.env.FORKRAIL_DATA === 'sample'
+const SAMPLE = process.env.ORBIT_DATA === 'sample'
 
 /**
  * The data behind every function, loaded on the server only, once the asker's
@@ -397,7 +397,7 @@ export const saveKeepWarm = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const r = await act({ action: 'settings', project: data.project, keep_warm: data.environments })
     if (r.ok && !(r.result && typeof r.result === 'object' && 'keep_warm' in r.result)) {
-      return { ok: false as const, error: "This install's control function is older than keep-warm, so nothing changed: release forkrail's backend, then save again." }
+      return { ok: false as const, error: "This install's control function is older than keep-warm, so nothing changed: release orbit's backend, then save again." }
     }
     return r
   })
@@ -447,7 +447,7 @@ export const saveAnalytics = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const r = await act({ action: 'settings', project: data.project, analytics: data.enabled })
     if (r.ok && !(r.result && typeof r.result === 'object' && 'analytics' in r.result)) {
-      return { ok: false as const, error: "This install's control function is older than Web Analytics, so nothing changed: release forkrail's backend, then try again." }
+      return { ok: false as const, error: "This install's control function is older than Web Analytics, so nothing changed: release orbit's backend, then try again." }
     }
     return r
   })
@@ -493,7 +493,7 @@ export const fetchServerRoom = createServerFn({ method: 'GET' }).handler(async (
   return (await import('../server/this-server.ts')).serverRoom()
 })
 
-/** On a server of one's own: what `forkrail server doctor` finds; `again` looks anew. An owner's. */
+/** On a server of one's own: what `orbit server doctor` finds; `again` looks anew. An owner's. */
 export const fetchCheckUp = createServerFn({ method: 'GET' })
   .validator((d: { again: boolean }) => ({ again: d.again === true }))
   .handler(async ({ data }) => {
@@ -548,7 +548,7 @@ export const fetchShell = createServerFn({ method: 'GET' }).handler(async () => 
   const me = t.members.find((m) => m.handle.toLowerCase() === viewer.login.toLowerCase())
   const user: Member = src.sample ? t.members[0] : { ...me, handle: viewer.login, name: viewer.name, github: viewer.via === 'link' ? null : viewer.login, role, joinedAt: me?.joinedAt ?? 0, avatar: viewer.avatar ?? me?.avatar ?? null }
   const people = t.members.map((m) => ({ handle: m.handle, name: m.name, avatar: m.avatar ?? null }))
-  // Where this dashboard is, for the commands and addresses its pages show (`forkrail login …`, the MCP server's).
+  // Where this dashboard is, for the commands and addresses its pages show (`orbit login …`, the MCP server's).
   const [{ getRequest }, { originOf }] = await Promise.all([import('@tanstack/react-start/server'), import('../server/auth.ts')])
   const { onServer } = await import('../server/place.ts')
   return { now: Date.now(), team: t.team, teams: [t.team], user, people, sample: src.sample, /** On a server of one's own, not AWS (server/place.ts). */ server: onServer, dashboard: originOf(getRequest()) }
@@ -651,7 +651,7 @@ export const endSessions = createServerFn({ method: 'POST' })
   .validator((d: { id?: string; others?: boolean }) => (d.others ? ('others' as const) : { id: String(d.id ?? '') }))
   .handler(async ({ data }) => (await people()).endSessions(data))
 
-/** A `forkrail login` waiting for an answer, by the code its terminal shows; null if there's none (any more). */
+/** A `orbit login` waiting for an answer, by the code its terminal shows; null if there's none (any more). */
 export const fetchCliLogin = createServerFn({ method: 'GET' })
   .validator((d: { code: string }) => ({ code: String(d.code ?? '').slice(0, 40) }))
   .handler(async ({ data }) => ({ now: Date.now(), login: await (await people()).cliLogin(data.code) }))
@@ -661,12 +661,12 @@ export const decideCliLogin = createServerFn({ method: 'POST' })
   .validator((d: { code: string; approve: boolean }) => ({ code: String(d.code ?? '').slice(0, 40), approve: d.approve === true }))
   .handler(async ({ data }) => (await people()).decideCliLogin(data.code, data.approve))
 
-/** Sign one of your terminals out (`forkrail logout` does the same from the terminal). */
+/** Sign one of your terminals out (`orbit logout` does the same from the terminal). */
 export const revokeTerminal = createServerFn({ method: 'POST' })
   .validator((d: { id: string }) => ({ id: String(d.id ?? '') }))
   .handler(async ({ data }) => (await people()).revokeTerminal(data.id))
 
-/* ── changes, through forkrail's control function ─────────────── */
+/* ── changes, through orbit's control function ─────────────── */
 
 const DEPLOYMENT_ID = /^[a-z0-9-]{1,64}$/
 const PROJECT = /^[a-z0-9-]{1,40}$/
@@ -732,7 +732,7 @@ export const projectRouting = createServerFn({ method: 'POST' })
     const set = d.set === 'routes' ? 'routes' : 'redirects'
     const op = d.request?.op
     if (typeof op !== 'string' || !(set === 'routes' ? ROUTES_OPS : REDIRECTS_OPS).includes(op)) throw new Error('Not something that can be asked')
-    if (op === 'import' && JSON.stringify(d.request).length > MAX_IMPORT) throw new Error('That file is too large to import here: use `forkrail redirects import`')
+    if (op === 'import' && JSON.stringify(d.request).length > MAX_IMPORT) throw new Error('That file is too large to import here: use `orbit redirects import`')
     // The action and the project are this function's to say, never the op's.
     if ('action' in d.request || 'project' in d.request) throw new Error('Not something that can be asked')
     return { project: checked(d.project, PROJECT, 'project'), set, request: d.request } as { project: string; set: 'redirects' | 'routes'; request: RedirectsOp | RoutesOp }
@@ -974,7 +974,7 @@ export const spendOp = createServerFn({ method: 'POST' })
 /* ── updates ─────────────────────────────────────────────────── */
 
 /**
- * Which release of forkrail the install runs, the newest one out, and an
+ * Which release of orbit the install runs, the newest one out, and an
  * upgrade or a going back as it goes (server/updates.ts). Anyone signed in may
  * look; what the upgrader said, and why it stopped, are only an owner's.
  */
@@ -1162,7 +1162,7 @@ export const saveFunctionRegions = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const r = await act({ action: 'settings', project: data.project, regions: data.regions })
     if (r.ok && !(r.result && typeof r.result === 'object' && 'regions' in r.result)) {
-      return { ok: false as const, error: "This install's control function is older than function regions, so nothing changed: release forkrail's backend, then save again." }
+      return { ok: false as const, error: "This install's control function is older than function regions, so nothing changed: release orbit's backend, then save again." }
     }
     return r
   })
@@ -1197,10 +1197,10 @@ export const saveFunctionSettings = createServerFn({ method: 'POST' })
     const r = await act({ action: 'settings', project: data.project, memory_mb: data.memoryMb, max_duration_s: data.maxDurationS, fluid: data.concurrent, max_inflight: data.maxInflight, copies: data.copies, disk_gb: data.diskGb, priority: data.busy?.priority, wait_s: data.busy?.waitS, overflow: data.busy?.overflow, framework: data.framework, ...data.build })
     // A control function from before the setting ignores it, and answers without it.
     if (r.ok && data.maxInflight !== undefined && !(r.result && typeof r.result === 'object' && 'max_inflight' in r.result)) {
-      return { ok: false as const, error: "This install's control function is older than requests per instance, so that didn't change: release forkrail's backend, then save again." }
+      return { ok: false as const, error: "This install's control function is older than requests per instance, so that didn't change: release orbit's backend, then save again." }
     }
     if (r.ok && data.build !== undefined && !(r.result && typeof r.result === 'object' && 'build_command' in r.result)) {
-      return { ok: false as const, error: "This install's control function is older than Build and Output Settings, so they didn't change: release forkrail's backend, then save again." }
+      return { ok: false as const, error: "This install's control function is older than Build and Output Settings, so they didn't change: release orbit's backend, then save again." }
     }
     return r
   })

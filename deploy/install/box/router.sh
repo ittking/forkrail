@@ -1,7 +1,7 @@
 #!/bin/bash
-# Runs as root on the router, through SSM Run Command, when `forkrail install` sets it up
+# Runs as root on the router, through SSM Run Command, when `orbit install` sets it up
 # (crates/cli/src/install/boxes.rs): the router as deploy/aws/router-init.sh and test-env.sh `push`
-# make it on an install set up by hand. Its systemd unit (forkrail-router@blue and @green, for
+# make it on an install set up by hand. Its systemd unit (orbit-router@blue and @green, for
 # restarts with no gap), the TCP settings, the log export to S3 every 10 minutes, the GeoIP
 # databases, Vector (the router's log files to the analytics box), then the router itself.
 # Safe to run again: it writes everything again and restarts the router beside the running one.
@@ -27,30 +27,30 @@ imds() {
 INSTANCE=$(imds instance-id)
 
 step "the router's user, settings and unit"
-useradd --system --shell /sbin/nologin forkrail 2>/dev/null || true
-mkdir -p /opt/forkrail /etc/forkrail
+useradd --system --shell /sbin/nologin orbit 2>/dev/null || true
+mkdir -p /opt/orbit /etc/orbit
 {
   cat "$FILES/router.env"
-  echo "FORKRAIL_ROUTER_ID=$INSTANCE"
-} > /etc/forkrail/router.env.new
-chmod 644 /etc/forkrail/router.env.new
-mv -f /etc/forkrail/router.env.new /etc/forkrail/router.env
+  echo "ORBIT_ROUTER_ID=$INSTANCE"
+} > /etc/orbit/router.env.new
+chmod 644 /etc/orbit/router.env.new
+mv -f /etc/orbit/router.env.new /etc/orbit/router.env
 
 # Workers outside a VPC dial the router's public address: its Elastic IP.
-cat > /opt/forkrail/start.sh <<'EOF'
+cat > /opt/orbit/start.sh <<'EOF'
 #!/bin/bash
 set -euo pipefail
 imds=http://169.254.169.254/latest
 token=$(curl -sf -X PUT "$imds/api/token" -H 'X-aws-ec2-metadata-token-ttl-seconds: 60')
 ip=$(curl -sf -H "X-aws-ec2-metadata-token: $token" "$imds/meta-data/public-ipv4")
-export FORKRAIL_TUNNEL_ADDR="$ip:7443"
-exec /opt/forkrail/forkrail-router
+export ORBIT_TUNNEL_ADDR="$ip:7443"
+exec /opt/orbit/orbit-router
 EOF
-chmod 755 /opt/forkrail/start.sh
+chmod 755 /opt/orbit/start.sh
 
-cat > /etc/systemd/system/forkrail-router@.service <<UNIT
+cat > /etc/systemd/system/orbit-router@.service <<UNIT
 [Unit]
-Description=forkrail router (%i)
+Description=orbit router (%i)
 After=network-online.target
 Wants=network-online.target
 StartLimitIntervalSec=0
@@ -63,17 +63,17 @@ NotifyAccess=main
 TimeoutStartSec=600
 # Stopping closes the listeners at once, then lets requests in flight finish (up to 30 s).
 TimeoutStopSec=45
-User=forkrail
+User=orbit
 # Two routers at once each take one of the tunnel ports; the log goes to hourly files.
-Environment=FORKRAIL_TUNNEL_LISTEN=0.0.0.0:7443,0.0.0.0:7444
-Environment=FORKRAIL_LOG_DIR=/var/log/forkrail
+Environment=ORBIT_TUNNEL_LISTEN=0.0.0.0:7443,0.0.0.0:7444
+Environment=ORBIT_LOG_DIR=/var/log/orbit
 Environment=MALLOC_MMAP_THRESHOLD_=1048576
-LogsDirectory=forkrail
-StateDirectory=forkrail/redirects forkrail/bots forkrail/pages forkrail/keepwarm forkrail/edge-config
-EnvironmentFile=/etc/forkrail/router.env
+LogsDirectory=orbit
+StateDirectory=orbit/redirects orbit/bots orbit/pages orbit/keepwarm orbit/edge-config
+EnvironmentFile=/etc/orbit/router.env
 # The binary staged beside it goes in place; without one (after a reboot, say), the latest from S3.
-ExecStartPre=+/bin/sh -c 'if [ -f /opt/forkrail/forkrail-router.new ]; then mv -f /opt/forkrail/forkrail-router.new /opt/forkrail/forkrail-router; else /usr/bin/aws s3 --region $REGION cp --quiet s3://$BUCKET/forkrail-router /opt/forkrail/forkrail-router; fi; chmod 755 /opt/forkrail/forkrail-router'
-ExecStart=/opt/forkrail/start.sh
+ExecStartPre=+/bin/sh -c 'if [ -f /opt/orbit/orbit-router.new ]; then mv -f /opt/orbit/orbit-router.new /opt/orbit/orbit-router; else /usr/bin/aws s3 --region $REGION cp --quiet s3://$BUCKET/orbit-router /opt/orbit/orbit-router; fi; chmod 755 /opt/orbit/orbit-router'
+ExecStart=/opt/orbit/start.sh
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 OOMScoreAdjust=-900
 Restart=always
@@ -86,31 +86,31 @@ UNIT
 
 step "TCP settings"
 # Connections queued on a router that stops are handed to the one beside it, not reset.
-echo 'net.ipv4.tcp_migrate_req = 1' > /etc/sysctl.d/90-forkrail.conf
-sysctl -q -p /etc/sysctl.d/90-forkrail.conf
+echo 'net.ipv4.tcp_migrate_req = 1' > /etc/sysctl.d/90-orbit.conf
+sysctl -q -p /etc/sysctl.d/90-orbit.conf
 bash "$FILES/tcp-tuning.sh" || echo "tcp: the tuning didn't apply; the router runs with Linux's defaults" >&2
 
 step "the log export (S3 and CloudWatch, every 10 minutes)"
-install -m 755 "$FILES/log-export.sh" /opt/forkrail/log-export.sh
-install -m 644 "$FILES/log-export.py" /opt/forkrail/log-export.py
-cat > /etc/systemd/system/forkrail-log-export.service <<UNIT
+install -m 755 "$FILES/log-export.sh" /opt/orbit/log-export.sh
+install -m 644 "$FILES/log-export.py" /opt/orbit/log-export.py
+cat > /etc/systemd/system/orbit-log-export.service <<UNIT
 [Unit]
-Description=forkrail: router log to S3, request metrics to CloudWatch
+Description=orbit: router log to S3, request metrics to CloudWatch
 
 [Service]
 Type=oneshot
 OOMScoreAdjust=500
 # As the router's own user, which owns the log folder: run as root, a link the router left
 # there would have root write wherever it pointed.
-User=forkrail
-StateDirectory=forkrail-log-export
-Environment=HOME=/var/lib/forkrail-log-export
+User=orbit
+StateDirectory=orbit-log-export
+Environment=HOME=/var/lib/orbit-log-export
 Environment=AWS_REGION=$REGION
-ExecStart=/opt/forkrail/log-export.sh $BUCKET
+ExecStart=/opt/orbit/log-export.sh $BUCKET
 UNIT
-cat > /etc/systemd/system/forkrail-log-export.timer <<'UNIT'
+cat > /etc/systemd/system/orbit-log-export.timer <<'UNIT'
 [Unit]
-Description=forkrail log export every 10 minutes
+Description=orbit log export every 10 minutes
 
 [Timer]
 OnCalendar=*:0/10
@@ -121,15 +121,15 @@ AccuracySec=10s
 WantedBy=timers.target
 UNIT
 systemctl daemon-reload
-systemctl enable --quiet --now forkrail-log-export.timer
+systemctl enable --quiet --now orbit-log-export.timer
 
 step "GeoIP databases (DB-IP Lite, CC BY 4.0)"
 if bash "$FILES/geoip.sh"; then :; else echo "GeoIP: not installed this time; visitors' locations stay empty until the daily timer gets them" >&2; fi
 
 step "the router's log sink (the analytics box)"
-(umask 077; aws ssm get-parameter --name /forkrail/clickhouse/ingest --with-decryption --query Parameter.Value --output text > /etc/forkrail/ch_password.new)
-chown forkrail:forkrail /etc/forkrail/ch_password.new
-mv -f /etc/forkrail/ch_password.new /etc/forkrail/ch_password
+(umask 077; aws ssm get-parameter --name /orbit/clickhouse/ingest --with-decryption --query Parameter.Value --output text > /etc/orbit/ch_password.new)
+chown orbit:orbit /etc/orbit/ch_password.new
+mv -f /etc/orbit/ch_password.new /etc/orbit/ch_password
 
 step "Vector"
 if ! /opt/vector/bin/vector --version 2>/dev/null | grep -q "^vector $(basename "$VECTOR_KEY" | sed -n 's/^vector-\([0-9.]*\)-.*/\1/p') "; then
@@ -142,11 +142,11 @@ fi
 mkdir -p /etc/vector
 grep -v '^#TLS#$' "$FILES/vector.yaml" | sed -e "s|@REGION@|$REGION|" -e "s|@INSTANCE@|$INSTANCE|" -e "s|@ENDPOINT@|$CLICKHOUSE_URL|" > /etc/vector/vector.yaml
 chmod 644 /etc/vector/vector.yaml
-install -m 600 /etc/forkrail/ch_password /etc/vector/ch_password
+install -m 600 /etc/orbit/ch_password /etc/vector/ch_password
 chown root:root /etc/vector/ch_password
-cat > /etc/systemd/system/forkrail-vector.service <<'UNIT'
+cat > /etc/systemd/system/orbit-vector.service <<'UNIT'
 [Unit]
-Description=forkrail: the router's log to ClickHouse (Vector)
+Description=orbit: the router's log to ClickHouse (Vector)
 After=network-online.target
 Wants=network-online.target
 
@@ -168,30 +168,30 @@ RestartSec=5
 WantedBy=multi-user.target
 UNIT
 systemctl daemon-reload
-systemctl enable --quiet forkrail-vector
+systemctl enable --quiet orbit-vector
 
 step "the router"
-aws s3 cp --quiet "s3://$BUCKET/forkrail-router" /opt/forkrail/forkrail-router.new
-chmod 755 /opt/forkrail/forkrail-router.new
+aws s3 cp --quiet "s3://$BUCKET/orbit-router" /opt/orbit/orbit-router.new
+chmod 755 /opt/orbit/orbit-router.new
 active=""
-for color in blue green; do systemctl is-active --quiet "forkrail-router@$color" && active=$color; done
+for color in blue green; do systemctl is-active --quiet "orbit-router@$color" && active=$color; done
 next=blue; [ "$active" = blue ] && next=green
 started=$(date +%s%N)
-if ! systemctl start "forkrail-router@$next"; then
+if ! systemctl start "orbit-router@$next"; then
   echo "the router didn't get ready:" >&2
-  journalctl -u "forkrail-router@$next" --no-pager -n 40 >&2
-  systemctl stop "forkrail-router@$next" 2>/dev/null || true
+  journalctl -u "orbit-router@$next" --no-pager -n 40 >&2
+  systemctl stop "orbit-router@$next" 2>/dev/null || true
   exit 1
 fi
-systemctl enable --quiet "forkrail-router@$next"
+systemctl enable --quiet "orbit-router@$next"
 if [ -n "$active" ]; then
-  systemctl disable --quiet "forkrail-router@$active"
-  systemctl stop "forkrail-router@$active"
+  systemctl disable --quiet "orbit-router@$active"
+  systemctl stop "orbit-router@$active"
 fi
-echo "router: forkrail-router@$next serving, ready after $(( ($(date +%s%N) - started) / 1000000 )) ms"
+echo "router: orbit-router@$next serving, ready after $(( ($(date +%s%N) - started) / 1000000 )) ms"
 
 # Vector starts once the router has written its first log file.
-systemctl restart forkrail-vector
+systemctl restart orbit-vector
 sleep 3
-systemctl is-active --quiet forkrail-vector || { echo "Vector didn't start:" >&2; journalctl -u forkrail-vector --no-pager -n 20 >&2; exit 1; }
+systemctl is-active --quiet orbit-vector || { echo "Vector didn't start:" >&2; journalctl -u orbit-vector --no-pager -n 20 >&2; exit 1; }
 echo "vector: running"

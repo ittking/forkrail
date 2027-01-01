@@ -1,20 +1,20 @@
-// forkrail's Next.js adapter. The CLI writes this file into the build's scratch folder and names it
+// orbit's Next.js adapter. The CLI writes this file into the build's scratch folder and names it
 // in NEXT_ADAPTER_PATH (Next 15.5, and 16.2 and later: 16.0 and 16.1 would build their pages in
 // minimal mode with one); it is never added to the project. It does two things:
 //
 // - `modifyConfig`: asks Next for its standalone server (`output: 'standalone'`), which is what
-//   forkrail runs, and sets the shared cache's handlers when the build names them (see "The cache
+//   orbit runs, and sets the shared cache's handlers when the build names them (see "The cache
 //   seam" below). A static export (`output: 'export'`) is left as it is.
 // - `onBuildComplete` (Next 16.2 and later, whose Adapters API hands over every output; defined
-//   only there, FORKRAIL_NEXT_OUTPUTS=1): writes
-//   what forkrail's manifest is made from to `<distDir>/forkrail-next.json`, and under `handlers`
+//   only there, ORBIT_NEXT_OUTPUTS=1): writes
+//   what orbit's manifest is made from to `<distDir>/orbit-next.json`, and under `handlers`
 //   in it what a server that calls Next's entrypoints directly needs of the same build: every
 //   output's entry file, `config`, `edgeRuntime` and traced files (one table, each file once, by
 //   its path from the repository's root). That part holds the keys Next puts in an Edge entry's
 //   environment: the file is read by the CLI and never packaged. Before 16.2 the context has
 //   another shape and nothing is written: the CLI reads `.next`'s own manifests instead.
 //
-// The cache seam: FORKRAIL_NEXT_CACHE_HANDLERS, when set, is JSON
+// The cache seam: ORBIT_NEXT_CACHE_HANDLERS, when set, is JSON
 //   { "cacheHandler": "/abs/handler.js", "cacheHandlers": { "default": "/abs/x.js", ... },
 //     "cacheMaxMemorySize": 0 }
 // and each key given is put in the config as it is. Nothing sets it yet.
@@ -22,17 +22,17 @@
 const fs = require('node:fs')
 const path = require('node:path')
 
-const OUTPUT = 'forkrail-next.json'
+const OUTPUT = 'orbit-next.json'
 const FORMAT = 1
 
 function cacheSeam() {
-  const raw = process.env.FORKRAIL_NEXT_CACHE_HANDLERS
+  const raw = process.env.ORBIT_NEXT_CACHE_HANDLERS
   if (!raw) return null
   try {
     const seam = JSON.parse(raw)
     return seam && typeof seam === 'object' ? seam : null
   } catch {
-    throw new Error("forkrail: FORKRAIL_NEXT_CACHE_HANDLERS isn't JSON")
+    throw new Error("orbit: ORBIT_NEXT_CACHE_HANDLERS isn't JSON")
   }
 }
 
@@ -52,7 +52,7 @@ function fn(kind, o, projectDir) {
 }
 
 const adapter = {
-  name: 'forkrail',
+  name: 'orbit',
 
   modifyConfig(config) {
     if (config.output === 'export') return config
@@ -180,7 +180,7 @@ async function onBuildComplete(ctx) {
 // Next 15.5 to 16.1 make the context they'd hand the hook with a pass of their own over the build,
 // which fails on some apps (15.5's Pages Router with i18n: `Invariant: failed to find source route
 // /en/isr`), and its shape isn't the one read here: `.next`'s manifests say the same. So the hook
-// is there only from 16.2, which the CLI says with FORKRAIL_NEXT_OUTPUTS=1.
-if (process.env.FORKRAIL_NEXT_OUTPUTS === '1') adapter.onBuildComplete = onBuildComplete
+// is there only from 16.2, which the CLI says with ORBIT_NEXT_OUTPUTS=1.
+if (process.env.ORBIT_NEXT_OUTPUTS === '1') adapter.onBuildComplete = onBuildComplete
 
 module.exports = adapter

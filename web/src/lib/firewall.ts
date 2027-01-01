@@ -1,6 +1,6 @@
 /*
  * A project's firewall as the pages see it: the configuration's shape
- * (crates/common/src/firewall.rs in forkrail/forkrail), what the control
+ * (crates/common/src/firewall.rs in ittking/orbit), what the control
  * function answers (crates/cli/src/firewall.rs), what the access log says the
  * firewall did with each request, and the ops checked before anything goes
  * to the control function, which checks them again. Nothing here reaches AWS:
@@ -113,7 +113,7 @@ export function checkFirewallOp(d: unknown): { project: string; request: Firewal
   if (typeof o.project !== 'string' || !PROJECT.test(o.project)) throw new Error('Not a valid project name')
   const op = FIREWALL_OPS.find((x) => x === r.op)
   if (!op) throw new Error(`op: one of ${FIREWALL_OPS.join(', ')}`)
-  if (JSON.stringify(r).length > MAX_OP_BYTES) throw new Error('That change is too large to send at once: use `forkrail firewall`')
+  if (JSON.stringify(r).length > MAX_OP_BYTES) throw new Error('That change is too large to send at once: use `orbit firewall`')
   const version = (v: unknown) => {
     if (v === undefined || v === null || v === '') return undefined
     if (typeof v !== 'string' || !VERSION.test(v)) throw new Error('Not a valid version')

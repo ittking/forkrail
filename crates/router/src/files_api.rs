@@ -41,8 +41,8 @@ use std::time::Duration;
 
 use aws_sdk_s3::primitives::ByteStream;
 use bytes::{Bytes, BytesMut};
-use forkrail_common::files::{self as wire, CONTROL_TOKEN};
-use forkrail_common::prices::Meter;
+use orbit_common::files::{self as wire, CONTROL_TOKEN};
+use orbit_common::prices::Meter;
 use http_body_util::BodyExt;
 use hyper::body::Incoming;
 use hyper::header::{CONTENT_LENGTH, CONTENT_TYPE, HeaderMap, HeaderValue};
@@ -360,7 +360,7 @@ async fn after(call: &Call<'_>, pathname: &str, write: &Write, answer: &Value) {
     let Some((url, payload)) = call.auth.limits().and_then(|p| p.callback.clone()) else { return };
     let body = json!({"type": "blob.upload-completed", "payload": {"blob": answer, "tokenPayload": payload}}).to_string();
     let signature = match &call.auth {
-        Auth::Client { token, .. } => forkrail_common::hex(&wire::hmac_sha256(token.as_bytes(), body.as_bytes())),
+        Auth::Client { token, .. } => orbit_common::hex(&wire::hmac_sha256(token.as_bytes(), body.as_bytes())),
         Auth::Presigned(_) => crate::files_presign::sign_webhook(&call.key, call.store(), body.as_bytes()),
         Auth::Rw { .. } => return,
     };
@@ -924,7 +924,7 @@ async fn put_optimized(call: &Call<'_>, req: Request<Incoming>, from_url: bool) 
     // bucket's rule for `images/`.
     let mut once = [0u8; 16];
     ring::rand::SecureRandom::fill(&ring::rand::SystemRandom::new(), &mut once).expect("randomness");
-    let kept = crate::images::result_key(&format!("files.{}", call.store()), "files", &forkrail_common::hex(&once), width, quality, format.as_deref());
+    let kept = crate::images::result_key(&format!("files.{}", call.store()), "files", &orbit_common::hex(&once), width, quality, format.as_deref());
     let owner = crate::spend::Owner::new(&wire::spend_name(call.store()), "", crate::spend::ledger().region());
     let job = crate::images::Job {
         source,

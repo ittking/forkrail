@@ -6,9 +6,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use anyhow::{Context, Result, anyhow, bail};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
-use forkrail_cli::fetch::Http;
-use forkrail_cli::state::rfc3339;
-use forkrail_common::random_hex;
+use orbit_cli::fetch::Http;
+use orbit_cli::state::rfc3339;
+use orbit_common::random_hex;
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
 
@@ -42,7 +42,7 @@ pub async fn send(http: &Http, server: &Server<'_>, from: &From<'_>, to: &str, m
         }
     }
     let at = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
-    let id = format!("<{}@{}>", random_hex(16), from.address.rsplit_once('@').map_or("forkrail", |(_, domain)| domain));
+    let id = format!("<{}@{}>", random_hex(16), from.address.rsplit_once('@').map_or("orbit", |(_, domain)| domain));
     let message = message(from, to, mail, &id, at);
     let all = async {
         let tcp = tokio::time::timeout(CONNECT, TcpStream::connect((server.host, server.port))).await;
@@ -104,7 +104,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Talk<S> {
     /// What the server can do.
     async fn hello(&mut self) -> Result<Vec<String>> {
         // A name of ours says nothing that its address doesn't.
-        self.say("EHLO forkrail", &[250]).await
+        self.say("EHLO orbit", &[250]).await
     }
 
     /// Once it's encrypted: sign in, and hand the message over.
@@ -141,7 +141,7 @@ fn valid(address: &str) -> bool {
 
 /// The whole message, its text and its HTML, with CRLF lines of a length that any server takes.
 fn message(from: &From<'_>, to: &str, mail: &Written, id: &str, at: u64) -> String {
-    let part = format!("forkrail-{}", random_hex(12));
+    let part = format!("orbit-{}", random_hex(12));
     let name: String = from.name.chars().filter(|c| !c.is_control()).collect();
     let sender = if name.trim().is_empty() { from.address.to_owned() } else { format!("{} <{}>", encoded(name.trim()), from.address) };
     let mut out = format!("From: {sender}\r\nTo: {to}\r\nSubject: {}\r\nDate: {}\r\nMessage-ID: {id}\r\nMIME-Version: 1.0\r\nAuto-Submitted: auto-generated\r\nContent-Type: multipart/alternative; boundary=\"{part}\"\r\n", encoded(&mail.subject), date(at));
@@ -193,7 +193,7 @@ mod tests {
         for bad in ["", "a", "a@b", "a@b.c\r\nBcc: d@e.f", "a b@c.de", "<a@b.cd>", "a@b@c.de"] {
             assert!(!valid(bad), "{bad:?}");
         }
-        assert!(valid("ada+forkrail@example.co.uk"));
+        assert!(valid("ada+orbit@example.co.uk"));
     }
 
     #[test]
@@ -233,7 +233,7 @@ mod tests {
         talk.hear(&[220]).await.unwrap();
         talk.rest(&server, "a@example.com", "b@example.com", "Subject: x\r\n\r\nbody").await.unwrap();
         drop(talk);
-        assert_eq!(heard.await.unwrap(), "EHLO forkrail\r\nAUTH PLAIN AGFkYQBzM2NyZXQ=\r\nMAIL FROM:<a@example.com>\r\nRCPT TO:<b@example.com>\r\nDATA\r\nSubject: x\r\n\r\nbody\r\n.\r\nQUIT\r\n");
+        assert_eq!(heard.await.unwrap(), "EHLO orbit\r\nAUTH PLAIN AGFkYQBzM2NyZXQ=\r\nMAIL FROM:<a@example.com>\r\nRCPT TO:<b@example.com>\r\nDATA\r\nSubject: x\r\n\r\nbody\r\n.\r\nQUIT\r\n");
     }
 
     #[tokio::test]
@@ -243,6 +243,6 @@ mod tests {
         let server = Server { host: "smtp.example.com", port: 587, tls: false, login: Some(("ada", "no")) };
         let wrong = Talk(BufReader::new(ours)).rest(&server, "a@example.com", "b@example.com", "").await.unwrap_err();
         assert_eq!(wrong.to_string(), "the mail server answered 535: 5.7.8 Wrong password");
-        assert!(heard.await.unwrap().starts_with("EHLO forkrail\r\nAUTH LOGIN\r\nYWRh\r\nbm8=\r\n"));
+        assert!(heard.await.unwrap().starts_with("EHLO orbit\r\nAUTH LOGIN\r\nYWRh\r\nbm8=\r\n"));
     }
 }

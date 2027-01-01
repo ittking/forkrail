@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: "2010-09-09"
-# The install's cost allocation tag, active in Billing: every forkrail resource carries
-# project=forkrail, and with the tag key active AWS's bill tells the install's costs apart from
+# The install's cost allocation tag, active in Billing: every orbit resource carries
+# project=orbit, and with the tag key active AWS's bill tells the install's costs apart from
 # anything else in the account. The guard's daily bill check (crates/guard) and the backstop
 # (spend-backstop.yaml) read the bill by it.
 #
@@ -14,7 +14,7 @@ AWSTemplateFormatVersion: "2010-09-09"
 #
 # Needs the account's billing (a standalone or management account; a member of an AWS
 # Organization can't, and its management account activates it instead).
-Description: forkrail's cost allocation tag (project), activated in Billing so the install's own costs can be read from AWS's bill.
+Description: orbit's cost allocation tag (project), activated in Billing so the install's own costs can be read from AWS's bill.
 Metadata:
   AWSToolsMetrics:
     AWSAgentToolkit: aws-cloudformation@3
@@ -29,14 +29,14 @@ Resources:
   LogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: /aws/lambda/forkrail-cost-tags
+      LogGroupName: /aws/lambda/orbit-cost-tags
       RetentionInDays: 30
 
   Role:
     Type: AWS::IAM::Role
     Properties:
-      RoleName: forkrail-cost-tags
-      Description: Activates forkrail's cost allocation tag in Billing, once per stack change.
+      RoleName: orbit-cost-tags
+      Description: Activates orbit's cost allocation tag in Billing, once per stack change.
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -64,8 +64,8 @@ Resources:
   Function:
     Type: AWS::Lambda::Function
     Properties:
-      FunctionName: forkrail-cost-tags
-      Description: Activates forkrail's cost allocation tag (deploy/install/cost-tags.yaml); runs only when the stack changes.
+      FunctionName: orbit-cost-tags
+      Description: Activates orbit's cost allocation tag (deploy/install/cost-tags.yaml); runs only when the stack changes.
       Runtime: python3.13
       Architectures: [arm64]
       Handler: index.handler
@@ -89,14 +89,14 @@ Resources:
                       )
                       if out.get("Errors"):
                           reason = "; ".join(f'{e.get("TagKey")}: {e.get("Code")} {e.get("Message")}' for e in out["Errors"])
-                          cfnresponse.send(event, context, cfnresponse.FAILED, {}, "forkrail-cost-tags", reason=reason[:900])
+                          cfnresponse.send(event, context, cfnresponse.FAILED, {}, "orbit-cost-tags", reason=reason[:900])
                           return
                       tags = ce.list_cost_allocation_tags(TagKeys=keys).get("CostAllocationTags", [])
                       print({t["TagKey"]: t["Status"] for t in tags})
                   # Deleting leaves the tags active: the bill checks need them.
-                  cfnresponse.send(event, context, cfnresponse.SUCCESS, {"TagKeys": ",".join(keys)}, "forkrail-cost-tags")
+                  cfnresponse.send(event, context, cfnresponse.SUCCESS, {"TagKeys": ",".join(keys)}, "orbit-cost-tags")
               except Exception as e:
-                  cfnresponse.send(event, context, cfnresponse.FAILED, {}, "forkrail-cost-tags", reason=str(e)[:900])
+                  cfnresponse.send(event, context, cfnresponse.FAILED, {}, "orbit-cost-tags", reason=str(e)[:900])
 
   Activate:
     Type: Custom::CostAllocationTags

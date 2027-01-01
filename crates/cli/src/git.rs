@@ -96,19 +96,19 @@ mod tests {
     #[test]
     fn github_remotes() {
         for url in [
-            "https://github.com/soorower/forkrail.git",
-            "https://github.com/soorower/forkrail",
-            "https://github.com/soorower/forkrail/",
-            "https://GitHub.com/soorower/forkrail.git",
-            "git@github.com:soorower/forkrail.git",
-            "git@github.com:soorower/forkrail",
-            "ssh://git@github.com/soorower/forkrail.git",
-            "ssh://git@ssh.github.com:443/soorower/forkrail.git",
-            "git://github.com/soorower/forkrail.git",
+            "https://github.com/soorower/orbit.git",
+            "https://github.com/soorower/orbit",
+            "https://github.com/soorower/orbit/",
+            "https://GitHub.com/soorower/orbit.git",
+            "git@github.com:soorower/orbit.git",
+            "git@github.com:soorower/orbit",
+            "ssh://git@github.com/soorower/orbit.git",
+            "ssh://git@ssh.github.com:443/soorower/orbit.git",
+            "git://github.com/soorower/orbit.git",
             // A token in the URL stays out of the record.
-            "https://x-access-token:ghp_secret@github.com/soorower/forkrail.git\n",
+            "https://x-access-token:ghp_secret@github.com/soorower/orbit.git\n",
         ] {
-            assert_eq!(github_repo(url).as_deref(), Some("soorower/forkrail"), "{url}");
+            assert_eq!(github_repo(url).as_deref(), Some("soorower/orbit"), "{url}");
         }
         assert_eq!(github_repo("git@github.com:vercel/next.js.git").as_deref(), Some("vercel/next.js"));
         for url in [
@@ -146,7 +146,7 @@ mod tests {
     }
 
     fn temp_dir() -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("forkrail-git-{}", forkrail_common::random_hex(6)));
+        let dir = std::env::temp_dir().join(format!("orbit-git-{}", orbit_common::random_hex(6)));
         std::fs::create_dir_all(&dir).unwrap();
         // Through symlinks, as `deploy` hands it over (macOS's /var is one).
         dir.canonicalize().unwrap()

@@ -1,9 +1,7 @@
 {
-  "monthly_usd": 55,
-  "min_cli": "0.4.0",
+  "monthly_usd": 0,
+  "min_cli": "1.0.0",
   "notes": [
-    "A server of your own can be connected to Forkrail Cloud, which then stands in front of the projects you choose. It's optional, Cloud opens it step by step, and nothing changes on a server that isn't connected.",
-    "Builds with many static files are faster, on AWS and on a server, and a build that's canceled while it's being published leaves nothing behind.",
-    "This release needs CLI 0.4.0 or later on every computer that deploys with AWS credentials. Coming from 0.3.0 or newer, your apps need no new deployment."
+    "First OOPC Orbit release for Ubuntu 24.04 on Linux x86_64."
   ]
 }

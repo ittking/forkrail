@@ -1,4 +1,4 @@
-//! The install's CloudFront real-time log stream (`FORKRAIL_EDGE_STREAM`), for installs whose
+//! The install's CloudFront real-time log stream (`ORBIT_EDGE_STREAM`), for installs whose
 //! distribution answers some requests itself: from its cache, with a redirect to HTTPS, or with an
 //! error of its own. Those never reach a router, so no router's proxy can count them (the ones
 //! that do are counted there: `spend::Ledger::edge_request`). CloudFront writes a line for every
@@ -6,7 +6,7 @@
 //! no router saw to the ledger, for the project whose host it asked for: the request, the viewer
 //! function's run and the bytes sent to the viewer, at CloudFront's prices for the viewer's zone.
 //! The other routers see it with the next month to date they read (`budgets.rs`), like any other
-//! router's spend. Off by default: without `FORKRAIL_EDGE_STREAM` nothing here runs.
+//! router's spend. Off by default: without `ORBIT_EDGE_STREAM` nothing here runs.
 //!
 //! **One reader.** Reading a provisioned shard costs nothing, and a shard takes five reads a
 //! second, so one router reads and no function sits in between. Which one is a lease in the
@@ -35,7 +35,7 @@
 //!   (`Meter::EdgeLogLines`), the install's.
 //!
 //! A host no project has is the install's (project `""`). With a sampling rate under 100
-//! (`FORKRAIL_EDGE_STREAM_SAMPLE`), each line stands for 100/rate requests.
+//! (`ORBIT_EDGE_STREAM_SAMPLE`), each line stands for 100/rate requests.
 //!
 //! **What it can't promise.** CloudFront delivers these lines "on a best-effort basis" and says a
 //! line can, rarely, never arrive. So the guard holds the ledger's CloudFront counts against
@@ -47,7 +47,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use aws_sdk_kinesis::types::ShardIteratorType;
-use forkrail_common::prices::{Meter, Zone};
+use orbit_common::prices::{Meter, Zone};
 use serde::{Deserialize, Serialize};
 use tracing::{info, warn};
 
@@ -274,7 +274,7 @@ pub fn charge(ledger: &Ledger, project_of: &dyn Fn(&str) -> Option<String>, text
     }
 }
 
-/// Every request a line stands for, as a row of `forkrail.edge_requests` (`JSONEachRow`), for
+/// Every request a line stands for, as a row of `orbit.edge_requests` (`JSONEachRow`), for
 /// the dashboard's CDN tab: where each was answered and how, with the edge's time to first byte.
 /// One row a line, `requests` the lines it stands for (sampling: [`Scale`]). A host no project
 /// has is left out.
@@ -358,16 +358,16 @@ pub struct Config {
 }
 
 impl Config {
-    /// `FORKRAIL_EDGE_STREAM` (none: off), `FORKRAIL_EDGE_STREAM_REGION`, `FORKRAIL_EDGE_STREAM_SAMPLE`.
+    /// `ORBIT_EDGE_STREAM` (none: off), `ORBIT_EDGE_STREAM_REGION`, `ORBIT_EDGE_STREAM_SAMPLE`.
     pub fn from_env() -> Result<Option<Self>, String> {
         let var = |k: &str| std::env::var(k).ok().map(|v| v.trim().to_owned()).filter(|v| !v.is_empty());
-        let Some(stream) = var("FORKRAIL_EDGE_STREAM") else { return Ok(None) };
-        let sample = match var("FORKRAIL_EDGE_STREAM_SAMPLE") {
+        let Some(stream) = var("ORBIT_EDGE_STREAM") else { return Ok(None) };
+        let sample = match var("ORBIT_EDGE_STREAM_SAMPLE") {
             None => 100,
-            Some(v) => v.parse::<u32>().ok().filter(|p| (1..=100).contains(p)).ok_or("FORKRAIL_EDGE_STREAM_SAMPLE: a whole number from 1 to 100")?,
+            Some(v) => v.parse::<u32>().ok().filter(|p| (1..=100).contains(p)).ok_or("ORBIT_EDGE_STREAM_SAMPLE: a whole number from 1 to 100")?,
         };
         // An ARN names its region: arn:aws:kinesis:<region>:<account>:stream/<name>.
-        let region = var("FORKRAIL_EDGE_STREAM_REGION").or_else(|| stream.strip_prefix("arn:").and_then(|a| a.split(':').nth(2)).filter(|r| !r.is_empty()).map(str::to_owned));
+        let region = var("ORBIT_EDGE_STREAM_REGION").or_else(|| stream.strip_prefix("arn:").and_then(|a| a.split(':').nth(2)).filter(|r| !r.is_empty()).map(str::to_owned));
         Ok(Some(Config { stream, region, sample }))
     }
 }
@@ -470,7 +470,7 @@ impl Reader {
 
 /// Read the stream for as long as the lease is this router's: forever, unless the stream is off.
 pub async fn run(config: Config, registry: Arc<Registry>, s3: aws_sdk_s3::Client, bucket: String, kinesis: aws_sdk_kinesis::Client) {
-    let me = format!("{}/{}", registry.here(), forkrail_common::random_hex(6));
+    let me = format!("{}/{}", registry.here(), orbit_common::random_hex(6));
     let reader = Reader { kinesis, stream: config.stream.clone() };
     let ledger = crate::spend::ledger().clone();
     info!(stream = %config.stream, sample = config.sample, reader = %me, "edge stream: on");
@@ -591,7 +591,7 @@ async fn hold(config: &Config, reader: &Reader, registry: &Arc<Registry>, ledger
 #[cfg(test)]
 mod tests {
     use super::*;
-    use forkrail_common::prices;
+    use orbit_common::prices;
 
     fn line(host: &str, sent: u64, response: &str, detailed: &str, country: &str, origin_fbl: &str) -> String {
         format!("1796980000.123\t200\t{sent}\thttps\t{host}\t412\tFRA56-P4\t{response}\t{response}\t{detailed}\t{country}\t{origin_fbl}\n")
@@ -773,21 +773,21 @@ mod tests {
                 None => std::env::remove_var(k),
             }
         };
-        set("FORKRAIL_EDGE_STREAM", None);
-        set("FORKRAIL_EDGE_STREAM_REGION", None);
-        set("FORKRAIL_EDGE_STREAM_SAMPLE", None);
+        set("ORBIT_EDGE_STREAM", None);
+        set("ORBIT_EDGE_STREAM_REGION", None);
+        set("ORBIT_EDGE_STREAM_SAMPLE", None);
         assert_eq!(Config::from_env(), Ok(None));
-        set("FORKRAIL_EDGE_STREAM", Some("forkrail-edge"));
-        assert_eq!(Config::from_env(), Ok(Some(Config { stream: "forkrail-edge".into(), region: None, sample: 100 })));
-        set("FORKRAIL_EDGE_STREAM", Some("arn:aws:kinesis:us-east-1:123456789012:stream/forkrail-edge"));
-        set("FORKRAIL_EDGE_STREAM_SAMPLE", Some("25"));
+        set("ORBIT_EDGE_STREAM", Some("orbit-edge"));
+        assert_eq!(Config::from_env(), Ok(Some(Config { stream: "orbit-edge".into(), region: None, sample: 100 })));
+        set("ORBIT_EDGE_STREAM", Some("arn:aws:kinesis:us-east-1:123456789012:stream/orbit-edge"));
+        set("ORBIT_EDGE_STREAM_SAMPLE", Some("25"));
         assert_eq!(Config::from_env().unwrap().map(|c| (c.region, c.sample)), Some((Some("us-east-1".into()), 25)));
-        set("FORKRAIL_EDGE_STREAM_REGION", Some("us-west-1"));
+        set("ORBIT_EDGE_STREAM_REGION", Some("us-west-1"));
         assert_eq!(Config::from_env().unwrap().and_then(|c| c.region), Some("us-west-1".into()));
-        set("FORKRAIL_EDGE_STREAM_SAMPLE", Some("0"));
+        set("ORBIT_EDGE_STREAM_SAMPLE", Some("0"));
         assert!(Config::from_env().is_err());
-        set("FORKRAIL_EDGE_STREAM", None);
-        set("FORKRAIL_EDGE_STREAM_REGION", None);
-        set("FORKRAIL_EDGE_STREAM_SAMPLE", None);
+        set("ORBIT_EDGE_STREAM", None);
+        set("ORBIT_EDGE_STREAM_REGION", None);
+        set("ORBIT_EDGE_STREAM_SAMPLE", None);
     }
 }

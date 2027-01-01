@@ -1,6 +1,6 @@
 //! A project's queue messages that were given up on: the router keeps each one in the queues
 //! bucket when its consumer's `maxDeliveries` ran out or its retention ended
-//! (`forkrail_common::queue::GaveUp`, router `queue.rs`). The dashboard lists a topic's, with a
+//! (`orbit_common::queue::GaveUp`, router `queue.rs`). The dashboard lists a topic's, with a
 //! look at each, and sends them again: each goes back on the line to the consumer that gave up on
 //! it, its tries reset, and leaves the bucket. Kept 7 days ([`q::GAVE_UP_DAYS`]); the bucket's own
 //! expiry takes the rest.
@@ -8,7 +8,7 @@
 use anyhow::{Context, Result, bail};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use forkrail_common::queue::{self as q, GaveUp};
+use orbit_common::queue::{self as q, GaveUp};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -332,13 +332,13 @@ mod tests {
     ///
     ///   moto_server -p 5055
     ///   AWS_ENDPOINT_URL=http://localhost:5055 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test \
-    ///   AWS_REGION=us-east-1 cargo test -p forkrail-cli --lib queues_e2e -- --ignored --nocapture
+    ///   AWS_REGION=us-east-1 cargo test -p orbit-cli --lib queues_e2e -- --ignored --nocapture
     #[tokio::test]
     #[ignore = "needs a stand-in AWS: moto_server on localhost:5055 (see its comment)"]
     async fn queues_e2e_a_deleted_projects_messages_given_up_on_go_and_nothing_else() {
         let aws = aws_config::defaults(aws_config::BehaviorVersion::latest()).load().await;
         let s3 = aws_sdk_s3::Client::from_conf(aws_sdk_s3::config::Builder::from(&aws).force_path_style(true).build());
-        let bucket = "forkrail-queue-123456789012-us-east-1".to_owned();
+        let bucket = "orbit-queue-123456789012-us-east-1".to_owned();
         let forget = |project: &'static str| forget_in(&s3, &bucket, project);
         // No bucket yet: nothing to do.
         assert_eq!(forget("shop").await.unwrap(), 0);

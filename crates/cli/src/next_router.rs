@@ -1,5 +1,5 @@
 //! What the router needs of a Next.js build (N3), made from N1's manifest (`next.rs`) at build:
-//! the config object `static/next/<id>.json` (`forkrail_common::next::NextConfig`) and, when Next
+//! the config object `static/next/<id>.json` (`orbit_common::next::NextConfig`) and, when Next
 //! optimizes images itself, its image settings for the router's image function, as Vercel's own
 //! builder passes them (the same keys of `images-manifest.json`, `/_next/image` answered by the
 //! platform). Both go in the build folder; publishing uploads them with the static files and
@@ -8,10 +8,10 @@
 use std::path::Path;
 
 use anyhow::{Context, Result};
-use forkrail_common::images::ImagesConfig;
-use forkrail_common::next::{self as router, HeaderRule, Matcher, Middleware, NextConfig, Prerender, Route, RouteKind};
-use forkrail_common::routes::{NextRef, NextShape};
-use forkrail_common::rules::Condition;
+use orbit_common::images::ImagesConfig;
+use orbit_common::next::{self as router, HeaderRule, Matcher, Middleware, NextConfig, Prerender, Route, RouteKind};
+use orbit_common::routes::{NextRef, NextShape};
+use orbit_common::rules::Condition;
 use serde_json::Value;
 
 use crate::next::{FunctionKind, Manifest, PrerenderKind};
@@ -25,7 +25,7 @@ pub struct Prepared {
 }
 
 /// The config and image settings of `manifest`, the config written into `out`; `server` is the
-/// one the build packaged (Next's own, or forkrail's of Next's entrypoints).
+/// one the build packaged (Next's own, or orbit's of Next's entrypoints).
 pub fn prepare(manifest: &Manifest, out: &Path, server: crate::next_handlers::Server) -> Result<Prepared> {
     let images = images(manifest)?;
     let config = config(manifest, images.is_some());
@@ -270,7 +270,7 @@ pub fn images(manifest: &Manifest) -> Result<Option<ImagesConfig>> {
             }
         }
     }
-    forkrail_common::images::parse(&Value::Object(value)).map(Some).map_err(|e| anyhow::anyhow!("Next.js's image settings: {e}"))
+    orbit_common::images::parse(&Value::Object(value)).map(Some).map_err(|e| anyhow::anyhow!("Next.js's image settings: {e}"))
 }
 
 #[cfg(test)]
@@ -281,7 +281,7 @@ mod tests {
     fn manifest() -> Manifest {
         serde_json::from_value(serde_json::json!({
             "format": 1, "nextVersion": "16.4.6", "source": "adapter", "buildId": "b1", "basePath": "", "assetPrefix": "",
-            "trailingSlash": false, "appDir": "", "distDir": ".next", "entry": ".forkrail/next.mjs",
+            "trailingSlash": false, "appDir": "", "distDir": ".next", "entry": ".orbit/next.mjs",
             "preview": {"id": "0123456789abcdef0123456789abcdef"},
             "middleware": {"runtime": "nodejs", "matchers": [{"source": "/isr", "regexp": "^(?:\\/(_next\\/data\\/[^/]{1,}))?\\/isr(\\.json)?[\\/#\\?]?$",
                 "missing": [{"type": "header", "key": "x-prerender-revalidate", "value": "0123456789abcdef0123456789abcdef"}]}]},
@@ -321,16 +321,16 @@ mod tests {
         let matcher = &config.middleware.as_ref().unwrap().matchers[0];
         assert_eq!(matcher.missing.len(), 1);
         // The router reads it as Next would.
-        let site = forkrail_common::next::Site::compile(config).unwrap();
+        let site = orbit_common::next::Site::compile(config).unwrap();
         let none = hyper::HeaderMap::new();
-        let req = |path| forkrail_common::rules::Request { method: "GET", path, query: None, host: "a.test", headers: &none };
+        let req = |path| orbit_common::rules::Request { method: "GET", path, query: None, host: "a.test", headers: &none };
         assert!(site.middleware_runs(&req("/isr")));
         assert!(site.lookup(&req("/blog/first")).is_some());
         assert_eq!(site.max_duration("/blog/x"), Some(30));
         // Written by content.
         let dir = tempfile_dir();
         let prepared = prepare(&manifest(), &dir, crate::next_handlers::Server::Next).unwrap();
-        assert!(dir.join(forkrail_common::next::config_key(&prepared.entry.config)).is_file());
+        assert!(dir.join(orbit_common::next::config_key(&prepared.entry.config)).is_file());
         assert_eq!(prepare(&manifest(), &dir, crate::next_handlers::Server::Next).unwrap().entry, prepared.entry);
         assert_eq!(prepare(&manifest(), &dir, crate::next_handlers::Server::Direct).unwrap().entry.shape, NextShape::Handlers);
         let _ = std::fs::remove_dir_all(dir);
@@ -355,7 +355,7 @@ mod tests {
         let site = |redirects: &Value| {
             let mut config = config(&manifest(), false);
             config.strip_slash = strip_slash(Some(redirects));
-            forkrail_common::next::Site::compile(config).unwrap()
+            orbit_common::next::Site::compile(config).unwrap()
         };
         let (off, on) = (site(&off), site(&on));
         assert!(off.strips_slash("/manual.txt/") && off.strips_slash("/a/b/"));
@@ -369,7 +369,7 @@ mod tests {
         let mut m = manifest();
         let more: Manifest = serde_json::from_value(serde_json::json!({
             "format": 1, "nextVersion": "16.5.3", "source": "adapter", "buildId": "b1", "basePath": "", "assetPrefix": "",
-            "trailingSlash": false, "appDir": "", "distDir": ".next", "entry": ".forkrail/next.mjs", "preview": {"id": "x"},
+            "trailingSlash": false, "appDir": "", "distDir": ".next", "entry": ".orbit/next.mjs", "preview": {"id": "x"},
             "routes": {}, "functions": [
                 {"pathname": "/posts/[id]", "page": "/posts/[id]", "kind": "page", "runtime": "nodejs"},
                 {"pathname": "/wait/[id]", "page": "/wait/[id]", "kind": "page", "runtime": "nodejs"}
@@ -392,10 +392,10 @@ mod tests {
         ]);
         let config = config(&m, false);
         assert_eq!(config.fallback_shells, ["/posts/[id]"], "not `blocking` (no shell), not an App Router fallback");
-        let site = forkrail_common::next::Site::compile(config).unwrap();
+        let site = orbit_common::next::Site::compile(config).unwrap();
         let none = hyper::HeaderMap::new();
         let shell = |path| {
-            let req = forkrail_common::rules::Request { method: "GET", path, query: None, host: "a.test", headers: &none };
+            let req = orbit_common::rules::Request { method: "GET", path, query: None, host: "a.test", headers: &none };
             site.lookup(&req).and_then(|lookup| site.fallback_shell(&lookup)).map(|shell| shell.page)
         };
         assert_eq!(shell("/posts/second").as_deref(), Some("/posts/[id]"));
@@ -415,7 +415,7 @@ mod tests {
         let mut m = manifest();
         let more: Manifest = serde_json::from_value(serde_json::json!({
             "format": 1, "nextVersion": "16.5.3", "source": "adapter", "buildId": "b1", "basePath": "", "assetPrefix": "",
-            "trailingSlash": false, "appDir": "", "distDir": ".next", "entry": ".forkrail/next.mjs", "preview": {"id": "x"},
+            "trailingSlash": false, "appDir": "", "distDir": ".next", "entry": ".orbit/next.mjs", "preview": {"id": "x"},
             "routes": {}, "functions": [{"pathname": "/index", "page": "/", "kind": "page", "runtime": "nodejs"}],
             "prerenders": [{"pathname": "/", "route": "/", "router": "pages", "kind": "page", "revalidate": 60,
                  "files": [{"pathname": "/", "kind": "html", "file": "pages/index.html", "size": 10}]}],
@@ -428,12 +428,12 @@ mod tests {
         m.prerenders.extend(more.prerenders);
         let config = config(&m, false);
         assert!(config.routes.iter().any(|r| r.path == "/" && r.kind == RouteKind::Page), "{:?}", config.routes);
-        let site = forkrail_common::next::Site::compile(config).unwrap();
+        let site = orbit_common::next::Site::compile(config).unwrap();
         let none = hyper::HeaderMap::new();
-        let req = forkrail_common::rules::Request { method: "GET", path: "/", query: None, host: "a.test", headers: &none };
+        let req = orbit_common::rules::Request { method: "GET", path: "/", query: None, host: "a.test", headers: &none };
         let lookup = site.lookup(&req).expect("the home page is one of the store's");
         assert_eq!((lookup.page.as_str(), lookup.app), ("/", false));
-        let options = forkrail_common::rules::Request { method: "OPTIONS", ..req };
+        let options = orbit_common::rules::Request { method: "OPTIONS", ..req };
         assert!(site.prerendered_options(&options), "a preflight for it is the router's 204");
     }
 
@@ -444,20 +444,20 @@ mod tests {
         let rule = |pattern: &str| {
             serde_json::json!([{"type": "header", "key": "next-action"}, {"type": "header", "key": "user-agent", "value": format!(".*(?:{pattern}).*")}])
         };
-        m.prerenders[0].bypass_for = Some(rule(forkrail_common::next::HTML_LIMITED_BOTS));
+        m.prerenders[0].bypass_for = Some(rule(orbit_common::next::HTML_LIMITED_BOTS));
         assert_eq!(html_limited_bots(&m), None, "Next's own list");
         m.prerenders[0].bypass_for = Some(rule("MyBot|Other"));
         assert_eq!(html_limited_bots(&m).as_deref(), Some("MyBot|Other"));
-        let site = forkrail_common::next::Site::compile(config(&m, false)).unwrap();
+        let site = orbit_common::next::Site::compile(config(&m, false)).unwrap();
         assert!(site.html_limited_bot("Mozilla/5.0 (compatible; mybot/1.0)"));
         assert!(!site.html_limited_bot("Discordbot"), "the build's list replaces Next's");
-        let plain = forkrail_common::next::Site::compile(config(&manifest(), false)).unwrap();
+        let plain = orbit_common::next::Site::compile(config(&manifest(), false)).unwrap();
         assert!(plain.html_limited_bot("Discordbot") && plain.html_limited_bot("discordbot"));
         assert!(!plain.html_limited_bot("Mozilla/5.0") && !plain.html_limited_bot("Googlebot/2.1"), "Googlebot runs scripts");
     }
 
     fn tempfile_dir() -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("forkrail-next-router-{}", forkrail_common::random_hex(6)));
+        let dir = std::env::temp_dir().join(format!("orbit-next-router-{}", orbit_common::random_hex(6)));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }

@@ -1,4 +1,4 @@
-//! The public TLS certificates: one wildcard for the base domain (`*.forkrail.com`), which covers
+//! The public TLS certificates: one wildcard for the base domain (`*.apps.oopc.cc`), which covers
 //! every `<project>.<base>` and `<project>-<id>.<base>` host, and one per custom domain in the
 //! routing table (`atlas.example.net`, `*.example.com`).
 //!
@@ -17,7 +17,7 @@
 //! A custom domain's certificate is issued however `acme::plan` finds it can be: in its own
 //! Cloudflare zone, through its delegated `_acme-challenge` CNAME, or over HTTP once it points
 //! here. The issuer writes how that went to `status.json` beside the certificate
-//! (`forkrail_common::domains::CertStatus`) after every look. It issues one certificate at a time,
+//! (`orbit_common::domains::CertStatus`) after every look. It issues one certificate at a time,
 //! and never asks Let's Encrypt about a domain more than `MAX_FAILURES` times an hour once it failed.
 //! Every hour it logs `certificates` with the days left on the soonest to expire, which
 //! log-export.sh turns into the `CertificateDaysLeft` metric the expiry alarm watches.
@@ -32,8 +32,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use aws_sdk_s3::error::DisplayErrorContext;
 use aws_sdk_s3::primitives::ByteStream;
 use aws_sdk_s3::types::ServerSideEncryption;
-use forkrail_common::domains::{CertState, CertStatus, STATUS_FILE};
-use forkrail_common::routes::{one_label_under, wildcard_above};
+use orbit_common::domains::{CertState, CertStatus, STATUS_FILE};
+use orbit_common::routes::{one_label_under, wildcard_above};
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
 use rustls::server::{ClientHello, ResolvesServerCert};
@@ -126,7 +126,7 @@ impl Store {
             },
             Store::S3 { client, bucket, prefix } => {
                 let key = format!("{prefix}/{name}");
-                crate::spend::ledger().s3(forkrail_common::prices::Meter::S3Get);
+                crate::spend::ledger().s3(orbit_common::prices::Meter::S3Get);
                 match client.get_object().bucket(bucket).key(&key).send().await {
                     Ok(out) => Ok(Some(out.body.collect().await.map_err(|e| e.to_string())?.to_vec())),
                     Err(e) if e.raw_response().is_some_and(|r| r.status().as_u16() == 404) => Ok(None),
@@ -144,7 +144,7 @@ impl Store {
             }
             Store::S3 { client, bucket, prefix } => {
                 let key = format!("{prefix}/{name}");
-                crate::spend::ledger().s3(forkrail_common::prices::Meter::S3Put);
+                crate::spend::ledger().s3(orbit_common::prices::Meter::S3Put);
                 client
                     .put_object()
                     .bucket(bucket)
@@ -300,7 +300,7 @@ pub fn due(not_before: u64, not_after: u64, now: u64) -> bool {
 
 /// One certificate the router keeps: the base domain's wildcard, or a custom domain's.
 struct Slot {
-    /// What it's issued for: `*.forkrail.com`, `atlas.example.net` or `*.example.com`.
+    /// What it's issued for: `*.apps.oopc.cc`, `atlas.example.net` or `*.example.com`.
     name: String,
     /// The base domain's wildcard, whose zone is the install's and which has no status file.
     base: bool,
@@ -468,10 +468,10 @@ impl Certs {
         }
     }
 
-    /// On a server that's connected to Forkrail Cloud, serve its name there with the certificate that
-    /// came with the connection (`forkrail_common::connected`). It's for Cloudflare alone, good for
+    /// On a server that's connected to Orbit Cloud, serve its name there with the certificate that
+    /// came with the connection (`orbit_common::connected`). It's for Cloudflare alone, good for
     /// years, and nobody's to issue here: connecting again brings another.
-    pub async fn keep_connected(self: Arc<Self>, mut connected: watch::Receiver<Option<Arc<forkrail_common::connected::Connected>>>) {
+    pub async fn keep_connected(self: Arc<Self>, mut connected: watch::Receiver<Option<Arc<orbit_common::connected::Connected>>>) {
         let mut served = None::<String>;
         loop {
             let host = connected.borrow_and_update().as_ref().and_then(|now| now.host.clone());
@@ -483,7 +483,7 @@ impl Certs {
             if let Some(host) = host {
                 let slot = self.domain_slot(&host);
                 if let Err(e) = self.load_stored(&slot).await {
-                    warn!(%host, error = %e, "loading the certificate for Forkrail Cloud failed");
+                    warn!(%host, error = %e, "loading the certificate for Orbit Cloud failed");
                     again = Some(STORE_RETRY);
                 }
                 served = Some(host);
@@ -839,7 +839,7 @@ fn dir_for(root: &Store, name: &str, staging: bool) -> Store {
 /// The certificate in use for the server's address while only its own word stands behind it.
 static OWN_WORD: Mutex<Option<String>> = Mutex::new(None);
 
-/// That certificate, as PEM, for the server's own apps to take (`forkrail_common::own_cert`).
+/// That certificate, as PEM, for the server's own apps to take (`orbit_common::own_cert`).
 pub fn own_word_in_use() -> Option<String> {
     OWN_WORD.lock().unwrap().clone()
 }
@@ -848,7 +848,7 @@ pub fn own_word_in_use() -> Option<String> {
 fn own_word(address: IpAddr) -> Result<(String, String), BoxError> {
     let key = rcgen::KeyPair::generate()?;
     let mut params = rcgen::CertificateParams::new(vec![address.to_string()])?;
-    params.distinguished_name.push(rcgen::DnType::CommonName, "forkrail on this server");
+    params.distinguished_name.push(rcgen::DnType::CommonName, "orbit on this server");
     let now = rcgen::date_time_ymd(1970, 1, 1) + Duration::from_secs(unix_now());
     params.not_before = now - Duration::from_secs(86_400);
     params.not_after = now + STAND_IN_FOR;
@@ -955,7 +955,7 @@ mod tests {
 
     #[test]
     fn reads_validity() {
-        let (cert, key, from, to) = self_signed(&["*.forkrail.test"], (2027, 2, 2));
+        let (cert, key, from, to) = self_signed(&["*.orbit.test"], (2027, 2, 2));
         let loaded = load(cert.as_bytes(), key.as_bytes()).unwrap();
         assert_eq!((loaded.not_before, loaded.not_after), (from, to));
         assert_eq!(to - from, 90 * 86_400);
@@ -985,12 +985,12 @@ mod tests {
 
     #[test]
     fn resolver_covers_one_label_only() {
-        let resolver = Resolver::new("forkrail.com");
-        assert!(resolver.covers("atlas.forkrail.com"));
-        assert!(resolver.covers("atlas-a1b2c3d4.forkrail.com"));
-        assert!(!resolver.covers("forkrail.com"));
-        assert!(!resolver.covers("a.b.forkrail.com"));
-        assert!(!resolver.covers("forkrail.com.evil.test"));
+        let resolver = Resolver::new("apps.oopc.cc");
+        assert!(resolver.covers("atlas.apps.oopc.cc"));
+        assert!(resolver.covers("atlas-a1b2c3d4.apps.oopc.cc"));
+        assert!(!resolver.covers("apps.oopc.cc"));
+        assert!(!resolver.covers("a.b.apps.oopc.cc"));
+        assert!(!resolver.covers("apps.oopc.cc.evil.test"));
     }
 
     async fn put_cert(dir: &std::path::Path, sub: &str, names: &[&str]) -> u64 {
@@ -1003,8 +1003,8 @@ mod tests {
 
     #[tokio::test]
     async fn status_is_written_on_change_or_when_asked() {
-        let dir = std::env::temp_dir().join(format!("forkrail-status-{}", forkrail_common::random_hex(4)));
-        let certs = Certs::new("forkrail.test", Store::Dir(dir.clone()), None, Vec::new());
+        let dir = std::env::temp_dir().join(format!("orbit-status-{}", orbit_common::random_hex(4)));
+        let certs = Certs::new("orbit.test", Store::Dir(dir.clone()), None, Vec::new());
         let slot = certs.domain_slot("api.example.test");
         let file = dir.join("api.example.test").join(STATUS_FILE);
         let read = || serde_json::from_slice::<CertStatus>(&std::fs::read(&file).unwrap()).unwrap();
@@ -1031,10 +1031,10 @@ mod tests {
 
     #[tokio::test]
     async fn serves_the_wildcard_and_custom_domains_from_a_directory() {
-        let dir = std::env::temp_dir().join(format!("forkrail-certs-{}", forkrail_common::random_hex(4)));
-        let to = put_cert(&dir, "forkrail.test", &["*.forkrail.test"]).await;
+        let dir = std::env::temp_dir().join(format!("orbit-certs-{}", orbit_common::random_hex(4)));
+        let to = put_cert(&dir, "orbit.test", &["*.orbit.test"]).await;
         put_cert(&dir, "api.example.test", &["api.example.test"]).await;
-        let certs = Certs::new("forkrail.test", Store::Dir(dir.clone()), None, Vec::new());
+        let certs = Certs::new("orbit.test", Store::Dir(dir.clone()), None, Vec::new());
         certs.check(&certs.wildcard, false).await.unwrap();
         certs.ready().await;
         assert_eq!(certs.wildcard.validity.lock().unwrap().map(|(_, t)| t), Some(to));
@@ -1042,11 +1042,11 @@ mod tests {
         certs.check(&certs.wildcard, true).await.unwrap();
 
         let resolver = certs.resolver();
-        assert!(resolver.pick("pyapp.forkrail.test").is_some());
-        assert!(resolver.pick("PyApp.Forkrail.Test.").is_some());
+        assert!(resolver.pick("pyapp.orbit.test").is_some());
+        assert!(resolver.pick("PyApp.Orbit.Test.").is_some());
         assert!(resolver.pick("api.example.test").is_none(), "not in the table yet");
-        assert!(resolver.pick("a.b.forkrail.test").is_none());
-        assert_eq!(resolver.take_unknown(), (2, Some("a.b.forkrail.test".into())));
+        assert!(resolver.pick("a.b.orbit.test").is_none());
+        assert_eq!(resolver.take_unknown(), (2, Some("a.b.orbit.test".into())));
         assert_eq!(resolver.take_unknown(), (0, None));
 
         // A custom domain in the table gets its own certificate; one without a stored certificate

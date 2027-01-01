@@ -1,13 +1,13 @@
-//! The parts of AWS that forkrail uses, on the server itself: the same requests, answered from one
+//! The parts of AWS that orbit uses, on the server itself: the same requests, answered from one
 //! SQLite file and a folder instead of S3, DynamoDB, SSM, KMS, SQS, Scheduler and Lambda.
 //!
 //! The router, control, the CLI's library and the dashboard talk to AWS in some 350 places. On a
 //! server they talk to this instead (`AWS_ENDPOINT_URL`), with the code they have, so what works
 //! on AWS works on a server, and a feature is written once. Only the operations and options that
-//! forkrail sends are here; any other is refused by name, never half done.
+//! orbit sends are here; any other is refused by name, never half done.
 //!
 //! It listens on the loopback address, and on the boxes' bridge for the dashboard. Every request is
-//! signed as for AWS (`sigv4.rs`), and each part of forkrail has a key of its own that lets it do
+//! signed as for AWS (`sigv4.rs`), and each part of orbit has a key of its own that lets it do
 //! what its AWS role does and nothing else (`access.rs`).
 
 pub mod access;

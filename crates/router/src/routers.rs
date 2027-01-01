@@ -11,17 +11,17 @@
 //!
 //! Where they come from:
 //!
-//! - `FORKRAIL_PEERS` (`region=host:port,…`), as set by hand. It wins for the regions it names.
+//! - `ORBIT_PEERS` (`region=host:port,…`), as set by hand. It wins for the regions it names.
 //! - What each router says of itself in the state bucket: one object per router,
 //!   `state/routers/<region>/<host:port>`, written when it starts and every `SAY_EVERY` after, so
 //!   a router added later is known to the others without a restart. One LIST reads them all
 //!   (every `READ_EVERY`): the keys and their times are the whole record. One not written for
-//!   `GONE_AFTER` is taken as gone. A router says where it is by `FORKRAIL_PEER_ADDR`, else its
-//!   own `FORKRAIL_PEERS` entry, else the public host its workers dial (`FORKRAIL_TUNNEL_ADDR`)
+//!   `GONE_AFTER` is taken as gone. A router says where it is by `ORBIT_PEER_ADDR`, else its
+//!   own `ORBIT_PEERS` entry, else the public host its workers dial (`ORBIT_TUNNEL_ADDR`)
 //!   with the peer port.
 //!
 //! Several routers in one region are all known; requests for that region go to the first (the one
-//! `FORKRAIL_PEERS` names, else the one heard from last). Routers of a router's own region are
+//! `ORBIT_PEERS` names, else the one heard from last). Routers of a router's own region are
 //! never sent its requests: it runs that region's versions itself.
 
 use std::collections::BTreeMap;
@@ -77,7 +77,7 @@ impl Routers {
         peers
     }
 
-    /// The routers known from `pinned` (`FORKRAIL_PEERS`), from `heard` (what the state bucket says:
+    /// The routers known from `pinned` (`ORBIT_PEERS`), from `heard` (what the state bucket says:
     /// region, address, how long ago it was said) and this router itself, in `me` at `own`.
     pub fn merge(me: &str, own: Option<&str>, pinned: &BTreeMap<String, String>, heard: &[(String, String, Duration)]) -> Self {
         let mut by_region: BTreeMap<String, Vec<String>> = pinned.iter().map(|(r, a)| (r.clone(), vec![a.clone()])).collect();
@@ -105,8 +105,8 @@ pub fn parse_key(key: &str) -> Option<(String, String)> {
     (region_ok && addr_ok).then(|| (region.to_owned(), addr.to_owned()))
 }
 
-/// Where this router is on the link, for the others: `FORKRAIL_PEER_ADDR`, else its own entry in
-/// `FORKRAIL_PEERS`, else the host workers dial (`FORKRAIL_TUNNEL_ADDR`) with the port the link
+/// Where this router is on the link, for the others: `ORBIT_PEER_ADDR`, else its own entry in
+/// `ORBIT_PEERS`, else the host workers dial (`ORBIT_TUNNEL_ADDR`) with the port the link
 /// listens on. None for a host others can't reach (a local run).
 pub fn own_addr(explicit: Option<&str>, me: &str, pinned: &BTreeMap<String, String>, tunnel_addr: &str, peer_listen: &str) -> Option<String> {
     if let Some(addr) = explicit.map(str::trim).filter(|a| !a.is_empty()) {
@@ -198,7 +198,7 @@ impl Directory {
     /// Write this router's object (`PREFIX`), if it has an address to give. Whether it was written.
     async fn say(&self) -> bool {
         let (Some(bucket), Some(own)) = (&self.bucket, &self.own) else { return false };
-        crate::spend::ledger().s3(forkrail_common::prices::Meter::S3Put);
+        crate::spend::ledger().s3(orbit_common::prices::Meter::S3Put);
         let body = serde_json::json!({ "region": self.me, "peer": own, "pid": std::process::id(), "version": env!("CARGO_PKG_VERSION") }).to_string();
         let key = format!("{PREFIX}{}/{own}", self.me);
         match bucket.client.put_object().bucket(&bucket.name).key(&key).content_type("application/json").body(ByteStream::from(body.into_bytes())).send().await {
@@ -210,7 +210,7 @@ impl Directory {
             }
             Err(e) => {
                 if !self.say_failed.swap(true, Ordering::Relaxed) {
-                    warn!(bucket = %bucket.name, key, error = %DisplayErrorContext(&e), "can't say where this router is: the other routers know of it only from FORKRAIL_PEERS");
+                    warn!(bucket = %bucket.name, key, error = %DisplayErrorContext(&e), "can't say where this router is: the other routers know of it only from ORBIT_PEERS");
                 }
                 false
             }
@@ -227,7 +227,7 @@ impl Directory {
             let page = pages.next().await;
             if page.is_some() {
                 // A LIST is priced as a PUT.
-                crate::spend::ledger().s3(forkrail_common::prices::Meter::S3Put);
+                crate::spend::ledger().s3(orbit_common::prices::Meter::S3Put);
             }
             match page {
                 None => break,
@@ -302,7 +302,7 @@ mod tests {
             ("ap-south-1".to_owned(), "4.4.4.5:7445".to_owned(), min(1)),
         ];
         let routers = Routers::merge("us-east-1", Some("1.1.1.1:7445"), &pinned("us-west-1=2.2.2.2:7445"), &heard);
-        // FORKRAIL_PEERS first, then what was said; long silent is gone; the latest heard first.
+        // ORBIT_PEERS first, then what was said; long silent is gone; the latest heard first.
         assert_eq!(routers.by_region["us-west-1"], ["2.2.2.2:7445", "9.9.9.9:7445"]);
         assert!(!routers.has("eu-central-1"));
         assert_eq!(routers.by_region["ap-south-1"], ["4.4.4.5:7445", "4.4.4.4:7445"]);

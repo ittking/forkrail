@@ -3,7 +3,7 @@
 //! elsewhere. It lives in the routing table (`ProjectRouting::skew`), so a change reaches every
 //! router within seconds with no redeploy; the routers do the pinning (the router's `skew.rs`).
 //!
-//! Builds and apps get `VERCEL_SKEW_PROTECTION_ENABLED=1` (and `FORKRAIL_SKEW_PROTECTION_ENABLED`)
+//! Builds and apps get `VERCEL_SKEW_PROTECTION_ENABLED=1` (and `ORBIT_SKEW_PROTECTION_ENABLED`)
 //! when it's on as the build starts, which tells frameworks to put the deployment's id on their
 //! requests. Like Vercel's, turning it on reaches apps with their next deployment.
 //!
@@ -17,7 +17,7 @@
 //! so. Projects that existed before keep what they have.
 
 use anyhow::{Result, bail};
-use forkrail_common::routes::{
+use orbit_common::routes::{
     Routes, SKEW_DEFAULT_MAX_AGE_S, SKEW_MAX_AGE_S, SKEW_MAX_ALLOWED_DOMAINS, SkewProtection, SkewThreshold, normalize_host, valid_skew_domain,
 };
 use serde::{Deserialize, Serialize};
@@ -33,9 +33,9 @@ pub const ON_FOR_NEW_PROJECTS: bool = true;
 /// what a build request from before every new project got it (`skew_if_framework`) checks.
 pub const FRAMEWORKS: [&str; 6] = ["Next.js", "SvelteKit", "Qwik", "Astro", "Nuxt", "React Router"];
 
-/// The variable builds and apps get when it's on, by Vercel's name and forkrail's.
+/// The variable builds and apps get when it's on, by Vercel's name and orbit's.
 pub const ENV: &str = "VERCEL_SKEW_PROTECTION_ENABLED";
-pub const FORKRAIL_ENV: &str = "FORKRAIL_SKEW_PROTECTION_ENABLED";
+pub const ORBIT_ENV: &str = "ORBIT_SKEW_PROTECTION_ENABLED";
 
 pub fn supports(framework: &str) -> bool {
     FRAMEWORKS.contains(&framework)
@@ -105,7 +105,7 @@ impl Change {
             *domains = normalised;
         }
         if let Some(Some(id)) = &self.threshold
-            && !forkrail_common::routes::valid_id(id)
+            && !orbit_common::routes::valid_id(id)
         {
             bail!("{id:?} isn't a deployment id");
         }
@@ -238,7 +238,7 @@ pub fn words(s: u64) -> String {
     }
 }
 
-/// One line for `forkrail project`.
+/// One line for `orbit project`.
 pub fn describe(v: &View) -> String {
     if !v.enabled {
         return if v.set { "off".to_owned() } else { "off (never set)".to_owned() };

@@ -8,10 +8,10 @@
  * (routes/__root.tsx), which is there before any script runs.
  */
 
-export const onServer: boolean = typeof document === 'undefined' ? process.env.FORKRAIL_SERVER === '1' : document.documentElement.dataset.place === 'server'
+export const onServer: boolean = typeof document === 'undefined' ? process.env.ORBIT_SERVER === '1' : document.documentElement.dataset.place === 'server'
 
 /** This dashboard's own project (deploy/aws/dashboard.sh, or a server's setup), which the control function refuses to delete. */
-export const DASHBOARD_PROJECT = 'forkrail-web'
+export const DASHBOARD_PROJECT = 'orbit-web'
 
 /** Of two ways to say something, the one that fits where the install runs. */
 export const say = (onAws: string, onAServer: string) => (onServer ? onAServer : onAws)

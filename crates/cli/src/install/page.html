@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Install forkrail</title>
+<title>Install orbit</title>
 <style>
 :root {
   --bg:#f4f6f1; --panel:#ffffff; --line:#dde4d8; --line2:#edf1e9; --text:#13231b; --muted:#56685e; --faint:#8b9a91;
@@ -13,7 +13,7 @@ body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 ui-sans
 main { max-width:720px; margin:0 auto; padding:44px 16px 96px; }
 header { margin-bottom:30px; }
 .brand { display:inline-flex; align-items:center; gap:8px; font-weight:700; color:var(--pine); letter-spacing:.2px; font-size:13px; text-transform:uppercase; }
-.brand i { width:10px; height:10px; background:var(--lime); border:2px solid var(--pine); border-radius:2px; }
+.brand svg { width:21px; height:21px; flex:none; }
 h1 { font-size:30px; line-height:1.15; margin:10px 0 6px; letter-spacing:-.5px; }
 .sub { color:var(--muted); margin:0; font-size:16px; }
 a { color:var(--pine2); }
@@ -140,8 +140,8 @@ details.log summary { cursor:pointer; }
 </style></head>
 <body><main>
 <header>
-  <div class="brand"><i></i>forkrail</div>
-  <h1>Install forkrail</h1>
+  <div class="brand"><!-- orbit-mark:start --><svg class="orbit-mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M53.34 29.85A26 16.5 -40 1 1 37.83 11.36" fill="none" stroke="currentColor" stroke-width="7.5" stroke-linecap="round"/><circle cx="51.92" cy="15.29" r="5.8" fill="currentColor"/></svg><!-- orbit-mark:end -->orbit</div>
+  <h1>Install orbit</h1>
   <p class="sub" id="sub">Your own app hosting, set up in one go. Where should it run?</p>
 </header>
 
@@ -188,7 +188,7 @@ details.log summary { cursor:pointer; }
         </div>
         <p class="hint">The address your provider shows for the server. It needs Ubuntu 24.04 or Debian 12, or newer, and 1 GB of memory. This computer signs in with your SSH key, or asks you for the password.</p>
         <button class="btn big" id="connect" type="submit">Connect</button>
-        <p class="hint" id="herebox" hidden style="margin-top:14px">This computer runs Linux: <button type="button" class="plain" id="here">use this computer</button> instead, to try forkrail out.</p>
+        <p class="hint" id="herebox" hidden style="margin-top:14px">This computer runs Linux: <button type="button" class="plain" id="here">use this computer</button> instead, to try orbit out.</p>
         <details class="byhand" id="byhand"><summary>No SSH from here? Set it up from the server itself</summary>
           Open the server's console at your provider, or any terminal on it, and run:
           <div class="cmd"><code id="command"></code><button type="button" class="btn ghost" id="copy">Copy</button></div>
@@ -225,7 +225,7 @@ details.log summary { cursor:pointer; }
           <p class="hint" id="vdomainhint"></p>
           <p class="err" id="vdomainerr" hidden></p>
         </div>
-        <button class="btn big" id="vgo" type="submit">Install forkrail</button>
+        <button class="btn big" id="vgo" type="submit">Install orbit</button>
       </form>
     </div>
   </div></li>
@@ -265,7 +265,7 @@ details.log summary { cursor:pointer; }
             <button type="button" data-dns="other" role="radio" aria-checked="false">Somewhere else</button>
           </div>
           <div class="callout warn" id="movebox" hidden>
-            forkrail sets up your apps' addresses and HTTPS certificates by itself through Cloudflare's DNS, which is free. Your domain stays with the company you bought it from; only its DNS moves:
+            orbit sets up your apps' addresses and HTTPS certificates by itself through Cloudflare's DNS, which is free. Your domain stays with the company you bought it from; only its DNS moves:
             <ol>
               <li><a target="_blank" rel="noopener" href="https://dash.cloudflare.com/?to=/:account/add-site">Add your domain to Cloudflare</a> (free plan).</li>
               <li>Where you bought the domain (GoDaddy, Namecheap, Route 53, …), replace its nameservers with the two Cloudflare shows you.</li>
@@ -284,7 +284,7 @@ details.log summary { cursor:pointer; }
             <label class="label" for="region">Region</label>
             <select id="region"></select>
             <p class="hint">Where your apps run. Pick the one closest to your visitors.</p>
-            <p class="hint" id="fixedhint" hidden>forkrail is installed here already, so its domain and region stay as they are.</p>
+            <p class="hint" id="fixedhint" hidden>orbit is installed here already, so its domain and region stay as they are.</p>
           </div>
           <div class="field" id="tokenbox">
             <span class="label">Cloudflare API token <span class="opt" id="tokenopt" hidden>(optional)</span></span>
@@ -350,15 +350,15 @@ const expanded = {};
 let seen = 0, polling = true, questions = null, dns = 'cloudflare';
 // In the Mac app's window there's no terminal: carrying on is opening the app again.
 let inWindow = false;
-const again = () => inWindow ? 'open Forkrail again' : 'run <code>forkrail install</code> again';
-// "Run the installer again" and "run `forkrail install` again", as the window says them.
-const inApp = (t) => inWindow ? t.replace(/\b([Rr])un (`forkrail install`|the installer) again/g, (_, r) => (r === 'R' ? 'O' : 'o') + 'pen Forkrail again') : t;
+const again = () => inWindow ? 'open Orbit again' : 'run <code>orbit install</code> again';
+// "Run the installer again" and "run `orbit install` again", as the window says them.
+const inApp = (t) => inWindow ? t.replace(/\b([Rr])un (`orbit install`|the installer) again/g, (_, r) => (r === 'R' ? 'O' : 'o') + 'pen Orbit again') : t;
 const fixText = (t) => esc(inApp(t));
 
 async function poll() {
   if (!polling) return;
   try {
-    const r = await fetch('/state', { headers: { 'x-forkrail-key': key } });
+    const r = await fetch('/state', { headers: { 'x-orbit-key': key } });
     if (r.ok) { const s = await r.json(); if (where(s)) render(s); }
   } catch (e) {
     S.stopped = true; polling = false; redraw();
@@ -367,13 +367,13 @@ async function poll() {
   setTimeout(poll, V.on ? 400 : 1000);
 }
 const redraw = () => { if (V.on) drawServer(); else if (!$('aws').hidden) draw(); };
-const send = (path, value) => fetch(path, { method: 'POST', headers: { 'x-forkrail-key': key, 'content-type': 'application/json' }, body: JSON.stringify(value) });
+const send = (path, value) => fetch(path, { method: 'POST', headers: { 'x-orbit-key': key, 'content-type': 'application/json' }, body: JSON.stringify(value) });
 
 // --- where it runs, and a server's side ---------------------------------------------------------
 const V = { on: false, s: null, asked: 0, last: '', domain: false };
 const SUBS = {
   '': 'Your own app hosting, set up in one go. Where should it run?',
-  server: 'On your own server. Give its address, and forkrail does the rest.',
+  server: 'On your own server. Give its address, and orbit does the rest.',
   aws: 'In your AWS account. Answer a few questions, click once on GitHub, then watch it build.',
 };
 // Shows the part this is at. Whether that's AWS's.
@@ -463,7 +463,7 @@ function drawServer() {
   $('toserver').hidden = at > 0 || s.busy;
   $('connect').disabled = s.busy;
   if (at === 0) {
-    setStage('v1', s.problem ? 'fail' : 'active', V.asking ? 'Your turn' : s.busy ? 'Connecting…' : s.problem ? 'Not connected' : 'Your turn', s.problem ? 'bad' : 'run', s.busy ? 'Going to <b>' + esc(place) + '</b>.' : 'The one forkrail should run on.');
+    setStage('v1', s.problem ? 'fail' : 'active', V.asking ? 'Your turn' : s.busy ? 'Connecting…' : s.problem ? 'Not connected' : 'Your turn', s.problem ? 'bad' : 'run', s.busy ? 'Going to <b>' + esc(place) + '</b>.' : 'The one orbit should run on.');
     if (s.problem && s.problem.by_hand && !V.opened) { V.opened = true; $('byhand').open = true; }
   } else {
     setStage('v1', 'done', 'Connected', 'ok', s.here ? 'This computer.' : esc(place));
@@ -478,7 +478,7 @@ function drawServer() {
   const fails = s.checks.filter((c) => c.verdict === 'fail').length, notes = s.checks.filter((c) => c.verdict === 'warn').length;
   const other = '<button type="button" class="btn ghost" data-tell="leave">Another server</button>';
   if (at < 1) {
-    setStage('v2', 'todo', 'Next', 'wait', 'Whether the server can run forkrail. Nothing changes until these pass.');
+    setStage('v2', 'todo', 'Next', 'wait', 'Whether the server can run orbit. Nothing changes until these pass.');
     put(body('v2'), '');
   } else if (at === 1 && (s.busy || fails || s.problem)) {
     const word = s.busy ? 'Checking…' : fails ? fails + ' to fix' : 'Stopped';
@@ -495,9 +495,9 @@ function drawServer() {
   $('vform').hidden = !asks;
   if (asks) {
     const has = s.has;
-    $('vseg').hidden = has && has.domain; $('vgo').disabled = V.sent; $('vgo').textContent = has ? 'Update forkrail' : 'Install forkrail';
+    $('vseg').hidden = has && has.domain; $('vgo').disabled = V.sent; $('vgo').textContent = has ? 'Update orbit' : 'Install orbit';
     if (has && has.domain) $('vdomainbox').hidden = true;
-    setStage('v3', 'active', 'Your turn', 'run', has ? 'forkrail ' + esc(has.version) + ' is there already' + (has.domain ? ', at <b>' + esc(has.domain) + '</b>' : ', without a domain') + '. Its apps and settings stay.' : 'Optional: forkrail works without one.');
+    setStage('v3', 'active', 'Your turn', 'run', has ? 'orbit ' + esc(has.version) + ' is there already' + (has.domain ? ', at <b>' + esc(has.domain) + '</b>' : ', without a domain') + '. Its apps and settings stay.' : 'Optional: orbit works without one.');
     if (!$('vdomainhint').innerHTML) vdomainHint();
   } else if (at < 2) {
     setStage('v3', 'todo', 'Next', 'wait', 'Optional. You can add one later.');
@@ -527,10 +527,10 @@ function drawServer() {
   if (at === 3 && s.ready) {
     const r = s.ready, shut = r.closed.includes(4747);
     setStage('v5', r.closed.length ? 'active' : 'done', r.closed.length ? 'One thing left' : 'Done', r.closed.length ? 'run' : 'ok', '');
-    put(body('v5'), '<div class="ready"><h2>forkrail runs on ' + (s.here ? 'this computer' : 'your server') + '.</h2>' +
+    put(body('v5'), '<div class="ready"><h2>orbit runs on ' + (s.here ? 'this computer' : 'your server') + '.</h2>' +
       (r.closed.length ? '<div class="callout warn"><b>Visitors can\'t get to it yet.</b> From this computer, the server doesn\'t answer on port' + (r.closed.length > 1 ? 's ' : ' ') + r.closed.join(', ') + '. Most likely your provider has a firewall in front of it. In the provider\'s settings for the server, let in ' + esc(r.open) + '. This ' + (inWindow ? 'window' : 'page') + ' notices by itself.</div>' : '') +
-      (shut ? '' : '<a class="btn big" target="_blank" rel="noopener" href="' + esc(r.link) + '">Open your dashboard ↗</a><p class="hint">The link signs you in. It works once, within 15 minutes; <code>sudo forkrail sign-in</code> on the server makes another.</p>' +
-        '<div class="field"><span class="label">Then put your first app online</span><p class="hint" style="margin-top:4px">In the dashboard, click <b>New project</b>. Or from this computer: sign the CLI in once, then run <code>forkrail --prod</code> in the app\'s folder.</p><div class="cmd"><code>forkrail login ' + esc(r.link.replace(/\/sign-in#.*$/, '')) + '</code></div></div>') +
+      (shut ? '' : '<a class="btn big" target="_blank" rel="noopener" href="' + esc(r.link) + '">Open your dashboard ↗</a><p class="hint">The link signs you in. It works once, within 15 minutes; <code>sudo orbit sign-in</code> on the server makes another.</p>' +
+        '<div class="field"><span class="label">Then put your first app online</span><p class="hint" style="margin-top:4px">In the dashboard, click <b>New project</b>. Or from this computer: sign the CLI in once, then run <code>orbit --prod</code> in the app\'s folder.</p><div class="cmd"><code>orbit login ' + esc(r.link.replace(/\/sign-in#.*$/, '')) + '</code></div></div>') +
       (r.dns.length ? '<div class="field"><span class="label">' + (s.has && s.has.domain ? 'The records your domain needs' : 'Add these records where your domain\'s DNS is') + '</span><table class="dns"><tr><th>Name</th><th>Type</th><th>Value</th></tr>' + r.dns.map((d) => '<tr><td>' + d.map(esc).join('</td><td>') + '</td></tr>').join('') + '</table><p class="hint">With them, the dashboard is at <b>' + esc(r.home) + '</b> too, and apps get names under it.</p></div>' : '') + '</div>');
   } else {
     setStage('v5', 'todo', 'Soon', 'wait', 'A link that signs you in to your dashboard.');
@@ -587,7 +587,7 @@ function ask(q) {
   $('tokenbox').hidden = !q.token && !q.token_saved;
   $('tokenopt').hidden = $('tokensaved').hidden = q.token || !q.token_saved;
   $('tokenlink').href = q.token_page;
-  $('cost').innerHTML = 'forkrail runs two small servers in your account: <b>' + esc(q.price) + '</b> (24 hours) on your AWS bill, plus what your apps use. Nothing is changed until the checks pass.';
+  $('cost').innerHTML = 'orbit runs two small servers in your account: <b>' + esc(q.price) + '</b> (24 hours) on your AWS bill, plus what your apps use. Nothing is changed until the checks pass.';
   domainHint();
   overHint();
 }
@@ -603,7 +603,7 @@ function overHint() {
   $('overbox').hidden = !over;
   if (over) {
     const r = questions.regions.find((r) => r.code === questions.region);
-    $('overbox').innerHTML = '<b>This starts the install over.</b> forkrail first removes what the earlier run made' +
+    $('overbox').innerHTML = '<b>This starts the install over.</b> orbit first removes what the earlier run made' +
       (questions.domain ? ' for <b>' + esc(questions.domain) + '</b>' : '') + ' in <b>' + esc(r ? r.name : questions.region) + '</b>, then installs again with these answers. It adds a few minutes.';
   }
   if (!$('go').disabled) $('go').textContent = over ? 'Start over and install' : 'Check and install';
@@ -699,7 +699,7 @@ function githubHtml(o) {
   return '<div class="callout"><div>' + esc(o.why) + '</div>' +
     '<a class="btn" data-github target="_blank" rel="noopener" href="' + esc(o.url) + '">' + (S.githubClicked ? 'Open GitHub again ↗' : 'Create the GitHub App ↗') + '</a>' +
     (S.githubClicked ? '<p class="hint">Click <b>Create GitHub App</b> on GitHub, and this ' + (inWindow ? 'window' : 'page') + ' moves on by itself. ' +
-      'If GitHub asked you to confirm it\'s you and then showed an empty form, click the button above again: GitHub opens with forkrail\'s app filled in.</p>' : '') + '</div>';
+      'If GitHub asked you to confirm it\'s you and then showed an empty form, click the button above again: GitHub opens with orbit\'s app filled in.</p>' : '') + '</div>';
 }
 
 // AWS's sign-in opens only when the person clicks for it.
@@ -717,10 +717,10 @@ function draw() {
     more('s1').innerHTML = '<dl class="kv"><dt>Account ID</dt><dd>' + esc(S.account.account) + '</dd><dt>Signed in as</dt><dd>' + esc(S.account.who) + '</dd></dl>';
     body('s1').innerHTML = '';
   } else if (S.problem && !S.account) {
-    setStage('s1', 'fail', 'Not signed in', 'bad', 'forkrail couldn\'t sign in to AWS.');
+    setStage('s1', 'fail', 'Not signed in', 'bad', 'orbit couldn\'t sign in to AWS.');
     body('s1').innerHTML = problemHtml(S.problem);
   } else {
-    setStage('s1', 'active', S.open ? (S.signin ? 'Waiting for AWS' : 'Sign in') : 'Connecting…', 'run', S.open ? 'Sign in to the AWS account forkrail goes in.' : 'Looking for your AWS sign-in on this computer.');
+    setStage('s1', 'active', S.open ? (S.signin ? 'Waiting for AWS' : 'Sign in') : 'Connecting…', 'run', S.open ? 'Sign in to the AWS account orbit goes in.' : 'Looking for your AWS sign-in on this computer.');
     body('s1').innerHTML = S.open ? signinHtml(S.open) : '';
   }
   // 2. Your details
@@ -729,7 +729,7 @@ function draw() {
     setStage('s2', 'done', 'Saved', 'ok', d ? esc(d.domain) + ' · ' + esc(d.regionName) + (d.email ? ' · alerts to ' + esc(d.email) : '') : 'Saved.');
     $('form').hidden = true;
   } else if (S.asked) {
-    setStage('s2', 'active', 'Your turn', 'run', 'A few answers, and forkrail does the rest.');
+    setStage('s2', 'active', 'Your turn', 'run', 'A few answers, and orbit does the rest.');
   } else {
     setStage('s2', 'todo', 'Next', 'wait');
   }
@@ -773,14 +773,14 @@ function draw() {
   // 6. Ready
   if (S.installed) {
     setStage('s6', 'done', 'Done', 'ok', '');
-    body('s6').innerHTML = '<div class="ready"><h2>forkrail is ready.</h2><p class="summary">Open your dashboard and sign in with GitHub. You\'re its owner.</p>' +
+    body('s6').innerHTML = '<div class="ready"><h2>orbit is ready.</h2><p class="summary">Open your dashboard and sign in with GitHub. You\'re its owner.</p>' +
       '<a class="btn big" target="_blank" rel="noopener" href="' + esc(S.installed.dashboard) + '">Open your dashboard ↗</a>' +
       '<p class="hint">' + esc(S.installed.dashboard) + '</p></div>';
   }
   chevrons();
   if (S.stopped && !S.installed && !S.problem && !failedChecks.length) {
     const active = document.querySelector('.stage.active');
-    if (active) active.querySelector('[data-summary]').innerHTML = (inWindow ? 'The installer stopped. Open Forkrail again to carry on.' : 'The installer stopped. Its last words are in your terminal; run <code>forkrail install</code> again to carry on.');
+    if (active) active.querySelector('[data-summary]').innerHTML = (inWindow ? 'The installer stopped. Open Orbit again to carry on.' : 'The installer stopped. Its last words are in your terminal; run <code>orbit install</code> again to carry on.');
   }
 }
 
@@ -868,7 +868,7 @@ $('go').addEventListener('click', async () => {
   const answers = { domain, region: $('region').value, email: $('email').value.trim(), token, start_over: startsOver() };
   $('go').disabled = true; $('go').textContent = 'Checking…';
   try {
-    const r = await fetch('/answers', { method: 'POST', headers: { 'x-forkrail-key': key, 'content-type': 'application/json' }, body: JSON.stringify(answers) });
+    const r = await fetch('/answers', { method: 'POST', headers: { 'x-orbit-key': key, 'content-type': 'application/json' }, body: JSON.stringify(answers) });
     if (r.ok) {
       $('token').value = '';
       const sel = $('region');
@@ -879,7 +879,7 @@ $('go').addEventListener('click', async () => {
       $('go').disabled = false; overHint();
     }
   } catch (e) {
-    err('goerr', inWindow ? 'The installer stopped. Open Forkrail again.' : 'The installer stopped. Run forkrail install again.');
+    err('goerr', inWindow ? 'The installer stopped. Open Orbit again.' : 'The installer stopped. Run orbit install again.');
   }
 });
 

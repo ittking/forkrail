@@ -1,6 +1,6 @@
 /*
  * A server's backups: what its own process says of them (crates/server/src/backup in
- * forkrail/forkrail), and what it's told. Times are in seconds, as it writes them.
+ * ittking/orbit), and what it's told. Times are in seconds, as it writes them.
  */
 
 export interface Backups {

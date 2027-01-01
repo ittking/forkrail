@@ -68,7 +68,7 @@ impl Bucket {
         let config = aws_sdk_s3::Config::builder()
             .behavior_version_latest()
             .region(Region::new(place.region.clone()))
-            .credentials_provider(Credentials::new(&access.key_id, &access.key, None, None, "forkrail-backups"))
+            .credentials_provider(Credentials::new(&access.key_id, &access.key, None, None, "orbit-backups"))
             // Not everyone that speaks S3 has names under the bucket's, or knows the newer checksums.
             .force_path_style(place.endpoint.is_some())
             .request_checksum_calculation(RequestChecksumCalculation::WhenRequired)

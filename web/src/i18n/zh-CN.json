@@ -35,7 +35,7 @@
     "recent": "最近访问",
     "aws": "你的 AWS 账户",
     "server": "自托管服务器",
-    "cloud": "forkrail Cloud",
+    "cloud": "Orbit Cloud",
     "teams": "团队",
     "createTeam": "创建团队",
     "noProduction": "尚未发布到生产环境",
@@ -70,7 +70,7 @@
     "variable": "环境变量",
     "team": "团队",
     "sample": "示例数据",
-    "sampleHint": "FORKRAIL_DATA=sample 使用与真实数据结构相同的示例数据。",
+    "sampleHint": "ORBIT_DATA=sample 使用与真实数据结构相同的示例数据。",
     "toggle": "切换侧边栏"
   },
   "command": {
@@ -171,11 +171,11 @@
     "canceled": "已取消"
   },
   "auth": {
-    "title": "登录 forkrail",
+    "title": "登录 Orbit",
     "signing": "正在登录…",
     "passwordHint": "使用你在此设置的用户名和密码。",
-    "githubHint": "使用配置 forkrail 时的 GitHub 账户，或团队所有者已添加的账户。",
-    "serverHint": "Forkrail 运行在这台服务器上。服务器管理员可以在服务器上生成链接登录。",
+    "githubHint": "使用配置 Orbit 时的 GitHub 账户，或团队所有者已添加的账户。",
+    "serverHint": "Orbit 运行在这台服务器上。服务器管理员可以在服务器上生成链接登录。",
     "password": "密码",
     "signIn": "登录",
     "github": "使用 GitHub 登录",
@@ -199,7 +199,7 @@
     "agentHint": "设置命令行、编程智能体和聊天应用",
     "update": "更新",
     "updateTo": "更新至 {{version}}",
-    "updateHint": "forkrail {{version}} 已发布，当前版本为 {{current}}。",
+    "updateHint": "Orbit {{version}} 已发布，当前版本为 {{current}}。",
     "updating": "更新中…",
     "back": "回滚中…",
     "unread": "{{count}} 条未读",

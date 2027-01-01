@@ -1,5 +1,5 @@
 {
-  "name": "forkrail-screenshot",
+  "name": "orbit-screenshot",
   "private": true,
   "type": "module",
   "description": "The dashboard's page previews: a screenshot of one URL with headless Chromium (deploy/install/screenshot.yaml).",

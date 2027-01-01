@@ -41,7 +41,7 @@ export const Route = createFileRoute('/_app/projects/$project/analytics')({
     // Whether it's on, and the framework the guide starts with: read before the page is drawn, so the server draws what the client hydrates.
     await context.queryClient.ensureQueryData(q.projectNames()).catch(() => undefined)
   },
-  head: ({ params, matches }) => ({ meta: [{ title: `Analytics – ${projectTitle(matches, params.project)} – forkrail` }] }),
+  head: ({ params, matches }) => ({ meta: [{ title: `Analytics – ${projectTitle(matches, params.project)} – orbit` }] }),
   component: AnalyticsPage,
 })
 

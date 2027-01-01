@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The screenshot function, forkrail-screenshot (deploy/screenshot, deploy/install/screenshot.yaml):
+# The screenshot function, orbit-screenshot (deploy/screenshot, deploy/install/screenshot.yaml):
 # headless Chromium for the dashboard's page previews.
 #
 #   deploy/aws/screenshot.sh release [--yes]   install its packages for Lambda (x86_64), zip and
@@ -11,15 +11,15 @@
 #   deploy/aws/screenshot.sh local URL         shoot it here with this Mac's Chrome (no AWS)
 set -euo pipefail
 
-export AWS_PROFILE="${AWS_PROFILE:-forkrail}"
+export AWS_PROFILE="${AWS_PROFILE:-orbit}"
 export AWS_REGION="${AWS_REGION:-us-east-1}"
 export AWS_PAGER=""
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 SRC="$ROOT/deploy/screenshot"
 OUT="$ROOT/target/screenshot"
-FUNCTION=forkrail-screenshot
-CHROME="${FORKRAIL_SCREENSHOT_CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
+FUNCTION=orbit-screenshot
+CHROME="${ORBIT_SCREENSHOT_CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 
 log() { echo "==> $*" >&2; }
 die() { echo "$*" >&2; exit 1; }
@@ -40,9 +40,9 @@ build() {
 upload() {
   local zip="$1" account bucket sha key
   account="$(aws sts get-caller-identity --query Account --output text)"
-  bucket="forkrail-artifacts-$account"
+  bucket="orbit-artifacts-$account"
   sha="$(shasum -a 256 "$zip" | cut -c1-16)"
-  key="screenshot/forkrail-screenshot-$sha.zip"
+  key="screenshot/orbit-screenshot-$sha.zip"
   if aws s3api head-object --bucket "$bucket" --key "$key" >/dev/null 2>&1; then
     log "s3://$bucket/$key is there already"
   else
@@ -55,7 +55,7 @@ upload() {
 cmd="${1:-}"
 [ -n "$cmd" ] && shift
 case "$cmd" in
-  # Build the zip only and print its path (deploy/aws/bundle.sh, for `forkrail install`).
+  # Build the zip only and print its path (deploy/aws/bundle.sh, for `orbit install`).
   zip) build ;;
   release)
     key="$(upload "$(build)")"
@@ -77,7 +77,7 @@ case "$cmd" in
   local)
     [ $# -eq 1 ] || die "usage: screenshot.sh local URL"
     [ -d "$SRC/node_modules" ] || (cd "$SRC" && npm install --no-audit --no-fund --silent)
-    FORKRAIL_SCREENSHOT_CHROME="$CHROME" node "$SRC/index.mjs" "$1" | tee >(jq -r '.image // empty' | base64 -d >shot.jpg) | jq -c 'del(.image)'
+    ORBIT_SCREENSHOT_CHROME="$CHROME" node "$SRC/index.mjs" "$1" | tee >(jq -r '.image // empty' | base64 -d >shot.jpg) | jq -c 'del(.image)'
     ;;
   *) usage ;;
 esac

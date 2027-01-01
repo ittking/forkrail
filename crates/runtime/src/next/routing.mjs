@@ -1,4 +1,4 @@
-// forkrail's Next.js server ("H"): the parts with no Next code in them. Everything here is plain
+// orbit's Next.js server ("H"): the parts with no Next code in them. Everything here is plain
 // data in, plain data out, so it is tested on its own (routing.test.mjs).
 //
 // What the server does with these, in order, for each request:
@@ -358,14 +358,14 @@ export function routablePathnames(manifest) {
   return [...names];
 }
 
-// --- priming (main.mjs): the rules Next's own server gets under forkrail (next-standalone.cjs) ---
+// --- priming (main.mjs): the rules Next's own server gets under orbit (next-standalone.cjs) ---
 
 /// Priming stops loading entrypoints once the process holds this share of the function's memory.
 export const PRELOAD_MEMORY_PCT = 40;
 const MAX_PRIME_PATHS = 8;
 const SITE = /^(?:[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?(?:\.[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?)*|\[[0-9a-f:.]+\])(?::\d{1,5})?$/i;
 
-/// The pages a project asked to have rendered at the start (FORKRAIL_PRIME_PATHS: `/,/pricing`).
+/// The pages a project asked to have rendered at the start (ORBIT_PRIME_PATHS: `/,/pricing`).
 export function primePaths(value) {
   return String(value || '')
     .split(/[\s,]+/)
@@ -376,7 +376,7 @@ export function primePaths(value) {
 /// The headers of a visitor of the deployment's own URL (`VERCEL_URL`), for those pages.
 export function primeVisitor(site) {
   const host = SITE.test(site || '') ? site : 'localhost';
-  return { host, 'x-forwarded-host': host, 'x-forwarded-proto': 'https', 'x-forwarded-port': '443', 'x-forwarded-for': '127.0.0.1', 'user-agent': 'forkrail-prime' };
+  return { host, 'x-forwarded-host': host, 'x-forwarded-proto': 'https', 'x-forwarded-port': '443', 'x-forwarded-for': '127.0.0.1', 'user-agent': 'orbit-prime' };
 }
 
 /// Is this Next version one the server has been verified on? `verified` is a list of

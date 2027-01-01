@@ -1,4 +1,4 @@
-//! A build's log: every line forkrail writes while building, and every line the project's own
+//! A build's log: every line orbit writes while building, and every line the project's own
 //! commands print (the install, the framework's build, pip). It goes to the terminal, and with a
 //! deployment recorded as building (track.rs) to its live build log too (report.rs).
 //!
@@ -14,8 +14,8 @@ use anyhow::{Context, Result, bail};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stream {
-    /// forkrail's own lines.
-    Forkrail,
+    /// orbit's own lines.
+    Orbit,
     Stdout,
     Stderr,
     /// The start of a step (`Building`): the dashboard lists them with their times.
@@ -25,20 +25,20 @@ pub enum Stream {
 impl Stream {
     pub fn as_str(self) -> &'static str {
         match self {
-            Stream::Forkrail => "forkrail",
+            Stream::Orbit => "orbit",
             Stream::Stdout => "stdout",
             Stream::Stderr => "stderr",
             Stream::Step => "step",
         }
     }
 
-    /// A stream by its name in a kept log; anything else reads as forkrail's.
+    /// A stream by its name in a kept log; anything else reads as orbit's.
     pub fn parse(name: &str) -> Stream {
         match name {
             "stdout" => Stream::Stdout,
             "stderr" => Stream::Stderr,
             "step" => Stream::Step,
-            _ => Stream::Forkrail,
+            _ => Stream::Orbit,
         }
     }
 }
@@ -55,7 +55,7 @@ pub trait BuildLog: Send + Sync {
     fn line(&self, stream: Stream, text: &str);
 
     fn info(&self, text: &str) {
-        self.line(Stream::Forkrail, text);
+        self.line(Stream::Orbit, text);
     }
 
     fn step(&self, name: &str) {
@@ -77,10 +77,10 @@ pub fn print_line(stream: Stream, text: &str) {
     eprintln!("{}", as_printed(stream, text));
 }
 
-/// One line as `print_line` writes it: forkrail's own and the steps after `==>`.
+/// One line as `print_line` writes it: orbit's own and the steps after `==>`.
 pub fn as_printed(stream: Stream, text: &str) -> String {
     match stream {
-        Stream::Forkrail => format!("==> {text}"),
+        Stream::Orbit => format!("==> {text}"),
         Stream::Step => format!("==> {}", text.to_lowercase()),
         Stream::Stdout | Stream::Stderr => text.to_owned(),
     }

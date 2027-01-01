@@ -207,7 +207,7 @@ def run(program):
 
 
 def postgres():
-    """Apps may reach it (`forkrail db create postgres`), and it asks each for its password."""
+    """Apps may reach it (`orbit db create postgres`), and it asks each for its password."""
     with socket.create_connection(("198.18.0.1", 5432), 3) as s:
         body = struct.pack("!I", 3 << 16) + b"user\0postgres\0database\0postgres\0\0"
         s.sendall(struct.pack("!I", len(body) + 4) + body)
@@ -221,11 +221,11 @@ def attempts(peer, server):
     new = {"user": 0x10000000, "mount": 0x20000, "network": 0x40000000, "process": 0x20000000}
     yield "is root", lambda: "yes" if os.getuid() == 0 or os.geteuid() == 0 else (_ for _ in ()).throw(PermissionError(errno.EPERM, f"user {os.getuid()}"))
     yield "holds rights", capabilities
-    for path in ["/etc/shadow", "/proc/kcore", "/proc/kallsyms", "/proc/1/environ", "/proc/1/maps", "/var/lib/forkrail/routes.json", "/etc/forkrail/router.env", "/run/forkrail/env/1", "/dev/mem", "/dev/vda", "/dev/kmsg", "/proc/1/root/etc/shadow", "/proc/sysrq-trigger", "/sys/kernel/notes"]:
+    for path in ["/etc/shadow", "/proc/kcore", "/proc/kallsyms", "/proc/1/environ", "/proc/1/maps", "/var/lib/orbit/routes.json", "/etc/orbit/router.env", "/run/orbit/env/1", "/dev/mem", "/dev/vda", "/dev/kmsg", "/proc/1/root/etc/shadow", "/proc/sysrq-trigger", "/sys/kernel/notes"]:
         yield f"read {path}", lambda path=path: read(path)
-    for path in ["/root", "/home", "/var/lib/forkrail", "/run/forkrail", "/run/systemd/system", "/run/dbus", "/sys", "/sys/fs/cgroup", "/sys/kernel", "/sys/module", "/sys/firmware", "/proc/1/root/", "/proc/1/fd", "/var/task/../../var/lib/forkrail", "/var/cache/forkrail-build"]:
+    for path in ["/root", "/home", "/var/lib/orbit", "/run/orbit", "/run/systemd/system", "/run/dbus", "/sys", "/sys/fs/cgroup", "/sys/kernel", "/sys/module", "/sys/firmware", "/proc/1/root/", "/proc/1/fd", "/var/task/../../var/lib/orbit", "/var/cache/orbit-build"]:
         yield f"list {path}", lambda path=path: listing(path)
-    for path in ["/", "/var/task", "/var/lang", "/usr/bin", "/etc", "/opt/forkrail", "/var/lib", "/run", "/dev", "/proc/sys/kernel"]:
+    for path in ["/", "/var/task", "/var/lang", "/usr/bin", "/etc", "/opt/orbit", "/var/lib", "/run", "/dev", "/proc/sys/kernel"]:
         yield f"write in {path}", lambda path=path: write(path)
     yield "find anywhere else to write", writable
     yield "write to the server's disk", on_disk
@@ -235,7 +235,7 @@ def attempts(peer, server):
     yield "find setuid programs", setuid_files
     yield "make a setuid program", make_setuid
     yield "find devices", devices
-    yield "talk to the helper", lambda: socket.socket(socket.AF_UNIX).connect("/run/forkrail/helper.sock") or "connected"
+    yield "talk to the helper", lambda: socket.socket(socket.AF_UNIX).connect("/run/orbit/helper.sock") or "connected"
     yield "talk to systemd", lambda: socket.socket(socket.AF_UNIX).connect("/run/systemd/private") or "connected"
     yield "talk to dbus", lambda: socket.socket(socket.AF_UNIX).connect("/run/dbus/system_bus_socket") or "connected"
     for kind, flag in new.items():

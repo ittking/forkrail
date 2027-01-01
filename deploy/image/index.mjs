@@ -1,4 +1,4 @@
-// forkrail-image: Image Optimization's resizer (Vercel's `/_vercel/image`). The router checks each
+// orbit-image: Image Optimization's resizer (Vercel's `/_vercel/image`). The router checks each
 // request as Vercel does (crates/common/src/images.rs), keeps what this makes, and invokes it only
 // on a miss: it's never reachable from the internet (deploy/install/image.yaml lets the routers'
 // role alone invoke it). Given a source and what to make of it, it resizes and re-encodes it as
@@ -22,11 +22,11 @@
 //      or { ok: false, status, code, message }; `NOT_AN_IMAGE` and `BAD_UPSTREAM` are the router's
 //         to word as Vercel does (400, 404)
 //
-// On Lambda it reads sources from its region's bucket, FORKRAIL_BUCKET (static/*), and writes
-// results to the home bucket, FORKRAIL_STORE_BUCKET in FORKRAIL_STORE_REGION (images/*; both
+// On Lambda it reads sources from its region's bucket, ORBIT_BUCKET (static/*), and writes
+// results to the home bucket, ORBIT_STORE_BUCKET in ORBIT_STORE_REGION (images/*; both
 // default to its own), and its role allows no more. Locally, `node index.mjs serve [port]`
-// answers the same JSON over HTTP, with a folder of the bucket's layout (FORKRAIL_IMAGE_DIR, the
-// router's FORKRAIL_STATIC_DIR) in place of the bucket.
+// answers the same JSON over HTTP, with a folder of the bucket's layout (ORBIT_IMAGE_DIR, the
+// router's ORBIT_STATIC_DIR) in place of the bucket.
 //
 // On a server of one's own (serve.mjs) it has neither: the router sends the source's bytes, and
 // keeps the result itself, which always comes back whole, with `keptWith`, its metadata.
@@ -51,11 +51,11 @@ sharp.unblock({ operation: ['VipsForeignLoadJpeg', 'VipsForeignLoadPng', 'VipsFo
 // One image per invocation: libvips's cache of decoded images would only hold memory.
 sharp.cache(false)
 
-const BUCKET = process.env.FORKRAIL_BUCKET
+const BUCKET = process.env.ORBIT_BUCKET
 /// Where results are kept: the home bucket, one store for every region (Vercel's shared cache).
-const STORE_BUCKET = process.env.FORKRAIL_STORE_BUCKET || BUCKET
-const STORE_REGION = process.env.FORKRAIL_STORE_REGION || undefined
-const DIR = process.env.FORKRAIL_IMAGE_DIR
+const STORE_BUCKET = process.env.ORBIT_STORE_BUCKET || BUCKET
+const STORE_REGION = process.env.ORBIT_STORE_REGION || undefined
+const DIR = process.env.ORBIT_IMAGE_DIR
 /// What Vercel optimizes; anything else is served as it is. An AVIF source too: Vercel's image
 /// CDN passes them through unchanged since libheif's decoder let an image run code
 /// (GHSA-2xp9-vwfh-vxw4), and so no image from anywhere reaches that decoder here either, in a
@@ -264,8 +264,8 @@ export async function fetchRemote(raw, redirects = 0, loop = null) {
         headers: {
           accept: 'image/avif,image/webp,image/png,image/jpeg,*/*;q=0.8',
           'accept-encoding': 'gzip, deflate, br',
-          'user-agent': 'forkrail-image',
-          ...(typeof loop === 'string' && loop ? { 'x-forkrail-loop': loop } : {}),
+          'user-agent': 'orbit-image',
+          ...(typeof loop === 'string' && loop ? { 'x-orbit-loop': loop } : {}),
         },
         lookup: (_name, options, done) => (options?.all ? done(null, [address]) : done(null, address.address, address.family)),
         timeout: FETCH_TIMEOUT_MS,
@@ -327,7 +327,7 @@ async function readKey(key) {
       throw e
     }
   }
-  if (!DIR) throw new Error('neither FORKRAIL_BUCKET nor FORKRAIL_IMAGE_DIR is set')
+  if (!DIR) throw new Error('neither ORBIT_BUCKET nor ORBIT_IMAGE_DIR is set')
   return readFile(path.join(DIR, key)).catch((e) => {
     throw e.code === 'ENOENT' ? badUpstream(404) : e
   })
@@ -411,7 +411,7 @@ export async function handler(event) {
       }
     }
     const fixed = !fetched && immutable(cacheControl)
-    const meta = { 'forkrail-created': created, 'forkrail-expires': expires, 'forkrail-max-age': age, 'forkrail-revalidate': fetched ? 0 : 1, 'forkrail-immutable': fixed ? 1 : 0, 'forkrail-optimized': optimized ? 1 : 0 }
+    const meta = { 'orbit-created': created, 'orbit-expires': expires, 'orbit-max-age': age, 'orbit-revalidate': fetched ? 0 : 1, 'orbit-immutable': fixed ? 1 : 0, 'orbit-optimized': optimized ? 1 : 0 }
     await store(event.store, out, contentType, meta)
     const stored = Boolean(STORE_BUCKET || DIR)
     const answer = { ok: true, contentType, bytes: out.length, maxAge: age, revalidate: !fetched, immutable: fixed, expires, created, optimized }
@@ -446,12 +446,12 @@ export function serve(port) {
       res.writeHead(200, { 'content-type': 'application/json' })
       res.end(JSON.stringify(answer))
     })
-    .listen(port, '127.0.0.1', () => console.error(`forkrail-image on http://127.0.0.1:${port}/ (${DIR ?? BUCKET ?? 'the router keeps the images'})`))
+    .listen(port, '127.0.0.1', () => console.error(`orbit-image on http://127.0.0.1:${port}/ (${DIR ?? BUCKET ?? 'the router keeps the images'})`))
 }
 
-// `node index.mjs serve [port]`: the router's FORKRAIL_IMAGE_URL for local runs. FORKRAIL_IMAGE_DIR
-// is the router's FORKRAIL_STATIC_DIR.
+// `node index.mjs serve [port]`: the router's ORBIT_IMAGE_URL for local runs. ORBIT_IMAGE_DIR
+// is the router's ORBIT_STATIC_DIR.
 if (import.meta.url === `file://${process.argv[1]}` && process.argv[2] === 'serve') {
-  if (!DIR && !BUCKET) throw new Error('set FORKRAIL_IMAGE_DIR to the router\'s FORKRAIL_STATIC_DIR')
+  if (!DIR && !BUCKET) throw new Error('set ORBIT_IMAGE_DIR to the router\'s ORBIT_STATIC_DIR')
   serve(Number(process.argv[3] ?? 3090))
 }

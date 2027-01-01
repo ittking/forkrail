@@ -1,5 +1,5 @@
 /*
- * `forkrail logs` for someone signed in without AWS credentials
+ * `orbit logs` for someone signed in without AWS credentials
  * (crates/cli/src/observe.rs, `Source::Api`). The CLI reads the analytics
  * store with nine queries; with a login it can't reach the store, so it names
  * the query and sends its parameters, and this server runs it as `reader`.
@@ -19,7 +19,7 @@ type Kind = 'time' | 'status' | 'limit' | 'text' | 'ids'
 
 const LIST = `SELECT toUnixTimestamp64Micro(time) AS us, request, status, method, path, query, host,
             total_ms, queue_ms, attempts, outcome, router_region, region, worker
-        FROM forkrail.requests
+        FROM orbit.requests
         WHERE project = {project:String}
           AND time > fromUnixTimestamp64Micro({since:Int64}, 'UTC') AND time < fromUnixTimestamp64Micro({until:Int64}, 'UTC')
           AND status BETWEEN {lo:UInt16} AND {hi:UInt16}
@@ -28,7 +28,7 @@ const LIST = `SELECT toUnixTimestamp64Micro(time) AS us, request, status, method
 const LIST_PARAMS = { since: 'time', until: 'time', lo: 'status', hi: 'status', path: 'text', host: 'text', limit: 'limit' } as const
 
 const LINES = `SELECT toUnixTimestamp64Micro(time) AS us, stream, level, request, worker, line
-        FROM forkrail.app_logs
+        FROM orbit.app_logs
         WHERE project = {project:String}
           AND time > fromUnixTimestamp64Micro({since:Int64}, 'UTC') AND time < fromUnixTimestamp64Micro({until:Int64}, 'UTC')
           AND ({search:String} = '' OR positionCaseInsensitive(line, {search:String}) > 0)
@@ -43,7 +43,7 @@ const QUERIES: Record<string, { sql: string; params: Record<string, Kind> }> = {
   requests_after: { sql: `${LIST} ORDER BY time ASC LIMIT 2000`, params: LIST_PARAMS },
   /** How many lines each of some requests wrote, and how many look like errors. */
   line_counts: {
-    sql: `SELECT request, count() AS lines, countIf(level = 'error') AS errors FROM forkrail.app_logs
+    sql: `SELECT request, count() AS lines, countIf(level = 'error') AS errors FROM orbit.app_logs
              WHERE project = {project:String}
                AND time >= fromUnixTimestamp64Micro({lo:Int64}, 'UTC') AND time <= fromUnixTimestamp64Micro({hi:Int64}, 'UTC')
                AND request IN {ids:Array(String)}
@@ -58,7 +58,7 @@ const QUERIES: Record<string, { sql: string; params: Record<string, Kind> }> = {
   program_lines_after: { sql: `${LINES} ${PROGRAM} ORDER BY time ASC LIMIT 5000`, params: { ...LINES_PARAMS, program: 'text' } },
   /** `--request ID`: the request, its invocation, its outgoing calls and its lines. */
   request: {
-    sql: `SELECT toUnixTimestamp64Micro(time) AS us, * EXCEPT (time) FROM forkrail.requests
+    sql: `SELECT toUnixTimestamp64Micro(time) AS us, * EXCEPT (time) FROM orbit.requests
              WHERE project = {project:String} AND time > fromUnixTimestamp64Micro({since:Int64}, 'UTC') AND request = {id:String}
              LIMIT 1`,
     params: { since: 'time', id: 'text' },
@@ -66,7 +66,7 @@ const QUERIES: Record<string, { sql: string; params: Record<string, Kind> }> = {
   invocation: {
     sql: `SELECT toUnixTimestamp64Micro(time) AS us, memory_mb, duration_ms, result, hedge, connect_ms, env,
                     env_invocations, requests, app_start_ms, rss_peak_kb, retired
-             FROM forkrail.invocations
+             FROM orbit.invocations
              WHERE project = {project:String} AND time >= fromUnixTimestamp64Micro({at:Int64}, 'UTC')
                AND time < fromUnixTimestamp64Micro({until:Int64}, 'UTC') AND worker = {worker:String}
              LIMIT 1`,
@@ -74,7 +74,7 @@ const QUERIES: Record<string, { sql: string; params: Record<string, Kind> }> = {
   },
   outgoing: {
     sql: `SELECT toUnixTimestamp64Micro(time) AS us, method, host, path, query, status, duration_ms, bytes, error
-             FROM forkrail.outgoing
+             FROM orbit.outgoing
              WHERE project = {project:String}
                AND time >= fromUnixTimestamp64Micro({lo:Int64}, 'UTC') AND time <= fromUnixTimestamp64Micro({hi:Int64}, 'UTC')
                AND request = {id:String}
@@ -82,7 +82,7 @@ const QUERIES: Record<string, { sql: string; params: Record<string, Kind> }> = {
     params: { lo: 'time', hi: 'time', id: 'text' },
   },
   request_lines: {
-    sql: `SELECT toUnixTimestamp64Micro(time) AS us, stream, level, request, worker, line FROM forkrail.app_logs
+    sql: `SELECT toUnixTimestamp64Micro(time) AS us, stream, level, request, worker, line FROM orbit.app_logs
              WHERE project = {project:String}
                AND time >= fromUnixTimestamp64Micro({lo:Int64}, 'UTC') AND time <= fromUnixTimestamp64Micro({hi:Int64}, 'UTC')
                AND (request = {id:String}
@@ -94,7 +94,7 @@ const QUERIES: Record<string, { sql: string; params: Record<string, Kind> }> = {
 }
 
 /**
- * The most rows one answer carries: `forkrail logs -n` (the CLI's `MAX_ROWS`). Their request ids go back
+ * The most rows one answer carries: `orbit logs -n` (the CLI's `MAX_ROWS`). Their request ids go back
  * in one parameter (`line_counts`), and ClickHouse refuses one over 128 KiB, about 5,200 ids.
  */
 export const MAX_LIMIT = 5_000

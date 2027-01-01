@@ -1,5 +1,5 @@
 /*
- * Next.js on forkrail, as the pages show it: what a deployment's build made
+ * Next.js on orbit, as the pages show it: what a deployment's build made
  * (its manifest), what the routers keep for it (Next's shared cache), the
  * environments kept ready for production (keep-warm), and how requests got
  * their worker. The shapes here are the dashboard's; where each is read from
@@ -73,7 +73,7 @@ export type NextImages = {
 
 /**
  * Which server answers a Next deployment's requests. `standalone`: Next's own
- * server, as under `next start`. `handlers`: forkrail calls each route's
+ * server, as under `next start`. `handlers`: orbit calls each route's
  * entry itself, with no Next server in between, which starts faster (Next
  * 16.2 and later, on the release lines it's verified for).
  */
@@ -81,7 +81,7 @@ export type NextServer = 'standalone' | 'handlers'
 
 export const SERVER_WORDS: Record<NextServer, { label: string; about: string }> = {
   standalone: { label: "Next's own server", about: 'Next routes, runs the middleware and renders, as under next start.' },
-  handlers: { label: 'Direct handlers', about: "forkrail's own server calls each route's entry, with no Next server in between: a shorter cold start." },
+  handlers: { label: 'Direct handlers', about: "orbit's own server calls each route's entry, with no Next server in between: a shorter cold start." },
 }
 
 export type NextBuild = {
@@ -92,7 +92,7 @@ export type NextBuild = {
   basePath: string
   /** Cache Components (and with it Partial Prerendering) is on. */
   cacheComponents: boolean
-  /** The project names a cache handler of its own, so its pages aren't in forkrail's shared cache. */
+  /** The project names a cache handler of its own, so its pages aren't in orbit's shared cache. */
   ownCacheHandler: boolean
   locales: string[]
   /** `middleware.ts` (Edge) or `proxy.ts` (Node.js), and the paths it runs on. */
@@ -304,7 +304,7 @@ export type KeepWarm = {
  * crates/common/src/routes.rs): a keep-alive every `EVERY_S`, paused for a
  * deployment nobody has asked for in `UNUSED_AFTER_S`, `MAX` environments a
  * region at most. An install may change the first two on its routers
- * (`FORKRAIL_KEEP_WARM_EVERY_S`, `FORKRAIL_KEEP_WARM_UNUSED_S`), which the
+ * (`ORBIT_KEEP_WARM_EVERY_S`, `ORBIT_KEEP_WARM_UNUSED_S`), which the
  * dashboard has no way to read. The default is none: keep-warm is off unless a
  * project turns it on.
  */

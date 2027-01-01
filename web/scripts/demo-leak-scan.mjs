@@ -3,7 +3,7 @@
  * Checks that demo values (server/demo.ts) leave no real name on any page,
  * or, with SCAN_MODE=blur, that blur (components/blur.tsx) covers every one.
  *
- *   FORKRAIL_DATA=sample npx vite dev --port 3040      (in another terminal)
+ *   ORBIT_DATA=sample npx vite dev --port 3040      (in another terminal)
  *   node scripts/demo-leak-scan.mjs [http://localhost:3040] [max pages]
  *   SCAN_MODE=blur node scripts/demo-leak-scan.mjs     (blur alone: real names on the page, each covered)
  *   SCAN_MODE=both node scripts/demo-leak-scan.mjs     (demo values and blur: no real name anywhere)
@@ -65,7 +65,7 @@ async function uncovered(page, source) {
   return page.evaluate((source) => {
     const finder = new RegExp(source, 'gi')
     const out = []
-    const ranges = [...(CSS.highlights?.get('forkrail-blur') ?? [])]
+    const ranges = [...(CSS.highlights?.get('orbit-blur') ?? [])]
     const covered = (m) => ranges.some((r) => r.compareBoundaryPoints(Range.START_TO_START, m) <= 0 && r.compareBoundaryPoints(Range.END_TO_END, m) >= 0)
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
     for (let t = walk.nextNode(); t; t = walk.nextNode()) {
@@ -102,7 +102,7 @@ console.log(`${names.length} real names to look for`)
 const finder = new RegExp(`(?<![A-Za-z0-9])(${names.sort((a, b) => b.length - a.length).map(escape).join('|')})(?![A-Za-z0-9])`, 'gi')
 
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
-if (!process.env.SCAN_REAL) await context.addCookies([{ name: 'forkrail-view', value: DEMO, url: BASE }])
+if (!process.env.SCAN_REAL) await context.addCookies([{ name: 'orbit-view', value: DEMO, url: BASE }])
 const page = await context.newPage()
 const answers = []
 page.on('response', async (r) => {

@@ -46,7 +46,7 @@ export const Route = createFileRoute('/_app/projects/$project/deployments/$id')(
   loader: ({ context, params }) => {
     void context.queryClient.prefetchQuery(q.deployment(params.project, params.id))
   },
-  head: ({ params, matches }) => ({ meta: [{ title: `${params.id} – ${projectTitle(matches, params.project)} – forkrail` }] }),
+  head: ({ params, matches }) => ({ meta: [{ title: `${params.id} – ${projectTitle(matches, params.project)} – orbit` }] }),
   pendingComponent: DeploymentPending,
   component: DeploymentPage,
 })

@@ -35,7 +35,7 @@ use std::sync::{Arc, OnceLock};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
 
-use forkrail_common::{APP_START_FAILED, CodeCacheReport, EndReason, InvokePayload, LOCAL_PAYLOAD_ENV, WARM_HOLD_MAX_MS, WarmReport, WarmRequest, random_hex};
+use orbit_common::{APP_START_FAILED, CodeCacheReport, EndReason, InvokePayload, LOCAL_PAYLOAD_ENV, WARM_HOLD_MAX_MS, WarmReport, WarmRequest, random_hex};
 use lambda_runtime::{Diagnostic, Error, LambdaEvent, service_fn};
 use tracing::{debug, error, info};
 use tracing_subscriber::EnvFilter;
@@ -204,7 +204,7 @@ fn code_cache_asked(payload: &serde_json::Value) -> Option<bool> {
         return None;
     }
     let token = payload.get("token").and_then(serde_json::Value::as_str);
-    Some(token_matches(std::env::var(forkrail_common::codecache::TOKEN_ENV).ok().as_deref(), token))
+    Some(token_matches(std::env::var(orbit_common::codecache::TOKEN_ENV).ok().as_deref(), token))
 }
 
 /// A version published without a token takes no code cache request at all.

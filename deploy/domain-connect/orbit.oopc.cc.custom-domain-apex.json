@@ -1,0 +1,27 @@
+{
+  "providerId": "orbit.oopc.cc",
+  "providerName": "OOPC Orbit",
+  "serviceId": "custom-domain-apex",
+  "serviceName": "根域 / Apex domain",
+  "version": 1,
+  "description": "使用此 Orbit 实例提供的 IPv4 地址设置根域的 A 记录。 Set an apex A record to the IPv4 address supplied by this Orbit instance.",
+  "variableDescription": "%ipv4%: 实例给出的目标 IPv4 地址 / the IPv4 target supplied by the instance. %acme%: 后台给出的 ACME 目标标签 / the ACME target label shown by the console.",
+  "syncBlock": false,
+  "hostRequired": false,
+  "records": [
+    {
+      "groupId": "serve",
+      "type": "A",
+      "host": "@",
+      "pointsTo": "%ipv4%",
+      "ttl": 300
+    },
+    {
+      "groupId": "certificate",
+      "type": "CNAME",
+      "host": "_acme-challenge",
+      "pointsTo": "%acme%._acme.apps.oopc.cc",
+      "ttl": 300
+    }
+  ]
+}

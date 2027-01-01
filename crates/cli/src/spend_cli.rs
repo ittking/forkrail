@@ -1,4 +1,4 @@
-//! `forkrail spend …`: the install's monthly budget, projects' own, pauses and resumes (spend.rs).
+//! `orbit spend …`: the install's monthly budget, projects' own, pauses and resumes (spend.rs).
 //! Signed in, each op goes through the dashboard's API as you; with `--aws`, straight to the
 //! install.
 
@@ -48,7 +48,7 @@ pub enum SpendCommand {
     /// plan` shows it), so a pause, a resume or a delete also drops what CloudFront stored for the
     /// project; `none` forgets it; without ID, shows it. With --aws.
     Edge { id: Option<String> },
-    /// What `forkrail install` sets once the dashboard is up: the default team budget, unless one
+    /// What `orbit install` sets once the dashboard is up: the default team budget, unless one
     /// is set, and the dashboard kept running at it.
     #[command(hide = true)]
     Start,
@@ -57,7 +57,7 @@ pub enum SpendCommand {
 pub async fn run(via: Via<'_>, command: SpendCommand) -> Result<()> {
     let op = match command {
         SpendCommand::Edge { id } => {
-            let Via::Aws(ctx) = via else { bail!("the distribution is set with the install's own credentials: forkrail --aws spend edge") };
+            let Via::Aws(ctx) = via else { bail!("the distribution is set with the install's own credentials: orbit --aws spend edge") };
             return edge(ctx, id).await;
         }
         SpendCommand::Show => SpendOp::Get,

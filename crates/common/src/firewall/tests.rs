@@ -624,7 +624,7 @@ fn an_apps_rate_limit_question_runs_only_the_rules_naming_its_id() {
     assert!(fw.knows_api("update-object"));
     assert!(!fw.knows_api("other"));
     let counts = Counts::new();
-    let ask = |key: &'static str| Req { path: "/.well-known/forkrail/rate-limit-api/update-object", api: Some(("update-object", key)), ..Req::default() };
+    let ask = |key: &'static str| Req { path: "/.well-known/orbit/rate-limit-api/update-object", api: Some(("update-object", key)), ..Req::default() };
     // The IP block and the deny-everything rule aren't about the app's question; the key is the client.
     assert_eq!(decisions(&fw, &ask("user-1"), &counts, 3), vec!["", "", "rate_limit"]);
     assert_eq!(ask("user-2").judge_in(&fw, &counts).decision, Decision::Allow);

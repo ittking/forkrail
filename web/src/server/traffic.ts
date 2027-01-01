@@ -29,35 +29,35 @@ export async function traffic(): Promise<Traffic> {
       `SELECT r.country AS country, r.router_region AS router_region, count() AS requests,
               avg(r.latitude) AS lat, avg(r.longitude) AS lon,
               quantileTDigest(0.5)(r.total_ms) AS p50, countIf(r.status >= 500) AS errors
-       FROM forkrail.requests AS r WHERE ${range} AND r.entry = 'https'
+       FROM orbit.requests AS r WHERE ${range} AND r.entry = 'https'
        GROUP BY country, router_region`,
     ),
     query<{ router_region: string; answered: string; requests: number; last_minute: number; p50: number; errors: number; bytes_out: number }>(
       `SELECT r.router_region AS router_region, ${ANSWERED} AS answered, count() AS requests,
               countIf(r.time >= toDateTime(${through - 60})) AS last_minute,
               quantileTDigest(0.5)(r.total_ms) AS p50, countIf(r.status >= 500) AS errors, sum(r.bytes_out) AS bytes_out
-       FROM forkrail.requests AS r WHERE ${range} AND r.entry = 'https'
+       FROM orbit.requests AS r WHERE ${range} AND r.entry = 'https'
        GROUP BY router_region, answered`,
     ),
     query<{ t: number; router_region: string; requests: number }>(
       `SELECT toUnixTimestamp(toStartOfInterval(r.time, INTERVAL ${BUCKET_S} SECOND)) * 1000 AS t, r.router_region AS router_region, count() AS requests
-       FROM forkrail.requests AS r WHERE ${range} AND r.entry = 'https'
+       FROM orbit.requests AS r WHERE ${range} AND r.entry = 'https'
        GROUP BY t, router_region ORDER BY t`,
     ),
     query<{ region: string; requests: number; invocations: number; cold: number; projects: number }>(
       `SELECT i.region AS region, sum(i.requests) AS requests, count() AS invocations, countIf(i.cold) AS cold, uniqExact(i.project) AS projects
-       FROM forkrail.invocations AS i WHERE i.time >= toDateTime(${from}) AND i.time < toDateTime(${through})
+       FROM orbit.invocations AS i WHERE i.time >= toDateTime(${from}) AND i.time < toDateTime(${through})
        GROUP BY region`,
     ),
     query<{ project: string; requests: number; p50: number; errors: number }>(
       `SELECT r.project AS project, count() AS requests, quantileTDigest(0.5)(r.total_ms) AS p50, countIf(r.status >= 500) AS errors
-       FROM forkrail.requests AS r WHERE ${range} AND r.entry = 'https'
+       FROM orbit.requests AS r WHERE ${range} AND r.entry = 'https'
        GROUP BY project ORDER BY requests DESC LIMIT 8`,
     ),
     query<{ requests: number; p50: number; p95: number; errors: number; bytes_out: number; countries: number }>(
       `SELECT count() AS requests, quantileTDigest(0.5)(r.total_ms) AS p50, quantileTDigest(0.95)(r.total_ms) AS p95,
               countIf(r.status >= 500) AS errors, sum(r.bytes_out) AS bytes_out, uniqExactIf(r.country, r.country != '') AS countries
-       FROM forkrail.requests AS r WHERE ${range} AND r.entry = 'https'`,
+       FROM orbit.requests AS r WHERE ${range} AND r.entry = 'https'`,
     ),
   ])
 

@@ -1,5 +1,5 @@
-//! forkrail's CloudFormation stacks, as the installer applies them: the same templates
-//! `deploy/aws/stack.sh` applies (deploy/install/NAME.yaml as stack forkrail-NAME), built into the
+//! orbit's CloudFormation stacks, as the installer applies them: the same templates
+//! `deploy/aws/stack.sh` applies (deploy/install/NAME.yaml as stack orbit-NAME), built into the
 //! CLI so the installer needs no checkout. A stack is created or updated through a change set,
 //! waited for, and, when it fails, explained by the resources that failed and why.
 
@@ -12,7 +12,7 @@ use aws_sdk_cloudformation::types::{Capability, ChangeSetType, Parameter, Tag};
 
 use super::problem::aws_text;
 
-/// The templates, by stack name (without `forkrail-`).
+/// The templates, by stack name (without `orbit-`).
 pub fn template(name: &str) -> Option<&'static str> {
     Some(match name {
         "builder" => include_str!("../../../../deploy/install/builder.yaml"),
@@ -64,18 +64,18 @@ pub fn purpose(name: &str) -> &'static str {
         "state" => "the install's tables",
         "upgrade" => "the upgrader",
         "web" => "the dashboard's tables",
-        _ => "a part of forkrail",
+        _ => "a part of orbit",
     }
 }
 
 pub fn stack_name(name: &str) -> String {
-    format!("forkrail-{name}")
+    format!("orbit-{name}")
 }
 
 /// A stack's outputs, by key.
 pub type Outputs = BTreeMap<String, String>;
 
-/// Creates or updates stack forkrail-`name` with `parameters`, and waits for it. Parameters not
+/// Creates or updates stack orbit-`name` with `parameters`, and waits for it. Parameters not
 /// given keep the stack's current value (or the template's default). Errors are the service's
 /// words, with the failed resources' reasons for a failed stack.
 pub async fn apply(config: &SdkConfig, name: &str, parameters: &[(&str, String)]) -> Result<Outputs, String> {
@@ -113,7 +113,7 @@ pub async fn apply(config: &SdkConfig, name: &str, parameters: &[(&str, String)]
             params.push(Parameter::builder().parameter_key(key).use_previous_value(true).build());
         }
     }
-    let change_set = format!("forkrail-install-{}", crate::state::now_ms());
+    let change_set = format!("orbit-install-{}", crate::state::now_ms());
     let created = cfn
         .create_change_set()
         .stack_name(&stack)
@@ -123,7 +123,7 @@ pub async fn apply(config: &SdkConfig, name: &str, parameters: &[(&str, String)]
         .set_parameters(Some(params))
         .capabilities(Capability::CapabilityNamedIam)
         .capabilities(Capability::CapabilityIam)
-        .tags(Tag::builder().key(forkrail_common::install::TAG_KEY).value(forkrail_common::install::TAG_VALUE).build())
+        .tags(Tag::builder().key(orbit_common::install::TAG_KEY).value(orbit_common::install::TAG_VALUE).build())
         .send()
         .await
         .map_err(|e| aws_text(&e))?;
@@ -152,7 +152,7 @@ pub async fn apply(config: &SdkConfig, name: &str, parameters: &[(&str, String)]
     let final_status = wait(&cfn, &stack).await?;
     if final_status == "CREATE_COMPLETE" || final_status == "UPDATE_COMPLETE" {
         if kind == ChangeSetType::Create {
-            // As stack.sh does: forkrail's stacks are protected from deletion by accident.
+            // As stack.sh does: orbit's stacks are protected from deletion by accident.
             let _ = cfn.update_termination_protection().stack_name(&stack).enable_termination_protection(true).send().await;
         }
         outputs(&cfn, &stack).await
@@ -161,12 +161,12 @@ pub async fn apply(config: &SdkConfig, name: &str, parameters: &[(&str, String)]
     }
 }
 
-/// The log groups a template names outright (`LogGroupName: /aws/lambda/forkrail-…`).
+/// The log groups a template names outright (`LogGroupName: /aws/lambda/orbit-…`).
 fn named_log_groups(body: &str) -> Vec<&str> {
     body.lines()
         .filter_map(|line| line.trim().strip_prefix("LogGroupName:"))
         .map(|name| name.trim().trim_matches(['"', '\'']))
-        .filter(|name| name.starts_with("/aws/lambda/forkrail-") || name.starts_with("/forkrail/"))
+        .filter(|name| name.starts_with("/aws/lambda/orbit-") || name.starts_with("/orbit/"))
         .collect()
 }
 
@@ -186,7 +186,7 @@ async fn clear_empty_log_groups(config: &SdkConfig, body: &str) {
     }
 }
 
-/// Deletes stack forkrail-`name` (its protection first) and waits; resources it marks Retain stay.
+/// Deletes stack orbit-`name` (its protection first) and waits; resources it marks Retain stay.
 pub async fn delete(config: &SdkConfig, name: &str) -> Result<(), String> {
     let cfn = Client::new(config);
     let stack = stack_name(name);
@@ -231,7 +231,7 @@ async fn current_parameters(cfn: &Client, stack: &str) -> Result<Vec<String>, St
     Ok(out.stacks().first().map(|s| s.parameters().iter().filter_map(|p| p.parameter_key().map(str::to_owned)).collect()).unwrap_or_default())
 }
 
-/// Parameter `key` of stack forkrail-`name` as it is now; None when there's no such stack or it has
+/// Parameter `key` of stack orbit-`name` as it is now; None when there's no such stack or it has
 /// no such parameter.
 pub async fn parameter(config: &SdkConfig, name: &str, key: &str) -> Result<Option<String>, String> {
     let cfn = Client::new(config);
@@ -248,7 +248,7 @@ pub async fn parameter(config: &SdkConfig, name: &str, key: &str) -> Result<Opti
         .and_then(|p| p.parameter_value().map(str::to_owned)))
 }
 
-/// Whether stack forkrail-`name` exists (in any state but deleted).
+/// Whether stack orbit-`name` exists (in any state but deleted).
 pub async fn exists(config: &SdkConfig, name: &str) -> Result<bool, String> {
     Ok(status(&Client::new(config), &stack_name(name)).await?.is_some_and(|s| s != "DELETE_COMPLETE"))
 }
@@ -267,7 +267,7 @@ async fn outputs(cfn: &Client, stack: &str) -> Result<Outputs, String> {
 }
 
 /// What CloudFormation's own checks of a change set found wrong, one sentence per resource
-/// ("Function (AWS::Lambda::Function, forkrail-control): …"); empty when they found nothing or
+/// ("Function (AWS::Lambda::Function, orbit-control): …"); empty when they found nothing or
 /// can't be read.
 async fn validations(cfn: &Client, change_set: &str) -> String {
     let filter = aws_sdk_cloudformation::types::EventFilter::builder().failed_events(true).build();
@@ -332,8 +332,8 @@ mod tests {
 
     #[test]
     fn finds_the_log_groups_templates_keep() {
-        assert_eq!(named_log_groups(template("control").unwrap()), vec!["/aws/lambda/forkrail-control"]);
-        assert_eq!(named_log_groups("      LogGroupName: !Sub /aws/lambda/${Name}\n      LogGroupName: \"/forkrail/x\""), vec!["/forkrail/x"]);
+        assert_eq!(named_log_groups(template("control").unwrap()), vec!["/aws/lambda/orbit-control"]);
+        assert_eq!(named_log_groups("      LogGroupName: !Sub /aws/lambda/${Name}\n      LogGroupName: \"/orbit/x\""), vec!["/orbit/x"]);
     }
 
     #[test]

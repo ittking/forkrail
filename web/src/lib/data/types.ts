@@ -1,5 +1,5 @@
 /*
- * The dashboard's data shapes. They follow what forkrail already records:
+ * The dashboard's data shapes. They follow what orbit already records:
  * `state/routes.json` (deployments, hosts, domains) and the ClickHouse tables
  * (requests, invocations, app_logs, outgoing, host_metrics). When the website
  * gets its own database, projects, deployments and domains move there; the
@@ -73,7 +73,7 @@ export type DeployHook = { id: string; name: string; branch: string; createdAt: 
 /** A project's deploy hooks, and whether it can have any: only once a repository is connected. */
 export type DeployHooks = { connected: boolean; productionBranch: string | null; hooks: DeployHook[] }
 
-/** A repository forkrail's GitHub App reaches. */
+/** A repository orbit's GitHub App reaches. */
 export type GitRepo = { id: number; fullName: string; private: boolean; defaultBranch: string; pushedAt: number | null; url: string }
 
 /** A GitHub account the app is installed on. */
@@ -91,7 +91,7 @@ export type GitAccount = {
 /**
  * What a project can be connected to: the repositories the install's GitHub App
  * reaches, the most recently pushed first (`total` match the search; `repos`
- * are the first of them). `app` is null before `forkrail git setup`.
+ * are the first of them). `app` is null before `orbit git setup`.
  */
 export type GitRepos = {
   app: { name: string; url: string; installUrl: string } | null
@@ -174,7 +174,7 @@ export type ProjectRef = {
   /** It serves a website (it has static files), so its logo is its favicon; an API's is its framework's mark. */
   site: boolean
   framework: Framework
-  /** This dashboard's own project: its tile is forkrail's logo, white on black, not its favicon read back. */
+  /** This dashboard's own project: its tile is orbit's logo, white on black, not its favicon read back. */
   own: boolean
   /** Web Analytics is switched on (lib/web-analytics.ts). */
   analytics: boolean
@@ -182,7 +182,7 @@ export type ProjectRef = {
 
 export type DeploySource = {
   kind: 'cli' | 'same-source'
-  /** The command as typed, e.g. `forkrail deploy --prod`. */
+  /** The command as typed, e.g. `orbit deploy --prod`. */
   command: string
   /** First 12 hex of the package's sha256. */
   packageSha: string
@@ -232,7 +232,7 @@ export type Deployment = {
   via?: 'cli' | 'dashboard' | 'git' | 'hook'
   /** The deploy hook that asked for it (`via: 'hook'`). */
   deployHook?: { id: string; name: string }
-  /** It has a build log (deployments made since forkrail kept them). */
+  /** It has a build log (deployments made since orbit kept them). */
   hasBuildLog?: boolean
   /** Built in the install's builder, not where it was deployed from: it can be canceled while it builds. */
   remote?: boolean
@@ -300,7 +300,7 @@ export type DeploymentOutline = {
 }
 
 /**
- * A project's function settings for its next deployments: null is forkrail's default (640 MB, 300 s, concurrent compute). A deployment's
+ * A project's function settings for its next deployments: null is orbit's default (640 MB, 300 s, concurrent compute). A deployment's
  * vercel.json wins over them.
  */
 export type FunctionSettings = {
@@ -335,7 +335,7 @@ export type FunctionSettings = {
   regions?: RegionSettings
   /**
    * The most memory the AWS account lets a function have where this project runs, when that's
-   * less than forkrail asks for (a new account starts at 512 MB): deployments get at most this
+   * less than orbit asks for (a new account starts at 512 MB): deployments get at most this
    * until AWS raises it. Null or absent when there's no such limit.
    */
   memoryLimitMb?: number | null
@@ -457,7 +457,7 @@ export type BuildStep = {
 export type BuildLine = { t: number; text: string; level: 'info' | 'warn' | 'error' | 'muted' | 'step' }
 
 /** One line of a deployment's build log as it's kept (crates/cli/src/report.rs): `t` in Unix ms. */
-export type BuildLogLine = { seq: number; t: number; stream: 'forkrail' | 'stdout' | 'stderr' | 'step'; text: string }
+export type BuildLogLine = { seq: number; t: number; stream: 'orbit' | 'stdout' | 'stderr' | 'step'; text: string }
 
 /** A page of a build log: the lines after the ones asked from, and whether that's all there will be. */
 export type BuildLogPage = { lines: BuildLogLine[]; more: boolean; complete: boolean; kept: boolean; status: DeployStatus | null }
@@ -719,7 +719,7 @@ export type ServerRoom = {
   shared: number
 }
 
-/** What `forkrail server doctor` finds (crates/cli/src/doctor.rs in forkrail/forkrail). `at` is in seconds. */
+/** What `orbit server doctor` finds (crates/cli/src/doctor.rs in ittking/orbit). `at` is in seconds. */
 export type CheckUp = { at: number; version: string; found: { level: 'ok' | 'note' | 'fail'; name: string; said: string; todo?: string }[] }
 
 export type Usage = {
@@ -739,7 +739,7 @@ export type Usage = {
   freeKnown?: boolean
   /** The tax the account's bill adds, as a share of what it charges (0.149), when it could be read. */
   taxRate?: number
-  /** What the account's own bill has for the month so far, before tax: everything in the account, not only forkrail. */
+  /** What the account's own bill has for the month so far, before tax: everything in the account, not only orbit. */
   accountUsd?: number
   /** Whether the selected period is the current billing month (shows pace & team budget). */
   isCurrentMonth?: boolean
@@ -831,7 +831,7 @@ export type Infrastructure = {
   /**
    * One entry per region: the limit on functions running at once is a region's, and so is the count deployed.
    * `codeBytes` is the account's function code stored there and `codeLimitBytes` what it may store (absent when not read).
-   * `memoryLimitMb` is the most memory one function may have there, when the account allows less than forkrail asks for (a new account).
+   * `memoryLimitMb` is the most memory one function may have there, when the account allows less than orbit asks for (a new account).
    */
   lambda: { region: Region; concurrencyNow: number; concurrencyPeak24h: number; limit: number; functions: number; codeBytes?: number; codeLimitBytes?: number; memoryLimitMb?: number }[]
   certificates: { name: string; domains: number; expiresAt: number; issuer: string }[]
@@ -845,7 +845,7 @@ export type Infrastructure = {
 export type Machine = {
   id: string
   region: string
-  /** Its `Name` tag: forkrail-router, forkrail-analytics. */
+  /** Its `Name` tag: orbit-router, orbit-analytics. */
   name: string
   type: string
   diskGb: number | null
@@ -899,8 +899,8 @@ export type SharedEnvVar = EnvVar & { projects: string[] }
 export type Team = {
   slug: string
   name: string
-  /** Where the team's apps run: the team's own AWS account, or forkrail's (later). */
-  hosting: { /** `server`: a server of one's own (server/place.ts). */ kind: 'own-aws' | 'server' | 'forkrail-cloud'; profile: string; regions: Region[] }
+  /** Where the team's apps run: the team's own AWS account, or orbit's (later). */
+  hosting: { /** `server`: a server of one's own (server/place.ts). */ kind: 'own-aws' | 'server' | 'orbit-cloud'; profile: string; regions: Region[] }
   createdAt: number
 }
 
@@ -918,7 +918,7 @@ export type Member = {
   lastSeenAt?: number | null
   /** Added, and hasn't signed in yet. */
   pending?: boolean
-  /** One of the install's owners (`forkrail owners`): always an owner, changed only from the CLI. */
+  /** One of the install's owners (`orbit owners`): always an owner, changed only from the CLI. */
   install?: boolean
 }
 
@@ -946,8 +946,8 @@ export type DomainCertificate = 'issued' | 'pending' | 'renewal-failed' | 'none'
 export type Domain = {
   name: string
   project: string
-  /** `forkrail`: the built-in `<project>.<base>`, under the install's wildcard certificate. */
-  kind: 'custom' | 'forkrail'
+  /** `orbit`: the built-in `<project>.<base>`, under the install's wildcard certificate. */
+  kind: 'custom' | 'orbit'
   mode: DomainMode
   /** `*.example.com`: covers one label below it. */
   wildcard: boolean

@@ -1,6 +1,6 @@
 /*
  * The tools a chat app (claude.ai, ChatGPT, …) has through the dashboard's MCP server (server.ts):
- * those of the CLI's own MCP server (forkrail `crates/cli/src/mcp.rs`, `agent.rs`), with the same
+ * those of the CLI's own MCP server (orbit `crates/cli/src/mcp.rs`, `agent.rs`), with the same
  * names, words and answers, so an agent that knows one knows the other. Each asks the dashboard's
  * API as the app's person (internal.ts), so the same checks and role rules apply as to their
  * terminal, and an owner's app is a member (oauth.ts `appRole`): the dashboard's own code and
@@ -29,6 +29,7 @@ import { hiddenLines, hideSecrets } from '../../lib/fix-prompt.ts'
 import { RUN_STATUSES, type RunList, type TopicDetail } from '../../lib/jobs.ts'
 import { audited } from '../accounts.ts'
 import { onServer, uploadAddress } from '../place.ts'
+import { publicOrigin as DOCS } from '../site.ts'
 import { write } from '../web-table.ts'
 import { ApiRefused, callApi, type Caller } from './internal.ts'
 
@@ -43,8 +44,6 @@ const FAILED_TAIL = 40
 /** What `deploy_files` takes at most, decoded: what fits in one request to the dashboard. */
 export const MAX_INLINE_BYTES = 3 * 1024 * 1024
 const MAX_INLINE_FILES = 2000
-/** Where the docs are for a person to open. */
-const DOCS = 'https://www.forkrail.com'
 const DOCS_MAX = 60_000
 /** The dashboard's own templates (templates/<id>/): lib/template-list.ts has their pictures, which only the pages need. */
 export const TEMPLATE_IDS = ['next-site', 'next-store', 'astro-blog']
@@ -60,10 +59,10 @@ const THIS_SERVER = onServer
 const PROJECT = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/
 const DEPLOYMENT = /^[0-9a-f]{8}$/
 
-export const INSTRUCTIONS = `Forkrail hosts web apps: Next.js, Vite, Astro, React Router, SvelteKit, Nuxt, Express, Hono, FastAPI, Flask, static sites and more. You act as the person who connected this app, with their role in the team this install belongs to; for an owner, as a member. Forkrail's own dashboard project is an owner's to change, in the dashboard or a terminal.
+export const INSTRUCTIONS = `Orbit hosts web apps: Next.js, Vite, Astro, React Router, SvelteKit, Nuxt, Express, Hono, FastAPI, Flask, static sites and more. You act as the person who connected this app, with their role in the team this install belongs to; for an owner, as a member. Orbit's own dashboard project is an owner's to change, in the dashboard or a terminal.
 
 - Deploy previews unless the person asks for production. A preview gets its own address and never changes what is live.
-- deploy_files sends a small project's files inline (at most 3 MB): the platform finds the framework and builds it. For a bigger project, the person deploys from their terminal (forkrail deploy) or the dashboard.
+- deploy_files sends a small project's files inline (at most 3 MB): the platform finds the framework and builds it. For a bigger project, the person deploys from their terminal (orbit deploy) or the dashboard.
 - A project's name is the project: deploying under one that exists adds a deployment to it. For something new, look at list_projects first and pick a name that isn't there.
 - Deploys wait about 45 seconds. If the build is still going, call get_deployment with its id and wait_seconds.
 - A failed deploy answers with the error and the build log's last lines: fix the files and deploy again. get_build_logs has the whole log.
@@ -129,7 +128,7 @@ export const TOOLS = [
   tool(
     'deploy_files',
     'Deploy files',
-    'Upload a small project’s files and build it on Forkrail: a preview with its own address, or production with `production`. Its framework is found by itself (package.json, vercel.json, requirements.txt…). Send source files only: no node_modules, build output or lock-free binaries; .env files are left out (set_env sets env vars). At most 3 MB in all. Waits up to wait_seconds for the build; if it’s still building then, call get_deployment with its id. A failed build answers its error and log’s last lines.',
+    'Upload a small project’s files and build it on Orbit: a preview with its own address, or production with `production`. Its framework is found by itself (package.json, vercel.json, requirements.txt…). Send source files only: no node_modules, build output or lock-free binaries; .env files are left out (set_env sets env vars). At most 3 MB in all. Waits up to wait_seconds for the build; if it’s still building then, call get_deployment with its id. A failed build answers its error and log’s last lines.',
     {
       project: {
         type: 'string',
@@ -160,7 +159,7 @@ export const TOOLS = [
   tool(
     'deploy_template',
     'Deploy a template',
-    'Start a project from one of Forkrail’s templates and build it: next-site (a Next.js landing page), next-store (a Next.js shop with a SQLite database), astro-blog (an Astro blog with RSS). A preview unless `production`.',
+    'Start a project from one of Orbit’s templates and build it: next-site (a Next.js landing page), next-store (a Next.js shop with a SQLite database), astro-blog (an Astro blog with RSS). A preview unless `production`.',
     {
       template: { type: 'string', enum: TEMPLATE_IDS },
       project: { type: 'string', description: 'The new project’s name: 1-40 of a-z, 0-9 and -, not one of list_projects’.' },
@@ -375,7 +374,7 @@ export const TOOLS = [
   tool(
     'read_docs',
     'Read the docs',
-    'Forkrail’s documentation as Markdown: the index of every page, or one page by name (deploy, environment-variables, domains, frameworks/nextjs, …).',
+    'Orbit’s documentation as Markdown: the index of every page, or one page by name (deploy, environment-variables, domains, frameworks/nextjs, …).',
     { page: { type: 'string', description: 'A page’s name from the index. Left out: the index.' } },
     [],
     { readOnlyHint: true, openWorldHint: true },
@@ -731,7 +730,7 @@ async function uploadAndDeploy(who: Caller, p: string, zip: { bytes: Uint8Array;
 async function deployFiles(who: Caller, a: Json, signal?: AbortSignal): Promise<Json> {
   const p = projectArg(a.project)
   if (!Array.isArray(a.files) || !a.files.length) throw new BadArgs('files: at least one, like [{"path": "index.html", "content": "<h1>Hi</h1>"}]')
-  if (a.files.length > MAX_INLINE_FILES) throw new BadArgs(`files: at most ${MAX_INLINE_FILES}; for a bigger project the person deploys from their terminal (forkrail deploy)`)
+  if (a.files.length > MAX_INLINE_FILES) throw new BadArgs(`files: at most ${MAX_INLINE_FILES}; for a bigger project the person deploys from their terminal (orbit deploy)`)
   const listed: Listed[] = []
   let total = 0
   const seen = new Set<string>()
@@ -743,7 +742,7 @@ async function deployFiles(who: Caller, a: Json, signal?: AbortSignal): Promise<
     const bytes = encoding === 'base64' ? new Uint8Array(Buffer.from(f.content, 'base64')) : new TextEncoder().encode(f.content)
     total += bytes.length
     if (total > MAX_INLINE_BYTES)
-      throw new BadArgs(`more than ${MAX_INLINE_BYTES / 1024 / 1024} MB of files: for a bigger project the person deploys from their terminal (forkrail deploy) or uploads its folder on the dashboard’s New project page`)
+      throw new BadArgs(`more than ${MAX_INLINE_BYTES / 1024 / 1024} MB of files: for a bigger project the person deploys from their terminal (orbit deploy) or uploads its folder on the dashboard’s New project page`)
     const path = f.path.replace(/^\.\//, '')
     if (seen.has(path)) throw new BadArgs(`files: ${path} is sent twice`)
     seen.add(path)
@@ -841,7 +840,7 @@ async function firewall(who: Caller, p: string): Promise<Json> {
     default_rules: m.default_rules ?? null,
     attack_mode_until: m.attack_mode_until ?? null,
     limits: m.limits ?? null,
-    note: 'The person changes the firewall in the dashboard, or with `forkrail firewall`.',
+    note: 'The person changes the firewall in the dashboard, or with `orbit firewall`.',
   }
 }
 
@@ -957,7 +956,7 @@ async function runtimeLogs(who: Caller, a: Json): Promise<Json> {
 async function readDocs(asked: string): Promise<Json> {
   let page = asked.trim().replace(/^\/+/, '').replace(/\.md$/, '').replace(/\/+$/, '')
   if (page.startsWith('docs/')) page = page.slice(5)
-  // This dashboard's own copy, the docs of the release it runs: nothing is asked of forkrail.com.
+  // This dashboard's own copy, the docs of the release it runs: no network request is needed.
   const docs = await import('../site-discovery.ts')
   let path = '/llms.txt'
   if (page) {
@@ -968,8 +967,7 @@ async function readDocs(asked: string): Promise<Json> {
   let markdown = page ? docs.markdownForPath(path, DOCS) : docs.buildLlmsTxt(DOCS)
   if (!markdown) throw new BadArgs(`no docs page ${JSON.stringify(asked)}: read_docs without a page lists them`)
   if (markdown.length > DOCS_MAX) markdown = `${markdown.slice(0, DOCS_MAX)}\n\n[cut short]`
-  // On forkrail.com, `/docs/<page>` is Forkrail Cloud's: these are under `/docs/open-source`.
-  return { url: `${DOCS}${path.replace(/^\/docs\//, '/docs/open-source/')}`, markdown }
+  return { url: `${DOCS}${path === '/docs/introduction' ? '/docs' : path}`, markdown }
 }
 
 /* ── errors ──────────────────────────────────────────────────── */

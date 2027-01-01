@@ -2,9 +2,9 @@
 //! bucket for bodies too big to travel on it, the table of idempotency keys, and Scheduler for
 //! messages due later than the line can hold them back.
 //!
-//! On AWS (`FORKRAIL_QUEUE_URL` and the rest, see `main.rs`) the line is one SQS standard queue in
+//! On AWS (`ORBIT_QUEUE_URL` and the rest, see `main.rs`) the line is one SQS standard queue in
 //! the home region, a fair queue: each message's group is its project, so one project's backlog doesn't
-//! hold up the others' messages. In memory (`FORKRAIL_QUEUE=memory`) everything is this process's
+//! hold up the others' messages. In memory (`ORBIT_QUEUE=memory`) everything is this process's
 //! own, for local runs and tests.
 
 use std::collections::HashMap;
@@ -242,20 +242,20 @@ impl Line {
     }
 }
 
-/// The line the environment names: `FORKRAIL_QUEUE=memory` for this process's own, else
-/// `FORKRAIL_QUEUE_URL` (the SQS queue's) with `FORKRAIL_QUEUE_BUCKET`, `FORKRAIL_QUEUE_TABLE` and
-/// `FORKRAIL_QUEUE_SCHEDULER_ROLE` (the role Scheduler sends as); none when neither is set.
+/// The line the environment names: `ORBIT_QUEUE=memory` for this process's own, else
+/// `ORBIT_QUEUE_URL` (the SQS queue's) with `ORBIT_QUEUE_BUCKET`, `ORBIT_QUEUE_TABLE` and
+/// `ORBIT_QUEUE_SCHEDULER_ROLE` (the role Scheduler sends as); none when neither is set.
 pub async fn from_env() -> Result<Option<Line>, BoxError> {
     let var = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
-    if var("FORKRAIL_QUEUE").as_deref() == Some("memory") {
+    if var("ORBIT_QUEUE").as_deref() == Some("memory") {
         return Ok(Some(Line::Memory(Memory::default())));
     }
-    let Some(url) = var("FORKRAIL_QUEUE_URL") else { return Ok(None) };
-    let arn = queue_arn(&url).ok_or("FORKRAIL_QUEUE_URL isn't an SQS queue's URL")?;
+    let Some(url) = var("ORBIT_QUEUE_URL") else { return Ok(None) };
+    let arn = queue_arn(&url).ok_or("ORBIT_QUEUE_URL isn't an SQS queue's URL")?;
     let region = url.strip_prefix("https://sqs.").and_then(|rest| rest.split('.').next()).unwrap_or("us-east-1").to_owned();
-    let bucket = var("FORKRAIL_QUEUE_BUCKET").ok_or("FORKRAIL_QUEUE_URL needs FORKRAIL_QUEUE_BUCKET")?;
-    let role = var("FORKRAIL_QUEUE_SCHEDULER_ROLE").ok_or("FORKRAIL_QUEUE_URL needs FORKRAIL_QUEUE_SCHEDULER_ROLE")?;
-    let table = var("FORKRAIL_QUEUE_TABLE").unwrap_or_else(|| "forkrail-queue".to_owned());
+    let bucket = var("ORBIT_QUEUE_BUCKET").ok_or("ORBIT_QUEUE_URL needs ORBIT_QUEUE_BUCKET")?;
+    let role = var("ORBIT_QUEUE_SCHEDULER_ROLE").ok_or("ORBIT_QUEUE_URL needs ORBIT_QUEUE_SCHEDULER_ROLE")?;
+    let table = var("ORBIT_QUEUE_TABLE").unwrap_or_else(|| "orbit-queue".to_owned());
     use aws_config::{BehaviorVersion, Region};
     let config = aws_config::defaults(BehaviorVersion::latest())
         .region(Region::new(region))
@@ -271,7 +271,7 @@ pub async fn from_env() -> Result<Option<Line>, BoxError> {
         dynamodb: aws_sdk_dynamodb::Client::new(&config),
         table,
         scheduler: aws_sdk_scheduler::Client::new(&config),
-        group: var("FORKRAIL_QUEUE_SCHEDULE_GROUP").unwrap_or_else(|| "forkrail-queue".to_owned()),
+        group: var("ORBIT_QUEUE_SCHEDULE_GROUP").unwrap_or_else(|| "orbit-queue".to_owned()),
         role,
     }))))
 }
@@ -393,7 +393,7 @@ mod tests {
 
     #[test]
     fn queue_arns() {
-        assert_eq!(queue_arn("https://sqs.us-east-1.amazonaws.com/123456789012/forkrail-queue").as_deref(), Some("arn:aws:sqs:us-east-1:123456789012:forkrail-queue"));
+        assert_eq!(queue_arn("https://sqs.us-east-1.amazonaws.com/123456789012/orbit-queue").as_deref(), Some("arn:aws:sqs:us-east-1:123456789012:orbit-queue"));
         assert_eq!(queue_arn("https://example.com/q"), None);
     }
 

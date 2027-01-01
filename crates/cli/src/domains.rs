@@ -22,9 +22,9 @@
 use std::collections::BTreeSet;
 
 use anyhow::{Result, bail};
-use forkrail_common::domains::{CertState, CertStatus};
-use forkrail_common::install::{cert_key, cert_status_key};
-use forkrail_common::routes::{
+use orbit_common::domains::{CertState, CertStatus};
+use orbit_common::install::{cert_key, cert_status_key};
+use orbit_common::routes::{
     CustomDomain, DOMAIN_REDIRECT_STATUSES, DomainRedirect, Routes, acme_delegation, normalize_host, valid_domain_entry,
 };
 use serde::{Deserialize, Deserializer, Serialize};
@@ -173,6 +173,15 @@ pub async fn run(ctx: &Ctx, op: DomainsOp, actor: Option<&str>) -> Result<Value>
     })
 }
 
+fn check_platform_domain(routes: &Routes, domain: &str, project: Option<&str>) -> Result<()> {
+    if let Some(platform) = &routes.server_domains
+        && (platform.reserves(domain) || project == Some(orbit_common::install::DASHBOARD_PROJECT))
+    {
+        bail!("{domain} is managed by the server's platform domain settings");
+    }
+    Ok(())
+}
+
 pub async fn add(
     ctx: &Ctx,
     domain: &str,
@@ -192,6 +201,7 @@ pub async fn add(
     }
     crate::edge::update_routes(ctx, |routes| {
             let mut routes = routes.unwrap_or_default();
+            check_platform_domain(&routes, &domain, Some(project))?;
             if let Some(d) = routes.domains.get(&domain) {
                 if d.project != project {
                     bail!("{domain} already belongs to {}; remove it there first", d.project);
@@ -230,6 +240,7 @@ pub async fn remove(ctx: &Ctx, domain: &str) -> Result<View> {
     let before = view(ctx, &domain).await?;
     crate::edge::update_routes(ctx, |routes| {
             let mut routes = routes.unwrap_or_default();
+            check_platform_domain(&routes, &domain, None)?;
             if !routes.domains.contains_key(&domain) {
                 bail!("{domain} isn't a custom domain");
             }
@@ -263,6 +274,7 @@ pub async fn update(ctx: &Ctx, domain: &str, redirect: Option<Option<DomainRedir
     };
     crate::edge::update_routes(ctx, |routes| {
             let mut routes = routes.unwrap_or_default();
+            check_platform_domain(&routes, &domain, Some(&project))?;
             let Some(mut entry) = routes.domains.get(&domain).cloned() else { bail!("{domain} isn't a custom domain") };
             if entry.project != project {
                 bail!("{domain} moved to {} meanwhile: try again", entry.project);
@@ -411,7 +423,7 @@ pub async fn addresses(settings: &Settings) -> Vec<String> {
     if !settings.addresses.is_empty() {
         return settings.addresses.clone();
     }
-    let probe = format!("forkrail-addresses.{}:443", settings.base_domain);
+    let probe = format!("orbit-addresses.{}:443", settings.base_domain);
     let found = tokio::time::timeout(std::time::Duration::from_secs(5), tokio::net::lookup_host(probe)).await;
     let mut out: Vec<String> = match found {
         Ok(Ok(addrs)) => addrs.filter(|a| a.is_ipv4()).map(|a| a.ip().to_string()).collect::<BTreeSet<_>>().into_iter().collect(),
@@ -508,22 +520,19 @@ fn check_domain(domain: &str, base: &str, renamed_to: Option<&str>) -> Result<()
         bail!("{bare} is a public suffix (like co.uk), not a domain anyone registers");
     }
     // The storage host is the routers' own, for every Files and Edge Config store (files.rs).
-    if domain == forkrail_common::files::storage_host(base) {
+    if domain == orbit_common::files::storage_host(base) {
         bail!("{domain} is where the install serves Files and Edge Config: no project can take it");
     }
-    // The names kept for forkrail's own site (`app.forkrail.com`) are the exception: no project
+    // The names kept for orbit's own site (`app.apps.oopc.cc`) are the exception: no project
     // can take them as a name, so the site's projects take them as domains.
     let reserved = domain.strip_suffix(&format!(".{base}")).is_some_and(|label| RESERVED_NAMES.contains(&label) || Some(label) == renamed_to);
-    // A server's domain is all its own: the bare name is the dashboard's until a project takes it
-    // (server_dashboard.rs).
-    let whole = domain == base && crate::place::on_server();
-    if (bare == base || bare.ends_with(&format!(".{base}"))) && !reserved && !whole {
+    if (bare == base || bare.ends_with(&format!(".{base}"))) && !reserved {
         bail!("{domain} is under {base}, where projects get their hosts already");
     }
     Ok(())
 }
 
-/// `forkrail domains ls`: a table.
+/// `orbit domains ls`: a table.
 pub fn print_list(views: &[View]) {
     if views.is_empty() {
         println!("no custom domains");
@@ -535,7 +544,7 @@ pub fn print_list(views: &[View]) {
     }
 }
 
-/// `forkrail domains inspect` (and what add and update print): the domain, then its records.
+/// `orbit domains inspect` (and what add and update print): the domain, then its records.
 pub fn print_view(v: &View) {
     println!("{}  ({})", v.name, v.project);
     println!("  serves         {}", serves(v));
@@ -611,23 +620,23 @@ mod tests {
 
     #[test]
     fn domain_checks() {
-        assert!(check_domain("atlas.example.net", "forkrail.com", None).is_ok());
-        assert!(check_domain("forkrail.com", "forkrail.com", None).is_err());
-        assert!(check_domain("x.forkrail.com", "forkrail.com", None).is_err());
-        assert!(check_domain("storage.forkrail.com", "forkrail.com", Some("storage")).is_err(), "the storage host is the routers'");
+        assert!(check_domain("atlas.example.net", "apps.oopc.cc", None).is_ok());
+        assert!(check_domain("apps.oopc.cc", "apps.oopc.cc", None).is_err());
+        assert!(check_domain("x.apps.oopc.cc", "apps.oopc.cc", None).is_err());
+        assert!(check_domain("storage.apps.oopc.cc", "apps.oopc.cc", Some("storage")).is_err(), "the storage host is the routers'");
         // A project renamed to x may take it; another name, or a deeper one, stays refused.
-        assert!(check_domain("x.forkrail.com", "forkrail.com", Some("x")).is_ok());
-        assert!(check_domain("y.forkrail.com", "forkrail.com", Some("x")).is_err());
-        assert!(check_domain("a.x.forkrail.com", "forkrail.com", Some("x")).is_err());
-        assert!(check_domain("app.forkrail.com", "forkrail.com", None).is_ok());
-        assert!(check_domain("a.app.forkrail.com", "forkrail.com", None).is_err());
-        assert!(check_domain("evilforkrail.com", "forkrail.com", None).is_ok());
-        assert!(check_domain("localhost", "forkrail.com", None).is_err());
-        assert!(check_domain("*.example.net", "forkrail.com", None).is_ok());
-        assert!(check_domain("*.forkrail.com", "forkrail.com", None).is_err());
-        assert!(check_domain("*.co.uk", "forkrail.com", None).is_err());
-        assert!(check_domain("co.uk", "forkrail.com", None).is_err());
-        assert!(check_domain("example.co.uk", "forkrail.com", None).is_ok());
+        assert!(check_domain("x.apps.oopc.cc", "apps.oopc.cc", Some("x")).is_ok());
+        assert!(check_domain("y.apps.oopc.cc", "apps.oopc.cc", Some("x")).is_err());
+        assert!(check_domain("a.x.apps.oopc.cc", "apps.oopc.cc", Some("x")).is_err());
+        assert!(check_domain("app.apps.oopc.cc", "apps.oopc.cc", None).is_ok());
+        assert!(check_domain("a.app.apps.oopc.cc", "apps.oopc.cc", None).is_err());
+        assert!(check_domain("evilapps.oopc.cc", "apps.oopc.cc", None).is_ok());
+        assert!(check_domain("localhost", "apps.oopc.cc", None).is_err());
+        assert!(check_domain("*.example.net", "apps.oopc.cc", None).is_ok());
+        assert!(check_domain("*.apps.oopc.cc", "apps.oopc.cc", None).is_err());
+        assert!(check_domain("*.co.uk", "apps.oopc.cc", None).is_err());
+        assert!(check_domain("co.uk", "apps.oopc.cc", None).is_err());
+        assert!(check_domain("example.co.uk", "apps.oopc.cc", None).is_ok());
     }
 
     #[test]
@@ -640,23 +649,23 @@ mod tests {
     #[test]
     fn records_per_kind() {
         let ips = vec!["203.0.113.10".to_owned(), "203.0.113.20".to_owned()];
-        let apex = records("example.co.uk", "shop", "forkrail.com", &ips);
+        let apex = records("example.co.uk", "shop", "apps.oopc.cc", &ips);
         assert_eq!(apex.iter().map(|r| (r.kind.as_str(), r.name.as_str())).collect::<Vec<_>>(), [("A", "@"), ("A", "@"), ("CNAME", "_acme-challenge")]);
-        assert!(!apex[2].required && apex[2].value.ends_with("._acme.forkrail.com"));
-        let sub = records("api.example.com", "shop", "forkrail.com", &ips);
-        assert_eq!((sub[0].kind.as_str(), sub[0].name.as_str(), sub[0].value.as_str()), ("CNAME", "api", "shop.forkrail.com"));
+        assert!(!apex[2].required && apex[2].value.ends_with("._acme.apps.oopc.cc"));
+        let sub = records("api.example.com", "shop", "apps.oopc.cc", &ips);
+        assert_eq!((sub[0].kind.as_str(), sub[0].name.as_str(), sub[0].value.as_str()), ("CNAME", "api", "shop.apps.oopc.cc"));
         assert_eq!((sub[1].name.as_str(), sub[1].fqdn.as_str()), ("_acme-challenge.api", "_acme-challenge.api.example.com"));
-        let wild = records("*.example.com", "shop", "forkrail.com", &ips);
+        let wild = records("*.example.com", "shop", "apps.oopc.cc", &ips);
         assert_eq!((wild[0].kind.as_str(), wild[0].name.as_str()), ("CNAME", "*"));
         assert_eq!((wild[1].name.as_str(), wild[1].required), ("_acme-challenge", true));
-        assert_eq!(wild[1].value, acme_delegation("example.com", "forkrail.com"));
+        assert_eq!(wild[1].value, acme_delegation("example.com", "apps.oopc.cc"));
     }
 
     fn routes_with(domains: &[(&str, CustomDomain)]) -> Routes {
         let mut routes = Routes::default();
-        let d = |p: &str| forkrail_common::routes::Deployment {
+        let d = |p: &str| orbit_common::routes::Deployment {
             project: p.into(),
-            function: format!("forkrail-app-{p}"),
+            function: format!("orbit-app-{p}"),
             qualifier: "1".into(),
             region: None,
             replicas: Default::default(),
@@ -686,7 +695,7 @@ mod tests {
         };
         routes.deployments.insert("prod1".into(), d("shop"));
         routes.deployments.insert("prev2".into(), d("shop"));
-        routes.hosts.insert("shop-git-staging.forkrail.com".into(), "prev2".into());
+        routes.hosts.insert("shop-git-staging.apps.oopc.cc".into(), "prev2".into());
         for (name, entry) in domains {
             routes.domains.insert((*name).into(), entry.clone());
         }
@@ -695,7 +704,7 @@ mod tests {
 
     #[test]
     fn domains_point_where_they_should() {
-        let settings = Settings { base_domain: "forkrail.com".into(), ..Default::default() };
+        let settings = Settings { base_domain: "apps.oopc.cc".into(), ..Default::default() };
         let staging = CustomDomain { branch: Some("staging".into()), ..CustomDomain::new("shop") };
         let www = CustomDomain { redirect: Some(DomainRedirect { to: "example.com".into(), status: 308 }), ..CustomDomain::new("shop") };
         let mut routes = routes_with(&[("example.com", CustomDomain::new("shop")), ("staging.example.com", staging), ("www.example.com", www)]);
@@ -716,7 +725,7 @@ mod tests {
         // Redirects go to the project's own serving domains.
         let to = |to: &str| DomainRedirect { to: to.into(), status: 301 };
         assert!(check_redirect(&routes, "www.example.com", "shop", &to("example.com"), &settings).is_ok());
-        assert!(check_redirect(&routes, "www.example.com", "shop", &to("shop.forkrail.com"), &settings).is_ok());
+        assert!(check_redirect(&routes, "www.example.com", "shop", &to("shop.apps.oopc.cc"), &settings).is_ok());
         assert!(check_redirect(&routes, "x.example.com", "shop", &to("www.example.com"), &settings).unwrap_err().to_string().contains("redirects itself"));
         assert!(check_redirect(&routes, "www.example.com", "shop", &to("elsewhere.com"), &settings).unwrap_err().to_string().contains("add it first"));
         assert!(check_redirect(&routes, "www.example.com", "shop", &DomainRedirect { to: "example.com".into(), status: 303 }, &settings).is_err());

@@ -2,7 +2,7 @@
 //! more (CloudFront in front of the routers, `deploy/aws/cloudfront.sh`).
 //!
 //! Every answer a router sends out through CloudFront carries tags naming its project and its
-//! deployment (`forkrail_common::EDGE_TAG_HEADER`), and CloudFront keeps them with a copy it
+//! deployment (`orbit_common::EDGE_TAG_HEADER`), and CloudFront keeps them with a copy it
 //! stores. One call drops every copy under a tag, wherever it is and whatever its URL
 //! (CloudFront's invalidation by cache tag, in effect within seconds). So nothing at the edge has
 //! to know which projects are paused: there is no list to keep there, to look up on every
@@ -39,7 +39,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 use aws_sdk_cloudfront::types::{InvalidationBatch, Paths};
-use forkrail_common::routes::{ProjectRouting, Routes};
+use orbit_common::routes::{ProjectRouting, Routes};
 
 use crate::deploy::Ctx;
 use crate::state::ROUTES_KEY;
@@ -47,7 +47,7 @@ use crate::state::ROUTES_KEY;
 /// The distribution's id for the control function itself (its stack sets it,
 /// `deploy/install/control.yaml`), read before the install's settings: those are a file any CLI
 /// rewrites whole, and one older than this field would drop it, and with it every later purge.
-pub const DISTRIBUTION_ENV: &str = "FORKRAIL_EDGE_DISTRIBUTION";
+pub const DISTRIBUTION_ENV: &str = "ORBIT_EDGE_DISTRIBUTION";
 
 /// How long after the first call the second is made: longer than a router takes to read a
 /// changed routing table, and than CloudFront takes to apply the first.
@@ -83,10 +83,10 @@ fn held_to(p: &ProjectRouting) -> impl PartialEq + '_ {
 }
 
 /// Whether `now` has a purge of everything that `was` hasn't: the routers drop every answer
-/// they kept for the project (`forkrail cache purge`), and CloudFront's copies go with them. A
+/// they kept for the project (`orbit cache purge`), and CloudFront's copies go with them. A
 /// purge by tags is the routers' alone: no answer with tags is kept at CloudFront.
 fn purged_everything(was: &ProjectRouting, now: &ProjectRouting) -> bool {
-    now.purges.iter().any(|p| !p.src_images && p.tags.iter().any(|t| t == forkrail_common::purge::ALL) && !was.purges.contains(p))
+    now.purges.iter().any(|p| !p.src_images && p.tags.iter().any(|t| t == orbit_common::purge::ALL) && !was.purges.contains(p))
 }
 
 /// The tags whose stored copies a change of the routing table from `before` to `after` makes
@@ -124,8 +124,8 @@ pub fn changes(before: &Routes, after: &Routes) -> BTreeSet<String> {
     let mut deployments: BTreeSet<&str> = BTreeSet::new();
     deployments.extend(before.hosts.iter().filter(|(host, was)| after.hosts.get(*host) != Some(*was)).map(|(_, was)| was.as_str()));
     deployments.extend(before.deployments.keys().filter(|id| !after.deployments.contains_key(*id)).map(String::as_str));
-    let mut tags: BTreeSet<String> = projects.iter().filter(|p| !p.is_empty()).map(|p| forkrail_common::project_tag(p)).collect();
-    tags.extend(deployments.into_iter().filter(|id| !before.deployments.get(*id).is_some_and(|d| projects.contains(d.project.as_str()))).map(forkrail_common::deployment_tag));
+    let mut tags: BTreeSet<String> = projects.iter().filter(|p| !p.is_empty()).map(|p| orbit_common::project_tag(p)).collect();
+    tags.extend(deployments.into_iter().filter(|id| !before.deployments.get(*id).is_some_and(|d| projects.contains(d.project.as_str()))).map(orbit_common::deployment_tag));
     tags
 }
 
@@ -145,7 +145,7 @@ where
         .update::<Routes, _>(ROUTES_KEY, |routes| {
             before = routes.clone();
             let mut routes = change(routes)?;
-            forkrail_common::ports::keep(before.as_ref().unwrap_or(&Routes::default()), &mut routes, crate::retention::now());
+            orbit_common::ports::keep(before.as_ref().unwrap_or(&Routes::default()), &mut routes, crate::retention::now());
             Ok(routes)
         })
         .await?;
@@ -187,7 +187,7 @@ pub async fn drop_tags(ctx: &Ctx, tags: &BTreeSet<String>) -> Result<Vec<String>
         let paths = Paths::builder().quantity(batch.len() as i32).set_items(Some(batch.to_vec())).build().context("the tags to drop")?;
         // Its own reference each time: the same one again is taken as the same request, and a
         // second call must drop what was stored since the first.
-        let reference = format!("forkrail-{}", forkrail_common::quick_id());
+        let reference = format!("orbit-{}", orbit_common::quick_id());
         let batch = InvalidationBatch::builder().paths(paths).caller_reference(reference).build().context("the invalidation")?;
         let out = client
             .create_invalidation()
@@ -223,7 +223,7 @@ impl Dropping {
     /// does (the functions' concurrency) is still worth doing, and [`Dropping::finish`] makes the
     /// call again and says so if that fails too.
     pub async fn start(ctx: &Ctx, projects: BTreeSet<String>) -> Dropping {
-        let tags: BTreeSet<String> = projects.iter().map(|p| forkrail_common::project_tag(p)).collect();
+        let tags: BTreeSet<String> = projects.iter().map(|p| orbit_common::project_tag(p)).collect();
         let first = drop_tags(ctx, &tags).await;
         Dropping { names: projects.into_iter().collect(), tags, first, at: Instant::now() }
     }
@@ -282,20 +282,20 @@ mod tests {
     fn a_project_s_copies_are_named_by_the_tag_its_router_puts_on_them() {
         // What the router sends (crates/router/src/proxy.rs, `AccessLog::tag`) and what is dropped
         // are made by the same function; `#` says it's a tag, not a path.
-        assert_eq!(tag_path(&forkrail_common::project_tag("shop")), "#p:shop");
-        assert_eq!(tag_path(&forkrail_common::deployment_tag("ab12cd34")), "#d:ab12cd34");
+        assert_eq!(tag_path(&orbit_common::project_tag("shop")), "#p:shop");
+        assert_eq!(tag_path(&orbit_common::deployment_tag("ab12cd34")), "#d:ab12cd34");
         // Every project name is a tag CloudFront takes: visible ASCII, no comma, 256 at most.
         for project in ["a", "my-shop-v2", &"x".repeat(40)] {
             crate::deploy::check_project(project).unwrap();
-            let tag = forkrail_common::project_tag(project);
+            let tag = orbit_common::project_tag(project);
             assert!(tag.len() <= 256 && tag.bytes().all(|b| (33..=126).contains(&b) && b != b','), "{tag}");
         }
         // A project's tag is never another's start: p:shop is not dropped with p:shop-v2.
-        assert_ne!(forkrail_common::project_tag("shop"), forkrail_common::project_tag("shop-v2"));
+        assert_ne!(orbit_common::project_tag("shop"), orbit_common::project_tag("shop-v2"));
     }
 
     /// The distribution's cache policy (deploy/aws/cloudfront.sh cache) keeps copies apart by
-    /// exactly what the routers and the routes take it to (`forkrail_common::EDGE_KEY_HEADERS`,
+    /// exactly what the routers and the routes take it to (`orbit_common::EDGE_KEY_HEADERS`,
     /// `EDGE_KEY_COOKIES`): a header in one list and not the other is an answer stored for the
     /// wrong visitor, or never stored.
     #[test]
@@ -305,17 +305,17 @@ mod tests {
             let line = script.lines().find(|l| l.starts_with(&format!("{name}=\""))).unwrap_or_else(|| panic!("{name} is set in the script"));
             line.split('"').nth(1).unwrap().split(' ').collect()
         };
-        let mut headers = vec!["x-forkrail-host"];
-        headers.extend(forkrail_common::EDGE_KEY_HEADERS);
+        let mut headers = vec!["x-orbit-host"];
+        headers.extend(orbit_common::EDGE_KEY_HEADERS);
         assert_eq!(list("CACHE_KEY_HEADERS"), headers);
         assert!(headers.len() <= 10, "a cache policy takes ten headers");
-        assert_eq!(list("CACHE_KEY_COOKIES"), forkrail_common::EDGE_KEY_COOKIES);
+        assert_eq!(list("CACHE_KEY_COOKIES"), orbit_common::EDGE_KEY_COOKIES);
     }
 
     fn table(hosts: &[(&str, &str)], deployments: &[(&str, &str)]) -> Routes {
         let mut routes = Routes::default();
         for (id, project) in deployments {
-            routes.deployments.insert((*id).to_owned(), serde_json::from_value(serde_json::json!({"project": project, "function": format!("forkrail-{project}"), "qualifier": "1"})).unwrap());
+            routes.deployments.insert((*id).to_owned(), serde_json::from_value(serde_json::json!({"project": project, "function": format!("orbit-{project}"), "qualifier": "1"})).unwrap());
         }
         for (host, id) in hosts {
             routes.hosts.insert((*host).to_owned(), (*id).to_owned());
@@ -367,15 +367,15 @@ mod tests {
             assert_eq!(changes(&after, &before), tags(&["p:shop"]));
         }
         // What changes no answer: Web Analytics, kept-warm environments, a budget.
-        let quiet = with(&|p| p.analytics = Some(forkrail_common::routes::WebAnalytics { enabled: true }));
+        let quiet = with(&|p| p.analytics = Some(orbit_common::routes::WebAnalytics { enabled: true }));
         assert!(changes(&before, &quiet).is_empty());
         // The project's tag stands for its deployments': a deploy with new rules is one tag.
         let mut both = with(&|p| p.routing = Some("r2".into()));
         both.hosts.insert("shop.example.com".into(), "d9".into());
         assert_eq!(changes(&before, &both), tags(&["p:shop"]));
         // A purge of everything goes to CloudFront; one by tags, or of images, is the routers'.
-        let purge = |list: &[&str], src_images: bool| forkrail_common::purge::Purge {
-            op: forkrail_common::purge::PurgeOp::Invalidate,
+        let purge = |list: &[&str], src_images: bool| orbit_common::purge::Purge {
+            op: orbit_common::purge::PurgeOp::Invalidate,
             tags: list.iter().map(|t| (*t).to_owned()).collect(),
             src_images,
             target: None,
@@ -399,13 +399,13 @@ mod tests {
     #[test]
     fn a_domain_that_changes_drops_its_projects_copies() {
         let mut before = table(&[("shop.example.com", "d1")], &[("d1", "shop"), ("b1", "blog")]);
-        before.domains.insert("www.shop.io".into(), forkrail_common::routes::CustomDomain::new("shop"));
+        before.domains.insert("www.shop.io".into(), orbit_common::routes::CustomDomain::new("shop"));
         // Removed, moved to another project, or told to follow a branch.
         let mut removed = before.clone();
         removed.domains.remove("www.shop.io");
         assert_eq!(changes(&before, &removed), tags(&["p:shop"]));
         let mut moved = before.clone();
-        moved.domains.insert("www.shop.io".into(), forkrail_common::routes::CustomDomain::new("blog"));
+        moved.domains.insert("www.shop.io".into(), orbit_common::routes::CustomDomain::new("blog"));
         assert_eq!(changes(&before, &moved), tags(&["p:blog", "p:shop"]));
         let mut branch = before.clone();
         branch.domains.get_mut("www.shop.io").unwrap().branch = Some("staging".into());
@@ -415,7 +415,7 @@ mod tests {
         checked.domains.get_mut("www.shop.io").unwrap().checked_at = Some("2026-12-12T00:00:00Z".into());
         assert!(changes(&before, &checked).is_empty());
         let mut added = before.clone();
-        added.domains.insert("shop.dev".into(), forkrail_common::routes::CustomDomain::new("shop"));
+        added.domains.insert("shop.dev".into(), orbit_common::routes::CustomDomain::new("shop"));
         assert!(changes(&before, &added).is_empty());
     }
 

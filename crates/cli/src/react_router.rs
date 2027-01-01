@@ -2,7 +2,7 @@
 //!
 //! Neither framework's own adapter writes a Build Output on Vercel: Vercel's builder
 //! (`@vercel/remix-builder` 31.0.0, Apache-2.0, its "build-vite" path) packages the app's Vite build
-//! once the build has run. forkrail does that work here, ported from the builder and never running
+//! once the build has run. orbit does that work here, ported from the builder and never running
 //! it, and writes what `vercel build` would write, `.vercel/output`, which build_output.rs then
 //! imports as any framework's (docs/data/c16/remix-builder-notes.md has the builder read line by
 //! line):
@@ -17,7 +17,7 @@
 //!   `.vercel/output` (version 3) is deployed as it is, as on Vercel.
 //! - **One function per server bundle**, entered through `server-<name>.mjs`, written beside the
 //!   bundle as the builder writes it (`SERVER_REACT_ROUTER`, `SERVER_REMIX`): React Router's takes a
-//!   Web `Request` (`useWebApi`), Remix's a Node `(req, res)`. Its files are found as forkrail finds
+//!   Web `Request` (`useWebApi`), Remix's a Node `(req, res)`. Its files are found as orbit finds
 //!   `api/` functions' (nodefns.rs): what esbuild sees the entry import from the project, and each
 //!   npm package it imports, whole, with what that depends on. Vercel's nft traces single files;
 //!   a whole package also has the files a package reads at run time. They stay where they are and
@@ -150,7 +150,7 @@ pub fn framework(dir: &Path, kind: Kind, package: Option<&Value>, overrides: Opt
     if !is_vite(dir, package) {
         match kind {
             Kind::Remix => bail!(
-                "Remix's classic compiler (remix.config.js) isn't supported: forkrail deploys Remix 2 with Vite (`vitePlugin` from @remix-run/dev in vite.config), which Vercel also recommends"
+                "Remix's classic compiler (remix.config.js) isn't supported: orbit deploys Remix 2 with Vite (`vitePlugin` from @remix-run/dev in vite.config), which Vercel also recommends"
             ),
             // Vercel takes such a project for a classic Remix one, and its build fails there.
             Kind::ReactRouter => bail!("React Router needs a vite.config (with `reactRouter()` from @react-router/dev/vite): it builds with Vite"),
@@ -705,7 +705,7 @@ fn plan(kind: Kind, manifest: &Manifest, static_files: &BTreeSet<String>, assets
 /// entry's default export is a handler already; otherwise the build is React Router's, and React
 /// Router 7.9+ with `future.v8_middleware` wants a context made for each request.
 const SERVER_REACT_ROUTER: &str = "\
-// Written by forkrail beside React Router's server build, as Vercel's builder writes its own
+// Written by orbit beside React Router's server build, as Vercel's builder writes its own
 // (@vercel/remix-builder, defaults/server-react-router.mjs): the function's Web handler.
 import * as RR from 'react-router';
 import * as built from '__BUILD__';
@@ -723,7 +723,7 @@ export default typeof build === 'function'
 /// visitor's (`x-forwarded-host` or `host`, `x-forwarded-proto` or https), its body streamed in;
 /// the response streamed out. Native fetch with single fetch, or when `VERCEL_REMIX_NATIVE_FETCH=1`.
 const SERVER_REMIX: &str = "\
-// Written by forkrail beside Remix's server build, as Vercel's builder writes its own
+// Written by orbit beside Remix's server build, as Vercel's builder writes its own
 // (@vercel/remix-builder, defaults/server-node.mjs): the function's Node handler.
 import { createRequestHandler, createReadableStreamFromReadable, writeReadableStreamToWritable, installGlobals } from '@remix-run/node';
 import * as build from '__BUILD__';
@@ -803,7 +803,7 @@ fn package_with(dir: &Path, kind: Kind, env: &BTreeMap<String, String>, log: &dy
         let runtime = bundle.config.get("runtime").and_then(Value::as_str).unwrap_or("nodejs");
         if runtime == "edge" || runtime == "experimental-edge" {
             bail!(
-                "{}'s server bundle {id:?} runs on the Edge runtime (a route's `export const config = {{ runtime: \"edge\" }}`), which forkrail doesn't deploy for {} yet: remove it to run the route on Node",
+                "{}'s server bundle {id:?} runs on the Edge runtime (a route's `export const config = {{ runtime: \"edge\" }}`), which orbit doesn't deploy for {} yet: remove it to run the route on Node",
                 kind.name(),
                 kind.name()
             );
@@ -1060,7 +1060,7 @@ fn package_version(dir: &Path, package: &str) -> Option<String> {
 }
 
 /// The Node the build ran with, as Lambda names it (`nodejs24.x`): Vercel writes its project's
-/// Node there. Only recorded; the deployment's runtime is forkrail's choice.
+/// Node there. Only recorded; the deployment's runtime is orbit's choice.
 fn node_runtime(env: &BTreeMap<String, String>) -> String {
     let mut command = Command::new("node");
     command.args(["-p", "process.versions.node"]);
@@ -1252,7 +1252,7 @@ mod tests {
     }
 
     fn project(files: &[(&str, &str)]) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("forkrail-rr-{}", forkrail_common::random_hex(6)));
+        let dir = std::env::temp_dir().join(format!("orbit-rr-{}", orbit_common::random_hex(6)));
         for (rel, text) in files {
             let path = dir.join(rel);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -1364,8 +1364,8 @@ mod tests {
         dir
     }
 
-    fn route_of(i: &build_output::Imported, statics: &[&str], path: &str) -> (forkrail_common::rules::Outcome, Option<String>, Vec<(String, String)>) {
-        use forkrail_common::rules::{Engine, Files, Request};
+    fn route_of(i: &build_output::Imported, statics: &[&str], path: &str) -> (orbit_common::rules::Outcome, Option<String>, Vec<(String, String)>) {
+        use orbit_common::rules::{Engine, Files, Request};
         struct Static(Vec<String>);
         impl Files for Static {
             fn has(&self, path: &str) -> bool {
@@ -1380,12 +1380,12 @@ mod tests {
         (d.outcome, d.function, d.headers)
     }
 
-    /// The whole way, as `forkrail build` goes: the preset's result → `.vercel/output` as `vercel
+    /// The whole way, as `orbit build` goes: the preset's result → `.vercel/output` as `vercel
     /// build` writes it (fw-react-router-skew's names, links and routes) → build_output.rs's
     /// import, merged with `vercel.json`, every path routed as on Vercel.
     #[test]
     fn react_router_imports_as_vercel_builds_it() {
-        use forkrail_common::rules::Outcome;
+        use orbit_common::rules::Outcome;
         let dir = react_router_app();
         let env: BTreeMap<String, String> = [("VERCEL_SKEW_PROTECTION_ENABLED", "1"), ("VERCEL_DEPLOYMENT_ID", "dpl_test123")].iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect();
         package_with(&dir, Kind::ReactRouter, &env, &Quiet, &fake_trace).unwrap();
@@ -1414,14 +1414,14 @@ mod tests {
         assert_eq!((floor.memory_mb, floor.max_duration_s), (Some(1024), Some(60)));
         assert_eq!((imported.program.max_duration.get("/heavy.data"), imported.program.max_duration.get("/limited/child")), (Some(&30), Some(&60)));
         // One copy of the project's files serves the three functions, each through its entry.
-        assert!(imported.files.iter().all(|f| f.rel.starts_with(".forkrail/project/")), "{:?}", imported.files.iter().map(|f| &f.rel).collect::<Vec<_>>());
-        assert_eq!(imported.files.iter().filter(|f| f.rel == ".forkrail/project/node_modules/pkg/index.js").count(), 1);
+        assert!(imported.files.iter().all(|f| f.rel.starts_with(".orbit/project/")), "{:?}", imported.files.iter().map(|f| &f.rel).collect::<Vec<_>>());
+        assert_eq!(imported.files.iter().filter(|f| f.rel == ".orbit/project/node_modules/pkg/index.js").count(), 1);
         assert!(imported.dispatcher.contains("cwd: fileURLToPath(at(\"project/\"))"), "{}", imported.dispatcher);
         assert_eq!(imported.dispatcher.matches("web: true").count(), 3);
         // Vercel's order: the skew cookie, vercel.json's header, the prerender rewrite, the filesystem.
         let froms: Vec<String> = imported.program.routes.iter().map(|r| match r {
-            forkrail_common::rules::Route::Source(s) => s.dest.clone().or_else(|| s.headers.first().map(|h| h.key.clone())).unwrap_or_default(),
-            forkrail_common::rules::Route::Handle { handle } => format!("{handle:?}"),
+            orbit_common::rules::Route::Source(s) => s.dest.clone().or_else(|| s.headers.first().map(|h| h.key.clone())).unwrap_or_default(),
+            orbit_common::rules::Route::Handle { handle } => format!("{handle:?}"),
         }).collect();
         assert_eq!(froms[..4], ["Set-Cookie", "x-from-vercel-json", "/static/index.html", "Filesystem"]);
         let statics = ["/static/index.html", "/static.data", "/assets/entry-abc.js", "/favicon.ico"];

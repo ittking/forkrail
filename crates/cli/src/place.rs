@@ -1,5 +1,5 @@
 //! Where deployments run: on Lambda, whose functions here are arm64, or on a server of one's own.
-//! There the control process and the builder are told so (`FORKRAIL_SERVER=1`), and everything runs
+//! There the control process and the builder are told so (`ORBIT_SERVER=1`), and everything runs
 //! on the server's own processor, which is also the one this program was compiled for.
 
 use std::path::Path;
@@ -8,13 +8,13 @@ use std::sync::LazyLock;
 use anyhow::{Context, Result};
 use aws_sdk_lambda::types::Architecture;
 
-pub const SERVER_ENV: &str = "FORKRAIL_SERVER";
+pub const SERVER_ENV: &str = "ORBIT_SERVER";
 
 /// Where a server's setup leaves this program what it needs there: the store's address and
 /// control's keys, for root alone (deploy/server/setup.sh).
-const SERVER_FILE: &str = "/etc/forkrail/cli.env";
+const SERVER_FILE: &str = "/etc/orbit/cli.env";
 
-/// On a server of one's own, as root, `forkrail` works on that server's install without a login:
+/// On a server of one's own, as root, `orbit` works on that server's install without a login:
 /// take its settings, but for those the shell has already. Nothing anywhere else.
 ///
 /// # Safety
@@ -76,7 +76,7 @@ const X86_64: Processor = Processor { name: "x86_64", node: "x64", go: "amd64", 
 
 /// Another processor than this one, by Rust's name for it: a release's dashboard is built for servers
 /// of both kinds on one computer (deploy/server/web.sh). Only what has no programs of its own can be.
-const PROCESSOR_ENV: &str = "FORKRAIL_SERVER_PROCESSOR";
+const PROCESSOR_ENV: &str = "ORBIT_SERVER_PROCESSOR";
 
 /// What deployments are built for.
 pub fn processor() -> &'static Processor {
@@ -114,7 +114,7 @@ mod tests {
 
     #[test]
     fn a_program_is_for_one_processor() {
-        let path = std::env::temp_dir().join(format!("forkrail-place-{}", forkrail_common::random_hex(6)));
+        let path = std::env::temp_dir().join(format!("orbit-place-{}", orbit_common::random_hex(6)));
         for (elf, arm, x86) in [(183u16, true, false), (62, false, true), (40, false, false)] {
             let mut file = b"\x7fELF\x02\x01\x01".to_vec();
             file.resize(18, 0);

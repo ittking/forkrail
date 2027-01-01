@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The notifier, forkrail-notify (deploy/notify, deploy/install/notify.yaml): the install's events
+# The notifier, orbit-notify (deploy/notify, deploy/install/notify.yaml): the install's events
 # to the team's webhooks, its members' notifications and their email.
 #
 #   deploy/aws/notify.sh test                  run its tests here (no AWS)
@@ -14,18 +14,18 @@
 #
 # After the first release: the dashboard's table must let it in (`stack.sh apply web`), control may
 # send to its queue (`stack.sh apply control`), the routers too (`test-env.sh roles`) and are told
-# the queue (`test-env.sh router-env FORKRAIL_EVENTS_QUEUE=<QueueUrl output>`), and the dashboard
+# the queue (`test-env.sh router-env ORBIT_EVENTS_QUEUE=<QueueUrl output>`), and the dashboard
 # may invoke it and encrypt with its key (`dashboard.sh role`).
 set -euo pipefail
 
-export AWS_PROFILE="${AWS_PROFILE:-forkrail}"
+export AWS_PROFILE="${AWS_PROFILE:-orbit}"
 export AWS_REGION="${AWS_REGION:-us-east-1}"
 export AWS_PAGER=""
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 SRC="$ROOT/deploy/notify"
 OUT="$ROOT/target/notify"
-FUNCTION=forkrail-notify
+FUNCTION=orbit-notify
 
 log() { echo "==> $*" >&2; }
 die() { echo "$*" >&2; exit 1; }
@@ -48,9 +48,9 @@ account() { aws sts get-caller-identity --query Account --output text; }
 # Upload the zip under its hash, unless it's there; prints the key.
 upload() {
   local zip="$1" bucket sha key
-  bucket="forkrail-artifacts-$(account)"
+  bucket="orbit-artifacts-$(account)"
   sha="$(shasum -a 256 "$zip" | cut -c1-16)"
-  key="notify/forkrail-notify-$sha.zip"
+  key="notify/orbit-notify-$sha.zip"
   if aws s3api head-object --bucket "$bucket" --key "$key" >/dev/null 2>&1; then
     log "s3://$bucket/$key is there already"
   else
@@ -60,15 +60,15 @@ upload() {
   echo "$key"
 }
 
-# The dashboard's address from the install's settings (`forkrail dashboard URL`), or nothing.
+# The dashboard's address from the install's settings (`orbit dashboard URL`), or nothing.
 dashboard_url() {
-  aws s3 cp "s3://forkrail-artifacts-$(account)/state/settings.json" - 2>/dev/null | jq -r '.dashboard // empty' | sed 's:/*$::'
+  aws s3 cp "s3://orbit-artifacts-$(account)/state/settings.json" - 2>/dev/null | jq -r '.dashboard // empty' | sed 's:/*$::'
 }
 
 cmd="${1:-}"
 [ -n "$cmd" ] && shift
 case "$cmd" in
-  # Build the zip only and print its path (deploy/aws/bundle.sh, for `forkrail install`).
+  # Build the zip only and print its path (deploy/aws/bundle.sh, for `orbit install`).
   zip) build ;;
   test)
     (cd "$SRC" && node --test)
@@ -90,7 +90,7 @@ case "$cmd" in
     jq . "$out"
     ;;
   dead)
-    url="$(aws sqs get-queue-url --queue-name forkrail-events-dead --query QueueUrl --output text)"
+    url="$(aws sqs get-queue-url --queue-name orbit-events-dead --query QueueUrl --output text)"
     aws sqs get-queue-attributes --queue-url "$url" --attribute-names ApproximateNumberOfMessages --query Attributes.ApproximateNumberOfMessages --output text
     ;;
   *) usage ;;

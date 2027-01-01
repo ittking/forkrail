@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use forkrail_common::{TUNNEL_SERVER_NAME, hex};
+use orbit_common::{TUNNEL_SERVER_NAME, hex};
 use rustls::ServerConfig;
 use rustls::pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer};
 use sha2::{Digest, Sha256};

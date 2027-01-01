@@ -8,7 +8,7 @@ use super::*;
 /// files: generated with Vercel's own library, so the conversion here is checked against it.
 const GOLDEN: &str = include_str!("testdata/routing-utils.json");
 
-/// A route in Vercel's shape: headers as an object, without forkrail's `from`.
+/// A route in Vercel's shape: headers as an object, without orbit's `from`.
 fn vercel_shape(route: &Route) -> Value {
     let mut v = serde_json::to_value(route).unwrap();
     if let Some(obj) = v.as_object_mut() {
@@ -439,7 +439,7 @@ fn mistakes_are_refused_before_deploying() {
     refused(json!({"routes": [{"handle": "rewrite"}]}), "isn't supported yet");
     refused(json!({"routes": [{"src": "/a", "middlewarePath": "m", "dest": "/b"}]}), "both `middlewarePath` and `dest`");
     refused(json!({"routes": [{"handle": "filesystem"}, {"src": "/a", "middlewarePath": "m"}]}), "Routing Middleware runs before the filesystem");
-    refused(json!({"routes": [{"src": "/a(?<x"}]}), "isn't one forkrail can run");
+    refused(json!({"routes": [{"src": "/a(?<x"}]}), "isn't one orbit can run");
     refused(json!({"routes": [{"handle": "hit"}, {"src": "/a", "dest": "/b"}]}), "may only add headers");
     let many: Vec<Value> = (0..2049).map(|i| json!({"source": format!("/{i}"), "destination": "/"})).collect();
     refused(json!({"redirects": many}), "2048");
@@ -504,7 +504,7 @@ fn the_prefilter_changes_nothing() {
     }
 }
 
-/// What routing costs a request: `cargo test --release -p forkrail-common --features rules cost -- --ignored --nocapture`.
+/// What routing costs a request: `cargo test --release -p orbit-common --features rules cost -- --ignored --nocapture`.
 #[test]
 #[ignore]
 fn cost_of_routing() {
@@ -674,18 +674,18 @@ fn transforms_change_the_request_and_answer() {
         {"src": "/(.*)", "continue": true, "transforms": [
             {"type": "request.headers", "op": "delete", "target": {"key": {"pre": "x-"}}},
             {"type": "request.headers", "op": "set", "target": {"key": "x-forwarded-for"}, "args": "10.0.0.1"},
-            {"type": "request.headers", "op": "set", "target": {"key": "X-Forkrail-Schedule"}, "args": "1"},
+            {"type": "request.headers", "op": "set", "target": {"key": "X-Orbit-Schedule"}, "args": "1"},
             {"type": "request.headers", "op": "append", "target": {"key": "x-vercel-ip-country"}, "args": "US"},
             {"type": "request.headers", "op": "set", "target": {"key": "forwarded"}, "args": "for=10.0.0.1"},
         ]},
     ]}));
-    let req = get("/x").header("x-forkrail-loop", "1").header("x-forwarded-for", "203.0.113.9").header("x-mine", "1");
+    let req = get("/x").header("x-orbit-loop", "1").header("x-forwarded-for", "203.0.113.9").header("x-mine", "1");
     let d = req.route(&e, &fs(&[]));
     let mut headers = req.headers.clone();
     apply_headers(&d.transforms, TransformKind::RequestHeaders, &mut headers);
-    assert_eq!(headers["x-forkrail-loop"], "1");
+    assert_eq!(headers["x-orbit-loop"], "1");
     assert_eq!(headers.get_all("x-forwarded-for").iter().collect::<Vec<_>>(), ["203.0.113.9"]);
-    assert!(headers.get("x-forkrail-schedule").is_none() && headers.get("x-vercel-ip-country").is_none() && headers.get("forwarded").is_none());
+    assert!(headers.get("x-orbit-schedule").is_none() && headers.get("x-vercel-ip-country").is_none() && headers.get("forwarded").is_none());
     assert!(headers.get("x-mine").is_none());
 
     // A query transform changes the query as it stood when its route matched: SvelteKit's first

@@ -64,7 +64,7 @@ function checking(d: Domain, now: number) {
 }
 
 /** Nothing left to wait for: DNS points here and its certificate is issued (a failed renewal is shown, not waited on). */
-const done = (d: Domain) => d.kind === 'forkrail' || (d.config === 'valid' && (d.certificate === 'issued' || d.certificate === 'renewal-failed'))
+const done = (d: Domain) => d.kind === 'orbit' || (d.config === 'valid' && (d.certificate === 'issued' || d.certificate === 'renewal-failed'))
 
 /** How often to ask again: every 2.5 s while a domain isn't done or a check waits for its answer, every 30 s after. */
 function pollEvery(domains: Domain[]) {
@@ -175,7 +175,7 @@ function ModeLine({ d }: { d: Domain }) {
         <>
           <Trans i18nKey="routing.domainBranchRich" components={{ branch: <span className="truncate font-mono text-foreground" /> }} values={{ name: m.branch }} />
         </>
-      ) : d.kind === 'forkrail' ? (
+      ) : d.kind === 'orbit' ? (
         t('routing.builtIn')
       ) : (
         t('routing.production')

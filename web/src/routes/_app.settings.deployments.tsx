@@ -12,7 +12,7 @@ export const Route = createFileRoute('/_app/settings/deployments')({
     if (onServer) void context.queryClient.prefetchQuery(q.builds())
   },
   pendingComponent: () => <SettingsSkeleton />,
-  head: () => ({ meta: [{ title: 'Deployments – forkrail' }] }),
+  head: () => ({ meta: [{ title: 'Deployments – orbit' }] }),
   component: DeploymentsPage,
 })
 

@@ -9,7 +9,7 @@
 //!   and an HMAC of both). A request without a good mark starts a chain of its own (its request id)
 //!   at depth 0.
 //! - The shims copy the mark of the request a function is serving onto its outgoing calls to the
-//!   install's own hosts (`forkrail_common::loops`), and only those: calls elsewhere go out as the
+//!   install's own hosts (`orbit_common::loops`), and only those: calls elsewhere go out as the
 //!   app made them. The router's own calls to its install's hosts (a rewrite to a URL that is one
 //!   of them) carry it as well.
 //! - A request whose good mark says depth `d` is at `d + 1`; past `max_depth` it's answered 508,
@@ -34,7 +34,7 @@ use std::time::{Duration, Instant};
 
 use ring::hmac;
 
-pub use forkrail_common::loops::HEADER;
+pub use orbit_common::loops::HEADER;
 
 /// Vercel's own limit isn't documented (reports put it near 4); a Next.js page fetching its own
 /// API route is at depth 1.
@@ -123,7 +123,7 @@ impl Marks {
     /// `<chain>.<depth>.<hex HMAC>`.
     pub fn mark(&self, chain: &str, depth: u32) -> String {
         let tag = hmac::sign(&self.key, message(chain, depth).as_bytes());
-        format!("{chain}.{depth}.{}", forkrail_common::hex(tag.as_ref()))
+        format!("{chain}.{depth}.{}", orbit_common::hex(tag.as_ref()))
     }
 
     /// The chain and depth a mark names, if it's a router's.
@@ -141,7 +141,7 @@ impl Marks {
 }
 
 fn message(chain: &str, depth: u32) -> String {
-    format!("forkrail-loop\0{chain}\0{depth}")
+    format!("orbit-loop\0{chain}\0{depth}")
 }
 
 fn unhex(s: &str) -> Option<Vec<u8>> {
@@ -168,15 +168,15 @@ pub fn set_own_hosts(hosts: Vec<String>) {
 
 /// Whether `host` is one of the install's own.
 pub fn is_own(host: &str) -> bool {
-    forkrail_common::loops::own_host(&own_hosts(), host)
+    orbit_common::loops::own_host(&own_hosts(), host)
 }
 
 /// `own_host`'s entries for a table: everything under the install's base domain
-/// (`*.forkrail.com`, which holds every deployment's and preview's host), and every other host and
+/// (`*.apps.oopc.cc`, which holds every deployment's and preview's host), and every other host and
 /// custom domain by its exact name (a wildcard domain's entry already is one). Never a host's
 /// parent domain: an apex custom domain (`example.io`) would make all of `.io` the install's, and
 /// a call to any of it would carry the mark.
-pub fn own_hosts_of(routes: &forkrail_common::routes::Routes, base_domain: Option<&str>) -> Vec<String> {
+pub fn own_hosts_of(routes: &orbit_common::routes::Routes, base_domain: Option<&str>) -> Vec<String> {
     let mut own = std::collections::BTreeSet::new();
     if let Some(base) = base_domain {
         own.insert(format!("*.{base}"));
@@ -242,26 +242,26 @@ mod tests {
 
     #[test]
     fn own_hosts_of_a_table() {
-        let routes: forkrail_common::routes::Routes = serde_json::from_value(serde_json::json!({
+        let routes: orbit_common::routes::Routes = serde_json::from_value(serde_json::json!({
             "deployments": {},
-            "hosts": {"orbit.forkrail.com": "a", "orbit-1a2b.forkrail.com": "a", "localhost": "b", "nodeapp.1-2-3-4.sslip.io": "c", "example.net": "d"},
+            "hosts": {"orbit.apps.oopc.cc": "a", "orbit-1a2b.apps.oopc.cc": "a", "localhost": "b", "nodeapp.1-2-3-4.sslip.io": "c", "example.net": "d"},
             "domains": {"atlas.example.net": {"project": "atlas"}, "*.example.com": {"project": "x"}, "example.net": {"project": "d"}}
         }))
         .unwrap();
         assert_eq!(
-            own_hosts_of(&routes, Some("forkrail.com")),
-            ["*.example.com", "*.forkrail.com", "atlas.example.net", "example.net", "localhost", "nodeapp.1-2-3-4.sslip.io"],
+            own_hosts_of(&routes, Some("apps.oopc.cc")),
+            ["*.example.com", "*.apps.oopc.cc", "atlas.example.net", "example.net", "localhost", "nodeapp.1-2-3-4.sslip.io"],
             "an apex domain is itself, never all of .net; another host is its own name, never all of sslip.io"
         );
-        let own = own_hosts_of(&routes, Some("forkrail.com"));
-        assert!(!forkrail_common::loops::own_host(&own, "api.github.io"));
-        assert!(!forkrail_common::loops::own_host(&own, "other.sslip.io"));
-        assert!(!forkrail_common::loops::own_host(&own, "www.example.net"), "a sibling of a custom domain isn't the install's");
-        assert!(forkrail_common::loops::own_host(&own, "nodeapp-9f8e.forkrail.com"), "a preview's host, though the table may not list it");
+        let own = own_hosts_of(&routes, Some("apps.oopc.cc"));
+        assert!(!orbit_common::loops::own_host(&own, "api.github.io"));
+        assert!(!orbit_common::loops::own_host(&own, "other.sslip.io"));
+        assert!(!orbit_common::loops::own_host(&own, "www.example.net"), "a sibling of a custom domain isn't the install's");
+        assert!(orbit_common::loops::own_host(&own, "nodeapp-9f8e.apps.oopc.cc"), "a preview's host, though the table may not list it");
         // Without a base domain (a bench or local router), every host by name.
         assert_eq!(
             own_hosts_of(&routes, None),
-            ["*.example.com", "atlas.example.net", "example.net", "localhost", "nodeapp.1-2-3-4.sslip.io", "orbit-1a2b.forkrail.com", "orbit.forkrail.com"]
+            ["*.example.com", "atlas.example.net", "example.net", "localhost", "nodeapp.1-2-3-4.sslip.io", "orbit-1a2b.apps.oopc.cc", "orbit.apps.oopc.cc"]
         );
     }
 }

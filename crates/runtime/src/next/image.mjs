@@ -1,4 +1,4 @@
-// `/_next/image`, for a package that carries Next's own image optimizer. On forkrail the router
+// `/_next/image`, for a package that carries Next's own image optimizer. On orbit the router
 // answers image requests with its image function before any worker sees them, and a deployed
 // package has no optimizer in it: this file then answers 404. It is here for local runs and for
 // Next's deploy tests against this server alone, where it does what Next's server does with the

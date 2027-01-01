@@ -6,34 +6,14 @@ import { Check, Copy } from 'lucide-react'
 import { ToggleGroup as ToggleGroupPrimitive } from 'radix-ui'
 
 import { cn } from '#/lib/utils'
+import { OrbitMark } from './orbit-mark'
 import { Button } from '#/components/ui/button'
 import { Card } from '#/components/ui/card'
 
 /* ── brand ───────────────────────────────────────────────────── */
 
-/** The logo's squares on its 4 × 4 grid: [column, row]. */
-const LOGO_CELLS = [
-  [0, 0], [1, 0], [2, 0], [3, 0],
-  [0, 1], [1, 1], [3, 1],
-  [0, 2], [2, 2],
-  [0, 3], [3, 3],
-] as const
-
-/**
- * forkrail's logo: eleven rounded squares on a 4 × 4 grid, and nothing else
- * (no tile, no border). They take the text's colour, so they're dark on a
- * light page and light on a dark one. The box is the grid itself, without the
- * artwork's margin (`brand/`), so a size is the logo's size. Each place picks
- * its own: 44 px on the sign-in page, 22 in the sidebar, 14 on a log's route.
- */
 export function Logo({ className, title }: { className?: string; title?: string }) {
-  return (
-    <svg viewBox="0 0 96.9 96.9" fill="currentColor" className={cn('size-6 shrink-0', className)} role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
-      {LOGO_CELLS.map(([x, y]) => (
-        <rect key={`${x}-${y}`} x={x * 25.38} y={y * 25.38} width={20.76} height={20.76} rx={4.04} />
-      ))}
-    </svg>
-  )
+  return <OrbitMark className={cn('size-6', className)} title={title} />
 }
 
 /* ── page furniture ──────────────────────────────────────────── */

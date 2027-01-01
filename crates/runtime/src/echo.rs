@@ -69,7 +69,7 @@ pub async fn handle(req: Request<Incoming>, ctx: &Context<'_>) -> Response<BoxBo
             "inflight": ctx.inflight,
             "method": req.method().as_str(),
             "path": req.uri().path(),
-            "request_id": req.headers().get("x-forkrail-request-id").and_then(|v| v.to_str().ok()),
+            "request_id": req.headers().get("x-orbit-request-id").and_then(|v| v.to_str().ok()),
             "rss_mb": memory.rss_kb / 1024,
             "mem_total_mb": memory.total_kb / 1024,
             "mem_available_mb": memory.available_kb / 1024,

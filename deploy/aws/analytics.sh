@@ -15,19 +15,19 @@
 #                                     missing from SSM); ClickHouse reloads it without a restart
 #   deploy/aws/analytics.sh sql 'QUERY'
 #                                     run a query on the box as the admin user, e.g.
-#                                     sql 'SELECT project, count() FROM forkrail.requests GROUP BY project'
+#                                     sql 'SELECT project, count() FROM orbit.requests GROUP BY project'
 #   deploy/aws/analytics.sh status    disk, memory, the size of each table, and Postgres
 #   deploy/aws/analytics.sh backfill DAY [DAY...]
 #                                     load days (YYYY/MM/DD) of the S3 log export, e.g. 2026/11/05, up to when
 #                                     Vector took over on each router (so once it runs on all of them)
 #   deploy/aws/analytics.sh meta      load the routing table's deployments and domains (backfill does too)
 #   deploy/aws/analytics.sh postgres  install or update Postgres (deploy/aws/postgres/): the database
-#                                     `forkrail` and its one user, the dashboard's, whose password is
+#                                     `orbit` and its one user, the dashboard's, whose password is
 #                                     made once in SSM and never reaches the box; TLS only; a backup
 #                                     to S3 every 6 hours, kept 30 days. Idempotent, and ClickHouse
 #                                     isn't touched
 #   deploy/aws/analytics.sh psql 'SQL'
-#                                     run SQL on the box as Postgres's admin, in the forkrail database
+#                                     run SQL on the box as Postgres's admin, in the orbit database
 #   deploy/aws/analytics.sh pg-backup            back Postgres up now
 #   deploy/aws/analytics.sh pg-backups           list the backups in S3
 #   deploy/aws/analytics.sh pg-restore-check [KEY]
@@ -38,47 +38,47 @@
 #   deploy/aws/analytics.sh allow-me  let this machine's IP reach HTTPS (the CLI) and Postgres (the
 #                                     dashboard run locally), after it changes
 #   deploy/aws/analytics.sh egress    let apps reach HTTPS and Postgres through their router (the
-#                                     dashboard on forkrail): the state region's router over the VPC
-#                                     too, and print each router's FORKRAIL_EGRESS_TARGETS
+#                                     dashboard on orbit): the state region's router over the VPC
+#                                     too, and print each router's ORBIT_EGRESS_TARGETS
 #   deploy/aws/analytics.sh run CMD   run a shell command on the box through SSM
 #   deploy/aws/analytics.sh ip        print the box's Elastic IP
 #   deploy/aws/analytics.sh down      delete the box, its Elastic IP, security group and role (the
 #                                     passwords in SSM and state/analytics/ stay)
 #
-# Every resource is named forkrail-analytics* and tagged project=forkrail; changes and deletes
+# Every resource is named orbit-analytics* and tagged project=orbit; changes and deletes
 # check the tag first.
 set -euo pipefail
 
-export AWS_PROFILE="${AWS_PROFILE:-forkrail}"
+export AWS_PROFILE="${AWS_PROFILE:-orbit}"
 STATE_REGION=us-east-1
 export AWS_REGION=$STATE_REGION
 export AWS_PAGER=""
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
-BUCKET="forkrail-artifacts-$ACCOUNT"
-NAME=forkrail-analytics
-EIP_NAME=forkrail-analytics-eip
-ROUTER_NAME=forkrail-router
-ROUTER_EIP_NAME=forkrail-router-eip
+BUCKET="orbit-artifacts-$ACCOUNT"
+NAME=orbit-analytics
+EIP_NAME=orbit-analytics-eip
+ROUTER_NAME=orbit-router
+ROUTER_EIP_NAME=orbit-router-eip
 INSTANCE_TYPE=t4g.medium
 DISK_GB=50
 # The newest LTS on 2026-11-09. Upgrades: change it and run `up`.
 CLICKHOUSE_VERSION=26.8.9.10
 TAG_KEY=project
-TAG_VALUE=forkrail
-INGEST_PARAM=/forkrail/clickhouse/ingest
-READER_PARAM=/forkrail/clickhouse/reader
-BUILDLOG_PARAM=/forkrail/clickhouse/buildlog
-# The dashboard's Postgres password, under forkrail's own key: of forkrail's roles only the
+TAG_VALUE=orbit
+INGEST_PARAM=/orbit/clickhouse/ingest
+READER_PARAM=/orbit/clickhouse/reader
+BUILDLOG_PARAM=/orbit/clickhouse/buildlog
+# The dashboard's Postgres password, under orbit's own key: of orbit's roles only the
 # dashboard's may decrypt it (deploy/aws/dashboard.sh), and this box never needs it.
-POSTGRES_PARAM=/forkrail/web/postgres
-ENV_KEY=alias/forkrail-env
+POSTGRES_PARAM=/orbit/web/postgres
+ENV_KEY=alias/orbit-env
 # The install's own secrets' key (deploy/install/install-secrets.yaml): the ClickHouse passwords.
-INSTALL_KEY=alias/forkrail-install
+INSTALL_KEY=alias/orbit-install
 POSTGRES_PORT=5432
-POSTGRES_DATABASE=forkrail
-POSTGRES_USER=forkrail_web
+POSTGRES_DATABASE=orbit
+POSTGRES_USER=orbit_web
 BACKUP_PREFIX=backups/postgres
 BACKUP_DAYS=30
 # The box's certificate and address, for Vector on the routers and for the CLI.
@@ -96,7 +96,7 @@ ensure_role() {
   if ! aws iam get-role --role-name "$NAME" >/dev/null 2>&1; then
     log "creating role $NAME"
     aws iam create-role --role-name "$NAME" \
-      --description "forkrail analytics box: read the log export and its passwords, SSM." \
+      --description "orbit analytics box: read the log export and its passwords, SSM." \
       --assume-role-policy-document "$(assume_role_policy)" \
       --tags "Key=$TAG_KEY,Value=$TAG_VALUE" >/dev/null
     aws iam attach-role-policy --role-name "$NAME" \
@@ -158,9 +158,9 @@ ensure_secret() {
   input="$(mktemp)"
   chmod 600 "$input"
   openssl rand -hex 24 | tr -d '\n' | jq -Rs --arg name "$1" --arg key "${2:-$INSTALL_KEY}" \
-    --arg description "${3:-forkrail ClickHouse password}" \
+    --arg description "${3:-orbit ClickHouse password}" \
     '{Name: $name, Type: "SecureString", Value: ., Description: $description, KeyId: $key,
-      Tags: [{Key: "project", Value: "forkrail"}]}' > "$input"
+      Tags: [{Key: "project", Value: "orbit"}]}' > "$input"
   aws ssm put-parameter --cli-input-json "file://$input" >/dev/null || { rm -f "$input"; return 1; }
   rm -f "$input"
 }
@@ -205,7 +205,7 @@ ensure_security_group() {
   if [ "$SG" = None ]; then
     log "creating security group $NAME"
     SG="$(aws ec2 create-security-group --group-name "$NAME" --vpc-id "$(vpc_id)" \
-      --description "forkrail analytics: ClickHouse for the routers and the CLI" \
+      --description "orbit analytics: ClickHouse for the routers and the CLI" \
       --tag-specifications "ResourceType=security-group,Tags=[{Key=$TAG_KEY,Value=$TAG_VALUE}]" \
       --query GroupId --output text)"
   fi
@@ -236,7 +236,7 @@ allow_postgres() {
   done
 }
 
-# Apps on forkrail reach the box through their router (egress `analytics` and `postgres`), TLS end
+# Apps on orbit reach the box through their router (egress `analytics` and `postgres`), TLS end
 # to end: the state region's router over the VPC, the others at the Elastic IP.
 egress() {
   local router_sg region
@@ -245,9 +245,9 @@ egress() {
   allow_group "$(security_group)" 8443 "$router_sg" "ClickHouse HTTPS from the router in this region (app egress)"
   allow_postgres
   log "routers' egress targets (deploy/aws/test-env.sh router-env, with AWS_REGION for the others):"
-  echo "  $STATE_REGION: FORKRAIL_EGRESS_TARGETS=analytics=$(private_ip):8443,postgres=$(private_ip):$POSTGRES_PORT"
+  echo "  $STATE_REGION: ORBIT_EGRESS_TARGETS=analytics=$(private_ip):8443,postgres=$(private_ip):$POSTGRES_PORT"
   for region in $OTHER_ROUTER_REGIONS; do
-    echo "  $region: FORKRAIL_EGRESS_TARGETS=analytics=$(eip_address):8443,postgres=$(eip_address):$POSTGRES_PORT"
+    echo "  $region: ORBIT_EGRESS_TARGETS=analytics=$(eip_address):8443,postgres=$(eip_address):$POSTGRES_PORT"
   done
 }
 
@@ -377,8 +377,8 @@ if [ ! -f /etc/clickhouse-server/tls/cert.pem ] || ! openssl x509 -in /etc/click
 fi
 chown -R clickhouse:clickhouse /etc/clickhouse-server/tls
 chmod 600 /etc/clickhouse-server/tls/key.pem
-$(to_box "$ROOT/deploy/aws/clickhouse/config.xml" /etc/clickhouse-server/config.d/forkrail.xml)
-chown clickhouse:clickhouse /etc/clickhouse-server/config.d/forkrail.xml
+$(to_box "$ROOT/deploy/aws/clickhouse/config.xml" /etc/clickhouse-server/config.d/orbit.xml)
+chown clickhouse:clickhouse /etc/clickhouse-server/config.d/orbit.xml
 $(users_lines)
 systemctl enable --quiet clickhouse-server
 systemctl restart clickhouse-server
@@ -388,11 +388,11 @@ aws s3 cp --quiet /etc/clickhouse-server/tls/cert.pem s3://$BUCKET/$STATE_PREFIX
 clickhouse-client --query 'SELECT version()'"
 }
 
-# users_lines: shell lines for the box that write users.d/forkrail.xml with each user's password
+# users_lines: shell lines for the box that write users.d/orbit.xml with each user's password
 # hash from SSM, whole: the file is written beside users.d and moved in, so ClickHouse (which reloads
 # users.d by itself) never reads half of it.
 users_lines() {
-  to_box "$ROOT/deploy/aws/clickhouse/users.xml" /tmp/forkrail-users.xml
+  to_box "$ROOT/deploy/aws/clickhouse/users.xml" /tmp/orbit-users.xml
   cat <<'BOX'
 hash() { aws ssm get-parameter --name "$1" --with-decryption --query Parameter.Value --output text | tr -d '\n' | sha256sum | cut -d' ' -f1; }
 BOX
@@ -406,11 +406,11 @@ BOX
 for h in "$ingest" "$reader" "$buildlog"; do
   [ "$h" != e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 ] || { echo "a password is missing from SSM" >&2; exit 1; }
 done
-sed -e "s/@INGEST_SHA256@/$ingest/" -e "s/@READER_SHA256@/$reader/" -e "s/@BUILDLOG_SHA256@/$buildlog/" /tmp/forkrail-users.xml > /etc/clickhouse-server/forkrail-users.xml.tmp
-rm -f /tmp/forkrail-users.xml
-chown clickhouse:clickhouse /etc/clickhouse-server/forkrail-users.xml.tmp
-chmod 640 /etc/clickhouse-server/forkrail-users.xml.tmp
-mv /etc/clickhouse-server/forkrail-users.xml.tmp /etc/clickhouse-server/users.d/forkrail.xml
+sed -e "s/@INGEST_SHA256@/$ingest/" -e "s/@READER_SHA256@/$reader/" -e "s/@BUILDLOG_SHA256@/$buildlog/" /tmp/orbit-users.xml > /etc/clickhouse-server/orbit-users.xml.tmp
+rm -f /tmp/orbit-users.xml
+chown clickhouse:clickhouse /etc/clickhouse-server/orbit-users.xml.tmp
+chmod 640 /etc/clickhouse-server/orbit-users.xml.tmp
+mv /etc/clickhouse-server/orbit-users.xml.tmp /etc/clickhouse-server/users.d/orbit.xml
 BOX
 }
 
@@ -433,9 +433,9 @@ clickhouse-client --query \"SELECT name FROM system.users ORDER BY name FORMAT T
 apply_schema() {
   log "applying the schema"
   run "set -e
-$(to_box "$ROOT/deploy/aws/clickhouse/schema.sql" /tmp/forkrail-schema.sql)
-clickhouse-client --multiquery < /tmp/forkrail-schema.sql
-clickhouse-client --query \"SELECT name FROM system.tables WHERE database = 'forkrail' ORDER BY name FORMAT TSV\""
+$(to_box "$ROOT/deploy/aws/clickhouse/schema.sql" /tmp/orbit-schema.sql)
+clickhouse-client --multiquery < /tmp/orbit-schema.sql
+clickhouse-client --query \"SELECT name FROM system.tables WHERE database = 'orbit' ORDER BY name FORMAT TSV\""
 }
 
 write_endpoint() {
@@ -443,7 +443,7 @@ write_endpoint() {
   jq -n --arg public "$public" --arg private "$private" --arg region "$STATE_REGION" \
     --argjson postgres_port "$POSTGRES_PORT" --arg postgres_database "$POSTGRES_DATABASE" --arg postgres_user "$POSTGRES_USER" \
     '{region: $region, private_ip: $private, public_ip: $public, http_port: 8123, https_port: 8443,
-      database: "forkrail", ingest_user: "ingest", reader_user: "reader",
+      database: "orbit", ingest_user: "ingest", reader_user: "reader",
       postgres_port: $postgres_port, postgres_database: $postgres_database, postgres_user: $postgres_user}' \
     | aws s3 cp --quiet - "s3://$BUCKET/$STATE_PREFIX/endpoint.json"
 }
@@ -478,7 +478,7 @@ ensure_backup_expiry() {
     return 1
   fi
   wanted="$(jq -n --arg prefix "$BACKUP_PREFIX/" --argjson days "$BACKUP_DAYS" \
-    '{ID: "forkrail-postgres-backups", Status: "Enabled", Filter: {Prefix: $prefix}, Expiration: {Days: $days}}')"
+    '{ID: "orbit-postgres-backups", Status: "Enabled", Filter: {Prefix: $prefix}, Expiration: {Days: $days}}')"
   if jq -e --argjson wanted "$wanted" 'any(.[]; .ID == $wanted.ID and .Status == "Enabled" and .Filter.Prefix == $wanted.Filter.Prefix and .Expiration.Days == $wanted.Expiration.Days)' <<<"$rules" >/dev/null; then
     return
   fi
@@ -491,11 +491,11 @@ ensure_backup_expiry() {
 postgres() {
   local verifier file lines=""
   ensure_role
-  ensure_secret "$POSTGRES_PARAM" "$ENV_KEY" "forkrail dashboard's Postgres password"
+  ensure_secret "$POSTGRES_PARAM" "$ENV_KEY" "orbit dashboard's Postgres password"
   verifier="$(scram_verifier)"
   allow_postgres
   ensure_backup_expiry
-  for file in install.sh restore.sh forkrail.conf pg_hba.conf backup.sh forkrail-pg-backup.service forkrail-pg-backup.timer; do
+  for file in install.sh restore.sh orbit.conf pg_hba.conf backup.sh orbit-pg-backup.service orbit-pg-backup.timer; do
     lines+="$(to_box "$ROOT/deploy/aws/postgres/$file" "\$files/$file")"$'\n'
   done
   log "installing Postgres and its settings"
@@ -504,7 +504,7 @@ export AWS_REGION=$STATE_REGION
 files=\$(mktemp -d)
 trap 'rm -rf \$files' EXIT
 $lines
-install -m 755 \$files/restore.sh /usr/local/bin/forkrail-pg-restore
+install -m 755 \$files/restore.sh /usr/local/bin/orbit-pg-restore
 BUCKET=$BUCKET VERIFIER='$verifier' FILES=\$files bash \$files/install.sh"
   aws s3 cp --quiet "s3://$BUCKET/$STATE_PREFIX/endpoint.json" - \
     | jq --argjson port "$POSTGRES_PORT" --arg database "$POSTGRES_DATABASE" --arg user "$POSTGRES_USER" \
@@ -518,17 +518,17 @@ newest_backup() {
     --query 'sort_by(Contents || `[]`, &Key)[-1].Key' --output text
 }
 
-# meta: the routing table's deployments and custom domains into forkrail.meta_* (see schema.sql).
+# meta: the routing table's deployments and custom domains into orbit.meta_* (see schema.sql).
 meta() {
   local sql
   sql="$(sed -e "s|@BUCKET@|$BUCKET|g" -e "s|@REGION@|$STATE_REGION|g" "$ROOT/deploy/aws/clickhouse/meta.sql")"
   log "loading the routing table"
   run "set -e
-cat > /tmp/forkrail-meta.sql <<'SQL'
+cat > /tmp/orbit-meta.sql <<'SQL'
 $sql
 SQL
-clickhouse-client --multiquery < /tmp/forkrail-meta.sql
-clickhouse-client --query 'SELECT count() FROM forkrail.meta_deployments FINAL'"
+clickhouse-client --multiquery < /tmp/orbit-meta.sql
+clickhouse-client --query 'SELECT count() FROM orbit.meta_deployments FINAL'"
 }
 
 # The routers' instances and regions, as ClickHouse arrays: ['i-1', 'i-2'] and ['us-east-1', ...].
@@ -558,29 +558,29 @@ backfill() {
   read -r instances regions <<<"$(router_instances)"
   meta
   missing="$(run "clickhouse-client --query \"
-    INSERT INTO forkrail.backfill_cutover
+    INSERT INTO orbit.backfill_cutover
     SELECT router, min(t) FROM (
-      SELECT router, min(time) AS t FROM forkrail.requests GROUP BY router
-      UNION ALL SELECT router, min(time) FROM forkrail.app_logs GROUP BY router
-      UNION ALL SELECT router, min(time) FROM forkrail.invocations GROUP BY router
-      UNION ALL SELECT router, min(time) FROM forkrail.router_events GROUP BY router)
-    WHERE router != '' AND (SELECT count() FROM forkrail.backfill_cutover) = 0
+      SELECT router, min(time) AS t FROM orbit.requests GROUP BY router
+      UNION ALL SELECT router, min(time) FROM orbit.app_logs GROUP BY router
+      UNION ALL SELECT router, min(time) FROM orbit.invocations GROUP BY router
+      UNION ALL SELECT router, min(time) FROM orbit.router_events GROUP BY router)
+    WHERE router != '' AND (SELECT count() FROM orbit.backfill_cutover) = 0
     GROUP BY router\"
-clickhouse-client --query \"SELECT arrayStringConcat(arrayFilter(i -> i NOT IN (SELECT router FROM forkrail.backfill_cutover), $instances), ' ')\"")"
+clickhouse-client --query \"SELECT arrayStringConcat(arrayFilter(i -> i NOT IN (SELECT router FROM orbit.backfill_cutover), $instances), ' ')\"")"
   if [ -n "$(tr -d '[:space:]' <<<"$missing")" ]; then
     echo "no cutover for router(s) $missing: Vector hasn't sent anything from them yet" >&2
     return 1
   fi
-  run "clickhouse-client --query 'SELECT router, cutover FROM forkrail.backfill_cutover FINAL ORDER BY router FORMAT PrettyCompactMonoBlock'"
+  run "clickhouse-client --query 'SELECT router, cutover FROM orbit.backfill_cutover FINAL ORDER BY router FORMAT PrettyCompactMonoBlock'"
   sql="$(sed -e "s|@BUCKET@|$BUCKET|g" -e "s|@REGION@|$STATE_REGION|g" -e "s|@BASE@|$base|g" \
     -e "s|@INSTANCES@|$instances|g" -e "s|@INSTANCE_REGIONS@|$regions|g" "$ROOT/deploy/aws/clickhouse/backfill.sql")"
   for day in "$@"; do
     log "backfilling $day"
     run "set -e
-cat > /tmp/forkrail-backfill.sql <<'SQL'
+cat > /tmp/orbit-backfill.sql <<'SQL'
 ${sql//@DAY@/$day}
 SQL
-time clickhouse-client --multiquery < /tmp/forkrail-backfill.sql"
+time clickhouse-client --multiquery < /tmp/orbit-backfill.sql"
   done
 }
 
@@ -591,10 +591,10 @@ free -m | sed -n 2p
 uptime
 clickhouse-client --query \"SELECT table, formatReadableQuantity(sum(rows)) AS rows,
   formatReadableSize(sum(data_compressed_bytes)) AS compressed, formatReadableSize(sum(data_uncompressed_bytes)) AS raw,
-  count() AS parts FROM system.parts WHERE active AND database = 'forkrail' GROUP BY table ORDER BY table FORMAT PrettyCompactMonoBlock\"
+  count() AS parts FROM system.parts WHERE active AND database = 'orbit' GROUP BY table ORDER BY table FORMAT PrettyCompactMonoBlock\"
 if systemctl is-active --quiet postgresql; then
-  runuser -u postgres -- psql -qAt -c \"SELECT 'postgres ' || current_setting('server_version') || ': forkrail is ' || pg_size_pretty(pg_database_size('$POSTGRES_DATABASE')) || ', ' || (SELECT count(*) FROM pg_stat_activity WHERE datname = '$POSTGRES_DATABASE') || ' connections'\"
-  systemctl list-timers forkrail-pg-backup.timer --no-pager | sed -n 2p
+  runuser -u postgres -- psql -qAt -c \"SELECT 'postgres ' || current_setting('server_version') || ': orbit is ' || pg_size_pretty(pg_database_size('$POSTGRES_DATABASE')) || ', ' || (SELECT count(*) FROM pg_stat_activity WHERE datname = '$POSTGRES_DATABASE') || ' connections'\"
+  systemctl list-timers orbit-pg-backup.timer --no-pager | sed -n 2p
 else
   echo 'postgres: not installed (analytics.sh postgres)'
 fi"
@@ -676,18 +676,18 @@ case "${1:-}" in
     [ $# -eq 2 ] || { echo "usage: $0 psql 'SQL'" >&2; exit 2; }
     run "runuser -u postgres -- psql -d $POSTGRES_DATABASE -c $(printf %q "$2")"
     ;;
-  pg-backup) run /usr/local/bin/forkrail-pg-backup ;;
+  pg-backup) run /usr/local/bin/orbit-pg-backup ;;
   pg-backups) aws s3 ls "s3://$BUCKET/$BACKUP_PREFIX/" ;;
   pg-restore-check)
     key="${2:-$(newest_backup)}"
     [ -n "$key" ] && [ "$key" != None ] || { echo "no backups under s3://$BUCKET/$BACKUP_PREFIX/ yet" >&2; exit 1; }
     log "restoring $key into a scratch database"
-    run "/usr/local/bin/forkrail-pg-restore check $BUCKET $(printf %q "$key")"
+    run "/usr/local/bin/orbit-pg-restore check $BUCKET $(printf %q "$key")"
     ;;
   pg-restore)
     [ $# -eq 3 ] && [ "$3" = --yes ] || { echo "usage: $0 pg-restore KEY --yes (replaces the live database; pg-backups lists keys)" >&2; exit 2; }
     log "replacing the live database with $2"
-    run "/usr/local/bin/forkrail-pg-restore replace $BUCKET $(printf %q "$2")"
+    run "/usr/local/bin/orbit-pg-restore replace $BUCKET $(printf %q "$2")"
     ;;
   allow-me) allow_me ;;
   egress) egress ;;

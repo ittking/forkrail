@@ -2,7 +2,7 @@
  * Groups of a project's custom firewall rules, like folders: Firewall → Rule
  * Settings lists a group as one row, and its rules on a page of their own
  * (components/firewall-groups.tsx). A group is a name in the configuration's
- * `groups`; a rule names its group in `group` (forkrail's
+ * `groups`; a rule names its group in `group` (orbit's
  * crates/common/src/rule_groups.rs). The routers ignore both: rules run
  * in the list's order, and a group's rules always sit side by side in it, where
  * its first rule is, so the order a team reads is the order that runs.

@@ -1,5 +1,5 @@
-"""Copies a published forkrail release into this account, from inside it: the installer's
-forkrail-install-fetch function (deploy/install/install-fetch.yaml), so the release (about 1 GB,
+"""Copies a published orbit release into this account, from inside it: the installer's
+orbit-install-fetch function (deploy/install/install-fetch.yaml), so the release (about 1 GB,
 mostly the builder's image) goes from GitHub straight to the account and never through the
 computer running the installer.
 
@@ -59,10 +59,10 @@ def checked(event, account):
         raise ValueError("sha256 isn't a SHA-256")
     if not str(event.get("url", "")).startswith("https://"):
         raise ValueError("the release's url isn't https")
-    if event.get("bucket") != f"forkrail-artifacts-{account}":
-        raise ValueError("the bucket isn't this account's forkrail bucket")
-    if event.get("repository") != "forkrail-builder":
-        raise ValueError("the repository isn't forkrail-builder")
+    if event.get("bucket") != f"orbit-artifacts-{account}":
+        raise ValueError("the bucket isn't this account's orbit bucket")
+    if event.get("repository") != "orbit-builder":
+        raise ValueError("the repository isn't orbit-builder")
     if not re.fullmatch(r"install/release/[0-9A-Za-z.+-]+-" + sha256[:12] + "/", event.get("prefix", "")):
         raise ValueError("the prefix isn't the one this release's SHA-256 names")
     if not re.fullmatch(r"install/release/status-[0-9a-f]+\.json", event.get("status_key", "")):
@@ -227,7 +227,7 @@ def image_manifest(index, blobs):
 
 def copy(event, status):
     bucket, prefix, repository = event["bucket"], event["prefix"], event["repository"]
-    request = urllib.request.Request(event["url"], headers={"User-Agent": "forkrail-install"})
+    request = urllib.request.Request(event["url"], headers={"User-Agent": "orbit-install"})
     response = urllib.request.urlopen(request, timeout=60)
     whole = int(response.headers.get("Content-Length") or 0)
     shown = [0]

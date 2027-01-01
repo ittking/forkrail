@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 
 /**
- * The install's API, for the forkrail CLI of someone signed in with `forkrail
+ * The install's API, for the orbit CLI of someone signed in with `orbit
  * login` (server/api-v1.ts). Not behind the dashboard's sign-in: each request
  * proves itself with its terminal's token, and the server checks the person's
  * role for what's asked.

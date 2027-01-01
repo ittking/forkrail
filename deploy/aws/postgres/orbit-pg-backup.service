@@ -1,0 +1,8 @@
+[Unit]
+Description=orbit: back up Postgres to S3
+After=postgresql.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/orbit-pg-backup

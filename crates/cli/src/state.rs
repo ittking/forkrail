@@ -23,15 +23,15 @@ use aws_sdk_s3::primitives::ByteStream;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-pub use forkrail_common::install::{ROUTES_KEY, SETTINGS_KEY, deployment_key, project_key};
-use forkrail_common::routes::{Routes, private_base};
-use forkrail_common::install::{DASHBOARD_PROJECT, STORE_KEY, state_key, table_item, table_kind};
+pub use orbit_common::install::{ROUTES_KEY, SETTINGS_KEY, deployment_key, project_key};
+use orbit_common::routes::{Routes, private_base};
+use orbit_common::install::{DASHBOARD_PROJECT, STORE_KEY, state_key, table_item, table_kind};
 
 use crate::table::{Items, Mode, STORE_TTL, StoreConfig};
 
 /// Until there's a real domain, `.test`: reserved, so nothing resolves by accident. Requests name
 /// a deployment with the `Host` header.
-pub const DEFAULT_BASE_DOMAIN: &str = "forkrail.test";
+pub const DEFAULT_BASE_DOMAIN: &str = "orbit.test";
 const MAX_TRIES: u32 = 10;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -39,27 +39,27 @@ pub struct Settings {
     #[serde(default = "default_base_domain")]
     pub base_domain: String,
     /// Regions besides the home region (the CLI's `--region`, where this state lives) with a router
-    /// of their own (`forkrail regions`): every deployment's static files and routing rules go there
+    /// of their own (`orbit regions`): every deployment's static files and routing rules go there
     /// too, for that router to serve. Where a project's functions run is the project's own choice
     /// (`Project::regions`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub regions: Vec<String>,
     /// The dashboard's address (`https://app.example.com`), where builds send their log lines as
-    /// they run (`forkrail dashboard`). Without it a build's log is kept only when it ends.
+    /// they run (`orbit dashboard`). Without it a build's log is kept only when it ends.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dashboard: Option<String>,
     /// The install's public IPv4 addresses (its accelerator's), which a registered domain's A
     /// records name. Without them, what the base domain's wildcard resolves to.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub addresses: Vec<String>,
-    /// Regions where this AWS account lets a function have less memory than forkrail asked for,
+    /// Regions where this AWS account lets a function have less memory than orbit asked for,
     /// with that limit in MB: new accounts start low (512 MB), and AWS raises it as the account
     /// gets used. Functions there get the limit (lambda.rs `fit`); the dashboard says so.
     /// Written by the installer and by publishing, which takes a region off once it allows more.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub memory_limits: BTreeMap<String, u32>,
     /// With CloudFront in front of the routers: its distribution's id, so a pause, a resume or a
-    /// delete drops what CloudFront stored for the project (`forkrail spend edge`, crate::edge).
+    /// delete drops what CloudFront stored for the project (`orbit spend edge`, crate::edge).
     /// Without it nothing of CloudFront's is called.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub edge_distribution: Option<String>,
@@ -67,12 +67,12 @@ pub struct Settings {
     /// the routing table's, read with these settings and never written with them.
     #[serde(skip)]
     pub ports: Option<Ports>,
-    /// What a newer forkrail wrote here that this one doesn't know: written back as it was.
+    /// What a newer orbit wrote here that this one doesn't know: written back as it was.
     #[serde(flatten)]
-    pub unknown: forkrail_common::unknown::Unknown,
+    pub unknown: orbit_common::unknown::Unknown,
 }
 
-/// A server's address and its hosts' ports there (`forkrail_common::ports`).
+/// A server's address and its hosts' ports there (`orbit_common::ports`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ports {
     pub address: String,
@@ -155,7 +155,7 @@ impl Target {
 }
 
 /// Where an env var applies: a deployment's target, or Development, which no deployment runs
-/// with: `forkrail env pull` writes its values into a local file, for running the app here.
+/// with: `orbit env pull` writes its values into a local file, for running the app here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum EnvTarget {
@@ -248,8 +248,8 @@ pub struct Project {
     /// effect on the next deploy.
     #[serde(default)]
     pub env_names: EnvNames,
-    /// Where values were kept before they moved to SSM. Read only to move them (`forkrail env
-    /// migrate`); written as a notice an older forkrail can't parse, so that it refuses this project
+    /// Where values were kept before they moved to SSM. Read only to move them (`orbit env
+    /// migrate`); written as a notice an older orbit can't parse, so that it refuses this project
     /// rather than deploy it without its env vars.
     #[serde(default, rename = "env")]
     pub legacy_env: LegacyEnv,
@@ -260,34 +260,34 @@ pub struct Project {
     /// On a server: the size of the disk its apps keep files on (disks.rs), when it has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub disk_gb: Option<u32>,
-    /// The IAM role its functions run as, by name or ARN; the shared `forkrail-worker` if unset.
+    /// The IAM role its functions run as, by name or ARN; the shared `orbit-worker` if unset.
     /// For apps that call AWS themselves, without keys in their env vars. Takes effect on the
     /// next deploy.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub role: Option<String>,
-    /// Private targets its apps reach through the router (see the router's `FORKRAIL_EGRESS_TARGETS`).
+    /// Private targets its apps reach through the router (see the router's `ORBIT_EGRESS_TARGETS`).
     /// Takes effect on the next deploy.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub egress: Vec<String>,
     /// Function settings for its next deployments, as Vercel's project settings are: `vercel.json`
-    /// wins over them, and deploy's flags over both. Unset, a deploy uses forkrail's defaults and a
+    /// wins over them, and deploy's flags over both. Unset, a deploy uses orbit's defaults and a
     /// redeploy what the deployment it repeats had.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub memory_mb: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_duration_s: Option<u64>,
-    /// Concurrent compute. Kept under `fluid`, vercel.json's key for it, as every forkrail and
+    /// Concurrent compute. Kept under `fluid`, vercel.json's key for it, as every orbit and
     /// dashboard reads it: one from before the name would drop a key it doesn't know.
     #[serde(default, skip_serializing_if = "Option::is_none", rename = "fluid")]
     pub concurrent: Option<bool>,
     /// With concurrent compute on, the most requests one worker takes at once (`MAX_INFLIGHT`);
-    /// unset, the router's default (`FORKRAIL_MAX_INFLIGHT`, 10). Unlike the settings above it
+    /// unset, the router's default (`ORBIT_MAX_INFLIGHT`, 10). Unlike the settings above it
     /// applies at once: it's written to its deployments' entries in the routing table too, those
     /// that run concurrent compute (one request per worker stays one), and the router replaces
     /// their pools within seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_inflight: Option<u32>,
-    /// The AWS regions its functions run in (`forkrail_common::regions`), as Vercel's Function
+    /// The AWS regions its functions run in (`orbit_common::regions`), as Vercel's Function
     /// Regions setting: `vercel.json`'s `regions` wins over it. Empty is the default, the home
     /// region alone. Takes effect on the next deploy.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -331,7 +331,7 @@ pub struct Project {
     /// Deployments restored from `deleted`, and when: the policy counts their age from then.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub restored: BTreeMap<String, String>,
-    /// Its builds run on the large builder (`forkrail-builder-large`): one of them ran out of the
+    /// Its builds run on the large builder (`orbit-builder-large`): one of them ran out of the
     /// builder's memory and was built again there (remote.rs `again_large`). Kept, so its next
     /// builds don't run out first.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -340,9 +340,9 @@ pub struct Project {
     /// workflow the dashboard gives (`crates/server/src/github.rs`), not on the server.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub builds_on_github: bool,
-    /// What a newer forkrail wrote here that this one doesn't know: written back as it was.
+    /// What a newer orbit wrote here that this one doesn't know: written back as it was.
     #[serde(flatten)]
-    pub unknown: forkrail_common::unknown::Unknown,
+    pub unknown: orbit_common::unknown::Unknown,
 }
 
 /// Since when, and from which deployment's build, a project builds on the large builder.
@@ -486,9 +486,9 @@ impl EnvNames {
 }
 
 /// What a project file's `env` says once the values have moved.
-pub const ENV_MOVED: &str = "env var values are in SSM Parameter Store now: update the forkrail CLI";
+pub const ENV_MOVED: &str = "env var values are in SSM Parameter Store now: update the orbit CLI";
 
-/// A project file's old `env`: the values themselves, until `forkrail env migrate` moves them.
+/// A project file's old `env`: the values themselves, until `orbit env migrate` moves them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum LegacyEnv {
     #[default]
@@ -625,7 +625,7 @@ pub const STOPPED_REPORTING: &str = "the build stopped reporting before it finis
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Via {
-    /// `forkrail deploy`, `redeploy` or `promote` in a terminal.
+    /// `orbit deploy`, `redeploy` or `promote` in a terminal.
     Cli,
     /// A button in the dashboard, through the control function.
     Dashboard,
@@ -633,7 +633,7 @@ pub enum Via {
     Git,
     /// One of the project's deploy hooks (deploy_hooks.rs): its secret URL was called.
     Hook,
-    /// A way this forkrail doesn't know: a newer one made the deployment. Read, so that an older
+    /// A way this orbit doesn't know: a newer one made the deployment. Read, so that an older
     /// builder or CLI still reads the record; never written by this one.
     #[serde(other)]
     Other,
@@ -750,7 +750,7 @@ pub struct DeploymentRecord {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub replicas: BTreeMap<String, String>,
     /// The framework that built it (`TanStack Start`), or that the API is written with (`FastAPI`),
-    /// if forkrail knows it.
+    /// if orbit knows it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub framework: Option<String>,
     /// Who deployed it: their git `user.name`, else the OS user's name. Never an email address.
@@ -785,7 +785,7 @@ pub struct DeploymentRecord {
     /// The project's own files, kept for the dashboard at `sources/<project>/<sha256>.zip`.
     #[serde(default, rename = "source", skip_serializing_if = "Option::is_none")]
     pub kept_source: Option<crate::source::Archive>,
-    /// The function it was built in (`forkrail-builder`), for a remote build; none when it was built
+    /// The function it was built in (`orbit-builder`), for a remote build; none when it was built
     /// where it was deployed from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub builder: Option<String>,
@@ -805,20 +805,20 @@ pub struct DeploymentRecord {
     /// records from before this was kept: `pinned_settings` reads their `config` instead.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pinned: Option<Pinned>,
-    /// Which importer read the project into forkrail's build (`build::IMPORTER`). None on records
+    /// Which importer read the project into orbit's build (`build::IMPORTER`). None on records
     /// from before it was kept, all of which `vercel.json`'s importer made.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub importer: Option<String>,
     /// Its schedules (`crons` and `schedules`), run while it's production.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub schedules: Vec<forkrail_common::schedules::Schedule>,
+    pub schedules: Vec<orbit_common::schedules::Schedule>,
     /// Its queue consumers, which a router delivers its queue messages to.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub queues: Vec<forkrail_common::queue::Consumer>,
+    pub queues: Vec<orbit_common::queue::Consumer>,
     /// `daemons`, which run while it's production, and whether its package is theirs alone
     /// (`build::Build::background`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub daemons: Vec<forkrail_common::daemons::Daemon>,
+    pub daemons: Vec<orbit_common::daemons::Daemon>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub background: bool,
     /// The deploy hook that made it, for `via: hook`.
@@ -844,16 +844,16 @@ pub struct DeploymentRecord {
     pub next: Option<crate::build::NextBuild>,
     /// A Next.js deployment's entry in the routing table (`build::Build::next_router`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub next_router: Option<forkrail_common::routes::NextRef>,
-    /// What a newer forkrail wrote here that this one doesn't know: written back as it was.
+    pub next_router: Option<orbit_common::routes::NextRef>,
+    /// What a newer orbit wrote here that this one doesn't know: written back as it was.
     #[serde(flatten)]
-    pub unknown: forkrail_common::unknown::Unknown,
+    pub unknown: orbit_common::unknown::Unknown,
 }
 
 /// What a deployment runs, as its build found it, for people to read (the dashboard's deployment
 /// page): a framework's functions with the paths they answer at and their settings, its
 /// prerendered pages (ISR), its Routing Middleware, its image sizes. Names and settings only;
-/// forkrail itself never reads it back (the routing program and the package are what run).
+/// orbit itself never reads it back (the routing program and the package are what run).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Outline {
     /// A Build Output's functions, each real one once, by path.
@@ -1185,7 +1185,7 @@ impl Store {
                     return Ok(false);
                 }
                 // The bucket has it, and is what's read: a copy that fails leaves the table behind,
-                // which `forkrail state check --repair` mends. The write itself stands.
+                // which `orbit state check --repair` mends. The write itself stands.
                 if let Err(e) = self.items().copy(&config.table, &pk, kind, &serde_json::to_string(value)?, now_ms()).await {
                     eprintln!("warning: {key} was written, but not copied to {}: {e:#}", config.table);
                 }
@@ -1256,7 +1256,7 @@ impl Store {
                 return Ok(next);
             }
             // Someone else wrote it; back off a little, with jitter, and start again.
-            let jitter = u64::from(u16::from_str_radix(&forkrail_common::random_hex(2), 16).unwrap_or(0) % 200);
+            let jitter = u64::from(u16::from_str_radix(&orbit_common::random_hex(2), 16).unwrap_or(0) % 200);
             tokio::time::sleep(Duration::from_millis(50 * u64::from(attempt + 1) + jitter)).await;
         }
         bail!("{key} kept changing under us; try again")
@@ -1338,11 +1338,11 @@ impl Store {
         if server || private_base(&settings.base_domain) {
             let routes = self.get_value::<Routes>(ROUTES_KEY).await?;
             settings.ports = routes.as_ref().filter(|_| private_base(&settings.base_domain)).and_then(Ports::in_table);
-            // A server's own is where its names or ports have it now, unless it was given another.
-            if server && settings.dashboard.is_none() {
-                let base = &settings.base_domain;
-                let whole = routes.is_some_and(|r| r.domains.get(base).is_some_and(|d| d.project == DASHBOARD_PROJECT));
-                settings.dashboard = Some(settings.url(&if whole { base.clone() } else { format!("{DASHBOARD_PROJECT}.{base}") }));
+            if server {
+                settings.dashboard = Some(match routes.as_ref().and_then(|r| r.server_domains.as_ref()) {
+                    Some(domains) => domains.console_origin(),
+                    None => settings.dashboard.clone().unwrap_or_else(|| settings.url(&format!("{DASHBOARD_PROJECT}.{}", settings.base_domain))),
+                });
             }
         }
         Ok(settings)
@@ -1522,7 +1522,7 @@ pub fn now_rfc3339_ms() -> String {
     format!("{}.{:03}Z", secs.trim_end_matches('Z'), ms % 1000)
 }
 
-/// Unix seconds of an RFC 3339 UTC time as forkrail writes them (`2026-11-11T10:53:40Z`, with or
+/// Unix seconds of an RFC 3339 UTC time as orbit writes them (`2026-11-11T10:53:40Z`, with or
 /// without milliseconds).
 /// Unix milliseconds of an RFC 3339 UTC time, with its fraction if it has one.
 pub fn parse_rfc3339_ms(text: &str) -> Option<u64> {
@@ -1581,7 +1581,7 @@ mod tests {
     }
 
     fn in_table() -> StoreConfig {
-        StoreConfig { mode: Mode::Dynamodb, table: "forkrail-state".into(), s3_copy: false }
+        StoreConfig { mode: Mode::Dynamodb, table: "orbit-state".into(), s3_copy: false }
     }
 
     #[tokio::test]
@@ -1613,7 +1613,7 @@ mod tests {
         let (read, etag) = store.get::<Project>(&key).await.unwrap().unwrap();
         assert_eq!((read.production_history, etag.as_str()), (vec!["a1b2c3d4".to_owned()], "3"));
         // The table's copy is the file as the bucket held it.
-        let item = store.table.as_ref().unwrap().items.get("forkrail-state", "projects/pyapp").await.unwrap().unwrap();
+        let item = store.table.as_ref().unwrap().items.get("orbit-state", "projects/pyapp").await.unwrap().unwrap();
         assert_eq!(serde_json::from_str::<Project>(&item.doc).unwrap().name, "pyapp");
     }
 
@@ -1625,8 +1625,8 @@ mod tests {
         }
         let record = serde_json::json!({"id": "a1b2c3d4", "project": "a", "created": "2026-11-13T10:00:00Z"});
         assert!(store.create(&deployment_key("a1b2c3d4"), &record).await.unwrap());
-        assert_eq!(store.list(forkrail_common::install::PROJECTS_PREFIX).await.unwrap(), vec![project_key("a"), project_key("b")]);
-        assert_eq!(store.list(forkrail_common::install::DEPLOYMENTS_PREFIX).await.unwrap(), vec![deployment_key("a1b2c3d4")]);
+        assert_eq!(store.list(orbit_common::install::PROJECTS_PREFIX).await.unwrap(), vec![project_key("a"), project_key("b")]);
+        assert_eq!(store.list(orbit_common::install::DEPLOYMENTS_PREFIX).await.unwrap(), vec![deployment_key("a1b2c3d4")]);
         store.delete(&deployment_key("a1b2c3d4")).await.unwrap();
         assert!(!store.exists(&deployment_key("a1b2c3d4")).await.unwrap());
         assert!(store.get_value::<serde_json::Value>(&deployment_key("a1b2c3d4")).await.unwrap().is_none());
@@ -1658,18 +1658,18 @@ mod tests {
         assert_eq!((read.production_history.len(), etag.as_str()), (8, "9"));
     }
 
-    /// Against a real table made like deploy/install/state.yaml's (`forkrail-state-test`, or
-    /// FORKRAIL_TEST_TABLE): `AWS_PROFILE=forkrail cargo test -p forkrail-cli live_ -- --ignored`.
+    /// Against a real table made like deploy/install/state.yaml's (`orbit-state-test`, or
+    /// ORBIT_TEST_TABLE): `AWS_PROFILE=orbit cargo test -p orbit-cli live_ -- --ignored`.
     /// Only items under `projects/test-<random>` are written, and they're deleted at the end.
     #[tokio::test]
     #[ignore = "needs AWS credentials and the test table"]
     async fn live_concurrent_updates_in_a_real_table() {
         let config = aws_config::defaults(aws_config::BehaviorVersion::latest()).region(aws_config::Region::new("us-east-1")).load().await;
-        let table = std::env::var("FORKRAIL_TEST_TABLE").unwrap_or_else(|_| "forkrail-state-test".into());
+        let table = std::env::var("ORBIT_TEST_TABLE").unwrap_or_else(|_| "orbit-state-test".into());
         let items = Items::Dynamo(aws_sdk_dynamodb::Client::new(&config));
         let mut store = table_store(StoreConfig { mode: Mode::Dynamodb, table: table.clone(), s3_copy: false });
         store.table = Some(Arc::new(Table::pinned(items, StoreConfig { mode: Mode::Dynamodb, table, s3_copy: false })));
-        let name = format!("test-{}", forkrail_common::random_hex(4));
+        let name = format!("test-{}", orbit_common::random_hex(4));
         let key = project_key(&name);
         assert!(store.create(&key, &crate::deploy::new_project(&name)).await.unwrap());
         assert!(!store.create(&key, &crate::deploy::new_project(&name)).await.unwrap());
@@ -1695,7 +1695,7 @@ mod tests {
         // The listing index catches up within moments.
         let mut listed = false;
         for _ in 0..20 {
-            if store.list(forkrail_common::install::PROJECTS_PREFIX).await.unwrap().contains(&key) {
+            if store.list(orbit_common::install::PROJECTS_PREFIX).await.unwrap().contains(&key) {
                 listed = true;
                 break;
             }
@@ -1709,21 +1709,21 @@ mod tests {
     #[test]
     fn urls_are_https_except_under_test() {
         let settings = |base: &str| Settings { base_domain: base.into(), ..Default::default() };
-        assert_eq!(settings("forkrail.com").url("atlas.forkrail.com"), "https://atlas.forkrail.com");
-        assert_eq!(settings("forkrail.test").url("pyapp.forkrail.test"), "http://pyapp.forkrail.test");
+        assert_eq!(settings("apps.oopc.cc").url("atlas.apps.oopc.cc"), "https://atlas.apps.oopc.cc");
+        assert_eq!(settings("orbit.test").url("pyapp.orbit.test"), "http://pyapp.orbit.test");
         // On a server without a domain: the port of its address, and a custom domain as it is.
-        let ports = Ports { address: "203.0.113.7".into(), of: [("shop.forkrail.internal".to_owned(), 5001)].into() };
-        let server = Settings { ports: Some(ports), ..settings("forkrail.internal") };
-        assert_eq!(server.url("shop.forkrail.internal"), "https://203.0.113.7:5001");
+        let ports = Ports { address: "203.0.113.7".into(), of: [("shop.orbit.internal".to_owned(), 5001)].into() };
+        let server = Settings { ports: Some(ports), ..settings("orbit.internal") };
+        assert_eq!(server.url("shop.orbit.internal"), "https://203.0.113.7:5001");
         let named = |address| Ports::named(server.ports.as_ref(), address);
-        assert_eq!(named("203.0.113.7:5001"), "shop.forkrail.internal");
+        assert_eq!(named("203.0.113.7:5001"), "shop.orbit.internal");
         for other in ["203.0.113.7:5002", "203.0.113.70:5001", "203.0.113.7", "shop.example.com"] {
             assert_eq!(named(other), other);
         }
         assert_eq!(server.url("shop.example.com"), "https://shop.example.com");
         // The dashboard has a port with a domain too, beside its name.
-        let ports = Ports { address: "203.0.113.7".into(), of: [("forkrail-web.apps.example.com".to_owned(), 4747)].into() };
-        assert_eq!(Settings { ports: Some(ports), ..settings("apps.example.com") }.url("forkrail-web.apps.example.com"), "https://forkrail-web.apps.example.com");
+        let ports = Ports { address: "203.0.113.7".into(), of: [("orbit-web.apps.example.com".to_owned(), 4747)].into() };
+        assert_eq!(Settings { ports: Some(ports), ..settings("apps.example.com") }.url("orbit-web.apps.example.com"), "https://orbit-web.apps.example.com");
         assert!(!serde_json::to_string(&server).unwrap().contains("5001"), "the routing table's, never written here");
     }
 
@@ -1749,7 +1749,7 @@ mod tests {
     }
 
     #[test]
-    fn a_deployments_origin_reads_even_when_its_newer_than_this_forkrail() {
+    fn a_deployments_origin_reads_even_when_its_newer_than_this_orbit() {
         assert_eq!(serde_json::from_str::<Via>(r#""git""#).unwrap(), Via::Git);
         assert_eq!(serde_json::to_string(&Via::Git).unwrap(), r#""git""#);
         assert_eq!(serde_json::from_str::<Via>(r#""api""#).unwrap(), Via::Other);
@@ -1785,7 +1785,7 @@ mod tests {
         let mut project = Project { name: "p".into(), ..Default::default() };
         project.env_names.get_mut(Target::Preview).insert("K".into());
         let json = serde_json::to_value(&project).unwrap();
-        // No values in a file written now, and a notice where an older forkrail expects them.
+        // No values in a file written now, and a notice where an older orbit expects them.
         assert_eq!(json["env"], ENV_MOVED);
         assert_eq!(json["env_names"]["preview"][0], "K");
         // Development is written only when it has names, so files without any stay as they were.
@@ -1838,7 +1838,7 @@ mod tests {
     fn records_without_the_newer_fields_still_parse() {
         // A record as the CLI wrote it before frameworks, deployers and commits were recorded.
         let old = r#"{"id": "a1b2c3d4", "project": "p", "target": "production", "created": "2026-11-05T00:00:00Z",
-            "function": "forkrail-app-p", "version": "3", "runtime": "python3.13", "entry": "api/main.py",
+            "function": "orbit-app-p", "version": "3", "runtime": "python3.13", "entry": "api/main.py",
             "memory_mb": 768, "max_duration_s": 300, "source_sha256": "s", "package_sha256": "k",
             "package_key": "packages/p/k.zip", "package_bytes": 1, "env_keys": [], "hosts": []}"#;
         let mut record: DeploymentRecord = serde_json::from_str(old).unwrap();
@@ -1888,7 +1888,7 @@ mod tests {
 
     #[test]
     fn concurrent_compute_is_kept_under_fluid() {
-        // Stored under vercel.json's key, so forkrails and dashboards from before the name read it.
+        // Stored under vercel.json's key, so orbits and dashboards from before the name read it.
         let old = r#"{"id": "a1b2c3d4", "project": "p", "target": "production", "created": "2026-11-05T00:00:00Z", "fluid": false}"#;
         let mut record: DeploymentRecord = serde_json::from_str(old).unwrap();
         assert!(!record.concurrent);

@@ -1,6 +1,6 @@
 //! A Next.js deployment's requests at the router (N3): its config, read once from the static
 //! store, and the headers between visitors and Next. What the router serves of it from N2's
-//! store is in `cached/nextjs.rs`; the rules themselves in `forkrail_common::next`.
+//! store is in `cached/nextjs.rs`; the rules themselves in `orbit_common::next`.
 //!
 //! **Headers.** The router takes `x-middleware-*` off every visitor's request and every answer
 //! (`platform_only`, `middleware::strip_protocol`: the header-forgery class of Next's
@@ -8,7 +8,7 @@
 //! - in: `x-middleware-prefetch` is let through (Next's Pages Router client sends it on a
 //!   prefetch; it only makes Next skip the prefetch's data, middleware still runs), and Next's
 //!   own internal headers are taken off as well (`next-resume`, `x-invoke-*`, `x-nextjs-*` but
-//!   `x-nextjs-data`, …: `forkrail_common::next::internal_request_header`); `x-middleware-subrequest`
+//!   `x-nextjs-data`, …: `orbit_common::next::internal_request_header`); `x-middleware-subrequest`
 //!   stays off with every other `x-middleware-*`.
 //! - out: Next's answers keep the `x-middleware-*` its client reads (`-rewrite`, `-skip`,
 //!   `-cache`, `-redirect`) and any an app names its own; the ones that carry the request on inside
@@ -21,8 +21,8 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use forkrail_common::next::{self as rules_next, Site};
-use forkrail_common::routes::{NextRef, NextShape};
+use orbit_common::next::{self as rules_next, Site};
+use orbit_common::routes::{NextRef, NextShape};
 
 use super::*;
 use crate::cache::Status;
@@ -102,13 +102,13 @@ pub(super) async fn ctx(proxy: &Proxy, next: &NextRef, files: Option<String>) ->
 }
 
 /// A worker's word that its answer is one of the deployment's static files
-/// (`forkrail_common::next::STATIC_HEADER`).
+/// (`orbit_common::next::STATIC_HEADER`).
 pub(super) const STATIC_HEADER: HeaderName = HeaderName::from_static(rules_next::STATIC_HEADER);
 
 /// The file a worker's answer names (`STATIC_HEADER`), as the static files' manifest names it:
 /// percent-decoded, a path. `None` for anything else.
 pub(super) fn named_file(value: &HeaderValue) -> Option<String> {
-    let path = forkrail_common::rules::convert::percent_decode(value.to_str().ok()?);
+    let path = orbit_common::rules::convert::percent_decode(value.to_str().ok()?);
     (path.starts_with('/') && !path.contains('\u{fffd}')).then_some(path)
 }
 
@@ -165,7 +165,7 @@ pub(super) fn request_headers(headers: &mut HeaderMap, prefetch: Option<HeaderVa
 /// one, as Vercel's does).
 pub(super) fn answer_headers(headers: &mut HeaderMap, handler: bool) {
     let internal: Vec<HeaderName> =
-        headers.keys().filter(|k| k.as_str().starts_with(forkrail_common::rules::middleware::PREFIX) && !rules_next::middleware_header_to_client(k.as_str())).cloned().collect();
+        headers.keys().filter(|k| k.as_str().starts_with(orbit_common::rules::middleware::PREFIX) && !rules_next::middleware_header_to_client(k.as_str())).cloned().collect();
     for name in internal {
         headers.remove(name);
     }
@@ -246,7 +246,7 @@ pub(super) fn static_missing(site: &Site, head: &UpstreamHead, host: &str) -> Op
     if !matches!(head.method, Method::GET | Method::HEAD) || !site.static_asset(head.uri.path()) {
         return None;
     }
-    let req = forkrail_common::rules::Request { method: head.method.as_str(), path: head.uri.path(), query: head.uri.query(), host, headers: &head.headers };
+    let req = orbit_common::rules::Request { method: head.method.as_str(), path: head.uri.path(), query: head.uri.query(), host, headers: &head.headers };
     if site.middleware_runs(&req) {
         return None;
     }
@@ -265,7 +265,7 @@ pub(super) fn static_missing(site: &Site, head: &UpstreamHead, host: &str) -> Op
 
 /// Whether the deployment's middleware may run on this request.
 pub(super) fn middleware_takes(site: &Site, head: &UpstreamHead, host: &str) -> bool {
-    let req = forkrail_common::rules::Request { method: head.method.as_str(), path: head.uri.path(), query: head.uri.query(), host, headers: &head.headers };
+    let req = orbit_common::rules::Request { method: head.method.as_str(), path: head.uri.path(), query: head.uri.query(), host, headers: &head.headers };
     site.middleware_runs(&req)
 }
 
@@ -276,7 +276,7 @@ pub(super) fn image_is_routers(site: &Site, head: &UpstreamHead, host: &str) -> 
     if !site.config.images || head.uri.path() != site.image_path() {
         return false;
     }
-    let req = forkrail_common::rules::Request { method: head.method.as_str(), path: head.uri.path(), query: head.uri.query(), host, headers: &head.headers };
+    let req = orbit_common::rules::Request { method: head.method.as_str(), path: head.uri.path(), query: head.uri.query(), host, headers: &head.headers };
     !site.middleware_runs(&req)
 }
 
@@ -318,7 +318,7 @@ mod tests {
         page.insert(CONTENT_TYPE, HeaderValue::from_static("text/html; charset=utf-8"));
         let mut handler = page.clone();
         answer_headers(&mut page, false);
-        assert_eq!((page["vary"].to_str().unwrap(), page["etag"].to_str().unwrap()), (forkrail_common::next::APP_VARY, "W/\"abc\""));
+        assert_eq!((page["vary"].to_str().unwrap(), page["etag"].to_str().unwrap()), (orbit_common::next::APP_VARY, "W/\"abc\""));
         answer_headers(&mut handler, true);
         assert!(!handler.contains_key("vary"));
     }
@@ -344,7 +344,7 @@ mod tests {
             ("vary", "rsc"),
             ("date", "Mon, 16 Nov 2026 05:37:41 GMT"),
             ("connection", "keep-alive"),
-            ("x-forkrail-static", "/a.txt"),
+            ("x-orbit-static", "/a.txt"),
         ] {
             worker.append(HeaderName::from_static(k), HeaderValue::from_static(v));
         }

@@ -20,7 +20,7 @@ export function NoGithubApp({ from }: { from?: string }) {
   if (!onServer) {
     return (
       <p className="max-w-2xl text-sm text-muted-foreground">
-        {tr('settings.thisInstallHasNoGithubApp')} <code className="rounded-md bg-muted px-1 py-0.5 font-mono text-xs text-foreground">forkrail git setup</code> {tr('settings.inATerminalOneClickOn')}
+        {tr('settings.thisInstallHasNoGithubApp')} <code className="rounded-md bg-muted px-1 py-0.5 font-mono text-xs text-foreground">orbit git setup</code> {tr('settings.inATerminalOneClickOn')}
       </p>
     )
   }

@@ -1,4 +1,4 @@
-// forkrail-screenshot: the dashboard's page previews. Given one URL of the install's own hosts, it
+// orbit-screenshot: the dashboard's page previews. Given one URL of the install's own hosts, it
 // opens it in headless Chromium at a desktop size and answers a JPEG of what's above the fold, as
 // base64. The dashboard checks the host, keeps the image in S3 per deployment and never asks twice;
 // only its role may invoke this (deploy/install/screenshot.yaml). It writes nothing anywhere.
@@ -14,7 +14,7 @@ import puppeteer from 'puppeteer-core'
 
 chromium.setGraphicsMode = false
 
-const LOCAL = process.env.FORKRAIL_SCREENSHOT_CHROME // a local Chrome, to try this away from Lambda
+const LOCAL = process.env.ORBIT_SCREENSHOT_CHROME // a local Chrome, to try this away from Lambda
 let browser = null
 
 async function launch() {
@@ -150,7 +150,7 @@ export async function handler(event) {
         )
       })
     }
-    await page.setUserAgent({ userAgent: `${await b.userAgent()} forkrail-preview` })
+    await page.setUserAgent({ userAgent: `${await b.userAgent()} orbit-preview` })
     if (event.cookie?.name && event.cookie?.value) {
       await context.setCookie({ name: event.cookie.name, value: event.cookie.value, domain: url.hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax' })
     }
@@ -175,8 +175,8 @@ export async function handler(event) {
   }
 }
 
-// `node index.mjs URL > out.json`, with FORKRAIL_SCREENSHOT_CHROME set: the dashboard's dev path
-// (FORKRAIL_SCREENSHOT_CMD) runs it so, reading the answer as JSON.
+// `node index.mjs URL > out.json`, with ORBIT_SCREENSHOT_CHROME set: the dashboard's dev path
+// (ORBIT_SCREENSHOT_CMD) runs it so, reading the answer as JSON.
 if (import.meta.url === `file://${process.argv[1]}`) {
   const input = process.argv[2]?.startsWith('{') ? JSON.parse(process.argv[2]) : { url: process.argv[2] }
   const out = await handler(input)

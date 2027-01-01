@@ -3,7 +3,7 @@
 //! is released once it has sent everything, however slow the client is.
 //!
 //! What the router holds of request and response bodies is capped router-wide
-//! (`FORKRAIL_BUFFER_TOTAL_BYTES`), on top of the per-request `FORKRAIL_BUFFER_BYTES`: past it,
+//! (`ORBIT_BUFFER_TOTAL_BYTES`), on top of the per-request `ORBIT_BUFFER_BYTES`: past it,
 //! bodies wait for room. Request bodies take room as their bytes arrive, not by their declared
 //! length, so a client that announces a large body and sends nothing holds nothing.
 
@@ -16,9 +16,9 @@ use std::task::{Context, Poll, ready};
 use std::time::{Duration, Instant};
 
 use bytes::{Bytes, BytesMut};
-use forkrail_common::routes::normalize_host;
-use forkrail_common::schedules::SCHEDULE_HEADER;
-use forkrail_common::{
+use orbit_common::routes::normalize_host;
+use orbit_common::schedules::SCHEDULE_HEADER;
+use orbit_common::{
     APP_ERROR_HEADER, BUSY_HEADER, CPU_HEADER, CRASHED_HEADER, PROFILE_HEADER, PROFILE_REQUEST_HEADER, RETRY_APP_CONNECTION, RETRY_HEADER,
     ROUTE_HEADER, RSS_HEADER, RSS_PEAK_HEADER,
     RSS_START_HEADER, strip_hop_by_hop,
@@ -31,7 +31,7 @@ use hyper::{HeaderMap, Method, Request, Response, StatusCode, Uri, Version};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot};
 
 use crate::geo::{self, Geo, Location};
-use forkrail_common::rules::{self, Engine, Files, NoFiles, Outcome, TransformKind};
+use orbit_common::rules::{self, Engine, Files, NoFiles, Outcome, TransformKind};
 use hyper_rustls::HttpsConnector;
 use hyper_util::client::legacy::Client;
 use hyper_util::client::legacy::connect::HttpConnector;
@@ -43,7 +43,7 @@ use crate::connected::Visit;
 use crate::logs::LogLimiter;
 use crate::pool::{Lease, Pool, Unavailable};
 use crate::firewall::{Firewalls, Judged};
-use forkrail_common::firewall::{ApiCheck, Decision};
+use orbit_common::firewall::{ApiCheck, Decision};
 use crate::protection::{self, Access, Guard};
 use crate::registry::{Registry, Target};
 use crate::statics::{Statics, Unreadable};
@@ -87,7 +87,7 @@ async fn run_for_router(proxy: Arc<Proxy>, request: Request<Incoming>) -> Respon
     if !pool.config().region.is_empty() && pool.config().region != proxy.registry.here() {
         return crate::relay::refusal("elsewhere");
     }
-    let request_id = parts.headers.get(REQUEST_ID).and_then(|v| v.to_str().ok()).map(str::to_owned).unwrap_or_else(forkrail_common::quick_id);
+    let request_id = parts.headers.get(REQUEST_ID).and_then(|v| v.to_str().ok()).map(str::to_owned).unwrap_or_else(orbit_common::quick_id);
     let head = UpstreamHead { host: host.clone(), method: parts.method, uri: parts.uri, headers: parts.headers, payload: 0 };
     // The size limit was the asking router's to apply. It holds the whole body already, and what's
     // left unread here keeps the link from everyone else's, so it's room now or none.
@@ -136,7 +136,7 @@ async fn ask_own(proxy: Arc<Proxy>, pool: Arc<Pool>, json: Bytes) -> Result<Byte
     let mut log = AccessLog::spent();
     log.written = false;
     log.quiet = true;
-    log.request_id = forkrail_common::quick_id();
+    log.request_id = orbit_common::quick_id();
     log.host = name.clone();
     log.project = name;
     log.method = Method::POST;
@@ -187,18 +187,18 @@ const COMPLETE_MAX: usize = 64 << 10;
 /// being the whole response.
 const FIRST_FRAME_WAIT: Duration = Duration::from_millis(2);
 
-const REQUEST_ID: HeaderName = HeaderName::from_static("x-forkrail-request-id");
+const REQUEST_ID: HeaderName = HeaderName::from_static("x-orbit-request-id");
 const IDEMPOTENCY_KEY: HeaderName = HeaderName::from_static("idempotency-key");
-/// On every response from a deployment: its id. Every response also has `x-forkrail-request-id`.
-const DEPLOYMENT_HEADER: HeaderName = HeaderName::from_static("x-forkrail-deployment");
+/// On every response from a deployment: its id. Every response also has `x-orbit-request-id`.
+const DEPLOYMENT_HEADER: HeaderName = HeaderName::from_static("x-orbit-deployment");
 /// On responses the router makes itself for a reason a client can act on.
-const ERROR_HEADER: HeaderName = HeaderName::from_static("x-forkrail-error");
+const ERROR_HEADER: HeaderName = HeaderName::from_static("x-orbit-error");
 /// On every response on its way out through CloudFront: whose it is, for CloudFront to keep with
-/// a stored copy (`forkrail_common::EDGE_TAG_HEADER`).
-const EDGE_TAGS: HeaderName = HeaderName::from_static(forkrail_common::EDGE_TAG_HEADER);
+/// a stored copy (`orbit_common::EDGE_TAG_HEADER`).
+const EDGE_TAGS: HeaderName = HeaderName::from_static(orbit_common::EDGE_TAG_HEADER);
 /// Answered by the router itself on every host, for health checks from outside: it never reaches
 /// an app and isn't in the access log.
-pub const HEALTH_PATH: &str = "/_forkrail/health";
+pub const HEALTH_PATH: &str = "/_orbit/health";
 /// The longest query string and user agent the access log keeps.
 const MAX_LOGGED_QUERY: usize = 1024;
 const MAX_LOGGED_AGENT: usize = 256;
@@ -370,10 +370,10 @@ impl Proxy {
 /// The listener a request came in on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Entry {
-    /// Plain HTTP on `FORKRAIL_LISTEN` (127.0.0.1:8080 unless set), open to the tester only: the
+    /// Plain HTTP on `ORBIT_LISTEN` (127.0.0.1:8080 unless set), open to the tester only: the
     /// default pool serves hosts the table doesn't know.
     Tester,
-    /// HTTPS on `FORKRAIL_TLS_LISTEN` (443): deployments only.
+    /// HTTPS on `ORBIT_TLS_LISTEN` (443): deployments only.
     Https,
     /// This process's own loopback listener, where it sends schedules' runs to itself
     /// (`schedules.rs`): only requests with a run's token, each to its project's production.
@@ -391,7 +391,7 @@ impl Entry {
 }
 
 pub async fn handle(mut req: Request<Incoming>, proxy: Arc<Proxy>, peer: SocketAddr, entry: Entry) -> Result<Response<ResponseBody>, Infallible> {
-    // From Forkrail Cloud, on a server that's connected to it (`connected.rs`): a visitor's to one of
+    // From Orbit Cloud, on a server that's connected to it (`connected.rs`): a visitor's to one of
     // the apps here.
     let visit = match entry {
         Entry::Https => proxy.registry.cloud.take(&mut req, proxy.registry.base_domain()),
@@ -443,7 +443,7 @@ pub async fn handle_port(mut req: Request<Incoming>, proxy: Arc<Proxy>, peer: So
             _ => coded(StatusCode::MISDIRECTED_REQUEST, "MISDIRECTED_REQUEST", "The request names a host this port isn't for."),
         });
     }
-    let dashboards = host.and_then(|host| proxy.registry.project_of(&host)).is_some_and(|(project, _)| project == forkrail_common::install::DASHBOARD_PROJECT);
+    let dashboards = host.and_then(|host| proxy.registry.project_of(&host)).is_some_and(|(project, _)| project == orbit_common::install::DASHBOARD_PROJECT);
     crate::ports::take_own(req.headers_mut(), port);
     let mut response = handle(req, proxy, peer, Entry::Https).await?;
     if response.extensions().get::<crate::ports::Own>().is_some() {
@@ -543,7 +543,7 @@ async fn answer_request(
         _ => None,
     };
     let peer = edge.as_ref().map_or(peer, |viewer| viewer.addr);
-    // From Forkrail Cloud, which has judged it already (`connected.rs`): its visitor's too.
+    // From Orbit Cloud, which has judged it already (`connected.rs`): its visitor's too.
     let visit = req.extensions().get::<Visit>().cloned();
     let peer = visit.as_ref().and_then(|visit| visit.client).unwrap_or(peer);
     // Let's Encrypt asks on port 80 and follows CloudFront's redirect to HTTPS: a custom domain
@@ -580,7 +580,7 @@ async fn answer_request(
     }
     // A build on GitHub's machines, asking this server for its work.
     // Or a source on its way to the server's store.
-    let (build, source) = (req.uri().path().starts_with(crate::builds::PATH), req.uri().path().starts_with(forkrail_common::boxes::UPLOADS_PATH));
+    let (build, source) = (req.uri().path().starts_with(crate::builds::PATH), req.uri().path().starts_with(orbit_common::boxes::UPLOADS_PATH));
     if entry == Entry::Https && (build || source) {
         let host = request_host(&req);
         if crate::builds::is_the_dashboard(&proxy, &host) {
@@ -728,6 +728,10 @@ async fn answer_request(
     log.host = by_port.clone().unwrap_or_else(|| normalize_host(&head.host));
     let host_scope = proxy.registry.project_of(&log.host);
     let host_project = host_scope.as_ref().map(|(project, _)| project.clone());
+    if !log.internal() && !proxy.registry.public_host_allowed(&log.host, host_project.as_deref()) {
+        let response = not_run(not_found_response(&head.headers, &log.request_id), "unknown");
+        return Ok(log.finish_now(response, "not_found"));
+    }
     // A paused project (spend protection, `budgets.rs`): nothing of it runs or is served, its
     // files and schedules' runs included, until a person resumes it.
     if let Some(project) = &host_project
@@ -868,7 +872,7 @@ async fn answer_request(
     }
     let page_from = crate::cache::cookie(&head.headers, crate::overflow::COOKIE).map(str::to_owned);
     protection::strip_cookies(&mut head.headers);
-    if by_port.is_some() && log.visit.is_none() && target.project != forkrail_common::install::DASHBOARD_PROJECT {
+    if by_port.is_some() && log.visit.is_none() && target.project != orbit_common::install::DASHBOARD_PROJECT {
         crate::ports::strip_dashboards(&mut head.headers);
     }
     // Web Analytics' and Speed Insights' paths (`insights.rs`), before the deployment's own routes.
@@ -877,7 +881,7 @@ async fn answer_request(
     }
     // Only the routes say which of a deployment's functions a request is for, and only the router
     // calls a middleware or speaks its protocol.
-    head.headers.remove(forkrail_common::FUNCTION_HEADER);
+    head.headers.remove(orbit_common::FUNCTION_HEADER);
     middleware::strip_client_headers(&mut head.headers);
     let mut leave = elsewhere::leave(&proxy, &target, &mut head, &log, page_from, socket.is_some()).await;
     if let Some(elsewhere::Leave::Now(away)) = &leave {
@@ -957,7 +961,7 @@ async fn answer_request(
                 effects = fx;
                 effects.transform_request(&mut head);
                 if let Some(value) = effects.function.as_deref().and_then(|f| HeaderValue::from_str(f).ok()) {
-                    head.headers.insert(forkrail_common::FUNCTION_HEADER, value);
+                    head.headers.insert(orbit_common::FUNCTION_HEADER, value);
                 }
             }
         }
@@ -984,7 +988,7 @@ async fn answer_request(
             if effects.max_duration.is_none() {
                 effects.max_duration = route.max_duration_s.map(Duration::from_secs);
             }
-            next.handler = matches!(route.kind, forkrail_common::next::RouteKind::AppRoute | forkrail_common::next::RouteKind::Api);
+            next.handler = matches!(route.kind, orbit_common::next::RouteKind::AppRoute | orbit_common::next::RouteKind::Api);
         }
         effects.next = Some(Arc::new(next));
     }
@@ -1508,7 +1512,7 @@ fn relay_task(
     let (tx, rx) = mpsc::channel::<RelayItem>(crate::buffers::FRAMES);
     // What the app wrote piece by piece goes on together, so it's all read ahead, not left unread
     // in small frames, which the worker's connection takes few of.
-    let mut upstream = forkrail_common::gather::Gather::new(upstream);
+    let mut upstream = orbit_common::gather::Gather::new(upstream);
     let worker_ms = log.worker_ms.clone();
     let request_id = log.request_id.clone();
     tokio::spawn(async move {
@@ -1827,7 +1831,7 @@ struct AccessLog {
     /// `cloudfront` for a request that came through the install's distribution (`front.rs`), with
     /// CloudFront's id for it and which request it was on the edge's connection.
     via: Option<&'static str>,
-    /// Or `cloud` for one that Forkrail Cloud sent here (`connected.rs`), and whose that is.
+    /// Or `cloud` for one that Orbit Cloud sent here (`connected.rs`), and whose that is.
     visit: Option<Visit>,
     /// That visitor's place among their own requests, until this one's answer is done.
     held: Option<crate::shield::Held>,
@@ -1879,7 +1883,7 @@ impl FunctionLog {
 /// Where a request for `target` runs, as its line says it.
 fn ran_in(target: &Target) -> String {
     match &target.pool {
-        Some(pool) if pool.config().on_server => forkrail_common::busy::HERE.to_owned(),
+        Some(pool) if pool.config().on_server => orbit_common::busy::HERE.to_owned(),
         _ => target.region.clone(),
     }
 }
@@ -1888,7 +1892,7 @@ impl AccessLog {
     fn new(req: &Request<Incoming>, peer: SocketAddr) -> Self {
         let agent = req.headers().get(hyper::header::USER_AGENT).map(|v| truncate(&String::from_utf8_lossy(v.as_bytes()), MAX_LOGGED_AGENT));
         Self {
-            request_id: forkrail_common::quick_id(),
+            request_id: orbit_common::quick_id(),
             meter: req.extensions().get::<Arc<crate::spend::Conn>>().cloned(),
             entry: Entry::Tester,
             host: String::new(),
@@ -2095,10 +2099,10 @@ impl AccessLog {
         // that name never stands, and nobody reaching a router directly is told.
         headers.remove(EDGE_TAGS);
         if self.via == Some("cloudfront") && !self.project.is_empty() {
-            let mut tags = forkrail_common::project_tag(&self.project);
+            let mut tags = orbit_common::project_tag(&self.project);
             if let Some(deployment) = self.deployment.as_deref() {
                 tags.push(',');
-                tags.push_str(&forkrail_common::deployment_tag(deployment));
+                tags.push_str(&orbit_common::deployment_tag(deployment));
             }
             if let Ok(value) = HeaderValue::from_str(&tags) {
                 headers.insert(EDGE_TAGS, value);
@@ -2150,7 +2154,7 @@ impl AccessLog {
         if self.via.is_some() {
             // CloudFront's prices, by where the viewer is: what it sent them and what it sent
             // here, each with a few hundred bytes of headers. The edge's connection costs nothing.
-            let zone = self.location.country.as_deref().and_then(forkrail_common::prices::Zone::of_country);
+            let zone = self.location.country.as_deref().and_then(orbit_common::prices::Zone::of_country);
             let (charged_in, charged_out) = self.edge_charged;
             crate::spend::ledger().edge_request(&self.spend_owner(), zone, (self.bytes_in.unwrap_or(0) + 512).saturating_sub(charged_in), (bytes_out + 512).saturating_sub(charged_out));
         } else if let Some(meter) = &self.meter {
@@ -2334,7 +2338,7 @@ fn too_much_waits() -> Response<ResponseBody> {
 
 /// Read a body for the function, at most `max` bytes (`max_body`): one of known, modest size in
 /// full, so a slow upload waits on the router rather than on a billed worker; one larger than the
-/// router reads for itself (`FORKRAIL_BUFFER_BYTES`) passes through as it arrives. A body without
+/// router reads for itself (`ORBIT_BUFFER_BYTES`) passes through as it arrives. A body without
 /// a length is read in full too, as Vercel reads every body before its function starts (seen: a
 /// chunked upload's 405 came only once it ended), so one past the limit is refused, not cut short.
 /// What's left of one past the limit is read and thrown away first (`drain_refused`). Past its
@@ -2376,7 +2380,7 @@ async fn read_body(mut body: Incoming, headers: &HeaderMap, proxy: &Proxy, proje
 /// The visitor a request is a function's call for, when it carries the router's vouch for that
 /// visitor on the same project (`visitor.rs`).
 /// The router's vouch as `@vercel/firewall` passes it on, among the request's headers it copies.
-const COPIED_VOUCH: &str = "x-rr-x-forkrail-visitor";
+const COPIED_VOUCH: &str = "x-rr-x-orbit-visitor";
 
 /// The visitor a request's vouch in `header` names, for the project and environment its host
 /// serves, and when the vouch expires.
@@ -2543,10 +2547,10 @@ fn to_upstream(req: Request<Incoming>, peer: SocketAddr, request_id: &str, entry
     parts.headers.remove(SCHEDULE_HEADER);
     parts.headers.remove(crate::schedules::RUN_HEADER);
     parts.headers.remove(crate::queue::DELIVERY_HEADER);
-    // Only the router asks a worker for a CPU profile (`FORKRAIL_PROFILE_PCT`).
+    // Only the router asks a worker for a CPU profile (`ORBIT_PROFILE_PCT`).
     parts.headers.remove(PROFILE_REQUEST_HEADER);
     // Only the router names a request's Edge Config versions (`edge_config.rs`).
-    parts.headers.remove(forkrail_common::edge_config::HEADER);
+    parts.headers.remove(orbit_common::edge_config::HEADER);
 
     // HTTP/2 carries the host in :authority, so the URI must be absolute.
     let path_and_query = parts.uri.path_and_query().map_or("/", |pq| pq.as_str());
@@ -2563,7 +2567,7 @@ fn to_upstream(req: Request<Incoming>, peer: SocketAddr, request_id: &str, entry
         .keys()
         .filter(|k| {
             (platform_only(k.as_str())
-                && !(entry == Entry::Schedule && (forkrail_common::schedules::EXPRESSION_HEADERS.contains(&k.as_str()) || k.as_str().starts_with("ce-vss") || k.as_str().starts_with("ce-vqs"))))
+                && !(entry == Entry::Schedule && (orbit_common::schedules::EXPRESSION_HEADERS.contains(&k.as_str()) || k.as_str().starts_with("ce-vss") || k.as_str().starts_with("ce-vqs"))))
                 || aliases_platform(k.as_str())
                 || proxys_own(k.as_str())
                 || answer_only(k.as_str())
@@ -2581,7 +2585,7 @@ fn to_upstream(req: Request<Incoming>, peer: SocketAddr, request_id: &str, entry
     }
     // The regions the request went through and the request's id, as Vercel's `x-vercel-id`
     // (`iad1::iad1::<id>`): `@vercel/functions`' `geolocation().region` is its first part.
-    if let Some(code) = forkrail_common::vercel_region(region)
+    if let Some(code) = orbit_common::vercel_region(region)
         && let Ok(value) = HeaderValue::from_str(&format!("{code}::{code}::{request_id}"))
     {
         headers.insert(HeaderName::from_static("x-vercel-id"), value);
@@ -2632,7 +2636,7 @@ fn forwarded_port(host: &str, proto: &str) -> String {
     named.unwrap_or(if proto == "https" { "443" } else { "80" }).to_owned()
 }
 
-/// Vercel's limit on what a function is sent, measured on forkrail-check-fw-sveltekit (2026-11-16,
+/// Vercel's limit on what a function is sent, measured on orbit-check-fw-sveltekit (2026-11-16,
 /// POSTs to `/api/env` with curl's few headers): a body of 4,493,999 bytes ran and 4,494,000 got
 /// `413 FUNCTION_PAYLOAD_TOO_LARGE`, also when sent without a length (Vercel reads the whole body
 /// before the function starts, and stops at the limit); a 1,000-byte header lowered the largest
@@ -2766,8 +2770,8 @@ struct FirewallInput<'a> {
     ja4: Option<&'a str>,
 }
 
-fn firewall_request<'a>(input: &FirewallInput<'a>) -> forkrail_common::firewall::Request<'a> {
-    forkrail_common::firewall::Request {
+fn firewall_request<'a>(input: &FirewallInput<'a>) -> orbit_common::firewall::Request<'a> {
+    orbit_common::firewall::Request {
         method: input.method,
         host: input.host,
         raw_path: input.uri.path(),
@@ -2875,7 +2879,7 @@ fn screen(
 }
 
 /// Says on a response that the firewall made it, and how (`deny`, `rate_limit`, `redirect`).
-const MITIGATED_HEADER: HeaderName = HeaderName::from_static("x-forkrail-mitigated");
+const MITIGATED_HEADER: HeaderName = HeaderName::from_static("x-orbit-mitigated");
 
 /// Check a browser's answer to the challenge (`seed=…&nonce=…`, at most 1 KB): 204 with the pass,
 /// or 403.
@@ -2934,14 +2938,14 @@ fn rate_limited(retry_after: Duration) -> Response<ResponseBody> {
 
 /// Where an app asks the firewall about its rate limits, under any path prefix: ours, and the one
 /// Vercel's `@vercel/firewall` package calls (so an app moved from Vercel keeps working).
-const RATE_LIMIT_API: [&str; 2] = ["/.well-known/forkrail/rate-limit-api/", "/.well-known/vercel/rate-limit-api/"];
+const RATE_LIMIT_API: [&str; 2] = ["/.well-known/orbit/rate-limit-api/", "/.well-known/vercel/rate-limit-api/"];
 /// The client's key the app sends with the question.
-const RATE_LIMIT_KEY: [&str; 2] = ["x-forkrail-rate-limit-key", "x-vercel-rate-limit-key"];
+const RATE_LIMIT_KEY: [&str; 2] = ["x-orbit-rate-limit-key", "x-vercel-rate-limit-key"];
 
 /// The rate-limit id a request asks about, if it's such a question.
 fn rate_limit_api_id(path: &str) -> Option<String> {
     let rest = RATE_LIMIT_API.iter().find_map(|prefix| path.find(prefix).map(|at| &path[at + prefix.len()..]))?;
-    Some(forkrail_common::rules::convert::percent_decode(rest))
+    Some(orbit_common::rules::convert::percent_decode(rest))
 }
 
 /// Answer an app's rate-limit question: 204 within the limit, 429 over it, 403 when a rule
@@ -2957,7 +2961,7 @@ fn rate_limit_api(proxy: &Proxy, target: &Target, head: &UpstreamHead, peer: Soc
         return answer(StatusCode::NOT_FOUND);
     }
     let Some(key) = RATE_LIMIT_KEY.iter().find_map(|name| head.headers.get(*name)).and_then(|v| v.to_str().ok()).filter(|k| !k.is_empty() && k.len() <= 1024) else {
-        return coded(StatusCode::BAD_REQUEST, "BAD_REQUEST", "A rate-limit question needs the client's key in x-forkrail-rate-limit-key.");
+        return coded(StatusCode::BAD_REQUEST, "BAD_REQUEST", "A rate-limit question needs the client's key in x-orbit-rate-limit-key.");
     };
     let region = proxy.registry.here();
     let request = firewall_request(&FirewallInput {
@@ -3056,7 +3060,7 @@ pub fn redirect<B>(req: &Request<B>) -> Response<ResponseBody> {
 
 /// Deployment protection for a request to a protected host: `Ok` to go on, or the router's own
 /// answer with its outcome: sent to the dashboard for access, refused, or redirected to keep a
-/// cookie (a share link, a bypass secret). Also answers `/_forkrail/auth`, where the dashboard
+/// cookie (a share link, a bypass secret). Also answers `/_orbit/auth`, where the dashboard
 /// sends a browser back with its token.
 fn guard(gate: &Guard, head: &UpstreamHead, peer: SocketAddr, log: &mut AccessLog) -> Result<(), (Response<ResponseBody>, &'static str)> {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
@@ -3149,7 +3153,7 @@ struct Effects {
     /// The routes' transforms: the request's are applied before it goes on, the answer's here.
     transforms: Vec<rules::Transform>,
     /// The function path the routes reached, which a deployment of several functions in one
-    /// dispatches on: sent to it as `x-forkrail-function`.
+    /// dispatches on: sent to it as `x-orbit-function`.
     function: Option<String>,
     /// That function's own maxDuration, when it has one under the deployment's.
     max_duration: Option<Duration>,
@@ -3281,7 +3285,7 @@ enum Routed {
 /// answer what they decide the router answers itself.
 async fn route(proxy: &Arc<Proxy>, target: &Target, head: &UpstreamHead, guarded: bool, log: &mut AccessLog) -> Routed {
     let has_function = target.pool.is_some();
-    // With FORKRAIL_STATIC=0 there are no files or rules to read: the function has everything.
+    // With ORBIT_STATIC=0 there are no files or rules to read: the function has everything.
     let Some(statics) = proxy.statics.as_ref() else {
         return if has_function {
             Routed::Function(Effects::default())
@@ -3392,7 +3396,7 @@ async fn settle(
     head: &UpstreamHead,
     log: &mut AccessLog,
     engine: &Arc<Engine>,
-    manifest: Option<&Arc<forkrail_common::statics::Manifest>>,
+    manifest: Option<&Arc<orbit_common::statics::Manifest>>,
     statics: &Statics,
     decision: rules::Decision,
 ) -> Routed {
@@ -3442,7 +3446,7 @@ async fn settle(
         && has_function
         && status.is_none()
         && site.strips_slash(head.uri.path())
-        && head.uri.path().strip_suffix('/').is_some_and(|dir| forkrail_common::rules::convert::percent_decode(dir) == *file)
+        && head.uri.path().strip_suffix('/').is_some_and(|dir| orbit_common::rules::convert::percent_decode(dir) == *file)
     {
         return Routed::Function(Effects { headers, transforms, ..Effects::default() });
     }
@@ -3462,7 +3466,7 @@ async fn settle(
         }
         // The optimizer's path is a file of the deployment's, as on Vercel: the routes before the
         // filesystem run first, and their headers go on its answers.
-        Outcome::Static { file } if target.images.is_some() && forkrail_common::images::PATHS.contains(&file.as_str()) && image_routers => {
+        Outcome::Static { file } if target.images.is_some() && orbit_common::images::PATHS.contains(&file.as_str()) && image_routers => {
             let (response, outcome) = image(proxy, target, head, engine, manifest, files, log).await;
             respond(log, response, outcome)
         }
@@ -3523,7 +3527,7 @@ struct ImageFiles<'a>(&'a (dyn Files + Sync));
 
 impl Files for ImageFiles<'_> {
     fn has(&self, path: &str) -> bool {
-        forkrail_common::images::PATHS.contains(&path) || self.0.has(path)
+        orbit_common::images::PATHS.contains(&path) || self.0.has(path)
     }
 }
 
@@ -3531,7 +3535,7 @@ impl Files for ImageFiles<'_> {
 enum ImageSource {
     /// One of the deployment's static files, with the `Cache-Control` it's served with; `fetched`
     /// when `url` named it by a path written another way, which Vercel treats as a fetch.
-    Static { file: forkrail_common::statics::StaticFile, cache_control: String, fetched: bool },
+    Static { file: orbit_common::statics::StaticFile, cache_control: String, fetched: bool },
     /// What the deployment's function answers for it.
     Function { pool: Arc<Pool>, head: UpstreamHead, effects: Effects, seed: LogSeed },
     /// A URL elsewhere: allowed by the settings, or where the deployment's own rewrite sends it.
@@ -3575,7 +3579,7 @@ async fn image(
     target: &Target,
     head: &UpstreamHead,
     engine: &Arc<Engine>,
-    manifest: Option<&Arc<forkrail_common::statics::Manifest>>,
+    manifest: Option<&Arc<orbit_common::statics::Manifest>>,
     files: &(dyn Files + Sync),
     log: &mut AccessLog,
 ) -> (Response<ResponseBody>, &'static str) {
@@ -3616,10 +3620,10 @@ async fn image(
     let fn_scope = format!("{project} {deployment}");
     let mut source_headers: Vec<(HeaderName, HeaderValue)> = Vec::new();
     let (key, source) = match &request.source {
-        forkrail_common::images::Source::Remote { url } => {
+        orbit_common::images::Source::Remote { url } => {
             (images::result_key(project, project, url, request.width, request.quality, format.as_deref()), ImageSource::Url(url.clone()))
         }
-        local @ forkrail_common::images::Source::Local { path, query, exact } => {
+        local @ orbit_common::images::Source::Local { path, query, exact } => {
             let path_and_query = local.path_and_query().unwrap_or_default();
             // Routed and fetched with none of the visitor's headers (`image_source_headers`).
             let anonymous = image_source_headers(&head.headers);
@@ -3640,7 +3644,7 @@ async fn image(
                         return refuse(Failure::NotAnImage, &source_headers);
                     }
                     let cache_control = decision.headers.iter().find(|(k, _)| k == "cache-control").map_or_else(|| found.cache_control.clone(), |(_, v)| v.clone());
-                    if !forkrail_common::images::OPTIMIZED.contains(&kind.as_str()) {
+                    if !orbit_common::images::OPTIMIZED.contains(&kind.as_str()) {
                         // Served as it is (an SVG, a GIF, an icon), as Vercel serves what it doesn't optimize.
                         let Some(statics) = proxy.statics.as_ref() else {
                             return refuse(Failure::BadUpstream, &source_headers);
@@ -3648,9 +3652,9 @@ async fn image(
                         let Some(bytes) = statics.file_bytes(&found).await else {
                             return refuse(Failure::other(StatusCode::BAD_GATEWAY, "ROUTER_STATIC_UNAVAILABLE", "The file couldn't be read."), &[]);
                         };
-                        let own = forkrail_common::images::max_age(Some(&cache_control));
+                        let own = orbit_common::images::max_age(Some(&cache_control));
                         let (max_age, revalidate) = if *exact { (own, true) } else { (own.max(config.config.minimum_cache_ttl), false) };
-                        let immutable = *exact && forkrail_common::images::immutable(Some(&cache_control));
+                        let immutable = *exact && orbit_common::images::immutable(Some(&cache_control));
                         let as_is = images::Optimized { bytes, content_type: kind, max_age, revalidate, immutable, expires: 0, created: images::now() };
                         let (response, sent) = images::respond(&as_is, "HIT", &config, &stem, &head.method, &head.headers);
                         log.bytes_out = sent;
@@ -3729,7 +3733,7 @@ async fn image(
             let (mut response, sent) = images::respond(&found, state, &config, &stem, &head.method, &head.headers);
             // A Next.js deployment's image from elsewhere, as Vercel's `/_next/image` answers it
             // (seen 2026-11-17 on saleor): `must-revalidate`, and no CORS header.
-            if target.next.is_some() && matches!(request.source, forkrail_common::images::Source::Remote { .. }) {
+            if target.next.is_some() && matches!(request.source, orbit_common::images::Source::Remote { .. }) {
                 let headers = response.headers_mut();
                 headers.remove("access-control-allow-origin");
                 if let Some(cc) = headers.get(hyper::header::CACHE_CONTROL).and_then(|v| v.to_str().ok()).filter(|c| !c.contains("must-revalidate"))
@@ -3756,7 +3760,7 @@ async fn make_image(proxy: Arc<Proxy>, optimizer: Arc<crate::images::Images>, pl
     use crate::images::{Failure, Job, JobSource, MAX_INLINE_SOURCE};
     let (source, content_type, cache_control, fetched) = match &plan.source {
         ImageSource::Static { file, cache_control, fetched } => {
-            (JobSource::Key(file.key(forkrail_common::statics::Encoding::Identity)), Some(file.content_type.clone()), Some(cache_control.clone()), *fetched)
+            (JobSource::Key(file.key(orbit_common::statics::Encoding::Identity)), Some(file.content_type.clone()), Some(cache_control.clone()), *fetched)
         }
         ImageSource::Url(url) => (JobSource::Url(url.clone()), None, None, true),
         ImageSource::Function { pool, head, effects, seed } => {
@@ -3832,16 +3836,16 @@ async fn fetch_source(
     seed: &LogSeed,
 ) -> Result<(StatusCode, HeaderMap, Option<Bytes>), crate::images::Failure> {
     effects.transform_request(&mut head);
-    head.headers.remove(forkrail_common::FUNCTION_HEADER);
+    head.headers.remove(orbit_common::FUNCTION_HEADER);
     if let Some(value) = effects.function.as_deref().and_then(|f| HeaderValue::from_str(f).ok()) {
-        head.headers.insert(forkrail_common::FUNCTION_HEADER, value);
+        head.headers.insert(orbit_common::FUNCTION_HEADER, value);
     }
     if let Some(query) = &effects.query {
         head.uri = with_query(&head.uri, query);
     }
     let mut log = AccessLog::spent();
     log.written = false;
-    log.request_id = forkrail_common::quick_id();
+    log.request_id = orbit_common::quick_id();
     head.headers.insert(REQUEST_ID, HeaderValue::from_str(&log.request_id).expect("hex is a valid header"));
     log.entry = seed.entry;
     log.host = seed.host.clone();
@@ -4216,7 +4220,7 @@ fn not_run(mut response: Response<ResponseBody>, why: &'static str) -> Response<
 }
 
 /// On a server: the app has all the requests it can work on, and this one's time in line is over
-/// (`forkrail_common::busy`).
+/// (`orbit_common::busy`).
 fn busy_response(request: &HeaderMap, request_id: &str, retry_after: Duration) -> Response<ResponseBody> {
     let mut response = error_page(request, request_id, StatusCode::SERVICE_UNAVAILABLE, "APP_BUSY", "This site is busy. Try again in a moment.", Icon::Failed);
     response.headers_mut().insert(RETRY_AFTER, HeaderValue::from(retry_after.as_secs().max(1)));
@@ -4260,7 +4264,7 @@ fn error(status: StatusCode, message: &'static str) -> Response<ResponseBody> {
     response
 }
 
-/// An error with a code in the body and in `x-forkrail-error`, as Vercel names its errors.
+/// An error with a code in the body and in `x-orbit-error`, as Vercel names its errors.
 fn coded(status: StatusCode, code: &str, message: &str) -> Response<ResponseBody> {
     let body = Full::new(Bytes::from(format!("{message}\n\n{code}\n"))).map_err(|never| match never {}).boxed();
     let mut response = Response::new(body);
@@ -4273,9 +4277,9 @@ fn coded(status: StatusCode, code: &str, message: &str) -> Response<ResponseBody
 }
 
 /// Where the tester's port takes a schedule's run, as the queue would give it (tests).
-const SCHEDULE_RUN_PATH: &str = "/_forkrail/schedule-run";
+const SCHEDULE_RUN_PATH: &str = "/_orbit/schedule-run";
 
-/// `POST /_forkrail/schedule-run` with a message's JSON: 202 and the run, or why it didn't start.
+/// `POST /_orbit/schedule-run` with a message's JSON: 202 and the run, or why it didn't start.
 async fn schedule_run(req: Request<Incoming>, proxy: &Proxy) -> Response<ResponseBody> {
     use crate::schedules::Skipped;
     let json = |status: StatusCode, value: serde_json::Value| {
@@ -4365,7 +4369,7 @@ pub(crate) fn mask_query(query: &str) -> String {
 fn secret_param(name: &str) -> bool {
     // Decode first: `%74oken` is `token` to every downstream reader, and the
     // filter below would otherwise read it as `74oken` and wave it through.
-    let decoded = forkrail_common::rules::convert::percent_decode(name);
+    let decoded = orbit_common::rules::convert::percent_decode(name);
     let name: String = decoded.chars().filter(char::is_ascii_alphanumeric).collect::<String>().to_ascii_lowercase();
     SECRET_PARAMS.iter().any(|s| name.ends_with(s)) || SECRET_NAMES.contains(&name.as_str())
 }
@@ -4384,7 +4388,7 @@ fn truncate(text: &str, max: usize) -> String {
     text[..end].to_owned()
 }
 
-/// What a page's `@vercel/analytics` (or `@forkrail/analytics`) and `@vercel/speed-insights`
+/// What a page's `@vercel/analytics` (or `@orbit/analytics`) and `@vercel/speed-insights`
 /// scripts ask the platform for (`insights.rs`). Answered for every deployment, since a project
 /// that ships them had them on at Vercel, where an unanswered path would reach the app as a 404 on
 /// every page and a console error. With Web Analytics on for the project, the script counts and a
@@ -4505,7 +4509,7 @@ fn server_tracked_for<B>(req: &Request<B>) -> Option<std::net::IpAddr> {
 
 /// The one `x-middleware-*` a Next.js deployment's visitors may send (`nextjs::request_headers`).
 pub(crate) fn nextjs_prefetch() -> HeaderName {
-    HeaderName::from_static(forkrail_common::next::CLIENT_MAY_SEND[0])
+    HeaderName::from_static(orbit_common::next::CLIENT_MAY_SEND[0])
 }
 
 /// A request header only the platform may set, so a client's is taken off before anything reads
@@ -4528,10 +4532,10 @@ fn platform_only(name: &str) -> bool {
         // the way in; an app must not be trusted with a client's copy of it either.
         || name == "x-va-server"
         || name.starts_with("ce-vqs")
-        || matches!(name, "x-now-route-matches" | "x-matched-path" | "x-forkrail-cron-schedule")
+        || matches!(name, "x-now-route-matches" | "x-matched-path" | "x-orbit-cron-schedule")
 }
 
-/// The port the HTTPS listener binds (`FORKRAIL_TLS_LISTEN`), set once at start when it isn't 443:
+/// The port the HTTPS listener binds (`ORBIT_TLS_LISTEN`), set once at start when it isn't 443:
 /// a host naming it names this server too (a router tried out on a high port).
 pub(crate) static HTTPS_PORT: std::sync::OnceLock<u16> = std::sync::OnceLock::new();
 
@@ -4596,7 +4600,7 @@ fn aliases_platform(name: &str) -> bool {
         return false;
     }
     let dashed = name.replace('_', "-");
-    platform_only(&dashed) || proxys_own(&dashed) || dashed.starts_with("x-forkrail-") || matches!(dashed.as_str(), "x-real-ip" | "forwarded" | "x-deployment-id")
+    platform_only(&dashed) || proxys_own(&dashed) || dashed.starts_with("x-orbit-") || matches!(dashed.as_str(), "x-real-ip" | "forwarded" | "x-deployment-id")
 }
 
 /// A header that only ever describes an answer: what the worker tells the router of one
@@ -4605,7 +4609,7 @@ fn aliases_platform(name: &str) -> bool {
 /// taken off: an app that reads one never takes a visitor's word for the platform's. (Requests
 /// between routers carry their own, `relay.rs`, and don't come through here.)
 fn answer_only(name: &str) -> bool {
-    const WORKERS: [&str; 3] = ["x-forkrail-worker", "x-forkrail-env", "x-forkrail-answer-status"];
+    const WORKERS: [&str; 3] = ["x-orbit-worker", "x-orbit-env", "x-orbit-answer-status"];
     [ROUTE_HEADER, RSS_START_HEADER, RSS_HEADER, RSS_PEAK_HEADER, CPU_HEADER, BUSY_HEADER, PROFILE_HEADER, RETRY_HEADER, APP_ERROR_HEADER, CRASHED_HEADER].contains(&name)
         || WORKERS.contains(&name)
         || name == DEPLOYMENT_HEADER.as_str()
@@ -4640,7 +4644,7 @@ fn default_content_type(status: StatusCode, headers: &mut HeaderMap) {
 /// path the filesystem was asked for) unless the routes named it; and a Next.js deployment's
 /// config `headers()` for the request's own path, as Vercel serves its files (a `cache-control`
 /// the app sets for one, say).
-fn file_headers(headers: &mut HeaderMap, name: &str, next_site: Option<&forkrail_common::next::Site>, head: &UpstreamHead, host: &str) {
+fn file_headers(headers: &mut HeaderMap, name: &str, next_site: Option<&orbit_common::next::Site>, head: &UpstreamHead, host: &str) {
     if let Some(kind) = headers.get(CONTENT_TYPE).and_then(|v| v.to_str().ok())
         && kind.starts_with("text/")
         && !kind.contains("charset")
@@ -4747,13 +4751,13 @@ mod tests {
         assert_eq!(unreserved_decoded("/plain"), None);
         assert_eq!(unreserved_decoded("/a%2fb/%41%zz").as_deref(), Some("/a%2fb/A%zz"));
         // A schedule's own headers, forged by a visitor, are taken off like Vercel's.
-        assert!(platform_only("x-forkrail-cron-schedule") && platform_only("ce-vssscheduleid") && !platform_only("ce-type"));
-        assert!(aliases_platform("x_forkrail_cron_schedule"));
+        assert!(platform_only("x-orbit-cron-schedule") && platform_only("ce-vssscheduleid") && !platform_only("ce-type"));
+        assert!(aliases_platform("x_orbit_cron_schedule"));
     }
 
     #[test]
     fn underscored_names_of_the_routers_headers_are_taken_off() {
-        for name in ["x_forwarded_for", "x_real_ip", "x_vercel_forwarded_for", "x_vercel_ip_country", "x_forkrail_request_id", "x_forkrail_loop", "x-forwarded_host", "x_middleware_subrequest"] {
+        for name in ["x_forwarded_for", "x_real_ip", "x_vercel_forwarded_for", "x_vercel_ip_country", "x_orbit_request_id", "x_orbit_loop", "x-forwarded_host", "x_middleware_subrequest"] {
             assert!(super::aliases_platform(name), "{name}");
         }
         for name in ["x-forwarded-for", "api_key", "x_custom_thing", "x_vercel_protection_bypass"] {
@@ -4840,13 +4844,13 @@ mod tests {
             ("accept-language", "bn"),
             ("x-forwarded-host", "shop.example"),
             ("x-forwarded-proto", "https"),
-            ("x-forkrail-loop", "ab12.1.cd"),
+            ("x-orbit-loop", "ab12.1.cd"),
         ] {
             visitor.insert(HeaderName::from_static(k), HeaderValue::from_static(v));
         }
         let sent = image_source_headers(&visitor);
         assert_eq!(sent.len(), 3, "{sent:?}");
-        assert_eq!(&sent["x-forkrail-loop"], &HeaderValue::from_static("ab12.1.cd"), "the router's own mark goes on");
+        assert_eq!(&sent["x-orbit-loop"], &HeaderValue::from_static("ab12.1.cd"), "the router's own mark goes on");
         assert_eq!((&sent["x-forwarded-host"], &sent["x-forwarded-proto"]), (&HeaderValue::from_static("shop.example"), &HeaderValue::from_static("https")));
     }
 
@@ -4882,7 +4886,7 @@ mod tests {
     /// (over HTTP/2 the host is the URI's), then with a 1,000-byte header, then a 1,000-character query.
     #[test]
     fn function_payload_limit_is_vercels() {
-        let host = "forkrail-check-fw-sveltekit.vercel.app";
+        let host = "orbit-check-fw-sveltekit.vercel.app";
         let curl = |length: u64, extra: &[(&'static str, String)]| {
             let mut h = HeaderMap::new();
             h.insert("user-agent", HeaderValue::from_static("curl/8.7.1"));
@@ -4905,7 +4909,7 @@ mod tests {
         largest(&format!("/api/env?q={}", "a".repeat(1000)), &[], 4_493_247);
         // A host header (HTTP/1.1) counts once.
         let mut with_host = curl(4_493_999, &[]);
-        with_host.insert(HOST, HeaderValue::from_static("forkrail-check-fw-sveltekit.vercel.app"));
+        with_host.insert(HOST, HeaderValue::from_static("orbit-check-fw-sveltekit.vercel.app"));
         assert_eq!(payload_head("/api/env", host, &with_host), payload_head("/api/env", host, &curl(4_493_999, &[])));
         // Vercel's documented 4.5 MB is about where a plain request ends up.
         assert!((4_490_000..4_500_000).contains(&max_body(payload_head("/", "a.example.com", &HeaderMap::new()))));
@@ -4993,8 +4997,8 @@ mod tests {
     /// and `/café.txt`, under manifest `FILES`.
     const FILES: &str = "5a1e5a1e5a1e5a1e5a1e5a1e5a1e5a1e5a1e5a1e5a1e5a1e5a1e5a1e5a1e5a1e";
     fn next_files() -> std::path::PathBuf {
-        use forkrail_common::statics::{Encoding, Manifest, StaticFile, manifest_key};
-        let dir = std::env::temp_dir().join(format!("forkrail-worker-file-{}-{}", std::process::id(), forkrail_common::quick_id()));
+        use orbit_common::statics::{Encoding, Manifest, StaticFile, manifest_key};
+        let dir = std::env::temp_dir().join(format!("orbit-worker-file-{}-{}", std::process::id(), orbit_common::quick_id()));
         let mut manifest = Manifest::default();
         for (path, body, sha) in [("/another.txt", "some text\n", "ab".repeat(32)), ("/café.txt", "crème\n", "cd".repeat(32))] {
             let file = StaticFile { sha256: sha, size: body.len() as u64, content_type: "text/plain".into(), cache_control: "public, max-age=0, must-revalidate".into(), br: None, br7: None, gz: None };
@@ -5045,8 +5049,8 @@ mod tests {
         let head = UpstreamHead { host: "app.test".into(), method: Method::GET, uri: format!("http://app.test{path}").parse().unwrap(), headers, payload: 0 };
         let mut log = AccessLog::spent();
         log.written = false;
-        log.request_id = forkrail_common::quick_id();
-        let ctx = nextjs::Ctx { shape: forkrail_common::routes::NextShape::Handlers, site: None, handler: false, file: false, files: Some(FILES.into()) };
+        log.request_id = orbit_common::quick_id();
+        let ctx = nextjs::Ctx { shape: orbit_common::routes::NextShape::Handlers, site: None, handler: false, file: false, files: Some(FILES.into()) };
         let effects = Effects { next: next.then(|| Arc::new(ctx)), stale: stale.map(Box::new), ..Effects::default() };
         let (tx, rx) = oneshot::channel();
         let body = UpstreamBody::Buffered { bytes: Bytes::new(), _room: None };
@@ -5094,7 +5098,7 @@ mod tests {
         // What the H server answers for `/docs/another.txt` under a rewrite of `/docs/:path*` to
         // `/:path*`, with a cookie its middleware set on the way.
         const NAMES: &[(&str, &str)] =
-            &[("x-forkrail-static", "/another.txt"), ("set-cookie", "seen=1"), ("set-cookie", "theme=dark"), ("x-from-routing", "yes"), ("content-type", "application/octet-stream")];
+            &[("x-orbit-static", "/another.txt"), ("set-cookie", "seen=1"), ("set-cookie", "theme=dark"), ("x-from-routing", "yes"), ("content-type", "application/octet-stream")];
         let (status, h, body, leased) = through_worker(&files, true, "/docs/another.txt", &[], (200, NAMES, b"")).await;
         assert_eq!((status, &body[..], leased), (200, &b"some text\n"[..], 0), "the file, and the worker let go");
         let text = |name: &str| h.get_all(name).iter().map(|v| v.to_str().unwrap().to_owned()).collect::<Vec<_>>();
@@ -5107,7 +5111,7 @@ mod tests {
         // What routing set on the way, where the file has none of its own; never the word itself.
         assert_eq!(text("set-cookie"), ["seen=1", "theme=dark"]);
         assert_eq!(text("x-from-routing"), ["yes"]);
-        assert!(!h.contains_key("x-forkrail-static"));
+        assert!(!h.contains_key("x-orbit-static"));
 
         // A byte range and a conditional request, as for the file's own path.
         let (status, _, body, _) = through_worker(&files, true, "/docs/another.txt", &[("range", "bytes=0-3")], (200, NAMES, b"")).await;
@@ -5118,12 +5122,12 @@ mod tests {
         assert_eq!((status, h.contains_key("set-cookie")), (304, false));
 
         // Named percent-encoded, as the header carries any name.
-        let (status, _, body, _) = through_worker(&files, true, "/fr/café.txt", &[], (200, &[("x-forkrail-static", "/caf%C3%A9.txt")], b"")).await;
+        let (status, _, body, _) = through_worker(&files, true, "/fr/café.txt", &[], (200, &[("x-orbit-static", "/caf%C3%A9.txt")], b"")).await;
         assert_eq!((status, &body[..]), (200, "crème\n".as_bytes()));
 
         // A file the deployment hasn't got: a 404, never the worker again.
-        let (status, h, _, leased) = through_worker(&files, true, "/docs/nope.txt", &[], (200, &[("x-forkrail-static", "/nope.txt")], b"")).await;
-        assert_eq!((status, h.get("x-forkrail-error").and_then(|v| v.to_str().ok()), leased), (404, Some("NOT_FOUND"), 0));
+        let (status, h, _, leased) = through_worker(&files, true, "/docs/nope.txt", &[], (200, &[("x-orbit-static", "/nope.txt")], b"")).await;
+        assert_eq!((status, h.get("x-orbit-error").and_then(|v| v.to_str().ok()), leased), (404, Some("NOT_FOUND"), 0));
         std::fs::remove_dir_all(files).unwrap();
     }
 
@@ -5149,7 +5153,7 @@ mod tests {
         let head = UpstreamHead { host: "app.test".into(), method: Method::GET, uri: "http://app.test/opengraph-image".parse().unwrap(), headers: HeaderMap::new(), payload: 0 };
         let mut log = AccessLog::spent();
         log.written = false;
-        log.request_id = forkrail_common::quick_id();
+        log.request_id = orbit_common::quick_id();
         let (tx, mut rx) = oneshot::channel();
         let body = UpstreamBody::Buffered { bytes: Bytes::new(), _room: None };
         tokio::spawn(exchange(head, body, pool.clone(), Version::HTTP_11, proxy, log, Effects::default(), tx));
@@ -5230,11 +5234,11 @@ mod tests {
     #[tokio::test]
     async fn a_request_that_crashed_its_app_gets_a_500_and_runs_once() {
         // The runtime's answer when the app's shim named this request as what killed it.
-        let crashed: &[(&str, &str)] = &[("x-forkrail-crashed", "1"), ("x-forkrail-error", "FUNCTION_INVOCATION_FAILED")];
+        let crashed: &[(&str, &str)] = &[("x-orbit-crashed", "1"), ("x-orbit-error", "FUNCTION_INVOCATION_FAILED")];
         let (status, h, body, another) = through_fakes(vec![Fake::Answer(500, crashed, b"A server error has occurred\n\nFUNCTION_INVOCATION_FAILED\n")]).await;
         assert_eq!(status, 500, "the app's 500, not a 502");
-        assert_eq!(h.get("x-forkrail-error").and_then(|v| v.to_str().ok()), Some("FUNCTION_INVOCATION_FAILED"));
-        assert!(!h.contains_key("x-forkrail-crashed"), "the runtime's mark stays in the router");
+        assert_eq!(h.get("x-orbit-error").and_then(|v| v.to_str().ok()), Some("FUNCTION_INVOCATION_FAILED"));
+        assert!(!h.contains_key("x-orbit-crashed"), "the runtime's mark stays in the router");
         assert!(std::str::from_utf8(&body).unwrap().contains("FUNCTION_INVOCATION_FAILED"));
         assert!(!another, "never run again: it would only kill the next worker");
     }
@@ -5244,7 +5248,7 @@ mod tests {
         // Nobody named the cause: one more try, alone; dying alone too, it was this request.
         let (status, h, _, another) = through_fakes(vec![Fake::Die, Fake::Die]).await;
         assert_eq!(status, 500);
-        assert_eq!(h.get("x-forkrail-error").and_then(|v| v.to_str().ok()), Some("FUNCTION_INVOCATION_FAILED"));
+        assert_eq!(h.get("x-orbit-error").and_then(|v| v.to_str().ok()), Some("FUNCTION_INVOCATION_FAILED"));
         assert!(!another, "two tries at most");
     }
 
@@ -5252,12 +5256,12 @@ mod tests {
     async fn a_request_the_app_drops_twice_is_the_apps_500() {
         // Next's own server closes the connection when it fails a request whose answer had begun
         // (a page whose stream broke): the runtime says the app connection failed.
-        let dropped: &[(&str, &str)] = &[("x-forkrail-retry", "app-connection"), ("x-forkrail-app-error", "connection closed before message completed")];
+        let dropped: &[(&str, &str)] = &[("x-orbit-retry", "app-connection"), ("x-orbit-app-error", "connection closed before message completed")];
         // The worker is fine, so the same one gets it again.
         let (status, h, _, another) = through_fakes(vec![Fake::Each(vec![(502, dropped, b""), (502, dropped, b""), (200, &[], b"a third run")])]).await;
         assert_eq!(status, 500, "the app failed it, not the platform: two runs at most, not three");
-        assert_eq!(h.get("x-forkrail-error").and_then(|v| v.to_str().ok()), Some("FUNCTION_INVOCATION_FAILED"));
-        assert!(!h.contains_key("x-forkrail-retry") && !h.contains_key("x-forkrail-app-error"));
+        assert_eq!(h.get("x-orbit-error").and_then(|v| v.to_str().ok()), Some("FUNCTION_INVOCATION_FAILED"));
+        assert!(!h.contains_key("x-orbit-retry") && !h.contains_key("x-orbit-app-error"));
         assert!(!another);
         // Once may be a kept-alive connection the app was closing: run again, and answered.
         let (status, _, body, _) = through_fakes(vec![Fake::Each(vec![(502, dropped, b""), (200, &[], b"fine")])]).await;
@@ -5266,7 +5270,7 @@ mod tests {
 
     #[tokio::test]
     async fn port_80_answers_for_the_servers_own_address() {
-        let dir = std::env::temp_dir().join(format!("forkrail-challenges-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbit-challenges-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let token = "aB3-_aB3-_aB3-_aB3-_";
         std::fs::write(dir.join(token), "the key authorization").unwrap();
@@ -5328,9 +5332,9 @@ mod tests {
     async fn the_word_is_only_a_next_workers_and_never_reaches_a_visitor() {
         let files = next_files();
         // Another deployment's app may send the header: its answer goes out as it is, without it.
-        let (status, h, body, _) = through_worker(&files, false, "/x", &[], (200, &[("x-forkrail-static", "/another.txt"), ("x-own", "1")], b"app's own")).await;
+        let (status, h, body, _) = through_worker(&files, false, "/x", &[], (200, &[("x-orbit-static", "/another.txt"), ("x-own", "1")], b"app's own")).await;
         assert_eq!((status, &body[..]), (200, &b"app's own"[..]));
-        assert!(!h.contains_key("x-forkrail-static") && h.contains_key("x-own"));
+        assert!(!h.contains_key("x-orbit-static") && h.contains_key("x-own"));
         std::fs::remove_dir_all(files).unwrap();
     }
 
@@ -5427,7 +5431,7 @@ mod tests {
         let edge: SocketAddr = "130.176.88.10:40000".parse().unwrap();
         let viewer = |address: &'static str| {
             Request::get("/")
-                .header(HOST, "origin.forkrail.com")
+                .header(HOST, "origin.apps.oopc.cc")
                 .header(crate::front::SECRET_HEADER, SECRET)
                 .header(crate::front::HOST_HEADER, "app.test")
                 .header("cloudfront-viewer-address", address)
@@ -5454,16 +5458,16 @@ mod tests {
         std::fs::remove_dir_all(dir).ok();
     }
 
-    /// On a server connected to Forkrail Cloud (`connected.rs`).
+    /// On a server connected to Orbit Cloud (`connected.rs`).
     #[tokio::test]
     async fn clouds_visitors_reach_the_app_they_asked_for() {
-        use forkrail_common::connected::{self as names, Connected, load_pass, new_key, pass, read_key};
+        use orbit_common::connected::{self as names, Connected, load_pass, new_key, pass, read_key};
         let (private, public) = new_key();
         let (own_key, own_public) = new_key();
-        let path = std::env::temp_dir().join(format!("forkrail-connected-{}.json", forkrail_common::random_hex(4)));
-        let mut routes = forkrail_common::routes::Routes { connected: Some(Connected { server: "srv1".into(), keys: vec![public], command_keys: vec![own_public], ..Default::default() }), ..Default::default() };
+        let path = std::env::temp_dir().join(format!("orbit-connected-{}.json", orbit_common::random_hex(4)));
+        let mut routes = orbit_common::routes::Routes { connected: Some(Connected { server: "srv1".into(), keys: vec![public], command_keys: vec![own_public], ..Default::default() }), ..Default::default() };
         routes.projects.entry("shop".into()).or_default().from_cloud = true;
-        for (project, id) in [("shop", "aaaa1111"), (forkrail_common::install::DASHBOARD_PROJECT, "bbbb2222"), ("billing", "dddd4444")] {
+        for (project, id) in [("shop", "aaaa1111"), (orbit_common::install::DASHBOARD_PROJECT, "bbbb2222"), ("billing", "dddd4444")] {
             let deployment = serde_json::json!({"project": project, "function": "f", "qualifier": "1", "max_inflight": 800, "tunnel_token": "t"});
             routes.deployments.insert(id.into(), serde_json::from_value(deployment).unwrap());
             routes.hosts.insert(format!("{project}.acme.test"), id.into());
@@ -5478,7 +5482,7 @@ mod tests {
         let cloudflare: SocketAddr = "172.68.1.1:40000".parse().unwrap();
         let pass = pass(&read_key(&private).unwrap(), "srv1", unix_now() + 100);
         let visit = |app: &str, may_leave: bool| {
-            let request = Request::get("/a?b=1").header(HOST, "s-srv1.forkrail.test").header("cookie", "forkrail_theme=dark").header(names::PASS, &pass).header(names::APP, app);
+            let request = Request::get("/a?b=1").header(HOST, "s-srv1.orbit.test").header("cookie", "orbit_theme=dark").header(names::PASS, &pass).header(names::APP, app);
             let request = request.header(names::HOST, "www.shop.example").header(names::CLIENT, "203.0.113.9");
             match may_leave {
                 true => request.header(names::MAY_LEAVE, "1").header(names::NEW, "1"),
@@ -5510,7 +5514,7 @@ mod tests {
         pool.register(&preface, sender, None);
         let (status, headers) = first.await.unwrap().remove(0);
         assert_eq!(status, 200);
-        assert_eq!(header_values(&headers, "x-said"), ["http://www.shop.example/a?b=1 203.0.113.9 www.shop.example forkrail_theme=dark 0"]);
+        assert_eq!(header_values(&headers, "x-said"), ["http://www.shop.example/a?b=1 203.0.113.9 www.shop.example orbit_theme=dark 0"]);
         // The visitor's domain is the app's own, so its cookies are too.
         assert_eq!((header_values(&headers, names::SHARE).join(","), header_values(&headers, "set-cookie").join(",")), ("0".into(), "a=1; Domain=shop.example".into()));
         assert!(!headers.contains_key(names::REFUSED));
@@ -5525,14 +5529,14 @@ mod tests {
         waits.abort();
 
         // What isn't here, or is no visitor's business.
-        for app in ["gone", "shop/cccc3333", "billing", forkrail_common::install::DASHBOARD_PROJECT] {
+        for app in ["gone", "shop/cccc3333", "billing", orbit_common::install::DASHBOARD_PROJECT] {
             let (status, headers) = ask(visit(app, true)).await.remove(0);
             assert_eq!((status.as_u16(), header_values(&headers, names::REFUSED).join(",")), (404, "unknown".into()), "{app}");
         }
         // Cloud's page asks how busy the server is, and gets no further with that.
         let load = load_pass(&read_key(&own_key).unwrap(), "srv1", unix_now() + 100);
         for (path, status) in [(names::LOAD, 200), ("/", 404), ("/api/v1/projects", 404)] {
-            let request = Request::get(path).header(HOST, "s-srv1.forkrail.test").header(names::PASS, &load).header(names::APP, "shop").body(Empty::<Bytes>::new()).unwrap();
+            let request = Request::get(path).header(HOST, "s-srv1.orbit.test").header(names::PASS, &load).header(names::APP, "shop").body(Empty::<Bytes>::new()).unwrap();
             let (said, headers) = ask(request).await.remove(0);
             assert_eq!((said.as_u16(), header_values(&headers, "content-type").join(",")), (status, "application/json".into()), "{path}");
         }
@@ -5552,7 +5556,7 @@ mod tests {
         std::fs::remove_file(path).unwrap();
     }
 
-    /// A router started without `FORKRAIL_EDGE_CACHE` (a new one, a setting lost) marks every
+    /// A router started without `ORBIT_EDGE_CACHE` (a new one, a setting lost) marks every
     /// answer through CloudFront `private`: a distribution whose cache policy stores keeps
     /// nothing of it, whatever the app's own headers say. Answers straight to a client, and
     /// anything but a GET or a HEAD, are left as they are.
@@ -5569,7 +5573,7 @@ mod tests {
             Request::builder()
                 .method(method)
                 .uri("/")
-                .header(HOST, "origin.forkrail.com")
+                .header(HOST, "origin.apps.oopc.cc")
                 .header(crate::front::SECRET_HEADER, SECRET)
                 .header(crate::front::HOST_HEADER, "nobody.test")
                 .header("cloudfront-viewer-address", "203.0.113.1:1")
@@ -5649,13 +5653,13 @@ mod tests {
             ("x_rewrite_url", "/admin"),
             // What only ever describes an answer: the worker's words to the router, the router's
             // to the client.
-            ("x-forkrail-route", "/admin"),
-            ("x-forkrail-worker", "evil.example"),
-            ("x-forkrail-deployment", "evil.example"),
-            ("x-forkrail-answer-status", "/admin"),
-            ("x-forkrail-retry", "/admin"),
-            ("x-forkrail-crashed", "/admin"),
-            ("x_forkrail_deployment", "/admin"),
+            ("x-orbit-route", "/admin"),
+            ("x-orbit-worker", "evil.example"),
+            ("x-orbit-deployment", "evil.example"),
+            ("x-orbit-answer-status", "/admin"),
+            ("x-orbit-retry", "/admin"),
+            ("x-orbit-crashed", "/admin"),
+            ("x_orbit_deployment", "/admin"),
         ] {
             request = request.header(name, value);
         }
@@ -5680,7 +5684,7 @@ mod tests {
         assert_eq!(values("x-forwarded-proto"), ["http"]);
         assert_eq!(values("x-forwarded-port"), ["80"]);
         // The visitor's, gone.
-        for name in ["x-forwarded-prefix", "x-forwarded-server", "x-forwarded-scheme", "x-forwarded-ssl", "x-forwarded-uri", "x-original-url", "x-original-uri", "x-original-host", "x-rewrite-url", "x-url-scheme", "front-end-https", "x_forwarded_prefix", "x_original_url", "x_rewrite_url", "x-forkrail-route", "x-forkrail-worker", "x-forkrail-deployment", "x-forkrail-answer-status", "x-forkrail-retry", "x-forkrail-crashed", "x_forkrail_deployment"] {
+        for name in ["x-forwarded-prefix", "x-forwarded-server", "x-forwarded-scheme", "x-forwarded-ssl", "x-forwarded-uri", "x-original-url", "x-original-uri", "x-original-host", "x-rewrite-url", "x-url-scheme", "front-end-https", "x_forwarded_prefix", "x_original_url", "x_rewrite_url", "x-orbit-route", "x-orbit-worker", "x-orbit-deployment", "x-orbit-answer-status", "x-orbit-retry", "x-orbit-crashed", "x_orbit_deployment"] {
             assert!(values(name).is_empty(), "{name}: {got:?}");
         }
         assert!(!got.iter().any(|(_, v)| v.contains("198.51.100.66") || v.contains("evil.example") || v == "/admin"), "{got:?}");
@@ -5910,7 +5914,7 @@ mod tests {
         let (spawner, dir) = crate::pool::tests::hanging_spawner();
         let geo = || Geo::open(std::path::PathBuf::from("/nonexistent"));
         let east_registry = Registry::new(None, crate::registry::Backend::Local(dir.join("hang.sh")), crate::pool::tests::single(), None, None);
-        let mut routes = forkrail_common::routes::Routes::default();
+        let mut routes = orbit_common::routes::Routes::default();
         routes.deployments.insert("dpl".into(), serde_json::from_value(serde_json::json!({"project": "api", "function": "local", "qualifier": "1"})).unwrap());
         east_registry.apply(routes);
         let east = Arc::new(Proxy::new(east_registry, 1 << 20, 64 << 20, geo(), None));
@@ -6099,7 +6103,7 @@ mod tests {
         let (status, headers, body) = answer.await.unwrap();
         assert_eq!((status, body.as_ref()), (StatusCode::OK, &b"answer"[..]));
         assert!(headers.contains_key(REQUEST_ID));
-        assert!(headers.keys().all(|k| !k.as_str().starts_with("x-forkrail-run") && k != "x-forkrail-ran" && k != crate::cache::peers::AUTH_HEADER), "the link's own headers stay between the routers: {headers:?}");
+        assert!(headers.keys().all(|k| !k.as_str().starts_with("x-orbit-run") && k != "x-orbit-ran" && k != crate::cache::peers::AUTH_HEADER), "the link's own headers stay between the routers: {headers:?}");
         assert_eq!(app.requests.load(Ordering::SeqCst), 1);
         assert_eq!(crate::pool::tests::counts(&west_pool), (0, 0, 0, 0), "no worker started from the west");
         std::fs::remove_dir_all(dir).unwrap();
@@ -6231,18 +6235,18 @@ mod tests {
     #[test]
     fn redirects_keep_path_and_query() {
         assert_eq!(
-            location(Some("Atlas.forkrail.com:80"), "/search?q=Austin%2C%20TX&page=2"),
-            (308, Some("https://atlas.forkrail.com/search?q=Austin%2C%20TX&page=2".into()))
+            location(Some("Atlas.apps.oopc.cc:80"), "/search?q=Austin%2C%20TX&page=2"),
+            (308, Some("https://atlas.apps.oopc.cc/search?q=Austin%2C%20TX&page=2".into()))
         );
-        assert_eq!(location(Some("pyapp.forkrail.com"), "/"), (308, Some("https://pyapp.forkrail.com/".into())));
-        assert_eq!(location(None, "http://pyapp.forkrail.com/x?y=1"), (308, Some("https://pyapp.forkrail.com/x?y=1".into())));
+        assert_eq!(location(Some("pyapp.apps.oopc.cc"), "/"), (308, Some("https://pyapp.apps.oopc.cc/".into())));
+        assert_eq!(location(None, "http://pyapp.apps.oopc.cc/x?y=1"), (308, Some("https://pyapp.apps.oopc.cc/x?y=1".into())));
         assert_eq!(location(Some("35.172.209.138"), "/"), (400, None));
         assert_eq!(location(Some("bad host"), "/"), (400, None));
         assert_eq!(location(None, "/"), (400, None));
         // Health checks get an answer, not a redirect, on any host.
-        assert_eq!(location(Some("35.172.209.138"), "/_forkrail/health"), (200, None));
-        assert_eq!(location(Some("pyapp.forkrail.com"), "/_forkrail/health"), (200, None));
-        assert_eq!(location(Some("pyapp.forkrail.com"), "/_forkrail/health?x=1"), (200, None));
+        assert_eq!(location(Some("35.172.209.138"), "/_orbit/health"), (200, None));
+        assert_eq!(location(Some("pyapp.apps.oopc.cc"), "/_orbit/health"), (200, None));
+        assert_eq!(location(Some("pyapp.apps.oopc.cc"), "/_orbit/health?x=1"), (200, None));
     }
 
     #[tokio::test]

@@ -2,17 +2,17 @@
 //! someone switches it on, as on Vercel (the author, 2026-11-22: "keep it off until switched on").
 //! It lives in the routing table (`ProjectRouting::analytics`), so a change reaches every router
 //! within seconds with no redeploy; the routers collect (the router's `insights.rs`). An app counts
-//! only once its pages load the script, through `@vercel/analytics`, `@forkrail/analytics` or a
+//! only once its pages load the script, through `@vercel/analytics`, `@orbit/analytics` or a
 //! script tag.
 
 use anyhow::Result;
-use forkrail_common::routes::{Routes, WebAnalytics};
+use orbit_common::routes::{Routes, WebAnalytics};
 
 use crate::deploy::Ctx;
 use crate::state::ROUTES_KEY;
 
-/// What `forkrail project` says after a change.
-pub const NOTE: &str = "web analytics applies within seconds; pages count once they load the script (@vercel/analytics, @forkrail/analytics or <script defer src=\"/_forkrail/insights/script.js\">)";
+/// What `orbit project` says after a change.
+pub const NOTE: &str = "web analytics applies within seconds; pages count once they load the script (@vercel/analytics, @orbit/analytics or <script defer src=\"/_orbit/insights/script.js\">)";
 
 /// Whether the project has it on.
 pub fn on(routes: &Routes, project: &str) -> bool {
@@ -43,7 +43,7 @@ pub fn words(on: bool) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use forkrail_common::routes::ProjectRouting;
+    use orbit_common::routes::ProjectRouting;
 
     #[test]
     fn off_until_switched_on() {

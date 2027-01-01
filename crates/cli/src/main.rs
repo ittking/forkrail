@@ -1,16 +1,16 @@
-//! `forkrail`: deploy a directory as an immutable deployment, promote it, roll back, and manage
+//! `orbit`: deploy a directory as an immutable deployment, promote it, roll back, and manage
 //! env vars, all in your own AWS account. State lives in S3 (`state/` in the artifact bucket);
 //! the router reads `state/routes.json`.
 //!
 //! The install is found from `--profile` and `--region` (the home region), then `AWS_PROFILE` and
-//! `FORKRAIL_HOME_REGION`, then what `forkrail link` saved (config.rs); without a profile, the AWS
+//! `ORBIT_HOME_REGION`, then what `orbit link` saved (config.rs); without a profile, the AWS
 //! SDK's default credentials, and without a region us-east-1. The bucket is
-//! `forkrail-artifacts-<account>` unless `FORKRAIL_BUCKET` or the saved settings name another.
-//! Deployments are also published in the regions `forkrail regions add` names.
+//! `orbit-artifacts-<account>` unless `ORBIT_BUCKET` or the saved settings name another.
+//! Deployments are also published in the regions `orbit regions add` names.
 //!
-//! Someone without AWS credentials signs in to the install's dashboard instead (`forkrail login`,
+//! Someone without AWS credentials signs in to the install's dashboard instead (`orbit login`,
 //! login.rs): deploy, ls, inspect, logs, promote, rollback, redeploy and cancel then go through the
-//! install's API as that person (api.rs). `--aws`, `--profile` or FORKRAIL_AWS=1 use AWS
+//! install's API as that person (api.rs). `--aws`, `--profile` or ORBIT_AWS=1 use AWS
 //! credentials although signed in.
 
 use std::io::{IsTerminal, Read};
@@ -20,42 +20,42 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail};
 use aws_config::{BehaviorVersion, Region};
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
-use forkrail_common::install::Install;
-use forkrail_common::routes::Routes;
-use forkrail_cli::build::{self, Build};
-use forkrail_cli::deploy::{self, Ctx, DeployArgs, PreviewEnv, Redeploy, log, project_record};
-use forkrail_cli::jobs_cli::{QueuesCommand, WorkflowsCommand};
-use forkrail_cli::progress::Progress;
-use forkrail_cli::project::Change;
-use forkrail_cli::publish::{self, Destination, Files};
-use forkrail_cli::secrets::Secrets;
-use forkrail_cli::state::{self, DeploymentRecord, EnvNames, EnvTarget, LegacyEnv, Project, ROUTES_KEY, SETTINGS_KEY, Settings, Status, Target, Via};
-use forkrail_cli::{api, buildlog, config, connect, domains, env as env_vars, git, github, install, login, observe, on_github, package, project, regions, remote, report, storage};
+use orbit_common::install::Install;
+use orbit_common::routes::Routes;
+use orbit_cli::build::{self, Build};
+use orbit_cli::deploy::{self, Ctx, DeployArgs, PreviewEnv, Redeploy, log, project_record};
+use orbit_cli::jobs_cli::{QueuesCommand, WorkflowsCommand};
+use orbit_cli::progress::Progress;
+use orbit_cli::project::Change;
+use orbit_cli::publish::{self, Destination, Files};
+use orbit_cli::secrets::Secrets;
+use orbit_cli::state::{self, DeploymentRecord, EnvNames, EnvTarget, LegacyEnv, Project, ROUTES_KEY, SETTINGS_KEY, Settings, Status, Target, Via};
+use orbit_cli::{api, buildlog, config, connect, domains, env as env_vars, git, github, install, login, observe, on_github, package, project, regions, remote, report, storage};
 
 #[derive(Parser)]
 #[command(
-    name = "forkrail",
+    name = "orbit",
     version,
     about = "Deploy Vercel-style apps to your own AWS account or your own server",
-    override_usage = "forkrail [OPTIONS] [DIR]\n       forkrail [OPTIONS] <COMMAND>",
-    after_help = "With no command, forkrail deploys, as vercel does: `forkrail` deploys a preview of this folder, `forkrail DIR` one of DIR, and `forkrail --prod` or `forkrail DIR --prod` production. A folder named like a command is deployed as `forkrail ./NAME`. `forkrail deploy --help` lists deploy's options."
+    override_usage = "orbit [OPTIONS] [DIR]\n       orbit [OPTIONS] <COMMAND>",
+    after_help = "With no command, orbit deploys, as vercel does: `orbit` deploys a preview of this folder, `orbit DIR` one of DIR, and `orbit --prod` or `orbit DIR --prod` production. A folder named like a command is deployed as `orbit ./NAME`. `orbit deploy --help` lists deploy's options."
 )]
 struct Cli {
-    /// AWS profile; defaults to AWS_PROFILE, then the one `forkrail link` saved, then the AWS SDK's
+    /// AWS profile; defaults to AWS_PROFILE, then the one `orbit link` saved, then the AWS SDK's
     /// default credentials.
     #[arg(long, global = true)]
     profile: Option<String>,
-    /// The install's home region, where its state is; defaults to FORKRAIL_HOME_REGION, then the
-    /// one `forkrail link` saved, then us-east-1.
+    /// The install's home region, where its state is; defaults to ORBIT_HOME_REGION, then the
+    /// one `orbit link` saved, then us-east-1.
     #[arg(long, global = true)]
     region: Option<String>,
-    /// Use this machine's AWS credentials although it's signed in (`forkrail login`): the install's
-    /// administrator's way. --profile and FORKRAIL_AWS=1 do the same.
+    /// Use this machine's AWS credentials although it's signed in (`orbit login`): the install's
+    /// administrator's way. --profile and ORBIT_AWS=1 do the same.
     #[arg(long, global = true)]
     aws: bool,
     /// Answer in JSON on stdout, for scripts and coding agents: one document, and on failure
     /// `{"status": "error", "reason", "message", ...}` with exit code 1. Through a login
-    /// (`forkrail login`), for whoami, ls, inspect, deploy, redeploy, promote, rollback, cancel,
+    /// (`orbit login`), for whoami, ls, inspect, deploy, redeploy, promote, rollback, cancel,
     /// env ls, logs, drains, queues, workflows, db, edge-config and files; and for agent init.
     #[arg(long, global = true)]
     json: bool,
@@ -69,7 +69,7 @@ enum Command {
     /// approve it, signed in with GitHub. From then on deploy, ls, inspect, logs, promote, rollback,
     /// redeploy and cancel go through the dashboard as you, and need no AWS credentials.
     Login {
-        /// The install's dashboard, `https://dashboard.example.com`, or `cloud` for Forkrail Cloud;
+        /// The install's dashboard, `https://dashboard.example.com`, or `orbit` for the OOPC console;
         /// the one last signed in to if not given.
         url: Option<String>,
         /// Only print the address to open (on another machine, say).
@@ -80,14 +80,14 @@ enum Command {
     Logout,
     /// Serve coding agents (Claude Code, Codex, Cursor, …) over MCP on stdin and stdout: deploy,
     /// build and runtime logs, rollback, env vars and domains, as whoever is signed in here.
-    /// Agents start it themselves: `claude mcp add forkrail -- forkrail mcp`.
+    /// Agents start it themselves: `claude mcp add orbit -- orbit mcp`.
     Mcp,
     /// Set a project up for coding agents.
     Agent {
         #[command(subcommand)]
         command: AgentCommand,
     },
-    /// Install forkrail on a server of your own (VPS) or in your AWS account. It asks which, checks
+    /// Install orbit on a server of your own (VPS) or in your AWS account. It asks which, checks
     /// first, and changes nothing until the checks pass.
     ///
     /// On a server: an Ubuntu 24.04 or Debian 12 machine (or newer) with 1 GB of memory, over your SSH.
@@ -95,7 +95,7 @@ enum Command {
     ///
     /// In an AWS account: from nothing, and it continues where it stopped when run again. An account
     /// holds one install; one already there is finished or left alone, never installed twice.
-    #[command(after_help = "Say where it goes, and it doesn't ask:\n  forkrail install server            a server of yours; it asks for the address\n  forkrail install root@203.0.113.7  that server\n  forkrail install here              this very machine, if it runs Linux\n  forkrail install aws               your AWS account")]
+    #[command(after_help = "Say where it goes, and it doesn't ask:\n  orbit install server            a server of yours; it asks for the address\n  orbit install root@203.0.113.7  that server\n  orbit install here              this very machine, if it runs Linux\n  orbit install aws               your AWS account")]
     Install {
         /// Where: server, aws, here, or your server as ssh takes it (root@203.0.113.7).
         #[arg(value_name = "WHERE")]
@@ -110,30 +110,30 @@ enum Command {
         /// Only run the checks; change nothing.
         #[arg(long)]
         check: bool,
-        /// Don't ask, on AWS: take the flags, FORKRAIL_CLOUDFLARE_TOKEN and the defaults.
+        /// Don't ask, on AWS: take the flags, ORBIT_CLOUDFLARE_TOKEN and the defaults.
         #[arg(long)]
         yes: bool,
         /// Ask in the terminal, never open a browser.
         #[arg(long)]
         terminal: bool,
         /// Install from this folder's release (a server: this file's) instead of downloading this version's. The Mac app
-        /// passes its environment on, so `open --env FORKRAIL_RELEASE=DIR Forkrail.app` does the same.
-        #[arg(long, env = "FORKRAIL_RELEASE", value_name = "DIR")]
+        /// passes its environment on, so `open --env ORBIT_RELEASE=DIR Orbit.app` does the same.
+        #[arg(long, env = "ORBIT_RELEASE", value_name = "DIR")]
         release: Option<PathBuf>,
-        /// For a server: connect it to Forkrail Cloud afterwards, with the code from there.
-        #[arg(long, value_name = "CODE")]
+        /// For a server: connect it to Orbit Cloud afterwards, with the code from there.
+        #[arg(long, hide = true, value_name = "CODE")]
         cloud: Option<String>,
     },
-    /// Delete everything `forkrail install` made in the account: the router, the analytics box,
+    /// Delete everything `orbit install` made in the account: the router, the analytics box,
     /// the apps and their data, the dashboard, the bucket, the secrets and the DNS records it made.
-    /// An install set up by hand is refused. On a server of one's own, as root: take forkrail off
+    /// An install set up by hand is refused. On a server of one's own, as root: take orbit off
     /// it, with its apps, their data, settings and logs.
     Uninstall {
         /// Don't ask for the domain (on a server, its name) to confirm.
         #[arg(long)]
         yes: bool,
     },
-    /// Update forkrail in an AWS account `forkrail install` installed it in to this CLI's release:
+    /// Update orbit in an AWS account `orbit install` installed it in to this CLI's release:
     /// shows what changes and what it costs, then updates the router (the running one serves until
     /// the new one answers), the functions, the log server and the dashboard (last), each put back
     /// if it doesn't answer. Owners can do the same from the dashboard (Settings > Updates) once
@@ -160,7 +160,7 @@ enum Command {
         #[arg(long, hide = true)]
         by: Option<String>,
     },
-    /// forkrail's release key, for whoever publishes releases: `new DIR` makes one, `sign --key
+    /// orbit's release key, for whoever publishes releases: `new DIR` makes one, `sign --key
     /// KEY FILE` signs a release's .sha256 (deploy/release/publish.sh).
     #[command(hide = true, name = "release-key")]
     ReleaseKey {
@@ -170,9 +170,9 @@ enum Command {
     /// Who this terminal is signed in as, or which AWS account it reaches.
     Whoami,
     /// Deploy DIR: a preview, or production with --prod. The source is uploaded and built in the
-    /// install's builder, signed in (`forkrail login`) or with AWS credentials; --local builds on
-    /// this machine (AWS credentials only). It's what forkrail does with no command: `forkrail`,
-    /// `forkrail DIR`, `forkrail --prod`.
+    /// install's builder, signed in (`orbit login`) or with AWS credentials; --local builds on
+    /// this machine (AWS credentials only). It's what orbit does with no command: `orbit`,
+    /// `orbit DIR`, `orbit --prod`.
     Deploy {
         #[arg(default_value = ".")]
         dir: PathBuf,
@@ -182,7 +182,7 @@ enum Command {
         #[arg(long)]
         project: Option<String>,
         /// Memory size in MB (128-10240) for this deployment only, in every region it runs in.
-        /// Without it: vercel.json's, then the project's setting (`forkrail project NAME
+        /// Without it: vercel.json's, then the project's setting (`orbit project NAME
         /// --memory`, or the dashboard's Functions settings), then 640.
         #[arg(long, value_parser = clap::value_parser!(u32).range(128..=10_240))]
         memory: Option<u32>,
@@ -193,11 +193,11 @@ enum Command {
         #[arg(long, alias = "fluid", value_name = "BOOL", action = clap::ArgAction::Set)]
         concurrent: Option<bool>,
         /// The runtime binary for Linux arm64, for a build on this machine (implies --local). Not
-        /// read from FORKRAIL_BOOTSTRAP here, so a shell with it set still builds in the builder.
+        /// read from ORBIT_BOOTSTRAP here, so a shell with it set still builds in the builder.
         #[arg(long)]
         bootstrap: Option<PathBuf>,
         /// Python 3.13, for pip and the bytecode.
-        #[arg(long, env = "FORKRAIL_PYTHON", default_value = "python3.13")]
+        #[arg(long, env = "ORBIT_PYTHON", default_value = "python3.13")]
         python: String,
         /// Build without what earlier builds kept: the Python requirements are installed again,
         /// and with --remote the project's build cache isn't restored (a new one is written).
@@ -213,7 +213,7 @@ enum Command {
         prebuilt: bool,
         /// With --prod: build and publish the production deployment but leave the project's
         /// production host and custom domains on the current one. It answers on its own
-        /// `<project>-<id>` host, to be checked there, and `forkrail promote <id>` puts it live.
+        /// `<project>-<id>` host, to be checked there, and `orbit promote <id>` puts it live.
         #[arg(long, requires = "prod")]
         skip_domain: bool,
         /// Build in the install's builder (the default): the source is uploaded, built on Lambda's
@@ -228,17 +228,17 @@ enum Command {
         /// Print the whole build log here as it's written: the install's and the framework's
         /// output too. Without it the terminal shows the build's steps and their times, and the
         /// end of the log if the build fails; the whole log is in the dashboard and
-        /// `forkrail inspect ID --logs`. A build on this machine (--local) always prints it.
+        /// `orbit inspect ID --logs`. A build on this machine (--local) always prints it.
         #[arg(long, alias = "verbose")]
         logs: bool,
-        /// Start the build and answer its id without waiting for it to end: `forkrail inspect ID
+        /// Start the build and answer its id without waiting for it to end: `orbit inspect ID
         /// --wait SECONDS` waits for it later. Through a login.
         #[arg(long)]
         no_wait: bool,
     },
     /// Stop a deployment building in the install's builder.
     Cancel { id: String },
-    /// Build DIR into the folder --out, ready for `forkrail publish`: deploy's build, without
+    /// Build DIR into the folder --out, ready for `orbit publish`: deploy's build, without
     /// publishing. With --request nothing is read from AWS, so it runs anywhere.
     Build {
         #[arg(default_value = ".")]
@@ -256,10 +256,10 @@ enum Command {
         #[arg(long, conflicts_with_all = ["prod", "project"])]
         request: Option<PathBuf>,
         /// The runtime binary for Linux arm64.
-        #[arg(long, env = "FORKRAIL_BOOTSTRAP")]
+        #[arg(long, env = "ORBIT_BOOTSTRAP")]
         bootstrap: Option<PathBuf>,
         /// Python 3.13, for pip and the bytecode.
-        #[arg(long, env = "FORKRAIL_PYTHON", default_value = "python3.13")]
+        #[arg(long, env = "ORBIT_PYTHON", default_value = "python3.13")]
         python: String,
         /// Install the Python requirements again, even if they're cached.
         #[arg(long)]
@@ -268,7 +268,7 @@ enum Command {
         #[arg(long)]
         prebuilt: bool,
     },
-    /// Publish a folder `forkrail build` made: the deployment it was built for.
+    /// Publish a folder `orbit build` made: the deployment it was built for.
     Publish {
         out: PathBuf,
         /// As deploy's --memory.
@@ -327,8 +327,8 @@ enum Command {
         disk: Option<Setting<u32>>,
         /// On a server: who goes first when its processor has too much to do. `high` before other
         /// apps, `low` after them. Previews always come last. Applies within seconds.
-        #[arg(long, value_name = "high|normal|low", value_parser = forkrail_cli::busy::parse_priority)]
-        priority: Option<forkrail_common::busy::Priority>,
+        #[arg(long, value_name = "high|normal|low", value_parser = orbit_cli::busy::parse_priority)]
+        priority: Option<orbit_common::busy::Priority>,
         /// On a server: how many seconds (0-60) a visitor waits in line when the app has no time for
         /// more, before the page says that it's busy; `default` is 10.
         #[arg(long, value_name = "SECONDS|default", value_parser = parse_setting::<u32>)]
@@ -345,11 +345,11 @@ enum Command {
         #[arg(long, value_delimiter = ',', value_name = "REGIONS|default")]
         regions: Option<Vec<String>>,
         /// An IAM role by name or ARN, so the app can call AWS without keys in its env vars, or
-        /// `default` for the shared forkrail-worker role.
+        /// `default` for the shared orbit-worker role.
         #[arg(long)]
         role: Option<String>,
         /// Egress targets, comma-separated (`analytics`), or `none`. Each router maps names to
-        /// addresses it reaches (FORKRAIL_EGRESS_TARGETS); the app gets FORKRAIL_EGRESS_<NAME>=host:port.
+        /// addresses it reaches (ORBIT_EGRESS_TARGETS); the app gets ORBIT_EGRESS_<NAME>=host:port.
         #[arg(long, value_delimiter = ',')]
         egress: Option<Vec<String>>,
         /// Its framework preset, by Vercel's name for it (`flask`, `django`, `express`, `hono`,
@@ -371,7 +371,7 @@ enum Command {
         #[arg(long, value_name = "DIR|default")]
         output_directory: Option<String>,
         /// "Auto-assign custom domains": false makes every production deployment wait for
-        /// `forkrail promote` instead of going live; true or `default` puts them live as they're
+        /// `orbit promote` instead of going live; true or `default` puts them live as they're
         /// published.
         #[arg(long, value_name = "BOOL|default", value_parser = parse_setting::<bool>)]
         auto_assign_domains: Option<Setting<bool>>,
@@ -397,10 +397,10 @@ enum Command {
         /// request after a quiet spell doesn't wait for a cold start: 0 keeps none, `auto` as many
         /// as it had in use at once at its busiest in the last day (at least 1), `default` is off (0).
         /// Applies within seconds, without a redeploy.
-        #[arg(long, value_name = "N|auto|default", value_parser = parse_setting::<forkrail_common::routes::KeepWarm>)]
-        keep_warm: Option<Setting<forkrail_common::routes::KeepWarm>>,
+        #[arg(long, value_name = "N|auto|default", value_parser = parse_setting::<orbit_common::routes::KeepWarm>)]
+        keep_warm: Option<Setting<orbit_common::routes::KeepWarm>>,
         /// Web Analytics: `on` counts page views and events from pages that load the script
-        /// (`@vercel/analytics`, `@forkrail/analytics` or a script tag); `off`, the default, keeps
+        /// (`@vercel/analytics`, `@orbit/analytics` or a script tag); `off`, the default, keeps
         /// nothing. Applies within seconds, without a redeploy.
         #[arg(long, value_name = "on|off", value_parser = parse_on_off)]
         analytics: Option<bool>,
@@ -411,7 +411,7 @@ enum Command {
         build_on: Option<bool>,
     },
     /// Make deployment ID production. A preview keeps its preview env vars, so one whose preview
-    /// env differs from production's is refused; `forkrail redeploy ID --prod` publishes its build
+    /// env differs from production's is refused; `orbit redeploy ID --prod` publishes its build
     /// with production's instead.
     Promote {
         id: String,
@@ -447,7 +447,7 @@ enum Command {
     },
     /// List projects, or one project's deployments.
     Ls { project: Option<String> },
-    /// Check that the account has a forkrail install, then save the profile and home region used
+    /// Check that the account has a orbit install, then save the profile and home region used
     /// (--profile, --region) so later commands needn't name them.
     Link,
     /// Show a deployment's record.
@@ -461,7 +461,7 @@ enum Command {
         wait: Option<u64>,
     },
     /// Show or set the dashboard's address. Builds send their log lines there as they run, so
-    /// the dashboard shows them live; FORKRAIL_DASHBOARD_URL overrides it for one command.
+    /// the dashboard shows them live; ORBIT_DASHBOARD_URL overrides it for one command.
     Dashboard {
         /// `https://app.example.com`, or `none`.
         url: Option<String>,
@@ -503,7 +503,7 @@ enum Command {
         project: Option<String>,
     },
     /// Bring a deleted deployment back, exactly as it was, while it can still be restored
-    /// (`forkrail retention --project NAME` lists them).
+    /// (`orbit retention --project NAME` lists them).
     Restore { id: String },
     /// List the stored packages, sources and uploads that no deployment uses any more, in every
     /// region's bucket, and (for the whole install) the static files, manifests, routing programs,
@@ -517,7 +517,7 @@ enum Command {
         yes: bool,
     },
     /// A project's env vars: production's and previews' (used by deployments made after a change,
-    /// never read back) and Development's (for running the app here: `forkrail env pull`). Values
+    /// never read back) and Development's (for running the app here: `orbit env pull`). Values
     /// come from stdin, or a prompt, and are never printed.
     Env {
         #[command(subcommand)]
@@ -549,13 +549,13 @@ enum Command {
     /// deployments. Changes are staged until `publish`; no redeploy needed.
     Redirects {
         #[command(subcommand)]
-        command: forkrail_cli::routing_cli::RedirectsCommand,
+        command: orbit_cli::routing_cli::RedirectsCommand,
     },
     /// A project's own routing rules (rewrites, redirects, statuses, header and query changes),
     /// run in front of its deployments' own. Changes are staged until `publish`; no redeploy needed.
     Routes {
         #[command(subcommand)]
-        command: forkrail_cli::routing_cli::RoutesCommand,
+        command: orbit_cli::routing_cli::RoutesCommand,
     },
     /// Custom domains, which serve a project's production deployment.
     Domains {
@@ -591,51 +591,51 @@ enum Command {
     /// Spend protection: the install's monthly budget, projects' own, and what's paused.
     Spend {
         #[command(subcommand)]
-        command: forkrail_cli::spend_cli::SpendCommand,
+        command: orbit_cli::spend_cli::SpendCommand,
     },
     /// Databases: Postgres, Redis and SQLite made at Neon, Supabase, Prisma Postgres, Upstash or
     /// Turso in your own account there, or any other by its connection string, and connected to
     /// your projects.
     Db {
         #[command(subcommand)]
-        command: forkrail_cli::databases_cli::DbCommand,
+        command: orbit_cli::databases_cli::DbCommand,
     },
     /// Edge Config: small JSON stores your functions read in about a millisecond, with
     /// @vercel/edge-config. Change them here; no redeploy.
     #[command(name = "edge-config")]
     EdgeConfig {
         #[command(subcommand)]
-        command: forkrail_cli::edge_config_cli::EdgeConfigCommand,
+        command: orbit_cli::edge_config_cli::EdgeConfigCommand,
     },
     /// Files: stores for your apps' files, used with @vercel/blob.
     Files {
         #[command(subcommand)]
-        command: forkrail_cli::files_cli::FilesCommand,
+        command: orbit_cli::files_cli::FilesCommand,
     },
     /// Log drains: send a project's logs, or its Web Analytics page views and events, to an HTTPS
     /// endpoint of yours within seconds, in Vercel's formats and signed as Vercel signs them.
     Drains {
         #[command(subcommand)]
-        command: forkrail_cli::drains_cli::DrainsCommand,
+        command: orbit_cli::drains_cli::DrainsCommand,
     },
     /// Who may open a project's deployments: sign-in, password, trusted IPs, bypass secrets.
     Protection {
         #[command(subcommand)]
-        command: forkrail_cli::protection_cli::ProtectionCommand,
+        command: orbit_cli::protection_cli::ProtectionCommand,
     },
     /// A project's firewall (or the install's, with --install): custom rules and IP blocks,
     /// drafted, then published.
     Firewall {
         #[command(subcommand)]
-        command: forkrail_cli::firewall_cli::FirewallCommand,
+        command: orbit_cli::firewall_cli::FirewallCommand,
     },
     /// A project's response cache: invalidate or delete what it kept by tag, or purge it all
     /// (Vercel's `vercel cache`).
     Cache {
         #[command(subcommand)]
-        command: forkrail_cli::purge::CacheCommand,
+        command: orbit_cli::purge::CacheCommand,
     },
-    /// curl a protected deployment, let in as a team member: `forkrail curl URL -- -i`.
+    /// curl a protected deployment, let in as a team member: `orbit curl URL -- -i`.
     Curl {
         url: String,
         /// curl's own arguments, after `--`.
@@ -643,7 +643,7 @@ enum Command {
         args: Vec<String>,
     },
     /// Regions with a router besides the home region (--region), and where projects' functions
-    /// run. A project picks its own function regions: `forkrail project NAME --regions`.
+    /// run. A project picks its own function regions: `orbit project NAME --regions`.
     Regions {
         #[command(subcommand)]
         command: RegionsCommand,
@@ -680,7 +680,7 @@ enum Command {
         /// Keep printing new rows as they come (every 2 seconds).
         #[arg(long, short)]
         follow: bool,
-        /// One request by its id (x-forkrail-request-id), with its invocation and app output.
+        /// One request by its id (x-orbit-request-id), with its invocation and app output.
         #[arg(long)]
         request: Option<String>,
         /// The app's stdout and stderr instead of requests.
@@ -747,7 +747,7 @@ enum ServerCommand {
         #[arg(long, value_name = "BUCKET")]
         to: Option<String>,
         #[command(flatten)]
-        at: forkrail_cli::server_care::At,
+        at: orbit_cli::server_care::At,
         /// Which backups there are, and how the last one went.
         #[arg(long, conflicts_with = "to")]
         list: bool,
@@ -762,7 +762,7 @@ enum ServerCommand {
         #[arg(long, value_name = "BUCKET")]
         from: String,
         #[command(flatten)]
-        at: forkrail_cli::server_care::At,
+        at: orbit_cli::server_care::At,
         /// A backup's name, from --list; the newest if not given.
         #[arg(long)]
         name: Option<String>,
@@ -781,7 +781,7 @@ enum ServerCommand {
     /// before anything is switched. It passes on whoever still comes to this server until DNS is
     /// changed. If something goes wrong on the way, this server goes on as it was.
     Move {
-        /// The new server as `ssh` takes it, such as root@203.0.113.8. Forkrail is installed there if it
+        /// The new server as `ssh` takes it, such as root@203.0.113.8. Orbit is installed there if it
         /// isn't yet.
         #[arg(value_name = "SERVER", required_unless_present = "undo")]
         to: Option<String>,
@@ -802,14 +802,16 @@ enum ServerCommand {
         #[arg(long, value_name = "NUMBER|auto", value_parser = parse_at_once)]
         at_once: Option<Setting<u16>>,
     },
-    /// Connect this server to Forkrail Cloud, with the code from there: projects of your team can then run
+    /// Connect this server to Orbit Cloud, with the code from there: projects of your team can then run
     /// here, with Cloud in front of them for when this server is full or can't be reached. What's on
     /// it stays as it is.
+    #[command(hide = true)]
     Connect {
         #[arg(value_name = "CODE")]
         code: String,
     },
-    /// Take this server back from Forkrail Cloud. The projects from there run on at Cloud.
+    /// Take this server back from Orbit Cloud. The projects from there run on at Cloud.
+    #[command(hide = true)]
     Disconnect,
     /// Look whether everything on this server is well, and say what to do where it isn't: its services,
     /// memory, disk, network, certificates, backups, and what keeps the system safe. Changes nothing.
@@ -850,12 +852,12 @@ fn parse_build_on(value: &str) -> Result<bool, String> {
 }
 
 fn parse_skew_age(value: &str) -> Result<Setting<u64>, String> {
-    forkrail_cli::skew::parse_age(value).map(Setting)
+    orbit_cli::skew::parse_age(value).map(Setting)
 }
 
-/// The skew protection flags of `forkrail project` as a change.
-fn skew_change(enabled: Option<bool>, max_age: Option<Setting<u64>>, threshold: Option<String>, domains: Option<Vec<String>>) -> forkrail_cli::skew::Change {
-    forkrail_cli::skew::Change {
+/// The skew protection flags of `orbit project` as a change.
+fn skew_change(enabled: Option<bool>, max_age: Option<Setting<u64>>, threshold: Option<String>, domains: Option<Vec<String>>) -> orbit_cli::skew::Change {
+    orbit_cli::skew::Change {
         enabled,
         max_age_s: max_age.map(|s| s.0),
         threshold: threshold.map(|t| Some(t.trim().to_owned()).filter(|t| t != "none" && !t.is_empty())),
@@ -921,7 +923,7 @@ enum RegionsCommand {
         name: String,
     },
     /// Make REGION ready for functions: its code bucket and env var key. Picking it for a project
-    /// (in the dashboard, or `forkrail project NAME --regions`) does the same.
+    /// (in the dashboard, or `orbit project NAME --regions`) does the same.
     Setup {
         #[arg(value_name = "REGION")]
         name: String,
@@ -947,7 +949,7 @@ enum GitCommand {
         /// The install's first owner, by GitHub username. Needed with --org; otherwise it's you.
         #[arg(long)]
         owner: Option<String>,
-        /// The app's name on GitHub; defaults to "forkrail (<base domain>)".
+        /// The app's name on GitHub; defaults to "orbit (<base domain>)".
         #[arg(long)]
         name: Option<String>,
         /// Another address the dashboard is, or will be, served at (repeatable), such as
@@ -957,7 +959,7 @@ enum GitCommand {
         /// Make a new app although the install has one.
         #[arg(long)]
         replace: bool,
-        /// Store the app `forkrail install` made earlier, kept in FILE, instead of making one.
+        /// Store the app `orbit install` made earlier, kept in FILE, instead of making one.
         #[arg(long, hide = true, value_name = "FILE")]
         from: Option<PathBuf>,
     },
@@ -972,7 +974,7 @@ enum GitCommand {
     },
     /// List the folders with an app in a repository, and the one a new project deploys.
     Folders {
-        /// OWNER/NAME, one of `forkrail git repos`.
+        /// OWNER/NAME, one of `orbit git repos`.
         repo: String,
         /// The branch to look at; the repository's default branch if not given.
         #[arg(long)]
@@ -982,7 +984,7 @@ enum GitCommand {
     /// branch to production and any other branch to a preview.
     Connect {
         project: String,
-        /// OWNER/NAME, one of `forkrail git repos`.
+        /// OWNER/NAME, one of `orbit git repos`.
         repo: String,
         /// The branch whose pushes go to production; the repository's default branch if not given.
         #[arg(long)]
@@ -1018,7 +1020,7 @@ enum StateCommand {
     /// every write is copied to the table) or `dynamodb` (the table is read; the bucket keeps a
     /// copy of every write unless --no-s3-copy). Refused when a change would lose writes.
     Mode {
-        mode: forkrail_cli::table::Mode,
+        mode: orbit_cli::table::Mode,
         /// With `dynamodb`: stop copying writes to the bucket. Going back is then refused.
         #[arg(long)]
         no_s3_copy: bool,
@@ -1134,9 +1136,9 @@ enum RetentionCommand {
 }
 
 /// One retention op, through the install or its API.
-async fn retention_ask(via: &DomainsVia<'_>, op: forkrail_cli::retention::RetentionOp) -> Result<serde_json::Value> {
+async fn retention_ask(via: &DomainsVia<'_>, op: orbit_cli::retention::RetentionOp) -> Result<serde_json::Value> {
     match via {
-        DomainsVia::Aws(ctx) => forkrail_cli::retention::run(ctx, op, None).await,
+        DomainsVia::Aws(ctx) => orbit_cli::retention::run(ctx, op, None).await,
         DomainsVia::Api(client) => {
             let changes = op.changes();
             let body = serde_json::to_value(&op)?;
@@ -1146,13 +1148,13 @@ async fn retention_ask(via: &DomainsVia<'_>, op: forkrail_cli::retention::Retent
 }
 
 /// A period as typed: `default` goes back to what's under it.
-fn period_arg(value: Option<String>) -> Result<Option<Option<forkrail_cli::retention::Period>>> {
-    value.map(|v| if v.trim() == "default" { Ok(None) } else { forkrail_cli::retention::Period::parse(&v).map(Some) }).transpose()
+fn period_arg(value: Option<String>) -> Result<Option<Option<orbit_cli::retention::Period>>> {
+    value.map(|v| if v.trim() == "default" { Ok(None) } else { orbit_cli::retention::Period::parse(&v).map(Some) }).transpose()
 }
 
-/// `forkrail retention …`, through the install or its API.
+/// `orbit retention …`, through the install or its API.
 async fn retention_command(via: DomainsVia<'_>, command: Option<RetentionCommand>, project: Option<String>) -> Result<()> {
-    use forkrail_cli::retention::{self, InstallView, PolicyChange, ProjectView, RetentionOp, Swept};
+    use orbit_cli::retention::{self, InstallView, PolicyChange, ProjectView, RetentionOp, Swept};
     let show = |answer: serde_json::Value, project: bool| -> Result<()> {
         if project {
             retention::print_view(&serde_json::from_value::<ProjectView>(answer).context("the policy, as the install gave it")?);
@@ -1206,10 +1208,10 @@ async fn retention_command(via: DomainsVia<'_>, command: Option<RetentionCommand
     }
 }
 
-/// `forkrail restore ID`, through the install or its API.
+/// `orbit restore ID`, through the install or its API.
 async fn restore_command(via: DomainsVia<'_>, id: String) -> Result<()> {
-    let answer = retention_ask(&via, forkrail_cli::retention::RetentionOp::Restore { id }).await?;
-    let restored: forkrail_cli::retention::Restored = serde_json::from_value(answer).context("the restore, as the install gave it")?;
+    let answer = retention_ask(&via, orbit_cli::retention::RetentionOp::Restore { id }).await?;
+    let restored: orbit_cli::retention::Restored = serde_json::from_value(answer).context("the restore, as the install gave it")?;
     let at = if restored.hosts.is_empty() { String::new() } else { format!(": {}", restored.hosts.join(", ")) };
     eprintln!("==> {}: {} is back{at}", restored.project, restored.id);
     Ok(())
@@ -1257,9 +1259,9 @@ enum DeployHooksCommand {
     Rm { project: String, id: String },
 }
 
-/// `forkrail deploy-hooks …`, through the install or its API.
+/// `orbit deploy-hooks …`, through the install or its API.
 async fn deploy_hooks_command(via: DomainsVia<'_>, command: DeployHooksCommand) -> Result<()> {
-    use forkrail_cli::deploy_hooks::{self, DeployHooksOp};
+    use orbit_cli::deploy_hooks::{self, DeployHooksOp};
     let op = match command {
         DeployHooksCommand::Ls { project } => DeployHooksOp::List { project },
         DeployHooksCommand::Create { project, name, branch } => DeployHooksOp::Create { project, name, branch },
@@ -1281,7 +1283,7 @@ async fn deploy_hooks_command(via: DomainsVia<'_>, command: DeployHooksCommand) 
         "list" => {
             let hooks = answer["hooks"].as_array().cloned().unwrap_or_default();
             if answer["connected"] == false {
-                eprintln!("{project} has no connected repository: a deploy hook builds a branch of one (`forkrail git connect`)");
+                eprintln!("{project} has no connected repository: a deploy hook builds a branch of one (`orbit git connect`)");
             }
             if hooks.is_empty() {
                 eprintln!("{project} has no deploy hooks");
@@ -1300,7 +1302,7 @@ async fn deploy_hooks_command(via: DomainsVia<'_>, command: DeployHooksCommand) 
             match answer["url"].as_str() {
                 Some(url) => println!("{url}"),
                 None => {
-                    eprintln!("note: the install has no dashboard address (`forkrail dashboard URL`), and the dashboard is what answers hooks: the URL is <dashboard>{}/{project}/<secret>", deploy_hooks::PATH);
+                    eprintln!("note: the install has no dashboard address (`orbit dashboard URL`), and the dashboard is what answers hooks: the URL is <dashboard>{}/{project}/<secret>", deploy_hooks::PATH);
                     println!("{}", answer["secret"].as_str().unwrap_or_default());
                 }
             }
@@ -1310,9 +1312,9 @@ async fn deploy_hooks_command(via: DomainsVia<'_>, command: DeployHooksCommand) 
     Ok(())
 }
 
-/// `forkrail schedules …`, through the install or its API.
+/// `orbit schedules …`, through the install or its API.
 async fn schedules_command(via: DomainsVia<'_>, command: SchedulesCommand) -> Result<()> {
-    use forkrail_cli::schedules::{self, SchedulesOp};
+    use orbit_cli::schedules::{self, SchedulesOp};
     let op = match command {
         SchedulesCommand::Ls { project } => SchedulesOp::List { project },
         SchedulesCommand::Run { project, name } => SchedulesOp::Run { project, key: name },
@@ -1330,7 +1332,7 @@ async fn schedules_command(via: DomainsVia<'_>, command: SchedulesCommand) -> Re
     };
     if name == "run" {
         let started: schedules::Started = serde_json::from_value(answer).context("the run, as the install gave it")?;
-        eprintln!("==> {} of {}: run {} sent; `forkrail logs {} --since 5m` shows it within seconds", started.key, started.project, started.run, started.project);
+        eprintln!("==> {} of {}: run {} sent; `orbit logs {} --since 5m` shows it within seconds", started.key, started.project, started.run, started.project);
         return Ok(());
     }
     let view = if name == "sync" { answer["schedules"].clone() } else { answer };
@@ -1343,7 +1345,7 @@ impl DomainsCommand {
     /// The op it asks for (domains.rs), for the install or its API.
     fn op(self) -> Result<domains::DomainsOp> {
         use domains::DomainsOp;
-        let redirect = |to: Option<String>, status: u16| to.map(|to| forkrail_common::routes::DomainRedirect { to: forkrail_common::routes::normalize_host(&to), status });
+        let redirect = |to: Option<String>, status: u16| to.map(|to| orbit_common::routes::DomainRedirect { to: orbit_common::routes::normalize_host(&to), status });
         Ok(match self {
             DomainsCommand::Add { domain, project, project_flag, redirect: to, status, branch } => DomainsOp::Add {
                 domain,
@@ -1365,7 +1367,7 @@ impl DomainsCommand {
     }
 }
 
-/// `forkrail domains …`, through the install or its API: the op, then what it answers, printed.
+/// `orbit domains …`, through the install or its API: the op, then what it answers, printed.
 async fn domains_command(via: DomainsVia<'_>, command: DomainsCommand) -> Result<()> {
     let what = match &command {
         DomainsCommand::Add { .. } => "added",
@@ -1399,7 +1401,7 @@ async fn domains_command(via: DomainsVia<'_>, command: DomainsCommand) -> Result
     }
     domains::print_view(&view);
     if what == "asked to be checked again" {
-        eprintln!("\n==> the router looks within seconds: `forkrail domains inspect {}` shows what it found", view.name);
+        eprintln!("\n==> the router looks within seconds: `orbit domains inspect {}` shows what it found", view.name);
     }
     Ok(())
 }
@@ -1464,7 +1466,7 @@ enum EnvCommand {
         yes: bool,
     },
     /// Run a command with the Development variables (or --environment's), writing no file:
-    /// `forkrail env run -- next dev`. A variable already set here keeps its value.
+    /// `orbit env run -- next dev`. A variable already set here keeps its value.
     Run {
         #[arg(long)]
         project: Option<String>,
@@ -1491,15 +1493,15 @@ enum EnvCommand {
 struct MaxWorkers(Option<u32>);
 
 fn parse_disk(value: &str) -> Result<Setting<u32>, String> {
-    forkrail_cli::disks::parse(value).map(Setting)
+    orbit_cli::disks::parse(value).map(Setting)
 }
 
 fn parse_overflow(value: &str) -> Result<Setting<String>, String> {
-    forkrail_cli::busy::parse_overflow(value).map(Setting)
+    orbit_cli::busy::parse_overflow(value).map(Setting)
 }
 
 fn parse_at_once(value: &str) -> Result<Setting<u16>, String> {
-    let most = forkrail_common::boxes::BUILD_SLOTS.len() as u16;
+    let most = orbit_common::boxes::BUILD_SLOTS.len() as u16;
     match value.parse::<u16>() {
         _ if value == "auto" => Ok(Setting(None)),
         Ok(n) if (1..=most).contains(&n) => Ok(Setting(Some(n))),
@@ -1544,14 +1546,14 @@ fn targets(named: &[TargetArg], default: &[EnvTarget]) -> Vec<EnvTarget> {
 }
 
 fn main() {
-    if let Some(end) = forkrail_cli::askpass::asked() {
+    if let Some(end) = orbit_cli::askpass::asked() {
         std::process::exit(end);
     }
     // SAFETY: nothing else runs yet: tokio's threads start below.
-    unsafe { forkrail_cli::place::adopt_server() };
+    unsafe { orbit_cli::place::adopt_server() };
     let tell = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |panic| {
-        // `forkrail ls | head`: whoever read this has seen enough. (On Windows it's error 232.)
+        // `orbit ls | head`: whoever read this has seen enough. (On Windows it's error 232.)
         let why = panic.payload_as_str().unwrap_or_default();
         if why.starts_with("failed printing to stdout") && (why.contains("Broken pipe") || why.contains("os error 232")) {
             std::process::exit(141);
@@ -1564,12 +1566,12 @@ fn main() {
 #[tokio::main]
 async fn start() {
     let args = deploy_by_default(std::env::args_os().collect(), |path| path.exists());
-    let command = if forkrail_cli::place::on_server() { on_a_server(Cli::command()) } else { Cli::command() };
+    let command = if orbit_cli::place::on_server() { on_a_server(Cli::command()) } else { Cli::command() };
     let cli = Cli::from_arg_matches(&command.get_matches_from(args)).unwrap_or_else(|e| e.exit());
     let json = cli.json;
     if let Err(e) = run(cli).await {
         if json {
-            println!("{}", serde_json::to_string_pretty(&forkrail_cli::agent::error_value(&e)).unwrap_or_default());
+            println!("{}", serde_json::to_string_pretty(&orbit_cli::agent::error_value(&e)).unwrap_or_default());
         } else {
             eprintln!("error: {e:#}");
         }
@@ -1588,12 +1590,12 @@ fn on_a_server(cli: clap::Command) -> clap::Command {
         .mut_subcommand("project", |project| LAMBDA_SETTINGS.iter().fold(project, |c, setting| c.mut_arg(setting, |a| a.hide(true))))
 }
 
-/// Deploy is the command when none is named, as with `vercel`: `forkrail` deploys a preview of
-/// this folder, `forkrail DIR` one of DIR, and `forkrail --prod` or `forkrail DIR --prod`
+/// Deploy is the command when none is named, as with `vercel`: `orbit` deploys a preview of
+/// this folder, `orbit DIR` one of DIR, and `orbit --prod` or `orbit DIR --prod`
 /// production. So after any of the global flags, `deploy` goes in front of nothing at all, of
 /// one of deploy's flags, or of a folder: an argument that isn't a command's name and is there
 /// (`is_there`) or is written as a path (`./app`, `../app`, `/srv/app`), so that deploy says a
-/// missing one is missing. A command wins over a folder of its name; `forkrail ./build` deploys
+/// missing one is missing. A command wins over a folder of its name; `orbit ./build` deploys
 /// that one. Anything else is clap's to answer: a command, --help, --version, or an error that
 /// suggests the command a typo meant.
 fn deploy_by_default(mut args: Vec<std::ffi::OsString>, is_there: impl Fn(&std::path::Path) -> bool) -> Vec<std::ffi::OsString> {
@@ -1611,7 +1613,7 @@ fn deploy_by_default(mut args: Vec<std::ffi::OsString>, is_there: impl Fn(&std::
                 break deploy.get_arguments().any(|a| a.get_long() == Some(name));
             };
             i += if *takes_value && !flag.contains('=') { 2 } else { 1 };
-            // `forkrail --profile` with no name: clap's to say so.
+            // `orbit --profile` with no name: clap's to say so.
             if i > args.len() {
                 break false;
             }
@@ -1629,7 +1631,7 @@ fn deploy_by_default(mut args: Vec<std::ffi::OsString>, is_there: impl Fn(&std::
 }
 
 async fn run(cli: Cli) -> Result<()> {
-    // A folder deploy refuses (the home folder, say, where `forkrail` alone deploys) is refused
+    // A folder deploy refuses (the home folder, say, where `orbit` alone deploys) is refused
     // before anything is asked of AWS or the dashboard.
     if let Command::Deploy { dir, .. } = &cli.command {
         deploy::project_dir(dir)?;
@@ -1644,17 +1646,17 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Login { url, no_browser } => return login::login(url.clone(), *no_browser).await,
         Command::Install { place, domain, email, check, yes, terminal, release, cloud } => {
             if (cli.region.is_some() || cli.profile.is_some()) && place.as_deref().is_some_and(|place| place != "aws") {
-                bail!("--region and --profile are for an install on AWS (`forkrail install aws`)");
+                bail!("--region and --profile are for an install on AWS (`orbit install aws`)");
             }
             if cloud.is_some() && place.as_deref() == Some("aws") {
-                bail!("--cloud is for a server of your own (`forkrail install server`)");
+                bail!("--cloud is for a server of your own (`orbit install server`)");
             }
-            if cloud.as_deref().is_some_and(|code| !forkrail_cli::server_install::whole_code(code)) {
-                bail!("that isn't a whole code: copy the command from Forkrail Cloud again");
+            if cloud.as_deref().is_some_and(|code| !orbit_cli::server_install::whole_code(code)) {
+                bail!("that isn't a whole code: copy the command from Orbit Cloud again");
             }
             let place = match place.as_deref() {
-                None if forkrail_cli::place::on_server() => bail!("forkrail runs on this server already: `forkrail upgrade` brings it up to date"),
-                Some("aws") if forkrail_cli::place::on_server() => bail!("this server has forkrail, and its settings: run `forkrail install aws` on your computer"),
+                None if orbit_cli::place::on_server() => bail!("orbit runs on this server already: `orbit upgrade` brings it up to date"),
+                Some("aws") if orbit_cli::place::on_server() => bail!("this server has orbit, and its settings: run `orbit install aws` on your computer"),
                 None => None,
                 Some("aws") => Some(install::page::Place::Aws),
                 Some("server" | "vps") => Some(install::page::Place::Server),
@@ -1662,11 +1664,11 @@ async fn run(cli: Cli) -> Result<()> {
                     if email.is_some() || *yes || *terminal {
                         bail!("--email, --yes and --terminal are for an install on AWS");
                     }
-                    let options = forkrail_cli::server_install::Options { server: server.to_owned(), domain: domain.clone(), check_only: *check, release: release.clone(), for_move: false, cloud: cloud.clone() };
+                    let options = orbit_cli::server_install::Options { server: server.to_owned(), domain: domain.clone(), check_only: *check, release: release.clone(), for_move: false, cloud: cloud.clone() };
                     return match server {
-                        "here" if install::HERE => forkrail_cli::server_install::install_here(options).await,
-                        "here" => bail!("forkrail runs on Linux, so it can't go on this computer. `forkrail install server` sets up a server of yours"),
-                        _ => forkrail_cli::server_install::install(options).await,
+                        "here" if install::HERE => orbit_cli::server_install::install_here(options).await,
+                        "here" => bail!("orbit runs on Linux, so it can't go on this computer. `orbit install server` sets up a server of yours"),
+                        _ => orbit_cli::server_install::install(options).await,
                     };
                 }
             };
@@ -1684,37 +1686,37 @@ async fn run(cli: Cli) -> Result<()> {
             };
             return install::install(options).await;
         }
-        Command::Uninstall { yes } if forkrail_cli::place::on_server() => return forkrail_cli::server_install::uninstall(*yes).await,
+        Command::Uninstall { yes } if orbit_cli::place::on_server() => return orbit_cli::server_install::uninstall(*yes).await,
         Command::Uninstall { yes } => {
             let options = install::uninstall::Options { profile: cli.profile.clone(), region: cli.region.clone(), yes: *yes };
             return install::uninstall::uninstall(options).await;
         }
         // On a server it asks its store too, below.
-        Command::Upgrade { .. } if forkrail_cli::place::on_server() => {}
+        Command::Upgrade { .. } if orbit_cli::place::on_server() => {}
         Command::Upgrade { to: Some(_), .. } => bail!("--to is for a server of your own: an install on AWS goes to this CLI's release"),
         Command::Upgrade { back, check, yes, release, .. } => {
             let options = install::upgrade::Options { profile: cli.profile.clone(), back: *back, check: *check, yes: *yes, release: release.clone() };
             return install::upgrade::upgrade(options).await;
         }
-        Command::Server { .. } if !forkrail_cli::place::on_server() => bail!("this is for a server of your own: run it there, as root"),
+        Command::Server { .. } if !orbit_cli::place::on_server() => bail!("this is for a server of your own: run it there, as root"),
         Command::ReleaseKey { command: ReleaseKeyCommand::New { dir } } => return install::sign::new_key(dir),
         Command::ReleaseKey { command: ReleaseKeyCommand::Sign { key, file } } => return install::sign::sign_file(key, file),
         Command::Logout => return login::logout().await,
-        Command::Mcp => return forkrail_cli::mcp::serve().await,
+        Command::Mcp => return orbit_cli::mcp::serve().await,
         Command::Agent { command: AgentCommand::Init { dir, project } } => return agent_init(dir, project.as_deref(), cli.json),
         _ => {}
     }
     // Signed in, the commands the install's API serves go through it, as that person: nothing
     // here then needs AWS credentials. An administrator's own credentials are used when asked for.
-    let direct = cli.aws || cli.profile.is_some() || std::env::var("FORKRAIL_AWS").is_ok_and(|v| !v.is_empty() && v != "0");
+    let direct = cli.aws || cli.profile.is_some() || std::env::var("ORBIT_AWS").is_ok_and(|v| !v.is_empty() && v != "0");
     let signed_in = if direct { None } else { login::resolve(|name| std::env::var(name).ok(), login::load()?)? };
     let doctor = matches!(cli.command, Command::Server { command: ServerCommand::Doctor });
     if cli.json && !doctor {
         if direct {
-            bail!("--json is answered through a login (`forkrail login`), not with AWS credentials");
+            bail!("--json is answered through a login (`orbit login`), not with AWS credentials");
         }
         let Some(saved) = &signed_in else {
-            return Err(api::Refused { status: 401, code: Some("sign_in".into()), message: "this terminal isn't signed in: `forkrail login`".into() }.into());
+            return Err(api::Refused { status: 401, code: Some("sign_in".into()), message: "this terminal isn't signed in: `orbit login`".into() }.into());
         };
         return as_json(&api::Client::new(saved)?, cli.command).await;
     }
@@ -1729,10 +1731,10 @@ async fn run(cli: Cli) -> Result<()> {
         loader = loader.profile_name(profile);
     }
     // A browser sign-in (`aws login`, or the installer's) is refreshed where it began.
-    if let Some(provider) = forkrail_cli::aws_signin::pinned(resolved.profile.as_deref()) {
+    if let Some(provider) = orbit_cli::aws_signin::pinned(resolved.profile.as_deref()) {
         loader = loader.credentials_provider(provider);
     }
-    if forkrail_cli::place::on_server() {
+    if orbit_cli::place::on_server() {
         // The store is one program there, back a second or two after an upgrade or a restart.
         loader = loader.retry_config(aws_config::retry::RetryConfig::standard().with_max_attempts(8).with_initial_backoff(Duration::from_millis(500)).with_max_backoff(Duration::from_secs(3)));
     }
@@ -1740,46 +1742,46 @@ async fn run(cli: Cli) -> Result<()> {
     if let Command::Upgrade { back, check, release, to, by, .. } = cli.command {
         // Nor may what there is work here.
         let ctx = Ctx::connect(config, &resolved.region, None).await.ok();
-        let options = forkrail_cli::server_upgrade::Options { check_only: check, back, release, to, by };
-        return forkrail_cli::server_upgrade::upgrade(ctx.as_ref(), &options).await;
+        let options = orbit_cli::server_upgrade::Options { check_only: check, back, release, to, by };
+        return orbit_cli::server_upgrade::upgrade(ctx.as_ref(), &options).await;
     }
     if doctor {
         // As here: a store that doesn't answer is something to say.
         let ctx = Ctx::connect(config, &resolved.region, None).await.ok();
-        return forkrail_cli::doctor::doctor(ctx.as_ref(), cli.json).await;
+        return orbit_cli::doctor::doctor(ctx.as_ref(), cli.json).await;
     }
     #[cfg(unix)]
     if let Command::Server { command: ServerCommand::Move { undo: true, .. } } = cli.command {
         // Its store is started first.
-        forkrail_cli::server_move::undo().await?;
-        return forkrail_cli::server_move::undone(Ctx::connect(config, &resolved.region, None).await.ok().as_ref()).await;
+        orbit_cli::server_move::undo().await?;
+        return orbit_cli::server_move::undone(Ctx::connect(config, &resolved.region, None).await.ok().as_ref()).await;
     }
     if let Command::Server { command: ServerCommand::Restore { from, at, name, list, domain, yes } } = cli.command {
         // What's there may not work any more: that's what a backup is for.
         let ctx = Ctx::connect(config, &resolved.region, None).await.ok();
-        return forkrail_cli::server_care::restore(ctx.as_ref(), &forkrail_cli::server_care::Restore { from, at, name, list, domain, yes }).await;
+        return orbit_cli::server_care::restore(ctx.as_ref(), &orbit_cli::server_care::Restore { from, at, name, list, domain, yes }).await;
     }
     let ctx = Ctx::connect(config, &resolved.region, resolved.bucket.as_deref()).await.map_err(|e| {
-        if forkrail_cli::place::on_server() {
+        if orbit_cli::place::on_server() {
             #[cfg(unix)]
-            if let Some(to) = forkrail_cli::server_move::moved_to() {
-                return anyhow::anyhow!("this server's apps have moved to {to}: run it there. `forkrail server move --undo` starts them here again");
+            if let Some(to) = orbit_cli::server_move::moved_to() {
+                return anyhow::anyhow!("this server's apps have moved to {to}: run it there. `orbit server move --undo` starts them here again");
             }
-            return anyhow::anyhow!("Forkrail's own store doesn't answer on this server, and `forkrail server doctor` says why: {e}");
+            return anyhow::anyhow!("Orbit's own store doesn't answer on this server, and `orbit server doctor` says why: {e}");
         }
         if signed_in.is_none() && !direct && resolved.profile.is_none() {
-            let login = login::last().map_or_else(|| "`forkrail login https://<your dashboard>`".to_owned(), |api| format!("`forkrail login` signs it in to {api} again"));
+            let login = login::last().map_or_else(|| "`orbit login https://<your dashboard>`".to_owned(), |api| format!("`orbit login` signs it in to {api} again"));
             // The SDK's own words for it are twenty lines.
             let aws = if e.to_string().contains("no credentials found") { "this computer has none".to_owned() } else { format!("this computer's didn't work: {e}") };
-            return anyhow::anyhow!("this terminal isn't signed in: {login}\nAn install on AWS works without that, with AWS credentials, and {aws}\nFor those: aws login, aws sso login, or a profile's name with --profile; `forkrail link` saves it");
+            return anyhow::anyhow!("this terminal isn't signed in: {login}\nAn install on AWS works without that, with AWS credentials, and {aws}\nFor those: aws login, aws sso login, or a profile's name with --profile; `orbit link` saves it");
         }
         let who = resolved.profile.as_deref().map_or_else(|| "the default AWS credentials".to_owned(), |p| format!("AWS profile {p}"));
         let hint = match (&signed_in, login::load().ok().flatten()) {
             (Some(_), _) => "\nthis command isn't served through a login yet: it needs the install's own AWS credentials",
-            (None, None) if !direct => "\nwithout AWS credentials: `forkrail login https://<the install's dashboard>` signs this terminal in instead",
+            (None, None) if !direct => "\nwithout AWS credentials: `orbit login https://<the install's dashboard>` signs this terminal in instead",
             _ => "",
         };
-        anyhow::anyhow!("{who}: {e}\nsign in again (aws login, aws sso login), or name another profile with --profile; `forkrail link` saves it{hint}")
+        anyhow::anyhow!("{who}: {e}\nsign in again (aws login, aws sso login), or name another profile with --profile; `orbit link` saves it{hint}")
     })?;
 
     // An install that needs a newer CLI says so before anything is read or written.
@@ -1793,21 +1795,21 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Whoami => {
             let Install { account, home_region, bucket, .. } = &ctx.install;
             let with = resolved.profile.as_deref().map_or_else(|| "the default AWS credentials".to_owned(), |p| format!("AWS profile {p}"));
-            match forkrail_cli::place::on_server() {
+            match orbit_cli::place::on_server() {
                 true => println!("root on this server, whose install it reaches"),
                 false => println!("AWS account {account} with {with}: the install in {home_region}, s3://{bucket}"),
             }
             match login::load()? {
                 Some(saved) if direct => println!("also signed in to {} as {} (not used: AWS credentials were asked for)", saved.api, saved.login),
                 Some(saved) => println!("also signed in to {} as {}", saved.api, saved.login),
-                None => println!("not signed in to a dashboard (`forkrail login`)"),
+                None => println!("not signed in to a dashboard (`orbit login`)"),
             }
             Ok(())
         }
         Command::Link => link(&ctx, &resolved).await,
         // Built in the builder unless asked for this machine (--local), or given what only a
         // local build uses (--prebuilt, --bootstrap).
-        Command::Deploy { no_wait: true, .. } => bail!("--no-wait goes through a login (`forkrail login`): with AWS credentials a deploy waits for its build"),
+        Command::Deploy { no_wait: true, .. } => bail!("--no-wait goes through a login (`orbit login`): with AWS credentials a deploy waits for its build"),
         Command::Deploy { dir, prod, project, memory, concurrent, same_source, skip_domain, no_cache, logs, local: false, prebuilt: false, bootstrap: None, .. } => {
             remote::deploy(&ctx, remote::RemoteDeploy { dir, prod, project, memory, concurrent, same_source, skip_domain, no_cache, logs }).await
         }
@@ -1828,9 +1830,9 @@ async fn run(cli: Cli) -> Result<()> {
             };
             let target = if prod { Target::Production } else { Target::Preview };
             // The commit first: a preview of a branch gets the branch's own preview values.
-            let git = forkrail_cli::git::commit(&dir);
+            let git = orbit_cli::git::commit(&dir);
             let dest = Destination::read(&ctx, &project, target, git.as_ref()).await?;
-            let mut request = dest.request(&forkrail_common::random_hex(4));
+            let mut request = dest.request(&orbit_common::random_hex(4));
             request.git = git;
             build_into(dir, out, request, bootstrap, python, no_cache, prebuilt).await
         }
@@ -1839,7 +1841,7 @@ async fn run(cli: Cli) -> Result<()> {
             let built = Build::read(&out)?;
             let dest = Destination::read(&ctx, &built.project, built.target, built.git.as_ref()).await?;
             if built.target == Target::Production && !skip_domain {
-                forkrail_cli::install::upgrade::refuse_dashboard(&ctx, &built.project, forkrail_cli::state::now_ms()).await?;
+                orbit_cli::install::upgrade::refuse_dashboard(&ctx, &built.project, orbit_cli::state::now_ms()).await?;
             }
             let opts = publish::Options { memory, concurrent, skip_domain, same_source, redeploy_of: None, no_cache: false };
             publish::publish(&ctx, &dest, Files::Folder(&out), &built, &opts, started).await.map(|_| ())
@@ -1855,7 +1857,7 @@ async fn run(cli: Cli) -> Result<()> {
                 max_inflight: max_inflight.map(|s| s.0),
                 copies: copies.map(|s| s.0),
                 disk_gb: disk.map(|s| s.0),
-                busy: forkrail_cli::busy::Change { priority: priority.map(Some), wait_s: wait.map(|s| s.0), overflow: overflow.map(|s| s.0) },
+                busy: orbit_cli::busy::Change { priority: priority.map(Some), wait_s: wait.map(|s| s.0), overflow: overflow.map(|s| s.0) },
                 role: role.map(|r| Some(r).filter(|r| r != "default")),
                 egress,
                 framework: framework.map(|f| Some(f.trim().to_owned()).filter(|f| f != "auto" && !f.is_empty())),
@@ -1910,14 +1912,14 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Inspect { id, logs: false, .. } => inspect(&ctx, &id).await,
         Command::Inspect { id, logs: true, .. } => inspect_logs(&ctx, &id).await,
         Command::Dashboard { url } => dashboard(&ctx, url).await,
-        Command::SignIn { first } => forkrail_cli::sign_in::link(&ctx, first).await,
-        Command::OwnDashboard { file } => forkrail_cli::server_dashboard::put(ctx, &file).await,
+        Command::SignIn { first } => orbit_cli::sign_in::link(&ctx, first).await,
+        Command::OwnDashboard { file } => orbit_cli::server_dashboard::put(ctx, &file).await,
         Command::Rm { id: Some(id), .. } => deploy::remove(&ctx, &id).await,
         Command::Rm { project: Some(project), yes, .. } => {
             confirm_delete(&project, yes)?;
-            forkrail_cli::project::delete(&ctx, &project).await?;
+            orbit_cli::project::delete(&ctx, &project).await?;
             // What the dashboard keeps of it, which a delete through the dashboard removes itself.
-            if let Err(e) = forkrail_cli::project::forget_dashboard_items(&ctx, &project).await {
+            if let Err(e) = orbit_cli::project::forget_dashboard_items(&ctx, &project).await {
                 eprintln!("warning: the dashboard's protection settings for {project} are left: {e:#}");
             }
             Ok(())
@@ -1978,7 +1980,7 @@ async fn run(cli: Cli) -> Result<()> {
             Ok(())
         }
         Command::Git { command: GitCommand::Deploy { project, branch } } => {
-            let Some(link) = project_record(&ctx, &project).await?.git else { bail!("{project} has no connected repository: `forkrail git connect {project} OWNER/NAME`") };
+            let Some(link) = project_record(&ctx, &project).await?.git else { bail!("{project} has no connected repository: `orbit git connect {project} OWNER/NAME`") };
             let api = connect::Api::connect(&ctx).await?;
             let push = connect::Push { project, repo_id: link.repo_id, branch: branch.unwrap_or(link.production_branch), sha: None, before: None, pusher: git::deployer(&std::env::current_dir()?), hook: None, no_cache: false, webhook: false, pusher_role: None };
             match connect::pushed(&ctx, &api, push).await? {
@@ -1997,56 +1999,56 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Domains { command } => domains_command(DomainsVia::Aws(&ctx), command).await,
         Command::Schedules { command } => schedules_command(DomainsVia::Aws(&ctx), command).await,
         Command::DeployHooks { command } => deploy_hooks_command(DomainsVia::Aws(&ctx), command).await,
-        Command::Protection { command } => forkrail_cli::protection_cli::run(forkrail_cli::routing_cli::Via::Aws(&ctx), command).await,
-        Command::Spend { command } => forkrail_cli::spend_cli::run(forkrail_cli::routing_cli::Via::Aws(&ctx), command).await,
-        Command::Db { command } => forkrail_cli::databases_cli::run(forkrail_cli::routing_cli::Via::Aws(&ctx), command).await,
-        Command::EdgeConfig { command } => forkrail_cli::edge_config_cli::run(forkrail_cli::routing_cli::Via::Aws(&ctx), command).await,
-        Command::Files { command } => forkrail_cli::files_cli::run(forkrail_cli::routing_cli::Via::Aws(&ctx), command).await,
-        Command::Queues { command } => forkrail_cli::jobs_cli::queues(forkrail_cli::routing_cli::Via::Aws(&ctx), command).await,
-        Command::Workflows { command } => forkrail_cli::jobs_cli::workflows(forkrail_cli::routing_cli::Via::Aws(&ctx), command).await,
-        Command::Drains { command } => forkrail_cli::drains_cli::run(forkrail_cli::routing_cli::Via::Aws(&ctx), command).await,
-        Command::Curl { url, args } => forkrail_cli::protection_cli::curl(forkrail_cli::routing_cli::Via::Aws(&ctx), &url, &args).await,
-        Command::Firewall { command } => forkrail_cli::firewall_cli::run(forkrail_cli::routing_cli::Via::Aws(&ctx), command).await,
-        Command::Cache { command } => forkrail_cli::purge::run_cli(forkrail_cli::routing_cli::Via::Aws(&ctx), command).await,
+        Command::Protection { command } => orbit_cli::protection_cli::run(orbit_cli::routing_cli::Via::Aws(&ctx), command).await,
+        Command::Spend { command } => orbit_cli::spend_cli::run(orbit_cli::routing_cli::Via::Aws(&ctx), command).await,
+        Command::Db { command } => orbit_cli::databases_cli::run(orbit_cli::routing_cli::Via::Aws(&ctx), command).await,
+        Command::EdgeConfig { command } => orbit_cli::edge_config_cli::run(orbit_cli::routing_cli::Via::Aws(&ctx), command).await,
+        Command::Files { command } => orbit_cli::files_cli::run(orbit_cli::routing_cli::Via::Aws(&ctx), command).await,
+        Command::Queues { command } => orbit_cli::jobs_cli::queues(orbit_cli::routing_cli::Via::Aws(&ctx), command).await,
+        Command::Workflows { command } => orbit_cli::jobs_cli::workflows(orbit_cli::routing_cli::Via::Aws(&ctx), command).await,
+        Command::Drains { command } => orbit_cli::drains_cli::run(orbit_cli::routing_cli::Via::Aws(&ctx), command).await,
+        Command::Curl { url, args } => orbit_cli::protection_cli::curl(orbit_cli::routing_cli::Via::Aws(&ctx), &url, &args).await,
+        Command::Firewall { command } => orbit_cli::firewall_cli::run(orbit_cli::routing_cli::Via::Aws(&ctx), command).await,
+        Command::Cache { command } => orbit_cli::purge::run_cli(orbit_cli::routing_cli::Via::Aws(&ctx), command).await,
         Command::Regions { command: RegionsCommand::Ls } => regions::list(&ctx).await,
         Command::Regions { command: RegionsCommand::Add { name, all } } => regions::add(&ctx, &name, all).await,
         Command::Regions { command: RegionsCommand::Rm { name } } => regions::remove(&ctx, &name).await,
         Command::Regions { command: RegionsCommand::Copy { name, ids } } => regions::copy(&ctx, &name, &ids).await,
         Command::Regions { command: RegionsCommand::Setup { name } } => regions::setup(&ctx, &name).await,
-        Command::State { command: StateCommand::Status } => forkrail_cli::state_store::status(&ctx).await,
-        Command::State { command: StateCommand::Mode { mode, no_s3_copy, force } } => forkrail_cli::state_store::set_mode(&ctx, mode, !no_s3_copy, force).await,
-        Command::State { command: StateCommand::Migrate } => forkrail_cli::state_store::migrate(&ctx).await,
+        Command::State { command: StateCommand::Status } => orbit_cli::state_store::status(&ctx).await,
+        Command::State { command: StateCommand::Mode { mode, no_s3_copy, force } } => orbit_cli::state_store::set_mode(&ctx, mode, !no_s3_copy, force).await,
+        Command::State { command: StateCommand::Migrate } => orbit_cli::state_store::migrate(&ctx).await,
         Command::State { command: StateCommand::Check { repair } } => {
-            if forkrail_cli::state_store::check(&ctx, repair).await?.none() || repair {
+            if orbit_cli::state_store::check(&ctx, repair).await?.none() || repair {
                 Ok(())
             } else {
-                bail!("they differ: `forkrail state check --repair` makes the one not read like the one read")
+                bail!("they differ: `orbit state check --repair` makes the one not read like the one read")
             }
         }
         Command::Logs { project, since, until, status, path, host, limit, follow, request, app, search, level, program } => {
             let args = observe::LogsArgs { project, since, until, status, path, host, limit, follow, request, app, search, level, program };
             let ports = ctx.store.settings().await?.ports;
-            observe::logs(&observe::Source::Direct(forkrail_cli::analytics::Analytics::connect(&ctx).await?, ports), args).await
+            observe::logs(&observe::Source::Direct(orbit_cli::analytics::Analytics::connect(&ctx).await?, ports), args).await
         }
         Command::Stats { project, since } => observe::stats(&ctx, &project, &since).await,
         Command::Usage { project, since, daily } => observe::usage(&ctx, project.as_deref(), &since, daily).await,
         Command::Routers { since } => observe::routers(&ctx, &since).await,
         Command::Server { command } => match command {
-            ServerCommand::Backup { to: Some(to), at, .. } => forkrail_cli::server_care::backups_to(&ctx, &to, &at).await,
-            ServerCommand::Backup { list: true, .. } => forkrail_cli::server_care::backups(&ctx).await,
-            ServerCommand::Backup { off: true, .. } => forkrail_cli::server_care::backups_off(&ctx).await,
-            ServerCommand::Backup { .. } => forkrail_cli::server_care::backup(&ctx).await,
+            ServerCommand::Backup { to: Some(to), at, .. } => orbit_cli::server_care::backups_to(&ctx, &to, &at).await,
+            ServerCommand::Backup { list: true, .. } => orbit_cli::server_care::backups(&ctx).await,
+            ServerCommand::Backup { off: true, .. } => orbit_cli::server_care::backups_off(&ctx).await,
+            ServerCommand::Backup { .. } => orbit_cli::server_care::backup(&ctx).await,
             #[cfg(unix)]
-            ServerCommand::Move { to: Some(to), release, .. } => forkrail_cli::server_move::move_to(&ctx, forkrail_cli::server_move::Move { to, release }).await,
+            ServerCommand::Move { to: Some(to), release, .. } => orbit_cli::server_move::move_to(&ctx, orbit_cli::server_move::Move { to, release }).await,
             #[cfg(unix)]
-            ServerCommand::Github => forkrail_cli::server_move::github(&ctx).await,
-            ServerCommand::Connect { code } => forkrail_cli::server_care::connect(&ctx, &code).await,
-            ServerCommand::Disconnect => forkrail_cli::server_care::disconnect(&ctx).await,
-            ServerCommand::Builds { at_once } => forkrail_cli::server_care::builds(&ctx, at_once.map(|s| s.0)).await,
+            ServerCommand::Github => orbit_cli::server_move::github(&ctx).await,
+            ServerCommand::Connect { code } => orbit_cli::server_care::connect(&ctx, &code).await,
+            ServerCommand::Disconnect => orbit_cli::server_care::disconnect(&ctx).await,
+            ServerCommand::Builds { at_once } => orbit_cli::server_care::builds(&ctx, at_once.map(|s| s.0)).await,
             _ => unreachable!("answered before"),
         },
-        Command::Redirects { command } => forkrail_cli::routing_cli::redirects(forkrail_cli::routing_cli::Via::Aws(&ctx), command).await,
-        Command::Routes { command } => forkrail_cli::routing_cli::routes(forkrail_cli::routing_cli::Via::Aws(&ctx), command).await,
+        Command::Redirects { command } => orbit_cli::routing_cli::redirects(orbit_cli::routing_cli::Via::Aws(&ctx), command).await,
+        Command::Routes { command } => orbit_cli::routing_cli::routes(orbit_cli::routing_cli::Via::Aws(&ctx), command).await,
         Command::FillRouteDetails => deploy::fill_route_details(&ctx).await,
         Command::FillProjectSettings => fill_project_settings(&ctx).await,
     }
@@ -2120,7 +2122,7 @@ async fn via_api(client: &api::Client, command: Command) -> Result<()> {
             let begun = api::begin_deploy(client, remote::RemoteDeploy { dir, prod, project, memory, concurrent, same_source, skip_domain, no_cache, logs }, &progress).await?;
             let id = &begun.started.id;
             log(&format!("deployment {id} is building{}", begun.started.dashboard.as_deref().map(|d| format!(": {d}")).unwrap_or_default()));
-            log(&format!("`forkrail inspect {id}` shows how it stands"));
+            log(&format!("`orbit inspect {id}` shows how it stands"));
             println!("{id}");
             Ok(())
         }
@@ -2146,24 +2148,24 @@ async fn via_api(client: &api::Client, command: Command) -> Result<()> {
             let args = observe::LogsArgs { project, since, until, status, path, host, limit, follow, request, app, search, level, program };
             observe::logs(&observe::Source::Api(client), args).await
         }
-        Command::Redirects { command } => forkrail_cli::routing_cli::redirects(forkrail_cli::routing_cli::Via::Api(client), command).await,
-        Command::Routes { command } => forkrail_cli::routing_cli::routes(forkrail_cli::routing_cli::Via::Api(client), command).await,
+        Command::Redirects { command } => orbit_cli::routing_cli::redirects(orbit_cli::routing_cli::Via::Api(client), command).await,
+        Command::Routes { command } => orbit_cli::routing_cli::routes(orbit_cli::routing_cli::Via::Api(client), command).await,
         Command::Domains { command } => domains_command(DomainsVia::Api(client), command).await,
         Command::Schedules { command } => schedules_command(DomainsVia::Api(client), command).await,
         Command::DeployHooks { command } => deploy_hooks_command(DomainsVia::Api(client), command).await,
         Command::Retention { command, project } => retention_command(DomainsVia::Api(client), command, project).await,
         Command::Restore { id } => restore_command(DomainsVia::Api(client), id).await,
-        Command::Protection { command } => forkrail_cli::protection_cli::run(forkrail_cli::routing_cli::Via::Api(client), command).await,
-        Command::Spend { command } => forkrail_cli::spend_cli::run(forkrail_cli::routing_cli::Via::Api(client), command).await,
-        Command::Db { command } => forkrail_cli::databases_cli::run(forkrail_cli::routing_cli::Via::Api(client), command).await,
-        Command::EdgeConfig { command } => forkrail_cli::edge_config_cli::run(forkrail_cli::routing_cli::Via::Api(client), command).await,
-        Command::Files { command } => forkrail_cli::files_cli::run(forkrail_cli::routing_cli::Via::Api(client), command).await,
-        Command::Queues { command } => forkrail_cli::jobs_cli::queues(forkrail_cli::routing_cli::Via::Api(client), command).await,
-        Command::Workflows { command } => forkrail_cli::jobs_cli::workflows(forkrail_cli::routing_cli::Via::Api(client), command).await,
-        Command::Drains { command } => forkrail_cli::drains_cli::run(forkrail_cli::routing_cli::Via::Api(client), command).await,
-        Command::Curl { url, args } => forkrail_cli::protection_cli::curl(forkrail_cli::routing_cli::Via::Api(client), &url, &args).await,
-        Command::Firewall { command } => forkrail_cli::firewall_cli::run(forkrail_cli::routing_cli::Via::Api(client), command).await,
-        Command::Cache { command } => forkrail_cli::purge::run_cli(forkrail_cli::routing_cli::Via::Api(client), command).await,
+        Command::Protection { command } => orbit_cli::protection_cli::run(orbit_cli::routing_cli::Via::Api(client), command).await,
+        Command::Spend { command } => orbit_cli::spend_cli::run(orbit_cli::routing_cli::Via::Api(client), command).await,
+        Command::Db { command } => orbit_cli::databases_cli::run(orbit_cli::routing_cli::Via::Api(client), command).await,
+        Command::EdgeConfig { command } => orbit_cli::edge_config_cli::run(orbit_cli::routing_cli::Via::Api(client), command).await,
+        Command::Files { command } => orbit_cli::files_cli::run(orbit_cli::routing_cli::Via::Api(client), command).await,
+        Command::Queues { command } => orbit_cli::jobs_cli::queues(orbit_cli::routing_cli::Via::Api(client), command).await,
+        Command::Workflows { command } => orbit_cli::jobs_cli::workflows(orbit_cli::routing_cli::Via::Api(client), command).await,
+        Command::Drains { command } => orbit_cli::drains_cli::run(orbit_cli::routing_cli::Via::Api(client), command).await,
+        Command::Curl { url, args } => orbit_cli::protection_cli::curl(orbit_cli::routing_cli::Via::Api(client), &url, &args).await,
+        Command::Firewall { command } => orbit_cli::firewall_cli::run(orbit_cli::routing_cli::Via::Api(client), command).await,
+        Command::Cache { command } => orbit_cli::purge::run_cli(orbit_cli::routing_cli::Via::Api(client), command).await,
         Command::Env { command } => env(DomainsVia::Api(client), command).await,
         Command::Project { project, rename, memory, max_duration, concurrent, max_inflight, copies, disk, priority, wait, overflow, regions, role, egress, framework, build_command, install_command, output_directory, auto_assign_domains, skew_protection, skew_max_age, skew_threshold, skew_allowed_domains, keep_warm, analytics, build_on } => {
             let change = Change {
@@ -2173,7 +2175,7 @@ async fn via_api(client: &api::Client, command: Command) -> Result<()> {
                 max_inflight: max_inflight.map(|s| s.0),
                 copies: copies.map(|s| s.0),
                 disk_gb: disk.map(|s| s.0),
-                busy: forkrail_cli::busy::Change { priority: priority.map(Some), wait_s: wait.map(|s| s.0), overflow: overflow.map(|s| s.0) },
+                busy: orbit_cli::busy::Change { priority: priority.map(Some), wait_s: wait.map(|s| s.0), overflow: overflow.map(|s| s.0) },
                 role: role.map(|r| Some(r).filter(|r| r != "default")),
                 egress: egress.map(|_| Vec::new()),
                 framework: framework.map(|f| Some(f.trim().to_owned()).filter(|f| f != "auto" && !f.is_empty())),
@@ -2202,9 +2204,9 @@ async fn via_api(client: &api::Client, command: Command) -> Result<()> {
 
 /// `--json`: a command of someone signed in, answered as one JSON document on stdout (agent.rs).
 /// A deploy that failed or was canceled ends with exit code 1, its answer printed all the same.
-/// `forkrail agent init`: needs no login, and changes only files in DIR.
+/// `orbit agent init`: needs no login, and changes only files in DIR.
 fn agent_init(dir: &std::path::Path, project: Option<&str>, json: bool) -> Result<()> {
-    let done = forkrail_cli::agents_md::init(dir, project)?;
+    let done = orbit_cli::agents_md::init(dir, project)?;
     if json {
         let mut answer = serde_json::to_value(&done)?;
         answer["status"] = "ok".into();
@@ -2223,12 +2225,12 @@ fn agent_init(dir: &std::path::Path, project: Option<&str>, json: bool) -> Resul
             _ => println!("{change} {name}: agents deploy {} as a preview unless asked for production", done.project),
         }
     }
-    println!("Coding agents deploy through `forkrail mcp`: `claude mcp add forkrail -- forkrail mcp`, `codex mcp add forkrail -- forkrail mcp`");
+    println!("Coding agents deploy through `orbit mcp`: `claude mcp add orbit -- orbit mcp`, `codex mcp add orbit -- orbit mcp`");
     Ok(())
 }
 
 async fn as_json(client: &api::Client, command: Command) -> Result<()> {
-    use forkrail_cli::agent::{self, DeployRequest, LogsQuery};
+    use orbit_cli::agent::{self, DeployRequest, LogsQuery};
     agent::for_cli();
     let step = |text: &str| eprintln!("  {text}");
     let all = std::time::Duration::from_secs(agent::MAX_WAIT_S);
@@ -2260,12 +2262,12 @@ async fn as_json(client: &api::Client, command: Command) -> Result<()> {
             let query = LogsQuery { project, since: Some(since), until, status, path, host, limit: Some(limit), output: app, search, level, program, request };
             agent::runtime_logs(client, query).await?
         }
-        Command::Db { command } => forkrail_cli::databases_cli::json(forkrail_cli::routing_cli::Via::Api(client), command).await?,
-        Command::EdgeConfig { command } => forkrail_cli::edge_config_cli::json(forkrail_cli::routing_cli::Via::Api(client), command).await?,
-        Command::Files { command } => forkrail_cli::files_cli::json(forkrail_cli::routing_cli::Via::Api(client), command).await?,
-        Command::Queues { command } => forkrail_cli::jobs_cli::queues_json(forkrail_cli::routing_cli::Via::Api(client), command).await?,
-        Command::Workflows { command } => forkrail_cli::jobs_cli::workflows_json(forkrail_cli::routing_cli::Via::Api(client), command).await?,
-        Command::Drains { command } => forkrail_cli::drains_cli::json(forkrail_cli::routing_cli::Via::Api(client), command).await?,
+        Command::Db { command } => orbit_cli::databases_cli::json(orbit_cli::routing_cli::Via::Api(client), command).await?,
+        Command::EdgeConfig { command } => orbit_cli::edge_config_cli::json(orbit_cli::routing_cli::Via::Api(client), command).await?,
+        Command::Files { command } => orbit_cli::files_cli::json(orbit_cli::routing_cli::Via::Api(client), command).await?,
+        Command::Queues { command } => orbit_cli::jobs_cli::queues_json(orbit_cli::routing_cli::Via::Api(client), command).await?,
+        Command::Workflows { command } => orbit_cli::jobs_cli::workflows_json(orbit_cli::routing_cli::Via::Api(client), command).await?,
+        Command::Drains { command } => orbit_cli::drains_cli::json(orbit_cli::routing_cli::Via::Api(client), command).await?,
         _ => bail!("--json isn't answered for this command yet: whoami, ls, inspect, deploy, redeploy, promote, rollback, cancel, env ls, logs, drains, queues, workflows, db, edge-config and files are"),
     };
     println!("{}", serde_json::to_string_pretty(&answer)?);
@@ -2276,7 +2278,7 @@ async fn as_json(client: &api::Client, command: Command) -> Result<()> {
 }
 
 /// A project named by what it was renamed to means that project: these commands act on its id
-/// (`forkrail project NAME --rename`). A name no project has stays as it is.
+/// (`orbit project NAME --rename`). A name no project has stays as it is.
 async fn resolve_project_name(ctx: &Ctx, command: &mut Command) -> Result<()> {
     let slot = match command {
         Command::Deploy { project: Some(p), .. }
@@ -2292,11 +2294,11 @@ async fn resolve_project_name(ctx: &Ctx, command: &mut Command) -> Result<()> {
         Command::Workflows { command: WorkflowsCommand::Ls { project, .. } | WorkflowsCommand::Inspect { project, .. } | WorkflowsCommand::Cancel { project, .. } | WorkflowsCommand::Rerun { project, .. } } => project,
         _ => return Ok(()),
     };
-    *slot = forkrail_cli::project::resolve(ctx, slot).await?;
+    *slot = orbit_cli::project::resolve(ctx, slot).await?;
     Ok(())
 }
 
-/// `forkrail build`: the build, into `out`, then where it is.
+/// `orbit build`: the build, into `out`, then where it is.
 async fn build_into(
     dir: PathBuf,
     out: PathBuf,
@@ -2310,7 +2312,7 @@ async fn build_into(
     let opts = build::Options {
         package: package::Options { bootstrap: bootstrap.unwrap_or_else(default_bootstrap), python, no_cache, beside: Default::default() },
         prebuilt,
-        install: forkrail_cli::framework::Install::IfMissing,
+        install: orbit_cli::framework::Install::IfMissing,
     };
     let built = {
         let out = out.clone();
@@ -2326,7 +2328,7 @@ async fn link(ctx: &Ctx, resolved: &config::Resolved) -> Result<()> {
     let Install { account, home_region, bucket, .. } = &ctx.install;
     ctx.store.s3.head_bucket().bucket(bucket).send().await.map_err(|e| {
         anyhow::anyhow!(
-            "no forkrail install found in account {account}, {home_region}: s3://{bucket}: {}",
+            "no orbit install found in account {account}, {home_region}: s3://{bucket}: {}",
             aws_sdk_s3::error::DisplayErrorContext(&e)
         )
     })?;
@@ -2340,7 +2342,7 @@ async fn link(ctx: &Ctx, resolved: &config::Resolved) -> Result<()> {
 
 /// The runtime built for Lambda, next to this binary's target directory.
 fn default_bootstrap() -> PathBuf {
-    let relative = "aarch64-unknown-linux-gnu/release/forkrail-runtime";
+    let relative = "aarch64-unknown-linux-gnu/release/orbit-runtime";
     let beside_exe = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.parent()?.join(relative)));
     let in_cwd = PathBuf::from("target").join(relative);
     beside_exe.into_iter().chain([in_cwd]).find(|p| p.is_file()).unwrap_or_else(|| PathBuf::from("target").join(relative))
@@ -2348,7 +2350,7 @@ fn default_bootstrap() -> PathBuf {
 
 async fn list_projects(ctx: &Ctx) -> Result<()> {
     let settings = ctx.store.settings().await?;
-    let keys = ctx.store.list(forkrail_common::install::PROJECTS_PREFIX).await?;
+    let keys = ctx.store.list(orbit_common::install::PROJECTS_PREFIX).await?;
     if keys.is_empty() {
         println!("no projects yet");
         return Ok(());
@@ -2410,7 +2412,7 @@ async fn list_deployments(ctx: &Ctx, project: &str) -> Result<()> {
         );
     }
     if !p.deleted.is_empty() {
-        println!("\n{} deleted, still restorable: `forkrail retention --project {}` lists them", p.deleted.len(), p.name);
+        println!("\n{} deleted, still restorable: `orbit retention --project {}` lists them", p.deleted.len(), p.name);
     }
     Ok(())
 }
@@ -2444,7 +2446,7 @@ async fn inspect_logs(ctx: &Ctx, id: &str) -> Result<()> {
             Status::Queued | Status::Building => bail!("deployment {id} is still building; the dashboard shows its log as it runs"),
             _ => match remote::stored_lines(ctx, id).await? {
                 lines if !lines.is_empty() => lines,
-                _ => bail!("deployment {id} has no build log: it was made before forkrail kept them"),
+                _ => bail!("deployment {id} has no build log: it was made before orbit kept them"),
             },
         },
     };
@@ -2453,7 +2455,7 @@ async fn inspect_logs(ctx: &Ctx, id: &str) -> Result<()> {
         let at = line.t.saturating_sub(start) as f64 / 1000.0;
         match line.stream.as_str() {
             "step" => println!("{at:>7.1}s  == {}", line.text),
-            "forkrail" => println!("{at:>7.1}s  ==> {}", line.text),
+            "orbit" => println!("{at:>7.1}s  ==> {}", line.text),
             _ => println!("{at:>7.1}s  {}", line.text),
         }
     }
@@ -2470,6 +2472,12 @@ async fn dashboard(ctx: &Ctx, url: Option<String>) -> Result<()> {
         println!("{}", settings.dashboard.as_deref().unwrap_or("none: builds' logs are kept only when they end"));
         return Ok(());
     };
+    if orbit_cli::place::on_server()
+        && ctx.store.get_value::<orbit_common::routes::Routes>(orbit_common::install::ROUTES_KEY).await?
+            .is_some_and(|routes| routes.server_domains.is_some())
+    {
+        bail!("the console origin is set by ORBIT_CONSOLE_ORIGIN in /etc/orbit/server.env");
+    }
     let url = url.trim().trim_end_matches('/').to_owned();
     let url = match url.as_str() {
         "none" | "" => None,
@@ -2490,7 +2498,7 @@ async fn dashboard(ctx: &Ctx, url: Option<String>) -> Result<()> {
     Ok(())
 }
 
-/// `forkrail env …`, with the install's AWS credentials or through a login (all but `migrate`).
+/// `orbit env …`, with the install's AWS credentials or through a login (all but `migrate`).
 async fn env(via: DomainsVia<'_>, command: EnvCommand) -> Result<()> {
     let pulled = |project: Option<String>, environment: Option<TargetArg>, branch: Option<String>| async move {
         let target = match (environment, branch.as_deref()) {
@@ -2512,7 +2520,7 @@ async fn env(via: DomainsVia<'_>, command: EnvCommand) -> Result<()> {
                 DomainsVia::Aws(ctx) => {
                     let p = project_record(ctx, &project).await?;
                     if p.legacy_env.has_values() {
-                        log(&format!("{project}'s values are still in its project file: `forkrail env migrate` moves them"));
+                        log(&format!("{project}'s values are still in its project file: `orbit env migrate` moves them"));
                     }
                     p.env_names
                 }
@@ -2556,11 +2564,11 @@ async fn env(via: DomainsVia<'_>, command: EnvCommand) -> Result<()> {
         }
         EnvCommand::Pull { file, project, environment, git_branch, yes } => {
             let pulled = pulled(project, environment, git_branch).await?;
-            forkrail_cli::dotenv::write_pulled(&pulled, &file.unwrap_or_else(|| PathBuf::from(".env.local")), yes)
+            orbit_cli::dotenv::write_pulled(&pulled, &file.unwrap_or_else(|| PathBuf::from(".env.local")), yes)
         }
         EnvCommand::Run { project, environment, git_branch, command } => {
             let pulled = pulled(project, environment, git_branch).await?;
-            std::process::exit(forkrail_cli::dotenv::run(&pulled, &command)?);
+            std::process::exit(orbit_cli::dotenv::run(&pulled, &command)?);
         }
         EnvCommand::Migrate { project } => match via {
             DomainsVia::Aws(ctx) => migrate_env(ctx, project.as_deref()).await,
@@ -2587,7 +2595,7 @@ fn scope_words(targets: &[EnvTarget], branch: Option<&str>) -> String {
     }
 }
 
-/// `forkrail env ls`: a line per environment, then one per Git branch with its own preview names;
+/// `orbit env ls`: a line per environment, then one per Git branch with its own preview names;
 /// with `only`, that branch's line alone.
 fn env_listing(names: &EnvNames, only: Option<&str>) -> String {
     let list = |names: &std::collections::BTreeSet<String>| if names.is_empty() { "-".to_owned() } else { names.iter().map(String::as_str).collect::<Vec<_>>().join(" ") };
@@ -2610,13 +2618,13 @@ fn applies(targets: &[EnvTarget], branch: Option<&str>) -> &'static str {
         return "takes effect on the branch's next preview";
     }
     match (targets.iter().any(|t| t.deployed().is_some()), targets.contains(&EnvTarget::Development)) {
-        (true, true) => "takes effect on the next deploy, and locally on the next `forkrail env pull`",
+        (true, true) => "takes effect on the next deploy, and locally on the next `orbit env pull`",
         (true, false) => "takes effect on the next deploy",
-        _ => "`forkrail env pull` brings it to a local file",
+        _ => "`orbit env pull` brings it to a local file",
     }
 }
 
-/// `forkrail env migrate`: each project's values into SSM, then the project file without them;
+/// `orbit env migrate`: each project's values into SSM, then the project file without them;
 /// then every project function's `$LATEST` environment encrypted with its region's key (published
 /// versions keep theirs until the next deploy). Values are never printed.
 async fn migrate_env(ctx: &Ctx, only: Option<&str>) -> Result<()> {
@@ -2624,12 +2632,12 @@ async fn migrate_env(ctx: &Ctx, only: Option<&str>) -> Result<()> {
     let mut moved = 0;
     let keys = match only {
         Some(project) => vec![state::project_key(project)],
-        None => ctx.store.list(forkrail_common::install::PROJECTS_PREFIX).await?,
+        None => ctx.store.list(orbit_common::install::PROJECTS_PREFIX).await?,
     };
     for key in keys {
         let Some(p) = ctx.store.get_value::<Project>(&key).await? else { continue };
         let LegacyEnv::Values { production, preview } = &p.legacy_env else {
-            // Nothing to move, but an old `env` map, even an empty one, would let an older forkrail
+            // Nothing to move, but an old `env` map, even an empty one, would let an older orbit
             // deploy the project as if it had no env vars: write the notice in its place.
             let raw = ctx.store.get_value::<serde_json::Value>(&key).await?;
             if raw.as_ref().is_some_and(|r| !r["env"].is_string()) {
@@ -2646,7 +2654,7 @@ async fn migrate_env(ctx: &Ctx, only: Option<&str>) -> Result<()> {
             .update::<Project, _>(&key, |current| {
                 let mut c = current.context("the project file went away")?;
                 if c.legacy_env != p.legacy_env && c.legacy_env.has_values() {
-                    bail!("{}'s env vars changed while they were being moved; run `forkrail env migrate` again", p.name);
+                    bail!("{}'s env vars changed while they were being moved; run `orbit env migrate` again", p.name);
                 }
                 c.env_names.production.extend(production.keys().cloned());
                 c.env_names.preview.extend(preview.keys().cloned());
@@ -2666,12 +2674,12 @@ async fn migrate_env(ctx: &Ctx, only: Option<&str>) -> Result<()> {
         let kms_key = ctx.env_key(region).await?;
         let lambda = ctx.lambda_in(region);
         let functions = match only {
-            Some(project) => vec![forkrail_cli::lambda::function_name(project)],
+            Some(project) => vec![orbit_cli::lambda::function_name(project)],
             None => lambda.project_functions().await?,
         };
         let mut encrypted = 0;
         for name in &functions {
-            let project = name.strip_prefix(forkrail_common::install::FUNCTION_PREFIX).unwrap_or(name);
+            let project = name.strip_prefix(orbit_common::install::FUNCTION_PREFIX).unwrap_or(name);
             match lambda.check(name, project).await {
                 Ok(true) => {}
                 // Not published in this region.
@@ -2709,10 +2717,10 @@ fn read_value(key: &str) -> Result<String> {
 /// created, so it can be set up before its first deploy.
 async fn project_settings(ctx: &Ctx, name: &str, change: &Change) -> Result<()> {
     let p = project::update(ctx, name, change, true).await?;
-    let on_server = forkrail_cli::place::on_server();
+    let on_server = orbit_cli::place::on_server();
     if on_server {
         println!("{}", project::on_server_lines(p.memory_mb, p.max_duration_s, p.max_workers, p.disk_gb));
-        println!("{}", forkrail_cli::busy::get(ctx, name).await?.lines());
+        println!("{}", orbit_cli::busy::get(ctx, name).await?.lines());
     } else {
         let or_default = |v: Option<String>, default: &str| v.unwrap_or_else(|| format!("default ({default})"));
         println!("memory:       {}", or_default(p.memory_mb.map(|m| format!("{m} MB")), "640 MB"));
@@ -2732,13 +2740,13 @@ async fn project_settings(ctx: &Ctx, name: &str, change: &Change) -> Result<()> 
         println!("build on:     {}", on_github::words(p.builds_on_github));
     }
     println!("auto-assign:  {}", api::auto_assign_words(p.auto_assigns_domains()));
-    println!("skew:         {}", forkrail_cli::skew::describe(&forkrail_cli::skew::get(ctx, name).await?));
+    println!("skew:         {}", orbit_cli::skew::describe(&orbit_cli::skew::get(ctx, name).await?));
     if !on_server {
-        println!("keep warm:    {}", forkrail_cli::warm::keep_words(forkrail_cli::warm::keep_get(ctx, name).await?));
+        println!("keep warm:    {}", orbit_cli::warm::keep_words(orbit_cli::warm::keep_get(ctx, name).await?));
     }
-    println!("analytics:    {}", forkrail_cli::web_analytics::words(forkrail_cli::web_analytics::get(ctx, name).await?));
+    println!("analytics:    {}", orbit_cli::web_analytics::words(orbit_cli::web_analytics::get(ctx, name).await?));
     if change.analytics.is_some() {
-        log(forkrail_cli::web_analytics::NOTE);
+        log(orbit_cli::web_analytics::NOTE);
         if change.only_analytics() {
             return Ok(());
         }
@@ -2755,7 +2763,7 @@ async fn project_settings(ctx: &Ctx, name: &str, change: &Change) -> Result<()> 
         return Ok(());
     }
     if change.only_keep_warm() {
-        log(forkrail_cli::warm::KEEP_NOTE);
+        log(orbit_cli::warm::KEEP_NOTE);
         return Ok(());
     }
     if change.only_caps() {
@@ -2771,11 +2779,11 @@ async fn project_settings(ctx: &Ctx, name: &str, change: &Change) -> Result<()> 
     Ok(())
 }
 
-/// `forkrail fill-project-settings`: each project without function settings gets its production
+/// `orbit fill-project-settings`: each project without function settings gets its production
 /// deployment's, so a deploy without flags keeps what production runs (768 MB, say).
 async fn fill_project_settings(ctx: &Ctx) -> Result<()> {
     let mut filled = 0;
-    for key in ctx.store.list(forkrail_common::install::PROJECTS_PREFIX).await? {
+    for key in ctx.store.list(orbit_common::install::PROJECTS_PREFIX).await? {
         let Some(p) = ctx.store.get_value::<Project>(&key).await? else { continue };
         if p.memory_mb.is_some() || p.max_duration_s.is_some() || p.concurrent.is_some() {
             continue;
@@ -2811,22 +2819,22 @@ mod tests {
         let globals: Vec<String> = root.get_arguments().filter(|a| a.is_global_set()).map(|a| a.get_id().to_string()).collect();
         assert!(globals.iter().any(|g| g == "json"), "{globals:?}");
         let mut clashes = vec![];
-        walk(&root, "forkrail", &globals, &mut clashes);
+        walk(&root, "orbit", &globals, &mut clashes);
         assert!(clashes.is_empty(), "{clashes:?}");
 
         // The firewall's own JSON (a rule given whole, the configuration shown) is `--raw`.
-        use forkrail_cli::firewall_cli::{FirewallCommand, RuleCommand};
-        let cli = Cli::try_parse_from(["forkrail", "firewall", "rule", "add", "demo", "--name", "x", "--raw", "{}"]).unwrap();
+        use orbit_cli::firewall_cli::{FirewallCommand, RuleCommand};
+        let cli = Cli::try_parse_from(["orbit", "firewall", "rule", "add", "demo", "--name", "x", "--raw", "{}"]).unwrap();
         assert!(!cli.json);
         assert!(matches!(cli.command, Command::Firewall { command: FirewallCommand::Rule { command: RuleCommand::Add { raw: Some(r), .. } } } if r == "{}"));
-        let cli = Cli::try_parse_from(["forkrail", "firewall", "show", "demo", "--raw"]).unwrap();
+        let cli = Cli::try_parse_from(["orbit", "firewall", "show", "demo", "--raw"]).unwrap();
         assert!(!cli.json);
         assert!(matches!(cli.command, Command::Firewall { command: FirewallCommand::Show { raw: true, .. } }));
     }
 
     #[test]
     fn git_workspace_requires_a_root() {
-        let parse = |args: &[&str]| Cli::try_parse_from([&["forkrail", "git", "connect", "shop", "acme/mono"], args].concat());
+        let parse = |args: &[&str]| Cli::try_parse_from([&["orbit", "git", "connect", "shop", "acme/mono"], args].concat());
         assert!(parse(&["--workspace"]).is_err());
         assert!(matches!(parse(&["--root", "apps/shop"]).unwrap().command, Command::Git { command: GitCommand::Connect { workspace: false, .. } }));
         assert!(matches!(parse(&["--root", "apps/shop", "--workspace", "--create"]).unwrap().command, Command::Git { command: GitCommand::Connect { workspace: true, create: true, .. } }));
@@ -2840,15 +2848,15 @@ mod tests {
             assert!(parse_max_workers(bad).is_err(), "{bad}");
         }
         // The flag parses through clap the same way.
-        let cli = Cli::try_parse_from(["forkrail", "limits", "harbor", "--max-workers", "60"]).unwrap();
+        let cli = Cli::try_parse_from(["orbit", "limits", "harbor", "--max-workers", "60"]).unwrap();
         assert!(matches!(cli.command, Command::Limits { max_workers: Some(MaxWorkers(Some(60))), .. }));
-        assert!(Cli::try_parse_from(["forkrail", "limits", "harbor", "--max-workers", "0"]).is_err());
+        assert!(Cli::try_parse_from(["orbit", "limits", "harbor", "--max-workers", "0"]).is_err());
     }
 
     /// More rows than the log store counts lines for are refused before anything is asked.
     #[test]
     fn logs_shows_at_most_5000_rows() {
-        let limit = |n: &str| match Cli::try_parse_from(["forkrail", "logs", "harbor", "-n", n]).map(|cli| cli.command) {
+        let limit = |n: &str| match Cli::try_parse_from(["orbit", "logs", "harbor", "-n", n]).map(|cli| cli.command) {
             Ok(Command::Logs { limit, .. }) => Some(limit),
             _ => None,
         };
@@ -2865,25 +2873,25 @@ mod tests {
         let project = cli.find_subcommand_mut("project").unwrap().render_long_help().to_string();
         assert!(project.contains("--copies") && !project.contains("--concurrent") && !project.contains("--role"), "{project}");
         // Hidden, not gone: asked for, it still says what it is.
-        assert!(on_a_server(Cli::command()).try_get_matches_from(["forkrail", "regions", "ls"]).is_ok());
+        assert!(on_a_server(Cli::command()).try_get_matches_from(["orbit", "regions", "ls"]).is_ok());
     }
 
     #[test]
     fn deploys_flags_alone_deploy() {
         let args = |line: &str| deploy_by_default(line.split(' ').map(Into::into).collect(), |_| false);
         let parsed = |line: &str| Cli::try_parse_from(args(line)).map(|c| c.command);
-        assert!(matches!(parsed("forkrail --prod"), Ok(Command::Deploy { prod: true, .. })));
-        assert!(matches!(parsed("forkrail --prod app"), Ok(Command::Deploy { prod: true, ref dir, .. }) if dir.as_os_str() == "app"));
-        assert!(matches!(parsed("forkrail --project shop --prod"), Ok(Command::Deploy { prod: true, project: Some(ref p), .. }) if p == "shop"));
+        assert!(matches!(parsed("orbit --prod"), Ok(Command::Deploy { prod: true, .. })));
+        assert!(matches!(parsed("orbit --prod app"), Ok(Command::Deploy { prod: true, ref dir, .. }) if dir.as_os_str() == "app"));
+        assert!(matches!(parsed("orbit --project shop --prod"), Ok(Command::Deploy { prod: true, project: Some(ref p), .. }) if p == "shop"));
         // After the global flags, with or without their values.
-        let cli = Cli::try_parse_from(args("forkrail --profile work --aws --region=eu-central-1 --prod")).unwrap();
+        let cli = Cli::try_parse_from(args("orbit --profile work --aws --region=eu-central-1 --prod")).unwrap();
         assert!(cli.aws && cli.profile.as_deref() == Some("work") && cli.region.as_deref() == Some("eu-central-1"));
         assert!(matches!(cli.command, Command::Deploy { prod: true, .. }));
         // Commands, help, version and flags deploy doesn't have are left as they were.
-        for line in ["forkrail deploy --prod", "forkrail ls", "forkrail --help", "forkrail --version", "forkrail --profile work ls", "forkrail --frobnicate"] {
+        for line in ["orbit deploy --prod", "orbit ls", "orbit --help", "orbit --version", "orbit --profile work ls", "orbit --frobnicate"] {
             assert_eq!(args(line), line.split(' ').map(std::ffi::OsString::from).collect::<Vec<_>>(), "{line}");
         }
-        assert!(matches!(parsed("forkrail --profile work ls"), Ok(Command::Ls { .. })));
+        assert!(matches!(parsed("orbit --profile work ls"), Ok(Command::Ls { .. })));
     }
 
     #[test]
@@ -2897,50 +2905,50 @@ mod tests {
             _ => None,
         };
         let preview = |dir: &str| Some((dir.to_owned(), false, None));
-        // `forkrail` alone: a preview of this folder, with or without global flags before.
-        assert_eq!(deployed("forkrail"), preview("."));
-        assert_eq!(deployed("forkrail --aws"), preview("."));
-        let cli = Cli::try_parse_from(args("forkrail --profile work --region eu-central-1")).unwrap();
+        // `orbit` alone: a preview of this folder, with or without global flags before.
+        assert_eq!(deployed("orbit"), preview("."));
+        assert_eq!(deployed("orbit --aws"), preview("."));
+        let cli = Cli::try_parse_from(args("orbit --profile work --region eu-central-1")).unwrap();
         assert!(cli.profile.as_deref() == Some("work") && cli.region.as_deref() == Some("eu-central-1"));
         assert!(matches!(cli.command, Command::Deploy { prod: false, ref dir, .. } if dir.as_os_str() == "."));
         // A folder that's there, or written as a path (deploy says if it's missing).
-        assert_eq!(deployed("forkrail ."), preview("."));
-        assert_eq!(deployed("forkrail .."), preview(".."));
-        assert_eq!(deployed("forkrail app"), preview("app"));
-        assert_eq!(deployed("forkrail ./missing"), preview("./missing"));
-        assert_eq!(deployed("forkrail /srv/app"), preview("/srv/app"));
-        assert_eq!(deployed("forkrail README.md"), preview("README.md"));
-        assert_eq!(deployed("forkrail --profile work app"), preview("app"));
+        assert_eq!(deployed("orbit ."), preview("."));
+        assert_eq!(deployed("orbit .."), preview(".."));
+        assert_eq!(deployed("orbit app"), preview("app"));
+        assert_eq!(deployed("orbit ./missing"), preview("./missing"));
+        assert_eq!(deployed("orbit /srv/app"), preview("/srv/app"));
+        assert_eq!(deployed("orbit README.md"), preview("README.md"));
+        assert_eq!(deployed("orbit --profile work app"), preview("app"));
         // Deploy's flags after the folder, or before it.
-        assert_eq!(deployed("forkrail app --prod"), Some(("app".into(), true, None)));
-        assert_eq!(deployed("forkrail --prod app"), Some(("app".into(), true, None)));
-        assert_eq!(deployed("forkrail . --prod --project shop"), Some((".".into(), true, Some("shop".into()))));
+        assert_eq!(deployed("orbit app --prod"), Some(("app".into(), true, None)));
+        assert_eq!(deployed("orbit --prod app"), Some(("app".into(), true, None)));
+        assert_eq!(deployed("orbit . --prod --project shop"), Some((".".into(), true, Some("shop".into()))));
         // A command wins over a folder of its name; `./build` is the folder.
-        assert!(matches!(Cli::try_parse_from(args("forkrail build --out x")).map(|c| c.command), Ok(Command::Build { .. })));
-        assert_eq!(deployed("forkrail ./build"), preview("./build"));
+        assert!(matches!(Cli::try_parse_from(args("orbit build --out x")).map(|c| c.command), Ok(Command::Build { .. })));
+        assert_eq!(deployed("orbit ./build"), preview("./build"));
         // Commands (by name or alias), help and version stay theirs.
-        for line in ["forkrail ls", "forkrail deploy app", "forkrail hooks ls shop", "forkrail help", "forkrail help deploy", "forkrail --help", "forkrail -h", "forkrail --version", "forkrail -V", "forkrail -x"] {
+        for line in ["orbit ls", "orbit deploy app", "orbit hooks ls shop", "orbit help", "orbit help deploy", "orbit --help", "orbit -h", "orbit --version", "orbit -V", "orbit -x"] {
             assert!(unchanged(line), "{line}");
         }
-        assert!(matches!(Cli::try_parse_from(args("forkrail hooks ls shop")).map(|c| c.command), Ok(Command::DeployHooks { .. })));
+        assert!(matches!(Cli::try_parse_from(args("orbit hooks ls shop")).map(|c| c.command), Ok(Command::DeployHooks { .. })));
         // A word that's neither a command nor here is clap's error, which suggests the command.
-        assert!(unchanged("forkrail lss"));
-        let error = Cli::try_parse_from(args("forkrail lss")).err().unwrap();
+        assert!(unchanged("orbit lss"));
+        let error = Cli::try_parse_from(args("orbit lss")).err().unwrap();
         assert_eq!(error.kind(), clap::error::ErrorKind::InvalidSubcommand);
         // A global flag missing its value is clap's to report too.
-        assert!(unchanged("forkrail --profile"));
-        assert!(Cli::try_parse_from(args("forkrail --profile")).is_err());
+        assert!(unchanged("orbit --profile"));
+        assert!(Cli::try_parse_from(args("orbit --profile")).is_err());
     }
 
     #[test]
     fn concurrent_flags_take_the_old_name() {
-        let deploy = |flag: &str| match Cli::try_parse_from(["forkrail", "deploy", ".", flag, "false"]).unwrap().command {
+        let deploy = |flag: &str| match Cli::try_parse_from(["orbit", "deploy", ".", flag, "false"]).unwrap().command {
             Command::Deploy { concurrent, .. } => concurrent,
             _ => unreachable!(),
         };
         assert_eq!(deploy("--concurrent"), Some(false));
         assert_eq!(deploy("--fluid"), Some(false));
-        let project = |flag: &str, value: &str| match Cli::try_parse_from(["forkrail", "project", "harbor", flag, value]).unwrap().command {
+        let project = |flag: &str, value: &str| match Cli::try_parse_from(["orbit", "project", "harbor", flag, value]).unwrap().command {
             Command::Project { concurrent, .. } => concurrent.map(|s| s.0),
             _ => unreachable!(),
         };
@@ -2951,7 +2959,7 @@ mod tests {
 
     #[test]
     fn env_arguments() {
-        let parse = |args: &[&str]| Cli::try_parse_from([&["forkrail", "env"], args].concat()).unwrap().command;
+        let parse = |args: &[&str]| Cli::try_parse_from([&["orbit", "env"], args].concat()).unwrap().command;
         let Command::Env { command: EnvCommand::Add { target, .. } } = parse(&["add", "shop", "KEY", "-e", "preview,development"]) else { panic!("add") };
         assert_eq!(targets(&target, &[]), [EnvTarget::Preview, EnvTarget::Development]);
         let Command::Env { command: EnvCommand::Add { target, .. } } = parse(&["add", "shop", "KEY"]) else { panic!("add") };
@@ -2987,39 +2995,39 @@ mod tests {
         assert_eq!(env_listing(&names, Some("other")), "preview (other) -\n");
         let Command::Env { command: EnvCommand::Run { command, .. } } = parse(&["run", "--", "next", "dev", "-p", "3001"]) else { panic!("run") };
         assert_eq!(command, ["next", "dev", "-p", "3001"]);
-        assert!(Cli::try_parse_from(["forkrail", "env", "run"]).is_err(), "run needs a command");
-        assert!(Cli::try_parse_from(["forkrail", "env", "add", "shop", "KEY", "-e", "staging"]).is_err());
+        assert!(Cli::try_parse_from(["orbit", "env", "run"]).is_err(), "run needs a command");
+        assert!(Cli::try_parse_from(["orbit", "env", "add", "shop", "KEY", "-e", "staging"]).is_err());
         // Through a login: everything but `migrate`, and the project's settings.
         assert!(through_api(&parse(&["pull"])) && through_api(&parse(&["ls", "shop"])) && !through_api(&parse(&["migrate"])));
-        assert!(through_api(&Cli::try_parse_from(["forkrail", "project", "shop", "--memory", "512"]).unwrap().command));
+        assert!(through_api(&Cli::try_parse_from(["orbit", "project", "shop", "--memory", "512"]).unwrap().command));
     }
 
     #[test]
     fn deploy_memory_is_within_lambdas_limits() {
-        let memory = |mb: &str| match Cli::try_parse_from(["forkrail", "deploy", "--memory", mb]).map(|c| c.command) {
+        let memory = |mb: &str| match Cli::try_parse_from(["orbit", "deploy", "--memory", mb]).map(|c| c.command) {
             Ok(Command::Deploy { memory, .. }) => memory,
             _ => None,
         };
         assert_eq!((memory("128"), memory("768"), memory("10240")), (Some(128), Some(768), Some(10_240)));
-        assert!(Cli::try_parse_from(["forkrail", "deploy", "--memory", "64"]).is_err());
-        assert!(Cli::try_parse_from(["forkrail", "publish", "out", "--memory", "10241"]).is_err());
+        assert!(Cli::try_parse_from(["orbit", "deploy", "--memory", "64"]).is_err());
+        assert!(Cli::try_parse_from(["orbit", "publish", "out", "--memory", "10241"]).is_err());
     }
 
     #[test]
     fn region_arguments_leave_the_home_region_alone() {
-        let cli = Cli::try_parse_from(["forkrail", "regions", "add", "us-west-1"]).unwrap();
+        let cli = Cli::try_parse_from(["orbit", "regions", "add", "us-west-1"]).unwrap();
         assert_eq!(cli.region, None);
         assert!(matches!(cli.command, Command::Regions { command: RegionsCommand::Add { ref name, all: false } } if name == "us-west-1"));
-        let cli = Cli::try_parse_from(["forkrail", "--region", "eu-central-1", "regions", "copy", "us-west-1", "a1b2c3d4"]).unwrap();
+        let cli = Cli::try_parse_from(["orbit", "--region", "eu-central-1", "regions", "copy", "us-west-1", "a1b2c3d4"]).unwrap();
         assert_eq!(cli.region.as_deref(), Some("eu-central-1"));
         assert!(matches!(cli.command, Command::Regions { command: RegionsCommand::Copy { ref name, .. } } if name == "us-west-1"));
-        let cli = Cli::try_parse_from(["forkrail", "regions", "setup", "eu-central-1"]).unwrap();
+        let cli = Cli::try_parse_from(["orbit", "regions", "setup", "eu-central-1"]).unwrap();
         assert!(matches!(cli.command, Command::Regions { command: RegionsCommand::Setup { ref name } } if name == "eu-central-1"));
     }
 
     #[test]
     fn project_regions() {
-        let regions = |args: &[&str]| match Cli::try_parse_from([&["forkrail", "project", "api"], args].concat()).unwrap().command {
+        let regions = |args: &[&str]| match Cli::try_parse_from([&["orbit", "project", "api"], args].concat()).unwrap().command {
             Command::Project { regions, .. } => regions.map(regions_setting),
             _ => panic!("not project"),
         };
@@ -3033,9 +3041,9 @@ mod tests {
     // rules, groups and limits as JSON are `--raw`.
     #[test]
     fn firewall_json_is_raw() {
-        use forkrail_cli::firewall_cli::{DefaultsCommand, FirewallCommand, GroupCommand};
+        use orbit_cli::firewall_cli::{DefaultsCommand, FirewallCommand, GroupCommand};
         let parse = |args: &str| {
-            let cli = Cli::try_parse_from(["forkrail", "firewall"].into_iter().chain(args.split(' '))).unwrap();
+            let cli = Cli::try_parse_from(["orbit", "firewall"].into_iter().chain(args.split(' '))).unwrap();
             assert!(!cli.json, "{args}");
             match cli.command {
                 Command::Firewall { command } => command,

@@ -12,7 +12,7 @@ use aws_sdk_s3::error::{ProvideErrorMetadata, SdkError};
 use aws_sdk_s3::primitives::{ByteStream, DateTime};
 use aws_sdk_s3::types::{CompletedMultipartUpload, CompletedPart, Delete, MetadataDirective, ObjectIdentifier};
 use bytes::Bytes;
-use forkrail_common::prices::Meter;
+use orbit_common::prices::Meter;
 use tracing::warn;
 
 use crate::spend::{Owner, ledger};
@@ -220,7 +220,7 @@ fn failed<E: ProvideErrorMetadata + std::error::Error + 'static>(e: SdkError<E, 
 
 impl Bucket {
     fn owner(&self, store: &str, region: &str) -> Owner {
-        Owner::new(&forkrail_common::files::spend_name(store), "", region)
+        Owner::new(&orbit_common::files::spend_name(store), "", region)
     }
 
     /// S3 requests of `meter`, for `store`.

@@ -234,7 +234,7 @@ mod tests {
 
     #[test]
     fn times_are_the_ones_written() {
-        // As `forkrail_common::schedules::Cron::aws` writes them.
+        // As `orbit_common::schedules::Cron::aws` writes them.
         assert_eq!(times("cron(0/15 * * * ? *)", "UTC", "2026-12-31T23:40:00Z", 2), ["2026-12-31T23:45", "2027-01-01T00:00"]);
         assert_eq!(times("cron(30 9 ? * 2-6 *)", "Asia/Bishkek", "2026-12-25T03:30:00Z", 2), ["2026-12-28T03:30", "2026-12-29T03:30"]);
         assert_eq!(times("cron(0 0 29 2 ? *)", "UTC", "2026-12-27T00:00:00Z", 2), ["2028-02-29T00:00", "2032-02-29T00:00"]);

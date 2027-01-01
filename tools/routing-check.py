@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Compare forkrail's router with Vercel's, request by request.
+"""Compare orbit's router with Vercel's, request by request.
 
 The test projects in test-apps/routing, routing-fn and routing-legacy are deployed to both: to
-Vercel as forkrail-check-<name> (its production alias, <prefix><name>.vercel.app), and to forkrail,
-reached at --forkrail with the Host header <name>.<domain> (a local router, or a router's 8080).
+Vercel as orbit-check-<name> (its production alias, <prefix><name>.vercel.app), and to orbit,
+reached at --orbit with the Host header <name>.<domain> (a local router, or a router's 8080).
 Every case below is sent to both, raw (no redirect followed, no path normalised), and the answers
 are compared on what the project's rules decide: the status, Location, the headers the rules set,
 and the body (JSON answers by value, an external site's echo by its url and args, anything else by
 hash). What each platform adds on its own (server, date, etag, cache headers on files, its own
 error pages) isn't compared, but platform pages are marked as such.
 
-    tools/routing-check.py [--forkrail http://127.0.0.1:18080] [--domain forkrail.test]
-                           [--only routing [--forkrail-host HOST]] [--show-same]
+    tools/routing-check.py [--orbit http://127.0.0.1:18080] [--domain orbit.test]
+                           [--only routing [--orbit-host HOST]] [--show-same]
 
-On AWS: --forkrail https://routing-ID.forkrail.com --forkrail-host routing-ID.forkrail.com --only routing
+On AWS: --orbit https://routing-ID.apps.oopc.cc --orbit-host routing-ID.apps.oopc.cc --only routing
 
 Exit status 1 when anything differs.
 """
@@ -166,7 +166,7 @@ def fetch(base, host, method, path, headers):
     try:
         conn.putrequest(method, path, skip_host=True, skip_accept_encoding=True)
         conn.putheader('Host', host)
-        conn.putheader('User-Agent', 'forkrail-routing-check')
+        conn.putheader('User-Agent', 'orbit-routing-check')
         for k, v in headers.items():
             conn.putheader(k, v)
         if method in ('POST', 'PUT', 'PATCH', 'DELETE'):
@@ -217,11 +217,11 @@ def view(status, hs, body, host, path, project=''):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--forkrail', default='http://127.0.0.1:18080')
-    ap.add_argument('--domain', default='forkrail.test')
-    ap.add_argument('--prefix', default='forkrail-check-', help="Vercel projects' name prefix")
+    ap.add_argument('--orbit', default='http://127.0.0.1:18080')
+    ap.add_argument('--domain', default='orbit.test')
+    ap.add_argument('--prefix', default='orbit-check-', help="Vercel projects' name prefix")
     ap.add_argument('--only')
-    ap.add_argument('--forkrail-host', help="with --only: the deployment's own host, e.g. routing-1a2b3c4d.forkrail.com, reached at --forkrail")
+    ap.add_argument('--orbit-host', help="with --only: the deployment's own host, e.g. routing-1a2b3c4d.apps.oopc.cc, reached at --orbit")
     ap.add_argument('--show-same', action='store_true')
     args = ap.parse_args()
 
@@ -230,8 +230,8 @@ def main():
         if args.only and project != args.only:
             continue
         vhost = f'{args.prefix}{project}.vercel.app'
-        fhost = args.forkrail_host or f'{project}.{args.domain}'
-        print(f'== {project}: https://{vhost} against {args.forkrail} ({fhost})')
+        fhost = args.orbit_host or f'{project}.{args.domain}'
+        print(f'== {project}: https://{vhost} against {args.orbit} ({fhost})')
         for case in cases:
             method, path = case[0], case[1]
             headers = case[2] if len(case) > 2 else {}
@@ -241,7 +241,7 @@ def main():
             except Exception as e:  # noqa: BLE001
                 v = {'error': str(e)}
             try:
-                f = view(*fetch(args.forkrail, fhost, method, path, headers), fhost, path, project)
+                f = view(*fetch(args.orbit, fhost, method, path, headers), fhost, path, project)
             except Exception as e:  # noqa: BLE001
                 f = {'error': str(e)}
             vt, ft = v.pop('_text', ''), f.pop('_text', '')
@@ -259,10 +259,10 @@ def main():
             print(f'  {"page" if platform_page else "DIFF"}  {name}')
             for k in keys:
                 print(f'        {k:22} vercel: {v.get(k)!s:60.200}')
-                print(f'        {"":22} forkrail: {f.get(k)!s:58.200}')
+                print(f'        {"":22} orbit: {f.get(k)!s:58.200}')
             if 'body' in keys:
                 print(f'        {"text":22} vercel: {vt!r}')
-                print(f'        {"":22} forkrail: {ft!r}')
+                print(f'        {"":22} orbit: {ft!r}')
     print(f'\n{total} requests, {differ} differ')
     return 1 if differ else 0
 

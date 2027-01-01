@@ -9,7 +9,7 @@ use aws_sdk_s3::error::ProvideErrorMetadata;
 use aws_sdk_s3::presigning::PresigningConfig;
 use aws_sdk_s3::primitives::ByteStream;
 use aws_sdk_s3::types::{CompletedMultipartUpload, CompletedPart, Delete, MetadataDirective, ObjectIdentifier};
-use forkrail_local::{Access, Functions, Part, Ready, Running, Store, serve};
+use orbit_local::{Access, Functions, Part, Ready, Running, Store, serve};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 struct Server {
@@ -26,19 +26,19 @@ impl Drop for Server {
 }
 
 async fn server(name: &str) -> Server {
-    let dir = std::env::temp_dir().join(format!("forkrail-local-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("orbit-local-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let endpoint = format!("http://{}", listener.local_addr().unwrap());
     let store = Store::open(&dir, &dir.join("code")).unwrap();
     assert!(store.functions.set(Box::new(Own)).is_ok());
-    tokio::spawn(forkrail_local::keep(store.clone(), vec![]));
+    tokio::spawn(orbit_local::keep(store.clone(), vec![]));
     let (stop, stopping) = tokio::sync::watch::channel(false);
     let serving = tokio::spawn(serve(listener, store, Arc::new(Access::new([(Part::Test, "AKIDTEST".into(), "secret/key+".into())])), stopping));
     Server { config: config(&endpoint, "secret/key+").await, dir, stop, serving }
 }
 
-/// Two of forkrail's own functions: one answers with what it's given, one always fails.
+/// Two of orbit's own functions: one answers with what it's given, one always fails.
 struct Own;
 
 impl Functions for Own {
@@ -89,7 +89,7 @@ async fn a_stop_lets_a_file_arrive() {
     s3.put_object().bucket("b").key("big").body(big.clone().into()).send().await.unwrap();
     // Someone who waits for a change, as the router does for its table, holds nothing up.
     let tag = s3.head_object().bucket("b").key("big").send().await.unwrap().e_tag().unwrap().to_owned();
-    let waits = s3.get_object().bucket("b").key("big").if_none_match(tag).customize().mutate_request(|r| _ = r.headers_mut().insert("x-forkrail-wait", "20")).send();
+    let waits = s3.get_object().bucket("b").key("big").if_none_match(tag).customize().mutate_request(|r| _ = r.headers_mut().insert("x-orbit-wait", "20")).send();
     tokio::spawn(waits);
     let mut got = s3.get_object().bucket("b").key("big").send().await.unwrap().body;
     let mut arrived = got.next().await.unwrap().unwrap().len();
@@ -174,7 +174,7 @@ async fn conditional_writes_and_reads() {
     let has = s3.head_object().bucket("b").key("state/table").send().await.unwrap().e_tag().unwrap().to_owned();
     let wait = |etag: &str, seconds: &'static str| {
         let asked = s3.head_object().bucket("b").key("state/table").if_none_match(etag).customize();
-        tokio::spawn(asked.mutate_request(move |r| _ = r.headers_mut().insert("x-forkrail-wait", seconds)).send())
+        tokio::spawn(asked.mutate_request(move |r| _ = r.headers_mut().insert("x-orbit-wait", seconds)).send())
     };
     let (began, waiting) = (std::time::Instant::now(), wait(&has, "20"));
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
@@ -419,12 +419,12 @@ async fn parameters_and_keys() {
     let ssm = aws_sdk_ssm::Client::new(&server.config);
     use aws_sdk_ssm::types::ParameterType;
     for i in 0..13 {
-        ssm.put_parameter().name(format!("/forkrail/env/shop/K{i:02}")).value(format!("secret-{i}")).r#type(ParameterType::SecureString).send().await.unwrap();
+        ssm.put_parameter().name(format!("/orbit/env/shop/K{i:02}")).value(format!("secret-{i}")).r#type(ParameterType::SecureString).send().await.unwrap();
     }
-    ssm.put_parameter().name("/forkrail/env/shop/preview/K").value("nested").r#type(ParameterType::SecureString).send().await.unwrap();
-    ssm.put_parameter().name("/forkrail/env/shop2/K").value("other").r#type(ParameterType::String).send().await.unwrap();
+    ssm.put_parameter().name("/orbit/env/shop/preview/K").value("nested").r#type(ParameterType::SecureString).send().await.unwrap();
+    ssm.put_parameter().name("/orbit/env/shop2/K").value("other").r#type(ParameterType::String).send().await.unwrap();
     let list = async |recursive| {
-        let mut pages = ssm.get_parameters_by_path().path("/forkrail/env/shop").recursive(recursive).with_decryption(true).into_paginator().send();
+        let mut pages = ssm.get_parameters_by_path().path("/orbit/env/shop").recursive(recursive).with_decryption(true).into_paginator().send();
         let mut out = Vec::new();
         while let Some(page) = pages.next().await {
             out.extend(page.unwrap().parameters().iter().map(|p| (p.name().unwrap().rsplit('/').next().unwrap().to_owned(), p.value().unwrap().to_owned())));
@@ -434,26 +434,26 @@ async fn parameters_and_keys() {
     let flat = list(false).await;
     assert_eq!((flat.len(), flat[12].clone()), (13, ("K12".into(), "secret-12".into())));
     assert_eq!(list(true).await.len(), 14);
-    let e = ssm.put_parameter().name("/forkrail/env/shop/K00").value("x").r#type(ParameterType::SecureString).send().await.unwrap_err();
+    let e = ssm.put_parameter().name("/orbit/env/shop/K00").value("x").r#type(ParameterType::SecureString).send().await.unwrap_err();
     assert!(e.as_service_error().unwrap().is_parameter_already_exists());
-    let out = ssm.put_parameter().name("/forkrail/env/shop/K00").value("new").overwrite(true).send().await.unwrap();
+    let out = ssm.put_parameter().name("/orbit/env/shop/K00").value("new").overwrite(true).send().await.unwrap();
     assert_eq!(out.version(), 2);
-    let get = |open: bool| ssm.get_parameter().name("/forkrail/env/shop/K00").with_decryption(open).send();
+    let get = |open: bool| ssm.get_parameter().name("/orbit/env/shop/K00").with_decryption(open).send();
     assert_eq!(get(true).await.unwrap().parameter().unwrap().value(), Some("new"));
     assert!(!get(false).await.unwrap().parameter().unwrap().value().unwrap().contains("new"));
-    ssm.delete_parameter().name("/forkrail/env/shop/K00").send().await.unwrap();
+    ssm.delete_parameter().name("/orbit/env/shop/K00").send().await.unwrap();
     assert!(get(true).await.unwrap_err().as_service_error().unwrap().is_parameter_not_found());
     // Nothing secret is in the files as it is.
     let disk: Vec<u8> = ["store.db", "store.db-wal"].iter().flat_map(|f| std::fs::read(server.dir.join(f)).unwrap_or_default()).collect();
     assert!(disk.windows(5).any(|w| w == b"other") && !disk.windows(9).any(|w| w == b"secret-12"));
 
     let kms = aws_sdk_kms::Client::new(&server.config);
-    let sealed = kms.encrypt().key_id("alias/forkrail-env").plaintext(b"hush".to_vec().into()).encryption_context("team", "a").send().await.unwrap().ciphertext_blob().unwrap().clone();
-    let open = |team: &str| kms.decrypt().key_id("alias/forkrail-env").ciphertext_blob(sealed.clone()).encryption_context("team", team).send();
+    let sealed = kms.encrypt().key_id("alias/orbit-env").plaintext(b"hush".to_vec().into()).encryption_context("team", "a").send().await.unwrap().ciphertext_blob().unwrap().clone();
+    let open = |team: &str| kms.decrypt().key_id("alias/orbit-env").ciphertext_blob(sealed.clone()).encryption_context("team", team).send();
     assert_eq!(open("a").await.unwrap().plaintext().unwrap().as_ref(), b"hush");
     assert!(open("b").await.unwrap_err().as_service_error().unwrap().is_invalid_ciphertext_exception());
-    let described = kms.describe_key().key_id("alias/forkrail-env").send().await.unwrap();
-    assert_eq!(described.key_metadata().unwrap().arn(), Some("arn:aws:kms:local:000000000000:alias/forkrail-env"));
+    let described = kms.describe_key().key_id("alias/orbit-env").send().await.unwrap();
+    assert_eq!(described.key_metadata().unwrap().arn(), Some("arn:aws:kms:local:000000000000:alias/orbit-env"));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -520,7 +520,7 @@ async fn functions() {
     use aws_sdk_lambda::client::Waiters;
     use aws_sdk_lambda::primitives::Blob;
     use aws_sdk_lambda::types::{Architecture, Environment, FunctionCode, InvocationType, LayerVersionContentInput, Runtime};
-    use forkrail_common::boxes::{code_folder, layers_folder};
+    use orbit_common::boxes::{code_folder, layers_folder};
 
     let server = server("functions").await;
     let (lambda, s3) = (aws_sdk_lambda::Client::new(&server.config), aws_sdk_s3::Client::new(&server.config));
@@ -528,7 +528,7 @@ async fn functions() {
     let folders = || std::fs::read_dir(&code).unwrap().count();
 
     let layer = |files: &[(&str, &str)]| lambda.publish_layer_version().layer_name("env").content(LayerVersionContentInput::builder().zip_file(Blob::new(package(files))).build()).send();
-    let first = layer(&[("forkrail/env", "one"), ("shared", "one")]).await.unwrap();
+    let first = layer(&[("orbit/env", "one"), ("shared", "one")]).await.unwrap();
     let second = layer(&[("shared", "two")]).await.unwrap();
     let arns = [first.layer_version_arn().unwrap(), second.layer_version_arn().unwrap()].map(str::to_owned);
     assert_eq!((first.version(), second.version()), (1, 2));
@@ -553,7 +553,7 @@ async fn functions() {
     let one = code_folder(made.code_sha256().unwrap());
     assert_eq!(std::fs::read_to_string(code.join(&one).join("app/server.js")).unwrap(), "1");
     let opt = code.join(layers_folder(made.layers().iter().filter_map(|l| l.arn())).unwrap());
-    assert_eq!((std::fs::read_to_string(opt.join("shared")).unwrap(), std::fs::read_to_string(opt.join("forkrail/env")).unwrap()), ("two".into(), "one".into()));
+    assert_eq!((std::fs::read_to_string(opt.join("shared")).unwrap(), std::fs::read_to_string(opt.join("orbit/env")).unwrap()), ("two".into(), "one".into()));
     lambda.wait_until_function_active_v2().function_name("app-shop").wait(std::time::Duration::from_secs(5)).await.unwrap();
     let again = lambda.create_function().function_name("app-shop").role("r").code(FunctionCode::builder().zip_file(Blob::new(package(&[]))).build()).send().await.unwrap_err();
     assert!(again.into_service_error().is_resource_conflict_exception());
@@ -601,7 +601,7 @@ async fn functions() {
     lambda.delete_function().function_name("app-shop").send().await.unwrap();
     assert!(get("3").await.is_err());
 
-    // Forkrail's own.
+    // Orbit's own.
     let call = |name: &str, kind: InvocationType| lambda.invoke().function_name(name).invocation_type(kind).payload(Blob::new(r#"{"a":1}"#)).send();
     let answer = call("echo", InvocationType::RequestResponse).await.unwrap();
     assert_eq!((answer.status_code(), answer.function_error(), answer.payload().unwrap().as_ref()), (200, None, &br#"{"a":1}"#[..]));

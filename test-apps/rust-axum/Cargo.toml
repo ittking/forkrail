@@ -12,5 +12,5 @@ serde_json = "1"
 [profile.release]
 strip = true
 
-# Its own workspace: it sits inside forkrail's.
+# Its own workspace: it sits inside orbit's.
 [workspace]

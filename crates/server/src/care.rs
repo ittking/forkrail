@@ -4,10 +4,10 @@
 use std::path::Path;
 use std::time::Duration;
 
-use forkrail_cli::deploy::Ctx;
-use forkrail_cli::disks;
-use forkrail_cli::state::now_secs;
-use forkrail_common::boxes::{DiskUse, Fills};
+use orbit_cli::deploy::Ctx;
+use orbit_cli::disks;
+use orbit_cli::state::now_secs;
+use orbit_common::boxes::{DiskUse, Fills};
 use serde_json::{Value, json};
 
 use crate::metrics::room;
@@ -26,11 +26,11 @@ pub async fn start(ctx: &'static Ctx, data: std::path::PathBuf) {
         if let Some((free_mb, total_mb, builds)) = low(&data) {
             // Told once in that time, by its name; and once more when builds stop.
             let id = format!("disk-low-{}{}", now_secs() / 86_400 / AGAIN_DAYS, if builds { "" } else { "-no-builds" });
-            forkrail_cli::events::emit_as(ctx, Some(id), DISK_LOW, json!({"freeMb": free_mb, "totalMb": total_mb, "builds": builds})).await;
+            orbit_cli::events::emit_as(ctx, Some(id), DISK_LOW, json!({"freeMb": free_mb, "totalMb": total_mb, "builds": builds})).await;
         }
         let (disks, room_gb) = disks::all_and_room().await.unwrap_or_default();
         for (id, payload) in disks.iter().filter_map(|disk| filling(disk, room_gb, now_secs())) {
-            forkrail_cli::events::emit_as(ctx, Some(id), APP_DISK_LOW, payload).await;
+            orbit_cli::events::emit_as(ctx, Some(id), APP_DISK_LOW, payload).await;
         }
     }
 }

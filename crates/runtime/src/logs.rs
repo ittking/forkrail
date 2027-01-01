@@ -2,7 +2,7 @@
 //!
 //! The runtime copies every line the app prints to its own stderr, as before, and into a bounded
 //! buffer that lives as long as the execution environment. The router reads the buffer through one
-//! long-lived request per tunnel (`GET /_forkrail/logs`), which isn't counted as in flight. Lines
+//! long-lived request per tunnel (`GET /_orbit/logs`), which isn't counted as in flight. Lines
 //! printed while no tunnel is open (during init, or while frozen between invocations) wait in the
 //! buffer for the next one. When the buffer is full, the oldest lines go, and the next batch says
 //! how many.
@@ -15,7 +15,7 @@ use std::task::{Context, Poll};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use bytes::Bytes;
-use forkrail_common::LogLine;
+use orbit_common::LogLine;
 use http_body_util::BodyExt;
 use hyper::body::{Body, Frame};
 use tokio::sync::{Notify, mpsc, watch};

@@ -2,7 +2,7 @@
  * The page about Storage, at /docs/storage, after Queues and workflows
  * (src/site/data/docs.ts): Files for `@vercel/blob`, Edge Config for
  * `@vercel/edge-config`, and databases in your own account at a provider. The
- * numbers are the router's and the CLI's (forkrail crates/common/src/files.rs and
+ * numbers are the router's and the CLI's (orbit crates/common/src/files.rs and
  * edge_config.rs, crates/router/src/files_api.rs, crates/cli/src/databases.rs).
  */
 
@@ -15,7 +15,7 @@ export const STORAGE_PAGE: DocPage = {
   nav: 'Storage',
   seoTitle: 'Storage: @vercel/blob, Edge Config and databases',
   summary: 'Keep an app’s files on your own S3, read settings from memory, and connect Postgres, Redis or SQLite. Apps that use @vercel/blob or @vercel/edge-config run unchanged.',
-  description: 'How storage works on forkrail: file stores for @vercel/blob, Edge Config for feature flags, and databases at Neon, Supabase, Prisma, Upstash or Turso.',
+  description: 'How storage works on orbit: file stores for @vercel/blob, Edge Config for feature flags, and databases at Neon, Supabase, Prisma, Upstash or Turso.',
   sections: [
     {
       id: 'how-it-works',
@@ -51,7 +51,7 @@ export const STORAGE_PAGE: DocPage = {
         {
           type: 'code',
           language: 'bash',
-          code: 'forkrail files create uploads   # or --private\nforkrail files connect uploads my-app',
+          code: 'orbit files create uploads   # or --private\norbit files connect uploads my-app',
         },
         {
           type: 'code',
@@ -85,7 +85,7 @@ export const STORAGE_PAGE: DocPage = {
         {
           type: 'code',
           language: 'bash',
-          code: 'forkrail edge-config create flags --file flags.json\nforkrail edge-config connect flags my-app\nforkrail edge-config set flags checkout true\nforkrail edge-config versions flags',
+          code: 'orbit edge-config create flags --file flags.json\norbit edge-config connect flags my-app\norbit edge-config set flags checkout true\norbit edge-config versions flags',
         },
         {
           type: 'code',
@@ -96,9 +96,9 @@ export const STORAGE_PAGE: DocPage = {
           type: 'list',
           items: [
             'A store holds up to 10,000 items and 1 MB. A project’s functions can read 3 stores.',
-            'Older versions are kept: `forkrail edge-config restore flags VERSION` goes back to one.',
-            'Python and other languages, builds and your own computer read it over HTTPS with its connection string: `forkrail edge-config token flags`.',
-            'Scripts written for Vercel’s Edge Config API work at `https://dashboard.<your domain>/api/v1/edge-config` with a forkrail token.',
+            'Older versions are kept: `orbit edge-config restore flags VERSION` goes back to one.',
+            'Python and other languages, builds and your own computer read it over HTTPS with its connection string: `orbit edge-config token flags`.',
+            'Scripts written for Vercel’s Edge Config API work at `https://dashboard.<your domain>/api/v1/edge-config` with a orbit token.',
           ],
         },
       ],
@@ -109,7 +109,7 @@ export const STORAGE_PAGE: DocPage = {
       blocks: [
         {
           type: 'p',
-          text: 'forkrail makes the database in your own account at the provider, which runs it and bills you. Link the account once, in **Settings → Integrations** or from a terminal.',
+          text: 'orbit makes the database in your own account at the provider, which runs it and bills you. Link the account once, in **Settings → Integrations** or from a terminal.',
         },
         {
           type: 'table',
@@ -124,7 +124,7 @@ export const STORAGE_PAGE: DocPage = {
         {
           type: 'code',
           language: 'bash',
-          code: '# neon-key.txt: an API key made at Neon\nforkrail db link neon < neon-key.txt\nforkrail db create postgres shop --partner neon\nforkrail db connect shop my-app\n\n# One you already run, by its connection string\nforkrail db create redis cache --url < url.txt',
+          code: '# neon-key.txt: an API key made at Neon\norbit db link neon < neon-key.txt\norbit db create postgres shop --partner neon\norbit db connect shop my-app\n\n# One you already run, by its connection string\norbit db create redis cache --url < url.txt',
         },
         {
           type: 'list',
@@ -144,7 +144,7 @@ export const STORAGE_PAGE: DocPage = {
       blocks: [
         {
           type: 'p',
-          text: 'Files cost what S3 charges for storage and requests, and data out like any other answer. They count toward the install’s budget: when it’s reached, stores pause with the apps. Edge Config costs next to nothing. Databases are billed by their provider, and forkrail adds nothing.',
+          text: 'Files cost what S3 charges for storage and requests, and data out like any other answer. They count toward the install’s budget: when it’s reached, stores pause with the apps. Edge Config costs next to nothing. Databases are billed by their provider, and orbit adds nothing.',
         },
       ],
     },

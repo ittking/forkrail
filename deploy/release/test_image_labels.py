@@ -34,13 +34,13 @@ def layout_with(labels: dict, nested: bool) -> Path:
 class Labels(unittest.TestCase):
     def test_the_same_binaries_pass(self):
         for nested in (False, True):
-            layout = layout_with({"dev.forkrail.builder-sha256": "aa", "dev.forkrail.runtime-sha256": "bb"}, nested)
-            self.assertEqual(image_labels.main(["x", str(layout), "dev.forkrail.builder-sha256=aa", "dev.forkrail.runtime-sha256=bb"]), 0)
+            layout = layout_with({"dev.orbit.builder-sha256": "aa", "dev.orbit.runtime-sha256": "bb"}, nested)
+            self.assertEqual(image_labels.main(["x", str(layout), "dev.orbit.builder-sha256=aa", "dev.orbit.runtime-sha256=bb"]), 0)
 
     def test_another_builder_or_none_fails(self):
-        layout = layout_with({"dev.forkrail.builder-sha256": "old"}, nested=False)
-        self.assertEqual(image_labels.main(["x", str(layout), "dev.forkrail.builder-sha256=new"]), 1)
-        self.assertEqual(image_labels.main(["x", str(layout), "dev.forkrail.runtime-sha256=bb"]), 1)
+        layout = layout_with({"dev.orbit.builder-sha256": "old"}, nested=False)
+        self.assertEqual(image_labels.main(["x", str(layout), "dev.orbit.builder-sha256=new"]), 1)
+        self.assertEqual(image_labels.main(["x", str(layout), "dev.orbit.runtime-sha256=bb"]), 1)
 
 
 if __name__ == "__main__":

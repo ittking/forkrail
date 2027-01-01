@@ -1,9 +1,9 @@
-//! The installer's page: on a computer with a browser, `forkrail install` asks its questions and
+//! The installer's page: on a computer with a browser, `orbit install` asks its questions and
 //! shows its progress on a page served from this machine (127.0.0.1, on a port of its own), while
 //! the terminal prints the same. On a server over SSH, or with `--terminal`, it all stays in the
 //! terminal.
 //!
-//! It asks first where forkrail goes ([`Place`]). An install on AWS shows what happens by its events;
+//! It asks first where orbit goes ([`Place`]). An install on AWS shows what happens by its events;
 //! one on a server (crates/cli/src/server_setup.rs) by what it gives [`Page::show`], and hears what the
 //! person does from [`Page::commands`]. What `ssh` asks meanwhile is asked here too (askpass.rs).
 //!
@@ -11,8 +11,8 @@
 //! with that key in a header, which a page from another site can't send to this one.
 //!
 //! The Mac app (deploy/macos) shows the page in a window of its own instead: it runs the installer
-//! with `FORKRAIL_PAGE_IN_WINDOW=1`, which prints the page's address on stdout as
-//! `FORKRAIL_PAGE_URL=<url>` rather than opening a browser.
+//! with `ORBIT_PAGE_IN_WINDOW=1`, which prints the page's address on stdout as
+//! `ORBIT_PAGE_URL=<url>` rather than opening a browser.
 
 use std::convert::Infallible;
 use std::sync::{Arc, Mutex};
@@ -84,7 +84,7 @@ impl Answers {
     }
 }
 
-/// Where forkrail goes.
+/// Where orbit goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Place {
@@ -130,7 +130,7 @@ struct Asked {
 
 #[derive(Default)]
 struct State {
-    /// The question where forkrail goes is open.
+    /// The question where orbit goes is open.
     choosing: Option<oneshot::Sender<Place>>,
     place: Option<Place>,
     /// Nothing was changed yet, so another place can still be picked.
@@ -164,14 +164,14 @@ pub struct Page {
 }
 
 /// Set by the Mac app, which shows the page in its own window.
-pub const IN_WINDOW_ENV: &str = "FORKRAIL_PAGE_IN_WINDOW";
+pub const IN_WINDOW_ENV: &str = "ORBIT_PAGE_IN_WINDOW";
 /// The line the installer prints for the Mac app when the install has ended, either way
-/// (deploy/macos/Forkrail/main.swift).
-pub const ENDED_LINE: &str = "FORKRAIL_INSTALL_ENDED";
+/// (deploy/macos/Orbit/main.swift).
+pub const ENDED_LINE: &str = "ORBIT_INSTALL_ENDED";
 /// The same once something is being changed: closing the window asks first from then on.
-pub const BEGUN_LINE: &str = "FORKRAIL_INSTALL_BEGUN";
+pub const BEGUN_LINE: &str = "ORBIT_INSTALL_BEGUN";
 /// The line the app reads the page's address from.
-pub const WINDOW_LINE: &str = "FORKRAIL_PAGE_URL=";
+pub const WINDOW_LINE: &str = "ORBIT_PAGE_URL=";
 
 pub fn in_window() -> bool {
     std::env::var_os(IN_WINDOW_ENV).is_some_and(|v| v == "1")
@@ -211,8 +211,8 @@ impl Page {
     async fn serve() -> Option<Page> {
         let listener = TcpListener::bind(("127.0.0.1", 0)).await.ok()?;
         let port = listener.local_addr().ok()?.port();
-        let key = forkrail_common::random_hex(16);
-        let asker = Asker { at: format!("127.0.0.1:{port}"), key: forkrail_common::random_hex(16) };
+        let key = orbit_common::random_hex(16);
+        let asker = Asker { at: format!("127.0.0.1:{port}"), key: orbit_common::random_hex(16) };
         let page = Page { state: Arc::default(), url: format!("http://127.0.0.1:{port}/?k={key}"), asker: asker.clone() };
         let state = page.state.clone();
         tokio::spawn(async move {
@@ -393,7 +393,7 @@ async fn answer(request: Request<Incoming>, state: &Mutex<State>, key: &str, ask
     };
     let json_response = |value: Value| respond(StatusCode::OK, "application/json", Bytes::from(value.to_string()));
     let header = |name: &str| request.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_owned);
-    let keyed = header("x-forkrail-key").as_deref() == Some(key);
+    let keyed = header("x-orbit-key").as_deref() == Some(key);
     let asks = header(askpass::KEY_HEADER).as_deref() == Some(ask_key);
     let kind = header(askpass::KIND_HEADER).unwrap_or_default();
     let ok = || json_response(json!({"ok": true}));
@@ -609,8 +609,8 @@ mod tests {
     async fn a_place_is_picked_and_can_be_left_until_something_changes() {
         let page = Page::serve().await.unwrap();
         let key = page.url.split_once("k=").unwrap().1.to_owned();
-        let post = |path: &str, body: &str| tokio::task::block_in_place(|| sent(&page, "POST", path, ("x-forkrail-key", &key), body)).0;
-        let state = || serde_json::from_str::<Value>(&tokio::task::block_in_place(|| sent(&page, "GET", "/state", ("x-forkrail-key", &key), "")).1).unwrap();
+        let post = |path: &str, body: &str| tokio::task::block_in_place(|| sent(&page, "POST", path, ("x-orbit-key", &key), body)).0;
+        let state = || serde_json::from_str::<Value>(&tokio::task::block_in_place(|| sent(&page, "GET", "/state", ("x-orbit-key", &key), "")).1).unwrap();
         // One that's given isn't asked for.
         assert_eq!(page.place(Some(Place::Aws)).await, Some(Place::Aws));
         assert_eq!((state()["choosing"].as_bool(), state()["place"].as_str()), (Some(false), Some("aws")));
@@ -622,7 +622,7 @@ mod tests {
             tokio::time::sleep(std::time::Duration::from_millis(5)).await;
         }
         assert_eq!(post("/place", r#"{"place":"moon"}"#), 400);
-        assert_eq!(tokio::task::block_in_place(|| sent(&page, "POST", "/place", ("x-forkrail-key", "guessed"), r#"{"place":"server"}"#)).0, 404);
+        assert_eq!(tokio::task::block_in_place(|| sent(&page, "POST", "/place", ("x-orbit-key", "guessed"), r#"{"place":"server"}"#)).0, 404);
         assert_eq!(post("/place", r#"{"place":"server"}"#), 200);
         assert_eq!(asking.await.unwrap(), Some(Place::Server));
         assert_eq!(post("/place", r#"{"place":"aws"}"#), 400, "it's picked already");
@@ -653,10 +653,10 @@ mod tests {
             let page = page.clone();
             tokio::task::spawn_blocking(move || sent(&page, "POST", askpass::PATH, (askpass::KEY_HEADER, &key), question))
         };
-        let asked = || serde_json::from_str::<Value>(&tokio::task::block_in_place(|| sent(&page, "GET", "/state", ("x-forkrail-key", &key), "")).1).unwrap()["asked"].clone();
+        let asked = || serde_json::from_str::<Value>(&tokio::task::block_in_place(|| sent(&page, "GET", "/state", ("x-orbit-key", &key), "")).1).unwrap()["asked"].clone();
         // Neither key does the other's work.
         assert_eq!(asks(key.clone(), "a password?").await.unwrap().0, 404);
-        assert_eq!(tokio::task::block_in_place(|| sent(&page, "GET", "/state", ("x-forkrail-key", &page.asker.key), "")).0, 404);
+        assert_eq!(tokio::task::block_in_place(|| sent(&page, "GET", "/state", ("x-orbit-key", &page.asker.key), "")).0, 404);
 
         for (answer, want) in [(json!("pass\"word ü"), (200, "pass\"word ü")), (Value::Null, (410, ""))] {
             let waiting = asks(page.asker.key.clone(), "root@203.0.113.7's password: ");
@@ -665,7 +665,7 @@ mod tests {
             }
             assert_eq!(asked()["question"], "root@203.0.113.7's password: ");
             let given = json!({"id": asked()["id"], "answer": answer}).to_string();
-            assert_eq!(tokio::task::block_in_place(|| sent(&page, "POST", "/answer", ("x-forkrail-key", &key), &given)).0, 200);
+            assert_eq!(tokio::task::block_in_place(|| sent(&page, "POST", "/answer", ("x-orbit-key", &key), &given)).0, 200);
             let (status, said) = waiting.await.unwrap();
             assert_eq!(status, want.0);
             if status == 200 {
@@ -683,7 +683,7 @@ mod tests {
             json!({"id": asked()["id"], "answer": "right"}).to_string()
         });
         let given = next.await;
-        tokio::task::block_in_place(|| sent(&page, "POST", "/answer", ("x-forkrail-key", &key), &given));
+        tokio::task::block_in_place(|| sent(&page, "POST", "/answer", ("x-orbit-key", &key), &given));
         assert_eq!(waiting.await.unwrap(), (200, "right".into()));
         page.keep_answers();
         assert_eq!(asks(page.asker.key.clone(), password).await.unwrap(), (200, "right".into()));

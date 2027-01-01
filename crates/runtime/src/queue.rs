@@ -1,11 +1,11 @@
 //! The app's queue calls (`@vercel/queue`), sent to the router as this invocation's worker, so a
-//! message is always the deployment's own project's (see `forkrail_common::queue`).
+//! message is always the deployment's own project's (see `orbit_common::queue`).
 //!
 //! The shim (`shim.mjs`) sends every `fetch` to a `*.vercel-queue.com` host here instead: a
-//! loopback port the runtime listens on (`FORKRAIL_QUEUE`, `127.0.0.1:<port>:<secret>`, which the
+//! loopback port the runtime listens on (`ORBIT_QUEUE`, `127.0.0.1:<port>:<secret>`, which the
 //! shim takes out of the app's environment), with the secret in [`SECRET_HEADER`]. Each call is
 //! then made again over a connection to the router's tunnel port, opened as the live worker with
-//! its token (`FORKRAIL-QUEUE/1`): HTTP/1.1, bodies streamed both ways. The router answers it as
+//! its token (`ORBIT-QUEUE/1`): HTTP/1.1, bodies streamed both ways. The router answers it as
 //! the queue service would. Between invocations Lambda freezes the environment, so a call only
 //! runs while an invocation does.
 
@@ -14,7 +14,7 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 use bytes::Bytes;
-use forkrail_common::{PurgeHello, send_queue};
+use orbit_common::{PurgeHello, send_queue};
 use http_body_util::combinators::BoxBody;
 use http_body_util::{BodyExt, Full};
 use hyper::body::Incoming;
@@ -28,8 +28,8 @@ use tracing::{debug, warn};
 use crate::{egress, tls};
 
 /// On each call from the shim: the secret this runtime gave it.
-pub const SECRET_HEADER: &str = "x-forkrail-queue";
-/// What the app is told: `FORKRAIL_QUEUE` → `127.0.0.1:<port>:<secret>`, and an OIDC token
+pub const SECRET_HEADER: &str = "x-orbit-queue";
+/// What the app is told: `ORBIT_QUEUE` → `127.0.0.1:<port>:<secret>`, and an OIDC token
 /// `@vercel/queue` accepts as one (it only checks a JWT's shape and expiry; the router never reads it).
 static APP_ENV: OnceLock<Vec<(String, String)>> = OnceLock::new();
 static SECRET: OnceLock<String> = OnceLock::new();
@@ -52,9 +52,9 @@ pub fn start() {
         }
     };
     let Ok(addr) = listener.local_addr() else { return };
-    let secret = forkrail_common::random_hex(16);
+    let secret = orbit_common::random_hex(16);
     let _ = SECRET.set(secret.clone());
-    let mut env = vec![("FORKRAIL_QUEUE".to_owned(), format!("{addr}:{secret}"))];
+    let mut env = vec![("ORBIT_QUEUE".to_owned(), format!("{addr}:{secret}"))];
     // `@vercel/queue` asks `@vercel/oidc` for a token before every call, which reads it from here
     // and refreshes it through Vercel when it's missing or expired: a well-formed one that never
     // expires keeps it from trying. The app's own, if it set one, stays. Other packages that read it
@@ -68,13 +68,13 @@ pub fn start() {
 }
 
 /// A JWT `@vercel/oidc` takes as valid: three parts, a payload with `exp` far ahead. Unsigned and
-/// meaningless; nothing on forkrail checks it.
+/// meaningless; nothing on orbit checks it.
 fn placeholder_token() -> String {
     use base64::Engine;
     let enc = base64::engine::general_purpose::URL_SAFE_NO_PAD;
     let header = enc.encode(br#"{"alg":"none","typ":"JWT"}"#);
-    let payload = enc.encode(br#"{"iss":"forkrail","sub":"forkrail-runtime","exp":4102444800}"#);
-    format!("{header}.{payload}.forkrail")
+    let payload = enc.encode(br#"{"iss":"orbit","sub":"orbit-runtime","exp":4102444800}"#);
+    format!("{header}.{payload}.orbit")
 }
 
 async fn accept(listener: TcpListener) {

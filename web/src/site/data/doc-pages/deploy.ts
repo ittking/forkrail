@@ -6,11 +6,11 @@ export const DEPLOY_PAGES: DocPage[] = [
     category: 'Deploy',
     title: 'Deploy with the CLI',
     nav: 'Deploy with the CLI',
-    seoTitle: 'Deploy with the forkrail CLI',
+    seoTitle: 'Deploy with the orbit CLI',
     summary:
-      '`forkrail` uploads a folder, builds it in your own AWS account, and prints a URL. Add `--prod` to ship it to production.',
+      '`orbit` uploads a folder, builds it in your own AWS account, and prints a URL. Add `--prod` to ship it to production.',
     description:
-      'How forkrail deploy works: previews and production, where builds run, build limits, the build cache, build logs, local and prebuilt builds, and project names.',
+      'How orbit deploy works: previews and production, where builds run, build limits, the build cache, build logs, local and prebuilt builds, and project names.',
     sections: [
       {
         id: 'deploy-a-folder',
@@ -21,20 +21,20 @@ export const DEPLOY_PAGES: DocPage[] = [
             title: 'Preview, production, and options',
             language: 'bash',
             code: `# A preview of the current folder
-forkrail
+orbit
 
 # Production
-forkrail --prod
+orbit --prod
 
 # Another folder, under a name you choose
-forkrail ~/code/my-api --project my-api
+orbit ~/code/my-api --project my-api
 
 # This deployment only: 1,024 MB of memory
-forkrail --memory 1024`,
+orbit --memory 1024`,
           },
           {
             type: 'p',
-            text: 'As with `vercel`, no command means deploy: `forkrail` is short for `forkrail deploy`, and both take the same options. A command’s name is the command, so a folder named like one is written as a path: `forkrail ./build`. Your home folder and the disk’s root are refused, since every file in them would be uploaded.',
+            text: 'As with `vercel`, no command means deploy: `orbit` is short for `orbit deploy`, and both take the same options. A command’s name is the command, so a folder named like one is written as a path: `orbit ./build`. Your home folder and the disk’s root are refused, since every file in them would be uploaded.',
           },
           {
             type: 'p',
@@ -76,7 +76,7 @@ forkrail --memory 1024`,
           {
             type: 'code',
             language: 'bash',
-            code: '# Build without the cache (a new one is written), like vercel --force\nforkrail deploy --no-cache',
+            code: '# Build without the cache (a new one is written), like vercel --force\norbit deploy --no-cache',
           },
         ],
       },
@@ -90,13 +90,13 @@ forkrail --memory 1024`,
               'The log shows each step: preparing, installing dependencies, building, packaging and publishing, with every line your build prints.',
               'Any environment variable value of 8 characters or more is replaced by `[NAME hidden]` in the dashboard’s copy of the log.',
               'Logs are kept up to 4 MB each, for as long as the deployment is kept.',
-              'Cancel a build from the deployment’s page or with `forkrail cancel <id>`. It stops within a few seconds and nothing is published. Ctrl-C in the terminal only stops showing the log.',
+              'Cancel a build from the deployment’s page or with `orbit cancel <id>`. It stops within a few seconds and nothing is published. Ctrl-C in the terminal only stops showing the log.',
             ],
           },
           {
             type: 'code',
             language: 'bash',
-            code: 'forkrail inspect <id> --logs   # print a finished build’s log\nforkrail cancel <id>           # stop a build',
+            code: 'orbit inspect <id> --logs   # print a finished build’s log\norbit cancel <id>           # stop a build',
           },
         ],
       },
@@ -108,10 +108,10 @@ forkrail --memory 1024`,
             type: 'table',
             headers: ['Command', 'What it does'],
             rows: [
-              ['`forkrail deploy --local`', 'Builds on your machine instead of the builder. Needs the install’s AWS credentials.'],
-              ['`forkrail deploy --prebuilt`', 'Deploys a `.vercel/output` (or Nitro `.output`, or Next.js standalone) you already built, as it is.'],
-              ['`forkrail build DIR --out OUT`', 'Builds only, into a folder, like `vercel build`. With `--request FILE` it needs no AWS access at all.'],
-              ['`forkrail publish OUT`', 'Publishes a folder `forkrail build` made, like `vercel deploy --prebuilt`.'],
+              ['`orbit deploy --local`', 'Builds on your machine instead of the builder. Needs the install’s AWS credentials.'],
+              ['`orbit deploy --prebuilt`', 'Deploys a `.vercel/output` (or Nitro `.output`, or Next.js standalone) you already built, as it is.'],
+              ['`orbit build DIR --out OUT`', 'Builds only, into a folder, like `vercel build`. With `--request FILE` it needs no AWS access at all.'],
+              ['`orbit publish OUT`', 'Publishes a folder `orbit build` made, like `vercel deploy --prebuilt`.'],
             ],
           },
         ],
@@ -145,7 +145,7 @@ forkrail --memory 1024`,
               'Lowercase letters, digits and dashes. The name becomes the production host: `<project>.<your domain>`.',
               '`www`, `api`, `app`, `docs`, `dashboard`, `admin`, `status` and `mail` are reserved.',
               'Names ending in a dash and 8 hex digits, or containing `-git-`, are refused, because they would look like another project’s deployment or branch URL.',
-              'Rename a project with `forkrail project <name> --rename <new>` or under Settings → General. Its URLs, functions and logs keep the first name.',
+              'Rename a project with `orbit project <name> --rename <new>` or under Settings → General. Its URLs, functions and logs keep the first name.',
             ],
           },
         ],
@@ -170,7 +170,7 @@ forkrail --memory 1024`,
     summary:
       'Connect a project to a GitHub repository and every push deploys: the production branch to production, every other branch to a preview with its own URL and a pull request comment.',
     description:
-      'Connect forkrail to GitHub: a preview for every branch, branch URLs, pull request comments, monorepos, skipping builds with ignoreCommand, and deploy hooks.',
+      'Connect orbit to GitHub: a preview for every branch, branch URLs, pull request comments, monorepos, skipping builds with ignoreCommand, and deploy hooks.',
     sections: [
       {
         id: 'connect',
@@ -201,12 +201,12 @@ forkrail --memory 1024`,
             type: 'code',
             title: 'The same from a terminal (with the install’s AWS credentials)',
             language: 'bash',
-            code: `forkrail git repos                                # what the app can read
-forkrail git connect shop acme/shop               # pushes to the default branch go to production
-forkrail git connect shop acme/mono --branch release --root apps/shop
-forkrail git connect shop acme/shop --create      # make the project from the repo and deploy it
-forkrail git deploy shop                          # deploy the production branch's newest commit now
-forkrail git disconnect shop`,
+            code: `orbit git repos                                # what the app can read
+orbit git connect shop acme/shop               # pushes to the default branch go to production
+orbit git connect shop acme/mono --branch release --root apps/shop
+orbit git connect shop acme/shop --create      # make the project from the repo and deploy it
+orbit git deploy shop                          # deploy the production branch's newest commit now
+orbit git disconnect shop`,
           },
         ],
       },
@@ -217,8 +217,8 @@ forkrail git disconnect shop`,
           {
             type: 'list',
             items: [
-              'GitHub sends a signed webhook to your dashboard. forkrail fetches that commit’s files and builds them in your builder exactly like `forkrail deploy`, with the project’s environment variables and build cache.',
-              'The commit gets a status, `forkrail/<project>`: pending while it builds, then a link to the deployment or to the failed build’s log.',
+              'GitHub sends a signed webhook to your dashboard. orbit fetches that commit’s files and builds them in your builder exactly like `orbit deploy`, with the project’s environment variables and build cache.',
+              'The commit gets a status, `orbit/<project>`: pending while it builds, then a link to the deployment or to the failed build’s log.',
               'GitHub is told about the deployment itself, which puts **View deployment** on the pull request.',
               'Two pushes to the production branch close together both build. If the older one finishes last, production stays on the newer one.',
               'Pushes from forks aren’t built.',
@@ -318,9 +318,9 @@ forkrail git disconnect shop`,
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail deploy-hooks create shop "Sanity publish" --branch main   # prints the URL once
-forkrail deploy-hooks ls shop
-forkrail deploy-hooks rm shop 3f9a0c1b2d4e
+            code: `orbit deploy-hooks create shop "Sanity publish" --branch main   # prints the URL once
+orbit deploy-hooks ls shop
+orbit deploy-hooks rm shop 3f9a0c1b2d4e
 
 curl -X POST "https://dashboard.example.com/api/deploy-hooks/shop/<secret>"
 curl -X POST "https://dashboard.example.com/api/deploy-hooks/shop/<secret>?buildCache=false"`,
@@ -360,7 +360,7 @@ curl -X POST "https://dashboard.example.com/api/deploy-hooks/shop/<secret>?build
     summary:
       'Let Claude Code, Codex, Cursor or any agent that speaks MCP deploy the app it works on, read build and runtime logs, set env vars and roll back. It acts as you, with your role and your team’s spend budget.',
     description:
-      'Connect coding agents and chat apps to forkrail: the forkrail MCP server, the Claude Code and Codex plugin, Claude and ChatGPT connectors, AGENTS.md, and --json for scripts.',
+      'Connect coding agents and chat apps to orbit: the orbit MCP server, the Claude Code and Codex plugin, Claude and ChatGPT connectors, AGENTS.md, and --json for scripts.',
     sections: [
       {
         id: 'set-up',
@@ -371,29 +371,29 @@ curl -X POST "https://dashboard.example.com/api/deploy-hooks/shop/<secret>?build
             items: [
               {
                 title: 'Install the CLI',
-                text: 'The agent runs `forkrail mcp`, a server inside the CLI, so the CLI has to be on the machine the agent runs on.',
-                code: 'curl -fsSL https://forkrail.com/install | sh',
+                text: 'The agent runs `orbit mcp`, a server inside the CLI, so the CLI has to be on the machine the agent runs on.',
+                code: 'curl -fsSL https://orbit.oopc.cc/install | sh',
                 language: 'bash',
               },
               {
                 title: 'Sign in',
                 text: 'Approve the terminal in your browser. You can skip this: the agent’s `login` tool gives you the same link, once you tell it your dashboard’s address.',
-                code: 'forkrail login https://dashboard.example.com',
+                code: 'orbit login https://dashboard.example.com',
                 language: 'bash',
               },
               {
-                title: 'Add forkrail to your agent',
-                text: 'The plugin adds the MCP server, skills that teach the agent how forkrail deploys, and (in Claude Code) the `/forkrail:deploy`, `/forkrail:status`, `/forkrail:logs` and `/forkrail:rollback` commands.',
+                title: 'Add orbit to your agent',
+                text: 'The plugin adds the MCP server, skills that teach the agent how orbit deploys, and (in Claude Code) the `/orbit:deploy`, `/orbit:status`, `/orbit:logs` and `/orbit:rollback` commands.',
               },
             ],
           },
           {
             type: 'code',
             tabs: [
-              { label: 'Claude Code', language: 'bash', code: '/plugin marketplace add forkrail/forkrail\n/plugin install forkrail@forkrail' },
-              { label: 'Codex', language: 'bash', code: 'codex plugin marketplace add forkrail/forkrail\n# then install "forkrail" from /plugins' },
-              { label: 'MCP only', language: 'bash', code: 'claude mcp add forkrail -- forkrail mcp\ncodex mcp add forkrail -- forkrail mcp' },
-              { label: 'JSON config', language: 'json', code: '{\n  "mcpServers": {\n    "forkrail": { "command": "forkrail", "args": ["mcp"] }\n  }\n}' },
+              { label: 'Claude Code', language: 'bash', code: '/plugin marketplace add ittking/orbit\n/plugin install orbit@orbit' },
+              { label: 'Codex', language: 'bash', code: 'codex plugin marketplace add ittking/orbit\n# then install "orbit" from /plugins' },
+              { label: 'MCP only', language: 'bash', code: 'claude mcp add orbit -- orbit mcp\ncodex mcp add orbit -- orbit mcp' },
+              { label: 'JSON config', language: 'json', code: '{\n  "mcpServers": {\n    "orbit": { "command": "orbit", "args": ["mcp"] }\n  }\n}' },
             ],
           },
           {
@@ -432,13 +432,13 @@ curl -X POST "https://dashboard.example.com/api/deploy-hooks/shop/<secret>?build
           {
             type: 'code',
             tabs: [
-              { label: 'Claude Code', language: 'bash', code: 'claude mcp add --transport http forkrail https://dashboard.example.com/mcp' },
-              { label: 'JSON config', language: 'json', code: '{\n  "mcpServers": {\n    "forkrail": { "url": "https://dashboard.example.com/mcp" }\n  }\n}' },
+              { label: 'Claude Code', language: 'bash', code: 'claude mcp add --transport http orbit https://dashboard.example.com/mcp' },
+              { label: 'JSON config', language: 'json', code: '{\n  "mcpServers": {\n    "orbit": { "url": "https://dashboard.example.com/mcp" }\n  }\n}' },
             ],
           },
           {
             type: 'p',
-            text: 'Coding agents can use it too, without the CLI. They deploy files they send, not a folder, so `forkrail mcp` stays the better fit on your own machine.',
+            text: 'Coding agents can use it too, without the CLI. They deploy files they send, not a folder, so `orbit mcp` stays the better fit on your own machine.',
           },
           {
             type: 'list',
@@ -493,7 +493,7 @@ curl -X POST "https://dashboard.example.com/api/deploy-hooks/shop/<secret>?build
             items: [
               '**More than you.** It signs in as you and has your [role](/docs/team-and-sign-in#roles): with the Developer role it can deploy previews but nothing that touches production; with Viewer it can only look.',
               '**Raise a budget.** It can read the team’s [spend budget](/docs/spend-budgets) with `get_spend`, but not change it. A project paused by the budget stays paused until an owner acts.',
-              '**See your token.** The login lives in the CLI’s own file, never in the conversation. Sign a terminal out under **Account** in the dashboard, or with `forkrail logout`. A chat app gets a token of its own, which works only on `/mcp` and ends when you disconnect it.',
+              '**See your token.** The login lives in the CLI’s own file, never in the conversation. Sign a terminal out under **Account** in the dashboard, or with `orbit logout`. A chat app gets a token of its own, which works only on `/mcp` and ends when you disconnect it.',
             ],
           },
           {
@@ -512,10 +512,10 @@ curl -X POST "https://dashboard.example.com/api/deploy-hooks/shop/<secret>?build
             type: 'p',
             text: 'Run this in the project’s folder. It writes a short section into `AGENTS.md` (read by Codex, Cursor, Copilot and others) with the project’s name, previews first, the tools and the commands, and makes `CLAUDE.md` import it for Claude Code. Every agent session then deploys to the same project.',
           },
-          { type: 'code', language: 'bash', code: 'forkrail agent init --project my-shop' },
+          { type: 'code', language: 'bash', code: 'orbit agent init --project my-shop' },
           {
             type: 'p',
-            text: 'The section sits between a `forkrail:start` and a `forkrail:end` comment. Running it again replaces only that part; the rest of the file stays as you wrote it.',
+            text: 'The section sits between a `orbit:start` and a `orbit:end` comment. Running it again replaces only that part; the rest of the file stays as you wrote it.',
           },
         ],
       },
@@ -530,11 +530,11 @@ curl -X POST "https://dashboard.example.com/api/deploy-hooks/shop/<secret>?build
           {
             type: 'code',
             language: 'bash',
-            code: 'forkrail --json deploy . --no-wait     # answers the id\nforkrail --json inspect ID --wait 300  # waits for the build\nforkrail --json inspect ID --logs      # the build log\nforkrail --json logs my-shop           # requests, app output\nforkrail --json rollback my-shop',
+            code: 'orbit --json deploy . --no-wait     # answers the id\norbit --json inspect ID --wait 300  # waits for the build\norbit --json inspect ID --logs      # the build log\norbit --json logs my-shop           # requests, app output\norbit --json rollback my-shop',
           },
           {
             type: 'p',
-            text: '`--json` works for `whoami`, `ls`, `inspect`, `deploy`, `redeploy`, `promote`, `rollback`, `cancel`, `env ls`, `logs` and `agent init`, through a login. In CI, set `FORKRAIL_TOKEN` and `FORKRAIL_API` instead of signing in.',
+            text: '`--json` works for `whoami`, `ls`, `inspect`, `deploy`, `redeploy`, `promote`, `rollback`, `cancel`, `env ls`, `logs` and `agent init`, through a login. In CI, set `ORBIT_TOKEN` and `ORBIT_API` instead of signing in.',
           },
         ],
       },
@@ -544,7 +544,7 @@ curl -X POST "https://dashboard.example.com/api/deploy-hooks/shop/<secret>?build
         blocks: [
           {
             type: 'p',
-            text: 'Every docs page is Markdown at its address plus `.md` (this one is [/docs/agents.md](https://forkrail.com/docs/agents.md)). [/llms.txt](https://forkrail.com/llms.txt) lists them all and [/llms-full.txt](https://forkrail.com/llms-full.txt) is the whole site in one file. The `read_docs` tool reads the same pages.',
+            text: 'Every docs page is Markdown at its address plus `.md` (this one is [/docs/agents.md](/docs/agents.md)). [/llms.txt](/llms.txt) lists them all and [/llms-full.txt](/llms-full.txt) is the whole site in one file. The `read_docs` tool reads the same pages.',
           },
         ],
       },
@@ -559,7 +559,7 @@ curl -X POST "https://dashboard.example.com/api/deploy-hooks/shop/<secret>?build
     summary:
       'Every deployment is immutable and keeps its own URL. Production can move to any of them in seconds: forward with Promote, back with Instant Rollback.',
     description:
-      'How forkrail deployments work: immutable URLs, promote, redeploy and instant rollback, warm-up before going live, staged releases, retention and restores.',
+      'How orbit deployments work: immutable URLs, promote, redeploy and instant rollback, warm-up before going live, staged releases, retention and restores.',
     sections: [
       {
         id: 'urls',
@@ -596,18 +596,18 @@ curl -X POST "https://dashboard.example.com/api/deploy-hooks/shop/<secret>?build
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail ls my-app                      # deployments, newest first
-forkrail rollback my-app                # back to the previous production deployment
-forkrail rollback my-app --to <id>      # back to a given one
-forkrail promote <id>                   # make a deployment production
-forkrail redeploy <id>                  # rebuild with today's env vars and settings
-forkrail redeploy <id> --prod           # ...as a production deployment`,
+            code: `orbit ls my-app                      # deployments, newest first
+orbit rollback my-app                # back to the previous production deployment
+orbit rollback my-app --to <id>      # back to a given one
+orbit promote <id>                   # make a deployment production
+orbit redeploy <id>                  # rebuild with today's env vars and settings
+orbit redeploy <id> --prod           # ...as a production deployment`,
           },
           {
             type: 'callout',
             tone: 'note',
             title: 'Promoting a preview',
-            body: 'A deployment keeps the environment variables it was built with. `forkrail promote` refuses a preview whose preview variables differ from production’s and names the variables (never their values). Use `forkrail redeploy <id> --prod`, which is what the dashboard’s Promote does in that case, or pass `--allow-preview-env` if you mean it. Next.js deployments are always rebuilt, since Next bakes variables into its build.',
+            body: 'A deployment keeps the environment variables it was built with. `orbit promote` refuses a preview whose preview variables differ from production’s and names the variables (never their values). Use `orbit redeploy <id> --prod`, which is what the dashboard’s Promote does in that case, or pass `--allow-preview-env` if you mean it. Next.js deployments are always rebuilt, since Next bakes variables into its build.',
           },
         ],
       },
@@ -617,7 +617,7 @@ forkrail redeploy <id> --prod           # ...as a production deployment`,
         blocks: [
           {
             type: 'p',
-            text: 'A new deployment has no running environments yet. Before production moves to it (a production deploy, a promote or a rollback), forkrail starts three environments in every region it runs in and lets your app start in each, without sending it a request (five with concurrent compute off). The first visitors then wait milliseconds instead of a cold start:',
+            text: 'A new deployment has no running environments yet. Before production moves to it (a production deploy, a promote or a rollback), orbit starts three environments in every region it runs in and lets your app start in each, without sending it a request (five with concurrent compute off). The first visitors then wait milliseconds instead of a cold start:',
           },
           {
             type: 'code',
@@ -641,12 +641,12 @@ forkrail redeploy <id> --prod           # ...as a production deployment`,
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail project my-app --auto-assign-domains false   # true or default turns it back on
-forkrail deploy --prod                                # staged: production is unchanged
-forkrail promote <id>                                 # live in seconds, no rebuild
+            code: `orbit project my-app --auto-assign-domains false   # true or default turns it back on
+orbit deploy --prod                                # staged: production is unchanged
+orbit promote <id>                                 # live in seconds, no rebuild
 
 # Stage one deployment, whatever the setting
-forkrail deploy --prod --skip-domain`,
+orbit deploy --prod --skip-domain`,
           },
           {
             type: 'p',
@@ -669,10 +669,10 @@ forkrail deploy --prod --skip-domain`,
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail retention --project my-app              # what the policy does with each deployment, and why
-forkrail retention set --project my-app --preview 7d --production 1y --dry-run
-forkrail retention set --production 1y            # the install's default
-forkrail retention sweep --project my-app         # list what a run would delete; --yes to run it`,
+            code: `orbit retention --project my-app              # what the policy does with each deployment, and why
+orbit retention set --project my-app --preview 7d --production 1y --dry-run
+orbit retention set --production 1y            # the install's default
+orbit retention sweep --project my-app         # list what a run would delete; --yes to run it`,
           },
           {
             type: 'h3',
@@ -686,9 +686,9 @@ forkrail retention sweep --project my-app         # list what a run would delete
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail rm <id>                      # delete a deployment that isn't production
-forkrail restore <id>                 # bring it back
-forkrail rm --project my-app          # delete a whole project (asks for the name)`,
+            code: `orbit rm <id>                      # delete a deployment that isn't production
+orbit restore <id>                 # bring it back
+orbit rm --project my-app          # delete a whole project (asks for the name)`,
           },
           {
             type: 'p',
@@ -706,7 +706,7 @@ forkrail rm --project my-app          # delete a whole project (asks for the nam
     summary:
       'Websites build through each framework’s own Vercel adapter, with no change to your code or config. Static sites need no server at all.',
     description:
-      'Deploy SvelteKit, Astro, Nuxt, TanStack Start, React Router, Remix, Next.js, Vite and static sites on forkrail: what each needs and which features work.',
+      'Deploy SvelteKit, Astro, Nuxt, TanStack Start, React Router, Remix, Next.js, Vite and static sites on orbit: what each needs and which features work.',
     sections: [
       {
         id: 'support',
@@ -714,7 +714,7 @@ forkrail rm --project my-app          # delete a whole project (asks for the nam
         blocks: [
           {
             type: 'p',
-            text: 'Run `forkrail deploy` in the project. forkrail finds the framework in `package.json` (or `vercel.json`’s `framework`, or the project’s setting), installs dependencies with your lockfile’s package manager, and runs the build with Vercel’s build variables. A framework with a server writes Vercel’s Build Output (`.vercel/output`) through its own adapter, and forkrail deploys that.',
+            text: 'Run `orbit deploy` in the project. orbit finds the framework in `package.json` (or `vercel.json`’s `framework`, or the project’s setting), installs dependencies with your lockfile’s package manager, and runs the build with Vercel’s build variables. A framework with a server writes Vercel’s Build Output (`.vercel/output`) through its own adapter, and orbit deploys that.',
           },
           {
             type: 'table',
@@ -802,12 +802,12 @@ forkrail rm --project my-app          # delete a whole project (asks for the nam
         blocks: [
           {
             type: 'p',
-            text: 'Next.js 13.5 to 16 (App Router and Pages Router) builds and deploys with nothing added to your project. forkrail is tested with Next.js’s own deployment test suite, the one Next.js runs against Vercel.',
+            text: 'Next.js 13.5 to 16 (App Router and Pages Router) builds and deploys with nothing added to your project. orbit is tested with Next.js’s own deployment test suite, the one Next.js runs against Vercel.',
           },
           {
             type: 'list',
             items: [
-              'On Next.js 16.4 and 16.5 forkrail calls the build’s route handlers directly, as Vercel does: a smaller package and a faster start. Other versions run Next’s own standalone server. Your `package.json` and `next.config` aren’t changed.',
+              'On Next.js 16.4 and 16.5 orbit calls the build’s route handlers directly, as Vercel does: a smaller package and a faster start. Other versions run Next’s own standalone server. Your `package.json` and `next.config` aren’t changed.',
               'Next’s caches (pages, route handlers, `fetch`, `unstable_cache`, `\'use cache\'`) live in the router, so a page regenerated by one worker is served by all, and `revalidatePath` / `revalidateTag` reach every worker.',
               'Prerendered pages are served by the router from its cache (`x-vercel-cache: HIT`), static files from `/_next/static/` with a one-year immutable cache, and `/_next/image` by the install’s image function.',
               'Partial prerendering (Cache Components): the page’s static shell goes out first and the rest streams in. On 16.4 and 16.5 the router sends the shells the build made at once, before the function starts.',
@@ -850,22 +850,22 @@ forkrail rm --project my-app          # delete a whole project (asks for the nam
             type: 'code',
             title: '.github/workflows/deploy.yml',
             language: 'text',
-            code: `- run: curl -fsSL https://forkrail.com/install | sh
+            code: `- run: curl -fsSL https://orbit.oopc.cc/install | sh
 - run: |
     set -eu
     stage=$(mktemp -d)
     mkdir "$stage/public"
     cp -R dist/. "$stage/public/"
     printf '%s\\n' '{"framework":null}' > "$stage/vercel.json"
-    forkrail deploy "$stage" --project example-site
+    orbit deploy "$stage" --project example-site
   env:
-    FORKRAIL_TOKEN: \${{ secrets.FORKRAIL_TOKEN }}
-    FORKRAIL_API: https://dashboard.example.com`,
+    ORBIT_TOKEN: \${{ secrets.ORBIT_TOKEN }}
+    ORBIT_API: https://dashboard.example.com`,
           },
           {
             type: 'list',
             items: [
-              '**The token:** run `forkrail login` once on your own machine and pick the team. Save the `token` from `~/.config/forkrail/auth.json` as the `FORKRAIL_TOKEN` secret. [In CI](/docs/team-and-sign-in#ci-tokens) has more.',
+              '**The token:** run `orbit login` once on your own machine and pick the team. Save the `token` from `~/.config/orbit/auth.json` as the `ORBIT_TOKEN` secret. [In CI](/docs/team-and-sign-in#ci-tokens) has more.',
               'This makes a preview. Add `--prod` to deploy to production.',
               'Everything in `dist/` becomes public: check it holds nothing else.',
               'Headers, redirects and `cleanUrls` go in the same `vercel.json`.',
@@ -907,9 +907,9 @@ forkrail rm --project my-app          # delete a whole project (asks for the nam
     nav: 'APIs and languages',
     seoTitle: 'Deploy Python, Node.js, Go and Rust APIs',
     summary:
-      'APIs deploy with no configuration, the way Vercel finds them: forkrail detects the framework, the entry file and the language version from your project.',
+      'APIs deploy with no configuration, the way Vercel finds them: orbit detects the framework, the entry file and the language version from your project.',
     description:
-      'Deploy FastAPI, Flask, Django, Express, Hono, Fastify, NestJS, Go and Rust APIs on forkrail: entry files, language versions, api/ functions and handler shapes.',
+      'Deploy FastAPI, Flask, Django, Express, Hono, Fastify, NestJS, Go and Rust APIs on orbit: entry files, language versions, api/ functions and handler shapes.',
     sections: [
       {
         id: 'python',
@@ -1022,7 +1022,7 @@ export default app`,
         blocks: [
           {
             type: 'p',
-            text: 'Detection is automatic. To override it, set the preset under Settings → Build, with `forkrail project NAME --framework SLUG` (Vercel’s names: `flask`, `django`, `express`, `hono`, `go`, `rust`, `vite` and so on), or with `framework` in `vercel.json`, which wins.',
+            text: 'Detection is automatic. To override it, set the preset under Settings → Build, with `orbit project NAME --framework SLUG` (Vercel’s names: `flask`, `django`, `express`, `hono`, `go`, `rust`, `vite` and so on), or with `framework` in `vercel.json`, which wins.',
           },
         ],
       },
@@ -1036,7 +1036,7 @@ export default app`,
     summary:
       'Variables per environment and per branch, encrypted with a KMS key in your own AWS account. Production and preview values are never shown again once saved.',
     description:
-      'Manage forkrail environment variables: production, preview and development values, branch overrides, env pull to .env.local, system variables and encryption.',
+      'Manage orbit environment variables: production, preview and development values, branch overrides, env pull to .env.local, system variables and encryption.',
     sections: [
       {
         id: 'environments',
@@ -1048,7 +1048,7 @@ export default app`,
             rows: [
               ['Production', 'Production deployments', 'No: write-only, never shown or printed again'],
               ['Preview', 'Every other deployment (with optional per-branch values)', 'No: write-only'],
-              ['Development', 'Your own machine, through `forkrail env pull` or `env run`', 'Yes, for developers and above'],
+              ['Development', 'Your own machine, through `orbit env pull` or `env run`', 'Yes, for developers and above'],
             ],
           },
           {
@@ -1069,16 +1069,16 @@ export default app`,
             type: 'code',
             language: 'bash',
             code: `# Production and previews (the default without --target)
-forkrail env add my-app DATABASE_URL
+orbit env add my-app DATABASE_URL
 
 # One environment, from stdin
-printf '%s' "$STRIPE_KEY" | forkrail env add my-app STRIPE_SECRET_KEY --target production
+printf '%s' "$STRIPE_KEY" | orbit env add my-app STRIPE_SECRET_KEY --target production
 
 # Several at once
-forkrail env add my-app API_URL --target preview,development
+orbit env add my-app API_URL --target preview,development
 
-forkrail env ls my-app                  # names only
-forkrail env rm my-app API_URL --target preview`,
+orbit env ls my-app                  # names only
+orbit env rm my-app API_URL --target preview`,
           },
           {
             type: 'p',
@@ -1097,12 +1097,12 @@ forkrail env rm my-app API_URL --target preview`,
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail env add my-app API_URL --git-branch feature/checkout
-forkrail env rm my-app API_URL --git-branch feature/checkout`,
+            code: `orbit env add my-app API_URL --git-branch feature/checkout
+orbit env rm my-app API_URL --git-branch feature/checkout`,
           },
           {
             type: 'p',
-            text: 'The branch is the one a deployment was made from: a push’s branch, or the branch checked out when you ran `forkrail deploy`. Production deployments never get branch values.',
+            text: 'The branch is the one a deployment was made from: a push’s branch, or the branch checked out when you ran `orbit deploy`. Production deployments never get branch values.',
           },
         ],
       },
@@ -1113,9 +1113,9 @@ forkrail env rm my-app API_URL --git-branch feature/checkout`,
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail env pull                               # Development values into .env.local
-forkrail env pull .env --environment preview    # another file and environment
-forkrail env run -- npm run dev                 # run a command with the values, no file written`,
+            code: `orbit env pull                               # Development values into .env.local
+orbit env pull .env --environment preview    # another file and environment
+orbit env run -- npm run dev                 # run a command with the values, no file written`,
           },
           {
             type: 'p',
@@ -1143,7 +1143,7 @@ forkrail env run -- npm run dev                 # run a command with the values,
               ['`VERCEL_REGION`', 'Where it runs, as Vercel names it (`iad1`, `fra1`…)'],
               ['`VERCEL_DEPLOYMENT_ID`, `VERCEL_PROJECT_ID`, `VERCEL_PROJECT_NAME`', 'The deployment’s id and the project’s name'],
               ['`VERCEL_GIT_COMMIT_SHA`, `_REF`, `_MESSAGE`, `_AUTHOR_NAME`, `_REPO_OWNER`, `_REPO_SLUG`, `_PULL_REQUEST_ID`', 'The commit, for deployments made from Git'],
-              ['`FORKRAIL_ENV`, `FORKRAIL_URL`, `FORKRAIL_REGION` (AWS name), `FORKRAIL_DEPLOYMENT_ID`, `FORKRAIL_PROJECT_NAME`', 'forkrail’s own names for the main ones'],
+              ['`ORBIT_ENV`, `ORBIT_URL`, `ORBIT_REGION` (AWS name), `ORBIT_DEPLOYMENT_ID`, `ORBIT_PROJECT_NAME`', 'orbit’s own names for the main ones'],
             ],
           },
           {
@@ -1160,14 +1160,14 @@ forkrail env run -- npm run dev                 # run a command with the values,
             type: 'list',
             items: [
               'Names are letters, digits and `_`, not starting with a digit.',
-              'Reserved: `AWS_LAMBDA_*`, `FORKRAIL_*`, `PATH`, `HOME`, `TEMP`, `TZ`, `PYTHONPATH` and a few of Lambda’s own. You may set the AWS SDK’s `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` and `AWS_REGION`, as Vercel allows.',
-              'Six `FORKRAIL_*` names are switches you can set, and they apply from the next deployment. To turn a faster start off: `FORKRAIL_CODE_CACHE=0`, `FORKRAIL_MODULE_PACK=0`, `FORKRAIL_PRIME=0`. To keep files we leave out of a package because apps rarely read them: `FORKRAIL_NEXT_IMAGE_LIBRARY=1` (Next.js: the `sharp` image library and copies of your images) and `FORKRAIL_WHOLE_PACKAGES=1` (Node APIs: type files, source maps and readmes of npm packages). `FORKRAIL_PRIME_PATHS=/,/pricing` renders those Next.js pages while an instance starts.',
+              'Reserved: `AWS_LAMBDA_*`, `ORBIT_*`, `PATH`, `HOME`, `TEMP`, `TZ`, `PYTHONPATH` and a few of Lambda’s own. You may set the AWS SDK’s `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` and `AWS_REGION`, as Vercel allows.',
+              'Six `ORBIT_*` names are switches you can set, and they apply from the next deployment. To turn a faster start off: `ORBIT_CODE_CACHE=0`, `ORBIT_MODULE_PACK=0`, `ORBIT_PRIME=0`. To keep files we leave out of a package because apps rarely read them: `ORBIT_NEXT_IMAGE_LIBRARY=1` (Next.js: the `sharp` image library and copies of your images) and `ORBIT_WHOLE_PACKAGES=1` (Node APIs: type files, source maps and readmes of npm packages). `ORBIT_PRIME_PATHS=/,/pricing` renders those Next.js pages while an instance starts.',
               'Up to **64 KB per environment**, names and values together, as on Vercel. One value can take all of it.',
             ],
           },
           {
             type: 'p',
-            text: 'Lambda’s own environment holds only 4 KB. When a deployment’s variables don’t fit, forkrail seals them in an encrypted (AES-256-GCM) file with a key made for that deployment, and your app reads them as usual. Nothing changes for your code.',
+            text: 'Lambda’s own environment holds only 4 KB. When a deployment’s variables don’t fit, orbit seals them in an encrypted (AES-256-GCM) file with a key made for that deployment, and your app reads them as usual. Nothing changes for your code.',
           },
         ],
       },
@@ -1177,7 +1177,7 @@ forkrail env run -- npm run dev                 # run a command with the values,
         blocks: [
           {
             type: 'p',
-            text: 'Each value is an AWS SSM SecureString parameter, encrypted with forkrail’s own KMS key in your account. Only identities you allow to decrypt with that key can read a value: the control function and your administrators. The routers, the dashboard and your apps can’t. Values are masked in build logs. The key costs $1 a month; the parameters are free.',
+            text: 'Each value is an AWS SSM SecureString parameter, encrypted with orbit’s own KMS key in your account. Only identities you allow to decrypt with that key can read a value: the control function and your administrators. The routers, the dashboard and your apps can’t. Values are masked in build logs. The key costs $1 a month; the parameters are free.',
           },
           {
             type: 'p',
@@ -1195,7 +1195,7 @@ forkrail env run -- npm run dev                 # run a command with the values,
     summary:
       'Serve production on your own domain, apex or wildcard, with a Let’s Encrypt certificate the router gets and renews by itself. Domains can also follow a branch or redirect.',
     description:
-      'Add custom domains to forkrail: DNS for subdomains and apex domains, automatic Let’s Encrypt HTTPS, wildcards, www redirects and moving without downtime.',
+      'Add custom domains to orbit: DNS for subdomains and apex domains, automatic Let’s Encrypt HTTPS, wildcards, www redirects and moving without downtime.',
     sections: [
       {
         id: 'add',
@@ -1208,17 +1208,17 @@ forkrail env run -- npm run dev                 # run a command with the values,
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail domains add shop.example.com storefront                 # a subdomain
-forkrail domains add example.com storefront                      # the apex
-forkrail domains add '*.example.com' storefront                  # a wildcard
-forkrail domains add www.example.com storefront --redirect example.com --status 308
-forkrail domains add staging.example.com storefront --branch staging
+            code: `orbit domains add shop.example.com storefront                 # a subdomain
+orbit domains add example.com storefront                      # the apex
+orbit domains add '*.example.com' storefront                  # a wildcard
+orbit domains add www.example.com storefront --redirect example.com --status 308
+orbit domains add staging.example.com storefront --branch staging
 
-forkrail domains ls storefront          # each domain and its certificate
-forkrail domains inspect shop.example.com
-forkrail domains check shop.example.com # look at DNS again now
-forkrail domains update www.example.com --production
-forkrail domains rm shop.example.com`,
+orbit domains ls storefront          # each domain and its certificate
+orbit domains inspect shop.example.com
+orbit domains check shop.example.com # look at DNS again now
+orbit domains update www.example.com --production
+orbit domains rm shop.example.com`,
           },
         ],
       },
@@ -1230,9 +1230,9 @@ forkrail domains rm shop.example.com`,
             type: 'table',
             headers: ['Record', 'For'],
             rows: [
-              ['`shop.example.com CNAME storefront.<your forkrail domain>`', 'A subdomain'],
+              ['`shop.example.com CNAME storefront.<your orbit domain>`', 'A subdomain'],
               ['`example.com A <the install’s address>`', 'The apex (`@`), which can’t be a CNAME'],
-              ['`_acme-challenge.shop.example.com CNAME <hash>._acme.<your forkrail domain>`', 'Optional: the certificate before DNS moves. Required for a wildcard.'],
+              ['`_acme-challenge.shop.example.com CNAME <hash>._acme.<your orbit domain>`', 'Optional: the certificate before DNS moves. Required for a wildcard.'],
             ],
           },
           {
@@ -1256,8 +1256,8 @@ forkrail domains rm shop.example.com`,
             ordered: true,
             items: [
               '**Cloudflare:** the domain is in a Cloudflare zone your install’s token can edit. The certificate arrives within a minute.',
-              '**Delegated challenge:** `_acme-challenge.<domain>` is a CNAME to the address `add` printed. This works before the domain points at forkrail, and it’s the only way a wildcard gets a certificate.',
-              '**HTTP:** the domain already points at forkrail.',
+              '**Delegated challenge:** `_acme-challenge.<domain>` is a CNAME to the address `add` printed. This works before the domain points at orbit, and it’s the only way a wildcard gets a certificate.',
+              '**HTTP:** the domain already points at orbit.',
             ],
           },
           {
@@ -1287,20 +1287,20 @@ forkrail domains rm shop.example.com`,
           {
             type: 'steps',
             items: [
-              { title: 'Add the domain', text: 'On a Cloudflare zone your token edits, the certificate comes within a minute. Elsewhere, add the `_acme-challenge` CNAME it printed first.', code: 'forkrail domains add api.example.com my-api' },
-              { title: 'Wait for the certificate', text: 'Until `domains ls` shows `issued`.', code: 'forkrail domains ls my-api' },
+              { title: 'Add the domain', text: 'On a Cloudflare zone your token edits, the certificate comes within a minute. Elsewhere, add the `_acme-challenge` CNAME it printed first.', code: 'orbit domains add api.example.com my-api' },
+              { title: 'Wait for the certificate', text: 'Until `domains ls` shows `issued`.', code: 'orbit domains ls my-api' },
               {
                 title: 'Test it before DNS moves',
                 text: 'Send a request straight to the router while DNS still points at the old host.',
                 code: 'curl --resolve api.example.com:443:<router address> https://api.example.com/health',
               },
               { title: 'Lower the TTL', text: 'Set the record’s TTL to 60 seconds, keeping its target, and wait out the old TTL.' },
-              { title: 'Point the record at forkrail', text: 'Change the CNAME to `<project>.<your forkrail domain>`. To go back, point it at the old host again.' },
+              { title: 'Point the record at orbit', text: 'Change the CNAME to `<project>.<your orbit domain>`. To go back, point it at the old host again.' },
             ],
           },
           {
             type: 'p',
-            text: '`forkrail domains rm` stops serving a domain within seconds, so move its DNS away first. Owners and members change domains; developers can ask for a check.',
+            text: '`orbit domains rm` stops serving a domain within seconds, so move its DNS away first. Owners and members change domains; developers can ask for a check.',
           },
         ],
       },
@@ -1315,7 +1315,7 @@ forkrail domains rm shop.example.com`,
     summary:
       'Call your production deployment on a schedule with `crons` in `vercel.json`, or with named schedules that have their own time zone, method and jitter.',
     description:
-      'Run cron jobs on forkrail with vercel.json crons and schedules: syntax, time zones, CRON_SECRET authentication, running a job now, and pausing schedules.',
+      'Run cron jobs on orbit with vercel.json crons and schedules: syntax, time zones, CRON_SECRET authentication, running a job now, and pausing schedules.',
     sections: [
       {
         id: 'define',
@@ -1396,10 +1396,10 @@ forkrail domains rm shop.example.com`,
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail schedules ls my-app                  # state and next runs (alias: forkrail crons)
-forkrail schedules run my-app daily-report    # run now, whatever its state
-forkrail schedules disable my-app --all       # stays off across deploys and rollbacks
-forkrail schedules enable my-app daily-report`,
+            code: `orbit schedules ls my-app                  # state and next runs (alias: orbit crons)
+orbit schedules run my-app daily-report    # run now, whatever its state
+orbit schedules disable my-app --all       # stays off across deploys and rollbacks
+orbit schedules enable my-app daily-report`,
           },
           {
             type: 'p',

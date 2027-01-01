@@ -1,6 +1,6 @@
 /*
  * Promote, roll back and redeploy, each behind a dialog that says what will
- * happen. They run through forkrail's control function (server/control.ts); on
+ * happen. They run through orbit's control function (server/control.ts); on
  * success every query is fetched again, and a new deployment opens.
  */
 

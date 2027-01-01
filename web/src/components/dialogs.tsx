@@ -52,11 +52,11 @@ export function projectMemberMessage(role: ReturnType<typeof useRole>, action: s
 }
 
 /** Where a team's apps run. The choice cards are shared with new projects. */
-export function HostingChoice({ value, onChange }: { value: 'own-aws' | 'forkrail-cloud'; onChange: (v: 'own-aws' | 'forkrail-cloud') => void }) {
+export function HostingChoice({ value, onChange }: { value: 'own-aws' | 'orbit-cloud'; onChange: (v: 'own-aws' | 'orbit-cloud') => void }) {
   const { t } = useTranslation()
   const options = [
     { value: 'own-aws' as const, icon: Server, title: t('nav.aws'), body: t('create.hostingAws') },
-    { value: 'forkrail-cloud' as const, icon: Cloud, title: t('nav.cloud'), body: t('create.hostingCloud') },
+    { value: 'orbit-cloud' as const, icon: Cloud, title: t('nav.cloud'), body: t('create.hostingCloud') },
   ]
   return (
     <div role="radiogroup" aria-label={t('create.hostingLabel')} className="grid gap-2 sm:grid-cols-2">
@@ -86,7 +86,7 @@ export function HostingChoice({ value, onChange }: { value: 'own-aws' | 'forkrai
 export function CreateTeamDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const { t } = useTranslation()
   const [name, setName] = useState('')
-  const [hosting, setHosting] = useState<'own-aws' | 'forkrail-cloud'>('own-aws')
+  const [hosting, setHosting] = useState<'own-aws' | 'orbit-cloud'>('own-aws')
   const slug = slugify(name)
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -110,7 +110,7 @@ export function CreateTeamDialog({ open, onOpenChange }: { open: boolean; onOpen
               <FieldLabel htmlFor="team-slug">{t('create.teamUrl')}</FieldLabel>
               <InputGroup>
                 <InputGroupAddon>
-                  <InputGroupText>forkrail.com/</InputGroupText>
+                  <InputGroupText>apps.oopc.cc/</InputGroupText>
                 </InputGroupAddon>
                 <InputGroupInput id="team-slug" value={slug} readOnly placeholder="acme" />
               </InputGroup>

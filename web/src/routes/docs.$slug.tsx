@@ -12,9 +12,9 @@ export const Route = createFileRoute('/docs/$slug')({
     if (moved) throw redirect({ to: '/docs/$slug', params: { slug: moved }, statusCode: 301 })
     if (!getDocPage(params.slug)) throw notFound()
   },
-  head: ({ params }) => {
+  head: ({ params, matches }) => {
     const page = getDocPage(params.slug)
-    return page ? docHead(page) : {}
+    return page ? docHead(page, matches) : {}
   },
   component: DocsRoute,
 })

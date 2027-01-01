@@ -136,7 +136,7 @@ export function FeatureTour() {
         <SectionIntro
           eyebrow={tx("The dashboard")}
           title={tx("Everything you ship, in one dashboard.")}
-          lead={tx("Screenshots of the real forkrail dashboard, filled with a made-up team’s data. This is what your team signs in to.")}
+          lead={tx("Screenshots of the real orbit dashboard, filled with a made-up team’s data. This is what your team signs in to.")}
         />
       </FrameSection>
 

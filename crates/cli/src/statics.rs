@@ -1,6 +1,6 @@
 //! A deployment's static files: read from the framework's public folder and compressed where it
 //! pays when building, into the build folder by content with the manifest the router reads (laid
-//! out as in S3: `forkrail_common::statics`); uploaded from there to every region's bucket when
+//! out as in S3: `orbit_common::statics`); uploaded from there to every region's bucket when
 //! publishing. Files already there from an earlier deployment aren't sent again.
 
 use std::collections::HashSet;
@@ -11,7 +11,7 @@ use std::sync::Arc;
 use anyhow::{Context, Result, bail};
 use crate::state::s3_error;
 use aws_sdk_s3::primitives::ByteStream;
-use forkrail_common::statics::{
+use orbit_common::statics::{
     Encoding, IMMUTABLE, Manifest, REVALIDATE, StaticFile, brotli7_key, compressible, content_type, copy_of, manifest_key, object_key, redirects_key, rules_key,
 };
 use ignore::WalkBuilder;
@@ -45,7 +45,7 @@ struct Object {
 }
 
 /// Names a site served from the project's own folder never serves: what Vercel's CLI leaves out
-/// of a deployment, and forkrail's own configuration. Hidden files are left out too (but
+/// of a deployment, and orbit's own configuration. Hidden files are left out too (but
 /// `.well-known`), and whatever `.gitignore` and `.vercelignore` name.
 const NEVER_SERVED: [&str; 8] = ["node_modules", "vercel.json", "__pycache__", "venv", "npm-debug.log", "CVS", "package-lock.json", "config.gypi"];
 
@@ -87,7 +87,7 @@ pub struct Overrides {
     pub paths: std::collections::BTreeMap<String, String>,
     pub types: std::collections::BTreeMap<String, String>,
     /// Files the router serves by their key rather than at a path (prerenders' fallback pages,
-    /// `forkrail_common::statics::fallback_key`): in the manifest so they're uploaded and kept.
+    /// `orbit_common::statics::fallback_key`): in the manifest so they're uploaded and kept.
     pub extra: std::collections::BTreeMap<String, std::path::PathBuf>,
     /// Path prefixes inside a hashed folder whose files keep their names across builds (Next's
     /// service workers): revalidated, not cached for good.
@@ -152,7 +152,7 @@ pub fn prepare_with(public: &Path, out: &Path, project_root: bool, hashed: &[&st
     for (rel, path, url) in files {
         let path = path.as_path();
         let data = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
-        let sha256 = forkrail_common::hex(&Sha256::digest(&data));
+        let sha256 = orbit_common::hex(&Sha256::digest(&data));
         let kind = overrides.types.get(&rel).cloned().unwrap_or_else(|| content_type(&rel).to_owned());
         let size = data.len() as u64;
         bytes += size;
@@ -184,7 +184,7 @@ pub fn prepare_with(public: &Path, out: &Path, project_root: bool, hashed: &[&st
         return Ok(None);
     }
     let manifest_json = serde_json::to_vec(&manifest)?;
-    let id = forkrail_common::hex(&Sha256::digest(&manifest_json));
+    let id = orbit_common::hex(&Sha256::digest(&manifest_json));
     write(&manifest_key(&id), &manifest_json)?;
     Ok(Some(Prepared { id, files: manifest.files.len(), bytes }))
 }
@@ -242,7 +242,7 @@ pub fn check_content(key: &str, path: &Path, size: Option<u64>) -> Result<()> {
         hasher.update(&buf[..n]);
         read += n as u64;
     }
-    if size.is_some_and(|n| n != read) || forkrail_common::hex(&hasher.finalize()) != id {
+    if size.is_some_and(|n| n != read) || orbit_common::hex(&hasher.finalize()) != id {
         bail!("{} isn't what its name {key} says: a build can only add files by their content", path.display());
     }
     Ok(())
@@ -255,7 +255,7 @@ fn read_manifest(out: &Path, id: &str) -> Result<Manifest> {
     let path = out.join(manifest_key(id));
     let text = std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
     let manifest: Manifest = serde_json::from_slice(&text).with_context(|| format!("{} isn't a static manifest", path.display()))?;
-    if forkrail_common::hex(&Sha256::digest(&text)) != id {
+    if orbit_common::hex(&Sha256::digest(&text)) != id {
         bail!("{} doesn't match its name", path.display());
     }
     // Every file by its hash, whether or not the bucket has it already: a name that isn't one
@@ -286,9 +286,9 @@ fn compress_gzip(data: &[u8]) -> Result<Vec<u8>> {
 }
 
 /// Write a deployment's routing program into the build folder, at its key, and return its id.
-pub fn write_rules(program: &forkrail_common::rules::Program, out: &Path) -> Result<String> {
+pub fn write_rules(program: &orbit_common::rules::Program, out: &Path) -> Result<String> {
     let json = serde_json::to_vec(program)?;
-    let id = forkrail_common::hex(&Sha256::digest(&json));
+    let id = orbit_common::hex(&Sha256::digest(&json));
     let path = out.join(rules_key(&id));
     std::fs::create_dir_all(path.parent().expect("keys have a folder"))?;
     std::fs::write(&path, &json).with_context(|| format!("writing {}", path.display()))?;
@@ -297,9 +297,9 @@ pub fn write_rules(program: &forkrail_common::rules::Program, out: &Path) -> Res
 
 /// Write a deployment's Image Optimization settings into the build folder, at their key
 /// (`static/images/<id>.json`), and return their id. Uploaded with the routing rules.
-pub fn write_images(config: &forkrail_common::images::ImagesConfig, out: &Path) -> Result<String> {
+pub fn write_images(config: &orbit_common::images::ImagesConfig, out: &Path) -> Result<String> {
     let (json, id) = config.to_stored();
-    let path = out.join(forkrail_common::statics::images_key(&id));
+    let path = out.join(orbit_common::statics::images_key(&id));
     std::fs::create_dir_all(path.parent().expect("keys have a folder"))?;
     std::fs::write(&path, &json).with_context(|| format!("writing {}", path.display()))?;
     Ok(id)
@@ -307,7 +307,7 @@ pub fn write_images(config: &forkrail_common::images::ImagesConfig, out: &Path) 
 
 /// Write a table of bulk redirects into the build folder, at its key, and return its id.
 pub fn write_redirects(table: &[u8], out: &Path) -> Result<String> {
-    let id = forkrail_common::hex(&Sha256::digest(table));
+    let id = orbit_common::hex(&Sha256::digest(table));
     let path = out.join(redirects_key(&id));
     std::fs::create_dir_all(path.parent().expect("keys have a folder"))?;
     std::fs::write(&path, table).with_context(|| format!("writing {}", path.display()))?;
@@ -321,7 +321,7 @@ pub async fn upload_rules(ctx: &Ctx, region: &str, out: Option<&Path>, id: &str)
     if !content_id(id) {
         bail!("{id:?} isn't a routing program's id");
     }
-    let program: forkrail_common::rules::Program = match out {
+    let program: orbit_common::rules::Program = match out {
         Some(out) => {
             let path = out.join(rules_key(id));
             serde_json::from_slice(&std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?)?
@@ -483,7 +483,7 @@ mod tests {
 
     #[test]
     fn prepare_compresses_text_and_dedups() {
-        let dir = std::env::temp_dir().join(format!("forkrail-static-{}", forkrail_common::random_hex(6)));
+        let dir = std::env::temp_dir().join(format!("orbit-static-{}", orbit_common::random_hex(6)));
         let css = "body { color: red; }\n".repeat(100);
         for (name, data) in [
             ("assets/app-1a2b.css", css.as_bytes().to_vec()),
@@ -539,7 +539,7 @@ mod tests {
         let mut forged = read_manifest(&out, &p.id).unwrap();
         forged.files.values_mut().next().unwrap().sha256 = "next-seed/shop-0a1b2c3d/index.json".into();
         let text = serde_json::to_vec(&forged).unwrap();
-        let forged_id = forkrail_common::hex(&Sha256::digest(&text));
+        let forged_id = orbit_common::hex(&Sha256::digest(&text));
         std::fs::write(out.join(manifest_key(&forged_id)), &text).unwrap();
         assert!(read_manifest(&out, &forged_id).is_err());
         assert_eq!(p.files, 4);
@@ -552,7 +552,7 @@ mod tests {
 
     #[test]
     fn a_site_served_from_its_own_folder_keeps_its_secrets() {
-        let dir = std::env::temp_dir().join(format!("forkrail-root-{}", forkrail_common::random_hex(6)));
+        let dir = std::env::temp_dir().join(format!("orbit-root-{}", orbit_common::random_hex(6)));
         for name in [
             "index.html",
             "about/index.html",
@@ -574,7 +574,7 @@ mod tests {
         }
         std::fs::write(dir.join(".vercelignore"), "drafts\n").unwrap();
         std::fs::write(dir.join(".gitignore"), "notes.txt\n").unwrap();
-        let out = dir.join(".forkrail-out");
+        let out = dir.join(".orbit-out");
         let p = prepare(&dir, &out, true, &[], None).unwrap().unwrap();
         let manifest = read_manifest(&out, &p.id).unwrap();
         let served: Vec<&str> = manifest.files.keys().map(String::as_str).collect();

@@ -232,7 +232,7 @@ fn alpn_chars(first: Option<&[u8]>) -> String {
 
 fn short_hash(text: &str) -> String {
     let digest = Sha256::digest(text.as_bytes());
-    forkrail_common::hex(&digest[..6])
+    orbit_common::hex(&digest[..6])
 }
 
 /// A stream that gives back bytes already read before reading on.

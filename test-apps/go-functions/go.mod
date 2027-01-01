@@ -1,3 +1,3 @@
-module github.com/forkrail/forkrail/test-apps/go-functions
+module github.com/ittking/orbit/test-apps/go-functions
 
 go 1.24

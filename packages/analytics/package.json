@@ -1,7 +1,7 @@
 {
-  "name": "@forkrail/analytics",
+  "name": "@orbit/analytics",
   "version": "0.1.0",
-  "description": "Web Analytics for apps on forkrail: page views and custom events, no cookies, nothing sent to a third party.",
+  "description": "Web Analytics for apps on orbit: page views and custom events, no cookies, nothing sent to a third party.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -21,8 +21,8 @@
   "peerDependencies": { "@nuxt/kit": ">=3", "next": ">=13.4", "react": ">=18", "vue": ">=3" },
   "peerDependenciesMeta": { "@nuxt/kit": { "optional": true }, "next": { "optional": true }, "react": { "optional": true }, "vue": { "optional": true } },
   "scripts": { "test": "node --test test.js" },
-  "repository": { "type": "git", "url": "git+https://github.com/forkrail/forkrail.git", "directory": "packages/analytics" },
-  "homepage": "https://github.com/forkrail/forkrail/tree/main/packages/analytics#readme",
-  "keywords": ["analytics", "web-analytics", "forkrail", "privacy", "cookieless", "nextjs", "react", "vue", "svelte", "astro", "nuxt"],
+  "repository": { "type": "git", "url": "git+https://github.com/ittking/orbit.git", "directory": "packages/analytics" },
+  "homepage": "https://github.com/ittking/orbit/tree/main/packages/analytics#readme",
+  "keywords": ["analytics", "web-analytics", "orbit", "privacy", "cookieless", "nextjs", "react", "vue", "svelte", "astro", "nuxt"],
   "publishConfig": { "access": "public" }
 }

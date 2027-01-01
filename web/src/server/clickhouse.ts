@@ -4,9 +4,9 @@
  * The address and the self-signed certificate are in `state/analytics/`; the
  * certificate is pinned by its SHA-256, the password comes from SSM.
  *
- * On forkrail the box admits only the routers, so the connection goes through
+ * On orbit the box admits only the routers, so the connection goes through
  * the router (egress `analytics`): the runtime listens at
- * FORKRAIL_EGRESS_ANALYTICS and the router connects on to the box. TLS and the
+ * ORBIT_EGRESS_ANALYTICS and the router connects on to the box. TLS and the
  * pinned certificate stay end to end. Those connections close when the router
  * retires the worker, so a kept-alive one may be gone after a pause; a query
  * that fails on one is sent again on a new one.
@@ -24,22 +24,22 @@ const connection = cached(10 * 60_000, async () => {
   const [endpoint, pem, password] = await Promise.all([
     getJson<Endpoint>('state/analytics/endpoint.json'),
     getObject('state/analytics/ca.pem'),
-    secret('/forkrail/clickhouse/reader'),
+    secret('/orbit/clickhouse/reader'),
   ])
   if (!endpoint) throw new Error('No analytics box: state/analytics/endpoint.json is missing')
   if (!pem) throw new Error('No certificate for the analytics box: state/analytics/ca.pem is missing')
   const pinned = new X509Certificate(pem).fingerprint256
-  // Through the router on forkrail; inside the VPC the private address; from outside, the public one.
-  const egress = process.env.FORKRAIL_EGRESS_ANALYTICS?.split(':')
+  // Through the router on orbit; inside the VPC the private address; from outside, the public one.
+  const egress = process.env.ORBIT_EGRESS_ANALYTICS?.split(':')
   const host = egress
     ? egress[0]
-    : process.env.FORKRAIL_CLICKHOUSE_PRIVATE
+    : process.env.ORBIT_CLICKHOUSE_PRIVATE
       ? (endpoint.private_ip ?? endpoint.public_ip)
       : endpoint.public_ip
   return {
     host,
     port: egress ? Number(egress[1]) : endpoint.https_port,
-    database: endpoint.database ?? 'forkrail',
+    database: endpoint.database ?? 'orbit',
     authorization: `Basic ${Buffer.from(`${endpoint.reader_user ?? 'reader'}:${password}`).toString('base64')}`,
     agent: new https.Agent({
       keepAlive: true,
@@ -111,8 +111,8 @@ async function attempt<T>(sql: string, params: Params): Promise<T[]> {
     req.on('error', (e: NodeJS.ErrnoException) => {
       if (req.reusedSocket && (e.code === 'ECONNRESET' || e.code === 'EPIPE')) return reject(Object.assign(e, { stale: true }))
       if (e.code !== 'ECONNREFUSED' && e.code !== 'ETIMEDOUT') return reject(e)
-      const hint = process.env.FORKRAIL_EGRESS_ANALYTICS
-        ? 'Does the router have the analytics egress target (FORKRAIL_EGRESS)?'
+      const hint = process.env.ORBIT_EGRESS_ANALYTICS
+        ? 'Does the router have the analytics egress target (ORBIT_EGRESS)?'
         : 'Is this machine allowed? deploy/aws/analytics.sh allow-me'
       reject(new Error(`Can't reach the analytics box (${e.code}). ${hint}`))
     })
@@ -127,7 +127,7 @@ async function attempt<T>(sql: string, params: Params): Promise<T[]> {
 
 /** The insert-only `buildlog` user's credentials, for builds' log lines (server/builds.ts). */
 const buildlogAuth = cached(10 * 60_000, async () => {
-  const password = await secret('/forkrail/clickhouse/buildlog')
+  const password = await secret('/orbit/clickhouse/buildlog')
   return `Basic ${Buffer.from(`buildlog:${password}`).toString('base64')}`
 })
 

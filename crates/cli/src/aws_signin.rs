@@ -1,4 +1,4 @@
-//! Signing in to AWS without the AWS CLI, for `forkrail install` on a computer that has no AWS
+//! Signing in to AWS without the AWS CLI, for `orbit install` on a computer that has no AWS
 //! credentials yet: the same browser sign-in as `aws login` (AWS CLI 2.32 and later).
 //!
 //! It's OAuth 2.0 with PKCE against AWS Sign-In (`{region}.signin.aws.amazon.com`):
@@ -76,7 +76,7 @@ pub struct SignedIn {
 }
 
 /// Signs in to AWS and saves the sign-in in an AWS profile: `profile` if given, else AWS_PROFILE's,
-/// else `default` when it holds no other credentials, else `forkrail-<account>`. `show` gets the
+/// else `default` when it holds no other credentials, else `orbit-<account>`. `show` gets the
 /// address to open and what to do there. Nothing is saved for an account in `refused`.
 pub async fn sign_in(region: &str, profile: Option<&str>, how: How, refused: &[String], show: &dyn Fn(&str, &str)) -> Result<SignedIn> {
     if region.starts_with("cn-") || region.starts_with("us-gov-") {
@@ -106,11 +106,11 @@ pub async fn sign_in(region: &str, profile: Option<&str>, how: How, refused: &[S
             // The browser starts here and is sent on to AWS: a short address works on every system.
             let local = format!("http://127.0.0.1:{port}/");
             let first = if how == How::Button {
-                "Sign in to AWS with the account forkrail goes in. The button opens AWS's own sign-in page in your browser; forkrail gets access to the account only once you've signed in there"
+                "Sign in to AWS with the account orbit goes in. The button opens AWS's own sign-in page in your browser; orbit gets access to the account only once you've signed in there"
             } else if crate::github::open_browser(&local) {
-                "Sign in to AWS in the browser tab that just opened, with the account forkrail goes in"
+                "Sign in to AWS in the browser tab that just opened, with the account orbit goes in"
             } else {
-                "Open this address in your browser and sign in to AWS, with the account forkrail goes in"
+                "Open this address in your browser and sign in to AWS, with the account orbit goes in"
             };
             show(&local, &format!("{first}. {ROOT_NEEDS_MFA}"));
             // Someone reading the page first gets longer to click.
@@ -127,7 +127,7 @@ pub async fn sign_in(region: &str, profile: Option<&str>, how: How, refused: &[S
             let url = authorize_url(&base, CROSS_DEVICE, &state, &challenge, &redirect);
             show(
                 &url,
-                &format!("Open this address in a browser on any device, sign in to AWS with the account forkrail goes in, then paste the code the page shows here. {ROOT_NEEDS_MFA}"),
+                &format!("Open this address in a browser on any device, sign in to AWS with the account orbit goes in, then paste the code the page shows here. {ROOT_NEEDS_MFA}"),
             );
             // Let the address print before the prompt does.
             tokio::time::sleep(Duration::from_millis(300)).await;
@@ -176,7 +176,7 @@ pub async fn sign_in(region: &str, profile: Option<&str>, how: How, refused: &[S
     let profile = match named {
         Some(name) => name,
         None if other_source("default").is_none() => "default".to_owned(),
-        None => format!("forkrail-{account}"),
+        None => format!("orbit-{account}"),
     };
     let cache_path = cache_file(&arn).context("neither HOME nor AWS_LOGIN_CACHE_DIRECTORY is set, so there's nowhere to keep the sign-in")?;
     write_private(&cache_path, &cache.to_string())?;
@@ -344,7 +344,7 @@ fn uuid4() -> String {
     random(&mut b);
     b[6] = (b[6] & 0x0f) | 0x40;
     b[8] = (b[8] & 0x3f) | 0x80;
-    let h = forkrail_common::hex(&b);
+    let h = orbit_common::hex(&b);
     format!("{}-{}-{}-{}-{}", &h[0..8], &h[8..12], &h[12..16], &h[16..20], &h[20..32])
 }
 
@@ -450,7 +450,7 @@ fn credentials_file() -> Option<PathBuf> {
 /// Where `aws login` keeps a session's tokens.
 fn cache_file(session: &str) -> Option<PathBuf> {
     let dir = std::env::var_os("AWS_LOGIN_CACHE_DIRECTORY").filter(|v| !v.is_empty()).map(PathBuf::from).or_else(|| home().map(|h| h.join(".aws").join("login").join("cache")))?;
-    Some(dir.join(format!("{}.json", forkrail_common::hex(&Sha256::digest(session.trim().as_bytes())))))
+    Some(dir.join(format!("{}.json", orbit_common::hex(&Sha256::digest(session.trim().as_bytes())))))
 }
 
 /// The setting through which `profile` gets credentials other than a sign-in, if it has one.
@@ -547,7 +547,7 @@ pub fn write_private(path: &Path, text: &str) -> Result<()> {
 fn write_keeping_mode(path: &Path, text: &str) -> Result<()> {
     let dir = path.parent().context("the AWS config file has no folder")?;
     std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
-    let tmp = dir.join(format!(".{}.forkrail-tmp", path.file_name().and_then(|n| n.to_str()).unwrap_or("config")));
+    let tmp = dir.join(format!(".{}.orbit-tmp", path.file_name().and_then(|n| n.to_str()).unwrap_or("config")));
     write_private(&tmp, text)?;
     if let Ok(meta) = std::fs::metadata(path) {
         std::fs::set_permissions(&tmp, meta.permissions()).with_context(|| format!("writing {}", path.display()))?;
@@ -561,16 +561,16 @@ mod tests {
 
     #[test]
     fn signs_in_a_profile_keeping_the_rest() {
-        let text = "[default]\nregion = us-east-1\n\n[profile forkrail]\nlogin_session = arn:aws:iam::111111111111:root\nregion = us-east-1\n";
+        let text = "[default]\nregion = us-east-1\n\n[profile orbit]\nlogin_session = arn:aws:iam::111111111111:root\nregion = us-east-1\n";
         let out = with_session(text, "default", "arn:aws:iam::222222222222:root", "us-east-2");
-        assert_eq!(out, "[default]\nlogin_session = arn:aws:iam::222222222222:root\nregion = us-east-1\n\n[profile forkrail]\nlogin_session = arn:aws:iam::111111111111:root\nregion = us-east-1\n");
+        assert_eq!(out, "[default]\nlogin_session = arn:aws:iam::222222222222:root\nregion = us-east-1\n\n[profile orbit]\nlogin_session = arn:aws:iam::111111111111:root\nregion = us-east-1\n");
 
         let again = with_session(&out, "default", "arn:aws:iam::333333333333:root", "us-east-2");
         assert_eq!(settings(&again, "default", true).unwrap(), vec![("login_session".into(), "arn:aws:iam::333333333333:root".into()), ("region".into(), "us-east-1".into())]);
-        assert_eq!(settings(&again, "forkrail", true).unwrap()[0].1, "arn:aws:iam::111111111111:root");
+        assert_eq!(settings(&again, "orbit", true).unwrap()[0].1, "arn:aws:iam::111111111111:root");
 
-        let new = with_session("[profile x]\nregion = eu-west-1", "forkrail-222222222222", "arn:aws:iam::222222222222:root", "us-east-2");
-        assert_eq!(new, "[profile x]\nregion = eu-west-1\n\n[profile forkrail-222222222222]\nlogin_session = arn:aws:iam::222222222222:root\nregion = us-east-2\n");
+        let new = with_session("[profile x]\nregion = eu-west-1", "orbit-222222222222", "arn:aws:iam::222222222222:root", "us-east-2");
+        assert_eq!(new, "[profile x]\nregion = eu-west-1\n\n[profile orbit-222222222222]\nlogin_session = arn:aws:iam::222222222222:root\nregion = us-east-2\n");
         assert_eq!(with_session("", "default", "s", "r"), "[default]\nlogin_session = s\nregion = r\n");
     }
 

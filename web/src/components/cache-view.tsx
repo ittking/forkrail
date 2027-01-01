@@ -6,7 +6,7 @@ import { Trans, useTranslation } from 'react-i18next'
  * Next.js project, what the routers keep for a deployment: its pages, route
  * handlers' answers, data cache and `'use cache'` entries, each with its tags,
  * age and next revalidation. The project's Settings → Caches purges by tag, by
- * path or everything (the control function's `cache` action, as `forkrail
+ * path or everything (the control function's `cache` action, as `orbit
  * cache` does) and lists the latest purges.
  *
  * Anyone looks; purging is a member's (server/roles.ts), as the CLI's is.
@@ -278,7 +278,7 @@ export function PurgeCard({ project, pick, next, brief }: { project: string; pic
   )
 }
 
-/** A purge in words, as `forkrail cache ls` says it. */
+/** A purge in words, as `orbit cache ls` says it. */
 function purgeValidation(error: string, t: TFunction, language: string) {
   switch (error) {
     case 'A tag, please': return t('routing.purgeTagsValid')

@@ -303,7 +303,7 @@ mod tests {
         bad(json!({"name": "", "route": {"src": "/a"}}), "name");
         bad(json!({"name": "a", "srcSyntax": "equals", "route": {"src": "a"}}), "starts with");
         bad(json!({"name": "a", "route": {"src": "/a", "dest": "/b", "status": 305}}), "301, 302");
-        bad(json!({"name": "a", "srcSyntax": "regex", "route": {"src": "/a(?<x"}}), "isn't one forkrail can run");
+        bad(json!({"name": "a", "srcSyntax": "regex", "route": {"src": "/a(?<x"}}), "isn't one orbit can run");
         bad(json!({"name": "a", "route": {"src": "/a", "has": [{"type": "query"}]}}), "needs `key`");
         assert!(compile(&rules(json!([{"id": "x", "name": "a", "route": {"src": "/a"}}, {"id": "x", "name": "b", "route": {"src": "/b"}}]))).is_err());
         assert_eq!(SrcSyntax::infer("/blog"), SrcSyntax::Equals);

@@ -22,16 +22,16 @@
 use serde::{Deserialize, Serialize};
 
 /// The first line of a connection a runtime opens to the router for one of its app's queue calls:
-/// `FORKRAIL-QUEUE/1 <worker id> <token>`. After the ack, the connection carries the call as
+/// `ORBIT-QUEUE/1 <worker id> <token>`. After the ack, the connection carries the call as
 /// HTTP/1.1, and the router answers it as the queue service would.
-pub const DIAL_PREFIX: &str = "FORKRAIL-QUEUE/1";
+pub const DIAL_PREFIX: &str = "ORBIT-QUEUE/1";
 /// The queue service's hosts, `<region>.vercel-queue.com`: the calls the shim sends to the runtime.
 pub const API_HOST_SUFFIX: &str = ".vercel-queue.com";
 /// The platform's line, its bucket and its table (deploy/install/queues.yaml): all named so.
-pub const LINE: &str = "forkrail-queue";
+pub const LINE: &str = "orbit-queue";
 /// Workflows' DynamoDB table (deploy/install/queues.yaml, the router's `workflow.rs`), in the home
 /// region.
-pub const WORKFLOW_TABLE: &str = "forkrail-workflows";
+pub const WORKFLOW_TABLE: &str = "orbit-workflows";
 
 /// The partition of Workflows' table that lists a project's runs still going, each by its run id
 /// with the deployment it runs on as its value: so the deployment is kept while a run waits on it

@@ -14,7 +14,7 @@
 //!
 //! It's made with every build, previews too, from the app's folder as it's packaged and without
 //! running the app (modulepack.mjs, on the Node the app runs on), while the package is being
-//! zipped: the two take about as long, so a build takes no longer. `FORKRAIL_MODULE_PACK=0` in a
+//! zipped: the two take about as long, so a build takes no longer. `ORBIT_MODULE_PACK=0` in a
 //! project's env vars leaves it out.
 
 use std::collections::BTreeMap;
@@ -30,10 +30,10 @@ use crate::buildlog::BuildLog;
 use crate::package::{Entry, Source, TempDir};
 
 /// Its name in the package.
-pub const FILE: &str = forkrail_common::MODULE_PACK_FILE;
+pub const FILE: &str = orbit_common::MODULE_PACK_FILE;
 const SCRIPT: &str = include_str!("modulepack.mjs");
 /// Turns it off, in a project's env vars.
-pub const SETTING: &str = "FORKRAIL_MODULE_PACK";
+pub const SETTING: &str = "ORBIT_MODULE_PACK";
 /// An app that loads fewer files than this has little to gain.
 const FEWEST_FILES: usize = 100;
 /// The longest it may take, whatever the zip does.
@@ -226,7 +226,7 @@ mod tests {
     #[test]
     fn made_for_node_apps_unless_the_project_says_no() {
         let env = |pairs: &[(&str, &str)]| pairs.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect::<BTreeMap<_, _>>();
-        let made = Wanted::new("nodejs24.x", ".forkrail/launch.mjs", vec![".next/server".into()], &env(&[("PATH", "/opt/node24:/bin")])).unwrap();
+        let made = Wanted::new("nodejs24.x", ".orbit/launch.mjs", vec![".next/server".into()], &env(&[("PATH", "/opt/node24:/bin")])).unwrap();
         assert_eq!((made.node.as_str(), made.path.as_deref()), ("24", Some("/opt/node24:/bin")));
         assert!(Wanted::new("nodejs22.x", "server.js", Vec::new(), &env(&[(SETTING, "1")])).is_some());
         assert_eq!(Wanted::new("nodejs24.x", "server.js", Vec::new(), &env(&[(SETTING, " 0 ")])), None);

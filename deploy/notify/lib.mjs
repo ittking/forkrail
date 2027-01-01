@@ -245,7 +245,7 @@ export function message(event, dashboard) {
       type: n.type,
       project: null,
       title: `AWS's bill shows more than was counted (${p.date ?? 'yesterday'})`,
-      body: `AWS's bill for ${p.date ?? 'yesterday'} shows ${money(p.billN)} of usage forkrail meters, more than the ${money(p.ledgerN)} the routers counted. Something isn't metered: budgets may pause later than they should.`,
+      body: `AWS's bill for ${p.date ?? 'yesterday'} shows ${money(p.billN)} of usage orbit meters, more than the ${money(p.ledgerN)} the routers counted. Something isn't metered: budgets may pause later than they should.`,
       link: spend,
     }
   }
@@ -255,7 +255,7 @@ export function message(event, dashboard) {
         type: n.type,
         project: null,
         title: "The routers' spend isn't up to date",
-        body: `No router has published its month to date for ${Math.round(p.staleS / 60)} minutes while AWS shows forkrail's functions running. The guard still holds AWS's own numbers against the budgets.`,
+        body: `No router has published its month to date for ${Math.round(p.staleS / 60)} minutes while AWS shows orbit's functions running. The guard still holds AWS's own numbers against the budgets.`,
         link: spend,
       }
     }
@@ -326,16 +326,16 @@ function escape(text) {
 }
 
 /** An email: `{subject, text, html}`. `settings` is where the reader changes what they get. */
-export function email({ title, body, link, action = 'Open in forkrail', settings }) {
-  const footer = settings ? `You get this because of your notification settings: ${settings}` : 'Sent by forkrail.'
+export function email({ title, body, link, action = 'Open in orbit', settings }) {
+  const footer = settings ? `You get this because of your notification settings: ${settings}` : 'Sent by orbit.'
   const text = [title, '', body, ...(link ? ['', `${action}: ${link}`] : []), '', '--', footer].join('\n')
   const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f6f6f7;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#18181b">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e4e4e7;border-radius:10px">
-<tr><td style="padding:28px 28px 8px;font-size:13px;color:#71717a;letter-spacing:.02em">forkrail</td></tr>
+<tr><td style="padding:28px 28px 8px;font-size:13px;color:#71717a;letter-spacing:.02em">orbit</td></tr>
 <tr><td style="padding:0 28px;font-size:20px;font-weight:600;line-height:1.35">${escape(title)}</td></tr>
 <tr><td style="padding:12px 28px 4px;font-size:15px;line-height:1.55;color:#3f3f46">${escape(body)}</td></tr>
 ${link ? `<tr><td style="padding:20px 28px 8px"><a href="${escape(link)}" style="display:inline-block;background:#5b5bd6;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 16px;border-radius:8px">${escape(action)}</a></td></tr>` : ''}
-<tr><td style="padding:20px 28px 28px;font-size:12px;line-height:1.5;color:#a1a1aa">${settings ? `You get this because of your <a href="${escape(settings)}" style="color:#71717a">notification settings</a>.` : 'Sent by forkrail.'}</td></tr>
+<tr><td style="padding:20px 28px 28px;font-size:12px;line-height:1.5;color:#a1a1aa">${settings ? `You get this because of your <a href="${escape(settings)}" style="color:#71717a">notification settings</a>.` : 'Sent by orbit.'}</td></tr>
 </table></body></html>`
   return { subject: title, text, html }
 }

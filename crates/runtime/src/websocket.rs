@@ -1,4 +1,4 @@
-//! WebSockets (`forkrail_common::websocket`). The router sends each socket as one extended CONNECT
+//! WebSockets (`orbit_common::websocket`). The router sends each socket as one extended CONNECT
 //! stream (RFC 8441) on the tunnel. Here it becomes an HTTP/1.1 upgrade on a connection of its own
 //! to the app, as a browser would ask it, with the visitor's headers as the router passed them on
 //! and a key of the runtime's own. The app's `101` goes back as a `200` with the app's headers
@@ -13,8 +13,8 @@ use std::time::Duration;
 
 use base64::Engine;
 use bytes::Bytes;
-use forkrail_common::websocket::{self, End, Plain, Room, Signal, Source, pump};
-use forkrail_common::{InflightGuard, strip_hop_by_hop};
+use orbit_common::websocket::{self, End, Plain, Room, Signal, Source, pump};
+use orbit_common::{InflightGuard, strip_hop_by_hop};
 use http_body_util::{BodyExt, Empty};
 use hyper::body::Incoming;
 use hyper::header::{CONNECTION, CONTENT_LENGTH, HeaderName, HeaderValue, SEC_WEBSOCKET_ACCEPT, SEC_WEBSOCKET_KEY, SEC_WEBSOCKET_VERSION, TRANSFER_ENCODING, UPGRADE};
@@ -32,7 +32,7 @@ const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 /// Bytes the runtime holds, over all its sockets, for apps that aren't reading what the tunnel
 /// brings them.
 const ROOM: usize = 64 << 20;
-const REPLY_HEADER: &str = "x-forkrail-reply-to";
+const REPLY_HEADER: &str = "x-orbit-reply-to";
 
 /// Whether the router's request is a socket: an extended CONNECT for `websocket`.
 pub fn asked(req: &Request<Incoming>) -> bool {
@@ -163,7 +163,7 @@ async fn carry(on_router: OnUpgrade, on_app: OnUpgrade, guard: InflightGuard, mu
     let (_signal, watch) = watch::channel(Signal::default());
     let activity = websocket::Activity::new();
     let (mut plain_in, mut plain_out) = (Plain, Plain);
-    // The tunnel's side is an HTTP/2 stream: always read (see `forkrail_common::websocket`).
+    // The tunnel's side is an HTTP/2 stream: always read (see `orbit_common::websocket`).
     let rooms = [&**room()];
     let to_app = pump(&mut router_r, &mut app_w, Source::Stream { high_water: websocket::HIGH_WATER }, &rooms, &mut plain_in, watch.clone(), &activity);
     let to_router = pump(&mut app_r, &mut router_w, Source::Plain, &rooms, &mut plain_out, watch, &activity);

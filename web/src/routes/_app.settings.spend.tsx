@@ -13,6 +13,6 @@ export const Route = createFileRoute('/_app/settings/spend')({
     void context.queryClient.prefetchQuery(q.spend())
   },
   pendingComponent: SpendSettingsPending,
-  head: () => ({ meta: [{ title: 'Spend Management – forkrail' }] }),
+  head: () => ({ meta: [{ title: 'Spend Management – orbit' }] }),
   component: SpendSettings,
 })

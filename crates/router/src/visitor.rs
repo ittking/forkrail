@@ -27,7 +27,7 @@ use std::net::IpAddr;
 use ring::hmac;
 
 /// The header the router sends apps and reads back on their own calls.
-pub const HEADER: &str = "x-forkrail-visitor";
+pub const HEADER: &str = "x-orbit-visitor";
 /// How long a vouch holds: a function's own calls come within its request (5 minutes is
 /// Vercel's default `maxDuration`).
 pub const LIFETIME_S: u64 = 300;
@@ -53,7 +53,7 @@ impl Vouches {
     pub fn vouch(&self, ip: IpAddr, project: &str, environment: &str, expires: u64) -> String {
         let ip = ip.to_canonical();
         let tag = hmac::sign(&self.key, message(ip, expires, project, environment).as_bytes());
-        format!("{ip}~{expires}~{}", forkrail_common::hex(tag.as_ref()))
+        format!("{ip}~{expires}~{}", orbit_common::hex(tag.as_ref()))
     }
 
     /// The visitor a vouch names and when it expires, if it's this router's, for `project`'s
@@ -72,7 +72,7 @@ impl Vouches {
 }
 
 fn message(ip: IpAddr, expires: u64, project: &str, environment: &str) -> String {
-    format!("forkrail-visitor\0{project}\0{environment}\0{ip}\0{expires}")
+    format!("orbit-visitor\0{project}\0{environment}\0{ip}\0{expires}")
 }
 
 fn unhex(s: &str) -> Option<Vec<u8>> {

@@ -1,5 +1,5 @@
 //! Project files and deployment records in the install's table (deploy/install/state.yaml), one
-//! item each, where `state/store.json` says they're kept there (`forkrail state mode`):
+//! item each, where `state/store.json` says they're kept there (`orbit state mode`):
 //! - `pk`: the file's bucket key without `state/` and `.json` (`projects/pyapp`)
 //! - `doc`: the file's JSON, as the bucket holds it, so what reads it is unchanged
 //! - `v`: a number every write adds one to: what an ETag is to the bucket, for conditional writes
@@ -18,7 +18,7 @@ use aws_sdk_dynamodb::types::AttributeValue;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use forkrail_common::install::{BY_KIND_INDEX, STATE_TABLE};
+use orbit_common::install::{BY_KIND_INDEX, STATE_TABLE};
 
 /// How long a process goes by what `state/store.json` said before reading it again: a switch
 /// reaches every running control function within this.
@@ -34,7 +34,7 @@ pub struct StoreConfig {
     #[serde(default = "default_table")]
     pub table: String,
     /// While the table is the one read: every write is also copied to the bucket, so going back
-    /// (`forkrail state mode s3`) loses nothing.
+    /// (`orbit state mode s3`) loses nothing.
     #[serde(default = "yes")]
     pub s3_copy: bool,
 }
@@ -298,7 +298,7 @@ impl Items {
         }
     }
 
-    /// Every item's file, by key: for comparing the table with the bucket (`forkrail state check`).
+    /// Every item's file, by key: for comparing the table with the bucket (`orbit state check`).
     pub async fn all(&self, table: &str) -> Result<BTreeMap<String, Item>> {
         match self {
             Items::Dynamo(client) => {
@@ -350,9 +350,9 @@ mod tests {
     fn store_json_reads_with_defaults() {
         let cfg: StoreConfig = serde_json::from_str("{}").unwrap();
         assert_eq!(cfg, StoreConfig::default());
-        assert_eq!((cfg.mode, cfg.table.as_str(), cfg.s3_copy), (Mode::S3, "forkrail-state", true));
-        let cfg: StoreConfig = serde_json::from_str(r#"{"mode":"dynamodb","s3_copy":false,"table":"forkrail-state-test"}"#).unwrap();
-        assert_eq!((cfg.mode, cfg.table.as_str(), cfg.s3_copy), (Mode::Dynamodb, "forkrail-state-test", false));
+        assert_eq!((cfg.mode, cfg.table.as_str(), cfg.s3_copy), (Mode::S3, "orbit-state", true));
+        let cfg: StoreConfig = serde_json::from_str(r#"{"mode":"dynamodb","s3_copy":false,"table":"orbit-state-test"}"#).unwrap();
+        assert_eq!((cfg.mode, cfg.table.as_str(), cfg.s3_copy), (Mode::Dynamodb, "orbit-state-test", false));
         assert_eq!(serde_json::to_string(&Mode::Mirror).unwrap(), r#""mirror""#);
         assert_eq!("dynamodb".parse::<Mode>(), Ok(Mode::Dynamodb));
         assert!("ddb".parse::<Mode>().is_err());
@@ -405,14 +405,14 @@ mod tests {
     }
 
     /// The same operations against a real table made like deploy/install/state.yaml's:
-    /// `AWS_PROFILE=forkrail cargo test -p forkrail-cli live_ -- --ignored`.
+    /// `AWS_PROFILE=orbit cargo test -p orbit-cli live_ -- --ignored`.
     #[tokio::test]
     #[ignore = "needs AWS credentials and the test table"]
     async fn live_items_in_a_real_table() {
         let config = aws_config::defaults(aws_config::BehaviorVersion::latest()).region(aws_config::Region::new("us-east-1")).load().await;
-        let table = std::env::var("FORKRAIL_TEST_TABLE").unwrap_or_else(|_| "forkrail-state-test".into());
+        let table = std::env::var("ORBIT_TEST_TABLE").unwrap_or_else(|_| "orbit-state-test".into());
         let items = Items::Dynamo(aws_sdk_dynamodb::Client::new(&config));
-        let id = forkrail_common::random_hex(4);
+        let id = orbit_common::random_hex(4);
         let pk = format!("deployments/test{id}");
         let doc = |status: &str| format!(r#"{{"id":"test{id}","project":"test-{id}","created":"2026-11-13T10:00:00Z","status":"{status}"}}"#);
         assert!(items.put_if(&table, &pk, "deployment", &doc("building"), None).await.unwrap());

@@ -10,9 +10,9 @@ set -euo pipefail
 
 mode="$1" bucket="$2" key="$3"
 export AWS_REGION=us-east-1
-DATABASE=forkrail
-SCRATCH=forkrail_restore_check
-file="$(mktemp /var/tmp/forkrail-pg-restore.XXXXXX)"
+DATABASE=orbit
+SCRATCH=orbit_restore_check
+file="$(mktemp /var/tmp/orbit-pg-restore.XXXXXX)"
 trap 'rm -f "$file"' EXIT
 chmod 644 "$file"
 

@@ -1,9 +1,9 @@
 //! Connections the app opens to private addresses through its router, such as the analytics box,
 //! which admits only the routers. Lambda outside a VPC has no fixed address to admit.
 //!
-//! `FORKRAIL_EGRESS` names the targets the deployment may reach (`analytics`). For each, the
-//! runtime listens on a loopback port and tells the app where with `FORKRAIL_EGRESS_<NAME>`
-//! (`FORKRAIL_EGRESS_ANALYTICS=127.0.0.1:41234`). A connection there goes to the router over TLS,
+//! `ORBIT_EGRESS` names the targets the deployment may reach (`analytics`). For each, the
+//! runtime listens on a loopback port and tells the app where with `ORBIT_EGRESS_<NAME>`
+//! (`ORBIT_EGRESS_ANALYTICS=127.0.0.1:41234`). A connection there goes to the router over TLS,
 //! as the current invocation's worker with its token; the router checks the deployment allows the
 //! target, connects to its own address for it, and passes bytes both ways. The app's own protocol,
 //! TLS included, goes through untouched.
@@ -14,7 +14,7 @@
 
 use std::sync::{Mutex, OnceLock};
 
-use forkrail_common::{EgressHello, InvokePayload, send_egress};
+use orbit_common::{EgressHello, InvokePayload, send_egress};
 use tokio::net::{TcpListener, TcpStream};
 use tracing::{info, warn};
 
@@ -22,7 +22,7 @@ use crate::tls;
 
 /// The invocation in progress, which egress connections go out as.
 static SESSION: Mutex<Option<Session>> = Mutex::new(None);
-/// What the app is told: `FORKRAIL_EGRESS_<NAME>` → `127.0.0.1:<port>`.
+/// What the app is told: `ORBIT_EGRESS_<NAME>` → `127.0.0.1:<port>`.
 static APP_ENV: OnceLock<Vec<(String, String)>> = OnceLock::new();
 
 #[derive(Clone)]
@@ -65,12 +65,12 @@ pub fn app_env() -> &'static [(String, String)] {
     APP_ENV.get().map_or(&[], Vec::as_slice)
 }
 
-/// Listen for each target `FORKRAIL_EGRESS` names. Called once, before the app starts.
+/// Listen for each target `ORBIT_EGRESS` names. Called once, before the app starts.
 pub fn start() {
-    let names = std::env::var("FORKRAIL_EGRESS").unwrap_or_default();
+    let names = std::env::var("ORBIT_EGRESS").unwrap_or_default();
     let mut env = Vec::new();
     for name in names.split(',').map(str::trim).filter(|n| !n.is_empty()) {
-        if !forkrail_common::routes::valid_egress_name(name) {
+        if !orbit_common::routes::valid_egress_name(name) {
             warn!(name, "egress target name not valid; skipped");
             continue;
         }
@@ -100,9 +100,9 @@ pub fn start() {
     let _ = APP_ENV.set(env);
 }
 
-/// `FORKRAIL_EGRESS_<NAME>`, with `-` as `_`.
+/// `ORBIT_EGRESS_<NAME>`, with `-` as `_`.
 fn variable(name: &str) -> String {
-    format!("FORKRAIL_EGRESS_{}", name.to_ascii_uppercase().replace('-', "_"))
+    format!("ORBIT_EGRESS_{}", name.to_ascii_uppercase().replace('-', "_"))
 }
 
 async fn accept(listener: TcpListener, target: String) {
@@ -145,7 +145,7 @@ mod tests {
 
     #[test]
     fn variable_names() {
-        assert_eq!(variable("analytics"), "FORKRAIL_EGRESS_ANALYTICS");
-        assert_eq!(variable("main-db"), "FORKRAIL_EGRESS_MAIN_DB");
+        assert_eq!(variable("analytics"), "ORBIT_EGRESS_ANALYTICS");
+        assert_eq!(variable("main-db"), "ORBIT_EGRESS_MAIN_DB");
     }
 }

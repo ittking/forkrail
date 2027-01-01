@@ -50,7 +50,7 @@ export const Route = createFileRoute('/_app/projects/$project')({
     }
     return { missing: !known(names), title: fresh[params.project] }
   },
-  head: ({ params, loaderData }) => ({ meta: [{ title: `${loaderData?.title ?? params.project} – forkrail` }] }),
+  head: ({ params, loaderData }) => ({ meta: [{ title: `${loaderData?.title ?? params.project} – orbit` }] }),
   component: ProjectLayout,
 })
 

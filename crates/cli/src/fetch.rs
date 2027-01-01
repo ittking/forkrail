@@ -248,7 +248,7 @@ impl Http {
         let mut request = Request::builder()
             .method(method)
             .uri(path)
-            .header(USER_AGENT, concat!("forkrail/", env!("CARGO_PKG_VERSION")));
+            .header(USER_AGENT, concat!("orbit/", env!("CARGO_PKG_VERSION")));
         // One of the caller's own is for a server that's asked by its address.
         if !headers.iter().any(|(name, _)| name.eq_ignore_ascii_case("host")) {
             request = request.header(HOST, authority);

@@ -1,4 +1,4 @@
-//! The CLI of someone signed in (`forkrail login`, login.rs): its commands through the install's
+//! The CLI of someone signed in (`orbit login`, login.rs): its commands through the install's
 //! API, which the dashboard serves at `/api/v1` (web/src/server/api-v1.ts), with no AWS credentials
 //! on this machine. The API checks the person's role for each thing asked and has the install's
 //! control function do it under their name.
@@ -80,7 +80,7 @@ impl Client {
         let headers = [("authorization", self.authorization.as_str()), ("content-type", "application/json"), ("accept", "application/json")];
         let (status, bytes) = self.http.exchange(method, &url, &headers, body.map(|b| Bytes::from(b.to_string()))).await.with_context(|| format!("reaching {}", self.base))?;
         if (200..300).contains(&status) {
-            return serde_json::from_slice(&bytes).with_context(|| format!("{url} answered something this forkrail can't read: is one of them older?"));
+            return serde_json::from_slice(&bytes).with_context(|| format!("{url} answered something this orbit can't read: is one of them older?"));
         }
         let answer: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
         let message = match answer.get("error").and_then(Value::as_str) {
@@ -140,7 +140,7 @@ struct Me {
     machine: String,
 }
 
-/// `forkrail whoami`.
+/// `orbit whoami`.
 pub async fn whoami(client: &Client) -> Result<()> {
     let me: Me = client.get("whoami").await?;
     let name = if me.name.is_empty() || me.name == me.login { String::new() } else { format!(" ({})", me.name) };
@@ -183,7 +183,7 @@ struct DeploymentRow {
     production: bool,
 }
 
-/// `forkrail ls [PROJECT]`, as it prints with AWS credentials.
+/// `orbit ls [PROJECT]`, as it prints with AWS credentials.
 pub async fn ls(client: &Client, project: Option<&str>) -> Result<()> {
     let Some(project) = project else {
         let list: Projects = client.get("projects").await?;
@@ -221,11 +221,11 @@ struct Shown {
     serving: Vec<String>,
 }
 
-/// `forkrail inspect ID`.
+/// `orbit inspect ID`.
 pub async fn inspect(client: &Client, id: &str) -> Result<()> {
     let shown: Shown = client.get(&format!("deployments/{}", checked_id(id)?)).await?;
-    // As this forkrail writes a record, so it reads like `inspect` with AWS credentials; one from
-    // a newer forkrail that this one can't read is shown as it came.
+    // As this orbit writes a record, so it reads like `inspect` with AWS credentials; one from
+    // a newer orbit that this one can't read is shown as it came.
     match serde_json::from_value::<DeploymentRecord>(shown.record.clone()) {
         Ok(record) => println!("{}", serde_json::to_string_pretty(&record)?),
         Err(_) => println!("{}", serde_json::to_string_pretty(&shown.record)?),
@@ -269,7 +269,7 @@ pub struct Standing {
     pub has_log: bool,
 }
 
-/// `forkrail inspect ID --logs`: a deployment's build log, once it has ended.
+/// `orbit inspect ID --logs`: a deployment's build log, once it has ended.
 pub async fn inspect_logs(client: &Client, id: &str) -> Result<()> {
     let id = checked_id(id)?;
     let mut lines: Vec<Line> = Vec::new();
@@ -280,7 +280,7 @@ pub async fn inspect_logs(client: &Client, id: &str) -> Result<()> {
             bail!("deployment {id} is still building; the dashboard shows its log as it runs");
         }
         if !page.deployment.has_log {
-            bail!("deployment {id} has no build log: it was made before forkrail kept them");
+            bail!("deployment {id} has no build log: it was made before orbit kept them");
         }
         let got = page.lines.len();
         lines.extend(page.lines);
@@ -293,7 +293,7 @@ pub async fn inspect_logs(client: &Client, id: &str) -> Result<()> {
         let at = line.t.saturating_sub(start) as f64 / 1000.0;
         match line.stream.as_str() {
             "step" => println!("{at:>7.1}s  == {}", crate::buildlog::printable(&line.text)),
-            "forkrail" => println!("{at:>7.1}s  ==> {}", crate::buildlog::printable(&line.text)),
+            "orbit" => println!("{at:>7.1}s  ==> {}", crate::buildlog::printable(&line.text)),
             _ => println!("{at:>7.1}s  {}", crate::buildlog::printable(&line.text)),
         }
     }
@@ -305,7 +305,7 @@ pub async fn inspect_logs(client: &Client, id: &str) -> Result<()> {
 
 pub fn checked_id(id: &str) -> Result<&str> {
     if id.len() != 8 || !id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
-        bail!("{id:?} isn't a deployment id (8 hex digits, as `forkrail ls PROJECT` lists them)");
+        bail!("{id:?} isn't a deployment id (8 hex digits, as `orbit ls PROJECT` lists them)");
     }
     Ok(id)
 }
@@ -329,11 +329,11 @@ pub struct Started {
 pub struct Begun {
     pub started: Started,
     pub target: Target,
-    /// The command that deploys production of the same folder (`forkrail --prod`, …).
+    /// The command that deploys production of the same folder (`orbit --prod`, …).
     pub production: String,
 }
 
-/// `forkrail deploy` for someone signed in: upload the project in `dir`, build it in the install's
+/// `orbit deploy` for someone signed in: upload the project in `dir`, build it in the install's
 /// builder and show its log until it ends.
 pub async fn deploy(client: &Client, args: RemoteDeploy) -> Result<()> {
     let progress = Progress::new(args.logs);
@@ -481,7 +481,7 @@ async fn follow(client: &Client, id: &str, progress: &Progress) -> Result<Option
             Err(e) => {
                 failures += 1;
                 if failures >= 5 || e.downcast_ref::<Refused>().is_some_and(|r| r.status < 500) {
-                    return Err(e.context(format!("following deployment {id}, which goes on building; `forkrail inspect {id}` shows how it ends")));
+                    return Err(e.context(format!("following deployment {id}, which goes on building; `orbit inspect {id}` shows how it ends")));
                 }
             }
         }
@@ -497,7 +497,7 @@ async fn follow(client: &Client, id: &str, progress: &Progress) -> Result<Option
 
 /* ── changes ─────────────────────────────────────────────────── */
 
-/// `forkrail promote ID`.
+/// `orbit promote ID`.
 pub async fn promote(client: &Client, id: &str, allow_preview_env: bool) -> Result<()> {
     let id = checked_id(id)?;
     let mode = if allow_preview_env { "keep" } else { "refuse" };
@@ -520,7 +520,7 @@ fn print_urls(answer: &Value) {
     }
 }
 
-/// `forkrail rollback [PROJECT] [--to ID]`.
+/// `orbit rollback [PROJECT] [--to ID]`.
 pub async fn rollback(client: &Client, project: &str, to: Option<&str>) -> Result<()> {
     check_project(project)?;
     let to = to.map(checked_id).transpose()?;
@@ -529,7 +529,7 @@ pub async fn rollback(client: &Client, project: &str, to: Option<&str>) -> Resul
     Ok(())
 }
 
-/// `forkrail redeploy ID`.
+/// `orbit redeploy ID`.
 pub async fn redeploy(client: &Client, id: &str, prod: bool, skip_domain: bool, no_cache: bool, logs: bool) -> Result<()> {
     let id = checked_id(id)?;
     let body = json!({ "production": prod, "skip_domain": skip_domain, "no_cache": no_cache });
@@ -547,7 +547,7 @@ pub async fn redeploy(client: &Client, id: &str, prod: bool, skip_domain: bool, 
     Ok(())
 }
 
-/// `forkrail cancel ID`.
+/// `orbit cancel ID`.
 pub async fn cancel(client: &Client, id: &str) -> Result<()> {
     let id = checked_id(id)?;
     let done: Value = client.post(&format!("deployments/{id}/cancel"), json!({})).await?;
@@ -555,17 +555,17 @@ pub async fn cancel(client: &Client, id: &str) -> Result<()> {
     Ok(())
 }
 
-/// `forkrail rm ID`.
+/// `orbit rm ID`.
 pub async fn remove(client: &Client, id: &str) -> Result<()> {
     let id = checked_id(id)?;
     let done: Value = client.post(&format!("deployments/{id}/remove"), json!({})).await?;
-    log(&format!("{}: deleted {id}; `forkrail restore {id}` brings it back for a while", done.get("project").and_then(Value::as_str).unwrap_or("?")));
+    log(&format!("{}: deleted {id}; `orbit restore {id}` brings it back for a while", done.get("project").and_then(Value::as_str).unwrap_or("?")));
     Ok(())
 }
 
-/// "Auto-assign custom domains", as `forkrail project` shows it.
+/// "Auto-assign custom domains", as `orbit project` shows it.
 pub fn auto_assign_words(on: bool) -> &'static str {
-    if on { "on (production deployments go live as they're published)" } else { "off (production deployments wait for `forkrail promote`)" }
+    if on { "on (production deployments go live as they're published)" } else { "off (production deployments wait for `orbit promote`)" }
 }
 
 /// What turning auto-assign on or off does.
@@ -573,11 +573,11 @@ pub fn auto_assign_note(on: bool) -> String {
     if on {
         "production deployments go live as they're published again".to_owned()
     } else {
-        "production deployments now wait: each is published at its own address, and `forkrail promote ID` puts it live".to_owned()
+        "production deployments now wait: each is published at its own address, and `orbit promote ID` puts it live".to_owned()
     }
 }
 
-/// `forkrail rm --project NAME`.
+/// `orbit rm --project NAME`.
 pub async fn delete_project(client: &Client, project: &str) -> Result<()> {
     check_project(project)?;
     let done: crate::project::Deleted = client.post(&format!("projects/{project}/delete"), json!({ "confirm": project })).await?;
@@ -592,7 +592,7 @@ pub async fn delete_project(client: &Client, project: &str) -> Result<()> {
 
 /* ── env vars and project settings ───────────────────────────── */
 
-/// `forkrail env ls`: each environment's names.
+/// `orbit env ls`: each environment's names.
 pub async fn env_names(client: &Client, project: &str) -> Result<EnvNames> {
     check_project(project)?;
     #[derive(Deserialize)]
@@ -623,7 +623,7 @@ fn older_dashboard(client: &Client, branch: Option<&str>, e: anyhow::Error) -> a
     }
 }
 
-/// `forkrail env add`.
+/// `orbit env add`.
 pub async fn env_set(client: &Client, project: &str, values: &BTreeMap<String, String>, targets: &[EnvTarget], branch: Option<&str>) -> Result<()> {
     check_project(project)?;
     let body = env_scope(json!({ "op": "set", "values": values }), "targets", json!(targets), branch);
@@ -631,7 +631,7 @@ pub async fn env_set(client: &Client, project: &str, values: &BTreeMap<String, S
     Ok(())
 }
 
-/// `forkrail env rm`: whether it was set for any of `targets` (or for the branch).
+/// `orbit env rm`: whether it was set for any of `targets` (or for the branch).
 pub async fn env_remove(client: &Client, project: &str, key: &str, targets: &[EnvTarget], branch: Option<&str>) -> Result<bool> {
     check_project(project)?;
     let body = env_scope(json!({ "op": "remove", "key": key }), "targets", json!(targets), branch);
@@ -639,7 +639,7 @@ pub async fn env_remove(client: &Client, project: &str, key: &str, targets: &[En
     Ok(done.get("removed").and_then(Value::as_bool).unwrap_or(false))
 }
 
-/// `forkrail env pull` and `run`: Development's values, or another environment's names; with a
+/// `orbit env pull` and `run`: Development's values, or another environment's names; with a
 /// branch, the names its previews get.
 pub async fn env_pull(client: &Client, project: &str, target: EnvTarget, branch: Option<&str>) -> Result<Pulled> {
     check_project(project)?;
@@ -711,14 +711,14 @@ pub struct Renamed {
     pub previous: String,
 }
 
-/// `forkrail project NAME --rename NEW`, through the dashboard, which takes either name.
+/// `orbit project NAME --rename NEW`, through the dashboard, which takes either name.
 pub async fn rename_project(client: &Client, project: &str, name: &str) -> Result<Renamed> {
     check_project(project)?;
     check_project(name.trim())?;
     client.post(&format!("projects/{project}/rename"), json!({ "name": name.trim() })).await
 }
 
-/// `forkrail project NAME [--memory …]`: the function settings change; a role and egress targets
+/// `orbit project NAME [--memory …]`: the function settings change; a role and egress targets
 /// stay the install's administrator's (control never names a role for a function).
 pub async fn project_settings(client: &Client, project: &str, change: &Change) -> Result<()> {
     check_project(project)?;
@@ -843,10 +843,10 @@ pub async fn project_settings(client: &Client, project: &str, change: &Change) -
             println!("per worker:   {}", or_default(max_inflight.map(|n| format!("up to {n} requests at once")), "up to 10"));
         }
         if let Some(regions) = &s.regions {
-            let home = s.home_region.clone().unwrap_or_else(|| forkrail_common::install::DEFAULT_HOME_REGION.to_owned());
+            let home = s.home_region.clone().unwrap_or_else(|| orbit_common::install::DEFAULT_HOME_REGION.to_owned());
             println!("regions:      {}", if regions.is_empty() { format!("default (where production runs; {} for a new project)", crate::regions::describe(&[home])) } else { crate::regions::describe(regions) });
         }
-        println!("role:         {}", s.role.unwrap_or_else(|| "default (forkrail-worker)".to_owned()));
+        println!("role:         {}", s.role.unwrap_or_else(|| "default (orbit-worker)".to_owned()));
         println!("egress:       {}", if s.egress.is_empty() { "none".to_owned() } else { s.egress.join(", ") });
     }
     println!("framework:    {}", s.framework.as_deref().unwrap_or("auto (found from the project's files)"));
@@ -872,7 +872,7 @@ pub async fn project_settings(client: &Client, project: &str, change: &Change) -
     if let Some(on) = change.builds_on_github {
         println!("build on:     {}", crate::on_github::words(on));
         if on {
-            log(&format!("the workflow that GitHub needs for it is in the project's settings, under Git, and `forkrail project {project} --build-on github` on the server prints it"));
+            log(&format!("the workflow that GitHub needs for it is in the project's settings, under Git, and `orbit project {project} --build-on github` on the server prints it"));
         }
         if change.only_builds_on_github() {
             return Ok(());

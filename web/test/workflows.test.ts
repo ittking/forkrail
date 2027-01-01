@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { type EventRow, KEPT_MS, marksOf, nameOf, runListOf, runOf, workflowSql } from '../src/server/workflow-read.ts'
 
 /** The tables a read names, in the order it names them first. */
-const tablesNamed = (sql: string) => [...new Set([...sql.matchAll(/\bforkrail\.(\w+)/g)].map((m) => m[1]))]
+const tablesNamed = (sql: string) => [...new Set([...sql.matchAll(/\borbit\.(\w+)/g)].map((m) => m[1]))]
 
 const T = 1_798_000_000_000
 const WF = 'workflow//./src/flows/signup//signup'

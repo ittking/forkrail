@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 /*
- * The update button in the top bar: when a newer release of forkrail is out,
+ * The update button in the top bar: when a newer release of orbit is out,
  * an owner sees it on every page, and it opens Settings > Updates, where the
  * notes and the upgrade itself are. Green, so it stands apart from the pages'
  * own main buttons (iris). While an upgrade runs it says so instead. Everyone
@@ -50,7 +50,7 @@ export function UpdateButton() {
     <Tooltip>
       <TooltipTrigger asChild>
         <Button asChild size="sm" className="bg-success text-background hover:bg-success/88">
-          <Link to="/settings/updates" aria-label={t('home.updateTo', { version: 'forkrail ' + say.version })}>
+          <Link to="/settings/updates" aria-label={t('home.updateTo', { version: 'orbit ' + say.version })}>
             <CircleArrowUp />
             <span className={word}>
               <span className="sm:hidden">{t('home.update')}</span>

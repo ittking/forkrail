@@ -10,8 +10,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use forkrail_common::prices::{self, Meter, Nanos};
-use forkrail_common::routes::Routes;
+use orbit_common::prices::{self, Meter, Nanos};
+use orbit_common::routes::Routes;
 use serde::{Deserialize, Serialize};
 
 /// What a project's function and memory are, from the routing table.
@@ -22,7 +22,7 @@ pub struct Function {
     pub memory_mb: u32,
 }
 
-/// Each function the routing table names (`forkrail-app-<project>`), with its project and the
+/// Each function the routing table names (`orbit-app-<project>`), with its project and the
 /// smallest memory size among its deployments.
 pub fn functions(routes: &Routes) -> BTreeMap<String, Function> {
     let mut out: BTreeMap<String, Function> = BTreeMap::new();
@@ -177,7 +177,7 @@ pub fn freshest(ledgers: Vec<Ledger>, month: u32) -> Option<Ledger> {
 /// Whether AWS's bill line (Cost Explorer's usage type, e.g. `USW1-Lambda-GB-Second-ARM`) is one
 /// the team's spend counts: function time and requests, data transfer of every kind (the
 /// accelerator's too), S3 and KMS requests (the ledger), and what's kept in S3, the registry and
-/// the tables, with the tables' units (forkrail's own, `own.rs`). Fixed costs (instance hours,
+/// the tables, with the tables' units (orbit's own, `own.rs`). Fixed costs (instance hours,
 /// disks, snapshots, addresses, keys, CPU credits, alarms, metrics) aren't in budgets, so they're
 /// left out of the comparison. (An install that counts its whole account's bill holds every
 /// line against the count instead, class by class: `account.rs`.)
@@ -257,22 +257,22 @@ pub fn date_of(day: u64) -> String {
     format!("{}-{:02}-{:02}", month / 100, month % 100, day - first + 1)
 }
 
-pub use forkrail_common::prices::{month_of, month_start};
+pub use orbit_common::prices::{month_of, month_start};
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use forkrail_common::routes::{InstallSpend, ProjectRouting, ProjectSpend, SpendPause};
+    use orbit_common::routes::{InstallSpend, ProjectRouting, ProjectSpend, SpendPause};
 
     const D: Nanos = 1_000_000_000;
 
     fn routes() -> Routes {
         serde_json::from_value(serde_json::json!({
             "deployments": {
-                "a1": {"project": "shop", "function": "forkrail-app-shop", "qualifier": "3", "memory_mb": 1024, "max_duration_s": 300},
-                "a2": {"project": "shop", "function": "forkrail-app-shop", "qualifier": "4", "memory_mb": 2048, "max_duration_s": 300},
-                "b1": {"project": "blog", "function": "forkrail-app-blog", "qualifier": "1", "memory_mb": 512, "max_duration_s": 300},
-                "w1": {"project": "forkrail-web", "function": "forkrail-app-forkrail-web", "qualifier": "9", "memory_mb": 1024, "max_duration_s": 300},
+                "a1": {"project": "shop", "function": "orbit-app-shop", "qualifier": "3", "memory_mb": 1024, "max_duration_s": 300},
+                "a2": {"project": "shop", "function": "orbit-app-shop", "qualifier": "4", "memory_mb": 2048, "max_duration_s": 300},
+                "b1": {"project": "blog", "function": "orbit-app-blog", "qualifier": "1", "memory_mb": 512, "max_duration_s": 300},
+                "w1": {"project": "orbit-web", "function": "orbit-app-orbit-web", "qualifier": "9", "memory_mb": 1024, "max_duration_s": 300},
                 "s1": {"project": "site", "function": "", "qualifier": "", "memory_mb": 0, "max_duration_s": 0}
             },
             "hosts": {}
@@ -283,10 +283,10 @@ mod tests {
     #[test]
     fn the_floor_takes_the_smallest_memory() {
         let f = functions(&routes());
-        assert_eq!(f["forkrail-app-shop"].memory_mb, 1024);
+        assert_eq!(f["orbit-app-shop"].memory_mb, 1024);
         assert!(!f.contains_key(""), "static files have no function");
         // An hour of one 1 GB environment: 3.6M ms × 1024 MB, $0.048.
-        let floor = floor(&f, &[Duration { function: "forkrail-app-shop".into(), region: "us-east-1".into(), ms: 3_600_000.0 }]);
+        let floor = floor(&f, &[Duration { function: "orbit-app-shop".into(), region: "us-east-1".into(), ms: 3_600_000.0 }]);
         assert!((floor["shop"] - 48_000_240).abs() < 1000, "{}", floor["shop"]);
     }
 
@@ -295,7 +295,7 @@ mod tests {
         let mut r = routes();
         r.spend = Some(InstallSpend { budget_n: 100 * D, auto: false, stepped: None, unknown: Default::default() });
         r.projects.insert("shop".into(), ProjectRouting { spend: Some(ProjectSpend { budget_n: Some(5 * D), ..Default::default() }), ..Default::default() });
-        r.projects.insert("forkrail-web".into(), ProjectRouting { spend: Some(ProjectSpend { exempt: true, ..Default::default() }), ..Default::default() });
+        r.projects.insert("orbit-web".into(), ProjectRouting { spend: Some(ProjectSpend { exempt: true, ..Default::default() }), ..Default::default() });
         let floor: BTreeMap<String, Nanos> = [("shop".to_owned(), 5 * D), ("blog".to_owned(), 10 * D)].into();
         assert_eq!(decide(&r, &floor, 0), [("shop".to_owned(), Why::ProjectBudget)]);
         // The install's reached: every project but the exempt, and none twice.
@@ -320,7 +320,7 @@ mod tests {
             "NA-EU-OUT-Bytes-Internet",
             "us-east-1-KMS-Requests",
             "Requests-Tier1",
-            // What's kept, and the tables' units: forkrail's own (own.rs).
+            // What's kept, and the tables' units: orbit's own (own.rs).
             "TimedStorage-ByteHrs",
             "USW1-TimedStorage-ByteHrs",
             "TimedPITRStorage-ByteHrs",

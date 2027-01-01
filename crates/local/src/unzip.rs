@@ -122,7 +122,7 @@ mod tests {
     }
 
     fn all_unpacked(test: &str, zips: &[&[Entry<'_>]], max: u64) -> Result<PathBuf, String> {
-        let folder = std::env::temp_dir().join(format!("forkrail-unzip-{test}-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("orbit-unzip-{test}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir(&folder).unwrap();
         unzip_within(zips.iter().map(|z| zipped(z)), &folder, max).map(|()| folder)
@@ -144,7 +144,7 @@ mod tests {
         std::fs::remove_dir_all(folder).unwrap();
         let through = all_unpacked("over-link", &[&[Entry::Link("a", "/tmp")], &[Entry::File("a/out", b"x", 0o644)]], 100);
         assert!(through.is_err());
-        let _ = std::fs::remove_dir_all(std::env::temp_dir().join(format!("forkrail-unzip-over-link-{}", std::process::id())));
+        let _ = std::fs::remove_dir_all(std::env::temp_dir().join(format!("orbit-unzip-over-link-{}", std::process::id())));
     }
 
     #[test]
@@ -159,7 +159,7 @@ mod tests {
             ("too-big", &[Entry::File("a", b"xxx", 0o644), Entry::File("b", b"x", 0o644)]),
         ] {
             assert!(unpacked(test, entries, 3).is_err(), "{test}");
-            let _ = std::fs::remove_dir_all(std::env::temp_dir().join(format!("forkrail-unzip-{test}-{}", std::process::id())));
+            let _ = std::fs::remove_dir_all(std::env::temp_dir().join(format!("orbit-unzip-{test}-{}", std::process::id())));
         }
     }
 }

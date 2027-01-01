@@ -1,4 +1,4 @@
-// Forkrail's World for the Workflow SDK (`workflow`), loaded by the SDK through
+// Orbit's World for the Workflow SDK (`workflow`), loaded by the SDK through
 // WORKFLOW_TARGET_WORLD, which the runtime points here (crates/runtime/src/app.rs) unless the app
 // set its own. With it, an app that runs on Vercel's backend runs here unchanged.
 //
@@ -15,7 +15,7 @@
 //
 // The calls go to `https://<region>.vercel-queue.com/…`, which the shim (shim.mjs) sends to the
 // runtime and the runtime to the router as this deployment, so a call is always its own
-// project's. FORKRAIL_WORKFLOW_BACKEND=memory keeps everything in this process instead and
+// project's. ORBIT_WORKFLOW_BACKEND=memory keeps everything in this process instead and
 // delivers to the app's own port: for tests only.
 //
 // Process-wide state is on globalThis (the SDK's guide: a bundler may load this file more than
@@ -24,7 +24,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 
 const VERSION = 1;
-const STATE = Symbol.for(`forkrail.workflow-world/v${VERSION}`);
+const STATE = Symbol.for(`orbit.workflow-world/v${VERSION}`);
 const SPEC_VERSION = 8;
 const SPEC_MIN = 6;
 const FLOW_PREFIX = /^__(?:[a-z][a-z0-9]*_)?wkf_workflow_/;
@@ -35,14 +35,14 @@ const COMMIT_TRIES = 12;
 /** A sleep longer than this is sent in hops; the SDK asks again when one ends. */
 const MAX_DELAY_S = 6 * 24 * 3600;
 /** The topic, after the flow route's prefix, of the dashboard's asks of a run. */
-const ASKS = 'forkrail-dashboard';
+const ASKS = 'orbit-dashboard';
 const RETENTION_S = 7 * 24 * 3600;
 const STREAM_POLL_MS = 200;
 const STREAM_FLUSH_MS = 50;
 /** How often a long run's data is kept on (the router keeps an item 400 days from its last write). */
 const TOUCH_EVERY_MS = 30 * 24 * 3600 * 1000;
 /** Content type of a workflow message: this file's JSON, see `pack`. */
-const MESSAGE_TYPE = 'application/vnd.forkrail.workflow+json';
+const MESSAGE_TYPE = 'application/vnd.orbit.workflow+json';
 
 const g = globalThis;
 
@@ -379,7 +379,7 @@ function createStorage(store) {
       throw WorldError(`This World doesn't take "${data?.eventType}" events`, { status: 400 });
     }
     if (data.eventType === 'run_created' && data.eventData?.startHook) {
-      throw WorldError('Starting a run with a hook is not available on Forkrail yet', { status: 400, code: 'START_HOOK_ADMISSION_DISABLED' });
+      throw WorldError('Starting a run with a hook is not available on Orbit yet', { status: 400, code: 'START_HOOK_ADMISSION_DISABLED' });
     }
     const runId = data.eventType === 'run_created' ? (runIdArg ?? `wrun_${ulid()}`) : runIdArg;
     if (typeof runId !== 'string' || !/^[A-Za-z0-9_-]{1,200}$/.test(runId)) throw WorldError('A run id is 1 to 200 letters, digits, - or _', { status: 400 });
@@ -736,7 +736,7 @@ function createStorage(store) {
         if (!corr) throw WorldError('hook_created needs a correlationId', { status: 400 });
         const hookData = data.eventData ?? {};
         if (typeof hookData.token !== 'string' || hookData.token.length === 0) throw WorldError('hook_created needs a token', { status: 400 });
-        if (hookData.force === true) throw WorldError('Taking over a hook token (experimental_force) is not available on Forkrail yet', { status: 400 });
+        if (hookData.force === true) throw WorldError('Taking over a hook token (experimental_force) is not available on Orbit yet', { status: 400 });
         if (tx.view(pk, DISPOSED(corr)) || tx.view(pk, HOOK(corr))) throw Conflict(`Hook "${corr}" already created`);
         const tokenKey = TOKEN(hookData.token);
         await tx.load([[tokenKey, 'o']]);
@@ -1149,14 +1149,14 @@ function createQueue(store) {
     const world = g[STATE].world;
     const runId = ask?.runId;
     if (typeof runId !== 'string' || !/^wrun_[0-9A-Za-z]{10,40}$/.test(runId)) throw WorldError('Not a run id', { status: 400 });
-    if (ask.forkrail === 'cancel') {
+    if (ask.orbit === 'cancel') {
       const run = await world.runs.get(runId, { resolveData: 'none' });
       if (TERMINAL_RUN.has(run.status)) return `Run ${runId} had already ended (${run.status})`;
       const specVersion = run.specVersion ?? 1;
       await world.events.create(runId, { eventType: 'run_cancelled', specVersion, eventData: { cancelReason: 'Cancelled from the dashboard' } }, { v1Compat: specVersion <= 1 });
       return `Run ${runId} cancelled from the dashboard`;
     }
-    if (ask.forkrail === 'rerun') {
+    if (ask.orbit === 'rerun') {
       const run = await world.runs.get(runId, { resolveData: 'all' });
       const { traceCarrier: _t, replayedFromRunId: _r, completionParentRunId: _p, ...context } = run.executionContext ?? {};
       if (context.dynamicWorkflow) throw WorldError(`Run ${runId} is a dynamic workflow run: start it again from its source`, { status: 400 });
@@ -1189,7 +1189,7 @@ function routerStore() {
   async function call(path, body) {
     let response;
     try {
-      response = await fetch(`${base()}/forkrail/v1/workflow/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      response = await fetch(`${base()}/orbit/v1/workflow/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     } catch (e) {
       throw Throttled(`Workflow storage didn't answer: ${e?.message ?? e}`);
     }
@@ -1325,7 +1325,7 @@ function specVersion() {
 export function createWorld() {
   const s = (g[STATE] ??= newState());
   if (s.world) return s.world;
-  const store = process.env.FORKRAIL_WORKFLOW_BACKEND === 'memory' ? (s.memory ??= memoryStore()) : routerStore();
+  const store = process.env.ORBIT_WORKFLOW_BACKEND === 'memory' ? (s.memory ??= memoryStore()) : routerStore();
   const storage = createStorage(store);
   const streamer = createStreamer(store);
   const queue = createQueue(store);

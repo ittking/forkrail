@@ -1,5 +1,5 @@
 /*
- * What an app gets in busy times, and the builds at once, with FORKRAIL_DATA=sample: kept in this
+ * What an app gets in busy times, and the builds at once, with ORBIT_DATA=sample: kept in this
  * server's memory, so the cards can be tried.
  */
 

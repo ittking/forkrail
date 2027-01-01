@@ -1,6 +1,6 @@
 import { localizeError } from '#/i18n/errors'
 import { useTranslation } from 'react-i18next'
-/* The chat apps (claude.ai, ChatGPT, …) connected to Forkrail through its MCP server (server/mcp/): the Account page's, and Team settings → Agents & CLI's. */
+/* The chat apps (claude.ai, ChatGPT, …) connected to Orbit through its MCP server (server/mcp/): the Account page's, and Team settings → Agents & CLI's. */
 
 import { Suspense, useState, type ReactNode } from 'react'
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query'

@@ -1,18 +1,18 @@
 //! A project's env vars: their names in its project file, their values in SSM (secrets.rs). A
 //! change takes effect on the project's next deploy or redeploy, as on Vercel. Production's and
 //! previews' values go in and are never read back out, except by publishing; Development's, which
-//! no deployment uses, come back out through `pull` (`forkrail env pull`), for a local `.env.local`.
+//! no deployment uses, come back out through `pull` (`orbit env pull`), for a local `.env.local`.
 //!
 //! A preview value can also be for one Git branch (`--git-branch`), as on Vercel: it wins over
 //! preview's value of the same name for that branch's previews, which still get every other
 //! preview value. Asking for a branch's values names no target: a branch's are always preview's,
-//! and a forkrail from before branches, which needs a target, refuses such a request rather than
+//! and a orbit from before branches, which needs a target, refuses such a request rather than
 //! change preview's own.
 
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, bail};
-use forkrail_common::install::{MAX_BRANCH_DIR, env_branch_dir};
+use orbit_common::install::{MAX_BRANCH_DIR, env_branch_dir};
 use serde::{Deserialize, Serialize};
 
 use crate::connect::check_branch;
@@ -56,10 +56,10 @@ pub async fn set(ctx: &Ctx, project: &str, values: &BTreeMap<String, String>, ta
     put(ctx, project, values, &scopes(targets, branch)?, create).await
 }
 
-/// Set env vars forkrail itself manages (`deploy::SYSTEM_ENV`), which `set` refuses.
+/// Set env vars orbit itself manages (`deploy::SYSTEM_ENV`), which `set` refuses.
 pub async fn set_system(ctx: &Ctx, project: &str, values: &BTreeMap<String, String>, targets: &[EnvTarget]) -> Result<()> {
     if let Some(key) = values.keys().find(|k| !crate::deploy::SYSTEM_ENV.contains(&k.as_str())) {
-        bail!("{key} isn't one forkrail sets");
+        bail!("{key} isn't one orbit sets");
     }
     put(ctx, project, values, &scopes(targets, None)?, false).await
 }
@@ -163,7 +163,7 @@ pub async fn remove(ctx: &Ctx, project: &str, key: &str, targets: &[EnvTarget], 
     Ok(removed)
 }
 
-/// What `forkrail env pull` gets for one target: a readable target's values (Development's), and
+/// What `orbit env pull` gets for one target: a readable target's values (Development's), and
 /// only the names of the rest, whose values never come back.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Pulled {

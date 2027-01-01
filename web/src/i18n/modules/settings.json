@@ -195,9 +195,9 @@
     "Bring one back",
     "恢复备份"
   ],
-  "onANewServerWithForkrail": [
-    "On a new server with forkrail on it, or on this one, as root. It takes the newest, or the one that --name names, and asks for the access key and the recovery key.",
-    "请以 root 身份在已安装 forkrail 的新服务器或当前服务器上执行。默认恢复最新备份，也可用 --name 指定。根据提示输入访问密钥和恢复密钥。"
+  "onANewServerWithOrbit": [
+    "On a new server with orbit on it, or on this one, as root. It takes the newest, or the one that --name names, and asks for the access key and the recovery key.",
+    "请以 root 身份在已安装 orbit 的新服务器或当前服务器上执行。默认恢复最新备份，也可用 --name 指定。根据提示输入访问密钥和恢复密钥。"
   ],
   "off": [
     "Off",
@@ -244,8 +244,8 @@
     "邮件发送"
   ],
   "howTheSendsNotificationsAndThe": [
-    "How the {{v0}} sends notifications and the links that verify an address: through {{v1}}, never through forkrail.",
-    "{{v0}}通过{{v1}}发送通知和邮箱验证链接，不经过 forkrail。"
+    "How the {{v0}} sends notifications and the links that verify an address: through {{v1}}, never through orbit.",
+    "{{v0}}通过{{v1}}发送通知和邮箱验证链接，不经过 orbit。"
   ],
   "yourOwnProvider": [
     "your own provider",
@@ -611,9 +611,9 @@
     "In your own AWS account, where you pay AWS directly, or in ours at the same prices. Moving between them keeps every domain and URL.",
     "可以在自己的 AWS 账户中运行并直接向 AWS 付费，也可以按相同价格在我们的账户中运行。迁移时保留所有域名和网址。"
   ],
-  "connectedWithTheAwsProfileForkrail": [
-    "Connected with the AWS profile \"{{v0}}\". forkrail Cloud comes later.",
-    "已通过 AWS 配置“{{v0}}”连接。forkrail Cloud 稍后推出。"
+  "connectedWithTheAwsProfileOrbit": [
+    "Connected with the AWS profile \"{{v0}}\".",
+    "已通过 AWS 配置“{{v0}}”连接。"
   ],
   "regions": [
     "Regions",
@@ -667,8 +667,8 @@
     "Team URL",
     "团队网址"
   ],
-  "yourTeamSAddressOnForkrail": [
-    "Your team's address on forkrail. Changing it moves the dashboard URL; project domains stay as they are.",
+  "yourTeamSAddressOnOrbit": [
+    "Your team's address on orbit. Changing it moves the dashboard URL; project domains stay as they are.",
     "修改后，后台地址会改变，项目域名保持不变。"
   ],
   "lowercaseLettersDigitsAndDashes": [
@@ -884,8 +884,8 @@
     "· 添加于{{v0}}"
   ],
   "oneOfTheSOwnersOnly": [
-    "One of the {{v0}}'s owners. Only someone who holds the {{v1}} changes that: forkrail owners rm {{v2}}",
-    "{{v0}}的所有者之一。只有{{v1}}管理员可以通过 forkrail owners rm {{v2}} 修改该权限"
+    "One of the {{v0}}'s owners. Only someone who holds the {{v1}} changes that: orbit owners rm {{v2}}",
+    "{{v0}}的所有者之一。只有{{v1}}管理员可以通过 orbit owners rm {{v2}} 修改该权限"
   ],
   "awsAccount": [
     "AWS account",
@@ -991,9 +991,9 @@
     "Updates",
     "更新"
   ],
-  "forkrailIsOut": [
-    "forkrail {{v0}} is out",
-    "forkrail {{v0}} 已发布"
+  "orbitIsOut": [
+    "orbit {{v0}} is out",
+    "orbit {{v0}} 已发布"
   ],
   "youHaveTheNewestRelease": [
     "You have the newest release",
@@ -1004,8 +1004,8 @@
     "升级程序未启动"
   ],
   "tryAgainInAMinuteIf": [
-    "Try again in a minute. If it keeps happening, run `forkrail upgrade` in a terminal.",
-    "请稍后重试。如果问题持续，请在终端运行 `forkrail upgrade`。"
+    "Try again in a minute. If it keeps happening, run `orbit upgrade` in a terminal.",
+    "请稍后重试。如果问题持续，请在终端运行 `orbit upgrade`。"
   ],
   "couldnTCheckForANew": [
     "Couldn't check for a new release",
@@ -1031,13 +1031,13 @@
     "Version",
     "版本"
   ],
-  "theReleaseOfForkrailThisServer": [
-    "The release of forkrail this server runs: its router, builds and this dashboard.",
-    "此服务器正在运行的 forkrail 版本，包括路由器、构建服务和管理后台。"
+  "theReleaseOfOrbitThisServer": [
+    "The release of orbit this server runs: its router, builds and this dashboard.",
+    "此服务器正在运行的 orbit 版本，包括路由器、构建服务和管理后台。"
   ],
-  "theReleaseOfForkrailThisTeam": [
-    "The release of forkrail this team runs: its router, builds and this dashboard.",
-    "此团队正在使用的 forkrail 版本，包括路由器、构建服务和管理后台。"
+  "theReleaseOfOrbitThisTeam": [
+    "The release of orbit this team runs: its router, builds and this dashboard.",
+    "此团队正在使用的 orbit 版本，包括路由器、构建服务和管理后台。"
   ],
   "thisInstallIsFromBeforeReleases": [
     "This install is from before releases were recorded.",
@@ -1320,8 +1320,8 @@
     "每个团队最多可添加 {{v0}} 个 Webhook。请先删除一个。"
   ],
   "ofEachDeliveryCarriesAnX": [
-    "{{v0}} of {{v1}}. Each delivery carries an x-forkrail-signature header to check.",
-    "已使用 {{v0}} / {{v1}}。可通过每次请求中的 x-forkrail-signature 请求头验证签名。"
+    "{{v0}} of {{v1}}. Each delivery carries an x-orbit-signature header to check.",
+    "已使用 {{v0}} / {{v1}}。可通过每次请求中的 x-orbit-signature 请求头验证签名。"
   ],
   "addWebhook": [
     "Add webhook",
@@ -1572,8 +1572,8 @@
     "已连接的应用"
   ],
   "chatAppsSuchAsClaudeAnd": [
-    "Chat apps such as Claude and ChatGPT that you connected to Forkrail. Each works as you, with a member’s rights at most, and stays connected for 90 days after it was last used.",
-    "你连接到 Forkrail 的 Claude、ChatGPT 等聊天应用会以你的身份操作，权限最高为成员级别。连接在最后一次使用后的 90 天内有效。"
+    "Chat apps such as Claude and ChatGPT that you connected to Orbit. Each works as you, with a member’s rights at most, and stays connected for 90 days after it was last used.",
+    "你连接到 Orbit 的 Claude、ChatGPT 等聊天应用会以你的身份操作，权限最高为成员级别。连接在最后一次使用后的 90 天内有效。"
   ],
   "noneYetInTheAppS": [
     "None yet. In the app’s connector settings, add",
@@ -1672,9 +1672,9 @@
     "Coding agents",
     "编程智能体"
   ],
-  "addForkrailToYourAgentIt": [
-    "Add Forkrail to your agent. It deploys, reads build and runtime logs, and rolls back, as you.",
-    "将 Forkrail 添加到智能体。它可以代你部署、查看构建和运行日志并回滚。"
+  "addOrbitToYourAgentIt": [
+    "Add Orbit to your agent. It deploys, reads build and runtime logs, and rolls back, as you.",
+    "将 Orbit 添加到智能体。它可以代你部署、查看构建和运行日志并回滚。"
   ],
   "anotherAgent": [
     "Another agent",
@@ -1696,9 +1696,9 @@
     "Claude and ChatGPT",
     "Claude 和 ChatGPT"
   ],
-  "addForkrailAsACustomConnector": [
-    "Add Forkrail as a custom connector in Claude or ChatGPT. No CLI needed: the app signs in here and works as you, with a member’s rights at most.",
-    "在 Claude 或 ChatGPT 中将 Forkrail 添加为自定义连接器。无需安装 CLI，应用将在这里登录并以你的身份操作，权限最高为成员级别。"
+  "addOrbitAsACustomConnector": [
+    "Add Orbit as a custom connector in Claude or ChatGPT. No CLI needed: the app signs in here and works as you, with a member’s rights at most.",
+    "在 Claude 或 ChatGPT 中将 Orbit 添加为自定义连接器。无需安装 CLI，应用将在这里登录并以你的身份操作，权限最高为成员级别。"
   ],
   "noneYet455": [
     "None yet.",
@@ -1764,21 +1764,21 @@
     "Under an organization",
     "使用组织账户"
   ],
-  "theCommandThatAddsForkrailTo": [
-    "the command that adds forkrail to Claude Code",
-    "将 forkrail 添加到 Claude Code 的命令"
+  "theCommandThatAddsOrbitTo": [
+    "the command that adds orbit to Claude Code",
+    "将 orbit 添加到 Claude Code 的命令"
   ],
   "addTheServerForEveryProject": [
     "Add the server, for every project:",
     "为所有项目添加服务器"
   ],
   "orInstallThePluginWhichAdds": [
-    "Or install the plugin, which adds skills and /forkrail commands too:",
-    "或安装插件，同时获得技能和 /forkrail 命令"
+    "Or install the plugin, which adds skills and /orbit commands too:",
+    "或安装插件，同时获得技能和 /orbit 命令"
   ],
-  "theCommandThatAddsForkrailTo483": [
-    "the command that adds forkrail to Codex",
-    "将 forkrail 添加到 Codex 的命令"
+  "theCommandThatAddsOrbitTo483": [
+    "the command that adds orbit to Codex",
+    "将 orbit 添加到 Codex 的命令"
   ],
   "addTheServer": [
     "Add the server:",
@@ -1793,20 +1793,20 @@
     "~/.cursor/mcp.json 的 JSON，并已请求 Cursor 添加"
   ],
   "addToCursorOpensCursorWhich": [
-    "Add to Cursor opens Cursor, which asks to add forkrail. Or put this in ~/.cursor/mcp.json:",
-    "点击“添加到 Cursor”后在 Cursor 中确认添加 forkrail，或将以下内容写入 ~/.cursor/mcp.json"
+    "Add to Cursor opens Cursor, which asks to add orbit. Or put this in ~/.cursor/mcp.json:",
+    "点击“添加到 Cursor”后在 Cursor 中确认添加 orbit，或将以下内容写入 ~/.cursor/mcp.json"
   ],
-  "theCommandThatAddsForkrailTo492": [
-    "the command that adds forkrail to OpenCode",
-    "将 forkrail 添加到 OpenCode 的命令"
+  "theCommandThatAddsOrbitTo492": [
+    "the command that adds orbit to OpenCode",
+    "将 orbit 添加到 OpenCode 的命令"
   ],
   "orInOpencodeJson": [
     "Or in opencode.json:",
     "或写入 opencode.json"
   ],
-  "theCommandThatAddsForkrailTo496": [
-    "the command that adds forkrail to Antigravity",
-    "将 forkrail 添加到 Antigravity 的命令"
+  "theCommandThatAddsOrbitTo496": [
+    "the command that adds orbit to Antigravity",
+    "将 orbit 添加到 Antigravity 的命令"
   ],
   "addTheServerFromATerminal": [
     "Add the server from a terminal:",
@@ -1817,16 +1817,16 @@
     "或在编辑器的智能体面板中依次打开 … → MCP Servers → Manage MCP Servers → View raw config，然后添加以下内容"
   ],
   "theCommandThatGivesPiMcp": [
-    "the command that gives Pi MCP servers; then add forkrail to ~/.config/mcp/mcp.json",
-    "为 Pi 启用 MCP 的命令，接下来将 forkrail 添加到 ~/.config/mcp/mcp.json"
+    "the command that gives Pi MCP servers; then add orbit to ~/.config/mcp/mcp.json",
+    "为 Pi 启用 MCP 的命令，接下来将 orbit 添加到 ~/.config/mcp/mcp.json"
   ],
   "piReachesMcpServersThroughAn": [
     "Pi reaches MCP servers through an adapter. Install it, then restart Pi:",
     "Pi 通过适配器连接 MCP 服务器。安装后重启 Pi"
   ],
-  "addForkrailToConfigMcpMcp": [
-    "Add forkrail to ~/.config/mcp/mcp.json (or .mcp.json in the project):",
-    "将 forkrail 添加到 ~/.config/mcp/mcp.json 或项目中的 .mcp.json"
+  "addOrbitToConfigMcpMcp": [
+    "Add orbit to ~/.config/mcp/mcp.json (or .mcp.json in the project):",
+    "将 orbit 添加到 ~/.config/mcp/mcp.json 或项目中的 .mcp.json"
   ],
   "claudeAndChatgptChats": [
     "Claude and ChatGPT chats",
@@ -1848,9 +1848,9 @@
     "Claude Code can use it without the CLI too:",
     "Claude Code 也能在不使用 CLI 的情况下连接"
   ],
-  "theCommandThatAddsForkrailTo511": [
-    "the command that adds forkrail to Cline",
-    "将 forkrail 添加到 Cline 的命令"
+  "theCommandThatAddsOrbitTo511": [
+    "the command that adds orbit to Cline",
+    "将 orbit 添加到 Cline 的命令"
   ],
   "fromTheClineCli": [
     "From the Cline CLI:",
@@ -1881,20 +1881,20 @@
     "Codex 命令，T3 Code 的 Codex 会话将使用它"
   ],
   "tCodeRunsCodexClaudeCode": [
-    "T3 Code runs Codex, Claude Code or OpenCode, and they bring their own servers. Add forkrail to the one you use there:",
-    "T3 Code 通过 Codex、Claude Code 或 OpenCode 使用各自的服务器。请将 forkrail 添加到对应的智能体"
+    "T3 Code runs Codex, Claude Code or OpenCode, and they bring their own servers. Add orbit to the one you use there:",
+    "T3 Code 通过 Codex、Claude Code 或 OpenCode 使用各自的服务器。请将 orbit 添加到对应的智能体"
   ],
   "orInTCodeSMcp": [
-    "Or in T3 Code’s MCP settings, add a server with the command forkrail and the argument mcp.",
-    "或在 T3 Code 的 MCP 设置里添加服务器，将命令设为 forkrail，参数设为 mcp。"
+    "Or in T3 Code’s MCP settings, add a server with the command orbit and the argument mcp.",
+    "或在 T3 Code 的 MCP 设置里添加服务器，将命令设为 orbit，参数设为 mcp。"
   ],
-  "theCommandThatAddsForkrailTo526": [
-    "the command that adds forkrail to Gemini CLI",
-    "将 forkrail 添加到 Gemini CLI 的命令"
+  "theCommandThatAddsOrbitTo526": [
+    "the command that adds orbit to Gemini CLI",
+    "将 orbit 添加到 Gemini CLI 的命令"
   ],
-  "theCommandThatAddsForkrailTo528": [
-    "the command that adds forkrail to VS Code’s agent mode",
-    "将 forkrail 添加到 VS Code 智能体模式的命令"
+  "theCommandThatAddsOrbitTo528": [
+    "the command that adds orbit to VS Code’s agent mode",
+    "将 orbit 添加到 VS Code 智能体模式的命令"
   ],
   "forGithubCopilotSAgentMode": [
     "For GitHub Copilot’s agent mode:",
@@ -1909,8 +1909,8 @@
     "将以下内容添加到 ~/.codeium/windsurf/mcp_config.json"
   ],
   "anyOtherAgentThatSpeaksMcp": [
-    "Any other agent that speaks MCP: a local (stdio) server with the command forkrail and the argument mcp. In JSON:",
-    "对于其他支持 MCP 的智能体，请添加本地 stdio 服务器，命令为 forkrail，参数为 mcp。JSON 配置如下"
+    "Any other agent that speaks MCP: a local (stdio) server with the command orbit and the argument mcp. In JSON:",
+    "对于其他支持 MCP 的智能体，请添加本地 stdio 服务器，命令为 orbit，参数为 mcp。JSON 配置如下"
   ],
   "someone": [
     "someone",

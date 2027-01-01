@@ -505,7 +505,7 @@ mod tests {
         assert!(Table::new(b"nonsense".to_vec()).is_err());
     }
 
-    /// `cargo test --release -p forkrail-common --features rules -- --ignored million`
+    /// `cargo test --release -p orbit-common --features rules -- --ignored million`
     #[test]
     #[ignore]
     fn a_million_redirects() {

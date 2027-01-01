@@ -2,7 +2,7 @@ import { copyText } from '#/lib/clipboard'
 /*
  * A project's Git repository, in its settings: connect one of the repositories
  * the install's GitHub App was given on GitHub, or see and change the one
- * connected. Once connected every push deploys, through forkrail's control
+ * connected. Once connected every push deploys, through orbit's control
  * function (server/control.ts), which holds the app's key.
  */
 

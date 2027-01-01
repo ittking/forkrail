@@ -1,14 +1,14 @@
 //! Next.js 13.5 to 16, App and Pages Router, run as Next's own server.
 //!
-//! forkrail runs the project's build and takes Next's **standalone output** (`.next/standalone`:
-//! `server.js` with the files Next traced for it), which runs as one function under forkrail's
+//! orbit runs the project's build and takes Next's **standalone output** (`.next/standalone`:
+//! `server.js` with the files Next traced for it), which runs as one function under orbit's
 //! runtime like any Node server. Next routes, runs middleware, renders and reads its caches itself.
 //! The project is never changed:
 //!
 //! - **The build** is the project's own (`buildCommand`, its `build` script, else `next build`),
 //!   with `NEXT_PRIVATE_STANDALONE=1` (every version takes it as the default `output`) and, on
 //!   Next 15.5 and 16.2 and later (not 16.0, 16.1: `MINIMAL_WITH_ADAPTER`; not 16.3.0 to 16.3.4:
-//!   `ADAPTER_CRASHES`), forkrail's adapter
+//!   `ADAPTER_CRASHES`), orbit's adapter
 //!   (next_adapter.cjs, written into a scratch folder and
 //!   named by `NEXT_ADAPTER_PATH`), whose `modifyConfig` sets `output: 'standalone'` over whatever
 //!   the config says and is where the shared cache's handlers go in (`cache_seam`). On 16.2 and
@@ -46,26 +46,26 @@ pub const NAME: &str = "Next.js";
 pub const SLUG: &str = "nextjs";
 /// The importer a Next build is recorded with (`build::Build::importer`).
 pub const IMPORTER: &str = "next";
-/// What the runtime starts: forkrail's entry beside Next's `server.js` (so `apps/web/` before it in
+/// What the runtime starts: orbit's entry beside Next's `server.js` (so `apps/web/` before it in
 /// a workspace). It loads `HELPER` and runs `server.js` as `SERVER_ENTRY_JS` says.
-pub const ENTRY: &str = "forkrail-server.mjs";
-/// forkrail's part of running Next's server (the visitor's origin, priming at start, the router's
+pub const ENTRY: &str = "orbit-server.mjs";
+/// orbit's part of running Next's server (the visitor's origin, priming at start, the router's
 /// files), beside `server.js`: the runtime's `next-standalone.cjs`.
-pub const HELPER: &str = "forkrail-next.cjs";
+pub const HELPER: &str = "orbit-next.cjs";
 const HELPER_JS: &str = include_str!("../../runtime/src/next-standalone.cjs");
 /// Beside `server.js`: the static files the router serves and the package doesn't hold, one path
-/// per line (with the base path), so Next's server under forkrail knows them as its own when a
+/// per line (with the base path), so Next's server under orbit knows them as its own when a
 /// rewrite lands on one, and tells the router to answer with it (`next-standalone.cjs`, 3).
-pub const ROUTER_FILES: &str = "forkrail-router-files.txt";
+pub const ROUTER_FILES: &str = "orbit-router-files.txt";
 /// The entry, as `next-standalone.cjs` gives it. The order is its contract: `prime()` and
 /// `routerFiles()`, then `server.js`, then `install()`, with nothing awaited between.
 const SERVER_ENTRY_JS: &str = "import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
-const forkrail = createRequire(import.meta.url)('./forkrail-next.cjs')
-forkrail.prime()
-forkrail.routerFiles()
+const orbit = createRequire(import.meta.url)('./orbit-next.cjs')
+orbit.prime()
+orbit.routerFiles()
 await import('./server.js')
-forkrail.install(fileURLToPath(new URL('./server.js', import.meta.url)))
+orbit.install(fileURLToPath(new URL('./server.js', import.meta.url)))
 ";
 /// The manifest, in the build folder beside `build.json`.
 pub const MANIFEST_FILE: &str = "next.json";
@@ -78,16 +78,16 @@ pub const HANDLERS_FILE: &str = "next-handlers.json";
 /// The version of the manifest's layout. Fields added with a default keep it.
 pub const FORMAT: u32 = 1;
 /// What the adapter writes in the dist folder (next_adapter.cjs).
-const ADAPTER_OUTPUT: &str = "forkrail-next.json";
+const ADAPTER_OUTPUT: &str = "orbit-next.json";
 const ADAPTER: &str = include_str!("next_adapter.cjs");
 /// The build variable the adapter reads the shared cache's handlers from (`cache_seam`).
-pub const CACHE_ENV: &str = "FORKRAIL_NEXT_CACHE_HANDLERS";
+pub const CACHE_ENV: &str = "ORBIT_NEXT_CACHE_HANDLERS";
 /// Whether the prerendered files leave the package once the shared cache's seed has them (`seed`,
-/// the default) or stay in it as well (`package`: for running the package without forkrail's
+/// the default) or stay in it as well (`package`: for running the package without orbit's
 /// router, where Next reads them itself).
-pub const PRERENDERS_ENV: &str = "FORKRAIL_NEXT_PRERENDERS";
-/// The function's variable that has the runtime hand Next forkrail's cache handlers (N2).
-pub const CACHE_SWITCH: &str = "FORKRAIL_NEXT_CACHE";
+pub const PRERENDERS_ENV: &str = "ORBIT_NEXT_PRERENDERS";
+/// The function's variable that has the runtime hand Next orbit's cache handlers (N2).
+pub const CACHE_SWITCH: &str = "ORBIT_NEXT_CACHE";
 /// Next's `deploymentId`, from the build's environment.
 pub const DEPLOYMENT_ID_ENV: &str = "NEXT_DEPLOYMENT_ID";
 /// The first Next that takes `NEXT_DEPLOYMENT_ID` with nothing in its config (Vercel's docs: earlier
@@ -114,27 +114,27 @@ const ADAPTER_CRASHES: (Version, Version) = (Version(16, 3, 0), Version(16, 3, 5
 /// defined only from here: `OUTPUTS_ENV`).
 const OUTPUTS_FROM: Version = Version(16, 2, 0);
 /// Tells the adapter to define `onBuildComplete`.
-const OUTPUTS_ENV: &str = "FORKRAIL_NEXT_OUTPUTS";
+const OUTPUTS_ENV: &str = "ORBIT_NEXT_OUTPUTS";
 /// The first that finds cache handlers at run time (`globalThis[Symbol.for('@next/cache-handlers')]`)
 /// when its config names none. Before it, the config must name one (`next_preload.cjs`).
 const HANDLERS_FOUND_FROM: Version = Version(15, 0, 0);
 /// For 13.5 to 14.2: what the build's Node processes preload, and the handler it names, a file of
-/// forkrail's in the project's `node_modules/.forkrail/` (Next traces it into the standalone folder).
+/// orbit's in the project's `node_modules/.orbit/` (Next traces it into the standalone folder).
 const PRELOAD: &str = include_str!("next_preload.cjs");
-const STUB_DIR: &str = "node_modules/.forkrail";
-const STUB_FILE: &str = "forkrail-cache-handler.cjs";
-/// The handler: forkrail's in a worker whose runtime has the cache on, Next's own file cache
+const STUB_DIR: &str = "node_modules/.orbit";
+const STUB_FILE: &str = "orbit-cache-handler.cjs";
+/// The handler: orbit's in a worker whose runtime has the cache on, Next's own file cache
 /// anywhere else (the build itself). The same as `STUB` in the runtime's `next-cache.mjs`.
-const STUB: &str = "const forkrail = globalThis[Symbol.for('forkrail.next-cache')];
-module.exports = forkrail ? forkrail.IncrementalCache : require('next/dist/server/lib/incremental-cache/file-system-cache').default;
+const STUB: &str = "const orbit = globalThis[Symbol.for('orbit.next-cache')];
+module.exports = orbit ? orbit.IncrementalCache : require('next/dist/server/lib/incremental-cache/file-system-cache').default;
 ";
 
 /// Variables of the machine a Next build never sees.
 ///
 /// `NOW_BUILDER` tells Next it builds on Vercel's own infrastructure: it then leaves its image
 /// optimizer and sharp out of the server (Vercel answers `/_next/image` itself), turns off its
-/// compression and writes its server's config for Vercel's proxy. forkrail runs Next's server
-/// whole, so the build must not have it (`before_build` takes forkrail's own off too).
+/// compression and writes its server's config for Vercel's proxy. orbit runs Next's server
+/// whole, so the build must not have it (`before_build` takes orbit's own off too).
 ///
 /// The rest make Next's CLI take the build for an AI agent's (its `@vercel/detect-agent`): Next
 /// 16.4.3 and later then end a finished build with exit 1 to show an upgrade notice. A
@@ -258,7 +258,7 @@ pub const ACTIONS_KEY_FILE: &str = ".rscinfo";
 pub(crate) const SERVICE_WORKERS: &str = "service-worker/";
 
 /// Cache handlers to put in this build's config (`cacheHandler`, `cacheHandlers`,
-/// `cacheMaxMemorySize`), as the adapter takes them in `FORKRAIL_NEXT_CACHE_HANDLERS`. None:
+/// `cacheMaxMemorySize`), as the adapter takes them in `ORBIT_NEXT_CACHE_HANDLERS`. None:
 /// without them Next keeps its caches in each worker's memory and its package's files, as
 /// `next start` does on one machine; and the shared cache, as it is being built, needs none in
 /// the config from Next 15 on (its handlers are found at run time, by the name Next looks them
@@ -272,7 +272,7 @@ pub fn cache_seam(_dir: &Path, _version: Version) -> Option<Value> {
 }
 
 /// What a build of Next is given that mustn't outlast it: the adapter's file, and on 13.5 to 14.2
-/// the cache handler forkrail puts in the project's `node_modules`. Gone when this is dropped,
+/// the cache handler orbit puts in the project's `node_modules`. Gone when this is dropped,
 /// whichever way the build ended.
 pub struct Adapter {
     _scratch: TempDir,
@@ -292,7 +292,7 @@ impl Drop for Adapter {
     }
 }
 
-/// Write the cache handler into `dir/node_modules/.forkrail/`: its path, and the folders that
+/// Write the cache handler into `dir/node_modules/.orbit/`: its path, and the folders that
 /// weren't there before (deepest first).
 fn write_stub(dir: &Path) -> Result<(PathBuf, Vec<PathBuf>)> {
     let folder = dir.join(STUB_DIR);
@@ -327,7 +327,7 @@ pub fn before_build(dir: &Path, env: &mut BTreeMap<String, String>, log: &dyn Bu
     let (text, version) = installed(dir)?;
     if version < OLDEST {
         bail!(
-            "{NAME} {text} isn't supported: forkrail runs Next's standalone server, from Next {}.{} on (this project has {text}); upgrade Next to deploy it",
+            "{NAME} {text} isn't supported: orbit runs Next's standalone server, from Next {}.{} on (this project has {text}); upgrade Next to deploy it",
             OLDEST.0,
             OLDEST.1
         );
@@ -362,7 +362,7 @@ pub fn before_build(dir: &Path, env: &mut BTreeMap<String, String>, log: &dyn Bu
     let minimal = within(MINIMAL_WITH_ADAPTER);
     let crashes = within(ADAPTER_CRASHES);
     if version >= ADAPTER_FROM && !minimal && !crashes {
-        let adapter = scratch.path().join("forkrail-next-adapter.cjs");
+        let adapter = scratch.path().join("orbit-next-adapter.cjs");
         std::fs::write(&adapter, ADAPTER).with_context(|| format!("writing {}", adapter.display()))?;
         set("NEXT_ADAPTER_PATH", adapter.to_string_lossy().into_owned());
         if version >= OUTPUTS_FROM {
@@ -371,26 +371,26 @@ pub fn before_build(dir: &Path, env: &mut BTreeMap<String, String>, log: &dyn Bu
         if let Some(seam) = cache_seam(dir, version) {
             set(CACHE_ENV, seam.to_string());
         }
-        log.info(&format!("{NAME} {text}: building its standalone server, through forkrail's adapter"));
+        log.info(&format!("{NAME} {text}: building its standalone server, through orbit's adapter"));
     } else if crashes {
         log.info(&format!(
-            "{NAME} {text}: building its standalone server (NEXT_PRIVATE_STANDALONE=1), without forkrail's adapter: {text}'s build fails with any adapter and a standalone server (fixed in {}.{}.{}). It runs Next's own server either way",
+            "{NAME} {text}: building its standalone server (NEXT_PRIVATE_STANDALONE=1), without orbit's adapter: {text}'s build fails with any adapter and a standalone server (fixed in {}.{}.{}). It runs Next's own server either way",
             ADAPTER_CRASHES.1.0, ADAPTER_CRASHES.1.1, ADAPTER_CRASHES.1.2
         ));
     } else {
         log.info(&format!("{NAME} {text}: building its standalone server (NEXT_PRIVATE_STANDALONE=1)"));
     }
     // 13.5 to 14.2 take a cache handler only from the config: the build's config loader names
-    // forkrail's (next_preload.cjs), unless the project names its own. Nothing of the project's
+    // orbit's (next_preload.cjs), unless the project names its own. Nothing of the project's
     // changes; the handler's file goes when the build ends (`Adapter`'s drop).
     let mut stub = None;
     if version < HANDLERS_FOUND_FROM {
-        let preload = scratch.path().join("forkrail-next-preload.cjs");
+        let preload = scratch.path().join("orbit-next-preload.cjs");
         std::fs::write(&preload, PRELOAD).with_context(|| format!("writing {}", preload.display()))?;
         let (file, made) = write_stub(dir)?;
         let options = env.get("NODE_OPTIONS").cloned().or_else(|| std::env::var("NODE_OPTIONS").ok());
         env.insert("NODE_OPTIONS".to_owned(), with_require(options.as_deref(), &preload));
-        env.insert("FORKRAIL_NEXT_CACHE_STUB".to_owned(), file.to_string_lossy().into_owned());
+        env.insert("ORBIT_NEXT_CACHE_STUB".to_owned(), file.to_string_lossy().into_owned());
         stub = Some((file, made));
     }
     Ok(Adapter { _scratch: scratch, stub })
@@ -398,7 +398,7 @@ pub fn before_build(dir: &Path, env: &mut BTreeMap<String, String>, log: &dyn Bu
 
 // ---- The manifest ----
 
-/// `next.json`: what a Next build is, for the parts of forkrail that serve it. Paths of files are
+/// `next.json`: what a Next build is, for the parts of orbit that serve it. Paths of files are
 /// relative to the package's `app/` (and to `next/prerender/` in the build folder).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -441,14 +441,14 @@ pub struct Manifest {
     pub cache_components: bool,
     /// The project names a cache handler of its own (`cacheHandler`, or 13.5's
     /// `experimental.incrementalCacheHandlerPath`): Next keeps its pages through that, not through
-    /// forkrail's shared cache.
+    /// orbit's shared cache.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub cache_handler: bool,
-    /// Next's caches are forkrail's shared cache (N2): its pages, route answers, fetches and
+    /// Next's caches are orbit's shared cache (N2): its pages, route answers, fetches and
     /// `'use cache'` entries are the router's, one store for the deployment, seeded from the build;
-    /// the function's environment has `FORKRAIL_NEXT_CACHE=1` (a name projects can't set). Off when
+    /// the function's environment has `ORBIT_NEXT_CACHE=1` (a name projects can't set). Off when
     /// the project names its own handler, or (13.5 to 14.2) when the build's config didn't take
-    /// forkrail's.
+    /// orbit's.
     #[serde(default)]
     pub shared_cache: bool,
     /// The routes that run code, each once.
@@ -801,7 +801,7 @@ fn read_dist(dir: &Path, named: &str) -> Result<Dist> {
     let standalone = dist.join("standalone");
     if !standalone.is_dir() {
         bail!(
-            "the build left no {}: Next writes its standalone server there with `output: 'standalone'`, which forkrail asks for through NEXT_PRIVATE_STANDALONE and its adapter. A next.config that sets `output` to something else on Next before 15.5, or a build made without forkrail (`--prebuilt`), needs `output: 'standalone'`",
+            "the build left no {}: Next writes its standalone server there with `output: 'standalone'`, which orbit asks for through NEXT_PRIVATE_STANDALONE and its adapter. A next.config that sets `output` to something else on Next before 15.5, or a build made without orbit (`--prebuilt`), needs `output: 'standalone'`",
             standalone.display()
         );
     }
@@ -932,7 +932,7 @@ fn assemble_with(project: &Path, dist: &Dist, version: &str, vercel_json: Option
         }
         Some(h)
     });
-    // The handler the config names, and whether it's forkrail's (13.5 to 14.2, `before_build`).
+    // The handler the config names, and whether it's orbit's (13.5 to 14.2, `before_build`).
     let named = |v: Option<&Value>| v.and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_owned);
     let handler = named(config.get("cacheHandler")).or_else(|| named(experimental.and_then(|e| e.get("incrementalCacheHandlerPath"))));
     let ours = handler.as_deref().is_some_and(|h| h.ends_with(STUB_FILE));
@@ -971,7 +971,7 @@ fn assemble_with(project: &Path, dist: &Dist, version: &str, vercel_json: Option
 
 /// `next-handlers.json`: for Next 16.2 and later, everything a package that calls Next's
 /// entrypoints directly (no Next server) is made from, taken from the same build as the
-/// standalone server. forkrail's fields: `format`, `nextVersion`, `buildId`, `distDir`,
+/// standalone server. orbit's fields: `format`, `nextVersion`, `buildId`, `distDir`,
 /// `basePath`, `trailingSlash`, `i18n`. Next's, as its adapter API hands them: `routing` whole;
 /// `prerenders` (each with `parentOutputId`, `groupId`, `renderingMode`, `pprChain` and its
 /// `fallback` with `postponedState`, the file's path from the project); `outputs`, one for every
@@ -1829,7 +1829,7 @@ fn collect_with(dir: &Path, vercel_json: Option<&Value>, out: &Path, keep: Keep,
         entries.insert(server_js, Entry::file(&rewritten));
     }
 
-    // Env files Next copied for its server: forkrail never packages them (docs/deploying.md).
+    // Env files Next copied for its server: orbit never packages them (docs/deploying.md).
     let left_out: Vec<String> = entries.keys().filter(|name| name.strip_prefix(&join(&dist.app_dir, ".env")).is_some_and(|rest| !rest.contains('/'))).cloned().collect();
     for name in &left_out {
         entries.remove(name);
@@ -1837,7 +1837,7 @@ fn collect_with(dir: &Path, vercel_json: Option<&Value>, out: &Path, keep: Keep,
     if !left_out.is_empty() {
         let names: Vec<&str> = left_out.iter().map(|n| n.rsplit('/').next().unwrap_or(n)).collect();
         log.info(&format!(
-            "warning: {} isn't packaged (forkrail never packages .env files): the build read it, but the running app won't; set what the app reads at run time with `forkrail env add`",
+            "warning: {} isn't packaged (orbit never packages .env files): the build read it, but the running app won't; set what the app reads at run time with `orbit env add`",
             names.join(", ")
         ));
     }
@@ -1946,10 +1946,10 @@ fn collect_with(dir: &Path, vercel_json: Option<&Value>, out: &Path, keep: Keep,
     }
     let seed = if !manifest.shared_cache {
         if manifest.cache_handler {
-            log.info(&format!("the project names its own cache handler: {NAME} keeps its pages and data through it, not through forkrail's shared cache"));
+            log.info(&format!("the project names its own cache handler: {NAME} keeps its pages and data through it, not through orbit's shared cache"));
         } else {
             log.info(&format!(
-                "warning: the build's config didn't take forkrail's cache handler, so {NAME}'s caches stay in each worker, as under `next start` on one machine (no shared cache)"
+                "warning: the build's config didn't take orbit's cache handler, so {NAME}'s caches stay in each worker, as under `next start` on one machine (no shared cache)"
             ));
         }
         None
@@ -2000,12 +2000,12 @@ fn collect_with(dir: &Path, vercel_json: Option<&Value>, out: &Path, keep: Keep,
         None => {
             let bytes = crate::next_images::leave_out(&mut entries);
             if bytes > 0 {
-                log.info(&format!("Next's image library (sharp, {:.1} MB) is left out of the package, for a faster start: nothing in the app uses it, and forkrail optimizes the app's images itself", bytes as f64 / 1e6));
+                log.info(&format!("Next's image library (sharp, {:.1} MB) is left out of the package, for a faster start: nothing in the app uses it, and orbit optimizes the app's images itself", bytes as f64 / 1e6));
             }
         }
     }
 
-    // The entry, beside Next's own `server.js` (which listens on PORT): forkrail's part of running
+    // The entry, beside Next's own `server.js` (which listens on PORT): orbit's part of running
     // it (the runtime's next-standalone.cjs), then the server as the build wrote it.
     let entry = scratch.path().join(ENTRY);
     std::fs::write(&entry, SERVER_ENTRY_JS)?;
@@ -2118,7 +2118,7 @@ fn hash_entries(entries: &BTreeMap<String, Entry>) -> Result<(String, usize)> {
             }
         }
     }
-    Ok((forkrail_common::hex(&hasher.finalize()), files))
+    Ok((orbit_common::hex(&hasher.finalize()), files))
 }
 
 /// Refuse a package Lambda wouldn't take, before it's zipped, saying what fills it.
@@ -2157,7 +2157,7 @@ fn check_size(entries: &BTreeMap<String, Entry>, dist: &Dist, prerender_bytes: u
         if seeded || prerender_bytes == 0 { String::new() } else { format!(" (prerendered pages {:.0} MB of it)", mb(prerender_bytes)) },
         mb(total.saturating_sub(modules + server)),
         top.join(", "),
-        crate::place::say(". forkrail runs Next's server as one function for now: an app this large needs functions packaged as container images, which aren't supported yet", "")
+        crate::place::say(". orbit runs Next's server as one function for now: an app this large needs functions packaged as container images, which aren't supported yet", "")
     )
 }
 
@@ -2181,7 +2181,7 @@ fn sharp_binary(name: &str) -> Option<(&str, bool, &str, &str)> {
 }
 
 /// Put the sharp of where the app runs in the place of the build machine's, so Next's image optimizer works on
-/// Lambda. In forkrail's builder the install is Lambda's already and nothing is done; elsewhere
+/// Lambda. In orbit's builder the install is Lambda's already and nothing is done; elsewhere
 /// (`--local` on a Mac) the two packages are fetched from npm at the versions the project has.
 /// A failure is only warned of: everything but `/_next/image` works without.
 fn fix_sharp(entries: &mut BTreeMap<String, Entry>, fetch: FetchSharp, log: &dyn BuildLog) {
@@ -2242,7 +2242,7 @@ fn swap_sharp(entries: &mut BTreeMap<String, Entry>, foreign: &[String], fetch: 
 }
 
 /// `@img/<package>` (sharp's Linux binary, or its libvips) at `version`, from npm, kept in
-/// forkrail's cache folder for the next build: the package's own folder.
+/// orbit's cache folder for the next build: the package's own folder.
 fn fetch_sharp(package: &str, version: &str, log: &dyn BuildLog) -> Result<PathBuf> {
     if !version.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+')) {
         bail!("sharp's version {version:?} isn't one to fetch");
@@ -2253,7 +2253,7 @@ fn fetch_sharp(package: &str, version: &str, log: &dyn BuildLog) -> Result<PathB
         return Ok(folder);
     }
     log.info(&format!("fetching @img/{package} {version} (this machine's sharp can't run on Lambda)"));
-    let building = cache.with_extension(format!("tmp-{}", forkrail_common::random_hex(4)));
+    let building = cache.with_extension(format!("tmp-{}", orbit_common::random_hex(4)));
     std::fs::create_dir_all(&building)?;
     let mut npm = Command::new("npm");
     // The package alone: its own optional dependency (libvips) is fetched at the project's version.
@@ -2429,13 +2429,13 @@ mod tests {
         let _adapter = before_build(dir.path(), &mut env, &log).unwrap();
         assert!(!env.contains_key("NEXT_ADAPTER_PATH") && env["NEXT_PRIVATE_STANDALONE"] == "1" && env["NEXT_TELEMETRY_DISABLED"] == "1");
         assert!(!env.contains_key("NODE_OPTIONS"));
-        // 13.5 to 14.2: the config loader names forkrail's handler, a file put in the project's
+        // 13.5 to 14.2: the config loader names orbit's handler, a file put in the project's
         // node_modules for the build only. The project's own NODE_OPTIONS stay first.
         write(dir.path(), &[("node_modules/next/package.json", r#"{"version": "14.2.35"}"#)]);
         let mut env: BTreeMap<String, String> = [("NODE_OPTIONS".to_owned(), "--max-old-space-size=4096".to_owned())].into();
         let adapter = before_build(dir.path(), &mut env, &log).unwrap();
         let stub = dir.path().join(STUB_DIR).join(STUB_FILE);
-        assert_eq!(env["FORKRAIL_NEXT_CACHE_STUB"], stub.to_string_lossy());
+        assert_eq!(env["ORBIT_NEXT_CACHE_STUB"], stub.to_string_lossy());
         assert_eq!(std::fs::read_to_string(&stub).unwrap(), STUB);
         let options = env["NODE_OPTIONS"].clone();
         assert!(options.starts_with("--max-old-space-size=4096 --require "), "{options}");
@@ -2471,7 +2471,7 @@ mod tests {
         // The stub is the one the runtime's handlers are written for.
         assert!(include_str!("../../runtime/src/next-cache.mjs").contains(&format!("export const STUB = `{STUB}`")));
         // The entry's helper is the runtime's, and says so in the order it's used.
-        assert!(HELPER_JS.contains("forkrail.prime()") && SERVER_ENTRY_JS.contains("createRequire(import.meta.url)('./forkrail-next.cjs')"));
+        assert!(HELPER_JS.contains("orbit.prime()") && SERVER_ENTRY_JS.contains("createRequire(import.meta.url)('./orbit-next.cjs')"));
         if Command::new("node").arg("--version").output().is_err() {
             return;
         }
@@ -2479,7 +2479,7 @@ mod tests {
         let preload = dir.path().join("preload.cjs");
         std::fs::write(&preload, PRELOAD).unwrap();
         let script = r#"
-          process.env.FORKRAIL_NEXT_CACHE_STUB = '/p/node_modules/.forkrail/forkrail-cache-handler.cjs';
+          process.env.ORBIT_NEXT_CACHE_STUB = '/p/node_modules/.orbit/orbit-cache-handler.cjs';
           const { patch } = require(process.argv[1]);
           console.log(JSON.stringify({
             v13: patch({ experimental: { a: 1 } }, '13.5.11'),
@@ -2494,7 +2494,7 @@ mod tests {
         let output = Command::new("node").arg("-e").arg(script).arg(&preload).output().unwrap();
         assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         let out: Value = serde_json::from_slice(&output.stdout).unwrap();
-        let stub = "/p/node_modules/.forkrail/forkrail-cache-handler.cjs";
+        let stub = "/p/node_modules/.orbit/orbit-cache-handler.cjs";
         assert_eq!(out["v13"], serde_json::json!({"experimental": {"a": 1, "incrementalCacheHandlerPath": stub, "isrMemoryCacheSize": 0}}));
         assert_eq!(out["v140"], serde_json::json!({"experimental": {"incrementalCacheHandlerPath": stub, "isrMemoryCacheSize": 0}}));
         assert_eq!(out["v141"], serde_json::json!({"experimental": {"a": 1}, "cacheHandler": stub, "cacheMaxMemorySize": 0}));
@@ -2512,12 +2512,12 @@ mod tests {
             let m = assemble(dir.path(), &read_dist(dir.path(), DIST).unwrap(), version, None).unwrap();
             (m.shared_cache, m.cache_handler)
         };
-        // 15.0 on: forkrail's handlers are found at run time unless the config names one.
+        // 15.0 on: orbit's handlers are found at run time unless the config names one.
         assert_eq!(shared("15.5.29", r#"{"distDir": ".next"}"#), (true, false));
         assert_eq!(shared("16.4.6", r#"{"distDir": ".next", "cacheHandler": "/app/cache.js"}"#), (false, true));
-        // 13.5 to 14.2: only when the build's config took forkrail's.
-        assert_eq!(shared("14.2.35", r#"{"distDir": ".next", "cacheHandler": "../node_modules/.forkrail/forkrail-cache-handler.cjs"}"#), (true, false));
-        assert_eq!(shared("13.5.11", r#"{"distDir": ".next", "experimental": {"incrementalCacheHandlerPath": "../node_modules/.forkrail/forkrail-cache-handler.cjs"}}"#), (true, false));
+        // 13.5 to 14.2: only when the build's config took orbit's.
+        assert_eq!(shared("14.2.35", r#"{"distDir": ".next", "cacheHandler": "../node_modules/.orbit/orbit-cache-handler.cjs"}"#), (true, false));
+        assert_eq!(shared("13.5.11", r#"{"distDir": ".next", "experimental": {"incrementalCacheHandlerPath": "../node_modules/.orbit/orbit-cache-handler.cjs"}}"#), (true, false));
         assert_eq!(shared("14.2.35", r#"{"distDir": ".next"}"#), (false, false));
         assert_eq!(shared("13.5.11", r#"{"distDir": ".next", "experimental": {"incrementalCacheHandlerPath": "/app/redis.js"}}"#), (false, true));
         // The deployment id Next built with: 13.5 keeps it under `experimental`.
@@ -2729,7 +2729,7 @@ mod tests {
             "apps/web",
             r#"{"distDir": ".next", "basePath": "/docs", "cacheComponents": true, "cacheHandler": ""}"#,
             &[
-                (".next/forkrail-next.json", ADAPTER_DUMP),
+                (".next/orbit-next.json", ADAPTER_DUMP),
                 (".next/prerender-manifest.json", &format!(r#"{{"version": 4, "routes": {{}}, "dynamicRoutes": {{}}, {PREVIEW}}}"#)),
                 (".next/server/route-cache/APP_PAGE/h1/$/isr.html", "<html>isr</html>"),
                 (".next/server/route-cache/APP_PAGE/h1/$/isr.meta", "{}"),
@@ -2819,14 +2819,14 @@ mod tests {
           const [adapterPath, projectDir] = process.argv.slice(1);
           // Before 16.2 the hook isn't there: Next 15.5 then runs no pass of its own for it.
           const early = require(adapterPath);
-          if (early.onBuildComplete !== undefined) throw new Error('onBuildComplete without FORKRAIL_NEXT_OUTPUTS');
+          if (early.onBuildComplete !== undefined) throw new Error('onBuildComplete without ORBIT_NEXT_OUTPUTS');
           delete require.cache[require.resolve(adapterPath)];
-          process.env.FORKRAIL_NEXT_OUTPUTS = '1';
+          process.env.ORBIT_NEXT_OUTPUTS = '1';
           const adapter = require(adapterPath);
           const out = {};
           out.plain = adapter.modifyConfig({ output: undefined, basePath: '/x', cacheHandlers: { mine: '/m.js' } });
           out.exported = adapter.modifyConfig({ output: 'export' });
-          process.env.FORKRAIL_NEXT_CACHE_HANDLERS = JSON.stringify({ cacheHandler: '/h.js', cacheHandlers: { default: '/d.js' }, cacheMaxMemorySize: 0 });
+          process.env.ORBIT_NEXT_CACHE_HANDLERS = JSON.stringify({ cacheHandler: '/h.js', cacheHandlers: { default: '/d.js' }, cacheMaxMemorySize: 0 });
           out.cached = adapter.modifyConfig({ output: 'export2', cacheHandlers: { mine: '/m.js' } });
           // Next 15.5's experimental context: nothing written, nothing thrown.
           adapter.onBuildComplete({ outputs: { pages: [] }, routes: {} });
@@ -2967,23 +2967,23 @@ mod tests {
         let b = collect_with(dir.path(), None, out.path(), Keep { prerenders: true, ..Keep::default() }, no_fetch, &seeder, &log).unwrap();
         assert_eq!(asked.lock().unwrap().clone(), [(dir.path().join(".next/standalone/apps/web"), ".next".to_owned(), out.path().join(SEED_DIR))]);
         assert_eq!(b.seed.as_ref().map(|s| s.entries), Some(1));
-        // The package: Next's server where Next put it, forkrail's entry beside it, and no env files.
+        // The package: Next's server where Next put it, orbit's entry beside it, and no env files.
         let names: Vec<&str> = b.entries.keys().map(String::as_str).collect();
-        for expected in ["apps/web/forkrail-server.mjs", "apps/web/forkrail-next.cjs", "apps/web/server.js", "apps/web/node_modules/next/package.json", "apps/web/.next/server/pages/isr.html", "apps/web/.next/server/pages/isr.js"] {
+        for expected in ["apps/web/orbit-server.mjs", "apps/web/orbit-next.cjs", "apps/web/server.js", "apps/web/node_modules/next/package.json", "apps/web/.next/server/pages/isr.html", "apps/web/.next/server/pages/isr.js"] {
             assert!(names.contains(&expected), "{expected} missing from {names:?}");
         }
         assert!(!names.iter().any(|n| n.contains(".env")));
-        assert_eq!(b.manifest.entry, "apps/web/forkrail-server.mjs");
-        let Source::File(entry) = &b.entries["apps/web/forkrail-server.mjs"].source else { panic!("the entry is a file") };
+        assert_eq!(b.manifest.entry, "apps/web/orbit-server.mjs");
+        let Source::File(entry) = &b.entries["apps/web/orbit-server.mjs"].source else { panic!("the entry is a file") };
         let entry = std::fs::read_to_string(entry).unwrap();
         // N4's order: prime and the router's files' hook, then Next's server, then install.
         let at = |text: &str| entry.find(text).unwrap_or_else(|| panic!("{text} not in {entry}"));
-        assert!(at("forkrail.prime()") < at("await import('./server.js')") && at("await import('./server.js')") < at("forkrail.install("));
-        assert!(at("forkrail.routerFiles()") < at("await import('./server.js')"));
+        assert!(at("orbit.prime()") < at("await import('./server.js')") && at("await import('./server.js')") < at("orbit.install("));
+        assert!(at("orbit.routerFiles()") < at("await import('./server.js')"));
         // Beside Next's server, the files the router serves that the package doesn't hold: what a
         // rewrite onto one is answered with. Not an image Next's optimizer reads, nor a file the
         // middleware matches (the package holds both).
-        let Source::File(listed) = &b.entries["apps/web/forkrail-router-files.txt"].source else { panic!("the list is a file") };
+        let Source::File(listed) = &b.entries["apps/web/orbit-router-files.txt"].source else { panic!("the list is a file") };
         let listed = std::fs::read_to_string(listed).unwrap();
         let listed: Vec<&str> = listed.lines().collect();
         for path in ["/shop/_next/static/chunks/main-abc.js", "/shop/robots.txt", "/shop/_next/static/service-worker/sw.js"] {
@@ -2992,7 +2992,7 @@ mod tests {
         for path in ["/shop/logo.svg", "/shop/docs/secret.pdf", "/shop/_next/static/media/hero.123.png"] {
             assert!(!listed.contains(&path), "{path} in {listed:?}");
         }
-        let Source::File(helper) = &b.entries["apps/web/forkrail-next.cjs"].source else { panic!("the helper is a file") };
+        let Source::File(helper) = &b.entries["apps/web/orbit-next.cjs"].source else { panic!("the helper is a file") };
         assert!(std::fs::read_to_string(helper).unwrap().contains("module.exports"));
         let logged = log.0.lock().unwrap().join("\n");
         assert!(logged.contains("warning: .env, .env.production isn't packaged"), "{logged}");
@@ -3040,7 +3040,7 @@ mod tests {
         assert!(failed.seed.is_none() && failed.manifest.prerender_files == Kept::Package && failed.entries.contains_key("apps/web/.next/server/pages/isr.html"));
         assert!(failed_log.0.lock().unwrap().iter().any(|l| l.starts_with("warning: the shared cache couldn't be seeded (no node)")));
         // Next 14 without sharp of the project's own: the router optimizes its images, so nothing
-        // is said while the middleware leaves /_next/image alone. Without forkrail's handler in its
+        // is said while the middleware leaves /_next/image alone. Without orbit's handler in its
         // config there's no shared cache, nor a seed.
         write(dir.path(), &[("node_modules/next/package.json", r#"{"version": "14.2.35"}"#)]);
         let old = lines();
@@ -3049,7 +3049,7 @@ mod tests {
         assert!(!unshared.manifest.shared_cache && unshared.manifest.prerender_files == Kept::Package);
         let old = old.0.lock().unwrap();
         assert!(!old.iter().any(|l| l.contains("sharp")), "{old:?}");
-        assert!(old.iter().any(|l| l.starts_with("warning: the build's config didn't take forkrail's cache handler")));
+        assert!(old.iter().any(|l| l.starts_with("warning: the build's config didn't take orbit's cache handler")));
         drop(old);
         // A middleware that runs on every path: Next's own optimizer answers, and needs sharp.
         write(dir.path(), &[(".next/server/middleware-manifest.json", r#"{"version": 3, "middleware": {"/": {"matchers": [{"regexp": "^/.*$", "originalSource": "/:path*"}]}}, "functions": {}}"#)]);
@@ -3103,7 +3103,7 @@ mod tests {
         let with = ["node_modules/@img/colour/index.cjs", "node_modules/@img/sharp-linux-arm64/lib/sharp.node", "node_modules/@img/sharp-linux-arm64/package.json", "node_modules/sharp/lib/index.js"];
         let (kept, library, pictures, logged) = collected(Keep { image_library: true, ..Keep::default() });
         assert!(kept && library == with && pictures && fetched.get() == 1, "{library:?}");
-        assert!(logged.contains("is in the package: FORKRAIL_NEXT_IMAGE_LIBRARY=1"), "{logged}");
+        assert!(logged.contains("is in the package: ORBIT_NEXT_IMAGE_LIBRARY=1"), "{logged}");
         write(dir.path(), &[(".next/server/app/page.js.nft.json", r#"{"version": 1, "files": ["../../../node_modules/sharp/lib/index.js"]}"#)]);
         let (kept, library, pictures, logged) = collected(Keep::default());
         assert!(kept && library == with && !pictures, "{library:?}");
@@ -3129,7 +3129,7 @@ mod tests {
             "",
             r#"{"distDir": ".next"}"#,
             &[
-                (".next/forkrail-next.json", dump),
+                (".next/orbit-next.json", dump),
                 (".next/prerender-manifest.json", &format!(r#"{{"version": 4, "routes": {{}}, "dynamicRoutes": {{}}, {PREVIEW}}}"#)),
                 (".next/server/pages-manifest.json", r#"{"/404": "pages/404.html", "/gone/[slug]": "pages/gone/[slug].js", "/found": "pages/found.js"}"#),
                 (".next/server/pages/404.html", "<html>404</html>"),
@@ -3139,7 +3139,7 @@ mod tests {
             ],
         );
         write(dir.path(), &[("node_modules/next/package.json", r#"{"version": "16.4.6"}"#)]);
-        let server_js = "const path = require('path')\nconst nextConfig = {\"adapterPath\":\"/build/scratch/forkrail-next-adapter.cjs\",\"basePath\":\"\"}\n\nprocess.env.__NEXT_PRIVATE_STANDALONE_CONFIG = JSON.stringify(nextConfig)\n";
+        let server_js = "const path = require('path')\nconst nextConfig = {\"adapterPath\":\"/build/scratch/orbit-next-adapter.cjs\",\"basePath\":\"\"}\n\nprocess.env.__NEXT_PRIVATE_STANDALONE_CONFIG = JSON.stringify(nextConfig)\n";
         write(&dir.path().join(".next/standalone"), &[("server.js", server_js)]);
         let no_fetch: FetchSharp = &|_, _, _| panic!("there's no sharp to swap");
         let seeder = |_: &Path, _: &str, into: &Path| {

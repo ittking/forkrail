@@ -1,12 +1,12 @@
-// forkrail-notify (deploy/install/notify.yaml): takes the install's events off its queue
-// (`forkrail-events`), posts each to the team's webhooks that ask for it, and tells the people it
+// orbit-notify (deploy/install/notify.yaml): takes the install's events off its queue
+// (`orbit-events`), posts each to the team's webhooks that ask for it, and tells the people it
 // concerns: a notification in the dashboard's bell and, if they have a verified address and the
 // team has email set up, an email. Email goes through the install's own Amazon SES or its own
-// SMTP server; forkrail sends nothing itself.
+// SMTP server; orbit sends nothing itself.
 //
 // The dashboard also asks it directly (a synchronous invoke) to send a test email, a verification
 // email, a test webhook delivery, and to look at or set up the install's SES domain: secrets (the
-// SMTP password, webhook secrets) are encrypted by the dashboard with `alias/forkrail-notify`,
+// SMTP password, webhook secrets) are encrypted by the dashboard with `alias/orbit-notify`,
 // which only this function can decrypt.
 //
 // Items it reads and writes in the dashboard's table (web/src/server/web-table.ts says the same):
@@ -40,12 +40,12 @@ import { marshall, unmarshall } from '@aws-sdk/util-dynamodb'
 
 import { GROUP_MS, MAX_DELAY_S, NOTIFIED, ONCE_A_MONTH, TIMEOUT_MS, allows, email, fromHeader, groupKey, holdFor, isPublicAddress, message, nextTry, recipients, sign, urlProblem, wants, withMissed } from './lib.mjs'
 
-const TABLE = process.env.WEB_TABLE || 'forkrail-web'
+const TABLE = process.env.WEB_TABLE || 'orbit-web'
 const QUEUE_URL = process.env.EVENTS_QUEUE_URL || ''
 const DASHBOARD = (process.env.DASHBOARD_URL || '').replace(/\/+$/, '')
 const REGION = process.env.AWS_REGION || 'us-east-1'
 const DAY_S = 86_400
-const USER_AGENT = 'forkrail-webhooks/1.0'
+const USER_AGENT = 'orbit-webhooks/1.0'
 
 const db = new DynamoDBClient({})
 const kms = new KMSClient({})
@@ -143,7 +143,7 @@ async function send(config, to, mail) {
   if (config.mode === 'smtp') {
     const { default: nodemailer } = await import('nodemailer')
     const port = Number(config.smtp_port) || 587
-    const password = config.smtp_password ? await decrypt(config.smtp_password, { forkrail: 'smtp-password' }) : undefined
+    const password = config.smtp_password ? await decrypt(config.smtp_password, { orbit: 'smtp-password' }) : undefined
     const transport = nodemailer.createTransport({
       host: config.smtp_host,
       port,
@@ -223,8 +223,8 @@ async function deliver(webhook, event, attempt) {
   const body = JSON.stringify(event)
   let result
   try {
-    const secret = await decrypt(webhook.secret, { forkrail: 'webhook-secret', webhook: webhook.id })
-    result = await post(webhook.url, body, { 'x-forkrail-signature': sign(body, secret), 'x-forkrail-event': event.type, 'x-forkrail-delivery': `${event.id}.${attempt}` })
+    const secret = await decrypt(webhook.secret, { orbit: 'webhook-secret', webhook: webhook.id })
+    result = await post(webhook.url, body, { 'x-orbit-signature': sign(body, secret), 'x-orbit-event': event.type, 'x-orbit-delivery': `${event.id}.${attempt}` })
   } catch (e) {
     result = { status: null, ms: 0, error: `the webhook's secret couldn't be read: ${said(e)}` }
   }
@@ -381,8 +381,8 @@ async function ask(request) {
       const config = await emailConfig()
       if (!config) return { ok: false, error: "the team's email is off: an owner sets it up in Settings → Email" }
       const mail = request.kind === 'test_email'
-        ? email({ title: 'Test email from forkrail', body: `This is a test. forkrail sends this team's email through ${config.mode === 'ses' ? 'Amazon SES' : `SMTP (${config.smtp_host})`}, from ${config.from_email}.`, link: DASHBOARD || null })
-        : email({ title: 'Confirm your email address', body: `${request.name ? `Hi ${request.name}, c` : 'C'}onfirm that forkrail may send your notifications to this address. The link works for 24 hours; if you didn't ask for this, ignore this email.`, link: request.link, action: 'Confirm address' })
+        ? email({ title: 'Test email from orbit', body: `This is a test. orbit sends this team's email through ${config.mode === 'ses' ? 'Amazon SES' : `SMTP (${config.smtp_host})`}, from ${config.from_email}.`, link: DASHBOARD || null })
+        : email({ title: 'Confirm your email address', body: `${request.name ? `Hi ${request.name}, c` : 'C'}onfirm that orbit may send your notifications to this address. The link works for 24 hours; if you didn't ask for this, ignore this email.`, link: request.link, action: 'Confirm address' })
       try {
         return { ok: true, message_id: await send(config, request.to, mail) }
       } catch (e) {
@@ -392,7 +392,7 @@ async function ask(request) {
     case 'test_webhook': {
       const webhook = await getItem('notify', `webhook#${request.webhook}`)
       if (!webhook) return { ok: false, status: null, ms: 0, error: 'no such webhook' }
-      const event = { id: `evt_${randomBytes(12).toString('hex')}`, type: 'webhook.test', createdAt: Date.now(), payload: { webhook: { id: webhook.id }, message: 'A test delivery from forkrail.' }, region: REGION }
+      const event = { id: `evt_${randomBytes(12).toString('hex')}`, type: 'webhook.test', createdAt: Date.now(), payload: { webhook: { id: webhook.id }, message: 'A test delivery from orbit.' }, region: REGION }
       return deliver(webhook, event, 1)
     }
     case 'ses_status': {
@@ -423,7 +423,7 @@ async function ask(request) {
       if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)) return { ok: false, error: 'not a domain' }
       const config = await getItem('notify', 'email')
       try {
-        const out = await ses(request.region || config?.ses_region).send(new CreateEmailIdentityCommand({ EmailIdentity: domain, Tags: [{ Key: 'project', Value: 'forkrail' }] }))
+        const out = await ses(request.region || config?.ses_region).send(new CreateEmailIdentityCommand({ EmailIdentity: domain, Tags: [{ Key: 'project', Value: 'orbit' }] }))
         return { ok: true, tokens: out.DkimAttributes?.Tokens ?? [] }
       } catch (e) {
         return { ok: false, error: said(e) }

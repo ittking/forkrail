@@ -1,4 +1,4 @@
-//! A forkrail release, as the installer copies it into an account: the router's binary, the
+//! A orbit release, as the installer copies it into an account: the router's binary, the
 //! functions' zips, Vector for the routers, the dashboard already built, and the builder's
 //! image as an OCI image layout. `deploy/aws/bundle.sh DIR` makes one from a checkout; `manifest.json`
 //! names its files.
@@ -23,7 +23,7 @@ pub const MANIFEST: &str = "manifest.json";
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Manifest {
-    /// The forkrail version, and the commit it was built from.
+    /// The orbit version, and the commit it was built from.
     pub version: String,
     #[serde(default)]
     pub commit: String,
@@ -39,7 +39,7 @@ pub struct Manifest {
     /// `web_built` have it: a release is published for anyone to download, and the source isn't.
     #[serde(default)]
     pub web: Option<String>,
-    /// The dashboard already built (`forkrail build`'s folder, without its source), as a .tar.gz
+    /// The dashboard already built (`orbit build`'s folder, without its source), as a .tar.gz
     /// with one top folder: published as it is, so an install builds nothing (a new account's
     /// builder may be too small to).
     #[serde(default)]
@@ -55,7 +55,7 @@ pub struct Release {
 
 impl Release {
     pub fn open(dir: &Path) -> Result<Self> {
-        let text = std::fs::read(dir.join(MANIFEST)).with_context(|| format!("{} has no {MANIFEST}: is it a forkrail release folder?", dir.display()))?;
+        let text = std::fs::read(dir.join(MANIFEST)).with_context(|| format!("{} has no {MANIFEST}: is it a orbit release folder?", dir.display()))?;
         let manifest: Manifest = serde_json::from_slice(&text).with_context(|| format!("reading {}", dir.join(MANIFEST).display()))?;
         let release = Release { dir: dir.to_owned(), manifest };
         let required = [&release.manifest.router, &release.manifest.control, &release.manifest.notify, &release.manifest.guard, &release.manifest.image, &release.manifest.screenshot, &release.manifest.vector];
@@ -90,7 +90,7 @@ pub fn sha256_file(path: &Path) -> Result<String> {
         }
         hasher.update(&buf[..n]);
     }
-    Ok(forkrail_common::hex(&hasher.finalize()))
+    Ok(orbit_common::hex(&hasher.finalize()))
 }
 
 /// Uploads `path` to `bucket` as `key` unless an object is there already (keys are named by
@@ -107,9 +107,9 @@ pub async fn upload(s3: &aws_sdk_s3::Client, bucket: &str, key: &str, path: &Pat
     put.send().await.map(drop).map_err(|e| aws_text(&e))
 }
 
-/// The key a function's zip goes under: `<dir>/forkrail-<dir>-<first 16 of its SHA-256>.zip`.
+/// The key a function's zip goes under: `<dir>/orbit-<dir>-<first 16 of its SHA-256>.zip`.
 pub fn zip_key(dir: &str, sha: &str) -> String {
-    format!("{dir}/forkrail-{dir}-{}.zip", &sha[..16])
+    format!("{dir}/orbit-{dir}-{}.zip", &sha[..16])
 }
 
 #[derive(Deserialize)]
@@ -315,12 +315,12 @@ mod tests {
     ///
     ///   moto_server -p 5055
     ///   AWS_ENDPOINT_URL=http://127.0.0.1:5055 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test \
-    ///   AWS_REGION=us-east-1 cargo test -p forkrail-cli --lib image_e2e -- --ignored --nocapture
+    ///   AWS_REGION=us-east-1 cargo test -p orbit-cli --lib image_e2e -- --ignored --nocapture
     #[tokio::test]
     #[ignore = "needs a stand-in AWS: moto_server on localhost:5055 (see its comment)"]
     async fn image_e2e_a_kept_tag_moves_to_the_image_it_is_put_on() {
         let ecr = aws_sdk_ecr::Client::new(&aws_config::defaults(aws_config::BehaviorVersion::latest()).load().await);
-        let repository = format!("keep-{}", forkrail_common::random_hex(4));
+        let repository = format!("keep-{}", orbit_common::random_hex(4));
         ecr.create_repository().repository_name(&repository).send().await.unwrap();
         let mut images = Vec::new();
         for n in 1..=2 {
@@ -350,12 +350,12 @@ mod tests {
 
     #[test]
     fn zip_keys_follow_the_scripts() {
-        assert_eq!(zip_key("control", "61154142d8fe6aa9ffff"), "control/forkrail-control-61154142d8fe6aa9.zip");
+        assert_eq!(zip_key("control", "61154142d8fe6aa9ffff"), "control/orbit-control-61154142d8fe6aa9.zip");
     }
 
     #[test]
     fn picks_arm64_from_an_index() {
-        let dir = std::env::temp_dir().join(format!("forkrail-oci-{}", forkrail_common::random_hex(6)));
+        let dir = std::env::temp_dir().join(format!("orbit-oci-{}", orbit_common::random_hex(6)));
         let blobs = dir.join("blobs/sha256");
         std::fs::create_dir_all(&blobs).unwrap();
         let manifest = br#"{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json","config":{"digest":"sha256:c","size":1},"layers":[]}"#;

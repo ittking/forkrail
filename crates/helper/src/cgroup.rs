@@ -7,11 +7,11 @@ use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use forkrail_common::boxes::{Kind, Running, valid_slot};
+use orbit_common::boxes::{Kind, Running, valid_slot};
 
 use crate::unit;
 
-const ROOT: &str = "/sys/fs/cgroup/forkrail.slice";
+const ROOT: &str = "/sys/fs/cgroup/orbit.slice";
 /// A freeze takes effect once every thread has stopped, which is at its next step in the kernel.
 const FREEZE_WAIT: Duration = Duration::from_secs(2);
 /// Not in `libc` for every target.
@@ -137,7 +137,7 @@ pub fn list() -> Vec<Running> {
         .flatten()
         .filter_map(|(kind, entry)| {
             let entry = entry.ok()?;
-            let slot = entry.file_name().to_str()?.strip_prefix("forkrail-box-")?.strip_suffix(".service")?.parse().ok().filter(|s| valid_slot(*s))?;
+            let slot = entry.file_name().to_str()?.strip_prefix("orbit-box-")?.strip_suffix(".service")?.parse().ok().filter(|s| valid_slot(*s))?;
             let kb = |file: &str| fs::read_to_string(entry.path().join(file)).ok().and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(0) / 1024;
             let mut running = Running { slot, frozen: is_frozen(&entry.path()), memory_kb: kb("memory.current"), swap_kb: kb("memory.swap.current"), ..Running::default() };
             if kind == Kind::Build {

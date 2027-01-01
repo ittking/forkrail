@@ -1,6 +1,6 @@
 /*
- * What Forkrail Cloud itself asks of a server that's connected to it
- * (forkrail `crates/common/src/connected.rs`): a project of the server's team at
+ * What Orbit Cloud itself asks of a server that's connected to it
+ * (orbit `crates/common/src/connected.rs`): a project of the server's team at
  * Cloud is put here, its settings, its versions. Cloud signs each request, for
  * this server alone and for a few minutes; its public keys came when the server
  * was connected, and go when it's disconnected. Nobody else's word counts, and
@@ -31,7 +31,7 @@ export type Word = 'command' | 'logs'
 export function isClouds(text: string, connected: Connected | undefined, now: number, what: Word = 'command'): boolean {
   const [, until, signature] = /^(\d{1,12})\.([0-9a-f]{128})$/.exec(text) ?? []
   if (!connected || !signature || Number(until) + CLOCK_S < now || Number(until) > now + AHEAD_S + CLOCK_S) return false
-  const message = Buffer.from(`forkrail-cloud.${what}.${connected.server}.${until}`)
+  const message = Buffer.from(`orbit-cloud.${what}.${connected.server}.${until}`)
   return (connected.command_keys ?? []).some((key) => {
     if (!/^[0-9a-f]{64}$/.test(key)) return false
     return verify(null, message, createPublicKey({ key: Buffer.from(SPKI + key, 'hex'), format: 'der', type: 'spki' }), Buffer.from(signature, 'hex'))

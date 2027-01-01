@@ -20,7 +20,7 @@ pub fn shared_host(host: &str, base: Option<&str>) -> bool {
 }
 
 /// Whether an answer for `host` keeps its cookies to it (`own_cookies`): one under the install's
-/// base domain `base` (`FORKRAIL_BASE_DOMAIN`), or `base` itself, whose `Domain=<base>` cookies
+/// base domain `base` (`ORBIT_BASE_DOMAIN`), or `base` itself, whose `Domain=<base>` cookies
 /// would reach every host under it just the same.
 pub fn held(host: &str, base: Option<&str>) -> bool {
     shared_host(host, base) || base.is_some_and(|base| host == base)

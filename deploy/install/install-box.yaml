@@ -1,18 +1,18 @@
 AWSTemplateFormatVersion: "2010-09-09"
-# One of forkrail's two machines, as `forkrail install` makes them (crates/cli/src/install): the
-# router (stack forkrail-install-router, a t4g.small) and the analytics box
-# (forkrail-install-analytics, a t4g.medium), each Amazon Linux 2023 on arm64 with its Elastic IP
-# from forkrail-install-network. Nothing runs on it at launch: the installer sets it up through SSM
+# One of orbit's two machines, as `orbit install` makes them (crates/cli/src/install): the
+# router (stack orbit-install-router, a t4g.small) and the analytics box
+# (orbit-install-analytics, a t4g.medium), each Amazon Linux 2023 on arm64 with its Elastic IP
+# from orbit-install-network. Nothing runs on it at launch: the installer sets it up through SSM
 # Run Command (deploy/install/box/), so every step's output comes back to the person installing.
 #
 # The image is passed in once, when the stack is made, and kept after: a newer image would replace
 # the machine, and the analytics box keeps its data on its disk.
-Description: A forkrail machine (router or analytics box) and its Elastic IP.
+Description: A orbit machine (router or analytics box) and its Elastic IP.
 
 Parameters:
   Name:
     Type: String
-    AllowedValues: [forkrail-router, forkrail-analytics]
+    AllowedValues: [orbit-router, orbit-analytics]
     Description: The machine's name, its role's and instance profile's too.
   InstanceType:
     Type: String
@@ -30,7 +30,7 @@ Parameters:
     Type: AWS::EC2::SecurityGroup::Id
   AllocationId:
     Type: String
-    Description: The Elastic IP's allocation (forkrail-install-network).
+    Description: The Elastic IP's allocation (orbit-install-network).
 
 Resources:
   LaunchTemplate:
@@ -53,11 +53,11 @@ Resources:
           - ResourceType: instance
             Tags:
               - { Key: Name, Value: !Ref Name }
-              - { Key: project, Value: forkrail }
+              - { Key: project, Value: orbit }
           - ResourceType: volume
             Tags:
               - { Key: Name, Value: !Ref Name }
-              - { Key: project, Value: forkrail }
+              - { Key: project, Value: orbit }
 
   Instance:
     Type: AWS::EC2::Instance

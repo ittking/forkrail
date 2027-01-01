@@ -2,7 +2,7 @@
  * Settings → Resources, on a server of one's own: what a project's app gets while the server is
  * short of processor time, and what becomes of visitors it has no time for: they go to another
  * address where the app runs, if the project has one, or wait in line, and else hear that the site is
- * busy (crates/router/src/gate.rs and overflow.rs in forkrail/forkrail).
+ * busy (crates/router/src/gate.rs and overflow.rs in ittking/orbit).
  */
 
 import { useTranslation } from 'react-i18next'

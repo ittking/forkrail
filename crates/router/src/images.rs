@@ -1,6 +1,6 @@
 //! Image Optimization (`/_vercel/image`) on the router: a deployment with `images` settings
-//! (`Deployment.images`, see `forkrail_common::images` for what a request may ask) answers its
-//! optimizer path itself, from a cache, and has the `forkrail-image` function resize on a miss.
+//! (`Deployment.images`, see `orbit_common::images` for what a request may ask) answers its
+//! optimizer path itself, from a cache, and has the `orbit-image` function resize on a miss.
 //! Resizing never runs here: the routers are small boxes serving real traffic.
 //!
 //! **What's cached, and under what name.** Vercel keeps an optimized image per project (a redeploy
@@ -11,18 +11,18 @@
 //! own `max-age` and `minimumCacheTTL`; one a function answers by its path and query, per
 //! deployment (its code may answer differently in the next), kept the same way. Each also by
 //! width, quality and output format. The optimized image is kept once for the whole install, in
-//! the home bucket (`images/<project>/<id>` in the routing table's bucket, `FORKRAIL_STATE_REGION`;
+//! the home bucket (`images/<project>/<id>` in the routing table's bucket, `ORBIT_STATE_REGION`;
 //! written by the optimizer of whichever region made it, read here), as Vercel keeps one "shared
 //! global cache" of optimized images, and the most used in each router's memory
-//! (`FORKRAIL_IMAGE_CACHE_MB`, default 64). A router in another region reads it across regions
+//! (`ORBIT_IMAGE_CACHE_MB`, default 64). A router in another region reads it across regions
 //! ($0.02/GB, a memory miss only). S3 deletes one 31 days after it was made (the bucket's
 //! lifecycle rule, `deploy/aws/image.sh`), and the next request makes it again. A stale one is
-//! served once more (`x-forkrail-cache: STALE`) while it's made again in the background, as
+//! served once more (`x-orbit-cache: STALE`) while it's made again in the background, as
 //! Vercel does.
 //!
-//! **How the optimizer is called.** A direct Lambda Invoke of `FORKRAIL_IMAGE_FUNCTION` (default
-//! `forkrail-image`) in the router's region, or for local runs an HTTP POST of the same JSON to
-//! `FORKRAIL_IMAGE_URL` (`deploy/image/index.mjs serve`). A static file goes by its key (the
+//! **How the optimizer is called.** A direct Lambda Invoke of `ORBIT_IMAGE_FUNCTION` (default
+//! `orbit-image`) in the router's region, or for local runs an HTTP POST of the same JSON to
+//! `ORBIT_IMAGE_URL` (`deploy/image/index.mjs serve`). A static file goes by its key (the
 //! function reads it from the same bucket); a function's answer goes in the request, up to
 //! `MAX_INLINE_SOURCE`; a URL elsewhere the function fetches itself, behind its address guard.
 //! Requests for the same image at once share one call.
@@ -38,8 +38,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use base64::Engine as _;
 use bytes::Bytes;
-use forkrail_common::images::{Compiled, ImagesConfig};
-use forkrail_common::statics::{image_result_key, images_key};
+use orbit_common::images::{Compiled, ImagesConfig};
+use orbit_common::statics::{image_result_key, images_key};
 use http_body_util::{BodyExt, Empty, Full};
 use hyper::header::{CACHE_CONTROL, CONTENT_LENGTH, CONTENT_TYPE, HeaderName, HeaderValue, IF_NONE_MATCH, LAST_MODIFIED, VARY};
 use hyper::{HeaderMap, Method, Response, StatusCode};
@@ -53,8 +53,8 @@ use crate::proxy::ResponseBody;
 use crate::statics::{CACHE_HEADER, Lru, Statics};
 
 /// The router's error code header, as on every response it makes itself.
-const ERROR_HEADER: HeaderName = HeaderName::from_static("x-forkrail-error");
-const ERROR_MESSAGE_HEADER: HeaderName = HeaderName::from_static("x-forkrail-error-message");
+const ERROR_HEADER: HeaderName = HeaderName::from_static("x-orbit-error");
+const ERROR_MESSAGE_HEADER: HeaderName = HeaderName::from_static("x-orbit-error-message");
 const AGE: HeaderName = HeaderName::from_static("age");
 /// Larger answers from a function aren't sent to the optimizer: an Invoke's request is at most
 /// 6 MB, and base64 makes 4.5 MB of it.
@@ -350,15 +350,15 @@ impl Images {
             }
         };
         let num = |name: &str| stored.meta.get(name).and_then(|v| v.parse::<u64>().ok());
-        let (Some(created), Some(expires)) = (num("forkrail-created"), num("forkrail-expires")) else {
+        let (Some(created), Some(expires)) = (num("orbit-created"), num("orbit-expires")) else {
             warn!(key, "a kept image has no metadata; making it again");
             return None;
         };
         let found = Arc::new(Optimized {
             content_type: stored.content_type,
-            max_age: num("forkrail-max-age").unwrap_or(0),
-            revalidate: num("forkrail-revalidate") != Some(0),
-            immutable: num("forkrail-immutable") == Some(1),
+            max_age: num("orbit-max-age").unwrap_or(0),
+            revalidate: num("orbit-revalidate") != Some(0),
+            immutable: num("orbit-immutable") == Some(1),
             expires,
             created,
             bytes: stored.bytes,
@@ -492,11 +492,11 @@ impl Images {
     }
 }
 
-/// The optimizer's memory, as `deploy/install/image.yaml` sets it (`FORKRAIL_IMAGE_MEMORY_MB`,
+/// The optimizer's memory, as `deploy/install/image.yaml` sets it (`ORBIT_IMAGE_MEMORY_MB`,
 /// default 2048): what its invocations are billed by.
 fn optimizer_memory_mb() -> u32 {
     static MB: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
-    *MB.get_or_init(|| std::env::var("FORKRAIL_IMAGE_MEMORY_MB").ok().and_then(|v| v.parse().ok()).unwrap_or(2048))
+    *MB.get_or_init(|| std::env::var("ORBIT_IMAGE_MEMORY_MB").ok().and_then(|v| v.parse().ok()).unwrap_or(2048))
 }
 
 fn unavailable() -> Failure {
@@ -532,7 +532,7 @@ fn event(job: &Job) -> Vec<u8> {
 /// quality and output format.
 pub fn result_key(project: &str, scope: &str, source: &str, width: u32, quality: u32, format: Option<&str>) -> String {
     let named = format!("{KEY_VERSION}\n{scope}\n{source}\n{width}\n{quality}\n{}", format.unwrap_or("auto"));
-    image_result_key(project, &forkrail_common::hex(&Sha256::digest(named.as_bytes()))[..40])
+    image_result_key(project, &orbit_common::hex(&Sha256::digest(named.as_bytes()))[..40])
 }
 
 pub fn now() -> u64 {
@@ -610,7 +610,7 @@ pub fn failed(failure: &Failure, config: &Compiled, stem: &str, source_headers: 
 }
 
 /// The answer with an image: Vercel's headers, `state` (`HIT`, `MISS`, `STALE`) in
-/// `x-forkrail-cache`. `If-None-Match: *` gets 304, as Vercel's cache answers it; there's no
+/// `x-orbit-cache`. `If-None-Match: *` gets 304, as Vercel's cache answers it; there's no
 /// `ETag` to match otherwise, as on Vercel.
 pub fn respond(image: &Optimized, state: &'static str, config: &Compiled, stem: &str, method: &Method, request: &HeaderMap) -> (Response<ResponseBody>, u64) {
     let mut headers = HeaderMap::new();
@@ -672,7 +672,7 @@ pub fn http_date(secs: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use forkrail_common::images::parse;
+    use orbit_common::images::parse;
 
     fn config() -> Compiled {
         Compiled::new(parse(&serde_json::json!({"sizes": [640, 1080], "domains": [], "formats": ["image/webp"], "minimumCacheTTL": 60})).unwrap()).unwrap()
@@ -725,7 +725,7 @@ mod tests {
         let missing = failed(&Failure::BadUpstream, &c, "missing", &[]);
         assert_eq!(missing.status(), 404);
         assert_eq!(missing.headers()["content-disposition"], "inline; filename=\"missing.bin\"");
-        assert_eq!(missing.headers()["x-forkrail-error"], "NOT_FOUND");
+        assert_eq!(missing.headers()["x-orbit-error"], "NOT_FOUND");
         let text = failed(&Failure::NotAnImage, &c, "robots", &[(HeaderName::from_static("x-from-vercel-json"), HeaderValue::from_static("1"))]);
         assert_eq!(text.status(), 400);
         assert!(text.headers().get(VARY).is_none() && text.headers().get("content-disposition").is_none());
@@ -734,7 +734,7 @@ mod tests {
 
     #[tokio::test]
     async fn one_call_for_requests_at_the_same_time() {
-        let dir = std::env::temp_dir().join(format!("forkrail-images-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbit-images-{}", std::process::id()));
         let store = Arc::new(Statics::new(crate::statics::Source::Dir(dir), 1 << 20));
         let images = Arc::new(Images::new(
             store.clone(),

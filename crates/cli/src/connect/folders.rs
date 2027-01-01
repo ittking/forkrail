@@ -63,7 +63,7 @@ pub struct Folders {
     pub complete: bool,
 }
 
-/// A folder made with a framework forkrail knows.
+/// A folder made with a framework orbit knows.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct App {
     /// Empty for the repository's top.
@@ -427,11 +427,11 @@ fn is_workspace(index: &Index<'_>, read: &Path) -> bool {
     package.get("workspaces").is_some() || ["pnpm-workspace.yaml", "turbo.json", "turbo.jsonc", "nx.json", "lerna.json"].iter().any(|f| index.has("", f))
 }
 
-/// `forkrail git folders`.
+/// `orbit git folders`.
 pub async fn print(ctx: &crate::deploy::Ctx, repo: &str, branch: Option<&str>) -> Result<()> {
     let found = Api::connect(ctx).await?.folders(repo, branch).await?;
     if found.apps.is_empty() {
-        println!("No app forkrail knows on {} in {repo}: a project deploys its top folder, or the one you give with --root", found.branch);
+        println!("No app orbit knows on {} in {repo}: a project deploys its top folder, or the one you give with --root", found.branch);
         return Ok(());
     }
     let shown = |folder: &str| if folder.is_empty() { ".".to_owned() } else { folder.to_owned() };
@@ -645,7 +645,7 @@ mod tests {
         ];
         let port = serve_github(files, asked.clone()).await;
         let app = serde_json::from_value(serde_json::json!({
-            "id": 4242, "slug": "forkrail-test", "name": "forkrail (test)", "client_id": "Iv1.test", "html_url": "https://github.com/apps/forkrail-test",
+            "id": 4242, "slug": "orbit-test", "name": "orbit (test)", "client_id": "Iv1.test", "html_url": "https://github.com/apps/orbit-test",
             "owner": {"id": 1, "login": "ada"}, "callback": "https://dash.example.com/auth/github/callback", "callbacks": [], "webhook": "",
         }))
         .unwrap();

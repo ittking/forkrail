@@ -149,9 +149,9 @@ impl Found {
         self.by_language().into_iter().find(|(l, _)| *l == language).map(|(_, f)| f).unwrap_or_default()
     }
 
-    /// Whether `entry`, a single function the project names (`functions` with one file, or forkrail's
+    /// Whether `entry`, a single function the project names (`functions` with one file, or orbit's
     /// own `api/main.py` / `server.mjs`), is the only function of its language here: then the project
-    /// is one function, as forkrail has always run it, whatever else `api/` holds.
+    /// is one function, as orbit has always run it, whatever else `api/` holds.
     pub fn alone(&self, entry: &str) -> bool {
         let language = match entry.rsplit_once('.').map(|(_, ext)| ext) {
             Some("py") => Language::Python,
@@ -173,7 +173,7 @@ impl Found {
         if languages.len() > 1 {
             let list: Vec<String> = languages.iter().map(|(l, files)| format!("{} ({})", l.name(), files.join(", "))).collect();
             bail!(
-                "api/ has functions in more than one language: {}. forkrail runs a project's functions together, on one language's runtime, so far: move one language's into a project of its own",
+                "api/ has functions in more than one language: {}. orbit runs a project's functions together, on one language's runtime, so far: move one language's into a project of its own",
                 list.join("; ")
             );
         }
@@ -496,7 +496,7 @@ const NEST_FILES: [&str; 8] = ["src/main", "src/app", "src/index", "src/server",
 
 fn node(dir: &Path, chosen: Option<&'static Preset>) -> Result<Option<Backend>> {
     let Ok(text) = std::fs::read_to_string(dir.join("package.json")) else {
-        // forkrail's own convention, before presets: a server.* with no package.json.
+        // orbit's own convention, before presets: a server.* with no package.json.
         return Ok(server_file(dir).filter(|_| chosen.is_none_or(|p| p.slug == "node")).map(|entry| Backend {
             preset: preset("node").expect("node"),
             found: entry.clone(),
@@ -600,7 +600,7 @@ mod tests {
     use std::path::PathBuf;
 
     fn project(files: &[(&str, &str)]) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("forkrail-be-{}", forkrail_common::random_hex(6)));
+        let dir = std::env::temp_dir().join(format!("orbit-be-{}", orbit_common::random_hex(6)));
         std::fs::create_dir_all(&dir).unwrap();
         for (name, text) in files {
             let path = dir.join(name);

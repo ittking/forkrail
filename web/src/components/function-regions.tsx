@@ -233,7 +233,7 @@ function RegionPicker({ project, r }: { project: string; r: RegionSettings }) {
               {unready.map((region) => (
                 <div key={region} className="flex min-w-0 flex-col gap-1 rounded-lg border bg-card px-3 py-2">
                   <Copyable text={`AWS_REGION=${region} deploy/aws/stack.sh apply secrets`} />
-                  <Copyable text={`forkrail regions setup ${region}`} />
+                  <Copyable text={`orbit regions setup ${region}`} />
                 </div>
               ))}
               {unready.some((x) => functionRegion(x)?.optIn) && (

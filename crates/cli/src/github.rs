@@ -1,22 +1,22 @@
 //! The install's GitHub App, and who owns the install.
 //!
 //! One app per install does two jobs: people sign in to the dashboard with it ("Continue with
-//! GitHub"), and later it connects repositories for push deploys. `forkrail git setup` makes it
+//! GitHub"), and later it connects repositories for push deploys. `orbit git setup` makes it
 //! through GitHub's manifest flow: a page on this machine sends the browser to GitHub with the
 //! whole app described, the person clicks Create, and GitHub sends the browser back here with a
 //! code that is exchanged once for the app's id and keys. Nothing is typed, and no key is shown.
 //! On a server of one's own nobody sits at the machine, so the dashboard's pages do that part and
-//! forkrail-control the rest ([`AppOp`]).
+//! orbit-control the rest ([`AppOp`]).
 //!
-//! Where the keys go (SSM, home region; names in `forkrail_common::install`):
-//! - the client secret and the webhook secret: SecureStrings under `/forkrail/web/`, which the
+//! Where the keys go (SSM, home region; names in `orbit_common::install`):
+//! - the client secret and the webhook secret: SecureStrings under `/orbit/web/`, which the
 //!   dashboard's role may decrypt and no other role of the install;
 //! - the private key, which can ask GitHub for repository tokens: a SecureString outside that
 //!   prefix, so the dashboard can't read it;
 //! - the app itself (id, client id, addresses) and the install's owners: plain JSON.
 //!
 //! The owners are GitHub accounts that can always sign in to the dashboard as owners. Only someone
-//! with the AWS account can change the list (`forkrail owners`), so it is also the way back in
+//! with the AWS account can change the list (`orbit owners`), so it is also the way back in
 //! when the dashboard's own members table is wrong or lost. Accounts are kept by GitHub's numeric
 //! id: a username can be given up and taken by someone else, an id can't.
 //!
@@ -32,11 +32,11 @@ use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 use bytes::Bytes;
-use forkrail_common::install::{
+use orbit_common::install::{
     DASHBOARD_PROJECT, GITHUB_APP_PARAM, GITHUB_CLIENT_SECRET_PARAM, GITHUB_PRIVATE_KEY_PARAM, GITHUB_WEBHOOK_SECRET_PARAM, OWNERS_PARAM, ROUTES_KEY,
 };
-use forkrail_common::random_hex;
-use forkrail_common::routes::{Routes, private_base};
+use orbit_common::random_hex;
+use orbit_common::routes::{Routes, private_base};
 use http_body_util::Full;
 use hyper::body::Incoming;
 use hyper::service::service_fn;
@@ -64,13 +64,13 @@ const MAX_NAME: usize = 34;
 /// How long the command waits for the click on GitHub's page (GitHub's code lasts an hour).
 const WAIT: Duration = Duration::from_secs(15 * 60);
 
-/// GitHub's addresses; a stand-in's for tests (`FORKRAIL_GITHUB_URL`, `FORKRAIL_GITHUB_API_URL`).
+/// GitHub's addresses; a stand-in's for tests (`ORBIT_GITHUB_URL`, `ORBIT_GITHUB_API_URL`).
 pub(crate) fn github() -> String {
-    std::env::var("FORKRAIL_GITHUB_URL").unwrap_or_else(|_| "https://github.com".into())
+    std::env::var("ORBIT_GITHUB_URL").unwrap_or_else(|_| "https://github.com".into())
 }
 
 pub(crate) fn api() -> String {
-    std::env::var("FORKRAIL_GITHUB_API_URL").unwrap_or_else(|_| "https://api.github.com".into())
+    std::env::var("ORBIT_GITHUB_API_URL").unwrap_or_else(|_| "https://api.github.com".into())
 }
 
 /// A GitHub account: a person, or an organization.
@@ -83,7 +83,7 @@ pub struct Account {
     pub kind: String,
 }
 
-/// The install's app, as `/forkrail/github/app` keeps it. Nothing here is secret.
+/// The install's app, as `/orbit/github/app` keeps it. Nothing here is secret.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct App {
     pub id: u64,
@@ -101,7 +101,7 @@ pub struct App {
     pub created_ms: u64,
 }
 
-/// One of the install's owners, as `/forkrail/web/owners` keeps them.
+/// One of the install's owners, as `/orbit/web/owners` keeps them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Owner {
     pub id: u64,
@@ -154,7 +154,7 @@ pub struct Setup {
 }
 
 /// An app GitHub has just made, with its keys, before they're stored: what [`make`] returns and
-/// [`keep`] stores. `forkrail install` makes the app before anything else exists and keeps this in
+/// [`keep`] stores. `orbit install` makes the app before anything else exists and keeps this in
 /// a file only its user can read until the install has somewhere to store it.
 #[derive(Serialize, Deserialize)]
 pub struct Made {
@@ -175,7 +175,7 @@ impl Made {
 
 /// Making the install's app from the dashboard, on a server of one's own. The code GitHub gives
 /// comes to the dashboard, which hands it on: the app's private key goes from GitHub to
-/// forkrail-control, and the dashboard, which mustn't have it, never sees it.
+/// orbit-control, and the dashboard, which mustn't have it, never sees it.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum AppOp {
@@ -200,14 +200,16 @@ pub enum AppOp {
 /// Answers [`AppOp`].
 pub async fn from_dashboard(ctx: &Ctx, op: AppOp) -> Result<Value> {
     if !crate::place::on_server() {
-        bail!("this install's GitHub App is made with `forkrail git setup`");
+        bail!("this install's GitHub App is made with `orbit git setup`");
     }
     let settings = ctx.store.settings().await?;
     let routes: Routes = ctx.store.get_value(ROUTES_KEY).await?.unwrap_or_default();
     let host = format!("{DASHBOARD_PROJECT}.{}", settings.base_domain);
     let dashboard = settings.dashboard.clone().unwrap_or_else(|| settings.url(&host)).trim_end_matches('/').to_owned();
-    // Its port on the server's address too: it stays there whatever happens to its name.
-    let port = routes.address.as_ref().zip(routes.ports.get(&host)).map(|(address, port)| format!("https://{address}:{port}"));
+    // An explicitly configured console uses only its own origin for callbacks.
+    let port = routes.server_domains.is_none().then(|| {
+        routes.address.as_ref().zip(routes.ports.get(&host)).map(|(address, port)| format!("https://{address}:{port}"))
+    }).flatten();
     let callbacks = callbacks(&dashboard, port.as_slice())?;
     let secrets = Secrets::new(ctx);
     let (AppOp::Start { replace, .. } | AppOp::Finish { replace, .. }) = &op;
@@ -229,8 +231,8 @@ pub async fn from_dashboard(ctx: &Ctx, op: AppOp) -> Result<Value> {
             // Without a domain, nothing of the server's address: an app's name and its home page are
             // for everyone to see.
             if private_base(&settings.base_domain) {
-                manifest["name"] = format!("forkrail {}", random_hex(3)).into();
-                manifest["url"] = "https://forkrail.com".into();
+                manifest["name"] = format!("orbit {}", random_hex(3)).into();
+                manifest["url"] = "https://orbit.oopc.cc".into();
             }
             Ok(json!({"page": page(&action, &manifest)}))
         }
@@ -243,23 +245,23 @@ pub async fn from_dashboard(ctx: &Ctx, op: AppOp) -> Result<Value> {
     }
 }
 
-/// `forkrail git setup`.
+/// `orbit git setup`.
 pub async fn setup(ctx: &Ctx, setup: Setup) -> Result<()> {
     let settings = ctx.store.settings().await?;
     if crate::place::on_server() {
         let dashboard = settings.dashboard.clone().unwrap_or_else(|| settings.url(&format!("{DASHBOARD_PROJECT}.{}", settings.base_domain)));
-        bail!("on a server, GitHub is connected from the dashboard: {}{INSTALLED_PATH} (`forkrail sign-in` signs you in)", dashboard.trim_end_matches('/'));
+        bail!("on a server, GitHub is connected from the dashboard: {}{INSTALLED_PATH} (`orbit sign-in` signs you in)", dashboard.trim_end_matches('/'));
     }
     let dashboard = settings
         .dashboard
         .clone()
-        .context("the install has no dashboard address yet: set it first with `forkrail dashboard https://...`")?;
+        .context("the install has no dashboard address yet: set it first with `orbit dashboard https://...`")?;
     let secrets = Secrets::new(ctx);
     if let Some(app) = read_app(&secrets).await?
         && !setup.replace
     {
         bail!(
-            "this install already has a GitHub App: {} ({})\n`forkrail git status` shows it; --replace makes a new one (delete the old one on GitHub afterwards)",
+            "this install already has a GitHub App: {} ({})\n`orbit git status` shows it; --replace makes a new one (delete the old one on GitHub afterwards)",
             app.name,
             app.html_url
         );
@@ -273,7 +275,7 @@ pub async fn setup(ctx: &Ctx, setup: Setup) -> Result<()> {
     Ok(())
 }
 
-/// `forkrail git setup --from FILE`: stores an app [`make`] made earlier (the installer's).
+/// `orbit git setup --from FILE`: stores an app [`make`] made earlier (the installer's).
 pub async fn setup_from(ctx: &Ctx, path: &std::path::Path) -> Result<()> {
     let text = std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
     let made: Made = serde_json::from_str(&text).with_context(|| format!("{} isn't a GitHub App the installer made", path.display()))?;
@@ -333,10 +335,10 @@ pub async fn keep(ctx: &Ctx, made: Made) -> Result<()> {
     let http = Http::new()?;
     let mut owners = read_owners(&secrets).await?;
     // Keys first, the app's record last: the dashboard offers GitHub sign-in once the record is there.
-    secrets.put_install(GITHUB_PRIVATE_KEY_PARAM, &converted.pem, true, "forkrail's GitHub App: private key").await?;
-    secrets.put_install(GITHUB_CLIENT_SECRET_PARAM, &converted.client_secret, true, "forkrail's GitHub App: client secret").await?;
+    secrets.put_install(GITHUB_PRIVATE_KEY_PARAM, &converted.pem, true, "orbit's GitHub App: private key").await?;
+    secrets.put_install(GITHUB_CLIENT_SECRET_PARAM, &converted.client_secret, true, "orbit's GitHub App: client secret").await?;
     let webhook_secret = converted.webhook_secret.clone().context("GitHub made the app without a webhook secret")?;
-    secrets.put_install(GITHUB_WEBHOOK_SECRET_PARAM, &webhook_secret, true, "forkrail's GitHub App: webhook secret").await?;
+    secrets.put_install(GITHUB_WEBHOOK_SECRET_PARAM, &webhook_secret, true, "orbit's GitHub App: webhook secret").await?;
     let app = App {
         id: converted.id,
         slug: converted.slug,
@@ -349,7 +351,7 @@ pub async fn keep(ctx: &Ctx, made: Made) -> Result<()> {
         webhook: format!("{dashboard}{WEBHOOK_PATH}"),
         created_ms: now_ms(),
     };
-    secrets.put_install(GITHUB_APP_PARAM, &serde_json::to_string(&app)?, false, "forkrail's GitHub App").await?;
+    secrets.put_install(GITHUB_APP_PARAM, &serde_json::to_string(&app)?, false, "orbit's GitHub App").await?;
     log(&format!("created {} ({}); its keys are {}", app.name, app.html_url, crate::place::say("in SSM", "kept, sealed, on this server")));
 
     // Who signs in first: the named owner, else whoever made the app, unless the install has owners.
@@ -371,11 +373,11 @@ pub async fn keep(ctx: &Ctx, made: Made) -> Result<()> {
     Ok(())
 }
 
-/// `forkrail git status`.
+/// `orbit git status`.
 pub async fn status(ctx: &Ctx) -> Result<()> {
     let secrets = Secrets::new(ctx);
     let Some(app) = read_app(&secrets).await? else {
-        println!("No GitHub App yet: `forkrail git setup` makes one.");
+        println!("No GitHub App yet: `orbit git setup` makes one.");
         return Ok(());
     };
     println!("{}  {}", app.name, app.html_url);
@@ -399,13 +401,13 @@ pub async fn status(ctx: &Ctx) -> Result<()> {
     Ok(())
 }
 
-/// `forkrail owners ls`.
+/// `orbit owners ls`.
 pub async fn owners_list(ctx: &Ctx) -> Result<()> {
     print_owners(&read_owners(&Secrets::new(ctx)).await?);
     Ok(())
 }
 
-/// `forkrail owners add LOGIN`.
+/// `orbit owners add LOGIN`.
 pub async fn owners_add(ctx: &Ctx, login: &str) -> Result<()> {
     let secrets = Secrets::new(ctx);
     let mut owners = read_owners(&secrets).await?;
@@ -419,7 +421,7 @@ pub async fn owners_add(ctx: &Ctx, login: &str) -> Result<()> {
     Ok(())
 }
 
-/// `forkrail owners rm LOGIN`.
+/// `orbit owners rm LOGIN`.
 pub async fn owners_remove(ctx: &Ctx, login: &str) -> Result<()> {
     let secrets = Secrets::new(ctx);
     let mut owners = read_owners(&secrets).await?;
@@ -431,10 +433,10 @@ pub async fn owners_remove(ctx: &Ctx, login: &str) -> Result<()> {
 
 fn print_owners(owners: &[Owner]) {
     if owners.is_empty() {
-        println!("Owners: none yet. `forkrail owners add GITHUB_USERNAME` lets someone sign in.");
+        println!("Owners: none yet. `orbit owners add GITHUB_USERNAME` lets someone sign in.");
         return;
     }
-    println!("Owners (always let in; change with `forkrail owners add|rm`):");
+    println!("Owners (always let in; change with `orbit owners add|rm`):");
     for owner in owners {
         match &owner.name {
             Some(name) => println!("  {}  {name}", owner.login),
@@ -463,7 +465,7 @@ fn remove_owner(owners: &mut Vec<Owner>, login: &str) -> Result<()> {
         bail!("{login} isn't one of the install's owners");
     };
     if owners.len() == 1 {
-        bail!("{login} is the install's only owner: add another first (`forkrail owners add`)");
+        bail!("{login} is the install's only owner: add another first (`orbit owners add`)");
     }
     owners.remove(at);
     Ok(())
@@ -484,7 +486,7 @@ async fn read_owners(secrets: &Secrets) -> Result<Vec<Owner>> {
 }
 
 async fn write_owners(secrets: &Secrets, owners: &[Owner]) -> Result<()> {
-    secrets.put_install(OWNERS_PARAM, &serde_json::to_string(owners)?, false, "forkrail: the install's owners (GitHub accounts)").await
+    secrets.put_install(OWNERS_PARAM, &serde_json::to_string(owners)?, false, "orbit: the install's owners (GitHub accounts)").await
 }
 
 /// A GitHub username, or an organization's name, as someone typed it.
@@ -547,8 +549,8 @@ fn callbacks(dashboard: &str, more: &[String]) -> Result<Vec<String>> {
 }
 
 fn app_name(given: Option<&str>, base_domain: &str) -> Result<String> {
-    let name = given.map_or_else(|| format!("forkrail ({base_domain})"), |n| n.trim().to_owned());
-    let name = if given.is_none() && name.chars().count() > MAX_NAME { "forkrail".to_owned() } else { name };
+    let name = given.map_or_else(|| format!("orbit ({base_domain})"), |n| n.trim().to_owned());
+    let name = if given.is_none() && name.chars().count() > MAX_NAME { "orbit".to_owned() } else { name };
     if name.is_empty() || name.chars().count() > MAX_NAME {
         bail!("an app's name is 1 to {MAX_NAME} characters");
     }
@@ -561,8 +563,8 @@ fn manifest(name: &str, dashboard: &str, redirect: &str, callbacks: &[String]) -
         "name": name,
         "url": dashboard,
         "description": match crate::place::on_server() {
-            true => "Deploys to your own server with forkrail: sign-in for the dashboard, and deploys from git.",
-            false => "Deploys to your own AWS account with forkrail: sign-in for the dashboard, and deploys from git.",
+            true => "Deploys to your own server with orbit: sign-in for the dashboard, and deploys from git.",
+            false => "Deploys to your own AWS account with orbit: sign-in for the dashboard, and deploys from git.",
         },
         "redirect_url": redirect,
         "callback_urls": callbacks,
@@ -589,10 +591,10 @@ fn escape(text: &str) -> String {
 /// The local page: a form holding the manifest, posted to GitHub as soon as it loads.
 fn page(action: &str, manifest: &Value) -> String {
     format!(
-        r#"<!doctype html><meta charset="utf-8"><title>forkrail: create the GitHub App</title>
+        r#"<!doctype html><meta charset="utf-8"><title>orbit: create the GitHub App</title>
 <body style="font: 16px system-ui, sans-serif; max-width: 34em; margin: 4em auto; padding: 0 1em">
 <h1 style="font-size: 20px">Taking you to GitHub…</h1>
-<p>GitHub will show the app forkrail needs, already filled in. Click <b>Create GitHub App</b> there.</p>
+<p>GitHub will show the app orbit needs, already filled in. Click <b>Create GitHub App</b> there.</p>
 <p>If GitHub asks you to confirm it's you and then shows an empty form, come back to this page and click <b>Continue to GitHub</b>: it opens filled in again.</p>
 <form id="f" method="post" action="{action}">
 <input type="hidden" name="manifest" value="{manifest}">
@@ -604,10 +606,10 @@ fn page(action: &str, manifest: &Value) -> String {
     )
 }
 
-const DONE: &str = r#"<!doctype html><meta charset="utf-8"><title>forkrail: GitHub App created</title>
+const DONE: &str = r#"<!doctype html><meta charset="utf-8"><title>orbit: GitHub App created</title>
 <body style="font: 16px system-ui, sans-serif; max-width: 34em; margin: 4em auto; padding: 0 1em">
 <h1 style="font-size: 20px">The GitHub App is created.</h1>
-<p>You can close this tab: forkrail carries on by itself, in its setup page or your terminal.</p>"#;
+<p>You can close this tab: orbit carries on by itself, in its setup page or your terminal.</p>"#;
 
 /// What the local page server knows: the page, the state GitHub sends back, the key the page's
 /// address carries, and the only `Host` it answers (`127.0.0.1:<port>`).
@@ -659,14 +661,14 @@ async fn answer(request: &Request<Incoming>, local: &Local, codes: &mpsc::Sender
     let field = |name: &str| query.split('&').filter_map(|pair| pair.split_once('=')).find(|(k, _)| *k == name).map(|(_, v)| v.to_owned());
     match request.uri().path() {
         "/" if field("k").as_deref() == Some(local.key.as_str()) => html(StatusCode::OK, &local.page),
-        "/" => html(StatusCode::FORBIDDEN, "Open the address forkrail printed, with its key."),
+        "/" => html(StatusCode::FORBIDDEN, "Open the address orbit printed, with its key."),
         "/created" => {
             match (field("code"), field("state")) {
                 (Some(code), Some(theirs)) if theirs == local.state => {
                     let _ = codes.send(code).await;
                     html(StatusCode::OK, DONE)
                 }
-                _ => html(StatusCode::BAD_REQUEST, "This isn't the answer forkrail is waiting for. Run `forkrail git setup` again."),
+                _ => html(StatusCode::BAD_REQUEST, "This isn't the answer orbit is waiting for. Run `orbit git setup` again."),
             }
         }
         _ => html(StatusCode::NOT_FOUND, "not found"),
@@ -708,14 +710,14 @@ mod tests {
     #[test]
     fn callbacks_are_whole_addresses_once_each() {
         let all = callbacks(
-            "https://forkrail-web.example.com/",
+            "https://orbit-web.example.com/",
             &["https://app.example.com".into(), "http://localhost:3040".into(), "https://app.example.com/auth/github/callback".into()],
         )
         .unwrap();
         assert_eq!(
             all,
             [
-                "https://forkrail-web.example.com/auth/github/callback",
+                "https://orbit-web.example.com/auth/github/callback",
                 "https://app.example.com/auth/github/callback",
                 "http://localhost:3040/auth/github/callback",
             ]
@@ -727,7 +729,7 @@ mod tests {
     #[test]
     fn the_manifest_asks_for_what_sign_in_and_push_deploys_need() {
         let callbacks = callbacks("https://dash.example.com", &[]).unwrap();
-        let m = manifest("forkrail (example.com)", "https://dash.example.com", "http://127.0.0.1:5000/created", &callbacks);
+        let m = manifest("orbit (example.com)", "https://dash.example.com", "http://127.0.0.1:5000/created", &callbacks);
         assert_eq!(m["public"], true, "a private app can be authorized only by its owner");
         assert_eq!(m["callback_urls"][0], "https://dash.example.com/auth/github/callback");
         assert_eq!(m["hook_attributes"]["url"], "https://dash.example.com/api/github/webhook");
@@ -741,8 +743,8 @@ mod tests {
 
     #[test]
     fn names_fit_githubs_limit() {
-        assert_eq!(app_name(None, "example.com").unwrap(), "forkrail (example.com)");
-        assert_eq!(app_name(None, "a-very-long-company-name.example.com").unwrap(), "forkrail");
+        assert_eq!(app_name(None, "example.com").unwrap(), "orbit (example.com)");
+        assert_eq!(app_name(None, "a-very-long-company-name.example.com").unwrap(), "orbit");
         assert_eq!(app_name(Some(" Acme deploys "), "example.com").unwrap(), "Acme deploys");
         assert!(app_name(Some("a name that is far longer than GitHub allows"), "example.com").is_err());
     }

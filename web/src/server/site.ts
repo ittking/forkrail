@@ -1,28 +1,64 @@
-/*
- * The public site: the landing page, docs and comparisons (src/site). It has a
- * host of its own, separate from the dashboard's: DASHBOARD_PUBLIC_SITE on the
- * dashboard's project names it (forkrail.com uses `www.forkrail.com`; several,
- * comma-separated). Unset, there is no site: a self-hosted dashboard stays
- * private and never shows forkrail's own pages.
- *
- * On the site's host `/` is the landing page and the site's pages are anyone's;
- * everything else there moves to the dashboard's own address (the GitHub App's
- * callback host), where signing in happens as before. On the dashboard's address
- * the site's pages move to the site's host.
- */
+import { APPS_DOMAIN, SITE_ORIGIN } from '../site/links.ts'
 
-export const publicHosts = (process.env.DASHBOARD_PUBLIC_SITE ?? '')
-  .split(',')
-  .map((h) => h.trim().toLowerCase())
-  .filter((h) => h && h !== '1' && h !== 'true' && h !== 'on')
+/** Deployment origins must be HTTP(S) origins, with no credentials, paths or queries. */
+function parseOrigin(raw: string | undefined, name: string): URL | undefined {
+  if (!raw?.trim()) return undefined
+  try {
+    const url = new URL(raw.trim())
+    if (
+      (url.protocol === 'https:' || url.protocol === 'http:') &&
+      /^(?:[a-z0-9.-]+|\[[0-9a-f:]+\])$/.test(url.hostname) &&
+      !url.username && !url.password && url.pathname === '/' && !url.search && !url.hash
+    ) return url
+  } catch { /* Report the setting, without logging its value. */ }
+  throw new Error(`${name} must be an HTTP(S) origin`)
+}
 
-export const publicSite = publicHosts.length > 0
+export function readSiteConfig(env: NodeJS.ProcessEnv) {
+  const publicUrl = parseOrigin(env.ORBIT_PUBLIC_ORIGIN, 'ORBIT_PUBLIC_ORIGIN')
+  const consoleUrl = parseOrigin(env.ORBIT_CONSOLE_ORIGIN, 'ORBIT_CONSOLE_ORIGIN')
+  // Explicit configuration replaces the local/development host list.
+  const legacyUrls = publicUrl ? [] : (env.DASHBOARD_PUBLIC_SITE ?? '')
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase())
+    .filter((entry) => entry && entry !== '1' && entry !== 'true' && entry !== 'on')
+    .map((host) => parseOrigin(`${/^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(host) ? 'http' : 'https'}://${host}`, 'DASHBOARD_PUBLIC_SITE')!)
+  const publicHosts = publicUrl ? [publicUrl.host] : legacyUrls.map((url) => url.host)
+  const appsDomain = env.ORBIT_APPS_DOMAIN?.trim().toLowerCase() || APPS_DOMAIN
+  if (!/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(appsDomain)) {
+    throw new Error('ORBIT_APPS_DOMAIN must be a DNS name')
+  }
+  if (consoleUrl && publicHosts.includes(consoleUrl.host)) {
+    throw new Error('The public and console origins must use different hosts')
+  }
+  if ([publicUrl, consoleUrl].some((url) => url && (url.hostname === appsDomain || url.hostname.endsWith('.' + appsDomain)))) {
+    throw new Error('The public and console origins must be outside ORBIT_APPS_DOMAIN')
+  }
+  return {
+    publicOrigin: publicUrl?.origin ?? legacyUrls[0]?.origin ?? SITE_ORIGIN,
+    publicHosts,
+    publicSite: publicHosts.length > 0,
+    consoleOrigin: consoleUrl?.origin,
+    consoleHost: consoleUrl?.host,
+    appsDomain,
+  }
+}
+
+export const { publicOrigin, publicHosts, publicSite, consoleOrigin, consoleHost, appsDomain } = readSiteConfig(process.env)
+
+export function requestHost(request: Request): string {
+  return (request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? new URL(request.url).host).toLowerCase()
+}
 
 export function isPublicHost(host: string): boolean {
   return publicHosts.includes(host.toLowerCase())
 }
 
-/** The site's own pages; `/` is the landing page on the site's host only (routes/_app.tsx). `/install` and `/install.ps1` are the CLI's installers (routes/install.ts, routes/install[.]ps1.ts), `/server` a server's (routes/server.ts), `/download/mac` the Mac app (routes/download.mac.ts), `/sitemap.xml`, `/robots.txt`, `/llms.txt`, `/llms-full.txt`, and `/ai.txt` for search engines and AI agents. */
+export function unsupportedDownload(pathname: string): boolean {
+  return /^\/(?:install\.ps1|download\/mac)\/?$/.test(pathname)
+}
+
+/** Paths served by the public site. The root is also shared with the console. */
 export function sitePage(pathname: string): boolean {
   return (
     pathname === '/sitemap.xml' ||
@@ -32,9 +68,7 @@ export function sitePage(pathname: string): boolean {
     pathname === '/llms-full.txt' ||
     pathname === '/ai.txt' ||
     pathname === '/install' ||
-    pathname === '/install.ps1' ||
     pathname === '/server' ||
-    pathname === '/download/mac' ||
     pathname === '/docs' ||
     pathname.startsWith('/docs/') ||
     pathname === '/frameworks' ||

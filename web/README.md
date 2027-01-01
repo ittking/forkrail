@@ -1,16 +1,16 @@
 <p align="center">
-  <a href="https://forkrail.com">
+  <a href="https://orbit.oopc.cc">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="brand/forkrail-logo-white.svg">
-      <img src="brand/forkrail-logo-black.svg" alt="forkrail" width="72" height="72">
+      <source media="(prefers-color-scheme: dark)" srcset="brand/orbit-logo-white.svg">
+      <img src="brand/orbit-logo-black.svg" alt="orbit" width="72" height="72">
     </picture>
   </a>
 </p>
 
-<h1 align="center">forkrail dashboard</h1>
+<h1 align="center">Orbit dashboard</h1>
 
 <p align="center">
-  The dashboard for <a href="https://github.com/forkrail/forkrail">forkrail</a>, the open source Vercel and Netlify alternative that runs on your own AWS account or VPS
+  The dashboard for <a href="https://github.com/ittking/orbit">orbit</a>, the open source Vercel and Netlify alternative that runs on your own AWS account or VPS
 </p>
 
 <p align="center">
@@ -22,11 +22,11 @@
 </p>
 
 <p align="center">
-  <a href="https://forkrail.com"><b>Website</b></a>
+  <a href="https://orbit.oopc.cc"><b>Website</b></a>
   &nbsp;·&nbsp;
-  <a href="https://forkrail.com/docs/open-source"><b>Docs</b></a>
+  <a href="https://orbit.oopc.cc/docs"><b>Docs</b></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/forkrail/forkrail#quickstart"><b>Install forkrail</b></a>
+  <a href="https://github.com/ittking/orbit#quickstart"><b>Install orbit</b></a>
   &nbsp;·&nbsp;
   <a href="docs/design.md"><b>How it's built</b></a>
 </p>
@@ -34,7 +34,7 @@
 <br>
 
 <p align="center">
-  <img src="public/screens/projects.webp" alt="The forkrail dashboard: a team's projects with their latest deployments, traffic and this month's usage" width="100%">
+  <img src="public/screens/projects.webp" alt="The orbit dashboard: a team's projects with their latest deployments, traffic and this month's usage" width="100%">
 </p>
 
 ## What's in it
@@ -50,7 +50,7 @@ Everything you'd look for on a hosting platform, where you'd expect to find it:
 - **Usage and spend.** On AWS, what each project cost this month, item by item and day by day, and the budgets that pause a project when one is reached. On a server, what its processor, memory and disk are busy with.
 - **Team.** GitHub sign-in, owners and members, notifications, email and webhooks.
 
-It also serves [forkrail.com](https://forkrail.com)'s landing page and docs (`src/site/`). They're off unless you turn them on, so your own dashboard never shows them.
+It also serves [orbit.oopc.cc](https://orbit.oopc.cc)'s landing page and docs (`src/site/`). They're off unless you turn them on, so your own dashboard never shows them.
 
 <table>
   <tr>
@@ -65,29 +65,29 @@ It also serves [forkrail.com](https://forkrail.com)'s landing page and docs (`sr
 
 ## Using it
 
-You don't need to build or host this repository yourself. `forkrail install` sets the dashboard up along with the rest of forkrail: on your server at `https://ADDRESS:4747` or at your domain, in your AWS account at `https://dashboard.<your-domain>`. Every forkrail release includes it already built. Start with the [quickstart](https://github.com/forkrail/forkrail#quickstart).
+You don't need to build or host this repository yourself. `orbit install` sets the dashboard up along with the rest of orbit: on your server at `https://ADDRESS:4747` or at your domain, in your AWS account at `https://dashboard.<your-domain>`. Every orbit release includes it already built. Start with the [quickstart](https://github.com/ittking/orbit#quickstart).
 
 ## Develop
 
-You need Node.js 22 or newer.
+You need Node.js 24 or newer.
 
 ```bash
 npm install
-FORKRAIL_DATA=sample npm run dev    # http://localhost:3040, on sample data
+ORBIT_DATA=sample npm run dev    # http://localhost:3040, on sample data
 npm run typecheck
 ```
 
-`FORKRAIL_DATA=sample` runs every page on seeded sample data (the Acme team), so you need no AWS account to work on the interface. Without it, the dashboard reads a real forkrail install: it needs AWS credentials for the install's account (an `aws login` session, or `FORKRAIL_AWS_PROFILE`), and your address allowed on the install's analytics box. [docs/design.md](docs/design.md) explains where each page's data comes from.
+`ORBIT_DATA=sample` runs every page on seeded sample data (the Acme team), so you need no AWS account to work on the interface. Without it, the dashboard reads a real orbit install: it needs AWS credentials for the install's account (an `aws login` session, or `ORBIT_AWS_PROFILE`), and your address allowed on the install's analytics box. [docs/design.md](docs/design.md) explains where each page's data comes from.
 
 To see the public site locally as well:
 
 ```bash
-FORKRAIL_DATA=sample DASHBOARD_PUBLIC_SITE=127.0.0.1:3040 npm run dev
+ORBIT_DATA=sample DASHBOARD_PUBLIC_SITE=127.0.0.1:3040 npm run dev
 ```
 
 The site is then on `http://127.0.0.1:3040` and the dashboard on `http://localhost:3040`.
 
-To try your changes on a real install, deploy this folder as a forkrail project the way any site is deployed: `forkrail deploy` builds it with Nitro and runs it on forkrail's Node runtime. `deploy/aws/dashboard.sh` in the [forkrail repository](https://github.com/forkrail/forkrail) does it with the role and settings the dashboard needs.
+To try your changes on a real install, deploy this folder as an Orbit project the way any site is deployed: `orbit deploy` builds it with Nitro and runs it on orbit's Node runtime. `deploy/aws/dashboard.sh` in the [orbit repository](https://github.com/ittking/orbit) does it with the role and settings the dashboard needs.
 
 ## How it's built
 
@@ -98,12 +98,12 @@ TanStack Start (React 19, Vite, Nitro), Tailwind CSS 4 and shadcn/ui, with fonts
 | `src/routes/` | File routes. `_app.*` are team pages, `_app.projects.$project.*` a project's, `_app.settings.*` the team settings. |
 | `src/components/` | The pages' parts. `ui/` holds the shadcn/ui components. |
 | `src/lib/api.ts` | The server functions every page reads and every change goes through, with their input checks. |
-| `src/server/` | Server-only code: forkrail's state in S3, ClickHouse queries, sign-in, the control function, GitHub webhooks. |
+| `src/server/` | Server-only code: orbit's state in S3, ClickHouse queries, sign-in, the control function, GitHub webhooks. |
 | `src/lib/data/fixtures.ts`, `src/server/*sample*.ts` | The sample data. |
-| `src/site/` | forkrail.com's landing page and docs. |
+| `src/site/` | apps.oopc.cc's landing page and docs. |
 | `docs/design.md` | How the dashboard looks and works underneath, page by page. |
 
-The dashboard never changes anything in AWS itself. Reads go straight to AWS with a read-only role, or on a server to forkrail's own store, which answers the same requests. Changes (promote, roll back, settings, env vars) go to forkrail's control function, which checks who asked and does the work.
+The dashboard never changes anything in AWS itself. Reads go straight to AWS with a read-only role, or on a server to orbit's own store, which answers the same requests. Changes (promote, roll back, settings, env vars) go to orbit's control function, which checks who asked and does the work.
 
 ## Contributing
 
@@ -115,4 +115,4 @@ Please report security problems privately, not in a public issue: use this repos
 
 ## Licence
 
-Open source under the [Apache License 2.0](LICENSE). The forkrail name and logo aren't covered by the licence.
+Open source under the [Apache License 2.0](LICENSE). The orbit name and logo aren't covered by the licence.

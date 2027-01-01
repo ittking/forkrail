@@ -1,5 +1,5 @@
 //! `daemons` in `vercel.json`: programs a deployment keeps running beside its app, or alone
-//! (`forkrail_common::daemons`). Here they're read and their files packaged.
+//! (`orbit_common::daemons`). Here they're read and their files packaged.
 //!
 //! On Vercel each is an image built from a Dockerfile (`entrypoint`). Here it's a `command` run in
 //! the project as its own build left it, on the system and language its app runs on.
@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
-use forkrail_common::daemons::{DEFAULT_GRACE_S, Daemon, FOLDER, MAX_DAEMONS, MAX_INSTANCES, MAX_NAME, valid_name};
+use orbit_common::daemons::{DEFAULT_GRACE_S, Daemon, FOLDER, MAX_DAEMONS, MAX_INSTANCES, MAX_NAME, valid_name};
 use serde_json::Value;
 
 use crate::package::{self, Entry, Source};
@@ -20,7 +20,7 @@ const MAX_ARGUMENTS: usize = 128;
 const MAX_ARGUMENT: usize = 4096;
 const MAX_GRACE_S: u64 = 3600;
 /// What a build leaves that no program reads.
-const NOT_READ: [&str; 6] = [".next/cache", "node_modules/.cache", ".turbo", ".nx/cache", ".forkrail", "target"];
+const NOT_READ: [&str; 6] = [".next/cache", "node_modules/.cache", ".turbo", ".nx/cache", ".orbit", "target"];
 
 /// The daemons in a configuration, checked, and what to say of keys that do nothing here. `memory_mb`
 /// is what one gets that doesn't say. Only a `server` runs them.
@@ -31,7 +31,7 @@ pub fn read(config: Option<&Value>, memory_mb: u32, server: bool) -> Result<(Vec
         return Ok(Default::default());
     }
     if !server {
-        bail!("`{KEY}`: programs that always run need forkrail on a server of your own. On AWS an app runs on Lambda, which runs it only while it answers requests: use a queue's consumer (`experimentalTriggers`) or `crons` there");
+        bail!("`{KEY}`: programs that always run need orbit on a server of your own. On AWS an app runs on Lambda, which runs it only while it answers requests: use a queue's consumer (`experimentalTriggers`) or `crons` there");
     }
     if all.len() > MAX_DAEMONS {
         bail!("`{KEY}`: a project may have at most {MAX_DAEMONS}");

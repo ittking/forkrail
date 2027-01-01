@@ -19,7 +19,7 @@ function CellView({ cell, ours }: { cell: Cell; ours: boolean }) {
 export function CompareHubPage() {
   const { COMPARISONS } = useSiteContent()
   const tx = useSiteText()
-  const COLUMNS = ['forkrail', 'Vercel', 'Netlify', tx('AWS on your own')] as const
+  const COLUMNS = ['orbit', 'Vercel', 'Netlify', tx('AWS on your own')] as const
 
   const MATRIX: { question: string; cells: [Cell, Cell, Cell, Cell] }[] = [
     { question: tx('Where do my apps run?'), cells: [{ text: tx('Your AWS') }, { text: tx('Vercel’s cloud') }, { text: tx('Netlify’s cloud') }, { text: tx('Your AWS') }] },
@@ -38,7 +38,7 @@ export function CompareHubPage() {
       <FrameSection topRule={false} inner="px-5 pt-12 pb-14 sm:px-10 sm:pt-16 sm:pb-16">
         <Eyebrow>{tx("Compare")}</Eyebrow>
         <h1 className="font-statement mt-4 max-w-3xl text-[clamp(2rem,3.8vw,3rem)] leading-[1.1] text-foreground">
-          {tx("How forkrail compares, in plain terms.")}
+          {tx("How orbit compares, in plain terms.")}
         </h1>
         <p className="mt-5 max-w-[62ch] text-base leading-relaxed text-muted-foreground sm:text-[17px]">
           {tx("Where your code runs, who bills you, and what is built in. And when another option is the better pick.")}

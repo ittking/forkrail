@@ -1,7 +1,7 @@
 // npm test
 //
 // The default firewall rules (src/lib/default-rules.ts): the list is the routers' (default-rules.json,
-// a copy of forkrail's crates/common/src/default-rules.json), every example is blocked by its own rule
+// a copy of orbit's crates/common/src/default-rules.json), every example is blocked by its own rule
 // and no real visitor's path by a rule on by default (the routers' own tests check the same in Rust),
 // the dashboard sends only a known rule to the control function, the sample data turns them on and
 // off as the control function does, and the docs list them all.
@@ -15,7 +15,7 @@ const { checkFirewallOp, ruleLabel } = await import('../src/lib/firewall.ts')
 const { sampleDefaultRules, setSampleDefaultRule, setSampleDefaultRules } = await import('../src/server/default-rules-sample.ts')
 const { SECURITY_PAGES } = await import('../src/site/data/doc-pages/security.ts')
 
-/** The path as the routers match it: percent-decoded, empty segments dropped (forkrail-common `firewall::normalize_path`). */
+/** The path as the routers match it: percent-decoded, empty segments dropped (orbit-common `firewall::normalize_path`). */
 function normalize(raw: string): string {
   let decoded = raw
   try {
@@ -96,5 +96,5 @@ test('the docs list every rule, where the dashboard links, and name no infrastru
   const rows = section.blocks.flatMap((b) => (b.type === 'table' ? b.rows : []))
   assert.deepEqual(rows.map((r) => r[0]), [...DEFAULT_RULES.filter((r) => r.on), ...DEFAULT_RULES.filter((r) => !r.on)].map((r) => `**${r.name}**`), 'every rule, on ones first')
   const words = JSON.stringify(section) + readFileSync(new URL('../src/components/firewall-defaults.tsx', import.meta.url), 'utf8')
-  for (const banned of [/\bAWS\b/, /Amazon/i, /admin\.forkrail/i, /admin view/i, /Lambda/, /EC2/]) assert.doesNotMatch(words, banned)
+  for (const banned of [/\bAWS\b/, /Amazon/i, /admin\.orbit/i, /admin view/i, /Lambda/, /EC2/]) assert.doesNotMatch(words, banned)
 })

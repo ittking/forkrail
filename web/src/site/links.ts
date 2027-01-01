@@ -1,16 +1,20 @@
-/** Where the site sends people to get forkrail: one place, so the landing, navbar and footer agree. */
+/** Default public addresses. The web server can select deployment-specific origins. */
+export const SITE_ORIGIN = 'https://orbit.oopc.cc'
+export const CONSOLE_ORIGIN = 'https://console.orbit.oopc.cc'
+export const APPS_DOMAIN = 'apps.oopc.cc'
+export const GITHUB_URL = 'https://github.com/ittking/orbit'
 
-/** The CLI's installer for macOS and Linux (routes/install.ts redirects to the newest release's install.sh). */
-export const INSTALL_COMMAND = 'curl -fsSL https://forkrail.com/install | sh'
+export const releaseAsset = (name: string) => `${GITHUB_URL}/releases/latest/download/${name}`
+export const installCommand = (origin = SITE_ORIGIN) => `curl -fsSL ${origin}/install | sh`
+export const serverInstallCommand = (origin = SITE_ORIGIN) => `curl -fsSL ${origin}/server | sudo sh`
 
-/** The CLI's installer for Windows, in PowerShell (routes/install[.]ps1.ts redirects to the newest release's install.ps1). */
-export const WINDOWS_INSTALL_COMMAND = 'irm https://forkrail.com/install.ps1 | iex'
+/** The root loader carries the configured addresses into SSR and client navigation. */
+export function siteOriginFrom(matches?: readonly { loaderData?: unknown }[]) {
+  return (matches?.[0]?.loaderData as { publicOrigin?: string } | undefined)?.publicOrigin ?? SITE_ORIGIN
+}
 
-/** Forkrail.app for macOS (routes/download.mac.ts redirects to the newest release's Forkrail.dmg). */
-export const MAC_DOWNLOAD = '/download/mac'
-
-/** The public repository: releases, the installer and the Mac app. */
-export const GITHUB_URL = 'https://github.com/forkrail/forkrail'
-
-/** The public site's address: canonical links, the sitemap and structured data name pages under it. */
-export const SITE_ORIGIN = 'https://www.forkrail.com'
+/** Keep the published installer paths while allowing a deployment's public origin. */
+export function installerLinks(text: string, origin: string): string {
+  return text.replaceAll(`${SITE_ORIGIN}/`, (match, index) =>
+    /^(?:install|server)(?:[\s`"']|$)/.test(text.slice(index + match.length)) ? `${origin}/` : match)
+}

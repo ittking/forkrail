@@ -27,6 +27,7 @@ import { lookup } from 'node:dns/promises'
 import { request as httpsRequest } from 'node:https'
 import { isIP } from 'node:net'
 
+import { consoleOrigin, publicOrigin } from '../site.ts'
 import { networkOf, publicAddress } from '../../lib/addresses.ts'
 import { accountOf, audited, digest, retrying, type Actor } from '../accounts.ts'
 import { memberOf } from '../tokens.ts'
@@ -34,7 +35,7 @@ import type { Role, TerminalAccount } from '../auth.ts'
 import { Cancelled, check, get, keys, ofUser, put, remove, transact, ttl, update, write, type Item } from '../web-table.ts'
 
 /** The one scope: what the person's role lets them do with the tools there are (tools.ts). */
-export const SCOPE = 'forkrail'
+export const SCOPE = 'orbit'
 export const ACCESS_PREFIX = 'frm_'
 const REFRESH_PREFIX = 'frr_'
 const CLIENT_PREFIX = 'frc_'
@@ -63,6 +64,7 @@ const SECRET = /^(?:fr[mr]_)?[\w-]{43}$/
 
 /** The dashboard's own address, the issuer: what the request came to (the routers set the host they matched, whatever a visitor sent). */
 export function issuerOf(request: Request): string {
+  if (consoleOrigin) return consoleOrigin
   const url = new URL(request.url)
   const named = (request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? url.host).toLowerCase()
   const host = /^[a-z0-9.-]+(:\d{1,5})?$/.test(named) ? named : url.host
@@ -80,8 +82,8 @@ export function resourceMetadata(issuer: string) {
     authorization_servers: [issuer],
     scopes_supported: [SCOPE],
     bearer_methods_supported: ['header'],
-    resource_name: 'Forkrail',
-    resource_documentation: 'https://www.forkrail.com/docs/open-source/agents',
+    resource_name: 'Orbit',
+    resource_documentation: `${publicOrigin}/docs/agents`,
   }
 }
 
@@ -102,7 +104,7 @@ export function serverMetadata(issuer: string) {
     revocation_endpoint_auth_methods_supported: ['none'],
     client_id_metadata_document_supported: true,
     authorization_response_iss_parameter_supported: true,
-    service_documentation: 'https://www.forkrail.com/docs/open-source/agents',
+    service_documentation: `${publicOrigin}/docs/agents`,
   }
 }
 
@@ -212,7 +214,7 @@ const SAMPLE_CLIENTS: Record<string, Client> = {
 /** The app `clientId` names: its metadata document, or one registered here. */
 export async function clientOf(clientId: string): Promise<Client | null> {
   if (typeof clientId !== 'string' || !clientId || clientId.length > 500) return null
-  if (process.env.FORKRAIL_DATA === 'sample') return SAMPLE_CLIENTS[clientId] ?? null
+  if (process.env.ORBIT_DATA === 'sample') return SAMPLE_CLIENTS[clientId] ?? null
   if (clientId.startsWith('https://')) {
     const hit = documents.get(clientId)
     if (hit && Date.now() < hit.until) return hit.client
@@ -257,7 +259,7 @@ async function readDocument(url: string): Promise<Client | null> {
       u,
       {
         method: 'GET',
-        headers: { accept: 'application/json', 'user-agent': 'forkrail-oauth' },
+        headers: { accept: 'application/json', 'user-agent': 'orbit-oauth' },
         agent: false,
         signal: AbortSignal.timeout(5000),
         lookup: (host, options, done) => {
@@ -370,7 +372,7 @@ async function examine(ask: Ask, issuer: string): Promise<{ checked: Checked; cl
   const no = (error: string) => ({ checked: { ok: false as const, error }, client: null })
   if (!ask.client_id) return no('The app didn’t say who it is (no client_id).')
   const client = await lookups.client(ask.client_id)
-  if (!client) return no('That app isn’t known here: its registration has ended, or its details couldn’t be read. Add Forkrail to it again.')
+  if (!client) return no('That app isn’t known here: its registration has ended, or its details couldn’t be read. Add Orbit to it again.')
   // Always said, never filled in from the app's details: those could change between the page and the yes.
   const redirect = ask.redirect_uri
   if (!redirect) return no('The app didn’t say where to go back to (no redirect_uri).')
@@ -467,7 +469,7 @@ function minted(grantId: string, client: string, now: number) {
 async function endCopied(grantId: string, what: string) {
   const grant = await get(keys.mcpGrant(grantId))
   if (!grant) return
-  await retrying(() => transact([remove(keys.mcpGrant(grantId)), audited({ userId: null, login: 'forkrail' }, 'mcp_ended', grant.name, { why: `${what} was used twice`, user: grant.uid })]))
+  await retrying(() => transact([remove(keys.mcpGrant(grantId)), audited({ userId: null, login: 'orbit' }, 'mcp_ended', grant.name, { why: `${what} was used twice`, user: grant.uid })]))
   console.warn(`oauth: ${what} was used a second time; grant ${grantId} ended`)
 }
 

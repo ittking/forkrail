@@ -14,7 +14,7 @@ export const Route = createFileRoute('/_app/storage/')({
     void context.queryClient.prefetchQuery(q.databases())
   },
   pendingComponent: StoragePending,
-  head: () => ({ meta: [{ title: 'Storage – forkrail' }] }),
+  head: () => ({ meta: [{ title: 'Storage – orbit' }] }),
   component: () => (
     <Page>
       <StorageList />

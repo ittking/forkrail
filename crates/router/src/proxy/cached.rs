@@ -24,8 +24,8 @@ use super::*;
 use super::nextjs as nextjs_headers;
 use crate::cache::peers::{Answer, Ask, Op, Reply};
 use crate::cache::{self, Entry, Flight, FlightGuard, Freshness, Link, Meta, ResponseCache, Scope, Status};
-use forkrail_common::rules::Prerender;
-use forkrail_common::rules::prerender::{BYPASS_COOKIE, REVALIDATE_HEADER, REVALIDATE_IF_GENERATED_HEADER, ROUTE_MATCHES_HEADER};
+use orbit_common::rules::Prerender;
+use orbit_common::rules::prerender::{BYPASS_COOKIE, REVALIDATE_HEADER, REVALIDATE_IF_GENERATED_HEADER, ROUTE_MATCHES_HEADER};
 
 /// How long an edge waits for home to say whether it has a page, when a fallback could be served
 /// at once instead.
@@ -110,12 +110,12 @@ fn scope_of(pool: &Pool) -> Scope<'_> {
     Scope { project: pool.project(), environment: &pool.config().environment }
 }
 
-/// `FORKRAIL_PAGES_VISITOR_HEADERS` (main.rs): `strip` (the default) makes pages without the
+/// `ORBIT_PAGES_VISITOR_HEADERS` (main.rs): `strip` (the default) makes pages without the
 /// visitor's `Cookie` and `Authorization`, so a page that reads them can't keep one visitor's view
 /// for all; `pass` sends them, as the request came.
 pub(crate) fn pages_strip_visitor() -> bool {
     static STRIP: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *STRIP.get_or_init(|| std::env::var("FORKRAIL_PAGES_VISITOR_HEADERS").map_or(true, |v| v != "pass"))
+    *STRIP.get_or_init(|| std::env::var("ORBIT_PAGES_VISITOR_HEADERS").map_or(true, |v| v != "pass"))
 }
 
 /// The request goes to the function as it is, its answer told `label`.
@@ -782,7 +782,7 @@ async fn prerender_of(proxy: &Proxy, target: &crate::registry::Target, function:
 /// two routers' lines can be matched.
 fn peer_log(ask: &Ask, host: &str, target: &crate::registry::Target, pool: &Pool, head: &UpstreamHead) -> AccessLog {
     let mut log = AccessLog::spent();
-    log.request_id = if ask.request_id.is_empty() { forkrail_common::quick_id() } else { ask.request_id.clone() };
+    log.request_id = if ask.request_id.is_empty() { orbit_common::quick_id() } else { ask.request_id.clone() };
     log.entry = super::Entry::Https;
     log.host = host.to_owned();
     log.deployment = Some(ask.deployment.clone());
@@ -1021,7 +1021,7 @@ fn own_headers(headers: &HeaderMap) -> HeaderMap {
     let mut own = headers.clone();
     own.remove(REQUEST_ID);
     own.remove(DEPLOYMENT_HEADER);
-    own.remove(forkrail_common::EDGE_TAG_HEADER);
+    own.remove(orbit_common::EDGE_TAG_HEADER);
     strip_hop_by_hop(&mut own);
     own
 }
@@ -1226,7 +1226,7 @@ fn copy(head: &UpstreamHead, method: Method) -> UpstreamHead {
 /// The access log line of a request the router makes itself, from the one that set it off.
 fn background(log: &AccessLog, pool: &Pool) -> AccessLog {
     let mut own = AccessLog::spent();
-    own.request_id = forkrail_common::quick_id();
+    own.request_id = orbit_common::quick_id();
     own.entry = log.entry;
     own.host = log.host.clone();
     own.deployment = log.deployment.clone();
@@ -1330,7 +1330,7 @@ async fn fallback_page(proxy: &Proxy, cache: &ResponseCache, prerender: &Prerend
             parts.headers.insert(name, value);
         }
     }
-    parts.headers.remove("x-forkrail-cache");
+    parts.headers.remove("x-orbit-cache");
     route.apply(&mut parts.status, &mut parts.headers);
     let label = if lost { Status::Stale } else { Status::Prerender };
     cache::client_headers(&mut parts.headers, cache.defaults);
@@ -1366,7 +1366,7 @@ mod tests {
         }
         // A page is the routers' to revalidate; a tagged answer is purged by tag here only.
         assert_eq!(edge_keep(&entry(Some(61_000), true, None), 1_000), None);
-        for name in ["vercel-cache-tag", "netlify-cache-tag", "cache-tag", "forkrail-cache-tag"] {
+        for name in ["vercel-cache-tag", "netlify-cache-tag", "cache-tag", "orbit-cache-tag"] {
             assert_eq!(edge_keep(&entry(Some(61_000), false, Some((name, "posts"))), 1_000), None, "{name}");
         }
     }
@@ -1413,7 +1413,7 @@ mod tests {
     }
 
     /// What the cache adds to a request, on this machine:
-    /// `cargo test --release -p forkrail-router cost_per_request -- --ignored --nocapture`.
+    /// `cargo test --release -p orbit-router cost_per_request -- --ignored --nocapture`.
     #[test]
     #[ignore]
     fn cost_per_request() {
@@ -1435,7 +1435,7 @@ mod tests {
             // for the client, and kept.
             let started = std::time::Instant::now();
             for i in 0..n {
-                let base = cache::cdn_key("dep-1", &Method::GET, "app.forkrail.com", &format!("/page?i={i}"), &request);
+                let base = cache::cdn_key("dep-1", &Method::GET, "app.apps.oopc.cc", &format!("/page?i={i}"), &request);
                 let names = cache.vary_of(&base);
                 let hash = cache::hash(&cache::with_vary(&base, names.as_deref().unwrap_or(&[]), &request));
                 assert!(cache.get("dep-1", &hash, false).await.is_none());
@@ -1452,11 +1452,11 @@ mod tests {
             let miss = started.elapsed() / n;
             let last = format!("/page?i={}", n - 1);
             // A hit: the key, the lookup, and the answer made from what's kept.
-            let base = cache::cdn_key("dep-1", &Method::GET, "app.forkrail.com", &last, &request);
+            let base = cache::cdn_key("dep-1", &Method::GET, "app.apps.oopc.cc", &last, &request);
             let started = std::time::Instant::now();
             let mut bytes = 0usize;
             for _ in 0..n {
-                let base = cache::cdn_key("dep-1", &Method::GET, "app.forkrail.com", &last, &request);
+                let base = cache::cdn_key("dep-1", &Method::GET, "app.apps.oopc.cc", &last, &request);
                 let names = cache.vary_of(&base);
                 let hash = cache::hash(&cache::with_vary(&base, names.as_deref().unwrap_or(&[]), &request));
                 let entry = cache.get("dep-1", &hash, false).await.unwrap();
@@ -1476,14 +1476,14 @@ mod tests {
             let (entries, used) = cache.memory_use();
             // A page served from memory: the lookup (which also marks it used on disk) and the
             // answer made from it.
-            let dir = std::env::temp_dir().join(format!("forkrail-bench-{}", forkrail_common::random_hex(6)));
+            let dir = std::env::temp_dir().join(format!("orbit-bench-{}", orbit_common::random_hex(6)));
             let pages = ResponseCache::new(1 << 20, 32 << 20, Some(cache::Disk::open(dir.clone(), 1 << 30, 0).unwrap()), None, true);
             let entry = Entry { status: StatusCode::OK, headers: answer.clone(), body: body.clone(), stored_ms: cache::now_ms(), fresh_until: None, stale_until: None, deployment: "dep-1".into(), group: None, page: true, local: false };
-            let page_hash = cache::hash(&cache::page_key("dep-1", "app.forkrail.com", "/blog/[slug]", "slug=a"));
+            let page_hash = cache::hash(&cache::page_key("dep-1", "app.apps.oopc.cc", "/blog/[slug]", "slug=a"));
             pages.put(&page_hash, entry, None);
             let started = std::time::Instant::now();
             for _ in 0..n {
-                let hash = cache::hash(&cache::page_key("dep-1", "app.forkrail.com", "/blog/[slug]", "slug=a"));
+                let hash = cache::hash(&cache::page_key("dep-1", "app.apps.oopc.cc", "/blog/[slug]", "slug=a"));
                 let entry = pages.get("dep-1", &hash, true).await.unwrap();
                 let label = label_of(&pages, &entry, Scope { project: "shop", environment: "production" }).unwrap();
                 let response = respond(&pages, entry.status, entry.headers.clone(), entry.body.clone(), entry.age(cache::now_ms()), label, &Method::GET, Some(&request), &route);
@@ -1500,7 +1500,7 @@ mod tests {
             let tagged = ResponseCache::new(64 << 20, 1 << 20, None, None, true);
             let mut with_tags = answer.clone();
             with_tags.insert(cache::CACHE_TAG, HeaderValue::from_static("product-123,products,astro-path:/p"));
-            let base = cache::cdn_key("dep-1", &Method::GET, "app.forkrail.com", "/p", &request);
+            let base = cache::cdn_key("dep-1", &Method::GET, "app.apps.oopc.cc", "/p", &request);
             let keep = Keep { deployment: "dep-1".into(), what: What::Cdn { base: base.clone(), request: request.clone() }, guard: None, from: None, local: false };
             let (hash, mut entry, _) = plan(&tagged, &keep, StatusCode::OK, with_tags.clone(), &with_tags, cache::now_ms()).unwrap();
             entry.body = body.clone();
@@ -1523,7 +1523,7 @@ mod tests {
             };
             hit_with_marks("no purge anywhere");
             let purge = |project: &str, tags: Vec<String>| {
-                let p = forkrail_common::purge::Purge { op: forkrail_common::purge::PurgeOp::Invalidate, tags, src_images: false, target: None, deadline_s: None, at_ms: 1, by: None };
+                let p = orbit_common::purge::Purge { op: orbit_common::purge::PurgeOp::Invalidate, tags, src_images: false, target: None, deadline_s: None, at_ms: 1, by: None };
                 tagged.take_marks(&cache::TagMarks::marks_of(project, &p), None);
             };
             for i in 0..100 {
@@ -1607,7 +1607,7 @@ mod tests {
             let mut h = HeaderMap::new();
             h.insert(CONTENT_TYPE, HeaderValue::from_static("text/html; charset=utf-8"));
             h.insert(hyper::header::CACHE_CONTROL, HeaderValue::from_static("s-maxage=5, stale-while-revalidate"));
-            h.insert(HeaderName::from_static(forkrail_common::next::CACHE_HEADER), HeaderValue::from_static(label));
+            h.insert(HeaderName::from_static(orbit_common::next::CACHE_HEADER), HeaderValue::from_static(label));
             h
         };
         let stale = answer("STALE");
@@ -1624,7 +1624,7 @@ mod tests {
         }
         // Another app's answer is unchanged.
         let mut other = answer("STALE");
-        other.remove(forkrail_common::next::CACHE_HEADER);
+        other.remove(orbit_common::next::CACHE_HEADER);
         assert!(!stale_by_next(&other) && plan(&cache, &cdn, StatusCode::OK, other.clone(), &other, 0).is_some());
     }
 }

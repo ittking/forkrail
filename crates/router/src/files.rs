@@ -1,4 +1,4 @@
-//! Files on the router (`forkrail_common::files` has the design): an install's file stores, which
+//! Files on the router (`orbit_common::files` has the design): an install's file stores, which
 //! apps use through `@vercel/blob` unchanged, served from the install's bucket.
 //!
 //! **Where.** The install's storage host (`Routes::storage_host`, `storage.<base domain>`) is
@@ -23,8 +23,8 @@
 //! - **An expired file** (`ttlDays`, `setTtl`) is gone at once for every read; the daily
 //!   retention run deletes it from the bucket (`crates/cli/src/files.rs`).
 //!
-//! **Tokens** are checked against the token key (`/forkrail/files/token-key` in SSM, under the
-//! install key; `FORKRAIL_FILES_TOKEN_KEY` instead on a router of one's own), kept five minutes,
+//! **Tokens** are checked against the token key (`/orbit/files/token-key` in SSM, under the
+//! install key; `ORBIT_FILES_TOKEN_KEY` instead on a router of one's own), kept five minutes,
 //! and the store's entry in the routing table, which names the tokens that work.
 //!
 //! **Spend.** Each request is logged and its bytes counted as a request of `files:<id>`; its S3
@@ -39,8 +39,8 @@ use std::time::{Duration, Instant};
 
 use arc_swap::ArcSwap;
 use bytes::Bytes;
-use forkrail_common::files::{self as wire, Access, CONTROL_TOKEN, StoreRef};
-use forkrail_common::routes::{Routes, normalize_host};
+use orbit_common::files::{self as wire, Access, CONTROL_TOKEN, StoreRef};
+use orbit_common::routes::{Routes, normalize_host};
 use http_body_util::{BodyExt, Empty, Full};
 use hyper::body::Incoming;
 use hyper::header::{
@@ -73,13 +73,13 @@ pub fn get() -> Option<&'static Arc<Files>> {
 }
 
 /// Serve Files from `bucket` (the home bucket, `files/`), its token key from SSM in the home
-/// region (or `FORKRAIL_FILES_TOKEN_KEY`).
+/// region (or `ORBIT_FILES_TOKEN_KEY`).
 pub fn init(bucket: Bucket, ssm: Option<aws_sdk_ssm::Client>, routes: &Routes) {
-    let source = match std::env::var("FORKRAIL_FILES_TOKEN_KEY").ok().filter(|k| !k.trim().is_empty()) {
+    let source = match std::env::var("ORBIT_FILES_TOKEN_KEY").ok().filter(|k| !k.trim().is_empty()) {
         Some(hex) => match wire::key_from_hex(&hex) {
             Some(key) => KeySource::Fixed(Arc::new(key)),
             None => {
-                warn!("files: FORKRAIL_FILES_TOKEN_KEY isn't a key (64 hex digits): Files stays off");
+                warn!("files: ORBIT_FILES_TOKEN_KEY isn't a key (64 hex digits): Files stays off");
                 KeySource::None
             }
         },
@@ -110,7 +110,7 @@ impl Table {
         Self {
             stores: routes.files.iter().map(|(id, s)| (id.clone(), s.clone())).collect(),
             host: routes.storage_host.as_deref().map(normalize_host).filter(|h| !h.is_empty()),
-            at: routes.address.as_ref().map(|address| format!("{address}:{}", forkrail_common::ports::STORAGE)),
+            at: routes.address.as_ref().map(|address| format!("{address}:{}", orbit_common::ports::STORAGE)),
         }
     }
 }
@@ -288,7 +288,7 @@ pub fn authorize(token: Option<&str>, tokens: &[String], key: &[u8], now: u64) -
     }
     for id in tokens.iter().map(String::as_str).chain([CONTROL_TOKEN]) {
         let rw = wire::rw_token(key, store, id);
-        if !same(signature, &forkrail_common::hex(&wire::hmac_sha256(rw.as_bytes(), payload.as_bytes()))) {
+        if !same(signature, &orbit_common::hex(&wire::hmac_sha256(rw.as_bytes(), payload.as_bytes()))) {
             continue;
         }
         let Some(payload) = presign::base64_decode(payload).and_then(|p| serde_json::from_slice::<Value>(&p).ok()).as_ref().and_then(ClientPayload::of) else { return Err(FORBIDDEN) };
@@ -788,7 +788,7 @@ impl Files {
         }
         if paused {
             let mut response = text(StatusCode::SERVICE_UNAVAILABLE, "This store is paused.");
-            response.headers_mut().insert(HeaderName::from_static("x-forkrail-error"), HeaderValue::from_static("STORE_PAUSED"));
+            response.headers_mut().insert(HeaderName::from_static("x-orbit-error"), HeaderValue::from_static("STORE_PAUSED"));
             return (response, owner);
         }
         let Some(pathname) = pathname_of(&rest).filter(|p| !p.is_empty()) else { return (text(StatusCode::NOT_FOUND, "Not Found"), owner) };

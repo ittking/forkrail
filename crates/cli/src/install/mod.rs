@@ -1,5 +1,5 @@
-//! `forkrail install`: forkrail in an AWS account or on a server of one's own, from nothing, with one
-//! command. It asks which, unless it's said (`forkrail install aws`, `forkrail install server`). A server's
+//! `orbit install`: orbit in an AWS account or on a server of one's own, from nothing, with one
+//! command. It asks which, unless it's said (`orbit install aws`, `orbit install server`). A server's
 //! part is in crates/cli/src/server_install.rs and server_setup.rs; this is AWS's:
 //!
 //! 1. Who the credentials are, and what the account holds already: an install the installer
@@ -43,20 +43,20 @@ use problem::Problem;
 use record::{Found, RECORD_KEY, ROUTES_KEY, Record};
 
 /// The region a new install's state goes in unless another is picked.
-pub const DEFAULT_REGION: &str = forkrail_common::install::DEFAULT_HOME_REGION;
+pub const DEFAULT_REGION: &str = orbit_common::install::DEFAULT_HOME_REGION;
 /// Accounts the installer refuses to touch, comma-separated (an operator's production account,
 /// when testing the installer from the same machine).
-pub const NEVER_ENV: &str = "FORKRAIL_INSTALL_NEVER";
+pub const NEVER_ENV: &str = "ORBIT_INSTALL_NEVER";
 /// The Cloudflare token, for a run with no one to ask.
-pub const TOKEN_ENV: &str = "FORKRAIL_CLOUDFLARE_TOKEN";
+pub const TOKEN_ENV: &str = "ORBIT_CLOUDFLARE_TOKEN";
 /// What the install's two machines and what comes with them cost a day, before apps' traffic: a
 /// t4g.small and a t4g.medium, their disks, two public addresses, two keys (us-east-1 prices).
 pub const PRICE_PER_DAY: &str = "about $1.80 a day";
 
-/// Whether forkrail can go on this very computer: it runs on Linux.
+/// Whether orbit can go on this very computer: it runs on Linux.
 pub const HERE: bool = cfg!(target_os = "linux");
 /// What sets a server up from its own shell.
-pub const SERVER_COMMAND: &str = "curl -fsSL https://forkrail.com/server | sudo sh";
+pub const SERVER_COMMAND: &str = "curl -fsSL https://orbit.oopc.cc/server | sudo sh";
 
 /// The regions offered, with their names: every region a new account has on (no opt-in ones).
 pub const REGIONS: &[(&str, &str)] = &[
@@ -110,7 +110,7 @@ pub fn who(arn: &str) -> String {
 
 #[derive(Debug, Clone, Default)]
 pub struct Options {
-    /// Where forkrail goes, when that was said; asked otherwise.
+    /// Where orbit goes, when that was said; asked otherwise.
     pub place: Option<Place>,
     pub profile: Option<String>,
     pub region: Option<String>,
@@ -122,11 +122,11 @@ pub struct Options {
     pub yes: bool,
     /// Ask in the terminal even where a browser could open.
     pub terminal: bool,
-    /// The release to install from: a folder with the binaries and packages (`forkrail release`
+    /// The release to install from: a folder with the binaries and packages (`orbit release`
     /// makes one), uploaded from here. Without it, the account copies the published release for
     /// this CLI's version itself. For a server, a release's file.
     pub release: Option<PathBuf>,
-    /// For a server: a code from Forkrail Cloud, which it's connected to afterwards.
+    /// For a server: a code from Orbit Cloud, which it's connected to afterwards.
     pub cloud: Option<String>,
 }
 
@@ -206,7 +206,7 @@ pub fn github_file(account: &str) -> Option<PathBuf> {
 /// (`expected_bucket_owner`): a bucket of the same name in another account, however its policy
 /// lets this one in, is refused, and with it any record planted there.
 pub async fn find(config: &SdkConfig, account: &str) -> Result<(Found, Option<String>), String> {
-    let bucket = forkrail_common::install::default_bucket(account);
+    let bucket = orbit_common::install::default_bucket(account);
     let s3 = aws_sdk_s3::Client::new(config);
     let not_ours = |text: String| {
         if text.contains("AccessDenied") || text.contains("Forbidden") {
@@ -274,7 +274,7 @@ impl Cx {
         &self.caller.account
     }
     pub fn bucket(&self) -> String {
-        forkrail_common::install::default_bucket(&self.caller.account)
+        orbit_common::install::default_bucket(&self.caller.account)
     }
     /// The SDK's settings for another region, with the same credentials.
     pub fn config_in(&self, region: &str) -> SdkConfig {
@@ -286,7 +286,7 @@ pub fn now_ms() -> u64 {
     crate::state::now_ms()
 }
 
-/// `forkrail install`.
+/// `orbit install`.
 pub async fn install(options: Options) -> Result<()> {
     // A page in the browser where there is one to open; the terminal otherwise (and as well).
     let page = if options.terminal || options.yes || options.check_only || !page::desktop() { None } else { page::Page::open().await };
@@ -306,7 +306,7 @@ pub async fn install(options: Options) -> Result<()> {
         return on_aws(options, None).await;
     }
     if !std::io::stdin().is_terminal() {
-        bail!("say which server, as ssh takes it: `forkrail install root@203.0.113.7`");
+        bail!("say which server, as ssh takes it: `orbit install root@203.0.113.7`");
     }
     eprintln!("Your server, as ssh takes it: its address, with the user's name in front.");
     let mut server = ask("Server (root@203.0.113.7)", None)?;
@@ -331,14 +331,14 @@ fn on_a_server(options: &Options, server: String) -> Result<server_install::Opti
     Ok(server_install::Options { server, domain, check_only: options.check_only, release: options.release.clone(), for_move: false, cloud: options.cloud.clone() })
 }
 
-/// Ask in the terminal where forkrail goes. None is this very machine.
+/// Ask in the terminal where orbit goes. None is this very machine.
 fn ask_place() -> Result<Option<Place>> {
     let mut places = vec![("A server of yours (VPS), over SSH", Some(Place::Server)), ("Your AWS account", Some(Place::Aws))];
     if HERE {
         places[0].0 = "Another server of yours (VPS), over SSH";
         places.insert(0, ("This machine", None));
     }
-    eprintln!("Where should forkrail run?");
+    eprintln!("Where should orbit run?");
     for (n, (place, _)) in places.iter().enumerate() {
         eprintln!("  {}  {place}", n + 1);
     }
@@ -500,21 +500,21 @@ async fn run(options: Options, report: Reporter, page: Option<&page::Page>) -> R
     let mut record = match found {
         Found::ByHand => {
             report.note(format!(
-                "forkrail already runs in account {} (bucket {} in {}), set up before the installer existed. The installer leaves it alone; use deploy/aws/release.sh to update it.",
+                "orbit already runs in account {} (bucket {} in {}), set up before the installer existed. The installer leaves it alone; use deploy/aws/release.sh to update it.",
                 caller.account,
-                forkrail_common::install::default_bucket(&caller.account),
+                orbit_common::install::default_bucket(&caller.account),
                 found_region.unwrap_or_default()
             ));
             return Ok(());
         }
         Found::Ours(record) => {
             if record.finished_ms.is_some() {
-                report.note(format!("forkrail is installed in this account already: {}", record.dashboard_url()));
-                // A newer CLI updates it with `forkrail upgrade`, which keeps what runs until each
+                report.note(format!("orbit is installed in this account already: {}", record.dashboard_url()));
+                // A newer CLI updates it with `orbit upgrade`, which keeps what runs until each
                 // new part answers; running the install's steps again wouldn't change what they made.
-                let runs = if record.forkrail.is_empty() { "an earlier release".to_owned() } else { format!("forkrail {}", record.forkrail) };
-                if upgrade::newer(env!("CARGO_PKG_VERSION"), &record.forkrail) {
-                    report.note(format!("It runs {runs}, and this CLI is {}: run `forkrail upgrade` to update it.", env!("CARGO_PKG_VERSION")));
+                let runs = if record.orbit.is_empty() { "an earlier release".to_owned() } else { format!("orbit {}", record.orbit) };
+                if upgrade::newer(env!("CARGO_PKG_VERSION"), &record.orbit) {
+                    report.note(format!("It runs {runs}, and this CLI is {}: run `orbit upgrade` to update it.", env!("CARGO_PKG_VERSION")));
                     return Ok(());
                 }
             } else {
@@ -537,7 +537,7 @@ async fn run(options: Options, report: Reporter, page: Option<&page::Page>) -> R
         }
     };
     record.account.clone_from(&caller.account);
-    record.forkrail = env!("CARGO_PKG_VERSION").to_owned();
+    record.orbit = env!("CARGO_PKG_VERSION").to_owned();
 
     // What's needed from the person: on the page, or in the terminal.
     let mut given_token = None;
@@ -563,7 +563,7 @@ async fn run(options: Options, report: Reporter, page: Option<&page::Page>) -> R
         };
         let answers = page.ask(questions.clone()).await.context("the page closed before it was answered")?;
         if answers.moves(&questions) {
-            let fresh = Record { account: record.account.clone(), forkrail: record.forkrail.clone(), ..Default::default() };
+            let fresh = Record { account: record.account.clone(), orbit: record.orbit.clone(), ..Default::default() };
             previous = Some(std::mem::replace(&mut record, fresh));
         }
         if record.home_region.is_empty() {
@@ -641,7 +641,7 @@ async fn run(options: Options, report: Reporter, page: Option<&page::Page>) -> R
             let on_cloudflare = ask(&format!("Is {}'s DNS on Cloudflare? [Y/n]", record.domain), Some("y"))?;
             if on_cloudflare.eq_ignore_ascii_case("n") || on_cloudflare.eq_ignore_ascii_case("no") {
                 eprintln!("\n{}\n", cloudflare::MOVE_DNS);
-                bail!("nothing was changed: move the domain's DNS to Cloudflare, then run `forkrail install` again");
+                bail!("nothing was changed: move the domain's DNS to Cloudflare, then run `orbit install` again");
             }
             report.note(format!("Make a Cloudflare API token here (everything is filled in: click Continue to summary, then Create Token): {}", cloudflare::TOKEN_PAGE));
             Some(rpassword::prompt_password("Paste the Cloudflare API token (it isn't shown): ").context("reading the token")?)
@@ -675,8 +675,8 @@ async fn run(options: Options, report: Reporter, page: Option<&page::Page>) -> R
         report.send(Event::Check(check));
     }
     if failed > 0 {
-        report.note(format!("{failed} check{} failed, so nothing was changed. Fix what's marked, then run `forkrail install` again.", if failed == 1 { "" } else { "s" }));
-        bail!("{failed} check{} failed: nothing was changed. Fix {} and run `forkrail install` again.", if failed == 1 { "" } else { "s" }, if failed == 1 { "it" } else { "them" });
+        report.note(format!("{failed} check{} failed, so nothing was changed. Fix what's marked, then run `orbit install` again.", if failed == 1 { "" } else { "s" }));
+        bail!("{failed} check{} failed: nothing was changed. Fix {} and run `orbit install` again.", if failed == 1 { "" } else { "s" }, if failed == 1 { "it" } else { "them" });
     }
     if options.check_only {
         report.note("Every check passed. Nothing was changed (--check).");
@@ -689,7 +689,7 @@ async fn run(options: Options, report: Reporter, page: Option<&page::Page>) -> R
     if asking && !confirmed && !record.done("bucket") {
         let answer = ask(
             &format!(
-                "Install forkrail in account {} ({}) for {}? Its two small servers cost {PRICE_PER_DAY} on your AWS bill, plus what your apps use. [y/N]",
+                "Install orbit in account {} ({}) for {}? Its two small servers cost {PRICE_PER_DAY} on your AWS bill, plus what your apps use. [y/N]",
                 caller.account,
                 region_name(&record.home_region),
                 record.domain
@@ -712,7 +712,7 @@ async fn run(options: Options, report: Reporter, page: Option<&page::Page>) -> R
                 action: "removing what the earlier run made".into(),
                 said: left.join("\n"),
                 cause: "Some of what the earlier run made couldn't be removed yet.".into(),
-                fix: "Run `forkrail install` again with the same answers: it removes what's left first, then installs.".into(),
+                fix: "Run `orbit install` again with the same answers: it removes what's left first, then installs.".into(),
                 link: None,
             }));
             bail!("the earlier run's install isn't all removed yet");
@@ -735,7 +735,7 @@ async fn run(options: Options, report: Reporter, page: Option<&page::Page>) -> R
         && let Err(problem) = steps::subscribe_alerts(&cx, email).await
     {
         report.send(Event::Failed(problem));
-        bail!("the install stopped; run `forkrail install` again to continue")
+        bail!("the install stopped; run `orbit install` again to continue")
     }
     let started = Instant::now();
     match steps::run(&mut cx).await {
@@ -746,7 +746,7 @@ async fn run(options: Options, report: Reporter, page: Option<&page::Page>) -> R
         }
         // The steps have shown it already.
         Err(_) => {
-            bail!("the install stopped; run `forkrail install` again to continue")
+            bail!("the install stopped; run `orbit install` again to continue")
         }
     }
 }
@@ -768,9 +768,9 @@ async fn make_github_app(record: &Record, account: &str, report: &Reporter, on_p
         report.send(Event::Open {
             url: local.to_owned(),
             why: if on_page {
-                "One click on GitHub. The button opens GitHub with forkrail's GitHub App filled in: click \"Create GitHub App\" there. It's how you'll sign in to your dashboard, and everything after it runs on its own."
+                "One click on GitHub. The button opens GitHub with orbit's GitHub App filled in: click \"Create GitHub App\" there. It's how you'll sign in to your dashboard, and everything after it runs on its own."
             } else {
-                "One click on GitHub: a tab opens with forkrail's GitHub App filled in. Click \"Create GitHub App\" there. It's how you'll sign in to your dashboard, and everything after it runs on its own."
+                "One click on GitHub: a tab opens with orbit's GitHub App filled in. Click \"Create GitHub App\" there. It's how you'll sign in to your dashboard, and everything after it runs on its own."
             }
             .into(),
         });
@@ -821,7 +821,7 @@ async fn print(mut events: mpsc::UnboundedReceiver<Event>, page: Option<page::Pa
             Event::GitHubReady { name, url } => eprintln!("✓  GitHub App \"{name}\": {url}"),
             Event::Check(check) => eprintln!("{check}"),
             Event::Plan(steps) => {
-                eprintln!("\nSetting up forkrail: {} steps, about 15 minutes. Nothing more is needed from you.", steps.len());
+                eprintln!("\nSetting up orbit: {} steps, about 15 minutes. Nothing more is needed from you.", steps.len());
                 titles = steps;
             }
             Event::Started(id) => {
@@ -835,7 +835,7 @@ async fn print(mut events: mpsc::UnboundedReceiver<Event>, page: Option<page::Pa
             Event::Finished { id, secs, .. } => eprintln!("  ✓  {} ({secs} s)", title(&titles, id)),
             Event::Failed(problem) => eprintln!("\n{problem}"),
             Event::Open { url, why } => eprintln!("\n{why}\n  {url}\n"),
-            Event::Installed { dashboard } => eprintln!("\nforkrail is installed. Open {dashboard} and sign in with GitHub."),
+            Event::Installed { dashboard } => eprintln!("\norbit is installed. Open {dashboard} and sign in with GitHub."),
         }
     }
 }

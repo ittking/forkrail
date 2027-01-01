@@ -3,11 +3,10 @@ import { copyText } from '#/lib/clipboard'
 import { useSiteText } from '#/site/localize'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { ArrowUpRight, Check, Copy, Download } from 'lucide-react'
+import { ArrowUpRight, Check, Copy } from 'lucide-react'
 import { GithubMark } from '#/site/brand'
-import { GITHUB_URL, INSTALL_COMMAND, MAC_DOWNLOAD, WINDOWS_INSTALL_COMMAND } from '#/site/links'
-import { showInstall } from '#/site/platform'
-import { Button } from '#/site/ui/button'
+import { GITHUB_URL, installCommand, siteOriginFrom } from '#/site/links'
+import { useMatches } from '@tanstack/react-router'
 import { cn } from '#/lib/utils'
 
 /** A one-line install, with a copy button. The command scrolls inside its box on narrow screens. */
@@ -46,52 +45,21 @@ function CommandLine({ command, prompt, className }: { command: string; prompt: 
   )
 }
 
-/**
- * The install for the visitor's computer: the curl line on macOS and Linux, the PowerShell line on
- * Windows. Both are in the page; CSS shows the one `<html data-install>` names (site/platform.ts).
- */
+/** The CLI installer for the first supported release platform. */
 export function InstallCommand({ className }: { className?: string }) {
-  return (
-    <>
-      <CommandLine command={INSTALL_COMMAND} prompt="$" className={cn('flex install-windows:hidden', className)} />
-      <CommandLine command={WINDOWS_INSTALL_COMMAND} prompt="PS>" className={cn('hidden install-windows:flex', className)} />
-    </>
-  )
+  const origin = siteOriginFrom(useMatches())
+  return <CommandLine command={installCommand(origin)} prompt="$" className={cn('flex', className)} />
 }
 
-/** Forkrail.app: the same installer in a window of its own. Shown on Macs only. */
-export function MacDownload({ className }: { className?: string }) {
-  const tx = useSiteText()
-  return (
-    <Button asChild size="lg" className={cn('group hidden h-11 px-5 text-[14px] os-mac:inline-flex', className)}>
-      <a href={MAC_DOWNLOAD} title={tx("Forkrail.dmg · macOS 12 or later · Apple silicon and Intel")}>
-        <Download className="size-4 transition-transform group-hover:translate-y-0.5" />
-        {tx("Download for Mac")}
-      </a>
-    </Button>
-  )
-}
-
-const switchLink = 'cursor-pointer underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-current'
-
-/** The way in: the install command and the Mac app, then the next step and the public repository. */
 export function InstallActions({ more, className }: { more?: ReactNode; className?: string }) {
   const tx = useSiteText()
   return (
     <div className={className}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <InstallCommand className="sm:w-[440px]" />
-        <MacDownload />
-      </div>
+      <InstallCommand className="sm:w-[440px]" />
       <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-muted-foreground">
         <span>
-          {tx("Then run")} <code className="font-mono text-[12.5px] text-foreground">forkrail install</code>{tx('.')}{' '}
-          <button type="button" onClick={() => showInstall('windows')} className={cn(switchLink, 'install-windows:hidden')}>
-            {tx("On Windows?")}
-          </button>
-          <button type="button" onClick={() => showInstall('unix')} className={cn(switchLink, 'hidden install-windows:inline')}>
-            {tx("On macOS or Linux?")}
-          </button>
+          {tx('Ubuntu 24.04 (Linux x86_64)')}{tx('.')}{' '}
+          {tx("Then run")} <code className="font-mono text-[12.5px] text-foreground">orbit install</code>{tx('.')}
         </span>
         <a
           href={GITHUB_URL}

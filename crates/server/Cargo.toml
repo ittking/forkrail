@@ -1,11 +1,11 @@
 [package]
-name = "forkrail-server"
+name = "orbit-server"
 version = "0.1.0"
 edition = "2024"
 
 # What a server of one's own has in place of AWS and of the control function, in one process.
 [[bin]]
-name = "forkrail-server"
+name = "orbit-server"
 path = "src/main.rs"
 
 [dependencies]
@@ -21,11 +21,11 @@ aws-sdk-ssm = "1.134.0"
 base64 = "0.23.1"
 bytes = "1.12.1"
 flate2 = "1.1.11"
-forkrail-cli = { path = "../cli" }
-forkrail-common = { version = "0.1.0", path = "../common", features = ["boxes", "connected", "kept"] }
-forkrail-control = { path = "../control" }
-forkrail-local = { path = "../local" }
-forkrail-logs = { path = "../logs" }
+orbit-cli = { path = "../cli" }
+orbit-common = { version = "0.1.0", path = "../common", features = ["boxes", "connected", "kept"] }
+orbit-control = { path = "../control" }
+orbit-local = { path = "../local" }
+orbit-logs = { path = "../logs" }
 http-body-util = "0.1.5"
 hyper = { version = "1.12.0", features = ["client", "http1", "server"] }
 hyper-util = { version = "0.1.21", features = ["tokio"] }

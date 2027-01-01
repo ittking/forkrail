@@ -118,14 +118,14 @@ export async function overview(project: string, w: { from: number; to: number; b
   await needColumns()
   const params: Params = { project, from: w.from, to: w.to }
   const [totals, buckets, rules] = await Promise.all([
-    query<CountCols & { clients: number }>(`SELECT ${ACTION_COUNTS}, uniq(q.client) AS clients FROM forkrail.requests AS q WHERE ${IN_WINDOW}`, params),
+    query<CountCols & { clients: number }>(`SELECT ${ACTION_COUNTS}, uniq(q.client) AS clients FROM orbit.requests AS q WHERE ${IN_WINDOW}`, params),
     query<{ t: number; action: string; n: number }>(
-      `SELECT ${bucketSql(w.bucketMs)} AS t, q.firewall AS action, count() AS n FROM forkrail.requests AS q WHERE ${IN_WINDOW} GROUP BY t, action ORDER BY t`,
+      `SELECT ${bucketSql(w.bucketMs)} AS t, q.firewall AS action, count() AS n FROM orbit.requests AS q WHERE ${IN_WINDOW} GROUP BY t, action ORDER BY t`,
       params,
     ),
     query<{ fw_rule: string; action: string; requests: number; clients: number }>(
       `SELECT q.firewall_rule AS fw_rule, q.firewall AS action, count() AS requests, uniq(q.client) AS clients
-       FROM forkrail.requests AS q WHERE ${IN_WINDOW} AND q.firewall_rule != ''
+       FROM orbit.requests AS q WHERE ${IN_WINDOW} AND q.firewall_rule != ''
        GROUP BY fw_rule, action ORDER BY requests DESC LIMIT 40`,
       params,
     ),
@@ -154,7 +154,7 @@ export async function top(project: string, w: { from: number; to: number }, dim:
   // `total` counts every value's requests, not only the ones listed: the window runs before LIMIT.
   const rows = await query<CountCols & { value: string; requests: number; clients: number; label?: string; total: number; spark: (number | string)[] }>(
     `SELECT ${expr} AS value, count() AS requests, uniq(q.client) AS clients, ${ACTION_COUNTS}${label}, ${SPARK_SQL}, sum(count()) OVER () AS total
-     FROM forkrail.requests AS q WHERE ${IN_WINDOW}${only}${present}
+     FROM orbit.requests AS q WHERE ${IN_WINDOW}${only}${present}
      GROUP BY value ORDER BY requests DESC, value LIMIT {limit:UInt32}`,
     params,
   )
@@ -174,14 +174,14 @@ export async function inspect(project: string, w: { from: number; to: number; bu
   const present = by === 'asn' ? ' AND q.asn != 0' : by === 'rule' || by === 'ja4' ? ` AND ${byExpr} != ''` : ''
   const label = LABEL_SQL[by] ? `, ${LABEL_SQL[by]} AS label` : ''
   const [totals, buckets, breakdown] = await Promise.all([
-    query<CountCols & { clients: number }>(`SELECT ${ACTION_COUNTS}, uniq(q.client) AS clients FROM forkrail.requests AS q WHERE ${where}`, params),
+    query<CountCols & { clients: number }>(`SELECT ${ACTION_COUNTS}, uniq(q.client) AS clients FROM orbit.requests AS q WHERE ${where}`, params),
     query<{ t: number; action: string; n: number }>(
-      `SELECT ${bucketSql(w.bucketMs)} AS t, q.firewall AS action, count() AS n FROM forkrail.requests AS q WHERE ${where} GROUP BY t, action ORDER BY t`,
+      `SELECT ${bucketSql(w.bucketMs)} AS t, q.firewall AS action, count() AS n FROM orbit.requests AS q WHERE ${where} GROUP BY t, action ORDER BY t`,
       params,
     ),
     query<CountCols & { value: string; requests: number; clients: number; label?: string; spark: (number | string)[] }>(
       `SELECT ${byExpr} AS value, count() AS requests, uniq(q.client) AS clients, ${ACTION_COUNTS}${label}, ${SPARK_SQL}
-       FROM forkrail.requests AS q WHERE ${where}${present}
+       FROM orbit.requests AS q WHERE ${where}${present}
        GROUP BY value ORDER BY requests DESC, value LIMIT 12`,
       params,
     ),
@@ -231,7 +231,7 @@ export async function events(o: { project: string; from: number; to: number; act
     `SELECT q.request AS id, toUnixTimestamp64Milli(q.time) AS t, q.client AS client, q.country AS country, q.asn AS asn, q.as_org AS as_org,
             q.method AS method, q.host AS host, q.path AS path, q.firewall AS action, q.firewall_rule AS fw_rule, q.status AS status,
             q.total_ms AS total_ms, ${has.ja4 ? 'q.ja4' : "''"} AS ja4, q.agent AS agent
-     FROM forkrail.requests AS q WHERE ${where.join(' AND ')}
+     FROM orbit.requests AS q WHERE ${where.join(' AND ')}
      ORDER BY q.time DESC LIMIT {limit:UInt32}`,
     params,
   )
@@ -278,27 +278,27 @@ export async function shield(w: { from: number; to: number; bucketMs: number }):
     query<{ requests: number; connections: number; blocks: number; addresses: number }>(
       `SELECT sum(${REFUSED_REQUESTS}) AS requests, sum(${REFUSED_CONNECTIONS}) AS connections, countIf(${KIND} = 'block') AS blocks,
               uniq(JSONExtractString(e.fields, 'ip')) AS addresses
-       FROM forkrail.router_events AS e WHERE ${where}`,
+       FROM orbit.router_events AS e WHERE ${where}`,
       params,
     ),
     query<{ t: number; requests: number; connections: number; blocks: number }>(
       `SELECT toUnixTimestamp(toStartOfInterval(e.time, INTERVAL ${sec} SECOND)) * 1000 AS t, sum(${REFUSED_REQUESTS}) AS requests,
               sum(${REFUSED_CONNECTIONS}) AS connections, countIf(${KIND} = 'block') AS blocks
-       FROM forkrail.router_events AS e WHERE ${where} GROUP BY t ORDER BY t`,
+       FROM orbit.router_events AS e WHERE ${where} GROUP BY t ORDER BY t`,
       params,
     ),
     query<{ ip: string; requests: number; connections: number; blocks: number; first_ms: number; last_ms: number; blocked_until: number; regions: string[] }>(
       `SELECT JSONExtractString(e.fields, 'ip') AS ip, sum(${REFUSED_REQUESTS}) AS requests, sum(${REFUSED_CONNECTIONS}) AS connections,
               countIf(${KIND} = 'block') AS blocks, toUnixTimestamp64Milli(min(e.time)) AS first_ms, toUnixTimestamp64Milli(max(e.time)) AS last_ms,
               max(${BLOCKED_UNTIL}) AS blocked_until, groupUniqArray(e.router_region) AS regions
-       FROM forkrail.router_events AS e WHERE ${where}
+       FROM orbit.router_events AS e WHERE ${where}
        GROUP BY ip ORDER BY requests + connections DESC, blocks DESC LIMIT 50`,
       params,
     ),
     query<{ t: number; region: string; router: string; refused: number; blocks: number; addresses: number }>(
       `SELECT toUnixTimestamp64Milli(e.time) AS t, e.router_region AS region, e.router AS router, JSONExtractUInt(e.fields, 'refused') AS refused,
               JSONExtractUInt(e.fields, 'blocks') AS blocks, JSONExtractUInt(e.fields, 'addresses') AS addresses
-       FROM forkrail.router_events AS e WHERE ${SHIELD_WINDOW} AND startsWith(e.message, 'attack detected')
+       FROM orbit.router_events AS e WHERE ${SHIELD_WINDOW} AND startsWith(e.message, 'attack detected')
        ORDER BY e.time DESC LIMIT 30`,
       params,
     ),

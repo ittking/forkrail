@@ -1,4 +1,4 @@
-// A plain node:http server: forkrail runs it as it is, listening on PORT. Express, Hono and
+// A plain node:http server: orbit runs it as it is, listening on PORT. Express, Hono and
 // Fastify work the same way (listen on process.env.PORT).
 
 import http from 'node:http'
@@ -12,7 +12,7 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost')
   if (url.pathname === '/') {
     return json(res, 200, {
-      message: 'Hello from Node.js on forkrail',
+      message: 'Hello from Node.js on orbit',
       node: process.version,
       region: process.env.AWS_REGION ?? null,
       time: new Date().toISOString(),

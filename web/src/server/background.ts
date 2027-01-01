@@ -3,8 +3,8 @@
  * or not anyone visits. Each part is a count CloudWatch keeps for nothing,
  * times its list price:
  *
- *   queues       the functions behind forkrail's own queues asking for work;
- *   logs         what forkrail's own functions write to their logs;
+ *   queues       the functions behind orbit's own queues asking for work;
+ *   logs         what orbit's own functions write to their logs;
  *   audit trail  one event for each change to the state table;
  *   processors   a machine busier than its size's share, past what it saved up.
  *
@@ -73,19 +73,19 @@ const priced = (days: Map<number, number>, price: number, scale = 1) =>
   new Map([...days].filter(([, n]) => n > 0).map(([day, n]) => [day, { quantity: n * scale, usd: n * scale * price }]))
 
 /**
- * forkrail's own queues (deploy/install/control.yaml, notify.yaml,
+ * orbit's own queues (deploy/install/control.yaml, notify.yaml,
  * schedules.yaml). A request is a message sent, taken or deleted, or an answer
  * with none.
  */
-const OWN_QUEUES = ['forkrail-spend', 'forkrail-spend-dead', 'forkrail-code-cache', 'forkrail-events', 'forkrail-events-dead', 'forkrail-schedules']
+const OWN_QUEUES = ['orbit-spend', 'orbit-spend-dead', 'orbit-code-cache', 'orbit-events', 'orbit-events-dead', 'orbit-schedules']
 const QUEUE_COUNTS = ['NumberOfMessagesSent', 'NumberOfMessagesReceived', 'NumberOfMessagesDeleted', 'NumberOfEmptyReceives']
 
 function queues(from: number, end: number) {
   const of = (queue: string, name: string): Metric => ({ namespace: 'AWS/SQS', name, dimensions: [{ Name: 'QueueName', Value: queue }] })
-  return together([...OWN_QUEUES.flatMap((q) => QUEUE_COUNTS.map((n) => of(q, n))), of('forkrail-queue', 'NumberOfEmptyReceives')], from, end)
+  return together([...OWN_QUEUES.flatMap((q) => QUEUE_COUNTS.map((n) => of(q, n))), of('orbit-queue', 'NumberOfEmptyReceives')], from, end)
 }
 
-/** The log groups forkrail's own functions write to. Projects' functions send their lines to the routers instead. */
+/** The log groups orbit's own functions write to. Projects' functions send their lines to the routers instead. */
 async function logGroups(): Promise<string[]> {
   const groups = new Set<string>()
   let token: string | undefined
@@ -93,7 +93,7 @@ async function logGroups(): Promise<string[]> {
     const page = await client(CloudWatchClient, HOME_REGION).send(new ListMetricsCommand({ Namespace: 'AWS/Logs', MetricName: 'IncomingBytes', NextToken: token }))
     for (const m of page.Metrics ?? []) {
       const name = m.Dimensions?.length === 1 && m.Dimensions[0].Name === 'LogGroupName' ? (m.Dimensions[0].Value ?? '') : ''
-      if (name.startsWith('/aws/lambda/forkrail-') && !name.startsWith('/aws/lambda/forkrail-app-')) groups.add(name)
+      if (name.startsWith('/aws/lambda/orbit-') && !name.startsWith('/aws/lambda/orbit-app-')) groups.add(name)
     }
     token = page.NextToken
   } while (token)
@@ -118,7 +118,7 @@ async function audited(from: number, end: number) {
       namespace: 'AWS/S3',
       name: 'BucketSizeBytes',
       dimensions: [
-        { Name: 'BucketName', Value: `forkrail-audit-${account}` },
+        { Name: 'BucketName', Value: `orbit-audit-${account}` },
         { Name: 'StorageType', Value: 'StandardStorage' },
       ],
       statistic: 'Average',
@@ -154,7 +154,7 @@ async function processors(from: number, end: number) {
 }
 
 /**
- * forkrail's own requests to its encryption keys, which AWS counts nowhere but
+ * orbit's own requests to its encryption keys, which AWS counts nowhere but
  * on the bill: about 15 an hour on an idle install, by its audit log (8 for
  * the state table's key, 7 for the functions' settings). `hours` is how long
  * it was there each day.
@@ -184,14 +184,14 @@ async function load(from: number, until?: number): Promise<BackgroundPart[]> {
   const parts: BackgroundPart[] = [
     {
       label: 'Watching the queues',
-      detail: "forkrail's own queues being asked for work, day and night",
+      detail: "orbit's own queues being asked for work, day and night",
       rate: '$0.40 per million',
       unit: 'requests',
       days: priced(queue, QUEUE_REQUEST),
       free: 'queue-requests',
     },
     {
-      label: "forkrail's own logs",
+      label: "orbit's own logs",
       detail: "What its own functions write down, not your projects' logs",
       rate: `${dollars(perGb)} per GB`,
       unit: 'gb',

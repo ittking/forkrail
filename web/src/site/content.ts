@@ -44,7 +44,7 @@ export function siteText(source: string) {
 // These fields are identifiers, code samples, navigation targets or discriminants.
 // Category/status are translated at display time, since they also control filtering.
 const fixed = new Set(['id', 'slug', 'category', 'code', 'language', 'href', 'to', 'install', 'type', 'tone',
-  'state', 'status', 'name', 'competitorState', 'forkrailState'])
+  'state', 'status', 'name', 'competitorState', 'orbitState'])
 
 function translate<T>(value: T, dictionary: Dictionary): T {
   return localize(value, dictionary) as T

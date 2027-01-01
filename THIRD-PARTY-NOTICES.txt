@@ -1,12 +1,12 @@
-forkrail includes, and is built with, the open-source code below. Each piece is under its own licence,
+orbit includes, and is built with, the open-source code below. Each piece is under its own licence,
 printed here as its licence asks.
 
 ==============================================================================
-Code adapted into forkrail
+Code adapted into orbit
 ==============================================================================
 
 Vercel's @vercel/routing-utils and @vercel/remix-builder (Apache-2.0), Copyright Vercel, Inc.
-forkrail's routing rules follow routing-utils, and its React Router packaging follows remix-builder.
+orbit's routing rules follow routing-utils, and its React Router packaging follows remix-builder.
 ------------------------------------------------------------------------------
                                  Apache License
                            Version 2.0, January 2004
@@ -212,7 +212,7 @@ forkrail's routing rules follow routing-utils, and its React Router packaging fo
 ------------------------------------------------------------------------------
 
 The Workflow SDK's local backend, @workflow/world-local (Apache-2.0), Copyright Vercel, Inc.
-forkrail's backend for the Workflow SDK (crates/runtime/src/workflow-world.mjs, and its store in crates/router/src/workflow.rs) is our port of its rules for runs, steps, hooks and streams.
+orbit's backend for the Workflow SDK (crates/runtime/src/workflow-world.mjs, and its store in crates/router/src/workflow.rs) is our port of its rules for runs, steps, hooks and streams.
 ------------------------------------------------------------------------------
                                  Apache License
                            Version 2.0, January 2004
@@ -418,7 +418,7 @@ forkrail's backend for the Workflow SDK (crates/runtime/src/workflow-world.mjs, 
 ------------------------------------------------------------------------------
 
 path-to-regexp 6.1.0 (MIT)
-Ported to Rust for forkrail's routing rules.
+Ported to Rust for orbit's routing rules.
 ------------------------------------------------------------------------------
 The MIT License (MIT)
 
@@ -444,7 +444,7 @@ THE SOFTWARE.
 ------------------------------------------------------------------------------
 
 JA4 TLS client fingerprinting (BSD-3-Clause), FoxIO
-Implemented from its specification in forkrail's router.
+Implemented from its specification in orbit's router.
 ------------------------------------------------------------------------------
 THIS LICENSE IS FOR JA4 ONLY (TLS CLIENT FINGERPRINTING) AND NOT FOR THE REST OF JA4+ (JA4PLUS). THE JA4+ LICENSE IS HERE: https://github.com/FoxIO-LLC/ja4/blob/main/LICENSE
 THE JA4+ LICENSE FAQ IS HERE: https://github.com/FoxIO-LLC/ja4/blob/main/License%20FAQ.md
@@ -465,7 +465,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 ------------------------------------------------------------------------------
 
 Next.js (MIT), Copyright Vercel, Inc.
-Its image optimizer's EXIF sanitizer is ported to JavaScript in forkrail's image function (deploy/image/sanitize-exif.mjs).
+Its image optimizer's EXIF sanitizer is ported to JavaScript in orbit's image function (deploy/image/sanitize-exif.mjs).
 ------------------------------------------------------------------------------
 The MIT License (MIT)
 
@@ -491,7 +491,7 @@ SOFTWARE.
 ------------------------------------------------------------------------------
 
 ==============================================================================
-Rust crates in forkrail's programs: 416 packages
+Rust crates in orbit's programs: 416 packages
 ==============================================================================
 
 adler2 2.0.1 (0BSD OR MIT OR Apache-2.0)

@@ -1,7 +1,7 @@
 import { useSiteText } from '#/site/localize'
 import type { ReactNode } from 'react'
 import { Check, GitPullRequest } from 'lucide-react'
-import { ForkrailLogo } from '#/site/brand'
+import { OrbitLogo } from '#/site/brand'
 import { SectionIntro } from '#/site/landing/Ambient'
 import { FrameSection } from '#/site/landing/Frame'
 
@@ -44,8 +44,8 @@ function PullRequestMock() {
       </div>
       <div className="mt-3 rounded-[4px] border border-border px-3 py-2.5">
         <div className="flex items-center gap-2 text-foreground">
-          <ForkrailLogo className="size-3.5 text-foreground" />
-          <span className="font-medium">forkrail</span>
+          <OrbitLogo className="size-3.5 text-foreground" />
+          <span className="font-medium">orbit</span>
           <span className="text-subtle">{tx('bot')}</span>
         </div>
         <div className="mt-2 flex items-center gap-1.5 text-muted-foreground">
@@ -82,7 +82,7 @@ export function StationsSection() {
     {
       step: '01',
       title: tx('Install it in your AWS account'),
-      body: tx('The router, builder and dashboard run in your account, in the AWS regions you choose. One command or the Mac app sets it all up in about 15 minutes.'),
+      body: tx('The router, builder and dashboard run in your account, in the AWS regions you choose. One command sets them up in about 15 minutes.'),
       mock: <AccountMock />,
     },
     {

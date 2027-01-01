@@ -1,7 +1,7 @@
 //! The server's own Postgres, for whoever wants a database without an account anywhere: made and kept
 //! running by the helper (`crates/helper/src/postgres.rs`), from a pack that's fetched for the first
 //! database (`tools.rs`). What's in it is made here: a database and a user of the same name for each
-//! one on the Storage page (`forkrail_cli::databases`), which can't open any other.
+//! one on the Storage page (`orbit_cli::databases`), which can't open any other.
 //!
 //! This process is its owner by the kernel's word, over the Unix socket, so there's no password to
 //! keep; and it speaks no more of Postgres's protocol than that takes.
@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Context, Result, anyhow, bail};
-use forkrail_common::boxes::{HOST_ADDRESS, Job, POSTGRES_DATA, POSTGRES_PACK, POSTGRES_PORT, POSTGRES_SOCKETS, ask_within};
+use orbit_common::boxes::{HOST_ADDRESS, Job, POSTGRES_DATA, POSTGRES_PACK, POSTGRES_PORT, POSTGRES_SOCKETS, ask_within};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
@@ -74,7 +74,7 @@ impl Postgres {
         ask_within(&self.helper, &Job::Postgres {}, START).await.map(drop).map_err(anyhow::Error::msg)
     }
 
-    /// What's asked through the store, as `forkrail_cli::databases` does.
+    /// What's asked through the store, as `orbit_cli::databases` does.
     pub async fn answer(&self, request: &Value) -> Result<Value> {
         let text = |name: &str| request[name].as_str().with_context(|| format!("{name} is missing"));
         match request["op"].as_str() {
@@ -147,13 +147,13 @@ fn free(wanted: &str, taken: &[Vec<Option<String>>]) -> String {
     (1u32..).map(|n| if n == 1 { name.clone() } else { format!("{name}_{n}") }).find(|name| !is_taken(name)).expect("numbers don't end")
 }
 
-/// `forkrail-server postgres-certificate`: one of its own making into its data's `folder`, for code
+/// `orbit-server postgres-certificate`: one of its own making into its data's `folder`, for code
 /// that asks for an encrypted connection, as every provider's is. Nobody checks it: between a box
 /// and its server there's nobody to be in the middle.
 pub fn certificate(folder: &Path) -> Result<()> {
     use std::io::Write;
     use std::os::unix::fs::OpenOptionsExt;
-    let mut params = rcgen::CertificateParams::new(vec!["forkrail-postgres".to_owned(), HOST_ADDRESS.to_string()])?;
+    let mut params = rcgen::CertificateParams::new(vec!["orbit-postgres".to_owned(), HOST_ADDRESS.to_string()])?;
     params.not_after = rcgen::date_time_ymd(2120, 1, 1);
     let key = rcgen::KeyPair::generate()?;
     for (name, text) in [("server.crt", params.self_signed(&key)?.pem()), ("server.key", key.serialize_pem())] {
@@ -170,7 +170,7 @@ impl Client {
         let socket = format!("{POSTGRES_SOCKETS}/.s.PGSQL.{POSTGRES_PORT}");
         let opened = async {
             let mut client = Self(BufReader::new(UnixStream::connect(&socket).await?));
-            let hello = [&196_608u32.to_be_bytes()[..], b"user\0postgres\0database\0postgres\0application_name\0forkrail\0\0"].concat();
+            let hello = [&196_608u32.to_be_bytes()[..], b"user\0postgres\0database\0postgres\0application_name\0orbit\0\0"].concat();
             client.0.write_u32(hello.len() as u32 + 4).await?;
             client.0.write_all(&hello).await?;
             client.answer().await?;

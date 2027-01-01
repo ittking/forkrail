@@ -23,7 +23,7 @@
 //! last one read plus what this router counted since, as many times over as the install has
 //! routers (at least 2), as if every other region spent as much, so being blind never lets spend
 //! through unseen. The routers are those `routers.rs` knows, counted again whenever they change;
-//! `FORKRAIL_SPEND_BLIND_FACTOR` fixes the factor instead.
+//! `ORBIT_SPEND_BLIND_FACTOR` fixes the factor instead.
 //!
 //! The team hears at 50, 75 and 100% of a budget and each further 100% up to 1,000%
 //! (`budget.reached`, with the payload webhooks written for the platform this copies expect), and
@@ -38,8 +38,8 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
-use forkrail_common::prices::Nanos;
-use forkrail_common::routes::{ProjectSpend, Routes};
+use orbit_common::prices::Nanos;
+use orbit_common::routes::{ProjectSpend, Routes};
 use serde_json::json;
 use tracing::{info, warn};
 
@@ -58,7 +58,7 @@ pub const FAST_SHARE: f64 = 0.10;
 const THRESHOLDS: [u32; 3] = [50, 75, 100];
 /// Blind this long, it's said (and again every so often).
 const BLIND_WARN_AFTER: Duration = Duration::from_secs(120);
-/// How often the month to date is published for the guard, and forkrail's own costs read from it
+/// How often the month to date is published for the guard, and orbit's own costs read from it
 /// (`Files`).
 const PUBLISH_EVERY: Duration = Duration::from_secs(300);
 
@@ -68,8 +68,8 @@ const PUBLISH_EVERY: Duration = Duration::from_secs(300);
 ///   for the guard (crates/guard) to hold AWS's own numbers against: a meter that misses
 ///   something shows as a gap. Only a router with a base domain publishes, so a bench or local
 ///   one never overwrites a real router's figures.
-/// - What the guard counted of forkrail's own costs, which no router sees (`OWN_SPEND_KEY`:
-///   storage, the tables, control and forkrail's other functions): every router adds it to the
+/// - What the guard counted of orbit's own costs, which no router sees (`OWN_SPEND_KEY`:
+///   storage, the tables, control and orbit's other functions): every router adds it to the
 ///   team's spend. It only grows in a month, and the guard writes it hourly (every few minutes
 ///   near a budget), so a router that can't read it keeps the last it read.
 pub struct Files {
@@ -175,7 +175,7 @@ struct State {
     /// which compares only a month the ledger has whole).
     read_fn: HashMap<String, Nanos>,
     since: Option<u64>,
-    /// forkrail's own costs as the guard counted them (`Files`), per project, and their month.
+    /// orbit's own costs as the guard counted them (`Files`), per project, and their month.
     own: HashMap<String, Nanos>,
     own_month: u32,
     /// Thresholds said this month: scope (`""` the install) → the highest.
@@ -190,7 +190,7 @@ struct State {
 pub struct Budgets {
     verdict: RwLock<Arc<Verdict>>,
     state: Mutex<State>,
-    /// `FORKRAIL_SPEND_BLIND_FACTOR`, when set: the factor, however many routers there are.
+    /// `ORBIT_SPEND_BLIND_FACTOR`, when set: the factor, however many routers there are.
     blind_set: Option<i64>,
     /// Regions with a router (`routers.rs`), this one's included.
     routers: AtomicI64,
@@ -214,7 +214,7 @@ static BUDGETS: LazyLock<Budgets> = LazyLock::new(|| Budgets {
         blind_said: None,
         warned_no_budget: false,
     }),
-    blind_set: std::env::var("FORKRAIL_SPEND_BLIND_FACTOR").ok().and_then(|v| v.parse::<i64>().ok()).map(|f| f.max(1)),
+    blind_set: std::env::var("ORBIT_SPEND_BLIND_FACTOR").ok().and_then(|v| v.parse::<i64>().ok()).map(|f| f.max(1)),
     routers: AtomicI64::new(1),
     to_stop: Mutex::default(),
 });
@@ -311,12 +311,12 @@ impl Budgets {
                 *spent.entry(project.clone()).or_default() += n;
             }
         }
-        // forkrail's own costs, as the guard counted them (no router sees them either).
+        // orbit's own costs, as the guard counted them (no router sees them either).
         add_own(&mut spent, &state.own, state.own_month, month);
         spent
     }
 
-    /// What the guard counted of forkrail's own costs (`Files`): taken if it's this month's.
+    /// What the guard counted of orbit's own costs (`Files`): taken if it's this month's.
     fn set_own(&self, text: &[u8]) {
         let Some((month, own)) = parse_own(text) else { return };
         let mut state = self.state.lock().unwrap();
@@ -492,15 +492,15 @@ impl Budgets {
             if let Some(files) = &files
                 && published_at.is_none_or(|at| at.elapsed() >= PUBLISH_EVERY)
             {
-                crate::spend::ledger().s3(forkrail_common::prices::Meter::S3Get);
-                match files.client.get_object().bucket(&files.bucket).key(forkrail_common::install::OWN_SPEND_KEY).send().await {
+                crate::spend::ledger().s3(orbit_common::prices::Meter::S3Get);
+                match files.client.get_object().bucket(&files.bucket).key(orbit_common::install::OWN_SPEND_KEY).send().await {
                     Ok(out) => match out.body.collect().await {
                         Ok(body) => self.set_own(&body.into_bytes()),
-                        Err(e) => warn!(error = %e, "spend: reading forkrail's own costs failed"),
+                        Err(e) => warn!(error = %e, "spend: reading orbit's own costs failed"),
                     },
                     // None yet (no guard, or not run this month): nothing to add.
                     Err(e) if e.as_service_error().is_some_and(|s| s.is_no_such_key()) || e.raw_response().is_some_and(|r| matches!(r.status().as_u16(), 403 | 404)) => {}
-                    Err(e) => warn!(error = %aws_sdk_s3::error::DisplayErrorContext(&e), "spend: reading forkrail's own costs failed"),
+                    Err(e) => warn!(error = %aws_sdk_s3::error::DisplayErrorContext(&e), "spend: reading orbit's own costs failed"),
                 }
             }
             // This router's counts first, so what's read next has them.
@@ -550,7 +550,7 @@ impl Budgets {
                         let state = self.state.lock().unwrap();
                         ledger_json(&spent, &state.read_fn, meters.as_ref(), state.since, state.month, &registry.here())
                     };
-                    crate::spend::ledger().s3(forkrail_common::prices::Meter::S3Put);
+                    crate::spend::ledger().s3(orbit_common::prices::Meter::S3Put);
                     if let Err(e) = files.client.put_object().bucket(&files.bucket).key(key).content_type("application/json").body(body.into_bytes().into()).send().await {
                         warn!(%key, error = %aws_sdk_s3::error::DisplayErrorContext(&e), "spend: publishing the month to date for the guard failed");
                     }
@@ -637,7 +637,7 @@ async fn cause(project: &str) -> Option<String> {
 }
 
 /// `budget.reached`'s payload: the fields webhooks written for the platform this copies read
-/// (dollars; `scope` `team` for the install's budget), and forkrail's own (nano-dollars).
+/// (dollars; `scope` `team` for the install's budget), and orbit's own (nano-dollars).
 fn reached_payload(scope: &str, percent: u32, spent_n: Nanos, budget_n: Nanos, month: u32) -> serde_json::Value {
     let dollars = |n: Nanos| (n as f64 / 1e7).round() / 100.0;
     let install = scope.is_empty();
@@ -676,7 +676,7 @@ fn parse_month(text: &str) -> (HashMap<String, Nanos>, HashMap<String, Nanos>, O
     (total, of_fn, since)
 }
 
-/// forkrail's own costs (`Files`) added to each project's month to date, if they're `month`'s.
+/// orbit's own costs (`Files`) added to each project's month to date, if they're `month`'s.
 fn add_own(spent: &mut HashMap<String, Nanos>, own: &HashMap<String, Nanos>, own_month: u32, month: u32) {
     if own_month != month {
         return;
@@ -742,7 +742,7 @@ fn unix_now() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use forkrail_common::routes::SpendPause;
+    use orbit_common::routes::SpendPause;
 
     const D: Nanos = 1_000_000_000;
 
@@ -779,19 +779,19 @@ mod tests {
     }
 
     #[test]
-    fn forkrail_s_own_costs_join_the_month() {
-        let text = br#"{"at":1795132800,"month":202611,"parts":{"storage":7,"dashboard_table":2},"projects":{"":7,"forkrail-web":2}}"#;
+    fn orbit_s_own_costs_join_the_month() {
+        let text = br#"{"at":1795132800,"month":202611,"parts":{"storage":7,"dashboard_table":2},"projects":{"":7,"orbit-web":2}}"#;
         let (month, own) = parse_own(text).unwrap();
-        assert_eq!((month, own[""], own["forkrail-web"]), (202611, 7, 2));
+        assert_eq!((month, own[""], own["orbit-web"]), (202611, 7, 2));
         assert_eq!(parse_own(b"not json"), None);
         assert_eq!(parse_own(br#"{"month":202611}"#), None);
         let mut s = spent(&[("", 10), ("shop", 5)]);
         add_own(&mut s, &own, 202611, 202611);
-        assert_eq!((s[""], s["shop"], s["forkrail-web"]), (17, 5, 2));
+        assert_eq!((s[""], s["shop"], s["orbit-web"]), (17, 5, 2));
         // Last month's figures are left out.
         let mut s = spent(&[("", 10)]);
         add_own(&mut s, &own, 202611, 202612);
-        assert_eq!((s[""], s.get("forkrail-web")), (10, None));
+        assert_eq!((s[""], s.get("orbit-web")), (10, None));
         // They count toward the team's budget like the rest.
         let t = table(Some(15 * D), &[("shop", None, false, false)]);
         let mut s = spent(&[("shop", 14 * D)]);
@@ -867,7 +867,7 @@ mod tests {
         assert_eq!(blind_factor_of(None, 1), 2, "one router: as if another region spent as much, as before");
         assert_eq!(blind_factor_of(None, 2), 2);
         assert_eq!(blind_factor_of(None, 3), 3, "us-east-1, us-west-1 and Germany");
-        assert_eq!(blind_factor_of(Some(5), 2), 5, "FORKRAIL_SPEND_BLIND_FACTOR wins");
+        assert_eq!(blind_factor_of(Some(5), 2), 5, "ORBIT_SPEND_BLIND_FACTOR wins");
         assert_eq!(blind_factor_of(Some(1), 3), 1);
     }
 

@@ -732,7 +732,7 @@ function Quickstart({ db, may, onConnect }: { db: DatabaseDetail; may: boolean; 
               tabs={[
                 { id: 'ts', label: 'TypeScript', code: FOR_FUNCTIONS[db.partner] ? pick.code.replaceAll('process.env.DATABASE_URL', `process.env.${FOR_FUNCTIONS[db.partner]}`) : pick.code },
                 { id: 'env', label: '.env.local', code: envs.slice(0, 6).map((e) => `${e}=…`).join('\n') + (envs.length > 6 ? `\n# and ${envs.length - 6} more` : '') },
-                ...(db.partner === 'server' ? [] : [{ id: 'cli', label: 'CLI', code: `forkrail env pull ${db.projects[0]?.project ?? '<project>'}` }]),
+                ...(db.partner === 'server' ? [] : [{ id: 'cli', label: 'CLI', code: `orbit env pull ${db.projects[0]?.project ?? '<project>'}` }]),
               ]}
             />
           )}
@@ -1022,7 +1022,7 @@ function Settings({ db, may }: { db: DatabaseDetail; may: boolean }) {
           {theirs && (
             <div className="flex flex-wrap items-center justify-between gap-4 border-b px-5 py-4">
               <div>
-                <p className="text-sm font-medium">{t('storage.removeFromForkrail')}</p>
+                <p className="text-sm font-medium">{t('storage.removeFromOrbit')}</p>
                 <p className="text-xs text-muted-foreground">{t('storage.dbRemoveHereHint', { provider: partner })}</p>
               </div>
               <Button variant="outline" onClick={() => setRemoving('here')}>

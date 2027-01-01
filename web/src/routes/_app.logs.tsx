@@ -22,7 +22,7 @@ export const Route = createFileRoute('/_app/logs')({
     void context.queryClient.prefetchQuery(q.logs(undefined, undefined, startFilters({ view: deps.view })))
     void context.queryClient.prefetchQuery(q.logStats(undefined, undefined, startFilters({ view: deps.view })))
   },
-  head: () => ({ meta: [{ title: 'Logs – forkrail' }] }),
+  head: () => ({ meta: [{ title: 'Logs – orbit' }] }),
   component: TeamLogs,
 })
 

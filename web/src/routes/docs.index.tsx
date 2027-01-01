@@ -5,7 +5,7 @@ import { DocsPage } from '#/site/pages/DocsPage'
 import { SiteShell } from '#/site/shell'
 
 export const Route = createFileRoute('/docs/')({
-  head: () => docHead(DOC_PAGES[0]),
+  head: ({ matches }) => docHead(DOC_PAGES[0], matches),
   component: () => (
     <SiteShell>
       <DocsPage />

@@ -37,7 +37,7 @@ mod tests {
     #[test]
     fn a_database_is_copied_whole_while_it_is_written() {
         for mode in ["wal", "delete"] {
-            let dir = std::env::temp_dir().join(format!("forkrail-copy-{mode}-{}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!("orbit-copy-{mode}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&dir);
             std::fs::create_dir(&dir).unwrap();
             let (from, to) = (dir.join("app.db"), dir.join("copy.db"));

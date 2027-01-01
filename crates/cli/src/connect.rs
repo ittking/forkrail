@@ -39,7 +39,7 @@ use anyhow::{Context, Result, bail};
 use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use bytes::Bytes;
-use forkrail_common::install::GITHUB_PRIVATE_KEY_PARAM;
+use orbit_common::install::GITHUB_PRIVATE_KEY_PARAM;
 use hyper::Method;
 use ring::rand::SystemRandom;
 use ring::signature::{RSA_PKCS1_SHA256, RsaKeyPair};
@@ -67,7 +67,7 @@ pub mod missed;
 /// The whole commit, before selecting a project or applying its ignore files. Directories
 /// count here too. The build's filtered source has its own limits (source.rs).
 const MAX_ARCHIVE_ENTRIES: usize = 200_000;
-const ARCHIVE_MIB_ENV: &str = "FORKRAIL_GITHUB_ARCHIVE_MIB";
+const ARCHIVE_MIB_ENV: &str = "ORBIT_GITHUB_ARCHIVE_MIB";
 /// How long a list of repositories is kept before GitHub is asked again.
 const REPOS_FOR_MS: u64 = 60_000;
 /// Repositories read per installation at most (GitHub gives 100 a page).
@@ -232,16 +232,16 @@ pub struct Api {
 
 impl Api {
     /// The install's app and its private key, from SSM. With a stand-in for GitHub
-    /// (`FORKRAIL_GITHUB_API_URL`, for tests), `FORKRAIL_GITHUB_APP` and
-    /// `FORKRAIL_GITHUB_PRIVATE_KEY_FILE` give a stand-in app instead.
+    /// (`ORBIT_GITHUB_API_URL`, for tests), `ORBIT_GITHUB_APP` and
+    /// `ORBIT_GITHUB_PRIVATE_KEY_FILE` give a stand-in app instead.
     pub async fn connect(ctx: &Ctx) -> Result<Self> {
-        let stand_in = |name: &str| std::env::var("FORKRAIL_GITHUB_API_URL").ok().and_then(|_| std::env::var(name).ok());
+        let stand_in = |name: &str| std::env::var("ORBIT_GITHUB_API_URL").ok().and_then(|_| std::env::var(name).ok());
         let secrets = Secrets::new(ctx);
-        let app: App = match stand_in("FORKRAIL_GITHUB_APP") {
-            Some(text) => serde_json::from_str(&text).context("FORKRAIL_GITHUB_APP isn't an app's record")?,
-            None => github::read_app(&secrets).await?.context("this install has no GitHub App yet: `forkrail git setup` makes one")?,
+        let app: App = match stand_in("ORBIT_GITHUB_APP") {
+            Some(text) => serde_json::from_str(&text).context("ORBIT_GITHUB_APP isn't an app's record")?,
+            None => github::read_app(&secrets).await?.context("this install has no GitHub App yet: `orbit git setup` makes one")?,
         };
-        let pem = match stand_in("FORKRAIL_GITHUB_PRIVATE_KEY_FILE") {
+        let pem = match stand_in("ORBIT_GITHUB_PRIVATE_KEY_FILE") {
             Some(path) => std::fs::read_to_string(&path).with_context(|| format!("reading {path}"))?,
             None => secrets
                 .get_secret(GITHUB_PRIVATE_KEY_PARAM)
@@ -432,7 +432,7 @@ impl Api {
     /// Set the commit's status for a project: what GitHub shows beside the commit and on its pull
     /// request.
     async fn set_status(&self, token: &str, repo_id: u64, sha: &str, project: &str, state: &str, description: &str, url: Option<&str>) -> Result<()> {
-        let mut body = json!({"state": state, "context": format!("forkrail/{project}"), "description": cut(description, MAX_DESCRIPTION)});
+        let mut body = json!({"state": state, "context": format!("orbit/{project}"), "description": cut(description, MAX_DESCRIPTION)});
         if let Some(url) = url {
             body["target_url"] = json!(url);
         }
@@ -456,7 +456,7 @@ impl Api {
             "auto_merge": false,
             "required_contexts": [],
             "environment": environment(project, target),
-            "description": if production { "Production, built by forkrail" } else { "A preview, built by forkrail" },
+            "description": if production { "Production, built by orbit" } else { "A preview, built by orbit" },
             "transient_environment": !production,
             "production_environment": production,
         });
@@ -586,8 +586,8 @@ fn environment(project: &str, target: Target) -> String {
 fn explain(e: anyhow::Error) -> anyhow::Error {
     if e.is::<crate::fetch::DownloadTooLarge>() {
         return anyhow::anyhow!(
-            "the GitHub ZIP exceeds forkrail's limit. The download covers the whole repository before the project root or .vercelignore applies. \
-             For a self-contained app, try `forkrail deploy DIR --project NAME` from a clean checkout."
+            "the GitHub ZIP exceeds orbit's limit. The download covers the whole repository before the project root or .vercelignore applies. \
+             For a self-contained app, try `orbit deploy DIR --project NAME` from a clean checkout."
         );
     }
     let Some(HttpStatus(status, text)) = e.downcast_ref::<HttpStatus>() else { return e };
@@ -911,7 +911,7 @@ pub struct Push {
     /// A push GitHub's webhook told of, with the pusher's role in the team (`None`: they aren't
     /// in it, or the dashboard didn't say). Such a push is anyone's with write access to the
     /// repository, so it builds a project whose code acts with more than the shared worker role
-    /// only when its pusher may deploy that (`push_refused`). False for the rest (a hook, `forkrail
+    /// only when its pusher may deploy that (`push_refused`). False for the rest (a hook, `orbit
     /// git deploy`, connecting a repository), whose asker was checked already.
     pub webhook: bool,
     pub pusher_role: Option<String>,
@@ -929,12 +929,12 @@ impl Push {
 /// functions run as the shared worker role, as on Vercel. A project with an AWS role or private
 /// egress of its own runs every deployment's code with them, previews too: a member's or an
 /// owner's push only, as a deploy from the dashboard or a terminal is. One that runs as one of
-/// forkrail's own roles (the dashboard's `forkrail-dashboard` asks forkrail-control for anything,
+/// orbit's own roles (the dashboard's `orbit-dashboard` asks orbit-control for anything,
 /// as any role) acts as the install's owners: an owner's push only.
 pub fn push_refused(project: &crate::state::Project, role: Option<&str>) -> Option<String> {
     let name = |r: &str| r.rsplit('/').next().unwrap_or(r).to_owned();
-    let own = project.role.as_deref().filter(|r| name(r) != "forkrail-worker");
-    let owners_only = own.is_some_and(|r| name(r).starts_with("forkrail-"));
+    let own = project.role.as_deref().filter(|r| name(r) != "orbit-worker");
+    let owners_only = own.is_some_and(|r| name(r).starts_with("orbit-"));
     if own.is_none() && project.egress.is_empty() {
         return None;
     }
@@ -945,7 +945,7 @@ pub fn push_refused(project: &crate::state::Project, role: Option<&str>) -> Opti
     };
     (!may).then(|| {
         let who = if owners_only { "an owner of the team" } else { "a member or owner of the team" };
-        let why = if owners_only { "runs as one of forkrail's own roles" } else { "runs with an AWS role or private egress of its own" };
+        let why = if owners_only { "runs as one of orbit's own roles" } else { "runs with an AWS role or private egress of its own" };
         format!("{} {why}: only a push by {who} deploys it (their GitHub account, as signed in to the dashboard); anyone else's waits for one of them to deploy it", project.name)
     })
 }
@@ -1291,7 +1291,7 @@ struct Note<'a> {
 /// What every comment of a project starts with, unseen on the page: how its own comment is found
 /// again. One per project, since a repository may hold several.
 fn marker(project: &str) -> String {
-    format!("<!-- forkrail:{project} -->")
+    format!("<!-- orbit:{project} -->")
 }
 
 /// The comment itself: one table row, as Vercel's. `now` is an RFC 3339 time.
@@ -1308,7 +1308,7 @@ fn comment_body(note: &Note<'_>, now: &str) -> String {
     let sha: String = note.sha.chars().take(7).collect();
     let updated = now.get(..16).unwrap_or(now).replace('T', " ");
     format!(
-        "{}\n**{}** on forkrail\n\n| Status | Preview | Commit | Updated (UTC) |\n| :-- | :-- | :-- | :-- |\n| {status} | {preview} | `{sha}` | {updated} |\n",
+        "{}\n**{}** on orbit\n\n| Status | Preview | Commit | Updated (UTC) |\n| :-- | :-- | :-- | :-- |\n| {status} | {preview} | `{sha}` | {updated} |\n",
         marker(note.project),
         note.name
     )
@@ -1520,7 +1520,7 @@ pub async fn branch_deleted(ctx: &Ctx, project_name: &str, repo_id: u64, branch:
     Ok(cleaned)
 }
 
-/// `forkrail git repos [QUERY]`.
+/// `orbit git repos [QUERY]`.
 pub async fn print_repos(ctx: &Ctx, query: Option<&str>) -> Result<()> {
     let api = Api::connect(ctx).await?;
     let listing = api.repos(query, true).await?;
@@ -1536,12 +1536,12 @@ pub async fn print_repos(ctx: &Ctx, query: Option<&str>) -> Result<()> {
         println!("  {}{}  {}", repo.full_name, if repo.private { " (private)" } else { "" }, repo.default_branch);
     }
     if listing.total > listing.repos.len() {
-        println!("  … and {} more: narrow them with `forkrail git repos QUERY`", listing.total - listing.repos.len());
+        println!("  … and {} more: narrow them with `orbit git repos QUERY`", listing.total - listing.repos.len());
     }
     Ok(())
 }
 
-/// The accounts the app is installed on, for `forkrail git status`.
+/// The accounts the app is installed on, for `orbit git status`.
 pub async fn print_accounts(ctx: &Ctx) -> Result<()> {
     let api = Api::connect(ctx).await?;
     let accounts = api.accounts().await?;
@@ -1564,10 +1564,10 @@ mod tests {
     #[test]
     fn a_push_builds_code_that_acts_with_more_only_for_who_may_deploy_it() {
         let plain = crate::state::Project { name: "shop".into(), ..Default::default() };
-        let worker = crate::state::Project { name: "shop".into(), role: Some("arn:aws:iam::1:role/forkrail-worker".into()), ..Default::default() };
+        let worker = crate::state::Project { name: "shop".into(), role: Some("arn:aws:iam::1:role/orbit-worker".into()), ..Default::default() };
         let own_role = crate::state::Project { name: "api".into(), role: Some("arn:aws:iam::1:role/orders-app".into()), ..Default::default() };
         let egress = crate::state::Project { name: "db".into(), egress: vec!["postgres".into()], ..Default::default() };
-        let dashboard = crate::state::Project { name: "forkrail-web".into(), role: Some("arn:aws:iam::1:role/forkrail-dashboard".into()), ..Default::default() };
+        let dashboard = crate::state::Project { name: "orbit-web".into(), role: Some("arn:aws:iam::1:role/orbit-dashboard".into()), ..Default::default() };
         // Write access to the repository is enough where the code acts with nothing.
         for p in [&plain, &worker] {
             for role in [None, Some("viewer"), Some("developer"), Some("member"), Some("owner")] {
@@ -1582,7 +1582,7 @@ mod tests {
             assert_eq!(push_refused(p, Some("member")), None);
             assert_eq!(push_refused(p, Some("owner")), None);
         }
-        // forkrail's own role acts as the owners: an owner's push only.
+        // orbit's own role acts as the owners: an owner's push only.
         for role in [None, Some("viewer"), Some("developer"), Some("member")] {
             let why = push_refused(&dashboard, role).expect("refused");
             assert!(why.contains("an owner of the team"), "{why}");
@@ -1652,7 +1652,7 @@ mod tests {
 
     fn api(pem: &str) -> Api {
         let app: App = serde_json::from_value(json!({
-            "id": 4242, "slug": "forkrail-test", "name": "forkrail (test)", "client_id": "Iv1.test", "html_url": "https://github.com/apps/forkrail-test",
+            "id": 4242, "slug": "orbit-test", "name": "orbit (test)", "client_id": "Iv1.test", "html_url": "https://github.com/apps/orbit-test",
             "owner": {"id": 1, "login": "ada"}, "callback": "https://dash.example.com/auth/github/callback", "callbacks": [], "webhook": "",
         }))
         .unwrap();
@@ -1728,7 +1728,7 @@ mod tests {
             // Non-GitHub downloads keep the original error.
             assert_eq!(error.to_string(), "more than 1 MB");
             let message = explain(error).to_string();
-            for hint in ["GitHub ZIP", "whole repository", "project root", ".vercelignore", "forkrail deploy"] {
+            for hint in ["GitHub ZIP", "whole repository", "project root", ".vercelignore", "orbit deploy"] {
                 assert!(message.contains(hint), "{message}");
             }
         }
@@ -1933,10 +1933,10 @@ mod tests {
             sha: "0123456789abcdef0123456789abcdef01234567",
         };
         let body = comment_body(&note, "2026-11-12T15:04:05Z");
-        assert!(body.starts_with("<!-- forkrail:pyapp -->\n**pyapp** on forkrail\n"), "{body}");
+        assert!(body.starts_with("<!-- orbit:pyapp -->\n**pyapp** on orbit\n"), "{body}");
         // Renamed, the comment shows the new name and is still found by the first one.
         let renamed = comment_body(&Note { name: "py-api", ..note.clone() }, "2026-11-12T15:04:05Z");
-        assert!(renamed.starts_with("<!-- forkrail:pyapp -->\n**py-api** on forkrail\n"), "{renamed}");
+        assert!(renamed.starts_with("<!-- orbit:pyapp -->\n**py-api** on orbit\n"), "{renamed}");
         let row = body.lines().last().unwrap();
         assert_eq!(
             row,

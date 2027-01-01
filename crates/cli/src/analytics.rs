@@ -15,8 +15,8 @@ use anyhow::{Context, Result, bail};
 use aws_sdk_s3::error::DisplayErrorContext;
 use base64::Engine;
 use bytes::Bytes;
-use forkrail_common::hex;
-use forkrail_common::install::{ANALYTICS_CERT_KEY as CERT_KEY, ANALYTICS_ENDPOINT_KEY as ENDPOINT_KEY, CLICKHOUSE_READER_PARAM as READER_PARAM};
+use orbit_common::hex;
+use orbit_common::install::{ANALYTICS_CERT_KEY as CERT_KEY, ANALYTICS_ENDPOINT_KEY as ENDPOINT_KEY, CLICKHOUSE_READER_PARAM as READER_PARAM};
 use http_body_util::{BodyExt, Full};
 use hyper::Request;
 use hyper::client::conn::http1::SendRequest;
@@ -41,9 +41,9 @@ const PROBE_TIMEOUT: Duration = Duration::from_secs(4);
 /// How long a rule just added may take to let it in.
 const ALLOWED_WITHIN: Duration = Duration::from_secs(30);
 /// The box's firewall (deploy/install/install-network.yaml, deploy/aws/analytics.sh).
-const BOX_GROUP: &str = "forkrail-analytics";
+const BOX_GROUP: &str = "orbit-analytics";
 /// The start of the description on the rules `allow_this_computer` adds, then the day it did.
-const ALLOWED_BY_CLI: &str = "forkrail CLI, added ";
+const ALLOWED_BY_CLI: &str = "orbit CLI, added ";
 /// A rule the CLI added this many days ago goes when it adds another.
 const ALLOWED_DAYS: i64 = 31;
 
@@ -62,7 +62,7 @@ fn reader() -> String {
 }
 
 fn database() -> String {
-    "forkrail".into()
+    "orbit".into()
 }
 
 pub struct Analytics {
@@ -82,8 +82,8 @@ impl Analytics {
             .get_value(ENDPOINT_KEY)
             .await?
             .with_context(|| match crate::place::on_server() {
-                true => "this server has no log store yet: forkrail-server makes it when it starts (`systemctl status forkrail-server`)",
-                false => "this install has no log store yet (`forkrail install` sets one up)",
+                true => "this server has no log store yet: orbit-server makes it when it starts (`systemctl status orbit-server`)",
+                false => "this install has no log store yet (`orbit install` sets one up)",
             })?;
         let pem = match ctx.store.s3.get_object().bucket(&ctx.store.bucket).key(CERT_KEY).send().await {
             Ok(out) => out.body.collect().await.context("reading the log store's certificate")?.into_bytes(),
@@ -175,8 +175,8 @@ impl Analytics {
     async fn open(&self) -> Result<SendRequest<Full<Bytes>>> {
         let addr = (self.ip, self.port);
         let hint = match crate::place::on_server() {
-            true => "is forkrail-server running? `systemctl status forkrail-server`",
-            false => "is the box running, and was this computer's address allowed? (`forkrail logs` allows it once)",
+            true => "is orbit-server running? `systemctl status orbit-server`",
+            false => "is the box running, and was this computer's address allowed? (`orbit logs` allows it once)",
         };
         let tcp = tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect(addr))
             .await
@@ -221,7 +221,7 @@ pub async fn allow_this_computer(ctx: &Ctx, port: u16) -> Result<Ipv4Addr> {
     let ec2 = aws_sdk_ec2::Client::from_conf(aws_sdk_ec2::config::Builder::from(&ctx.config).region(region).build());
     let refused = |what: &str, e: &dyn std::fmt::Display| {
         anyhow::anyhow!(
-            "this computer ({me}) can't reach the install's log store, and {what} failed: {e}. Credentials that may change the {BOX_GROUP} security group can let it in; `forkrail login` reads logs through the dashboard instead"
+            "this computer ({me}) can't reach the install's log store, and {what} failed: {e}. Credentials that may change the {BOX_GROUP} security group can let it in; `orbit login` reads logs through the dashboard instead"
         )
     };
     let groups = ec2
@@ -353,9 +353,9 @@ mod tests {
 
     #[test]
     fn only_the_rules_this_added_have_a_day() {
-        assert_eq!(added_on("forkrail CLI, added 2026-12-24"), chrono::NaiveDate::from_ymd_opt(2026, 12, 24));
+        assert_eq!(added_on("orbit CLI, added 2026-12-24"), chrono::NaiveDate::from_ymd_opt(2026, 12, 24));
         assert_eq!(added_on("ClickHouse HTTPS, tester (CLI)"), None);
-        assert_eq!(added_on("forkrail CLI, added someday"), None);
+        assert_eq!(added_on("orbit CLI, added someday"), None);
     }
 
     #[test]

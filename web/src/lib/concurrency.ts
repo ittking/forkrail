@@ -3,7 +3,7 @@
  * running function (a worker, crates/router/src/pool.rs) takes at once. The
  * range is control's (crates/cli/src/project.rs `MAX_INFLIGHT`): 1 is
  * concurrent compute off, its own setting. The default is the routers'
- * (`FORKRAIL_MAX_INFLIGHT`).
+ * (`ORBIT_MAX_INFLIGHT`).
  */
 export const MAX_INFLIGHT = { MIN: 2, MAX: 50, DEFAULT: 10 } as const
 

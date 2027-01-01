@@ -1,7 +1,7 @@
 /*
  * The page about drains, at /docs/drains, after the Monitor pages (../docs.ts): sending a
  * project's logs or Web Analytics events to your own endpoint, in Vercel's shapes and with its
- * signature. The numbers are the router's (forkrail `crates/router/src/drains.rs`,
+ * signature. The numbers are the router's (orbit `crates/router/src/drains.rs`,
  * `crates/common/src/drains.rs`).
  */
 
@@ -162,7 +162,7 @@ export const DRAINS_PAGE: DocPage = {
       blocks: [
         {
           type: 'p',
-          text: 'Each request carries `x-vercel-signature`: the HMAC-SHA1 of the body, in hex, keyed with the drain’s signing secret. With gzip on, it’s of the body before compression. `x-forkrail-signature` carries the same value.',
+          text: 'Each request carries `x-vercel-signature`: the HMAC-SHA1 of the body, in hex, keyed with the drain’s signing secret. With gzip on, it’s of the body before compression. `x-orbit-signature` carries the same value.',
         },
         { type: 'code', title: 'app/api/drain/route.ts', language: 'ts', code: VERIFY },
         {
@@ -171,8 +171,8 @@ export const DRAINS_PAGE: DocPage = {
           rows: [
             ['`content-type`', '`application/json` or `application/x-ndjson`'],
             ['`content-encoding`', '`gzip`, when it’s on'],
-            ['`user-agent`', '`ForkrailDrain/1.0 (+https://forkrail.com/docs/drains)`'],
-            ['`x-forkrail-drain`', 'The drain’s id'],
+            ['`user-agent`', '`OrbitDrain/1.0 (+https://orbit.oopc.cc/docs/drains)`'],
+            ['`x-orbit-drain`', 'The drain’s id'],
           ],
         },
       ],

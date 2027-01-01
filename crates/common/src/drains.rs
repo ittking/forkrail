@@ -12,8 +12,8 @@ use serde::{Deserialize, Serialize};
 
 /// The key drains' secrets are sealed with: the install's own (its secrets in SSM use it too).
 /// Control encrypts with it under [`context`]; only the routers' role decrypts with that context.
-pub const KEY_ALIAS: &str = "alias/forkrail-install";
-/// The encryption context's `forkrail` value every drain's ciphertext carries: what the roles'
+pub const KEY_ALIAS: &str = "alias/orbit-install";
+/// The encryption context's `orbit` value every drain's ciphertext carries: what the roles'
 /// policies name (control may encrypt with it, the routers decrypt).
 pub const CONTEXT: &str = "drain-secret";
 /// At most this many drains a project.
@@ -36,7 +36,7 @@ pub const SOURCES: [&str; 7] = ["lambda", "edge", "static", "external", "firewal
 /// The environments a drain may take.
 pub const ENVIRONMENTS: [&str; 2] = ["production", "preview"];
 /// Headers a drain may not set: the request's own, and the routers'.
-pub const RESERVED_HEADERS: [&str; 10] = ["host", "content-length", "content-type", "content-encoding", "transfer-encoding", "connection", "user-agent", "x-vercel-signature", "x-forkrail-signature", "x-forkrail-drain"];
+pub const RESERVED_HEADERS: [&str; 10] = ["host", "content-length", "content-type", "content-encoding", "transfer-encoding", "connection", "user-agent", "x-vercel-signature", "x-orbit-signature", "x-orbit-drain"];
 
 /// What a drain carries: one type each, as Vercel's (`schemas`: `log` v1, `analytics` v2).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -104,7 +104,7 @@ pub struct Drain {
     /// ([`test_key`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub test: Option<Test>,
-    /// What a newer forkrail wrote here that this one doesn't know: written back as it was.
+    /// What a newer orbit wrote here that this one doesn't know: written back as it was.
     #[serde(flatten)]
     pub unknown: crate::unknown::Unknown,
 }
@@ -121,7 +121,7 @@ pub struct Test {
 /// What KMS binds a drain's secret and headers to: the drain (its id is random, and stays its own
 /// when its project is renamed) and which of the two it is, so a ciphertext opens as nothing else.
 pub fn context(drain: &str, part: &str) -> [(&'static str, String); 3] {
-    [("forkrail", CONTEXT.to_owned()), ("drain", drain.to_owned()), ("part", part.to_owned())]
+    [("orbit", CONTEXT.to_owned()), ("drain", drain.to_owned()), ("part", part.to_owned())]
 }
 
 /// Where a router writes how a test went (the state bucket): claimed first by whichever router
@@ -240,7 +240,7 @@ pub fn header_problem(name: &str, value: &str) -> Option<String> {
         return Some(format!("header name {name:?}: letters, digits, - and _"));
     }
     if RESERVED_HEADERS.contains(&lower.as_str()) {
-        return Some(format!("{lower} is set by Forkrail"));
+        return Some(format!("{lower} is set by Orbit"));
     }
     if value.len() > MAX_HEADER_VALUE || value.bytes().any(|b| b.is_ascii_control() && b != b'\t') {
         return Some(format!("header {lower}'s value is too long or has a line break"));
@@ -395,7 +395,7 @@ mod tests {
         assert!(v.get("gzip").is_none() && v.get("paused").is_none(), "defaults are left out");
         assert_eq!(serde_json::from_value::<Drain>(v).unwrap(), d);
         assert_eq!(test_key("drn_1", "ab"), "state/spend/drain-tests/drn_1/ab.json");
-        // A field a newer forkrail added is written back as it was.
+        // A field a newer orbit added is written back as it was.
         let newer = serde_json::json!({"id": d.id, "name": "x", "url": d.url, "secret": "c", "retry": {"max": 9}});
         let read: Drain = serde_json::from_value(newer.clone()).unwrap();
         assert_eq!(serde_json::to_value(&read).unwrap()["retry"], newer["retry"]);
@@ -404,7 +404,7 @@ mod tests {
     #[test]
     fn secrets_are_bound_to_their_drain() {
         let c = context("drn_1", "secret");
-        assert_eq!(c[0], ("forkrail", CONTEXT.to_owned()));
+        assert_eq!(c[0], ("orbit", CONTEXT.to_owned()));
         assert_eq!((c[1].1.as_str(), c[2].1.as_str()), ("drn_1", "secret"));
     }
 }

@@ -130,7 +130,7 @@ pub fn keep(dir: &Path, out: &Path, log: &dyn BuildLog) -> Result<Option<Archive
     }
     let path = out.join(ARCHIVE_FILE);
     let bytes = package::write_zip(&path, &files)?;
-    let sha256 = forkrail_common::hex(&package::file_sha256(&path)?);
+    let sha256 = orbit_common::hex(&package::file_sha256(&path)?);
     log.info(&format!("source: {} files ({:.1} MB) kept for the dashboard", files.len(), bytes as f64 / 1e6));
     Ok(Some(Archive { sha256, files: files.len(), bytes }))
 }
@@ -162,7 +162,7 @@ pub fn upload_archive(dir: &Path, path: &Path) -> Result<Archive> {
         bail!("{} has no files to build", dir.display());
     }
     let bytes = package::write_zip(path, &files)?;
-    let sha256 = forkrail_common::hex(&package::file_sha256(path)?);
+    let sha256 = orbit_common::hex(&package::file_sha256(path)?);
     Ok(Archive { sha256, files: files.len(), bytes })
 }
 
@@ -415,7 +415,7 @@ impl<'a> Zip<'a> {
                 }
                 out
             }
-            m => bail!("{}: {} is compressed with method {m}, which forkrail doesn't read", self.key, entry.name),
+            m => bail!("{}: {} is compressed with method {m}, which orbit doesn't read", self.key, entry.name),
         };
         let truncated = out.len() > MAX_SHOWN || (out.len() as u64) < entry.size;
         Ok((out, truncated))
@@ -558,7 +558,7 @@ mod tests {
 
     #[test]
     fn keeps_the_folder_as_the_laptop_has_it() {
-        let dir = std::env::temp_dir().join(format!("forkrail-source-{}", forkrail_common::random_hex(4)));
+        let dir = std::env::temp_dir().join(format!("orbit-source-{}", orbit_common::random_hex(4)));
         let write = |rel: &str, body: &str| {
             let path = dir.join(rel);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();

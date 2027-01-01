@@ -1,7 +1,7 @@
 // npm test
 //
 // Groups of custom rules (src/lib/rule-groups.ts): the list's rows, moves that keep a group whole,
-// and the sample data's changes, which follow the control function's (forkrail's crates/cli/src/rule_groups.rs).
+// and the sample data's changes, which follow the control function's (orbit's crates/cli/src/rule_groups.rs).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 

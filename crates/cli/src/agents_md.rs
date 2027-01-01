@@ -1,6 +1,6 @@
-//! `forkrail agent init`: tell the coding agents that work in a project how it deploys, in the
+//! `orbit agent init`: tell the coding agents that work in a project how it deploys, in the
 //! file they read before they start, AGENTS.md (Codex, Cursor, Copilot, Gemini CLI and the rest),
-//! with CLAUDE.md pointing at it for Claude Code. Forkrail's part sits between two markers, so
+//! with CLAUDE.md pointing at it for Claude Code. Orbit's part sits between two markers, so
 //! running it again replaces that part and leaves the rest of the file as it was.
 
 use std::path::{Path, PathBuf};
@@ -10,8 +10,8 @@ use serde::Serialize;
 
 use crate::deploy::{check_project, project_dir, project_from_dir};
 
-const START: &str = "<!-- forkrail:start -->";
-const END: &str = "<!-- forkrail:end -->";
+const START: &str = "<!-- orbit:start -->";
+const END: &str = "<!-- orbit:end -->";
 /// What makes Claude Code read AGENTS.md too: CLAUDE.md imports it.
 const IMPORT: &str = "@AGENTS.md";
 
@@ -29,7 +29,7 @@ pub struct Init {
     pub files: Vec<Written>,
 }
 
-/// Write Forkrail's section into `dir`'s AGENTS.md, and make CLAUDE.md import AGENTS.md. The
+/// Write Orbit's section into `dir`'s AGENTS.md, and make CLAUDE.md import AGENTS.md. The
 /// project is `project`, else the one the section named before, else the folder's name.
 pub fn init(dir: &Path, project: Option<&str>) -> Result<Init> {
     let dir = project_dir(dir)?;
@@ -76,12 +76,12 @@ fn write(path: &Path, before: Option<&str>, after: &str) -> Result<Written> {
 fn named_project(text: &str) -> Option<String> {
     let (_, rest) = text.split_once(START)?;
     let (section, _) = rest.split_once(END)?;
-    let (_, after) = section.split_once("deploys to Forkrail as `")?;
+    let (_, after) = section.split_once("deploys to Orbit as `")?;
     let (name, _) = after.split_once('`')?;
     check_project(name).is_ok().then(|| name.to_owned())
 }
 
-/// `text` with Forkrail's section in place of the one before, or added at its end.
+/// `text` with Orbit's section in place of the one before, or added at its end.
 fn with_section(text: Option<&str>, section: &str) -> String {
     let text = text.unwrap_or("");
     if let Some((head, rest)) = text.split_once(START)
@@ -111,24 +111,24 @@ fn with_import(text: Option<&str>) -> String {
 fn section(project: &str) -> String {
     format!(
         "{START}
-## Deploying (Forkrail)
+## Deploying (Orbit)
 
-This folder deploys to Forkrail as `{project}`. Use that project name for every deploy of it.
+This folder deploys to Orbit as `{project}`. Use that project name for every deploy of it.
 
 - Deploy a **preview** unless the user asks for production. A preview gets its own address and
   leaves the live site alone; production changes what visitors see.
-- With the Forkrail MCP tools: `deploy` (project `{project}`, the folder's absolute path), then
+- With the Orbit MCP tools: `deploy` (project `{project}`, the folder's absolute path), then
   `get_deployment` with `wait_seconds` until it's `ready`, and give the user its URL. A failed
   build: `get_build_logs`. Errors while it runs: `get_runtime_logs`. Going back: `rollback`.
 - Without them, the CLI answers in JSON with `--json`:
-  - `forkrail --json deploy . --project {project}` (add `--prod` for production)
-  - `forkrail --json inspect <id> --wait 120`, `forkrail --json inspect <id> --logs`
-  - `forkrail --json logs {project} --since 15m`
-  - `forkrail --json rollback {project}`
+  - `orbit --json deploy . --project {project}` (add `--prod` for production)
+  - `orbit --json inspect <id> --wait 120`, `orbit --json inspect <id> --logs`
+  - `orbit --json logs {project} --since 15m`
+  - `orbit --json rollback {project}`
 - Not signed in: the MCP `login` tool gives a link for the user to open, or ask them to run
-  `forkrail login`. Never ask for a token.
-- Secrets go in env vars (`set_env`, or `forkrail env add`), never in committed files.
-- Config is `vercel.json`, read as Vercel reads it. Docs: https://forkrail.com/llms.txt
+  `orbit login`. Never ask for a token.
+- Secrets go in env vars (`set_env`, or `orbit env add`), never in committed files.
+- Config is `vercel.json`, read as Vercel reads it. Docs: https://orbit.oopc.cc/llms.txt
 {END}"
     )
 }
@@ -149,8 +149,8 @@ mod tests {
         assert_eq!(first.project, "my-shop");
         assert_eq!(first.files.iter().map(|w| w.change).collect::<Vec<_>>(), ["updated", "created"]);
         let agents = std::fs::read_to_string(app.join("AGENTS.md")).unwrap();
-        assert!(agents.starts_with("# Rules\n\nUse tabs.\n\n<!-- forkrail:start -->"));
-        assert!(agents.contains("deploys to Forkrail as `my-shop`"));
+        assert!(agents.starts_with("# Rules\n\nUse tabs.\n\n<!-- orbit:start -->"));
+        assert!(agents.contains("deploys to Orbit as `my-shop`"));
         assert_eq!(std::fs::read_to_string(app.join("CLAUDE.md")).unwrap(), "@AGENTS.md\n");
 
         // Again: nothing changes; the name written before is kept.

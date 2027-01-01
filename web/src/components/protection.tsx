@@ -123,7 +123,7 @@ export function ProtectionCards({ project }: { project: string }) {
         description={t('project.protectionAuthDesc')}
         hint={
           !data.ready
-            ? say(t('project.protectionSetupAws', { command: 'forkrail --aws protection setup --login <dashboard URL>' }), t('project.protectionSetupServer', { command: 'forkrail protection setup --login <dashboard URL>' }))
+            ? say(t('project.protectionSetupAws', { command: 'orbit --aws protection setup --login <dashboard URL>' }), t('project.protectionSetupServer', { command: 'orbit protection setup --login <dashboard URL>' }))
             : !data.own
               ? t('project.protectionDefault', { install: say(t('project.installAccount'), t('project.installServer')), scope: data.default === 'off' ? t('project.off') : t(SCOPES.find(([v]) => v === data.default)?.[1] ?? '') })
               : signIn
@@ -302,7 +302,7 @@ export function ProtectionCards({ project }: { project: string }) {
         title={t('project.protectionBypass')}
         description={
           <>
-            {t('project.protectionBypassDesc', { header: 'x-forkrail-protection-bypass', cookie: 'x-forkrail-set-bypass-cookie: true', variable: 'FORKRAIL_AUTOMATION_BYPASS_SECRET' })}
+            {t('project.protectionBypassDesc', { header: 'x-orbit-protection-bypass', cookie: 'x-orbit-set-bypass-cookie: true', variable: 'ORBIT_AUTOMATION_BYPASS_SECRET' })}
           </>
         }
       >
@@ -314,7 +314,7 @@ export function ProtectionCards({ project }: { project: string }) {
                   <KeyRound className="size-4 text-muted-foreground" />
                   <span className="font-medium">{r.name || t('project.unnamed')}</span>
                   <span className="font-mono text-xs text-muted-foreground">{r.hash.slice(0, 12)}…</span>
-                  {r.env && <Badge variant="outline">FORKRAIL_AUTOMATION_BYPASS_SECRET</Badge>}
+                  {r.env && <Badge variant="outline">ORBIT_AUTOMATION_BYPASS_SECRET</Badge>}
                   <span className="ml-auto text-xs text-muted-foreground">{[r.createdBy, when(r.createdAt, i18n.language)].filter(Boolean).join(' · ')}</span>
                   <Button
                     size="icon-sm"

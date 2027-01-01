@@ -5,7 +5,7 @@
 # deploy/aws/cloudfront.sh and routers that read its secret.
 #
 #   deploy/aws/edge-stream.sh plan            what is there and what the others would make (reads only)
-#   deploy/aws/edge-stream.sh stream          the Kinesis stream forkrail-edge: provisioned, SHARDS shards
+#   deploy/aws/edge-stream.sh stream          the Kinesis stream orbit-edge: provisioned, SHARDS shards
 #                                             (default 1: 1,000 requests a second), a day of lines kept
 #   deploy/aws/edge-stream.sh role            the role CloudFront writes the lines with (that stream only)
 #   deploy/aws/edge-stream.sh config          the real-time log configuration: the fields the router reads,
@@ -17,8 +17,8 @@
 #                                             stream took in the last hour
 #
 # Settings (environment): EXPECT_ACCOUNT (required: the account to work in, checked first),
-# AWS_PROFILE (default forkrail), STREAM_REGION (default us-east-1), SHARDS (default 1), SAMPLE
-# (default 100), BUCKET (the install's, for status; default forkrail-artifacts-<account>), ROUTERS
+# AWS_PROFILE (default orbit), STREAM_REGION (default us-east-1), SHARDS (default 1), SAMPLE
+# (default 100), BUCKET (the install's, for status; default orbit-artifacts-<account>), ROUTERS
 # (region=elastic-ip pairs, for router-env), YES=1 (don't ask before a change).
 #
 # What it costs (us-east-1, December 2026): $0.015 an hour a shard (about $11 a month), $0.014 a
@@ -30,19 +30,19 @@
 # names it (router-env), and nothing is written to it until attach.
 set -euo pipefail
 
-export AWS_PROFILE="${AWS_PROFILE:-forkrail}"
+export AWS_PROFILE="${AWS_PROFILE:-orbit}"
 export AWS_PAGER=""
-STREAM=forkrail-edge
+STREAM=orbit-edge
 STREAM_REGION="${STREAM_REGION:-us-east-1}"
 SHARDS="${SHARDS:-1}"
 SAMPLE="${SAMPLE:-100}"
-ROLE=forkrail-edge-logs
-CONFIG=forkrail-edge
-COMMENT=forkrail-routers
+ROLE=orbit-edge-logs
+CONFIG=orbit-edge
+COMMENT=orbit-routers
 LEASE_KEY=state/spend/edge-stream.json
 YES="${YES:-0}"
 TAG_KEY=Project
-TAG_VALUE=forkrail
+TAG_VALUE=orbit
 # The fields the router reads, as crates/router/src/edge_stream.rs FIELDS_TTFB has them (with
 # time-to-first-byte, for the dashboard's CDN page; routers from 0.3.0 read lines with or without
 # it, so upgrade them before setting this). CloudFront writes them in its own documented order
@@ -133,7 +133,7 @@ cmd_stream() {
   fi
   confirm "make the Kinesis stream $STREAM in $STREAM_REGION: provisioned, $SHARDS shard(s) at \$0.015 an hour each, lines kept 24 hours?"
   aws kinesis --region "$STREAM_REGION" create-stream --stream-name "$STREAM" --shard-count "$SHARDS" \
-    --stream-mode-details StreamMode=PROVISIONED --tags "$TAG_KEY=$TAG_VALUE,project=forkrail"
+    --stream-mode-details StreamMode=PROVISIONED --tags "$TAG_KEY=$TAG_VALUE,project=orbit"
   aws kinesis --region "$STREAM_REGION" wait stream-exists --stream-name "$STREAM"
   log "made $(stream_arn)"
 }
@@ -146,7 +146,7 @@ cmd_role() {
   if [ -z "$(role_arn)" ]; then
     confirm "make the role $ROLE, which CloudFront takes on to write lines to $STREAM and nothing else?"
     # Only for this account's distributions (AWS's guard against the confused deputy).
-    aws iam create-role --role-name "$ROLE" --description "CloudFront writes its real-time log lines to the forkrail-edge stream." \
+    aws iam create-role --role-name "$ROLE" --description "CloudFront writes its real-time log lines to the orbit-edge stream." \
       --assume-role-policy-document "$(jq -n --arg account "$ACCOUNT" '{Version: "2012-10-17", Statement: [
         {Effect: "Allow", Principal: {Service: "cloudfront.amazonaws.com"}, Action: "sts:AssumeRole",
           Condition: {StringEquals: {"aws:SourceAccount": $account}}}]}')" \
@@ -219,15 +219,15 @@ cmd_router_env() {
   local pair region routers="${ROUTERS:-}"
   for pair in ${routers//,/ }; do
     region="${pair%%=*}"
-    echo "  AWS_REGION=$region deploy/aws/test-env.sh router-env FORKRAIL_EDGE_STREAM=$stream FORKRAIL_EDGE_STREAM_SAMPLE=$SAMPLE"
+    echo "  AWS_REGION=$region deploy/aws/test-env.sh router-env ORBIT_EDGE_STREAM=$stream ORBIT_EDGE_STREAM_SAMPLE=$SAMPLE"
   done
-  [ -n "$routers" ] || echo "  deploy/aws/test-env.sh router-env FORKRAIL_EDGE_STREAM=$stream FORKRAIL_EDGE_STREAM_SAMPLE=$SAMPLE   (once for each region: AWS_REGION=...)"
+  [ -n "$routers" ] || echo "  deploy/aws/test-env.sh router-env ORBIT_EDGE_STREAM=$stream ORBIT_EDGE_STREAM_SAMPLE=$SAMPLE   (once for each region: AWS_REGION=...)"
   echo "Their role must allow reading the stream (deploy/aws/test-env.sh roles, or deploy/install/install-roles.yaml)."
 }
 
 cmd_status() {
   check_account
-  local bucket="${BUCKET:-forkrail-artifacts-$ACCOUNT}" now start
+  local bucket="${BUCKET:-orbit-artifacts-$ACCOUNT}" now start
   echo "lease        s3://$bucket/$LEASE_KEY:"
   if aws s3 cp "s3://$bucket/$LEASE_KEY" "$WORK/lease.json" >/dev/null 2>&1; then
     now="$(date +%s)"

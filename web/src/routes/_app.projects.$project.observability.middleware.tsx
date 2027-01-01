@@ -11,7 +11,7 @@ export const Route = createFileRoute('/_app/projects/$project/observability/midd
   loader: ({ context, params, deps }) => {
     void context.queryClient.prefetchQuery(q.middlewareStats(params.project, deps.range))
   },
-  head: ({ params, matches }) => ({ meta: [{ title: `Middleware – Observability – ${projectTitle(matches, params.project)} – forkrail` }] }),
+  head: ({ params, matches }) => ({ meta: [{ title: `Middleware – Observability – ${projectTitle(matches, params.project)} – orbit` }] }),
   component: ProjectTab,
 })
 

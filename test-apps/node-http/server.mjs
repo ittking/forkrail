@@ -1,5 +1,5 @@
 // Test app for the Node runtime: plain node:http, no dependencies. It knows nothing about
-// forkrail and listens on PORT like any Node server.
+// orbit and listens on PORT like any Node server.
 //
 // - GET /sleep?ms=200          waits, then answers, like an I/O-bound request
 // - GET /cpu?ms=50             keeps the CPU (and the event loop) busy
@@ -88,9 +88,9 @@ const server = http.createServer(async (req, res) => {
       res.end(Buffer.alloc(num('mb') << 20, 'x'));
       return;
     case '/fetch': {
-      // `egress://NAME/path` goes through the router to its private target NAME (FORKRAIL_EGRESS_<NAME>).
+      // `egress://NAME/path` goes through the router to its private target NAME (ORBIT_EGRESS_<NAME>).
       const target = (url.searchParams.get('url') ?? 'https://checkip.amazonaws.com')
-        .replace(/^egress:\/\/([a-z0-9-]+)/, (_, name) => `http://${process.env[`FORKRAIL_EGRESS_${name.toUpperCase().replaceAll('-', '_')}`]}`);
+        .replace(/^egress:\/\/([a-z0-9-]+)/, (_, name) => `http://${process.env[`ORBIT_EGRESS_${name.toUpperCase().replaceAll('-', '_')}`]}`);
       const statuses = [];
       for (let i = 1; i <= Math.min(num('n') || 1, 20); i++) {
         const status = url.searchParams.get('via') === 'http'
@@ -141,7 +141,7 @@ const server = http.createServer(async (req, res) => {
     host: req.headers.host,
     forwarded_for: req.headers['x-forwarded-for'],
     forwarded_proto: req.headers['x-forwarded-proto'],
-    request_id: req.headers['x-forkrail-request-id'],
+    request_id: req.headers['x-orbit-request-id'],
     rss_mb: Math.round(memory.rss / 2 ** 20),
     heap_mb: Math.round(memory.heapUsed / 2 ** 20),
     heap_limit_mb: Math.round((await import('node:v8')).getHeapStatistics().heap_size_limit / 2 ** 20),

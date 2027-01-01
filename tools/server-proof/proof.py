@@ -6,7 +6,7 @@ and waking cost, and what a build that takes everything does to a live app.
     python3 proof.py BAD_APP_DIR NODE_APP_DIR [deploy] [attack] [floods] [sleep] [build]
 
 BAD_APP_DIR is bad-app beside this file; NODE_APP_DIR is test-apps/node-http. It deploys them with
-the server's own `forkrail` (`deploy`, needed once) and asks the router for them inside the server,
+the server's own `orbit` (`deploy`, needed once) and asks the router for them inside the server,
 by host name.
 """
 
@@ -20,18 +20,18 @@ import sys
 import threading
 import time
 
-DATA = "/var/lib/forkrail"
-HELPER = "/run/forkrail/helper.sock"
-# Where the router answers the server's own programs (FORKRAIL_LISTEN).
+DATA = "/var/lib/orbit"
+HELPER = "/run/orbit/helper.sock"
+# Where the router answers the server's own programs (ORBIT_LISTEN).
 ROUTER = ("198.18.0.1", 9005)
-APPS = "/sys/fs/cgroup/forkrail.slice/forkrail-apps.slice"
+APPS = "/sys/fs/cgroup/orbit.slice/orbit-apps.slice"
 SLEEPERS = [f"app{n}" for n in range(1, 14)]
 HARD = "a \"b\" 'c' $HOME \\n `x` #z %s"
 ENV = {"PLAIN": "v1", "QUOTED": HARD, "LINES": "one\ntwo", "UNI": "é✓"}
 # The last of the builds' boxes: the server's own builds use the first.
 BUILD = 4000
-BUILDER = "/usr/local/lib/forkrail/forkrail-builder"
-UNITS = ("forkrail-router", "forkrail-helper", "forkrail-server")
+BUILDER = "/usr/local/lib/orbit/orbit-builder"
+UNITS = ("orbit-router", "orbit-helper", "orbit-server")
 failed = []
 
 
@@ -64,26 +64,26 @@ def helper(job):
         return json.loads(s.makefile().readline())
 
 
-def forkrail(*args, stdin=""):
-    done = subprocess.run(["forkrail", *args], input=stdin, capture_output=True, text=True)
+def orbit(*args, stdin=""):
+    done = subprocess.run(["orbit", *args], input=stdin, capture_output=True, text=True)
     if done.returncode:
-        sys.exit(f"forkrail {' '.join(args)}: {done.stdout}{done.stderr}")
+        sys.exit(f"orbit {' '.join(args)}: {done.stdout}{done.stderr}")
     return done.stdout
 
 
 def settings(file):
-    with open(f"/etc/forkrail/{file}") as f:
+    with open(f"/etc/orbit/{file}") as f:
         return dict(line.rstrip("\n").split("=", 1) for line in f if "=" in line)
 
 
 def deploy(bad_app, node_app):
     print("== deploy: the test apps, built on this server")
     for name, value in ENV.items():
-        forkrail("env", "add", "bad1", name, stdin=value)
+        orbit("env", "add", "bad1", name, stdin=value)
     times = []
     for name in ["live", "bad1", "bad2", *SLEEPERS]:
         started = time.monotonic()
-        forkrail("deploy", bad_app if name.startswith("bad") else node_app, "--prod", "--project", name, "--memory", "512")
+        orbit("deploy", bad_app if name.startswith("bad") else node_app, "--prod", "--project", name, "--memory", "512")
         times.append(time.monotonic() - started)
     print(f"     {len(times)} deploys: the first {times[0]:.1f} s, the median {sorted(times)[len(times) // 2]:.1f} s")
 
@@ -118,7 +118,7 @@ class Visitors:
 
 def cgroup(slot, file):
     try:
-        with open(f"{APPS}/forkrail-box-{slot}.service/{file}") as f:
+        with open(f"{APPS}/orbit-box-{slot}.service/{file}") as f:
             return f.read().strip()
     except OSError:
         return None
@@ -132,7 +132,7 @@ def boxes():
         for pid in (cgroup(box["slot"], "cgroup.procs") or "").split():
             try:
                 with open(f"/proc/{pid}/environ") as f:
-                    out[box["slot"]] = next(v.split("=", 1)[1].removeprefix("forkrail-app-") for v in f.read().split("\0") if v.startswith("AWS_LAMBDA_FUNCTION_NAME="))
+                    out[box["slot"]] = next(v.split("=", 1)[1].removeprefix("orbit-app-") for v in f.read().split("\0") if v.startswith("AWS_LAMBDA_FUNCTION_NAME="))
                 break
             except (OSError, StopIteration):
                 pass
@@ -140,7 +140,7 @@ def boxes():
 
 
 def own_memory():
-    """What Forkrail's own programs keep in memory for themselves, in MB."""
+    """What Orbit's own programs keep in memory for themselves, in MB."""
     out = {}
     for unit in UNITS:
         pid = subprocess.run(["systemctl", "show", "-P", "MainPID", unit], capture_output=True, text=True).stdout.strip()
@@ -195,7 +195,7 @@ def attack():
     for r in through:
         print("     GOT THROUGH", r["name"], "|", r["how"])
     check("every attempt refused", results and not through, f"{len(results) - len(through)} of {len(results)}")
-    check("the build ran beside it", os.path.exists(f"/run/forkrail/scratch/{BUILD}/secret") and BUILD in boxes())
+    check("the build ran beside it", os.path.exists(f"/run/orbit/scratch/{BUILD}/secret") and BUILD in boxes())
     stop_build()
 
 
@@ -226,7 +226,7 @@ def states():
 
 def sleep():
     print("== sleep: 13 apps, three of them visited")
-    print("     memory with no app:", meminfo(), "Forkrail (whole, its own):", own_memory())
+    print("     memory with no app:", meminfo(), "Orbit (whole, its own):", own_memory())
     cold = []
     for app in SLEEPERS:
         status, ms, _ = ask(app, "/hello")
@@ -244,15 +244,15 @@ def sleep():
     asleep = {k: v for k, v in now.items() if k in SLEEPERS and k not in awake}
     check("the others sleep in swap", len(asleep) == 10 and all(v["frozen"] and v["swap_mb"] > 0 for v in asleep.values()), asleep)
     print("     awake:", {k: v for k, v in now.items() if k in awake})
-    print("     memory:", meminfo(), "Forkrail (whole, its own):", own_memory())
+    print("     memory:", meminfo(), "Orbit (whole, its own):", own_memory())
     # The rest of the whole are the programs' own files, which the kernel lets go of when it's short.
-    check("Forkrail keeps under 40 MB for itself", sum(own for _, own in own_memory().values()) < 40, own_memory())
+    check("Orbit keeps under 40 MB for itself", sum(own for _, own in own_memory().values()) < 40, own_memory())
     # The kernel keeps a copy of what it moved to swap until something needs the room. For half of
     # them, act as if something did.
     copied, moved = SLEEPERS[3:8], SLEEPERS[8:]
     for app in moved:
         try:
-            with open(f"{APPS}/forkrail-box-{now[app]['slot']}.service/memory.reclaim", "w") as f:
+            with open(f"{APPS}/orbit-box-{now[app]['slot']}.service/memory.reclaim", "w") as f:
                 f.write("64M")
         except BlockingIOError:
             pass  # It gave less than was asked for: there wasn't more.
@@ -301,7 +301,7 @@ def build():
                 lowest = min(lowest, meminfo()["available"])
         still = BUILD in boxes()
         check(f"the live app during it", visitors.errors == 0, visitors)
-        print(f"     least memory available: {lowest} MB; the build {'still runs' if still else 'was ended'}; Forkrail: {own_memory()}")
+        print(f"     least memory available: {lowest} MB; the build {'still runs' if still else 'was ended'}; Orbit: {own_memory()}")
         stop_build()
         time.sleep(3)
     restarts = subprocess.run(["systemctl", "show", "-P", "NRestarts", *UNITS], capture_output=True, text=True).stdout.split()
@@ -311,7 +311,7 @@ def build():
 def main():
     global DOMAIN
     bad_app, node_app, *steps = sys.argv[1:]
-    DOMAIN = settings("server.env")["FORKRAIL_BASE_DOMAIN"]
+    DOMAIN = settings("server.env")["ORBIT_BASE_DOMAIN"]
     with open("/etc/os-release") as f:
         name = next(l.split("=")[1].strip().strip('"') for l in f if l.startswith("PRETTY_NAME"))
     print(f"{name}, kernel {os.uname().release}, {os.cpu_count()} processors, {meminfo()['total']} MB")

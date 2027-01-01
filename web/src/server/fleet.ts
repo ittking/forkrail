@@ -1,7 +1,7 @@
 /*
  * What this install is running, read from the account: every machine tagged
- * project=forkrail with its disks and public address, and the accelerator
- * named `forkrail` (never another accelerator in the account). The infrastructure page shows them and
+ * project=orbit with its disks and public address, and the accelerator
+ * named `orbit` (never another accelerator in the account). The infrastructure page shows them and
  * the usage page prices them, so both read the same facts. Read-only calls.
  */
 
@@ -22,7 +22,7 @@ import { settings } from './state.ts'
 export type Machine = {
   id: string
   region: string
-  /** The `Name` tag: `forkrail-router`, `forkrail-analytics`, or something else that was left running. */
+  /** The `Name` tag: `orbit-router`, `orbit-analytics`, or something else that was left running. */
   name: string
   type: string
   state: string
@@ -37,11 +37,11 @@ export async function regions(): Promise<string[]> {
   return [...new Set([HOME_REGION, ...((await settings()).regions ?? [])])]
 }
 
-/** One of forkrail's encryption keys. */
+/** One of orbit's encryption keys. */
 export type OwnKey = { region: string; alias: string; since: number }
 
 /**
- * forkrail's keys, in every region it may be in. A region set up for functions
+ * orbit's keys, in every region it may be in. A region set up for functions
  * alone has no router, and is in no list: its own key for env var values says
  * it's there (crates/cli/src/regions.rs `prepare`). A region that doesn't
  * answer, such as one the account hasn't turned on, has none.
@@ -56,7 +56,7 @@ export const ownKeys = cached(
         let marker: string | undefined
         do {
           const page = await client(KMSClient, region).send(new ListAliasesCommand({ Marker: marker, Limit: 100 }))
-          for (const a of page.Aliases ?? []) if (a.AliasName?.startsWith('alias/forkrail')) mine.push({ region, alias: a.AliasName, since: a.CreationDate?.getTime() ?? 0 })
+          for (const a of page.Aliases ?? []) if (a.AliasName?.startsWith('alias/orbit')) mine.push({ region, alias: a.AliasName, since: a.CreationDate?.getTime() ?? 0 })
           marker = page.Truncated ? page.NextMarker : undefined
         } while (marker)
         return mine
@@ -67,18 +67,18 @@ export const ownKeys = cached(
   6 * 60 * 60_000,
 )
 
-/** Every region forkrail keeps something in: those with routers, and those set up for functions alone. */
+/** Every region orbit keeps something in: those with routers, and those set up for functions alone. */
 export async function places(): Promise<string[]> {
   return [...new Set([...(await regions()), ...(await ownKeys().catch(() => [])).map((k) => k.region)])]
 }
 
-/** forkrail's machines by instance id. Terminated ones are left out. */
+/** orbit's machines by instance id. Terminated ones are left out. */
 export const machines = cached(5 * 60_000, async () => {
   const out = new Map<string, Machine>()
   await Promise.all(
     (await regions()).map(async (region) => {
       const ec2 = client(EC2Client, region)
-      const res = await ec2.send(new DescribeInstancesCommand({ Filters: [{ Name: 'tag:project', Values: ['forkrail'] }] }))
+      const res = await ec2.send(new DescribeInstancesCommand({ Filters: [{ Name: 'tag:project', Values: ['orbit'] }] }))
       const found = (res.Reservations ?? []).flatMap((r) => r.Instances ?? []).filter((i) => i.InstanceId && !['terminated', 'shutting-down'].includes(i.State?.Name ?? ''))
       // Sizes are on the volumes, not the instances. An older role can't read them: the disks are then left unpriced.
       const ids = found.map((i) => i.InstanceId as string)
@@ -112,7 +112,7 @@ export const accelerator = cached(5 * 60_000, async () => {
   // Global Accelerator's API lives in us-west-2.
   const ga = client(GlobalAcceleratorClient, 'us-west-2')
   const list = await ga.send(new ListAcceleratorsCommand({}))
-  const acc = list.Accelerators?.find((a) => a.Name === 'forkrail')
+  const acc = list.Accelerators?.find((a) => a.Name === 'orbit')
   if (!acc?.AcceleratorArn) return null
   const listeners = await ga.send(new ListListenersCommand({ AcceleratorArn: acc.AcceleratorArn }))
   const ports = (listeners.Listeners ?? []).flatMap((l) => (l.PortRanges ?? []).map((p) => `${l.Protocol} ${p.FromPort === p.ToPort ? p.FromPort : `${p.FromPort}-${p.ToPort}`}`))
@@ -128,7 +128,7 @@ export const accelerator = cached(5 * 60_000, async () => {
   return {
     /** The last part of its ARN, which is how CloudWatch names it. */
     id: acc.AcceleratorArn.split('/').pop() ?? '',
-    name: acc.Name ?? 'forkrail',
+    name: acc.Name ?? 'orbit',
     ips: (acc.IpSets ?? []).flatMap((s) => s.IpAddresses ?? []),
     createdAt: acc.CreatedTime?.getTime() ?? 0,
     ports: [...new Set(ports)].join(', '),

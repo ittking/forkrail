@@ -1,12 +1,12 @@
 /*
  * Notifications, the team's email and its webhooks, in the dashboard's table
- * (`web-table.ts` lists the items). The sender function, `forkrail-notify`
- * (deploy/notify in forkrail/forkrail), writes the notifications and the
+ * (`web-table.ts` lists the items). The sender function, `orbit-notify`
+ * (deploy/notify in ittking/orbit), writes the notifications and the
  * webhooks' deliveries and does every sending; this server reads them, keeps
  * each person's settings, and asks the sender for tests (`notifier.ts`).
  *
  * Two things are secret: the SMTP password and each webhook's signing secret.
- * Both are encrypted here with KMS (`alias/forkrail-notify`, with an encryption
+ * Both are encrypted here with KMS (`alias/orbit-notify`, with an encryption
  * context naming what each is) and stored as ciphertext; this server's role may
  * encrypt with that key and never decrypt, so neither ever comes back to a page.
  * A webhook's secret is shown once, when it's made.
@@ -50,7 +50,7 @@ import { askNotifier } from './notifier.ts'
 import { add, get, keys, newest, partition, put, remove, ttl, update, write, writeMany, type Item } from './web-table.ts'
 
 /** The key the secrets are encrypted with; only the sender may decrypt with it. */
-const NOTIFY_KEY = 'alias/forkrail-notify'
+const NOTIFY_KEY = 'alias/orbit-notify'
 const HOUR = 3_600_000
 /** Verification emails one person may ask for in a clock hour. */
 const VERIFY_PER_HOUR = 5
@@ -233,7 +233,7 @@ async function encrypt(plain: string, context: Record<string, string>): Promise<
     return Buffer.from(out.CiphertextBlob).toString('base64')
   } catch (e) {
     const name = (e as { name?: string }).name
-    if (name === 'NotFoundException') throw new Error(`The notifier's key (${NOTIFY_KEY}) isn't set up yet: an administrator deploys forkrail-notify first.`)
+    if (name === 'NotFoundException') throw new Error(`The notifier's key (${NOTIFY_KEY}) isn't set up yet: an administrator deploys orbit-notify first.`)
     if (name === 'AccessDeniedException') throw new Error(`This dashboard may not encrypt with ${NOTIFY_KEY} yet: its role needs kms:Encrypt on that key.`)
     throw e
   }
@@ -279,7 +279,7 @@ export async function saveEmail(input: EmailInput): Promise<EmailConfig> {
     // else would hand it to whoever runs that server, so a change there needs it typed again.
     const same = was?.smtp_host === input.smtpHost && Number(was?.smtp_port) === Number(input.smtpPort) && was?.smtp_security === input.smtpSecurity && was?.smtp_user === input.smtpUser
     Object.assign(item, { smtp_host: input.smtpHost, smtp_port: input.smtpPort, smtp_security: input.smtpSecurity, smtp_user: input.smtpUser })
-    if (input.smtpPassword) item.smtp_password = await encrypt(input.smtpPassword, { forkrail: 'smtp-password' })
+    if (input.smtpPassword) item.smtp_password = await encrypt(input.smtpPassword, { orbit: 'smtp-password' })
     else if (!item.smtp_password) throw new Error("The SMTP server's password")
     else if (!same) throw new Error("The SMTP server's password, again: the saved one is only sent to the server and user it was saved for")
   }
@@ -354,7 +354,7 @@ export async function createWebhook(input: WebhookInput): Promise<{ webhook: Web
   if ((await partition('notify', 'webhook#')).length >= MAX_WEBHOOKS) throw new Error(`A team has ${MAX_WEBHOOKS} webhooks at most: delete one first.`)
   const id = randomBytes(6).toString('hex')
   const secret = randomBytes(32).toString('hex')
-  const item = { ...keys.webhook(id), id, url: input.url, events: input.events, projects: input.projects, secret: await encrypt(secret, { forkrail: 'webhook-secret', webhook: id }), created_at: Date.now(), created_by: by.login }
+  const item = { ...keys.webhook(id), id, url: input.url, events: input.events, projects: input.projects, secret: await encrypt(secret, { orbit: 'webhook-secret', webhook: id }), created_at: Date.now(), created_by: by.login }
   if (!(await write(put(item, { condition: 'attribute_not_exists(#pk)' })))) throw new Error('Try again')
   await write(audited(by, 'webhook_added', id, { url: new URL(input.url).host, events: input.events })).catch(() => false)
   return { webhook: toWebhook(item), secret }

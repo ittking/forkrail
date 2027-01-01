@@ -1,4 +1,4 @@
-//! STS's one question that forkrail asks: whose key this is.
+//! STS's one question that orbit asks: whose key this is.
 
 use hyper::Response;
 use hyper::header::HeaderValue;

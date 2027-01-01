@@ -1,9 +1,9 @@
-//! `forkrail uninstall`: everything `forkrail install` made in the account, gone, so the account is
+//! `orbit uninstall`: everything `orbit install` made in the account, gone, so the account is
 //! as it was before. Only an install the installer made (its record is in the bucket) is
 //! uninstalled; one set up by hand is refused, as the installer refuses it.
 //!
 //! What goes, in order: the domain's DNS records the installer made; the apps' functions, their
-//! schedules and logs; forkrail's stacks, newest first; then what the stacks keep when deleted
+//! schedules and logs; orbit's stacks, newest first; then what the stacks keep when deleted
 //! (the tables, the keys, the builder's images, the audit bucket) and what was made outside them
 //! (the bucket and everything in it, the secrets in SSM, the alerts topic, log groups, the apps'
 //! env layers). Then every other region apps can run in: functions moved there, their code bucket
@@ -19,14 +19,14 @@
 
 use anyhow::{Result, bail};
 use aws_config::SdkConfig;
-use forkrail_common::install::{TAG_KEY, TAG_VALUE};
+use orbit_common::install::{TAG_KEY, TAG_VALUE};
 
 use super::cloudflare::{COMMENT, Cloudflare};
 use super::problem::{aws_text, twice};
 use super::record::{Found, Record};
 use super::{DEFAULT_REGION, NEVER_ENV, aws, checks, find, stacks};
 
-/// forkrail's stacks in the home region, deleted a wave at a time, each wave's side by side. The
+/// orbit's stacks in the home region, deleted a wave at a time, each wave's side by side. The
 /// stacks pass nothing to each other through exports, so CloudFormation leaves the order to us;
 /// what matters is what's still in use:
 /// 1. the machines and the functions (each stack's own);
@@ -40,11 +40,11 @@ const STACK_WAVES: &[&[&str]] = &[
 ];
 /// The ones AWS keeps in us-east-1, whatever the install's region.
 const BILLING_STACKS: &[&str] = &["spend-backstop", "cost-tags"];
-const ALIASES: &[&str] = &["alias/forkrail-env", "alias/forkrail-install", "alias/forkrail-state", "alias/forkrail-notify", "alias/forkrail-web"];
-const TABLES: &[&str] = &[forkrail_common::install::STATE_TABLE, forkrail_common::install::WEB_TABLE];
-/// The apps' layers: env, `forkrail-env-<project>` (`forkrail_common::envfile::layer_name`), and
-/// code cache, `forkrail-cache-<project>` (`forkrail_common::codecache::layer_name`).
-const LAYER_PREFIXES: [&str; 2] = ["forkrail-env-", forkrail_common::codecache::LAYER_PREFIX];
+const ALIASES: &[&str] = &["alias/orbit-env", "alias/orbit-install", "alias/orbit-state", "alias/orbit-notify", "alias/orbit-web"];
+const TABLES: &[&str] = &[orbit_common::install::STATE_TABLE, orbit_common::install::WEB_TABLE];
+/// The apps' layers: env, `orbit-env-<project>` (`orbit_common::envfile::layer_name`), and
+/// code cache, `orbit-cache-<project>` (`orbit_common::codecache::layer_name`).
+const LAYER_PREFIXES: [&str; 2] = ["orbit-env-", orbit_common::codecache::LAYER_PREFIX];
 
 pub struct Options {
     pub profile: Option<String>,
@@ -78,7 +78,7 @@ impl Left<'_> {
 pub async fn saved_token(config: &SdkConfig) -> Option<String> {
     aws_sdk_ssm::Client::new(config)
         .get_parameter()
-        .name(forkrail_common::install::CLOUDFLARE_TOKEN_PARAM)
+        .name(orbit_common::install::CLOUDFLARE_TOKEN_PARAM)
         .with_decryption(true)
         .send()
         .await
@@ -105,12 +105,12 @@ pub async fn uninstall(options: Options) -> Result<()> {
     let (found, _) = find(&probe, &caller.account).await.map_err(|e| anyhow::anyhow!("looking for the install: {e}"))?;
     let record: Record = match found {
         Found::Ours(record) => *record,
-        Found::ByHand => bail!("forkrail in account {} was set up without the installer: `forkrail uninstall` leaves it alone", caller.account),
-        Found::Nothing => bail!("no install made by `forkrail install` in account {}: nothing to remove", caller.account),
+        Found::ByHand => bail!("orbit in account {} was set up without the installer: `orbit uninstall` leaves it alone", caller.account),
+        Found::Nothing => bail!("no install made by `orbit install` in account {}: nothing to remove", caller.account),
     };
     let region = record.home_region.clone();
     let config = aws(options.profile.as_deref(), &region).await;
-    eprintln!("This deletes forkrail from AWS account {} ({region}): the router, the analytics box, every app and its data, the dashboard, and the install's bucket.", caller.account);
+    eprintln!("This deletes orbit from AWS account {} ({region}): the router, the analytics box, every app and its data, the dashboard, and the install's bucket.", caller.account);
     if !options.yes {
         eprint!("Type the domain ({}) to go on: ", record.domain);
         let mut line = String::new();
@@ -125,10 +125,10 @@ pub async fn uninstall(options: Options) -> Result<()> {
         eprintln!("\nThe GitHub App stays on GitHub, where only you can delete it: {page}/advanced (Delete GitHub App).");
     }
     if left.is_empty() {
-        eprintln!("\nforkrail is uninstalled from account {}.", caller.account);
+        eprintln!("\norbit is uninstalled from account {}.", caller.account);
         Ok(())
     } else {
-        eprintln!("\nThese are left (run `forkrail uninstall` again to retry them):");
+        eprintln!("\nThese are left (run `orbit uninstall` again to retry them):");
         for line in &left {
             eprintln!("  - {line}");
         }
@@ -142,13 +142,13 @@ pub async fn uninstall(options: Options) -> Result<()> {
 pub async fn remove(config: &SdkConfig, caller: &checks::Caller, record: &Record, say: Say<'_>) -> (Vec<String>, Option<String>) {
     let region = record.home_region.clone();
     let left = Left { left: std::cell::RefCell::new(Vec::new()), say };
-    let bucket = forkrail_common::install::default_bucket(&caller.account);
+    let bucket = orbit_common::install::default_bucket(&caller.account);
 
     // The GitHub App's page, read before its record goes with SSM.
     let ssm = aws_sdk_ssm::Client::new(config);
     let app_page = ssm
         .get_parameter()
-        .name(forkrail_common::install::GITHUB_APP_PARAM)
+        .name(orbit_common::install::GITHUB_APP_PARAM)
         .send()
         .await
         .ok()
@@ -167,7 +167,7 @@ pub async fn remove(config: &SdkConfig, caller: &checks::Caller, record: &Record
                 return;
             }
             let result = match saved_token(config).await {
-                None => Err(format!("the Cloudflare token isn't in SSM any more: remove *.{} (commented \"forkrail install\") by hand", record.domain)),
+                None => Err(format!("the Cloudflare token isn't in SSM any more: remove *.{} (commented \"orbit install\") by hand", record.domain)),
                 Some(token) => async {
                     let cf = Cloudflare::new(&token).map_err(|e| e.to_string())?;
                     for r in cf.records(&record.zone_id, &format!("*.{}", record.domain)).await.map_err(|e| format!("{e:#}"))? {
@@ -189,14 +189,14 @@ pub async fn remove(config: &SdkConfig, caller: &checks::Caller, record: &Record
         // write into it.
         left.note(&format!("the bucket {bucket}"), try_twice("emptying the bucket", &region, || empty_bucket(config, &bucket)).await);
         // The queues stack's own bucket (queues.yaml): its messages' bodies and those given up on.
-        let queue_bucket = format!("{}-{}-{region}", forkrail_common::queue::LINE, caller.account);
+        let queue_bucket = format!("{}-{}-{region}", orbit_common::queue::LINE, caller.account);
         left.note(&format!("the bucket {queue_bucket}"), try_twice("emptying the queues' bucket", &region, || empty_bucket(config, &queue_bucket)).await);
-        (left.say)(format!("  …  deleting forkrail's {} stacks, side by side where they don't need each other (a few minutes)", STACK_WAVES.iter().map(|w| w.len()).sum::<usize>()));
+        (left.say)(format!("  …  deleting orbit's {} stacks, side by side where they don't need each other (a few minutes)", STACK_WAVES.iter().map(|w| w.len()).sum::<usize>()));
         for wave in STACK_WAVES {
             let deletes = wave.iter().map(|name| {
                 let (left, region) = (&left, &region);
                 async move {
-                    let what = format!("stack forkrail-{name}");
+                    let what = format!("stack orbit-{name}");
                     left.note(&what, try_twice(&format!("deleting {what}"), region, || stacks::delete(config, name)).await);
                 }
             });
@@ -204,19 +204,19 @@ pub async fn remove(config: &SdkConfig, caller: &checks::Caller, record: &Record
         }
 
         // What the stacks keep.
-        let audit = format!("forkrail-audit-{}", caller.account);
+        let audit = format!("orbit-audit-{}", caller.account);
         let tables = TABLES.iter().map(|table| {
             let (left, region) = (&left, &region);
             async move { left.note(&format!("table {table}"), try_twice(&format!("deleting table {table}"), region, || delete_table(config, table)).await) }
         });
         tokio::join!(
             futures_util::future::join_all(tables),
-            async { left.note("the builder's images (ECR forkrail-builder)", try_twice("deleting the builder's images", &region, || delete_repository(config)).await) },
+            async { left.note("the builder's images (ECR orbit-builder)", try_twice("deleting the builder's images", &region, || delete_repository(config)).await) },
             async { left.note(&format!("the audit bucket {audit}"), try_twice("deleting the audit bucket", &region, || delete_bucket(config, &audit)).await) },
             async { left.note(&format!("the bucket {bucket}"), try_twice("deleting the bucket", &region, || delete_bucket(config, &bucket)).await) },
-            async { left.note("forkrail's secrets in SSM (/forkrail/)", try_twice("deleting the secrets", &region, || delete_parameters(config)).await) },
+            async { left.note("orbit's secrets in SSM (/orbit/)", try_twice("deleting the secrets", &region, || delete_parameters(config)).await) },
             async { left.note("the alerts topic", try_twice("deleting the alerts topic", &region, || delete_topic(config, caller)).await) },
-            async { left.note("forkrail's log groups", try_twice("deleting log groups", &region, || delete_log_groups(config)).await) },
+            async { left.note("orbit's log groups", try_twice("deleting log groups", &region, || delete_log_groups(config)).await) },
             async { left.note("the encryption keys (AWS deletes them in 7 days)", try_twice("scheduling the keys' deletion", &region, || delete_keys(config)).await) },
             async { left.note("the apps' env layers", try_twice("deleting the env layers", &region, || delete_layers(config)).await) },
         );
@@ -227,15 +227,15 @@ pub async fn remove(config: &SdkConfig, caller: &checks::Caller, record: &Record
         let deletes = BILLING_STACKS.iter().map(|name| {
             let (left, billing) = (&left, &billing);
             async move {
-                let what = format!("stack forkrail-{name} (us-east-1)");
+                let what = format!("stack orbit-{name} (us-east-1)");
                 left.note(&what, try_twice(&format!("deleting {what}"), "us-east-1", || stacks::delete(billing, name)).await);
             }
         });
         futures_util::future::join_all(deletes).await;
     };
 
-    // The other regions: only those with something of forkrail's in them are named.
-    let others = forkrail_common::regions::FUNCTION_REGIONS.iter().map(|r| r.aws).filter(|r| *r != region).map(|other| {
+    // The other regions: only those with something of orbit's in them are named.
+    let others = orbit_common::regions::FUNCTION_REGIONS.iter().map(|r| r.aws).filter(|r| *r != region).map(|other| {
         let (left, bucket) = (&left, &bucket);
         async move {
             let here = config.to_builder().region(aws_config::Region::new(other)).build();
@@ -253,13 +253,13 @@ pub async fn remove(config: &SdkConfig, caller: &checks::Caller, record: &Record
                     let deletes = names.iter().map(|name| {
                         let here = &here;
                         async move {
-                            let what = format!("{other}: stack forkrail-{name}");
+                            let what = format!("{other}: stack orbit-{name}");
                             left.note(&what, try_twice(&format!("deleting {what}"), other, || stacks::delete(here, name)).await);
                         }
                     });
                     futures_util::future::join_all(deletes).await;
                     tokio::join!(
-                        async { left.note(&format!("{other}: forkrail's log groups"), try_twice("deleting log groups", other, || delete_log_groups(&here)).await) },
+                        async { left.note(&format!("{other}: orbit's log groups"), try_twice("deleting log groups", other, || delete_log_groups(&here)).await) },
                         async { left.note(&format!("{other}: the apps' env layers"), try_twice("deleting the env layers", other, || delete_layers(&here)).await) },
                         async { left.note(&format!("{other}: the encryption keys (AWS deletes them in 7 days)"), try_twice("scheduling the keys' deletion", other, || delete_keys(&here)).await) },
                     );
@@ -290,7 +290,7 @@ async fn apps(config: &SdkConfig) -> Result<(), String> {
         let page = lambda.list_functions().set_marker(marker).send().await.map_err(|e| aws_text(&e))?;
         for f in page.functions() {
             let (Some(name), Some(arn)) = (f.function_name(), f.function_arn()) else { continue };
-            if !name.starts_with(forkrail_common::install::FUNCTION_PREFIX) {
+            if !name.starts_with(orbit_common::install::FUNCTION_PREFIX) {
                 continue;
             }
             let tags = lambda.list_tags().resource(arn).send().await.map_err(|e| aws_text(&e))?;
@@ -310,7 +310,7 @@ async fn apps(config: &SdkConfig) -> Result<(), String> {
     }
 }
 
-/// What forkrail has in another region, in a few words each; empty for nothing. A region the
+/// What orbit has in another region, in a few words each; empty for nothing. A region the
 /// account hasn't turned on has nothing.
 async fn found_in(config: &SdkConfig, code_bucket: &str) -> Result<Vec<String>, String> {
     let mut found = Vec::new();
@@ -323,7 +323,7 @@ async fn found_in(config: &SdkConfig, code_bucket: &str) -> Result<Vec<String>, 
             Err(e) if region_off(&aws_text(&e)) => return Ok(Vec::new()),
             Err(e) => return Err(aws_text(&e)),
         };
-        functions += page.functions().iter().filter(|f| f.function_name().is_some_and(|n| n.starts_with("forkrail-"))).count();
+        functions += page.functions().iter().filter(|f| f.function_name().is_some_and(|n| n.starts_with("orbit-"))).count();
         marker = page.next_marker().map(str::to_owned);
         if marker.is_none() {
             break;
@@ -334,7 +334,7 @@ async fn found_in(config: &SdkConfig, code_bucket: &str) -> Result<Vec<String>, 
     }
     let stacks = stacks_in(config).await?;
     if !stacks.is_empty() {
-        found.push(format!("stack{} {}", if stacks.len() == 1 { "" } else { "s" }, stacks.iter().map(|s| format!("forkrail-{s}")).collect::<Vec<_>>().join(", ")));
+        found.push(format!("stack{} {}", if stacks.len() == 1 { "" } else { "s" }, stacks.iter().map(|s| format!("orbit-{s}")).collect::<Vec<_>>().join(", ")));
     }
     match aws_sdk_s3::Client::new(config).head_bucket().bucket(code_bucket).send().await {
         Ok(_) => found.push(format!("bucket {code_bucket}")),
@@ -358,7 +358,7 @@ async fn found_in(config: &SdkConfig, code_bucket: &str) -> Result<Vec<String>, 
         found.push("encryption keys".into());
     }
     let logs = aws_sdk_cloudwatchlogs::Client::new(config);
-    for prefix in ["/aws/lambda/forkrail-", "/forkrail/"] {
+    for prefix in ["/aws/lambda/orbit-", "/orbit/"] {
         let page = logs.describe_log_groups().log_group_name_prefix(prefix).limit(1).send().await.map_err(|e| aws_text(&e))?;
         if !page.log_groups().is_empty() {
             found.push("log groups".into());
@@ -373,7 +373,7 @@ fn region_off(said: &str) -> bool {
     ["UnrecognizedClientException", "InvalidClientTokenId", "AuthFailure", "OptInRequired", "not enabled", "security token included in the request is invalid"].iter().any(|n| said.contains(n))
 }
 
-/// forkrail's stacks in the region, newest first, by the names `stacks::delete` takes.
+/// orbit's stacks in the region, newest first, by the names `stacks::delete` takes.
 async fn stacks_in(config: &SdkConfig) -> Result<Vec<String>, String> {
     let cfn = aws_sdk_cloudformation::Client::new(config);
     let mut found: Vec<(String, i64)> = Vec::new();
@@ -382,7 +382,7 @@ async fn stacks_in(config: &SdkConfig) -> Result<Vec<String>, String> {
         let page = cfn.list_stacks().set_next_token(token).send().await.map_err(|e| aws_text(&e))?;
         for s in page.stack_summaries() {
             let gone = s.stack_status().is_some_and(|st| st.as_str() == "DELETE_COMPLETE");
-            if let (false, Some(name)) = (gone, s.stack_name().and_then(|n| n.strip_prefix("forkrail-"))) {
+            if let (false, Some(name)) = (gone, s.stack_name().and_then(|n| n.strip_prefix("orbit-"))) {
                 found.push((name.to_owned(), s.creation_time().map_or(0, |t| t.secs())));
             }
         }
@@ -430,11 +430,11 @@ async fn delete_layers(config: &SdkConfig) -> Result<(), String> {
 
 async fn schedule_groups(config: &SdkConfig) -> Result<(), String> {
     let scheduler = aws_sdk_scheduler::Client::new(config);
-    let groups = scheduler.list_schedule_groups().name_prefix("forkrail-").send().await.map_err(|e| aws_text(&e))?;
+    let groups = scheduler.list_schedule_groups().name_prefix("orbit-").send().await.map_err(|e| aws_text(&e))?;
     for group in groups.schedule_groups() {
         let Some(name) = group.name() else { continue };
         // The retention and queues stacks' own groups go with their stacks.
-        if name == "forkrail-retention" || name == forkrail_common::queue::LINE {
+        if name == "orbit-retention" || name == orbit_common::queue::LINE {
             continue;
         }
         match scheduler.delete_schedule_group().name(name).send().await {
@@ -514,7 +514,7 @@ async fn delete_table(config: &SdkConfig, table: &str) -> Result<(), String> {
 }
 
 async fn delete_repository(config: &SdkConfig) -> Result<(), String> {
-    match aws_sdk_ecr::Client::new(config).delete_repository().repository_name("forkrail-builder").force(true).send().await {
+    match aws_sdk_ecr::Client::new(config).delete_repository().repository_name("orbit-builder").force(true).send().await {
         Ok(_) => Ok(()),
         Err(e) if aws_text(&e).contains("RepositoryNotFound") => Ok(()),
         Err(e) => Err(aws_text(&e)),
@@ -526,7 +526,7 @@ async fn delete_parameters(config: &SdkConfig) -> Result<(), String> {
     let mut names = Vec::new();
     let mut token = None;
     loop {
-        let page = ssm.get_parameters_by_path().path("/forkrail/").recursive(true).set_next_token(token).send().await.map_err(|e| aws_text(&e))?;
+        let page = ssm.get_parameters_by_path().path("/orbit/").recursive(true).set_next_token(token).send().await.map_err(|e| aws_text(&e))?;
         names.extend(page.parameters().iter().filter_map(|p| p.name().map(str::to_owned)));
         token = page.next_token().map(str::to_owned);
         if token.is_none() {
@@ -547,7 +547,7 @@ async fn delete_topic(config: &SdkConfig, caller: &checks::Caller) -> Result<(),
 
 async fn delete_log_groups(config: &SdkConfig) -> Result<(), String> {
     let logs = aws_sdk_cloudwatchlogs::Client::new(config);
-    for prefix in ["/aws/lambda/forkrail-", "/forkrail/"] {
+    for prefix in ["/aws/lambda/orbit-", "/orbit/"] {
         let mut token = None;
         loop {
             let page = logs.describe_log_groups().log_group_name_prefix(prefix).set_next_token(token).send().await.map_err(|e| aws_text(&e))?;
@@ -591,8 +591,8 @@ async fn delete_keys(config: &SdkConfig) -> Result<(), String> {
     Ok(())
 }
 
-/// The keys forkrail made here that aren't waiting for deletion, whatever their aliases: tagged
-/// `project=forkrail` (the stacks' keys, and the region setup's), or [`crate::regions::ENV_KEY_TAG`]
+/// The keys orbit made here that aren't waiting for deletion, whatever their aliases: tagged
+/// `project=orbit` (the stacks' keys, and the region setup's), or [`crate::regions::ENV_KEY_TAG`]
 /// (a region setup's).
 async fn tagged_keys(kms: &aws_sdk_kms::Client) -> Result<Vec<String>, String> {
     let mut ids = Vec::new();

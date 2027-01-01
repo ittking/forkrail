@@ -13,7 +13,7 @@
 //! pack of every module's compiled code as it stands then.
 //!
 //! The deploy asks for it in the background, once a deployment is live, and ships it with the
-//! project's next deployment, as a layer: at `/opt/forkrail-cache` (the CLI's codecache.rs). Each
+//! project's next deployment, as a layer: at `/opt/orbit-cache` (the CLI's codecache.rs). Each
 //! module's cache is named by a hash of its source, so a module that deployment changed is compiled
 //! as before, and one it kept (a framework, the packages) is read compiled. Deploys take no longer.
 //! V8 takes a cache only from the same V8 with the same flags: after Lambda moves the runtime to a
@@ -33,7 +33,7 @@
 //! first time), which is also why this cache is one file.
 //!
 //! A project that sets `NODE_COMPILE_CACHE` (or `NODE_DISABLE_COMPILE_CACHE`) keeps its own
-//! setting and has none of this, and `FORKRAIL_CODE_CACHE=0` in its env vars turns it off.
+//! setting and has none of this, and `ORBIT_CODE_CACHE=0` in its env vars turns it off.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -41,16 +41,16 @@ use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use base64::Engine;
-use forkrail_common::CodeCacheReport;
+use orbit_common::CodeCacheReport;
 
 use crate::app::UserApp;
 
-/// Where a deployment's cache is: its layer, under `/opt` (forkrail_common's `CODE_CACHE_ZIP_DIR`),
+/// Where a deployment's cache is: its layer, under `/opt` (orbit_common's `CODE_CACHE_ZIP_DIR`),
 /// one file read whole.
-const SHIPPED: &str = "/opt/forkrail-cache/cjs.pack";
+const SHIPPED: &str = "/opt/orbit-cache/cjs.pack";
 /// The request header the shim answers with the cache, its value the secret (shim.mjs). Taken off
 /// every request the router sends.
-pub const HEADER: &str = "x-forkrail-code-cache";
+pub const HEADER: &str = "x-orbit-code-cache";
 /// The most of a cache an invocation answers with: base64 in JSON, under Lambda's 6 MB. The shim
 /// leaves out what doesn't fit, smallest first.
 const MAX_SENT_BYTES: usize = 4 << 20;
@@ -69,7 +69,7 @@ pub enum Mode {
 /// What this environment does with the cache.
 pub fn mode() -> &'static Mode {
     static MODE: OnceLock<Mode> = OnceLock::new();
-    MODE.get_or_init(|| mode_with(crate::userenv::is_set, crate::userenv::var("FORKRAIL_CODE_CACHE").as_deref()))
+    MODE.get_or_init(|| mode_with(crate::userenv::is_set, crate::userenv::var("ORBIT_CODE_CACHE").as_deref()))
 }
 
 fn mode_with(is_set: impl Fn(&str) -> bool, setting: Option<&str>) -> Mode {
@@ -77,7 +77,7 @@ fn mode_with(is_set: impl Fn(&str) -> bool, setting: Option<&str>) -> Mode {
         return Mode::Off("the project sets Node's compile cache itself");
     }
     if setting.is_some_and(|s| s.trim() == "0") {
-        return Mode::Off("FORKRAIL_CODE_CACHE=0");
+        return Mode::Off("ORBIT_CODE_CACHE=0");
     }
     Mode::On
 }
@@ -85,11 +85,11 @@ fn mode_with(is_set: impl Fn(&str) -> bool, setting: Option<&str>) -> Mode {
 /// The secret the runtime asks the shim for the cache with: this environment's own.
 fn secret() -> &'static str {
     static SECRET: OnceLock<String> = OnceLock::new();
-    SECRET.get_or_init(|| forkrail_common::random_hex(16))
+    SECRET.get_or_init(|| orbit_common::random_hex(16))
 }
 
-/// The env vars a Node app starts with for `mode`: `FORKRAIL_CODE_CACHE_SECRET` turns the shim's
-/// part on, `FORKRAIL_CJS_CACHE` is the shipped cache, and `FORKRAIL_CJS_LIVE` where the
+/// The env vars a Node app starts with for `mode`: `ORBIT_CODE_CACHE_SECRET` turns the shim's
+/// part on, `ORBIT_CJS_CACHE` is the shipped cache, and `ORBIT_CJS_LIVE` where the
 /// deployment's own will be.
 pub fn node_env(mode: &Mode) -> Vec<(&'static str, String)> {
     let (shipped, live) = given();
@@ -100,12 +100,12 @@ fn node_env_with(mode: &Mode, secret: &str, shipped: bool, live: Option<PathBuf>
     if *mode != Mode::On {
         return Vec::new();
     }
-    let mut env = vec![("FORKRAIL_CODE_CACHE_SECRET", secret.to_owned())];
+    let mut env = vec![("ORBIT_CODE_CACHE_SECRET", secret.to_owned())];
     if shipped {
-        env.push(("FORKRAIL_CJS_CACHE", SHIPPED.to_owned()));
+        env.push(("ORBIT_CJS_CACHE", SHIPPED.to_owned()));
     }
     if let Some(live) = live {
-        env.push(("FORKRAIL_CJS_LIVE", live.to_string_lossy().into_owned()));
+        env.push(("ORBIT_CJS_LIVE", live.to_string_lossy().into_owned()));
     }
     env
 }
@@ -171,10 +171,10 @@ pub async fn collect(app: &UserApp, report: &mut CodeCacheReport) -> Result<(), 
     if pack.len() > MAX_SENT_BYTES {
         return Err(format!("the code cache is {} KB zipped, over the {} KB an answer holds", pack.len() >> 10, MAX_SENT_BYTES >> 10));
     }
-    report.files = header("x-forkrail-code-cache-files").parse().unwrap_or(0);
-    report.left_out = header("x-forkrail-code-cache-left").parse().unwrap_or(0);
-    report.node = header("x-forkrail-code-cache-node");
-    report.requests = header("x-forkrail-code-cache-requests").parse().unwrap_or(0);
+    report.files = header("x-orbit-code-cache-files").parse().unwrap_or(0);
+    report.left_out = header("x-orbit-code-cache-left").parse().unwrap_or(0);
+    report.node = header("x-orbit-code-cache-node");
+    report.requests = header("x-orbit-code-cache-requests").parse().unwrap_or(0);
     report.fresh = WITHOUT.load(Ordering::Relaxed);
     report.pack = base64::engine::general_purpose::STANDARD.encode(&pack);
     Ok(())
@@ -189,7 +189,7 @@ mod tests {
         let none = |_: &str| false;
         assert_eq!(mode_with(none, None), Mode::On);
         assert_eq!(mode_with(none, Some("1")), Mode::On);
-        assert_eq!(mode_with(none, Some(" 0 ")), Mode::Off("FORKRAIL_CODE_CACHE=0"));
+        assert_eq!(mode_with(none, Some(" 0 ")), Mode::Off("ORBIT_CODE_CACHE=0"));
         let own = |name: &str| name == "NODE_COMPILE_CACHE";
         assert!(matches!(mode_with(own, None), Mode::Off(why) if !why.is_empty()));
         let disabled = |name: &str| name == "NODE_DISABLE_COMPILE_CACHE";
@@ -210,14 +210,14 @@ mod tests {
     #[test]
     fn what_the_app_starts_with() {
         assert_eq!(node_env_with(&Mode::Off("x"), "s", true, Some("/tmp/live.pack".into())), vec![]);
-        assert_eq!(node_env_with(&Mode::On, "s", false, None), vec![("FORKRAIL_CODE_CACHE_SECRET", "s".to_owned())]);
-        assert_eq!(node_env_with(&Mode::On, "s", true, None), vec![("FORKRAIL_CODE_CACHE_SECRET", "s".to_owned()), ("FORKRAIL_CJS_CACHE", SHIPPED.to_owned())]);
+        assert_eq!(node_env_with(&Mode::On, "s", false, None), vec![("ORBIT_CODE_CACHE_SECRET", "s".to_owned())]);
+        assert_eq!(node_env_with(&Mode::On, "s", true, None), vec![("ORBIT_CODE_CACHE_SECRET", "s".to_owned()), ("ORBIT_CJS_CACHE", SHIPPED.to_owned())]);
         assert_eq!(
             node_env_with(&Mode::On, "s", false, Some("/tmp/live.pack".into())),
-            vec![("FORKRAIL_CODE_CACHE_SECRET", "s".to_owned()), ("FORKRAIL_CJS_LIVE", "/tmp/live.pack".to_owned())]
+            vec![("ORBIT_CODE_CACHE_SECRET", "s".to_owned()), ("ORBIT_CJS_LIVE", "/tmp/live.pack".to_owned())]
         );
         // Where the layer puts it.
-        assert_eq!(SHIPPED, format!("/opt/{}cjs.pack", forkrail_common::CODE_CACHE_ZIP_DIR));
+        assert_eq!(SHIPPED, format!("/opt/{}cjs.pack", orbit_common::CODE_CACHE_ZIP_DIR));
         assert_eq!(secret().len(), 32);
     }
 }

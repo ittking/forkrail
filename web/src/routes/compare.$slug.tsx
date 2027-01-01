@@ -8,9 +8,9 @@ export const Route = createFileRoute('/compare/$slug')({
   loader: ({ params }) => {
     if (!getComparison(params.slug)) throw notFound()
   },
-  head: ({ params }) => {
+  head: ({ params, matches }) => {
     const c = getComparison(params.slug)
-    return c ? siteHead(`forkrail vs ${c.name}`, c.tagline, { path: `/compare/${c.slug}`, markdownPath: `/compare/${c.slug}.md` }) : {}
+    return c ? siteHead(`orbit vs ${c.name}`, c.tagline, { matches, path: `/compare/${c.slug}`, markdownPath: `/compare/${c.slug}.md` }) : {}
   },
   component: CompareRoute,
 })

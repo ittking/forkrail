@@ -1,5 +1,5 @@
 // A second function in the same package, whose handler has the same name: Vercel builds each file
-// on its own, and so does forkrail's dispatcher.
+// on its own, and so does orbit's dispatcher.
 package handler
 
 import (

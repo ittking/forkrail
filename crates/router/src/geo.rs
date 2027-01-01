@@ -1,7 +1,7 @@
 //! Where a client is, from its address: DB-IP's free City and ASN databases ("IP Geolocation by
-//! DB-IP", https://db-ip.com, CC BY 4.0), as `city.mmdb` and `asn.mmdb` in `FORKRAIL_GEOIP_DIR`
-//! (default `/var/lib/forkrail/geoip`). A timer on the instance fetches each month's files
-//! (`forkrail-geoip-update`, installed by `test-env.sh push`), and the router reopens them within
+//! DB-IP", https://db-ip.com, CC BY 4.0), as `city.mmdb` and `asn.mmdb` in `ORBIT_GEOIP_DIR`
+//! (default `/var/lib/orbit/geoip`). A timer on the instance fetches each month's files
+//! (`orbit-geoip-update`, installed by `test-env.sh push`), and the router reopens them within
 //! an hour of a change. Without the files, requests just have no location.
 //!
 //! The files are memory-mapped, so blue and green share one copy in the page cache, and only the
@@ -23,7 +23,7 @@ use memmap2::Mmap;
 use serde::Deserialize;
 use tracing::{info, warn};
 
-pub const DEFAULT_DIR: &str = "/var/lib/forkrail/geoip";
+pub const DEFAULT_DIR: &str = "/var/lib/orbit/geoip";
 const CITY_FILE: &str = "city.mmdb";
 const ASN_FILE: &str = "asn.mmdb";
 const CHECK_EVERY: Duration = Duration::from_secs(3600);
@@ -249,15 +249,15 @@ mod tests {
 
     #[test]
     fn without_files_nothing_is_known() {
-        let geo = Geo::open(PathBuf::from("/nonexistent/forkrail-geoip"));
+        let geo = Geo::open(PathBuf::from("/nonexistent/orbit-geoip"));
         assert_eq!(geo.lookup("8.8.8.8".parse().unwrap()), Location::default());
     }
 
-    /// With the real files: `FORKRAIL_GEOIP_DIR=... cargo test -p forkrail-router geo -- --ignored`.
+    /// With the real files: `ORBIT_GEOIP_DIR=... cargo test -p orbit-router geo -- --ignored`.
     #[test]
     #[ignore]
     fn real_files() {
-        let geo = Geo::open(PathBuf::from(std::env::var("FORKRAIL_GEOIP_DIR").unwrap()));
+        let geo = Geo::open(PathBuf::from(std::env::var("ORBIT_GEOIP_DIR").unwrap()));
         let google = geo.lookup("8.8.8.8".parse().unwrap());
         assert_eq!((google.country.as_deref(), google.asn), (Some("US"), Some(15169)));
         assert_eq!(geo.lookup("127.0.0.1".parse().unwrap()), Location::default());

@@ -41,7 +41,7 @@ export const USAGE_ITEMS: UsageItemSpec[] = [
     fixed: false,
     unit: 'gb-hours',
     rate: '$0.048 per GB-hour',
-    about: "forkrail's own functions at work for you: the builder that builds each deployment, and the one that carries out what you do in the dashboard.",
+    about: "orbit's own functions at work for you: the builder that builds each deployment, and the one that carries out what you do in the dashboard.",
     price: 0.0000133334 * 3600, // the builder and control functions, per GB-second; the live bill adds their starts and scratch disk
   },
   {
@@ -216,7 +216,7 @@ export const USAGE_ITEMS: UsageItemSpec[] = [
     fixed: false,
     unit: 'mixed',
     rate: 'Mostly within what is free every month',
-    about: "What forkrail does whether or not anyone visits: its functions' own logs, its queues being watched, the audit trail of changes, extra processor time on a busy machine, and reading your bill for this page.",
+    about: "What orbit does whether or not anyone visits: its functions' own logs, its queues being watched, the audit trail of changes, extra processor time on a busy machine, and reading your bill for this page.",
     price: 0, // each part has its own price (server/upkeep.ts)
   },
   // The fixed items' prices here are a 30-day month of a new install in us-east-1, for when the account can't be read;

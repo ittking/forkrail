@@ -1,21 +1,11 @@
-# Security
+# 安全报告 / Security
 
-forkrail runs in your own AWS account or on your own server, with the rights it needs to deploy and
-serve your apps, so a security problem in it can reach that account or server. Please tell us about
-one privately.
+请通过 [GitHub 私密漏洞报告](https://github.com/ittking/orbit/security/advisories/new)报告 Orbit CLI、管理后台、安装器、路由器或运行环境中的安全问题。请勿创建包含漏洞细节的公开议题。
 
-## Reporting a problem
+请提供 `orbit --version` 的输出、受影响组件、复现步骤和可能影响。日志和截图应先移除令牌、私钥、会话信息、环境变量值和用户数据。请说明是否希望在公告中署名。
 
-Don't open a public issue. Use GitHub's private reporting instead: this repository's Security tab,
-then **Report a vulnerability**
-([direct link](https://github.com/forkrail/forkrail/security/advisories/new)). This covers the
-dashboard ([forkrail/dashboard](https://github.com/forkrail/dashboard)) too.
+首发维护范围为 Ubuntu 24.04 x86_64 的 Orbit 1.0.0 发布线。更新前请查阅 [Orbit 发布记录](https://github.com/ittking/orbit/releases)和[服务器运维说明](docs/server.md)。
 
-Please include what's affected (the CLI, a router, a function, the dashboard), how to reproduce
-it, and the version (`forkrail --version`). We'll reply in the report, and credit you in the fix's
-advisory if you'd like.
+## English
 
-## Versions
-
-Fixes go into a new release. Install the newest CLI with the install command in the
-[README](README.md).
+Report vulnerabilities privately through [GitHub Security Advisories](https://github.com/ittking/orbit/security/advisories/new). Include the affected component, Orbit version, steps to reproduce and expected impact. Remove secrets, credentials and personal data from attachments. The initial supported platform is Ubuntu 24.04 x86_64.

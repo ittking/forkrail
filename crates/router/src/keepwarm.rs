@@ -3,13 +3,13 @@
 //! Lambda drops an environment that has had no invocation for a few minutes (see `EVERY`), and
 //! the next request then waits for a new one and for the app to start in it: a second or more
 //! for a framework's server. So for every project's production deployment the router sends a
-//! warm invocation (`forkrail_common::WarmRequest`) every `every`, which Lambda runs in an idle
+//! warm invocation (`orbit_common::WarmRequest`) every `every`, which Lambda runs in an idle
 //! environment: its idle clock starts again, the runtime answers at once (the app is up already),
 //! no request reaches the app, nothing is logged as a visitor's. When Lambda has replaced the
 //! environment meanwhile, the same invocation starts the new one, app and priming included, and
 //! no visitor waits for that either.
 //!
-//! - How many: `projects.<name>.keep_warm` in the routing table, else `FORKRAIL_KEEP_WARM`
+//! - How many: `projects.<name>.keep_warm` in the routing table, else `ORBIT_KEEP_WARM`
 //!   (default 0, none: off unless a project turns it on), per region the deployment runs in. `auto` keeps as many as the
 //!   deployment had invocations open at once at its busiest in the last day (at least 1, at most
 //!   `KEEP_WARM_MAX`), so a burst that comes back finds its environments ready.
@@ -21,15 +21,15 @@
 //!   environments, each fresh); less than that, and the round goes out whole. A deployment with
 //!   steady traffic gets none.
 //! - Not for projects nobody uses: a deployment with no request through this router for
-//!   `FORKRAIL_KEEP_WARM_UNUSED_S` (default 7 days; 0 = never) is paused until its next request
+//!   `ORBIT_KEEP_WARM_UNUSED_S` (default 7 days; 0 = never) is paused until its next request
 //!   or the next production deployment. A router's restart counts as a use (it can't know).
 //! - Which router: the one in the version's region. A version in a region without a router is kept
 //!   by every router that invokes it there (`routers.rs` says which regions have one).
 //! - During a restart two routers run on one machine. Only the one holding the keeper's lock sends
-//!   (a loopback port, `FORKRAIL_KEEP_WARM_LOCK`, default `127.0.0.1:7446`; `none` for no lock):
+//!   (a loopback port, `ORBIT_KEEP_WARM_LOCK`, default `127.0.0.1:7446`; `none` for no lock):
 //!   the old one until it exits, then the new one, which starts with a round for every deployment,
 //!   since it can't know when the old one's last was. The busiest hours of the last day go from
-//!   one to the other through a file (`FORKRAIL_KEEP_WARM_STATE`), so `auto` survives restarts.
+//!   one to the other through a file (`ORBIT_KEEP_WARM_STATE`), so `auto` survives restarts.
 //! - What it costs: a warm invocation of a ready environment alone is billed as one request and
 //!   3-5 ms (measured): at a round every 2 minutes about $0.011 a month per environment at 1 GB.
 //!   Several together are billed `HOLD_MS` each.
@@ -41,8 +41,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use forkrail_common::WarmReport;
-use forkrail_common::routes::{Deployment, KEEP_WARM_MAX, KeepWarm};
+use orbit_common::WarmReport;
+use orbit_common::routes::{Deployment, KEEP_WARM_MAX, KeepWarm};
 use serde::{Deserialize, Serialize};
 use tracing::{debug, info, warn};
 
@@ -50,7 +50,7 @@ use crate::pool::Activity;
 use crate::registry::Registry;
 use crate::spawner::{InvokeFailure, Spawner};
 
-/// Time between a deployment's rounds unless `FORKRAIL_KEEP_WARM_EVERY_S` says. How long Lambda
+/// Time between a deployment's rounds unless `ORBIT_KEEP_WARM_EVERY_S` says. How long Lambda
 /// keeps an idle environment isn't one number (measured 2026-11-17 over 2 h 20 min, both regions,
 /// 640 to 1,769 MB, Node and Python; docs/data/n4): a version invoked now and then lost its
 /// environments after anything from under 3 minutes to 5 min 30 s (never later), while
@@ -60,13 +60,13 @@ use crate::spawner::{InvokeFailure, Spawner};
 /// (`FIRST_WITHIN`).
 pub const EVERY: Duration = Duration::from_secs(120);
 /// How long without a request before a deployment is no longer kept, unless
-/// `FORKRAIL_KEEP_WARM_UNUSED_S` says: a week, so a site with a visitor now and then stays ready
+/// `ORBIT_KEEP_WARM_UNUSED_S` says: a week, so a site with a visitor now and then stays ready
 /// and a project made once and never opened stops costing. The author's number to set.
 pub const UNUSED_AFTER: Duration = Duration::from_secs(7 * 86_400);
-/// The keeper's lock unless `FORKRAIL_KEEP_WARM_LOCK` names another.
+/// The keeper's lock unless `ORBIT_KEEP_WARM_LOCK` names another.
 pub const DEFAULT_LOCK: &str = "127.0.0.1:7446";
-/// Where the busiest hours are kept unless `FORKRAIL_KEEP_WARM_STATE` names another file.
-pub const DEFAULT_STATE: &str = "/var/lib/forkrail/keepwarm/busiest.json";
+/// Where the busiest hours are kept unless `ORBIT_KEEP_WARM_STATE` names another file.
+pub const DEFAULT_STATE: &str = "/var/lib/orbit/keepwarm/busiest.json";
 /// How often the keeper looks at what's due.
 const TICK: Duration = Duration::from_secs(1);
 /// A deployment the keeper sees for the first time gets its first round within this long: at
@@ -616,7 +616,7 @@ mod tests {
 
     #[test]
     fn the_busiest_hours_survive_a_restart_through_the_file() {
-        let dir = std::env::temp_dir().join(format!("forkrail-keepwarm-{}", forkrail_common::random_hex(6)));
+        let dir = std::env::temp_dir().join(format!("orbit-keepwarm-{}", orbit_common::random_hex(6)));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("busiest.json");
         let every = Duration::from_secs(120);

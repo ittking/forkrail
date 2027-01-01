@@ -373,14 +373,14 @@ mod tests {
     }
 }
 
-/// By hand, on a real build: `FORKRAIL_RSC_DIR=<standalone> FORKRAIL_RSC_OUT=<folder> cargo test -p
-/// forkrail-cli --lib rsc_manifests::real -- --ignored --nocapture`
+/// By hand, on a real build: `ORBIT_RSC_DIR=<standalone> ORBIT_RSC_OUT=<folder> cargo test -p
+/// orbit-cli --lib rsc_manifests::real -- --ignored --nocapture`
 #[cfg(test)]
 mod real {
     #[test]
     #[ignore]
     fn real() {
-        let (Some(dir), Some(out)) = (std::env::var_os("FORKRAIL_RSC_DIR"), std::env::var_os("FORKRAIL_RSC_OUT")) else { return };
+        let (Some(dir), Some(out)) = (std::env::var_os("ORBIT_RSC_DIR"), std::env::var_os("ORBIT_RSC_OUT")) else { return };
         let started = std::time::Instant::now();
         let done = super::compact_into(std::path::Path::new(&dir), std::path::Path::new(&out)).unwrap();
         println!("{} in {:.1} s", done.describe().unwrap_or_default(), started.elapsed().as_secs_f64());

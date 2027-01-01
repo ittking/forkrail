@@ -1,4 +1,4 @@
-//! KMS: what forkrail encrypts itself before keeping it (drains' and webhooks' secrets). Every key
+//! KMS: what orbit encrypts itself before keeping it (drains' and webhooks' secrets). Every key
 //! alias is there, and all are the server's one key; what a value was sealed under and for is part
 //! of the seal, so it opens as nothing else.
 
@@ -33,7 +33,7 @@ pub async fn answer(store: &Arc<Store>, operation: &str, input: Value) -> Result
     }
 }
 
-/// `alias/forkrail-env`, by itself or at the end of an ARN.
+/// `alias/orbit-env`, by itself or at the end of an ARN.
 fn alias(key: &str) -> &str {
     key.rsplit_once(":alias/").map_or(key, |(_, name)| &key[key.len() - name.len() - "alias/".len()..])
 }
@@ -50,8 +50,8 @@ mod tests {
 
     #[test]
     fn a_key_is_the_same_by_its_alias_and_its_arn() {
-        assert_eq!(alias("alias/forkrail-env"), "alias/forkrail-env");
-        assert_eq!(alias("arn:aws:kms:local:000000000000:alias/forkrail-env"), "alias/forkrail-env");
+        assert_eq!(alias("alias/orbit-env"), "alias/orbit-env");
+        assert_eq!(alias("arn:aws:kms:local:000000000000:alias/orbit-env"), "alias/orbit-env");
         assert_eq!(place("k", &json!({"EncryptionContext": {"b": "1", "a": "2"}})), place("k", &json!({"EncryptionContext": {"a": "2", "b": "1"}})));
         assert_ne!(place("k", &json!({"EncryptionContext": {"a": "1"}})), place("k", &json!({})));
     }

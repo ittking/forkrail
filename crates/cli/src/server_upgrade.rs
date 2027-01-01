@@ -1,4 +1,4 @@
-//! `forkrail upgrade` on a server of one's own, as root, or its dashboard's Upgrade and Go back
+//! `orbit upgrade` on a server of one's own, as root, or its dashboard's Upgrade and Go back
 //! buttons, for which the helper runs the same command. What changes the server is the release's own
 //! setup.sh, through install.sh; here the release is found and its signature checked, and how it
 //! goes is written where the dashboard shows it (state/upgrade.json, as an install on AWS has it).
@@ -12,7 +12,7 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
-use forkrail_common::install::{REFUSED_KEY, UPGRADE_KEY};
+use orbit_common::install::{REFUSED_KEY, UPGRADE_KEY};
 use serde_json::json;
 use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 use tokio::process::Command;
@@ -25,9 +25,9 @@ use crate::package::TempDir;
 use crate::server_install::{SCRIPT, private_folder};
 
 /// Where setup.sh keeps them, each in a folder of its own that `current` and `previous` point to.
-const RELEASES: &str = "/var/lib/forkrail/releases";
+const RELEASES: &str = "/var/lib/orbit/releases";
 /// What setup.sh says once the server runs the release, and only its dashboard is left.
-const RUNS: &str = "==> Forkrail runs";
+const RUNS: &str = "==> Orbit runs";
 /// What it says before the link that signs in, which is nobody's but the terminal's.
 const LINK: &str = "==> Open your dashboard";
 /// What it says as it sets up the release that ran again.
@@ -56,7 +56,7 @@ pub fn kept(link: &str) -> Option<String> {
 /// with the version, so that an older release's can't be passed off as a newer one's.
 fn file_names(version: &str) -> (String, String) {
     let arch = std::env::consts::ARCH;
-    (format!("forkrail-server-linux-{arch}.tar.gz"), format!("forkrail-server-{version}-linux-{arch}.tar.gz"))
+    (format!("orbit-server-linux-{arch}.tar.gz"), format!("orbit-server-{version}-linux-{arch}.tar.gz"))
 }
 
 pub async fn upgrade(ctx: Option<&Ctx>, options: &Options) -> Result<()> {
@@ -84,13 +84,13 @@ async fn prepare(ctx: Option<&Ctx>, options: &Options) -> Result<Option<(Command
     let mut run = Command::new(if options.back { "bash" } else { "sh" });
     let to;
     if options.check_only {
-        run.arg(&script).env("FORKRAIL_CHECK", "1");
+        run.arg(&script).env("ORBIT_CHECK", "1");
         if !run.status().await.context("running install.sh")?.success() {
             bail!("this server can't be upgraded: what's wrong is above");
         }
         match kept("previous") {
-            Some(before) => println!("It runs forkrail {from}, and `forkrail upgrade --back` goes back to {before}."),
-            None => println!("It runs forkrail {from}."),
+            Some(before) => println!("It runs orbit {from}, and `orbit upgrade --back` goes back to {before}."),
+            None => println!("It runs orbit {from}."),
         }
         return Ok(None);
     } else if options.back {
@@ -99,18 +99,18 @@ async fn prepare(ctx: Option<&Ctx>, options: &Options) -> Result<Option<(Command
             // What an upgrade that stopped halfway left runs under no link: back to the one that did.
             None if kept("current").is_some_and(|ran| ran != from) => "current",
             None => "previous",
-            Some(to) => ["previous", "current"].into_iter().find(|link| kept(link).as_ref() == Some(to)).with_context(|| format!("forkrail {to} isn't kept here"))?,
+            Some(to) => ["previous", "current"].into_iter().find(|link| kept(link).as_ref() == Some(to)).with_context(|| format!("orbit {to} isn't kept here"))?,
         };
         let before = Path::new(RELEASES).join(link).canonicalize().map_err(|_| anyhow::anyhow!("there's nothing to go back to: this server has had one release"))?;
         to = kept(link).context("the release from before doesn't say which it is")?;
         run.arg(before.join("setup.sh")).arg(&before);
-        eprintln!("Going back from forkrail {from} to {to}…");
+        eprintln!("Going back from orbit {from} to {to}…");
     } else if let Some(release) = &options.release {
         if !release.is_file() {
-            bail!("{} isn't a release's file (forkrail-server-linux-….tar.gz)", release.display());
+            bail!("{} isn't a release's file (orbit-server-linux-….tar.gz)", release.display());
         }
         to = "a file's".to_owned();
-        run.arg(&script).env("FORKRAIL_SERVER_RELEASE", release.canonicalize()?);
+        run.arg(&script).env("ORBIT_SERVER_RELEASE", release.canonicalize()?);
     } else {
         let ctx = ctx.context("asking which release is the newest")?;
         let source = upgrade::ReleaseSource::configured(&ctx.store.bucket)?;
@@ -120,7 +120,7 @@ async fn prepare(ctx: Option<&Ctx>, options: &Options) -> Result<Option<(Command
             None => match upgrade::newest(&ctx.config, &source).await? {
                 Some(latest) => latest.version,
                 None => {
-                    println!("This server runs forkrail {from}, and no newer release is out for servers.");
+                    println!("This server runs orbit {from}, and no newer release is out for servers.");
                     return Ok(None);
                 }
             },
@@ -128,16 +128,16 @@ async fn prepare(ctx: Option<&Ctx>, options: &Options) -> Result<Option<(Command
         if !newer(&to, from) {
             // Whoever asked for no version in particular has what they want.
             if options.to.is_none() {
-                println!("This server runs forkrail {from}, the newest release.");
+                println!("This server runs orbit {from}, the newest release.");
                 return Ok(None);
             }
-            bail!("forkrail {from} runs here already: {to} isn't newer");
+            bail!("orbit {from} runs here already: {to} isn't newer");
         }
         // Before anything changes.
         let (file, named) = file_names(&to);
         let release = source.signed(&ctx.config, &to, &file, &named).await?;
-        run.arg(&script).env("FORKRAIL_RELEASE_URL", release.url).env("FORKRAIL_SHA256", release.sha256);
-        eprintln!("Upgrading forkrail {from} to {to}…");
+        run.arg(&script).env("ORBIT_RELEASE_URL", release.url).env("ORBIT_SHA256", release.sha256);
+        eprintln!("Upgrading orbit {from} to {to}…");
     }
 
     let steps: &[(&str, &str)] = match options.back {
@@ -146,7 +146,7 @@ async fn prepare(ctx: Option<&Ctx>, options: &Options) -> Result<Option<(Command
     };
     let (by, place) = options.by.clone().map_or_else(|| ("terminal (root)".to_owned(), "terminal"), |by| (by, "account"));
     let progress = Run {
-        id: forkrail_common::random_hex(6),
+        id: orbit_common::random_hex(6),
         op: if options.back { "back" } else { "upgrade" }.into(),
         from: from.into(),
         to,
@@ -284,12 +284,12 @@ impl Progress {
             (step.id.clone(), step.title.clone())
         });
         let (id, title) = step.unwrap_or_default();
-        let why = self.last.iter().rev().find_map(|l| l.strip_prefix("forkrail: ")).unwrap_or("it stopped without saying why");
+        let why = self.last.iter().rev().find_map(|l| l.strip_prefix("orbit: ")).unwrap_or("it stopped without saying why");
         run.problem = Some(Stopped {
             step: id,
             action: format!("on \"{title}\""),
             cause: why.to_owned(),
-            fix: "`sudo forkrail upgrade` on the server shows all of what it says.".into(),
+            fix: "`sudo orbit upgrade` on the server shows all of what it says.".into(),
             said: self.last.iter().rev().take(6).rev().cloned().collect::<Vec<_>>().join("\n"),
         });
     }
@@ -319,14 +319,14 @@ mod tests {
         let mut p = Progress { step: 0, since: now_ms(), last: VecDeque::new(), whole: true, undone: false };
         p.start(&mut run);
         let states = |run: &Run| run.steps.iter().map(|s| s.state.clone()).collect::<Vec<_>>();
-        for line in ["[ok  ] Memory: 1967 MB", "Downloading forkrail (about 260 MB)..."] {
+        for line in ["[ok  ] Memory: 1967 MB", "Downloading orbit (about 260 MB)..."] {
             assert!(!p.said(&mut run, line));
         }
         assert_eq!(states(&run), ["running", "waiting", "waiting"]);
         assert!(p.said(&mut run, "==> unpacking what apps and builds run on"));
         assert!(!p.said(&mut run, "==> adding 2048 MB of swap"));
         assert_eq!(states(&run), ["done", "running", "waiting"]);
-        assert!(p.said(&mut run, "==> Forkrail runs"));
+        assert!(p.said(&mut run, "==> Orbit runs"));
         assert!(!p.said(&mut run, "==> Open your dashboard with this link, within 15 minutes. It signs you in, and works once:"));
         assert!(!p.said(&mut run, "    https://203.0.113.7:4747/sign-in#secret"));
         assert!(!p.last.iter().any(|l| l.contains("secret")), "the link isn't the dashboard's to show");
@@ -335,13 +335,13 @@ mod tests {
         assert_eq!(states(&run), ["done", "done", "done"]);
     }
 
-    /// An upgrade that has nothing to unpack: its first line is that Forkrail runs.
+    /// An upgrade that has nothing to unpack: its first line is that Orbit runs.
     #[test]
     fn a_short_one_is_done_with_every_step_too() {
         let mut run = run(&["release", "server", "dashboard"]);
         let mut p = Progress { step: 0, since: now_ms(), last: VecDeque::new(), whole: true, undone: false };
         p.start(&mut run);
-        assert!(p.said(&mut run, "==> Forkrail runs"));
+        assert!(p.said(&mut run, "==> Orbit runs"));
         assert_eq!(run.steps.iter().map(|s| s.state.as_str()).collect::<Vec<_>>(), ["done", "done", "running"]);
         p.finished(&mut run);
         assert!(run.steps.iter().all(|s| s.state == "done" && s.secs.is_some()));
@@ -353,8 +353,8 @@ mod tests {
         let mut p = Progress { step: 0, since: now_ms(), last: VecDeque::new(), whole: true, undone: false };
         p.start(&mut run);
         p.said(&mut run, "==> This release didn't start here (why is above), so the one from before comes back");
-        p.said(&mut run, "==> Forkrail runs");
-        p.said(&mut run, "forkrail: this release didn't start here, and the one from before runs again");
+        p.said(&mut run, "==> Orbit runs");
+        p.said(&mut run, "orbit: this release didn't start here, and the one from before runs again");
         p.failed(&mut run);
         assert_eq!((run.state.as_str(), run.steps[0].state.as_str()), ("failed", "failed"));
         assert!(run.problem.unwrap().cause.contains("the one from before runs again"));

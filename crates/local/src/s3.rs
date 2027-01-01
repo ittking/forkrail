@@ -526,10 +526,10 @@ fn tag(response: &mut Response<Answer>, etag: &str) {
 const STATE: &str = "state/";
 
 /// Hold back the answer to a reader who names the version it has and says how many seconds it
-/// waits (`x-forkrail-wait`), until there's another: the router hears of a new table at once, and
+/// waits (`x-orbit-wait`), until there's another: the router hears of a new table at once, and
 /// asks for nothing meanwhile. S3 has no such thing.
 async fn wait(store: &Arc<Store>, ask: &Ask, bucket: &str, key: &str) -> Result<(), Refusal> {
-    let Some(seconds) = ask.header(forkrail_common::STORE_WAIT_HEADER).and_then(|s| s.parse::<u64>().ok()) else { return Ok(()) };
+    let Some(seconds) = ask.header(orbit_common::STORE_WAIT_HEADER).and_then(|s| s.parse::<u64>().ok()) else { return Ok(()) };
     let Some(had) = ask.header("if-none-match").filter(|_| key.starts_with(STATE)) else { return Ok(()) };
     let until = tokio::time::Instant::now() + std::time::Duration::from_secs(seconds.min(60));
     let mut written = store.state.subscribe();

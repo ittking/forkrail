@@ -1,6 +1,6 @@
 /*
  * The hosts of a server without a domain for its apps: each is a port on the server's address
- * (crates/common/src/ports.rs), and its name (`shop.forkrail.internal`) is only the table's.
+ * (crates/common/src/ports.rs), and its name (`shop.orbit.internal`) is only the table's.
  */
 
 /** The table's part about them: neither is there on any other install. */

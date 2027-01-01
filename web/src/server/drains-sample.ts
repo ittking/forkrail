@@ -1,5 +1,5 @@
 /*
- * Drains with sample data (`FORKRAIL_DATA=sample`): two made-up drains a project, one delivering
+ * Drains with sample data (`ORBIT_DATA=sample`): two made-up drains a project, one delivering
  * and one failing, kept in memory while the server runs, so the page can be looked at and tried.
  * Nothing is sent anywhere. A project called `weather` has none.
  */
@@ -22,7 +22,7 @@ function seed(project: string, now: number): Kept[] {
       id: 'drn_5f1c0a9e2b7d4c13',
       name: 'Datadog',
       type: 'log',
-      url: 'https://http-intake.logs.datadoghq.com/api/v2/logs?ddsource=forkrail',
+      url: 'https://http-intake.logs.datadoghq.com/api/v2/logs?ddsource=orbit',
       format: 'json',
       gzip: true,
       sources: [],

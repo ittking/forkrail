@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use aws_sdk_lambda::error::DisplayErrorContext;
 use aws_sdk_lambda::primitives::Blob;
 use aws_sdk_lambda::types::InvocationType;
-use forkrail_common::{APP_START_FAILED, InvokePayload, LOCAL_PAYLOAD_ENV, WarmReport, WarmRequest, WorkerReport};
+use orbit_common::{APP_START_FAILED, InvokePayload, LOCAL_PAYLOAD_ENV, WarmReport, WarmRequest, WorkerReport};
 use tokio::process::Command;
 use tracing::{info, warn};
 
@@ -24,7 +24,7 @@ pub enum Spawner {
     Lambda { client: aws_sdk_lambda::Client, function: String, qualifier: Option<String> },
     /// Runs the runtime binary as a child process per worker, for local testing. `env` is set on
     /// top of the router's own; with `isolated`, the app the router's environment names
-    /// (`FORKRAIL_APP_DIR`, `FORKRAIL_APP_ENTRY`) is cleared first, so a deployment without
+    /// (`ORBIT_APP_DIR`, `ORBIT_APP_ENTRY`) is cleared first, so a deployment without
     /// them runs the echo app.
     Local { bin: PathBuf, env: Vec<(String, String)>, isolated: bool },
     /// Runs the deployment in locked boxes on this server (`boxes.rs`).
@@ -38,7 +38,7 @@ pub struct Lambdas {
     config: aws_config::SdkConfig,
     /// The router's region: deployments run here when they have a version here.
     pub here: String,
-    /// The region of deployments whose table entry names none (`FORKRAIL_HOME_REGION`).
+    /// The region of deployments whose table entry names none (`ORBIT_HOME_REGION`).
     pub home: String,
     clients: Arc<Mutex<HashMap<String, aws_sdk_lambda::Client>>>,
 }
@@ -66,7 +66,7 @@ impl Lambdas {
 }
 
 /// Variables that pick the app a local worker runs.
-const LOCAL_APP_VARS: [&str; 4] = ["FORKRAIL_APP_DIR", "FORKRAIL_APP_ENTRY", "FORKRAIL_EGRESS", "FORKRAIL_EGRESS_TARGETS"];
+const LOCAL_APP_VARS: [&str; 4] = ["ORBIT_APP_DIR", "ORBIT_APP_ENTRY", "ORBIT_EGRESS", "ORBIT_EGRESS_TARGETS"];
 
 /// Why a worker's invocation ended badly.
 #[derive(Debug)]

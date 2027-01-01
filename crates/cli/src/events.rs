@@ -1,10 +1,10 @@
-//! Events: what happens to deployments, sent to the install's events queue (`forkrail-events`,
+//! Events: what happens to deployments, sent to the install's events queue (`orbit-events`,
 //! deploy/install/notify.yaml). The notifier there (deploy/notify) posts each to the team's webhooks
 //! that ask for it, and turns a failed deployment into a notification for whoever made it.
 //!
-//! The shape is Vercel's webhook body, so a receiver written for it needs only forkrail's signature
+//! The shape is Vercel's webhook body, so a receiver written for it needs only orbit's signature
 //! header: `{"id", "type", "createdAt", "payload", "region"}`, with `payload.deployment`,
-//! `payload.links`, `payload.target` (`production` or null) and `payload.project`, plus forkrail's
+//! `payload.links`, `payload.target` (`production` or null) and `payload.project`, plus orbit's
 //! own fields (`via`, `deployer`, `hook`, `error`).
 //!
 //! Sending is best effort and never holds up or fails what it's about: an install without the
@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use forkrail_common::routes::private_base;
+use orbit_common::routes::private_base;
 
 use crate::deploy::Ctx;
 use crate::state::{DeploymentRecord, Ports, Settings, Target, now_ms};
@@ -37,7 +37,7 @@ static UNREACHABLE: Mutex<Option<Instant>> = Mutex::new(None);
 /// An event's whole body.
 pub fn envelope(kind: &str, region: &str, payload: Value) -> Value {
     json!({
-        "id": format!("evt_{}", forkrail_common::random_hex(12)),
+        "id": format!("evt_{}", orbit_common::random_hex(12)),
         "type": kind,
         "createdAt": now_ms(),
         "payload": payload,
@@ -160,7 +160,7 @@ mod tests {
     #[test]
     fn a_deployment_reads_as_the_webhook_body_expects() {
         let mut rec: DeploymentRecord = serde_json::from_value(json!({"id": "a1b2c3d4", "project": "shop", "target": "production", "created": "2026-11-15T10:00:00Z"})).unwrap();
-        rec.hosts = vec!["shop-a1b2c3d4.forkrail.com".into(), "shop.forkrail.com".into()];
+        rec.hosts = vec!["shop-a1b2c3d4.apps.oopc.cc".into(), "shop.apps.oopc.cc".into()];
         rec.region = Some("us-east-1".into());
         rec.replicas.insert("us-west-1".into(), "7".into());
         rec.via = Some(Via::Hook);
@@ -173,7 +173,7 @@ mod tests {
         assert_eq!(body["type"], "deployment.error");
         assert!(body["id"].as_str().unwrap().starts_with("evt_") && body["createdAt"].as_u64().unwrap() > 0);
         let p = &body["payload"];
-        assert_eq!(p["deployment"]["url"], "shop-a1b2c3d4.forkrail.com");
+        assert_eq!(p["deployment"]["url"], "shop-a1b2c3d4.apps.oopc.cc");
         assert_eq!(p["deployment"]["via"], "hook");
         assert_eq!(p["deployment"]["hook"]["name"], "CMS");
         assert_eq!(p["deployment"]["error"]["message"], "npm ERR! missing script: build");
@@ -186,12 +186,12 @@ mod tests {
         let p = deployment_payload(&rec, &Settings::default());
         assert!(p["target"].is_null() && p["links"]["deployment"].is_null());
         // On a server without a domain it's a port of the address, once it has one.
-        rec.hosts = vec!["shop-a1b2c3d4.forkrail.internal".into()];
+        rec.hosts = vec!["shop-a1b2c3d4.orbit.internal".into()];
         let url = |of: &[(&str, u16)]| {
             let ports = Ports { address: "203.0.113.7".into(), of: of.iter().map(|(host, port)| ((*host).to_owned(), *port)).collect() };
             deployment_payload(&rec, &Settings { ports: Some(ports), ..Default::default() })["deployment"]["url"].clone()
         };
         assert_eq!(url(&[]), Value::Null);
-        assert_eq!(url(&[("shop-a1b2c3d4.forkrail.internal", 20_001)]), "203.0.113.7:20001");
+        assert_eq!(url(&[("shop-a1b2c3d4.orbit.internal", 20_001)]), "203.0.113.7:20001");
     }
 }

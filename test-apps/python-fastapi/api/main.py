@@ -1,5 +1,5 @@
 # Test app for the Python runtime: FastAPI laid out the way Vercel deploys it (`api/main.py`
-# exporting `app`, no server of its own). It knows nothing about forkrail. Routes match
+# exporting `app`, no server of its own). It knows nothing about orbit. Routes match
 # test-apps/node-http:
 #
 # - GET /sleep?ms=200          waits, then answers, like an I/O-bound request
@@ -217,7 +217,7 @@ async def summary(request: Request, path: str):
         "geo": {k: v for k, v in request.headers.items() if k.startswith("x-vercel-ip-")},
         "forwarded_proto": request.headers.get("x-forwarded-proto"),
         "scheme": request.url.scheme,
-        "request_id": request.headers.get("x-forkrail-request-id"),
+        "request_id": request.headers.get("x-orbit-request-id"),
         "rss_mb": rss_mb(),
         "sys_path": sys.path,
     }

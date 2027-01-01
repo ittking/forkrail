@@ -169,9 +169,9 @@ export function requestStats(project: string | undefined, range: Range, now: num
       return custom
         ? [
             { host: custom, requests: Math.round(n * 0.9), bytesOut: Math.round(out * 0.9) },
-            { host: `${p}.forkrail.com`, requests: Math.round(n * 0.1), bytesOut: Math.round(out * 0.1) },
+            { host: `${p}.apps.oopc.cc`, requests: Math.round(n * 0.1), bytesOut: Math.round(out * 0.1) },
           ]
-        : [{ host: `${p}.forkrail.com`, requests: n, bytesOut: out }]
+        : [{ host: `${p}.apps.oopc.cc`, requests: n, bytesOut: out }]
     })
     .sort((a, b) => b.requests - a.requests)
     .slice(0, 12)

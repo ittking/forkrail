@@ -26,7 +26,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
 export type ShotKind = 'visible' | 'full'
 
-const EVENT = 'forkrail-screenshot'
+const EVENT = 'orbit-screenshot'
 
 /** Takes a screenshot of the page that's open and opens the editor with it. */
 export function takeScreenshot(kind: ShotKind) {
@@ -243,14 +243,14 @@ async function capture(kind: ShotKind, route: string): Promise<Shot> {
   return { canvas, kind, width, height, scale: canvas.width / width, bg: solidBehind(main ?? body), title: document.title, name: fileName(route) }
 }
 
-/** `forkrail-logs-2026-11-29-1215.png`: the kind of page, never a name from it. */
+/** `orbit-logs-2026-11-29-1215.png`: the kind of page, never a name from it. */
 function fileName(route: string): string {
   const parts = route.split('/').filter((p) => p && p !== '_app')
   const last = parts.at(-1)
   const page = !last ? 'projects' : last.startsWith('$') ? last.slice(1) : last
   const d = new Date()
   const two = (n: number) => String(n).padStart(2, '0')
-  return `forkrail-${page.replace(/[^a-z0-9-]/gi, '') || 'page'}-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.png`
+  return `orbit-${page.replace(/[^a-z0-9-]/gi, '') || 'page'}-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.png`
 }
 
 /** Lets a menu or dialog that's closing finish first. */
@@ -283,7 +283,7 @@ type Frame = {
   size: 'hi' | 'lo'
 }
 
-const FRAME_KEY = 'forkrail-shot-frame'
+const FRAME_KEY = 'orbit-shot-frame'
 const FRAME: Frame = {
   bg: 'terrain',
   color: '#1f5a3f',

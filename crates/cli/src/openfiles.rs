@@ -21,7 +21,7 @@ use crate::package::TempDir;
 
 const PRELOAD: &str = include_str!("openfiles_preload.cjs");
 /// How many files the preload reads at a time.
-pub const SLOTS_ENV: &str = "FORKRAIL_READ_SLOTS";
+pub const SLOTS_ENV: &str = "ORBIT_READ_SLOTS";
 /// Below this hard limit, a build's reads are limited.
 const LOW: u64 = 8192;
 
@@ -47,7 +47,7 @@ pub fn limit_reads(env: &mut BTreeMap<String, String>) -> Result<Option<TempDir>
 fn limit_reads_under(env: &mut BTreeMap<String, String>, limit: Option<u64>) -> Result<Option<TempDir>> {
     let Some(limit) = limit.filter(|l| *l < LOW) else { return Ok(None) };
     let scratch = TempDir::new("reads")?;
-    let preload = scratch.path().join("forkrail-reads.cjs");
+    let preload = scratch.path().join("orbit-reads.cjs");
     std::fs::write(&preload, PRELOAD).with_context(|| format!("writing {}", preload.display()))?;
     let options = env.get("NODE_OPTIONS").cloned().or_else(|| std::env::var("NODE_OPTIONS").ok());
     env.insert("NODE_OPTIONS".to_owned(), crate::next::with_require(options.as_deref(), &preload));
@@ -84,7 +84,7 @@ mod tests {
         // The project's own options stay first.
         let mut env: BTreeMap<String, String> = [("NODE_OPTIONS".to_owned(), "--max-old-space-size=4096".to_owned())].into();
         let scratch = limit_reads_under(&mut env, Some(1024)).unwrap().expect("1,024 is low");
-        let preload = scratch.path().join("forkrail-reads.cjs");
+        let preload = scratch.path().join("orbit-reads.cjs");
         assert_eq!(std::fs::read_to_string(&preload).unwrap(), PRELOAD);
         assert_eq!(env["NODE_OPTIONS"], format!("--max-old-space-size=4096 --require {}", preload.display()));
         assert_eq!(env[SLOTS_ENV], "256");
@@ -119,7 +119,7 @@ mod tests {
             const texts = await Promise.all(reads)
             const missing = await readFile(file + '.missing').then(() => 'read', (e) => e.code)
             const again = await readFile(file, 'utf8')
-            console.log(JSON.stringify({ read: texts.filter((t) => t.includes('forkrail')).length, most: globalThis.most, missing, again: again.length > 0, slots: readFile.forkrailSlots }))
+            console.log(JSON.stringify({ read: texts.filter((t) => t.includes('orbit')).length, most: globalThis.most, missing, again: again.length > 0, slots: readFile.orbitSlots }))
         "#;
         let run = |slots: Option<&str>| {
             let mut command = Command::new("node");

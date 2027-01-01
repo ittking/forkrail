@@ -153,7 +153,7 @@ fn escape(text: &str) -> String {
 impl Mail<'_> {
     pub fn write(&self) -> Written {
         let link = self.link.filter(|l| !l.is_empty());
-        let footer = self.settings.map_or("Sent by forkrail.".to_owned(), |s| format!("You get this because of your notification settings: {s}"));
+        let footer = self.settings.map_or("Sent by orbit.".to_owned(), |s| format!("You get this because of your notification settings: {s}"));
         let text = [self.title, "", self.body].into_iter().map(str::to_owned).chain(link.into_iter().flat_map(|l| [String::new(), format!("{}: {l}", self.action)])).chain([String::new(), "--".to_owned(), footer]).collect::<Vec<_>>().join("\n");
         let button = link.map_or(String::new(), |l| {
             format!(
@@ -162,11 +162,11 @@ impl Mail<'_> {
                 escape(self.action)
             )
         });
-        let footer = self.settings.map_or("Sent by forkrail.".to_owned(), |s| format!(r#"You get this because of your <a href="{}" style="color:#71717a">notification settings</a>."#, escape(s)));
+        let footer = self.settings.map_or("Sent by orbit.".to_owned(), |s| format!(r#"You get this because of your <a href="{}" style="color:#71717a">notification settings</a>."#, escape(s)));
         let html = format!(
             r#"<!doctype html><html><body style="margin:0;padding:24px;background:#f6f6f7;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#18181b">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e4e4e7;border-radius:10px">
-<tr><td style="padding:28px 28px 8px;font-size:13px;color:#71717a;letter-spacing:.02em">forkrail</td></tr>
+<tr><td style="padding:28px 28px 8px;font-size:13px;color:#71717a;letter-spacing:.02em">orbit</td></tr>
 <tr><td style="padding:0 28px;font-size:20px;font-weight:600;line-height:1.35">{}</td></tr>
 <tr><td style="padding:12px 28px 4px;font-size:15px;line-height:1.55;color:#3f3f46">{}</td></tr>
 {button}
@@ -218,7 +218,7 @@ mod tests {
     #[test]
     fn an_email_says_it_twice_and_escapes_it() {
         let mail = Mail { title: "A <b>", body: "x & y", link: Some("https://d/?a=1&b=2"), action: "Open", settings: None }.write();
-        assert_eq!(mail.text, "A <b>\n\nx & y\n\nOpen: https://d/?a=1&b=2\n\n--\nSent by forkrail.");
+        assert_eq!(mail.text, "A <b>\n\nx & y\n\nOpen: https://d/?a=1&b=2\n\n--\nSent by orbit.");
         assert!(mail.html.contains("A &lt;b&gt;") && mail.html.contains("https://d/?a=1&amp;b=2") && !mail.html.contains("<b>"));
     }
 }

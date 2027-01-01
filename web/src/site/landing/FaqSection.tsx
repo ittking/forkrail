@@ -14,7 +14,7 @@ export function FaqSection() {
     },
     {
       q: tx('Edge functions and edge regions?'),
-      a: tx('Not yet. Apps run as AWS Lambda functions behind a forkrail router in the regions you choose. Routers closer to your users are next on the plan.'),
+      a: tx('Not yet. Apps run as AWS Lambda functions behind a orbit router in the regions you choose. Routers closer to your users are next on the plan.'),
     },
     {
       q: tx('WebSockets?'),
@@ -22,10 +22,10 @@ export function FaqSection() {
     },
     {
       q: tx('Databases, key-value and file storage?'),
-      a: tx('forkrail does not resell storage. Use any AWS service in the same account, such as RDS, DynamoDB, S3 or ElastiCache, and your apps reach it inside your account.'),
+      a: tx('orbit does not resell storage. Use any AWS service in the same account, such as RDS, DynamoDB, S3 or ElastiCache, and your apps reach it inside your account.'),
     },
     {
-      q: tx('What does running forkrail itself cost?'),
+      q: tx('What does running orbit itself cost?'),
       a: tx('The software is free. The parts that are always on (the router, the logs database and the encryption keys) cost about $1.80 a day on AWS, around $55 a month, for an install in one region. Everything else is usage at AWS prices.'),
     },
     {
@@ -33,12 +33,12 @@ export function FaqSection() {
       a: tx('Not yet. Teams sign in with GitHub today, with no limit on members. Other sign-in methods come later.'),
     },
     {
-      q: tx('What happens to my apps if forkrail goes away?'),
+      q: tx('What happens to my apps if orbit goes away?'),
       a: tx('Nothing. Your functions, routers, data and logs all live in your AWS account, and nothing depends on a server of ours.'),
     },
     {
       q: tx('How do I move an existing project?'),
-      a: tx('Connect the repository and deploy. forkrail reads your vercel.json and framework settings as they are. Check the preview, then point your domain.'),
+      a: tx('Connect the repository and deploy. orbit reads your vercel.json and framework settings as they are. Check the preview, then point your domain.'),
     },
   ]
 

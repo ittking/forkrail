@@ -7,9 +7,9 @@
 //! - Else a `middleware.js` or `middleware.ts` at the project's root (not for Next.js, whose own
 //!   server runs its middleware, nor Storybook), Node unless its `config.runtime` says `edge`.
 //! - Its `config.matcher` (or `proxy.matcher`, never both) becomes the route's pattern
-//!   (`forkrail_common::rules::middleware::route`); none matches every path.
+//!   (`orbit_common::rules::middleware::route`); none matches every path.
 //!
-//! The file is bundled with esbuild into one ES module (`.forkrail/fn/<name>.mjs`), npm packages
+//! The file is bundled with esbuild into one ES module (`.orbit/fn/<name>.mjs`), npm packages
 //! included, with Vercel's resolve conditions for its runtime (Edge: `edge-light`, `browser`, ...),
 //! and served by the deployment's dispatcher, which the router calls by its name. Both runtimes run
 //! on Node, as Vercel now runs middleware by default.
@@ -26,7 +26,7 @@ use anyhow::{Context, Result, bail};
 use serde_json::Value;
 
 use crate::buildlog::{self, BuildLog};
-use forkrail_common::rules::SourceRoute;
+use orbit_common::rules::SourceRoute;
 
 /// The file convention's names, at the project's root.
 const ROOT_FILES: [&str; 2] = ["middleware.js", "middleware.ts"];
@@ -60,7 +60,7 @@ impl Found {
 
     /// Its route, to go in the program where Vercel's `mergeRoutes` puts it.
     pub fn route(&self) -> Result<SourceRoute> {
-        forkrail_common::rules::middleware::route(self.name, self.matcher.as_deref()).map_err(anyhow::Error::msg)
+        orbit_common::rules::middleware::route(self.name, self.matcher.as_deref()).map_err(anyhow::Error::msg)
     }
 
     /// Where its bundle goes in the package's `app/`.
@@ -68,8 +68,8 @@ impl Found {
         format!("{}/{}.mjs", crate::build_output::FUNCTIONS_DIR, self.name)
     }
 
-    /// Its entry in a dispatcher at `.forkrail/functions.mjs`, as `forkrail.buildOutput` and
-    /// `forkrail.functions` take one (crates/runtime/src/shim.mjs).
+    /// Its entry in a dispatcher at `.orbit/functions.mjs`, as `orbit.buildOutput` and
+    /// `orbit.functions` take one (crates/runtime/src/shim.mjs).
     pub fn dispatcher_entry(&self) -> String {
         let name = serde_json::to_string(&self.function()).expect("a string");
         let target = serde_json::to_string(&format!("./fn/{}.mjs", self.name)).expect("a string");
@@ -120,7 +120,7 @@ pub fn find(dir: &Path, config: Option<&Value>, framework: Option<&str>) -> Resu
 
 /// `proxy.entrypoint`'s rules (Vercel's `validateProxy`): a relative path to a `.js` or `.ts` file,
 /// no `.`/`..` segments, no query, fragment or control characters. Python's `module:attr` form
-/// isn't run by forkrail.
+/// isn't run by orbit.
 fn check_entry(entry: &str) -> Result<()> {
     if entry.contains(':') && !entry.contains('/') && !entry.ends_with(".js") && !entry.ends_with(".ts") {
         bail!("`proxy.entrypoint` {entry:?}: Python middleware isn't supported yet");
@@ -295,7 +295,7 @@ fn evaluate(literal: &str) -> Result<Value> {
     serde_json::from_slice(&out.stdout).context("its config isn't plain values")
 }
 
-/// Bundle the middleware into `work`: the file for the package's `.forkrail/fn/<name>.mjs`.
+/// Bundle the middleware into `work`: the file for the package's `.orbit/fn/<name>.mjs`.
 pub fn build(dir: &Path, found: &Found, work: &Path, env: &BTreeMap<String, String>, log: &dyn BuildLog) -> Result<PathBuf> {
     let out = work.join(format!("{}.mjs", found.name));
     let mut command = crate::nodeapp::esbuild(dir);
@@ -311,7 +311,7 @@ pub fn build(dir: &Path, found: &Found, work: &Path, env: &BTreeMap<String, Stri
         command.args(["--platform=neutral", "--main-fields=browser,module,main", "--external:node:*"]).arg(format!("--conditions={EDGE_CONDITIONS}"));
     } else {
         // CommonJS packages bundled into an ES module still `require` Node's own modules.
-        command.args(["--platform=node", "--banner:js=import { createRequire as __forkrailRequire } from 'node:module'; const require = __forkrailRequire(import.meta.url);"]);
+        command.args(["--platform=node", "--banner:js=import { createRequire as __orbitRequire } from 'node:module'; const require = __orbitRequire(import.meta.url);"]);
     }
     log.info(&format!("bundling the Routing Middleware {} with esbuild ({} runtime, run on Node)", found.entry, if found.edge { "Edge" } else { "Node" }));
     buildlog::run(&mut command, "esbuild", env, log).context("bundling the middleware")?;
@@ -321,10 +321,10 @@ pub fn build(dir: &Path, found: &Found, work: &Path, env: &BTreeMap<String, Stri
 /// The dispatcher of a deployment whose only function is its middleware (a static site).
 pub fn dispatcher_source(found: &Found) -> String {
     format!(
-        "// Written by forkrail: the project's Routing Middleware, served by forkrail's runtime (shim.mjs),\n\
+        "// Written by orbit: the project's Routing Middleware, served by orbit's runtime (shim.mjs),\n\
          // which the router calls by its name.\n\
-         const serve = globalThis[Symbol.for('forkrail.buildOutput')];\n\
-         if (typeof serve !== 'function') throw new Error(\"forkrail: this app runs under forkrail's runtime\");\n\
+         const serve = globalThis[Symbol.for('orbit.buildOutput')];\n\
+         if (typeof serve !== 'function') throw new Error(\"orbit: this app runs under orbit's runtime\");\n\
          serve({{ functions: [\n  {},\n] }});\n",
         found.dispatcher_entry()
     )
@@ -335,7 +335,7 @@ mod tests {
     use super::*;
 
     fn project(files: &[(&str, &str)]) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("forkrail-mw-{}", forkrail_common::random_hex(6)));
+        let dir = std::env::temp_dir().join(format!("orbit-mw-{}", orbit_common::random_hex(6)));
         for (rel, text) in files {
             let path = dir.join(rel);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();

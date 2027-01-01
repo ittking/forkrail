@@ -1,7 +1,7 @@
 /*
- * A project's drains as the Drains page and `forkrail drains ls` read them: the list from the
+ * A project's drains as the Drains page and `orbit drains ls` read them: the list from the
  * control function (crates/cli/src/drains.rs, never a secret or a header's value), each with what
- * it delivered over the last day from `forkrail.drain_deliveries`, which the routers write
+ * it delivered over the last day from `orbit.drain_deliveries`, which the routers write
  * (crates/router/src/drains.rs).
  */
 

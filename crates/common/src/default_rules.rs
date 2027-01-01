@@ -8,12 +8,12 @@
 //! publish.rs); a project from before them has them off until someone turns them on, so an upgrade
 //! never blocks a path that answered yesterday. Each rule is on or off by default
 //! ([`DefaultRule::on`]); a project's members turn any of them off, or an opt-in one on, from the
-//! dashboard's Firewall → Rule Settings or `forkrail firewall defaults`, and that applies at once
+//! dashboard's Firewall → Rule Settings or `orbit firewall defaults`, and that applies at once
 //! ([`DefaultRules`]). A project that never changed one follows this list as it is, rules added
 //! later included.
 //!
 //! The rules are written as Vercel firewall rules (one `path` condition with `re`, action `deny`),
-//! so the public list (forkrail.com/docs/default-firewall-rules) and the dashboard
+//! so the public list (orbit.oopc.cc/docs/default-firewall-rules) and the dashboard
 //! (`src/lib/default-rules.json`, a copy of `default-rules.json` here) can show each one as a
 //! custom rule anyone can copy. The path they look at is the request's, percent-decoded, with empty
 //! segments dropped (`firewall::normalize_path`), and matching ignores case.
@@ -400,7 +400,7 @@ mod tests {
         "/.well-known/acme-challenge/abc123",
         "/.well-known/security.txt",
         "/.well-known/apple-app-site-association",
-        "/.well-known/forkrail/rate-limit-api/rl_1",
+        "/.well-known/orbit/rate-limit-api/rl_1",
         "/.well-known/vercel/flags",
         "/_next/static/chunks/main-abc123.js",
         "/_next/image",
@@ -545,9 +545,9 @@ mod tests {
         assert!(!in_force(Some(&old)).contains(&"env_files"));
     }
 
-    /// The list as JSON: the public list and the dashboard's names (forkrail-web
+    /// The list as JSON: the public list and the dashboard's names (orbit-web
     /// `src/lib/default-rules.json`) are a copy of this file. After changing the list, run this
-    /// test with `FORKRAIL_WRITE_DEFAULT_RULES=1` and copy the file over.
+    /// test with `ORBIT_WRITE_DEFAULT_RULES=1` and copy the file over.
     #[test]
     fn the_published_list_is_this_list() {
         let list: Vec<serde_json::Value> = DEFAULT_RULES
@@ -556,7 +556,7 @@ mod tests {
             .collect();
         let json = serde_json::to_string_pretty(&list).unwrap() + "\n";
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/src/default-rules.json");
-        if std::env::var_os("FORKRAIL_WRITE_DEFAULT_RULES").is_some() {
+        if std::env::var_os("ORBIT_WRITE_DEFAULT_RULES").is_some() {
             std::fs::write(path, &json).unwrap();
         }
         assert_eq!(std::fs::read_to_string(path).unwrap_or_default(), json, "the list changed: write default-rules.json again (see above)");

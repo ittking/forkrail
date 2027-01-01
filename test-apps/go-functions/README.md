@@ -1,7 +1,7 @@
 # go-functions
 
 Vercel's zero-config Go layout: every file in `api/` is a function with one exported
-`func(http.ResponseWriter, *http.Request)`. forkrail builds them into one program with a
+`func(http.ResponseWriter, *http.Request)`. orbit builds them into one program with a
 generated dispatcher; the router's routes say which function a request is for.
 
 - `GET /api` (`api/index.go`): Go's version, and a helper from `api/_lib` (not a function)

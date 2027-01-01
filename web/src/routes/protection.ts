@@ -21,7 +21,7 @@ function back(location: string) {
 }
 
 const GITHUB_ICON = `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="${GITHUB}"/></svg>`
-// forkrail's logo, as in components/common.tsx: its squares only, in the text's colour, beside the name.
+// orbit's logo, as in components/common.tsx: its squares only, in the text's colour, beside the name.
 const MARK = '<svg class="logo" viewBox="0 0 96.9 96.9" fill="currentColor" aria-hidden="true"><rect x="0" y="0" width="20.76" height="20.76" rx="4.04"/><rect x="25.38" y="0" width="20.76" height="20.76" rx="4.04"/><rect x="50.76" y="0" width="20.76" height="20.76" rx="4.04"/><rect x="76.14" y="0" width="20.76" height="20.76" rx="4.04"/><rect x="0" y="25.38" width="20.76" height="20.76" rx="4.04"/><rect x="25.38" y="25.38" width="20.76" height="20.76" rx="4.04"/><rect x="76.14" y="25.38" width="20.76" height="20.76" rx="4.04"/><rect x="0" y="50.76" width="20.76" height="20.76" rx="4.04"/><rect x="50.76" y="50.76" width="20.76" height="20.76" rx="4.04"/><rect x="0" y="76.14" width="20.76" height="20.76" rx="4.04"/><rect x="76.14" y="76.14" width="20.76" height="20.76" rx="4.04"/></svg>'
 
 /** The host on one line: long ones end in an ellipsis, the whole name on hover. */
@@ -74,7 +74,7 @@ input:focus{border-color:var(--signal);box-shadow:0 0 0 3px color-mix(in srgb,va
 code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--fg);word-break:break-all}
 a{color:var(--fg)}
 footer{padding:0 24px 22px;text-align:center;font-size:12px;color:var(--muted)}</style></head>
-<body><header>${MARK}Forkrail</header><main><div class="box">${body}</div></main><footer>${htmlMessage(locale, 'protectionFooter')}</footer></body></html>`
+<body><header>${MARK}Orbit</header><main><div class="box">${body}</div></main><footer>${htmlMessage(locale, 'protectionFooter')}</footer></body></html>`
   return new Response(html, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-language': locale, vary: 'Accept-Language, Cookie', 'x-frame-options': 'DENY' } })
 }
 
@@ -84,7 +84,7 @@ async function answer(request: Request, locale: Locale): Promise<Response> {
   const t = (key: Message, markup?: Record<string, string>) => htmlMessage(locale, key, markup)
   let error: Message | undefined
   // Sample data signs nobody in (everyone is a made-up owner): no real deployment's way in from it.
-  if (process.env.FORKRAIL_DATA === 'sample') return new Response(`${message(locale, 'protectionNotFound')}\n`, { status: 404, headers: { 'content-language': locale, vary: 'Accept-Language, Cookie' } })
+  if (process.env.ORBIT_DATA === 'sample') return new Response(`${message(locale, 'protectionNotFound')}\n`, { status: 404, headers: { 'content-language': locale, vary: 'Accept-Language, Cookie' } })
   const url = new URL(request.url)
   const form = request.method === 'POST' ? await request.formData().catch(() => null) : null
   const field = (name: string) => (form?.get(name) as string | null) ?? url.searchParams.get(name)
@@ -97,7 +97,7 @@ async function answer(request: Request, locale: Locale): Promise<Response> {
   // Nothing to sign in to here: open, or kept to trusted addresses (which no sign-in changes).
   if (!access.auth) return back(there)
   if (!access.ready) {
-    const command = onServer ? 'forkrail upgrade' : 'forkrail --aws protection setup'
+    const command = onServer ? 'orbit upgrade' : 'orbit --aws protection setup'
     return page(locale, `<h1>${t('protectionNotReady')}</h1><p>${t(onServer ? 'protectionNeedKeyServer' : 'protectionNeedKeyAws', { command: `<code>${command}</code>` })}</p>`, 503)
   }
   // Access works only in the browser that began the sign-in at the deployment: without its nonce's

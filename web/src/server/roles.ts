@@ -53,8 +53,8 @@ export const SPEND_OWNERS = "What the install may spend, and pausing or resuming
 
 const JOBS_MEMBERS = "Your role is developer: it deploys previews. Sending queue messages again and cancelling or rerunning workflow runs reach production's deployments too, so they're a member's."
 
-/** Upgrading forkrail, going back and checking for a newer release (the control function's words). */
-export const UPGRADE_OWNERS = "Upgrading forkrail, or going back, is an owner's to do."
+/** Upgrading orbit, going back and checking for a newer release (the control function's words). */
+export const UPGRADE_OWNERS = "Upgrading orbit, or going back, is an owner's to do."
 
 /**
  * Why a developer may not ask for `request`, or null if they may. `targetOf`
@@ -128,7 +128,7 @@ export async function developerRefusal(request: ControlRequest, targetOf: (id: s
       // Anyone may look into a store; the rest is a member's.
       return FILES_LOOKS.includes(request.op) ? null : FILES_MEMBERS
     case 'upgrade':
-      // Which release of forkrail runs is an owner's (the control function checks too).
+      // Which release of orbit runs is an owner's (the control function checks too).
       return UPGRADE_OWNERS
     case 'queues':
       // Anyone may look at the messages given up on; sending them again delivers to production's consumers too.

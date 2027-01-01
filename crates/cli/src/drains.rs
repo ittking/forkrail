@@ -1,5 +1,5 @@
-//! A project's drains (Project Settings → Drains in the dashboard, `forkrail drains`), kept on its
-//! routing entry (forkrail-common `drains`), where every router reads them with the table and
+//! A project's drains (Project Settings → Drains in the dashboard, `orbit drains`), kept on its
+//! routing entry (orbit-common `drains`), where every router reads them with the table and
 //! sends what they say (the router's `drains.rs`).
 //!
 //! Control encrypts a drain's signing secret and custom headers with the install's key as they're
@@ -11,8 +11,8 @@
 use anyhow::{Result, bail};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use forkrail_common::drains::{self as d, Drain, Format, Kind, Test, TestResult};
-use forkrail_common::routes::Routes;
+use orbit_common::drains::{self as d, Drain, Format, Kind, Test, TestResult};
+use orbit_common::routes::Routes;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -167,10 +167,10 @@ pub async fn run(ctx: &Ctx, op: DrainsOp, actor: Option<&str>) -> Result<Value> 
             if ctx.store.get_value::<Project>(&state::project_key(&project)).await?.is_none() {
                 bail!("there's no project {project}");
             }
-            let id = format!("drn_{}", forkrail_common::random_hex(8));
+            let id = format!("drn_{}", orbit_common::random_hex(8));
             let secret = match secret {
                 Some(s) => checked_secret(s)?,
-                None => forkrail_common::random_hex(24),
+                None => orbit_common::random_hex(24),
             };
             let (headers_ct, header_names) = sealed_headers(ctx, &id, &headers).await?;
             let drain = Drain {
@@ -190,7 +190,7 @@ pub async fn run(ctx: &Ctx, op: DrainsOp, actor: Option<&str>) -> Result<Value> 
                 created_at: now_rfc3339(),
                 created_by: actor.map(str::to_owned),
                 // A new drain is tested at once, as Vercel's are.
-                test: Some(Test { id: forkrail_common::random_hex(8), at_ms: now_ms() }),
+                test: Some(Test { id: orbit_common::random_hex(8), at_ms: now_ms() }),
                 unknown: Default::default(),
             };
             drain.validate().map_err(anyhow::Error::msg)?;
@@ -283,7 +283,7 @@ pub async fn run(ctx: &Ctx, op: DrainsOp, actor: Option<&str>) -> Result<Value> 
             Ok(json!({"deleted": id}))
         }
         DrainsOp::Test { project, id } => {
-            let test = Test { id: forkrail_common::random_hex(8), at_ms: now_ms() };
+            let test = Test { id: orbit_common::random_hex(8), at_ms: now_ms() };
             let asked = test.clone();
             crate::edge::update_routes(ctx, |routes| {
                 let mut routes = routes.unwrap_or_default();

@@ -1,10 +1,10 @@
-//! `forkrail protection …` and `forkrail curl`: a project's deployment protection
+//! `orbit protection …` and `orbit curl`: a project's deployment protection
 //! (protection.rs). Signed in, each op goes
 //! through the dashboard's API as you; with `--aws`, straight to the install.
 
 use anyhow::{Context, Result, bail};
 use clap::{Subcommand, ValueEnum};
-use forkrail_common::protection::{ProtectionScope, TrustedIps, TrustedScope};
+use orbit_common::protection::{ProtectionScope, TrustedIps, TrustedScope};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -67,7 +67,7 @@ pub enum ProtectionCommand {
         #[arg(long)]
         sign_out: bool,
     },
-    /// Bypass secrets for automation (`x-forkrail-protection-bypass`).
+    /// Bypass secrets for automation (`x-orbit-protection-bypass`).
     Bypass {
         #[command(subcommand)]
         command: BypassCommand,
@@ -80,7 +80,7 @@ pub enum ProtectionCommand {
     /// Give the install its signing key (`--rotate`: a new one) and the dashboard's address.
     /// With `--aws` only.
     Setup {
-        /// The dashboard's origin, `https://forkrail-web.example.com`.
+        /// The dashboard's origin, `https://orbit-web.example.com`.
         #[arg(long)]
         login: Option<String>,
         #[arg(long)]
@@ -91,14 +91,14 @@ pub enum ProtectionCommand {
 #[derive(Subcommand)]
 pub enum BypassCommand {
     /// Make a secret, print it once. With `--env`, it also becomes the project's
-    /// FORKRAIL_AUTOMATION_BYPASS_SECRET from its next deploy.
+    /// ORBIT_AUTOMATION_BYPASS_SECRET from its next deploy.
     Add {
         project: String,
         #[arg(long)]
         env: bool,
     },
     /// Stop a secret working: the start of its hash, as `show` prints it. `--env` also removes
-    /// FORKRAIL_AUTOMATION_BYPASS_SECRET.
+    /// ORBIT_AUTOMATION_BYPASS_SECRET.
     Rm {
         project: String,
         hash: String,
@@ -158,10 +158,10 @@ pub async fn run(via: Via<'_>, command: ProtectionCommand) -> Result<()> {
             protection::print_view(&view(send(&via, op).await?)?);
         }
         ProtectionCommand::Bypass { command: BypassCommand::Add { project, env } } => {
-            let secret = forkrail_common::random_hex(16);
-            let hash = forkrail_common::hex(&Sha256::digest(secret.as_bytes()));
+            let secret = orbit_common::random_hex(16);
+            let hash = orbit_common::hex(&Sha256::digest(secret.as_bytes()));
             send(&via, ProtectionOp::BypassAdd { project: project.clone(), hash, secret: env.then(|| secret.clone()) }).await?;
-            eprintln!("==> {project}: a bypass secret, shown once{}", if env { "; FORKRAIL_AUTOMATION_BYPASS_SECRET from the next deploy" } else { "" });
+            eprintln!("==> {project}: a bypass secret, shown once{}", if env { "; ORBIT_AUTOMATION_BYPASS_SECRET from the next deploy" } else { "" });
             println!("{secret}");
         }
         ProtectionCommand::Bypass { command: BypassCommand::Rm { project, hash, env } } => {
@@ -184,7 +184,7 @@ pub async fn run(via: Via<'_>, command: ProtectionCommand) -> Result<()> {
     Ok(())
 }
 
-/// `forkrail curl URL [-- curl's args]`: curl, let in as a team member.
+/// `orbit curl URL [-- curl's args]`: curl, let in as a team member.
 pub async fn curl(via: Via<'_>, url: &str, args: &[String]) -> Result<()> {
     let host = url.split("://").nth(1).unwrap_or(url).split(['/', '?', '#']).next().unwrap_or_default().to_owned();
     if host.is_empty() {
@@ -199,7 +199,7 @@ pub async fn curl(via: Via<'_>, url: &str, args: &[String]) -> Result<()> {
     };
     let status = std::process::Command::new("curl")
         .arg("-H")
-        .arg(format!("cookie: _forkrail_jwt={token}"))
+        .arg(format!("cookie: _orbit_jwt={token}"))
         .args(args)
         .arg(url)
         .status()

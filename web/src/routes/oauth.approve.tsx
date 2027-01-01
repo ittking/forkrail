@@ -16,7 +16,7 @@ import { decideMcpAsk, mcpAsk } from '#/lib/mcp-apps'
 import type { TFunction } from 'i18next'
 
 /*
- * What a person sees when a chat app (claude.ai, ChatGPT, …) asks to use forkrail as them
+ * What a person sees when a chat app (claude.ai, ChatGPT, …) asks to use orbit as them
  * (server/mcp/oauth.ts): which app, where it takes them back to, and what it could do. They
  * connect it or not; either way the browser goes back to the app.
  *
@@ -63,7 +63,7 @@ function Problem({ children }: { children: React.ReactNode }) {
 function oauthError(message: string, t: TFunction, language: string) {
   switch (message) {
     case 'The app didn’t say who it is (no client_id).': return t('create.oauthMissingClient')
-    case 'That app isn’t known here: its registration has ended, or its details couldn’t be read. Add Forkrail to it again.': return t('create.oauthUnknownClient')
+    case 'That app isn’t known here: its registration has ended, or its details couldn’t be read. Add Orbit to it again.': return t('create.oauthUnknownClient')
     case 'The app didn’t say where to go back to (no redirect_uri).': return t('create.oauthMissingRedirect')
     case 'The app asked to be sent back to an address it didn’t register.': return t('create.oauthBadRedirect')
     case 'response_type: code': return t('create.oauthResponseType')

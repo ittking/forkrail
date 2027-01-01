@@ -217,7 +217,7 @@ impl Disk {
     fn save_state(&self) {
         let bytes = serde_json::to_vec(&*self.state.lock().unwrap()).expect("plain fields");
         let path = self.root.join(STATE_FILE);
-        let tmp = path.with_extension(format!("tmp{}", forkrail_common::random_hex(4)));
+        let tmp = path.with_extension(format!("tmp{}", orbit_common::random_hex(4)));
         if let Err(e) = std::fs::write(&tmp, bytes).and_then(|_| std::fs::rename(&tmp, &path)) {
             warn!(path = %path.display(), error = %e, "saving the page store's state failed");
         }
@@ -301,7 +301,7 @@ impl Disk {
         if let Some(parent) = path.parent() {
             tokio::fs::create_dir_all(parent).await.map_err(|e| e.to_string())?;
         }
-        let tmp = path.with_extension(format!("tmp{}", forkrail_common::random_hex(4)));
+        let tmp = path.with_extension(format!("tmp{}", orbit_common::random_hex(4)));
         tokio::fs::write(&tmp, &bytes).await.map_err(|e| e.to_string())?;
         // A rename is one quick call; done under the lock with the check, so the newest lands last.
         let placed = {
@@ -519,7 +519,7 @@ mod tests {
     use super::*;
 
     fn dir() -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("forkrail-pages-{}", forkrail_common::random_hex(6)));
+        let dir = std::env::temp_dir().join(format!("orbit-pages-{}", orbit_common::random_hex(6)));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }

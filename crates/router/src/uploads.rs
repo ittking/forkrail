@@ -1,11 +1,11 @@
 //! The source of a deploy sent to a server of one's own, from a browser or a terminal: on AWS it goes
 //! straight to S3, at an address signed for that one zip. Here the same address, of the server's own
-//! store, is answered at the dashboard's (`/_forkrail/upload/`), since nobody outside the server
+//! store, is answered at the dashboard's (`/_orbit/upload/`), since nobody outside the server
 //! reaches the store. The store checks the signature as S3 does: what it wasn't signed for, it
 //! refuses. Nothing but a source can be sent this way, and nothing read.
 
 use bytes::Bytes;
-use forkrail_common::boxes::{HOST_ADDRESS, STORE_PORT, UPLOADS_PATH};
+use orbit_common::boxes::{HOST_ADDRESS, STORE_PORT, UPLOADS_PATH};
 use http_body_util::{BodyExt, Full};
 use hyper::header::AUTHORIZATION;
 use hyper::{Method, Request, Response, StatusCode};

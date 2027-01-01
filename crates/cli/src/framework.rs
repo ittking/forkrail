@@ -1,11 +1,11 @@
-//! Frameworks, as Vercel deploys them: forkrail runs the project's install and build, then takes
+//! Frameworks, as Vercel deploys them: orbit runs the project's install and build, then takes
 //! what the build left.
 //!
 //! - **Servers built with Nitro** (TanStack Start, Nuxt, SolidStart, plain Nitro), as on Vercel:
 //!   Nitro picks its `vercel` preset by itself (the build has `VERCEL=1`), whose Build Output is
 //!   imported (build_output.rs). A project that pins another preset keeps it, as Nitro decides;
 //!   one that pins `node-server` gets that output run as one server (`.output/server/index.mjs`,
-//!   a server that listens on `PORT`, and `.output/public/` for the router to serve), as forkrail
+//!   a server that listens on `PORT`, and `.output/public/` for the router to serve), as orbit
 //!   ran every Nitro app before.
 //! - **Static sites** (Vercel's static presets: Vite, Create React App, Vue CLI, Angular,
 //!   Docusaurus, VitePress, Eleventy, Gatsby, Hexo, Parcel, Storybook and the rest of `PRESETS`;
@@ -339,17 +339,17 @@ pub fn builds(name: &str) -> bool {
     name == crate::next::NAME || NITRO_FRAMEWORKS.iter().any(|(_, n)| *n == name) || crate::react_router::Kind::of(name).is_some() || built_presets().any(|p| p.name == name) || name == "Other"
 }
 
-/// The static presets forkrail builds: all but those `REFUSED`.
+/// The static presets orbit builds: all but those `REFUSED`.
 fn built_presets() -> impl Iterator<Item = &'static Preset> {
     PRESETS.iter().filter(|p| refused(p.name).is_none())
 }
 
-/// Vercel's presets forkrail can't build yet, refused by name when they're the project's (in
+/// Vercel's presets orbit can't build yet, refused by name when they're the project's (in
 /// Vercel's order, as detection finds them) or chosen.
 const REFUSED: [(&str, &str); 3] = [
-    ("Jekyll", "Jekyll isn't supported yet: Vercel builds it with Ruby 3.3 and `bundle install`, and forkrail's builder has no Ruby, nor a C compiler for the gems that compile (eventmachine, google-protobuf)"),
-    ("Middleman", "Middleman isn't supported yet: Vercel builds it with Ruby 3.3 and `bundle install`, and forkrail's builder has no Ruby, nor a C compiler for the gems that compile (sassc, fast_blank)"),
-    ("Zola", "Zola isn't supported yet: Vercel runs its x86_64 Linux build (ZOLA_VERSION), and forkrail builds on arm64, where no Zola release runs on the builder's Amazon Linux 2023 (Zola's arm64 builds, 0.20 and later, need glibc 2.35; it has 2.34)"),
+    ("Jekyll", "Jekyll isn't supported yet: Vercel builds it with Ruby 3.3 and `bundle install`, and orbit's builder has no Ruby, nor a C compiler for the gems that compile (eventmachine, google-protobuf)"),
+    ("Middleman", "Middleman isn't supported yet: Vercel builds it with Ruby 3.3 and `bundle install`, and orbit's builder has no Ruby, nor a C compiler for the gems that compile (sassc, fast_blank)"),
+    ("Zola", "Zola isn't supported yet: Vercel runs its x86_64 Linux build (ZOLA_VERSION), and orbit builds on arm64, where no Zola release runs on the builder's Amazon Linux 2023 (Zola's arm64 builds, 0.20 and later, need glibc 2.35; it has 2.34)"),
 ];
 
 fn refused(name: &str) -> Option<&'static str> {
@@ -417,13 +417,13 @@ pub fn prefixed_env(env: &BTreeMap<String, String>, prefix: &str) -> BTreeMap<St
 /// SolidStart before 1.0 (`solid-start`, Vercel's `solidstart`), found by `solid-js` and
 /// `solid-start` as Vercel finds it. Its preset names `.output`, which none of its adapters write:
 /// on Vercel it deploys only with `solid-start-vercel`, whose Build Output Vercel takes instead.
-const SOLIDSTART_0: &str = "SolidStart before 1.0 (`solid-start`) isn't supported: Vercel deploys it through the Build Output its solid-start-vercel adapter writes, which forkrail can't read yet. SolidStart 1 (`@solidjs/start`) is supported";
+const SOLIDSTART_0: &str = "SolidStart before 1.0 (`solid-start`) isn't supported: Vercel deploys it through the Build Output its solid-start-vercel adapter writes, which orbit can't read yet. SolidStart 1 (`@solidjs/start`) is supported";
 
 /// Astro adapters, which make it a server.
 const ASTRO_SERVERS: [&str; 4] = ["@astrojs/node", "@astrojs/vercel", "@astrojs/netlify", "@astrojs/cloudflare"];
 
 /// The framework of the project in `dir`, from its `package.json` (or `vercel.json`'s
-/// `framework`), or `None` if it has none forkrail knows. `overrides` is `vercel.json`, whose
+/// `framework`), or `None` if it has none orbit knows. `overrides` is `vercel.json`, whose
 /// `buildCommand`, `installCommand` and `outputDirectory` win.
 pub fn detect(dir: &Path, overrides: Option<&Value>) -> Result<Option<Framework>> {
     let path = dir.join("package.json");
@@ -489,7 +489,7 @@ pub fn detect(dir: &Path, overrides: Option<&Value>) -> Result<Option<Framework>
         }));
     }
     // React Router and Remix, before Astro as in Vercel's list: Vercel's own builder packages
-    // their Vite build, and forkrail's port of it does here (react_router.rs, C16 F10).
+    // their Vite build, and orbit's port of it does here (react_router.rs, C16 F10).
     if let Some(kind) = crate::react_router::detect(dir, slug, &has) {
         return crate::react_router::framework(dir, kind, package.as_ref(), overrides).map(Some);
     }
@@ -528,7 +528,7 @@ pub fn detect(dir: &Path, overrides: Option<&Value>) -> Result<Option<Framework>
             Some(preset) if let Some(why) = refused(preset.name) => bail!("{why}"),
             Some(preset) => Some(preset),
             None if slug == "solidstart" => bail!("{SOLIDSTART_0}"),
-            None => bail!("`framework: {slug}` isn't one forkrail builds yet (it builds Nitro servers, and static sites made with {})", preset_names()),
+            None => bail!("`framework: {slug}` isn't one orbit builds yet (it builds Nitro servers, and static sites made with {})", preset_names()),
         },
         None => {
             if has("solid-js") && has("solid-start") {
@@ -549,7 +549,7 @@ pub fn detect(dir: &Path, overrides: Option<&Value>) -> Result<Option<Framework>
     }
     let manager = PackageManager::of(dir);
     // SvelteKit builds a server through its Vercel adapter, as on Vercel: `adapter-vercel`, or
-    // `adapter-auto`, which picks it when the build has Vercel's variables (forkrail's builds do).
+    // `adapter-auto`, which picks it when the build has Vercel's variables (orbit's builds do).
     // With `adapter-static` it's a static site, below.
     if preset.name == "SvelteKit" && !has("@sveltejs/adapter-static") {
         if !has("@sveltejs/adapter-vercel") && !has("@sveltejs/adapter-auto") {
@@ -621,7 +621,7 @@ pub fn detect(dir: &Path, overrides: Option<&Value>) -> Result<Option<Framework>
 }
 
 /// The framework `dir`'s files say it's made with, by Vercel's slug and its name: what `detect`
-/// finds, without what forkrail makes of it (a framework it refuses is still that one, and nothing
+/// finds, without what orbit makes of it (a framework it refuses is still that one, and nothing
 /// but the files detection looks for is read). For naming a repository's folders before any of
 /// them is built (connect/folders.rs).
 pub(crate) fn recognize(dir: &Path) -> Option<(&'static str, &'static str)> {
@@ -823,18 +823,18 @@ fn prepend_path(env: &mut BTreeMap<String, String>, bin: &Path) {
 /// Run a Node project's package install (`command`, in `dir`): every install of `node_modules` goes
 /// through here. A package with native code brings ready binaries for the usual machines, but many
 /// have none for arm64 Linux (`utf-8-validate` 5), so npm compiles it with node-gyp, which needs
-/// make and a C and C++ compiler. The builder's are in the folder FORKRAIL_NODE_CC names, on PATH
+/// make and a C and C++ compiler. The builder's are in the folder ORBIT_NODE_CC names, on PATH
 /// for this command alone: nothing else (pip) finds a compiler it never had. git too (`with_git`).
 pub fn run_install(dir: &Path, command: &str, env: &BTreeMap<String, String>, log: &dyn BuildLog) -> Result<()> {
-    shell(dir, command, &with_git(&with_folder(env, named_folder("FORKRAIL_NODE_CC").as_deref())), log)
+    shell(dir, command, &with_git(&with_folder(env, named_folder("ORBIT_NODE_CC").as_deref())), log)
 }
 
-/// `env` with the builder's git (the folder FORKRAIL_GIT names) on its PATH, for a command that
+/// `env` with the builder's git (the folder ORBIT_GIT names) on its PATH, for a command that
 /// fetches a project's dependencies: npm and pip clone the ones a project takes from a Git address.
 /// The build itself has no git, as it has the commit's files and not their history: tools that do
 /// without git stop at a folder that is no repository (Docusaurus 3 with `showLastUpdateTime`).
 pub fn with_git(env: &BTreeMap<String, String>) -> BTreeMap<String, String> {
-    with_folder(env, named_folder("FORKRAIL_GIT").as_deref())
+    with_folder(env, named_folder("ORBIT_GIT").as_deref())
 }
 
 /// The folder this machine's variable `name` names, if it's there: the builder's image sets them.
@@ -887,7 +887,7 @@ impl Framework {
 
     /// For a Nitro build that left no Build Output but Nitro's `node-server` output (the project
     /// pins that preset, or the build ran where std-env finds another service first): that output
-    /// as the deployment, one server, as forkrail ran Nitro apps before; and why Nitro chose it,
+    /// as the deployment, one server, as orbit ran Nitro apps before; and why Nitro chose it,
     /// for the build's log. `env` is the build's variables. None for every other build.
     pub fn nitro_server(&self, dir: &Path, env: &BTreeMap<String, String>) -> Option<(Framework, String)> {
         if !self.nitro() || !self.build_output() || crate::build_output::exists(dir) || !dir.join(NITRO_OUTPUT).join(NITRO_ENTRY).is_file() {
@@ -1025,7 +1025,7 @@ impl Framework {
         self.check(dir)
     }
 
-    /// The output is there and is what forkrail runs.
+    /// The output is there and is what orbit runs.
     pub fn check(&self, dir: &Path) -> Result<()> {
         if self.next() {
             return crate::next::check(dir, &self.output);
@@ -1042,7 +1042,7 @@ impl Framework {
                     return Framework { output: NITRO_OUTPUT.to_owned(), entry: NITRO_ENTRY, public: NITRO_PUBLIC, find: Output::Fixed, ..self.clone() }.check(dir);
                 }
                 bail!(
-                    "the build left no {}: Nitro writes it with its `vercel` preset, which it picks when it builds with VERCEL=1 as on Vercel (or its `node-server` preset's {}/{NITRO_ENTRY}, which forkrail also runs); check the preset the project names (`preset`, NITRO_PRESET)",
+                    "the build left no {}: Nitro writes it with its `vercel` preset, which it picks when it builds with VERCEL=1 as on Vercel (or its `node-server` preset's {}/{NITRO_ENTRY}, which orbit also runs); check the preset the project names (`preset`, NITRO_PRESET)",
                     output.display(),
                     server.display()
                 );
@@ -1084,7 +1084,7 @@ impl Framework {
             && preset != "node-server"
             && preset != "node"
         {
-            bail!("{} was built with Nitro's {preset} preset; forkrail runs Nitro's `vercel` preset, as Vercel does, or `node-server`", output.display());
+            bail!("{} was built with Nitro's {preset} preset; orbit runs Nitro's `vercel` preset, as Vercel does, or `node-server`", output.display());
         }
         Ok(())
     }
@@ -1353,7 +1353,7 @@ pub fn declared_schedules(dir: &Path, built: Built) -> Vec<String> {
                 })
                 .collect();
             warnings.push(format!(
-                ".vercel/output/config.json declares {key} ({}): that Build Output isn't what's deployed (forkrail deploys the one a framework's build writes), so they won't run. Put them in vercel.json's `{key}`",
+                ".vercel/output/config.json declares {key} ({}): that Build Output isn't what's deployed (orbit deploys the one a framework's build writes), so they won't run. Put them in vercel.json's `{key}`",
                 named.join(", ")
             ));
         }
@@ -1464,7 +1464,7 @@ mod tests {
     }
 
     fn project(files: &[(&str, &str)]) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("forkrail-fw-{}", forkrail_common::random_hex(6)));
+        let dir = std::env::temp_dir().join(format!("orbit-fw-{}", orbit_common::random_hex(6)));
         for (name, text) in files {
             let path = dir.join(name);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -1613,7 +1613,7 @@ mod tests {
         let kit = project(&[("package.json", r#"{"devDependencies": {"@sveltejs/kit": "2", "vite": "7"}}"#)]);
         assert!(detect(&kit, None).unwrap_err().to_string().contains("adapter-static"));
         let empty = project(&[("package.json", "{}")]);
-        assert!(detect(&empty, Some(&serde_json::json!({"framework": "hydrogen"}))).unwrap_err().to_string().contains("isn't one forkrail builds"));
+        assert!(detect(&empty, Some(&serde_json::json!({"framework": "hydrogen"}))).unwrap_err().to_string().contains("isn't one orbit builds"));
     }
 
     #[test]
@@ -2102,7 +2102,7 @@ mod tests {
         // for good by folder: a plain site's `/assets/` is revalidated, as on Vercel.
         for preset in PRESETS.iter().filter(|p| !p.routes.is_empty()) {
             let list: Value = serde_json::from_str(preset.routes).unwrap_or_else(|e| panic!("{}: {e}", preset.name));
-            let program = forkrail_common::rules::Program::from_vercel(&serde_json::Map::new(), &Default::default(), Some((preset.name, &list)));
+            let program = orbit_common::rules::Program::from_vercel(&serde_json::Map::new(), &Default::default(), Some((preset.name, &list)));
             assert!(program.unwrap_or_else(|e| panic!("{}: {e}", preset.name)).is_some(), "{}", preset.name);
         }
         assert!(NITRO_HASHED.contains(&"/assets/"));

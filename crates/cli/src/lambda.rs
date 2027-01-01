@@ -1,16 +1,16 @@
-//! A project's Lambda function, `forkrail-app-<project>`. Each deployment is one published version
+//! A project's Lambda function, `orbit-app-<project>`. Each deployment is one published version
 //! of it, which freezes the code and the configuration, env vars and memory included.
 //!
 //! The account is shared with other workloads, so a function is only ever changed if it carries
-//! `project=forkrail` and `forkrail-project=<name>`.
+//! `project=orbit` and `orbit-project=<name>`.
 //!
 //! A deployment whose env vars don't fit Lambda's 4 KB carries them in a sealed file
-//! (forkrail_common::envfile), published as a version of the layer `forkrail-env-<project>` just
+//! (orbit_common::envfile), published as a version of the layer `orbit-env-<project>` just
 //! for it and deleted once the function version using it is published: the version keeps the
 //! file, and nothing else can fetch it.
 //!
 //! A Node app's deployment is published with its project's code cache, a version of another layer,
-//! `forkrail-cache-<project>`, kept for the project's next deployments (codecache.rs): Lambda
+//! `orbit-cache-<project>`, kept for the project's next deployments (codecache.rs): Lambda
 //! takes only one version of a layer per function.
 
 use std::collections::{BTreeMap, HashMap};
@@ -20,9 +20,9 @@ use anyhow::{Result, bail};
 use aws_sdk_lambda::error::DisplayErrorContext;
 use aws_sdk_lambda::primitives::Blob;
 use aws_sdk_lambda::types::{Environment, FunctionCode, LastUpdateStatus, LayerVersionContentInput, Runtime, State};
-use forkrail_common::{codecache, envfile};
+use orbit_common::{codecache, envfile};
 
-pub use forkrail_common::install::{FUNCTION_PREFIX, PROJECT_TAG, TAG_KEY, TAG_VALUE, function_name};
+pub use orbit_common::install::{FUNCTION_PREFIX, PROJECT_TAG, TAG_KEY, TAG_VALUE, function_name};
 
 /// Lambda's maximum, 30 minutes since November 2026 (15 before). The router hands a worker off at
 /// 13 minutes for requests; a WebSocket open on it keeps it until the socket's own end, at most the
@@ -41,7 +41,7 @@ pub struct Config {
     /// The KMS key the environment is encrypted with: the install's key in the function's region
     /// (`Ctx::env_key`), so reading the configuration without it shows no values.
     pub kms_key_arn: String,
-    /// The sealed env file, when the env vars don't fit `env` (whose `FORKRAIL_ENV_KEY` opens it).
+    /// The sealed env file, when the env vars don't fit `env` (whose `ORBIT_ENV_KEY` opens it).
     pub env_file: Option<Vec<u8>>,
 }
 
@@ -76,7 +76,7 @@ impl Lambda {
                 .client
                 .create_function()
                 .function_name(name)
-                .description(format!("forkrail project {project}"))
+                .description(format!("orbit project {project}"))
                 .runtime(Runtime::from(cfg.runtime.as_str()))
                 // Required, and unused: the exec wrapper starts in place of the runtime's bootstrap.
                 .handler("unused")
@@ -178,7 +178,7 @@ impl Lambda {
         Ok(true)
     }
 
-    /// The project functions in this region, by name: every `forkrail-app-*`. Their tags aren't
+    /// The project functions in this region, by name: every `orbit-app-*`. Their tags aren't
     /// listed with them, so `check` each before changing it.
     pub async fn project_functions(&self) -> Result<Vec<String>> {
         let mut names = Vec::new();
@@ -312,7 +312,7 @@ impl Lambda {
             (Err(e), _) => return Err(e),
         };
         let layers: Vec<String> = layer.iter().map(|(arn, _)| arn.clone()).collect();
-        let entry = cfg.env.get("FORKRAIL_APP_ENTRY").map(String::as_str).unwrap_or_default();
+        let entry = cfg.env.get("ORBIT_APP_ENTRY").map(String::as_str).unwrap_or_default();
         let code_cache = code_cache.filter(|_| crate::codecache::node_app(&cfg.runtime, entry));
         let published = async {
             let configure = |layers: Vec<String>| async move {
@@ -342,7 +342,7 @@ impl Lambda {
         if let Some((_, version)) = layer
             && let Err(e) = self.delete_env_layer(project, version).await
         {
-            crate::deploy::warn(&format!("{e:#}; `forkrail sweep` removes it"));
+            crate::deploy::warn(&format!("{e:#}; `orbit sweep` removes it"));
         }
         published
     }
@@ -352,10 +352,10 @@ impl Lambda {
         self.publish_layer(&envfile::layer_name(project), env_layer_zip(file)?, &format!("{description}: its env vars, sealed")).await
     }
 
-    /// Publish `zip` as a new version of `layer`, one of forkrail's (`ours`): its ARN and number.
+    /// Publish `zip` as a new version of `layer`, one of orbit's (`ours`): its ARN and number.
     pub(crate) async fn publish_layer(&self, layer: &str, zip: Vec<u8>, description: &str) -> Result<(String, i64)> {
         if !ours(layer) {
-            bail!("refusing to publish {layer}: not one of forkrail's layers");
+            bail!("refusing to publish {layer}: not one of orbit's layers");
         }
         let content = LayerVersionContentInput::builder().zip_file(Blob::new(zip)).build();
         let out = self
@@ -407,7 +407,7 @@ impl Lambda {
 
     pub async fn delete_layer_version(&self, layer: &str, version: i64) -> Result<()> {
         if !ours(layer) {
-            bail!("refusing to delete {layer}:{version}: not one of forkrail's layers");
+            bail!("refusing to delete {layer}:{version}: not one of orbit's layers");
         }
         self.client
             .delete_layer_version()
@@ -514,8 +514,8 @@ fn layer_created(date: &str) -> Option<chrono::DateTime<chrono::FixedOffset>> {
     chrono::DateTime::parse_from_str(date, "%Y-%m-%dT%H:%M:%S%.f%z").ok()
 }
 
-/// forkrail's own layers: projects' sealed env files (`forkrail-env-<project>`) and code caches
-/// (`forkrail-cache-<project>`). No other layer is published or deleted here.
+/// orbit's own layers: projects' sealed env files (`orbit-env-<project>`) and code caches
+/// (`orbit-cache-<project>`). No other layer is published or deleted here.
 fn ours(layer: &str) -> bool {
     layer.starts_with(&envfile::layer_name("")) || layer.starts_with(codecache::LAYER_PREFIX)
 }
@@ -591,7 +591,7 @@ mod tests {
         let created = layer_created("2026-11-15T08:22:56.615+0000").unwrap();
         assert_eq!(created.timestamp(), 1_794_730_976);
         assert!(layer_created("yesterday").is_none());
-        // The zip holds the file where the runtime looks: /opt/forkrail/env.
+        // The zip holds the file where the runtime looks: /opt/orbit/env.
         let zip = env_layer_zip(b"sealed").unwrap();
         let mut archive = zip::ZipArchive::new(std::io::Cursor::new(zip)).unwrap();
         let mut file = archive.by_name(envfile::LAYER_ENTRY).unwrap();
@@ -604,9 +604,9 @@ mod tests {
     #[test]
     fn tags_must_name_the_project() {
         let tags = |pairs: &[(&str, &str)]| pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect::<HashMap<_, _>>();
-        assert!(check_tags("f", "pyapp", &tags(&[("project", "forkrail"), ("forkrail-project", "pyapp")])).is_ok());
-        assert!(check_tags("f", "pyapp", &tags(&[("project", "forkrail"), ("forkrail-project", "other")])).is_err());
-        assert!(check_tags("f", "pyapp", &tags(&[("project", "forkrail")])).is_err());
+        assert!(check_tags("f", "pyapp", &tags(&[("project", "orbit"), ("orbit-project", "pyapp")])).is_ok());
+        assert!(check_tags("f", "pyapp", &tags(&[("project", "orbit"), ("orbit-project", "other")])).is_err());
+        assert!(check_tags("f", "pyapp", &tags(&[("project", "orbit")])).is_err());
         assert!(check_tags("f", "pyapp", &tags(&[])).is_err());
     }
 }

@@ -376,7 +376,7 @@ function drainValidationError(message: string, t: TFunction, language: string) {
   }
   let match = /^Header “(.*)”: letters, digits, - and _ only\.$/.exec(message)
   if (match) return t('workflow.headerNameInvalid', { name: match[1] })
-  match = /^(.*) is set by Forkrail\.$/.exec(message)
+  match = /^(.*) is set by Orbit\.$/.exec(message)
   if (match) return t('workflow.headerReserved', { name: match[1] })
   match = /^(.*): the value is too long or has a line break\.$/.exec(message)
   if (match) return t('workflow.headerValueInvalid', { name: match[1] })

@@ -8,13 +8,13 @@
 //! (`release`, called when deployments are removed). Lambda has its own copy of every published
 //! version's code, so nothing that runs reads these.
 //!
-//! `forkrail sweep` finds what earlier forkrails left behind (they deleted deployments and kept
+//! `orbit sweep` finds what earlier orbits left behind (they deleted deployments and kept
 //! their files) and deletes it when told to.
 //!
 //! Static files (`static/` in every region's bucket) are named by content alone and shared between
 //! projects and deployments: a file, a manifest, a routing program, a table of bulk redirects, a
 //! firewall configuration, image settings or a Next.js build's config for the router goes only when
-//! nothing names it any more. `forkrail sweep` (of the whole
+//! nothing names it any more. `orbit sweep` (of the whole
 //! install) works that out from every kept deployment, the routing table and every kept version of
 //! projects' redirects, rules and firewalls, and leaves `static/` alone while a deployment is being
 //! made: a deploy skips uploading files the bucket already has.
@@ -22,11 +22,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Context, Result, bail};
-use forkrail_common::install::{SWEEP_KEY, upload_key};
+use orbit_common::install::{SWEEP_KEY, upload_key};
 use serde::{Deserialize, Serialize};
-use forkrail_common::routes::Routes;
-use forkrail_common::rules::Program;
-use forkrail_common::statics::{Manifest, manifest_key, rules_key};
+use orbit_common::routes::Routes;
+use orbit_common::rules::Program;
+use orbit_common::statics::{Manifest, manifest_key, rules_key};
 use futures_util::StreamExt;
 
 use crate::deploy::{Ctx, check_project};
@@ -115,7 +115,7 @@ pub async fn records(ctx: &Ctx, ids: &[String]) -> Result<Vec<DeploymentRecord>>
 
 /// Deployments `removed` of `project` are gone: delete the files only they used, in every region's
 /// bucket. `kept` are the ids of the project's deployments that remain. Returns how many files
-/// went. Nothing here fails what called it: a file that can't be deleted stays, and `forkrail
+/// went. Nothing here fails what called it: a file that can't be deleted stays, and `orbit
 /// sweep` finds it later.
 pub async fn release(ctx: &Ctx, project: &str, removed: &[DeploymentRecord], kept: &[String]) -> usize {
     // Their own code caches (codecache.rs), in every region they ran in.
@@ -256,7 +256,7 @@ fn leftovers<'a>(stored: &'a [Object], in_use: &BTreeMap<String, BTreeSet<String
         .collect()
 }
 
-/// `forkrail sweep [PROJECT] [--yes]`: list the packages, kept sources and uploads that no
+/// `orbit sweep [PROJECT] [--yes]`: list the packages, kept sources and uploads that no
 /// deployment uses, in every region's bucket, and with `delete` remove them.
 pub async fn sweep(ctx: &Ctx, only: Option<&str>, delete: bool) -> Result<()> {
     if let Some(project) = only {
@@ -438,7 +438,7 @@ async fn sweep_files(ctx: &Ctx, only: Option<&str>, delete: bool) -> Result<()> 
     match (files, delete) {
         (0, _) => println!("Nothing is left over: every stored file is some deployment's."),
         (_, true) => println!("Deleted {files} files, {}.", size(bytes)),
-        (_, false) => println!("{files} files, {}, belong to no deployment. `forkrail sweep --yes` deletes them; files under an hour old are never counted.", size(bytes)),
+        (_, false) => println!("{files} files, {}, belong to no deployment. `orbit sweep --yes` deletes them; files under an hour old are never counted.", size(bytes)),
     }
     Ok(())
 }
@@ -483,7 +483,7 @@ fn is_sha(s: &str) -> bool {
 /// The kind and id of a key under `static/`; None for anything else, which a sweep never touches.
 fn static_kind(key: &str) -> Option<(StaticKind, &str)> {
     let rest = key.strip_prefix("static/")?;
-    if let Some(seed) = key.strip_prefix(forkrail_common::nextcache::SEED_PREFIX) {
+    if let Some(seed) = key.strip_prefix(orbit_common::nextcache::SEED_PREFIX) {
         let (deployment, _) = seed.split_once('/')?;
         return crate::nextseed::safe(deployment).then_some((StaticKind::Seed, deployment));
     }
@@ -500,7 +500,7 @@ fn static_kind(key: &str) -> Option<(StaticKind, &str)> {
     } else if let Some(id) = rest.strip_prefix("redirects/") {
         (StaticKind::Redirects, id)
     } else {
-        (StaticKind::File, forkrail_common::statics::copy_of(rest).0)
+        (StaticKind::File, orbit_common::statics::copy_of(rest).0)
     };
     is_sha(id).then_some((kind, id))
 }
@@ -585,7 +585,7 @@ async fn static_in_use(ctx: &Ctx, records: &[DeploymentRecord]) -> Result<Static
 }
 
 /// The objects under `static/` that nothing uses and that have been there long enough not to
-/// belong to a deploy under way. Anything that isn't one of forkrail's kinds is left alone.
+/// belong to a deploy under way. Anything that isn't one of orbit's kinds is left alone.
 fn static_leftovers<'a>(stored: &'a [Object], used: &StaticUse, now: u64) -> Vec<&'a Object> {
     stored
         .iter()
@@ -691,11 +691,11 @@ mod tests {
             object(&format!("static/firewall/{m}.json"), 9_000),
             object("static/notes.txt", 9_000),
             object(&format!("static/rules/{a}.json"), 9_000),
-            object(&forkrail_common::next::config_key(&a), 9_000),
-            object(&forkrail_common::next::config_key(&b), 9_000),
-            object(&forkrail_common::next::config_key(&m), 30),
-            object(&forkrail_common::statics::images_key(&a), 9_000),
-            object(&forkrail_common::statics::images_key(&b), 9_000),
+            object(&orbit_common::next::config_key(&a), 9_000),
+            object(&orbit_common::next::config_key(&b), 9_000),
+            object(&orbit_common::next::config_key(&m), 30),
+            object(&orbit_common::statics::images_key(&a), 9_000),
+            object(&orbit_common::statics::images_key(&b), 9_000),
             // Cache seeds: a kept deployment's, and one whose deployment is gone.
             object("static/next-seed/shop-1a2b3c4d/index.json", 9_000),
             object("static/next-seed/shop-9f8e7d6c/index.json", 9_000),
@@ -716,11 +716,11 @@ mod tests {
     ///
     ///   moto_server -p 5055
     ///   AWS_ENDPOINT_URL=http://localhost:5055 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test \
-    ///   AWS_REGION=us-east-1 cargo test -p forkrail-cli --lib sweep_e2e -- --ignored --nocapture
+    ///   AWS_REGION=us-east-1 cargo test -p orbit-cli --lib sweep_e2e -- --ignored --nocapture
     #[tokio::test]
     #[ignore = "needs a stand-in AWS: moto_server on localhost:5055 (see its comment)"]
     async fn sweep_e2e_a_file_sent_again_since_the_listing_is_kept() {
-        const BUCKET: &str = "forkrail-sweep-e2e";
+        const BUCKET: &str = "orbit-sweep-e2e";
         let aws = aws_config::defaults(aws_config::BehaviorVersion::latest()).load().await;
         let s3 = aws_sdk_s3::Client::from_conf(aws_sdk_s3::config::Builder::from(&aws).force_path_style(true).build());
         let _ = s3.create_bucket().bucket(BUCKET).send().await;

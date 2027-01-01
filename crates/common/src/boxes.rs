@@ -15,8 +15,8 @@ use std::ops::RangeInclusive;
 
 use serde::{Deserialize, Serialize};
 
-/// Where the helper listens. Only root and forkrail's own user may open it.
-pub const SOCKET: &str = "/run/forkrail/helper.sock";
+/// Where the helper listens. Only root and orbit's own user may open it.
+pub const SOCKET: &str = "/run/orbit/helper.sock";
 /// Boxes one server can have at once: their users are systemd's dynamic ones, of which there are
 /// 4,336 (61184 to 65519), and other services use a few.
 pub const MAX_SLOT: u16 = 4000;
@@ -25,7 +25,7 @@ pub const MAX_SLOT: u16 = 4000;
 pub const HOST_ADDRESS: Ipv4Addr = Ipv4Addr::new(198, 18, 0, 1);
 /// Whose boxes are whose, by number, so that the helper's rules for their networks can say it: the
 /// apps', their daemons' (`crate::daemons`), which a router that starts anew leaves the time to end,
-/// forkrail's own apps' (the dashboard), which reach the store too, and the builds'.
+/// orbit's own apps' (the dashboard), which reach the store too, and the builds'.
 pub const APP_SLOTS: RangeInclusive<u16> = 1..=3500;
 pub const DAEMON_SLOTS: RangeInclusive<u16> = 3501..=3900;
 pub const OWN_SLOTS: RangeInclusive<u16> = 3901..=3968;
@@ -52,34 +52,34 @@ pub const POSTGRES_PORT_IN_BOX: u16 = 5432;
 pub const OWN_PORT: u16 = 9007;
 /// The pack a new one is made with (`crates/server/src/tools.rs`), its data, and its socket's folder.
 pub const POSTGRES_PACK: &str = "postgres18";
-pub const POSTGRES_DATA: &str = "/var/lib/forkrail/postgres";
-pub const POSTGRES_SOCKETS: &str = "/run/forkrail/postgres";
+pub const POSTGRES_DATA: &str = "/var/lib/orbit/postgres";
+pub const POSTGRES_SOCKETS: &str = "/run/orbit/postgres";
 /// Where a browser or a terminal sends a deploy's source, at the dashboard's address: the router
 /// hands it to the store, which nobody outside the server reaches (the router's `uploads.rs`).
-pub const UPLOADS_PATH: &str = "/_forkrail/upload/";
+pub const UPLOADS_PATH: &str = "/_orbit/upload/";
 /// Where an app's box has its project's disk (`Disk`).
 pub const DISK_FOLDER: &str = "/data";
 /// The variable that says so to an app, which has it only where there is one.
-pub const DISK_ENV: &str = "FORKRAIL_DISK";
+pub const DISK_ENV: &str = "ORBIT_DISK";
 /// The largest a disk may be: beyond that it's a server of another kind.
 pub const MAX_DISK_GB: u32 = 4096;
 /// A build's folder to write in, which goes with its box.
 pub const BUILD_FOLDER: &str = "/build";
 /// Where a build's box has the runtime that goes in the packages it makes.
-pub const RUNTIME_FOR_PACKAGES: &str = "/var/runtime/forkrail-runtime";
+pub const RUNTIME_FOR_PACKAGES: &str = "/var/runtime/orbit-runtime";
 /// What isn't in the base because few apps need it (Node 22, Go, Rust, a C compiler…): a folder each,
 /// which control unpacks here when the first build asks for it (`crates/server/src/tools.rs`).
-pub const TOOLS: &str = "/var/lib/forkrail/tools";
+pub const TOOLS: &str = "/var/lib/orbit/tools";
 /// Where a build's box has them, also those that come while it runs.
 pub const TOOLS_IN_BUILD: &str = "/opt/tools";
 /// Where a build's box asks for one (`POST`, with its name), on `BUILD_API_PORT`.
-pub const TOOLS_PATH: &str = "/forkrail/tools/";
+pub const TOOLS_PATH: &str = "/orbit/tools/";
 /// The longest job line, its variables included: ten times what Lambda allows for them.
 pub const MAX_LINE: usize = 1 << 20;
 /// A disk's content goes over the socket in frames of this at most, each after its length (four
 /// bytes, the highest first). One of none is the end: without it something was cut short.
 pub const MAX_FRAME: usize = 256 << 10;
-/// Where the program that reads or fills a disk has it (`forkrail-server disk-out`, `disk-in`).
+/// Where the program that reads or fills a disk has it (`orbit-server disk-out`, `disk-in`).
 pub const DISK_FOR_BACKUPS: &str = "/mnt";
 
 /// The address of box `slot`.
@@ -211,7 +211,7 @@ impl Language {
         }
     }
 
-    /// Its folder, in the base (`/var/lib/forkrail/base/<name>`) or, when it isn't one that every
+    /// Its folder, in the base (`/var/lib/orbit/base/<name>`) or, when it isn't one that every
     /// server has (`in_base`), in `TOOLS`.
     pub fn folder(self) -> Option<&'static str> {
         match self {
@@ -339,7 +339,7 @@ pub enum Job {
         apart: bool,
     },
     /// Go to the published release `to`, or `back` to a kept one (the one from before, unless it
-    /// says which), as `by` asked in the dashboard: `forkrail upgrade`, which checks the release's
+    /// says which), as `by` asked in the dashboard: `orbit upgrade`, which checks the release's
     /// signature. Control's.
     Upgrade {
         back: bool,
@@ -347,7 +347,7 @@ pub enum Job {
         to: Option<String>,
         by: String,
     },
-    /// What `forkrail server doctor` finds, in the answer's `report`. Control's.
+    /// What `orbit server doctor` finds, in the answer's `report`. Control's.
     Doctor {},
     /// Every box there is.
     List {},

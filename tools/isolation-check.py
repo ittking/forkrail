@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Can one user, or one project, see another's data through forkrail? End-to-end, on a local
+"""Can one user, or one project, see another's data through orbit? End-to-end, on a local
 router with workers as local processes (the runtime and its Node shim, as on Lambda):
 
 - two projects (`alpha`, `beta`), each its own deployment, Node app and secret;
@@ -13,7 +13,7 @@ router with workers as local processes (the runtime and its Node shim, as on Lam
 After each probe that could leave a connection in a bad state, a batch of other users' requests
 must each get only their own answer.
 
-Usage (after `cargo build -p forkrail-router -p forkrail-runtime`):
+Usage (after `cargo build -p orbit-router -p orbit-runtime`):
     python3 tools/isolation-check.py [--port 28480] [--tunnel-port 28443] [--keep]
 Exit status 0 when every check passed. Prints one line per check.
 """
@@ -224,7 +224,7 @@ class Local:
 
     def __init__(self, port, tunnel_port, inflight):
         self.port, self.tunnel_port = port, tunnel_port
-        self.dir = tempfile.mkdtemp(prefix="forkrail-isolation-")
+        self.dir = tempfile.mkdtemp(prefix="orbit-isolation-")
         deployments = {}
         for project in ("alpha", "beta"):
             app = os.path.join(self.dir, project)
@@ -243,7 +243,7 @@ class Local:
                 "target": "production",
                 "runtime": "nodejs24.x",
                 "entry": "server.mjs",
-                "env": {"FORKRAIL_APP_DIR": app, "FORKRAIL_APP_ENTRY": "server.mjs", "SECRET": f"{project}-secret-{random.getrandbits(64):x}", "PROJECT": project},
+                "env": {"ORBIT_APP_DIR": app, "ORBIT_APP_ENTRY": "server.mjs", "SECRET": f"{project}-secret-{random.getrandbits(64):x}", "PROJECT": project},
             }
         self.secrets = {d["project"]: d["env"]["SECRET"] for d in deployments.values()}
         os.makedirs(os.path.join(self.dir, "static/images"))
@@ -259,20 +259,20 @@ class Local:
         self.log = open(os.path.join(self.dir, "router.log"), "w")
         env = {
             **os.environ,
-            "FORKRAIL_RUNTIME_BIN": os.path.join(ROOT, "target/debug/forkrail-runtime"),
-            "FORKRAIL_LISTEN": f"127.0.0.1:{port}",
-            "FORKRAIL_TUNNEL_LISTEN": f"127.0.0.1:{tunnel_port}",
-            "FORKRAIL_TUNNEL_ADDR": f"127.0.0.1:{tunnel_port}",
-            "FORKRAIL_ROUTES": os.path.join(self.dir, "routes.json"),
-            "FORKRAIL_STATIC_DIR": self.dir,
-            "FORKRAIL_DEFAULT_POOL": "0",
-            "FORKRAIL_BOTS": "0",
-            "FORKRAIL_HOME_REGION": "us-east-1",
-            "FORKRAIL_PAGES_DIR": os.path.join(self.dir, "pages"),
-            "FORKRAIL_IMAGE_URL": self.optimizer.url,
+            "ORBIT_RUNTIME_BIN": os.path.join(ROOT, "target/debug/orbit-runtime"),
+            "ORBIT_LISTEN": f"127.0.0.1:{port}",
+            "ORBIT_TUNNEL_LISTEN": f"127.0.0.1:{tunnel_port}",
+            "ORBIT_TUNNEL_ADDR": f"127.0.0.1:{tunnel_port}",
+            "ORBIT_ROUTES": os.path.join(self.dir, "routes.json"),
+            "ORBIT_STATIC_DIR": self.dir,
+            "ORBIT_DEFAULT_POOL": "0",
+            "ORBIT_BOTS": "0",
+            "ORBIT_HOME_REGION": "us-east-1",
+            "ORBIT_PAGES_DIR": os.path.join(self.dir, "pages"),
+            "ORBIT_IMAGE_URL": self.optimizer.url,
             "RUST_LOG": "info",
         }
-        self.proc = subprocess.Popen([os.path.join(ROOT, "target/debug/forkrail-router")], env=env, stdout=self.log, stderr=subprocess.STDOUT, cwd=ROOT)
+        self.proc = subprocess.Popen([os.path.join(ROOT, "target/debug/orbit-router")], env=env, stdout=self.log, stderr=subprocess.STDOUT, cwd=ROOT)
         for _ in range(100):
             try:
                 socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
@@ -492,10 +492,10 @@ def run(local, checks):
 
     # ---- 3. Headers only the platform sends. ----
     forged = {
-        "x-forkrail-function": "/nope",
-        "x-forkrail-middleware": "1",
-        "x-forkrail-request-id": "forged-id",
-        "x-forkrail-run": "token",
+        "x-orbit-function": "/nope",
+        "x-orbit-middleware": "1",
+        "x-orbit-request-id": "forged-id",
+        "x-orbit-run": "token",
         "x-vercel-forwarded-for": "6.6.6.6",
         "x-vercel-ip-country": "XX",
         "x-vercel-id": "forged",
@@ -506,7 +506,7 @@ def run(local, checks):
         "x-forwarded-proto": "gopher",
         "x-real-ip": "6.6.6.6",
         "x-vercel-cron-schedule": "* * * * *",
-        "x-forkrail-schedule": "k",
+        "x-orbit-schedule": "k",
     }
     _, _, body = http(port, "alpha.test", "GET", "/headers", forged)
     seen = json.loads(body)
@@ -595,10 +595,10 @@ def run(local, checks):
             return repr(e).encode()
 
     answers = [
-        preface(f"FORKRAIL/1 dplbeta.{random.getrandbits(32):08x} {random.getrandbits(128):032x} 0 0 logs\n".encode()),
-        preface(f"FORKRAIL/1 dplbeta.00000000 00000000000000000000000000000000 0 0\n".encode()),
-        preface(b"FORKRAIL-EGRESS/1 dplbeta.00000000 00000000000000000000000000000000 analytics\n"),
-        preface(b"FORKRAIL/1 dplbeta 0 0 0\n"),
+        preface(f"ORBIT/1 dplbeta.{random.getrandbits(32):08x} {random.getrandbits(128):032x} 0 0 logs\n".encode()),
+        preface(f"ORBIT/1 dplbeta.00000000 00000000000000000000000000000000 0 0\n".encode()),
+        preface(b"ORBIT-EGRESS/1 dplbeta.00000000 00000000000000000000000000000000 analytics\n"),
+        preface(b"ORBIT/1 dplbeta 0 0 0\n"),
     ]
     checks.ok("tunnel: forged worker prefaces and egress asks are refused", all(a != b"OK\n" for a in answers), str(answers))
     bad = victims(local)
@@ -607,8 +607,8 @@ def run(local, checks):
     # ---- 6. What the app's environment holds. ----
     _, _, body = http(port, "alpha.test", "GET", "/env")
     env = json.loads(body)
-    hidden = [k for k in ("FORKRAIL_ENV_KEY", "FORKRAIL_LOCAL_PAYLOAD") if k in env["names"]]
-    checks.ok("env: the app never sees FORKRAIL_ENV_KEY or the worker's payload", not hidden, str(hidden))
+    hidden = [k for k in ("ORBIT_ENV_KEY", "ORBIT_LOCAL_PAYLOAD") if k in env["names"]]
+    checks.ok("env: the app never sees ORBIT_ENV_KEY or the worker's payload", not hidden, str(hidden))
     checks.ok("env: alpha's app has none of beta's variables", local.secrets["beta"] not in body.decode())
     print(f"INFO  env: the runtime's own environment, read by the app from /proc/<runtime>/environ: {env['parent']}")
 

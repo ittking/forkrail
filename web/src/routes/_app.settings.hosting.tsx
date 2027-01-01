@@ -1,10 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { useState } from 'react'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { useSuspenseQuery } from '@tanstack/react-query'
 
 import { Soon } from '#/components/common'
-import { HostingChoice } from '#/components/dialogs'
 import { SettingCard } from '#/components/settings'
 import { Badge } from '#/components/ui/badge'
 import { q } from '#/lib/api'
@@ -17,7 +15,7 @@ export const Route = createFileRoute('/_app/settings/hosting')({
     if (onServer) throw redirect({ to: '/settings' })
   },
   pendingComponent: () => <SettingsSkeleton />,
-  head: () => ({ meta: [{ title: 'Hosting – forkrail' }] }),
+  head: () => ({ meta: [{ title: 'Hosting – orbit' }] }),
   component: HostingPage,
 })
 
@@ -27,17 +25,14 @@ function HostingPage() {
   const { t: tr } = useTranslation()
   const { data } = useSuspenseQuery(q.teamSettings())
   const { team } = data
-  const [hosting, setHosting] = useState(team.hosting.kind === 'forkrail-cloud' ? team.hosting.kind : ('own-aws' as const))
   return (
     <div className="flex flex-col gap-6">
       <SettingCard
         title={tr('settings.whereYourAppsRun')}
         description={tr('settings.inYourOwnAwsAccountWhere')}
-        hint={tr('settings.connectedWithTheAwsProfileForkrail', { v0: team.hosting.profile })}
+        hint={tr('settings.connectedWithTheAwsProfileOrbit', { v0: team.hosting.profile })}
         action={<Soon />}
-      >
-        <HostingChoice value={hosting} onChange={(v) => v === 'own-aws' && setHosting(v)} />
-      </SettingCard>
+      />
       <SettingCard title={tr('settings.regions')} description={tr('settings.whereYourFunctionsCanRunEach')} hint={tr('settings.moreRegionsAreComing')}>
         <div className="grid max-w-lg gap-2">
           {team.hosting.regions.map((r) => (

@@ -1,17 +1,17 @@
 //! Moving project files and deployment records between the bucket and the install's table, and
-//! checking the two agree (`forkrail state`). The way over, each step a command:
-//! 1. `forkrail state mode mirror`: the bucket is still read; every write is copied to the table
-//! 2. `forkrail state migrate`: everything written before that is copied too
-//! 3. `forkrail state mode dynamodb`: once `check` finds the two the same, the table is read, and
-//!    the bucket keeps getting a copy of every write, so `forkrail state mode s3` is the way back
-//! 4. later, `forkrail state mode dynamodb --no-s3-copy`
+//! checking the two agree (`orbit state`). The way over, each step a command:
+//! 1. `orbit state mode mirror`: the bucket is still read; every write is copied to the table
+//! 2. `orbit state migrate`: everything written before that is copied too
+//! 3. `orbit state mode dynamodb`: once `check` finds the two the same, the table is read, and
+//!    the bucket keeps getting a copy of every write, so `orbit state mode s3` is the way back
+//! 4. later, `orbit state mode dynamodb --no-s3-copy`
 //!
 //! Running processes see a change within `table::STORE_TTL`.
 
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, bail};
-use forkrail_common::install::{STORE_KEY, TABLE_KINDS, state_key, table_item};
+use orbit_common::install::{STORE_KEY, TABLE_KINDS, state_key, table_item};
 
 use crate::deploy::Ctx;
 use crate::state::{Store, now_ms};
@@ -87,7 +87,7 @@ pub async fn status(ctx: &Ctx) -> Result<()> {
 pub async fn migrate(ctx: &Ctx) -> Result<()> {
     let config = ctx.store.store_config().await?;
     if config.mode == Mode::S3 {
-        bail!("the bucket is the only store, so writes made during the copy would be missing from the table: `forkrail state mode mirror` first");
+        bail!("the bucket is the only store, so writes made during the copy would be missing from the table: `orbit state mode mirror` first");
     }
     let items = &table(&ctx.store)?.items;
     let docs = bucket_docs(&ctx.store).await?;
@@ -197,15 +197,15 @@ pub async fn set_mode(ctx: &Ctx, mode: Mode, s3_copy: bool, force: bool) -> Resu
     }
     if !force {
         match (current.mode, mode) {
-            (Mode::S3, Mode::Dynamodb) => bail!("fill the table first: `forkrail state mode mirror`, then `forkrail state migrate`"),
+            (Mode::S3, Mode::Dynamodb) => bail!("fill the table first: `orbit state mode mirror`, then `orbit state migrate`"),
             (Mode::Mirror, Mode::Dynamodb) if !check(ctx, false).await?.none() => {
-                bail!("the table doesn't have what the bucket has yet: `forkrail state migrate`, or `forkrail state check --repair`")
+                bail!("the table doesn't have what the bucket has yet: `orbit state migrate`, or `orbit state check --repair`")
             }
             (Mode::Dynamodb, Mode::S3 | Mode::Mirror) if !current.s3_copy => {
-                bail!("the bucket hasn't been kept level with the table (--no-s3-copy): `forkrail state mode dynamodb` (with the copy) and `forkrail state check --repair` first")
+                bail!("the bucket hasn't been kept level with the table (--no-s3-copy): `orbit state mode dynamodb` (with the copy) and `orbit state check --repair` first")
             }
             (Mode::Dynamodb, Mode::S3 | Mode::Mirror) if !check(ctx, false).await?.none() => {
-                bail!("the bucket is behind the table: `forkrail state check --repair` first")
+                bail!("the bucket is behind the table: `orbit state check --repair` first")
             }
             _ => {}
         }

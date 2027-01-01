@@ -1,0 +1,13 @@
+[Unit]
+Description=Install signed stable Orbit releases
+Wants=network-online.target
+After=network-online.target orbit-server.service orbit-router.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/orbit/server.env
+EnvironmentFile=-/etc/orbit/auto-update.env
+StateDirectory=orbit-auto-update
+StateDirectoryMode=0700
+ExecStart=/usr/local/sbin/orbit-auto-update
+TimeoutStartSec=45min

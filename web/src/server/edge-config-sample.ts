@@ -1,5 +1,5 @@
 /*
- * Edge Config with sample data (FORKRAIL_DATA=sample): two stores kept in
+ * Edge Config with sample data (ORBIT_DATA=sample): two stores kept in
  * memory, changed as the control function would change them
  * (`crates/cli/src/edge_config.rs`), so the pages can be tried
  * without an install. A change is a member's, as on a live install

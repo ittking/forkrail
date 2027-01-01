@@ -6,7 +6,7 @@
 #   rewrite  /pic is rewritten to /_next/image
 #   og       /opengraph-image and /api/og are drawn by next/og, whose traces name sharp from Next 16
 #   ogsharp  /api/og asks next/og for its sharp renderer
-# Each ends up in <folder>/<version>/<variant>, installed and ready for `forkrail build`.
+# Each ends up in <folder>/<version>/<variant>, installed and ready for `orbit build`.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 into="$1"

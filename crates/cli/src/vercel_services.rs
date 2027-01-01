@@ -1,5 +1,5 @@
 //! Code that works only on Vercel: npm packages that sign in to Vercel's own services with the OIDC
-//! token Vercel gives its functions (forkrail has none to give). They build and deploy fine and
+//! token Vercel gives its functions (orbit has none to give). They build and deploy fine and
 //! fail at their first call, so a build looks for them in the project's dependencies
 //! (`package.json`, and its lockfile for the version installed) beside the names of the project's
 //! env vars for the target (never their values), and warns with the fix (docs/deploying.md, "Moving
@@ -27,7 +27,7 @@ pub fn warnings<'a>(dir: &Path, target: &str, env: impl IntoIterator<Item = &'a 
 
 /// The Workflow SDK's package, if the project uses it: `workflow` 4 and later (0.x-2.x is another
 /// package, a workspace manager), else any of `@workflow/`. Its runs work here as they are: the
-/// runtime gives it forkrail's backend (`WORKFLOW_TARGET_WORLD`), and the build adds its flow
+/// runtime gives it orbit's backend (`WORKFLOW_TARGET_WORLD`), and the build adds its flow
 /// route's queue consumer (workflows.rs).
 pub fn workflow_sdk(dir: &Path) -> Option<String> {
     let deps = Deps::read(dir)?;
@@ -52,7 +52,7 @@ fn check(deps: &Deps, target: &str, env: &BTreeSet<&str>) -> Vec<String> {
         && !env.contains("AI_GATEWAY_API_KEY")
     {
         warnings.push(format!(
-            "{package}: a model named by a string (\"openai/gpt-5\") or by `gateway(…)` goes through Vercel's AI Gateway, which signs in with AI_GATEWAY_API_KEY or else Vercel's OIDC token. forkrail has no OIDC token and AI_GATEWAY_API_KEY {none_for}, so every such call fails (GatewayAuthenticationError). Add AI_GATEWAY_API_KEY (an AI Gateway API key from Vercel's dashboard; Vercel bills its use), or call a model provider directly, such as @ai-sdk/amazon-bedrock with the project's AWS role (`forkrail project NAME --role ROLE`)"
+            "{package}: a model named by a string (\"openai/gpt-5\") or by `gateway(…)` goes through Vercel's AI Gateway, which signs in with AI_GATEWAY_API_KEY or else Vercel's OIDC token. orbit has no OIDC token and AI_GATEWAY_API_KEY {none_for}, so every such call fails (GatewayAuthenticationError). Add AI_GATEWAY_API_KEY (an AI Gateway API key from Vercel's dashboard; Vercel bills its use), or call a model provider directly, such as @ai-sdk/amazon-bedrock with the project's AWS role (`orbit project NAME --role ROLE`)"
         ));
     }
 
@@ -64,23 +64,23 @@ fn check(deps: &Deps, target: &str, env: &BTreeSet<&str>) -> Vec<String> {
             continue;
         }
         let why = if env.contains("BLOB_STORE_ID") {
-            "BLOB_STORE_ID without BLOB_READ_WRITE_TOKEN is a Blob store connected through Vercel's OIDC token, which forkrail doesn't have: every Blob call fails (\"No blob credentials found\")".to_owned()
+            "BLOB_STORE_ID without BLOB_READ_WRITE_TOKEN is a Blob store connected through Vercel's OIDC token, which orbit doesn't have: every Blob call fails (\"No blob credentials found\")".to_owned()
         } else {
             format!("BLOB_READ_WRITE_TOKEN {none_for}, so unless the code passes `token` itself every Blob call fails (\"No blob credentials found\")")
         };
         warnings.push(format!(
-            "{package}: {why}. Make a Files store (Storage, or `forkrail files create NAME`) and connect it to this project, which sets BLOB_READ_WRITE_TOKEN; or, to keep the files in Vercel Blob, create a read-write token in Vercel's dashboard and add it here as BLOB_READ_WRITE_TOKEN"
+            "{package}: {why}. Make a Files store (Storage, or `orbit files create NAME`) and connect it to this project, which sets BLOB_READ_WRITE_TOKEN; or, to keep the files in Vercel Blob, create a read-write token in Vercel's dashboard and add it here as BLOB_READ_WRITE_TOKEN"
         ));
     }
 
     // Vercel Sandbox (`@vercel/sandbox` 4.0.0): `token`, `teamId` and `projectId` passed in, else
-    // Vercel's OIDC token. Vercel's docs pass them from these three variables; forkrail sets
+    // Vercel's OIDC token. Vercel's docs pass them from these three variables; orbit sets
     // VERCEL_PROJECT_ID to its own project's name, which a project's own value overrides.
     if deps.direct("@vercel/sandbox").is_some() {
         let lacking: Vec<&str> = ["VERCEL_TOKEN", "VERCEL_TEAM_ID", "VERCEL_PROJECT_ID"].into_iter().filter(|n| !env.contains(n)).collect();
         if !lacking.is_empty() {
             warnings.push(format!(
-                "@vercel/sandbox: without `token`, `teamId` and `projectId` passed to it, it signs in with Vercel's OIDC token, which forkrail doesn't have, and fails; {} {} for {target}. Add VERCEL_TOKEN (a Vercel access token), VERCEL_TEAM_ID and VERCEL_PROJECT_ID (your Vercel ids: forkrail's own VERCEL_PROJECT_ID is its project's name) and pass them to `Sandbox.create`",
+                "@vercel/sandbox: without `token`, `teamId` and `projectId` passed to it, it signs in with Vercel's OIDC token, which orbit doesn't have, and fails; {} {} for {target}. Add VERCEL_TOKEN (a Vercel access token), VERCEL_TEAM_ID and VERCEL_PROJECT_ID (your Vercel ids: orbit's own VERCEL_PROJECT_ID is its project's name) and pass them to `Sandbox.create`",
                 match lacking.split_last() {
                     Some((last, [])) => (*last).to_owned(),
                     Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
@@ -97,12 +97,12 @@ fn check(deps: &Deps, target: &str, env: &BTreeSet<&str>) -> Vec<String> {
         && !env.contains("FLAGS")
     {
         warnings.push(format!(
-            "{package}: Vercel Flags reads flags with the FLAGS SDK key, else Vercel's OIDC token, which forkrail doesn't have, and FLAGS {none_for}: flags fall back to their defaults or fail. Add FLAGS (the project's SDK key, vf_server_…, from Vercel's dashboard: Flags → SDK Keys)"
+            "{package}: Vercel Flags reads flags with the FLAGS SDK key, else Vercel's OIDC token, which orbit doesn't have, and FLAGS {none_for}: flags fall back to their defaults or fail. Add FLAGS (the project's SDK key, vf_server_…, from Vercel's dashboard: Flags → SDK Keys)"
         ));
     }
 
     // Services that sign in with Vercel's OIDC token in production (each read, at the version
-    // named): nothing on forkrail lets them work as they are.
+    // named): nothing on orbit lets them work as they are.
     for (package, what) in OIDC_ONLY {
         if deps.direct(package).is_some() {
             warnings.push(format!("{package}: {what}"));
@@ -112,35 +112,35 @@ fn check(deps: &Deps, target: &str, env: &BTreeSet<&str>) -> Vec<String> {
 }
 
 /// Packages that need Vercel's OIDC token (or, for Passport, a header Vercel's proxy adds) in
-/// production, with what fails on forkrail and what to use instead.
+/// production, with what fails on orbit and what to use instead.
 const OIDC_ONLY: [(&str, &str); 7] = [
     (
         "@vercel/schedules",
-        "Vercel's Schedules SDK (0.0.3) signs in with Vercel's OIDC token (VERCEL_SCHEDULE_TOKEN is for `vercel dev` only), which forkrail doesn't have: it fails at its first call. Use vercel.json's `crons`, which forkrail runs",
+        "Vercel's Schedules SDK (0.0.3) signs in with Vercel's OIDC token (VERCEL_SCHEDULE_TOKEN is for `vercel dev` only), which orbit doesn't have: it fails at its first call. Use vercel.json's `crons`, which orbit runs",
     ),
     (
         "@vercel/connect",
-        "Vercel Connect (2.9.3) gets other services' tokens by signing in with Vercel's OIDC token unless the code passes `vercelToken`: on forkrail it fails at its first call. Sign in to those services with their own keys or OAuth apps, kept as env vars",
+        "Vercel Connect (2.9.3) gets other services' tokens by signing in with Vercel's OIDC token unless the code passes `vercelToken`: on orbit it fails at its first call. Sign in to those services with their own keys or OAuth apps, kept as env vars",
     ),
     (
         "@vercel/kms",
-        "Vercel KMS (0.3.12) signs in with Vercel's OIDC token, which forkrail doesn't have: every signing call fails. Use AWS KMS in your account with the project's AWS role (`forkrail project NAME --role ROLE`)",
+        "Vercel KMS (0.3.12) signs in with Vercel's OIDC token, which orbit doesn't have: every signing call fails. Use AWS KMS in your account with the project's AWS role (`orbit project NAME --role ROLE`)",
     ),
     (
         "@vercel/passport",
-        "Vercel Passport (1.2.0) reads who the visitor is from a header Vercel's proxy adds after its own sign-in, checked against Vercel's keys: forkrail has no Passport, so every visitor reads as signed out. Sign visitors in within the app (an auth library or your identity provider), or keep a site to your team with forkrail's deployment protection (`forkrail protection`)",
+        "Vercel Passport (1.2.0) reads who the visitor is from a header Vercel's proxy adds after its own sign-in, checked against Vercel's keys: orbit has no Passport, so every visitor reads as signed out. Sign visitors in within the app (an auth library or your identity provider), or keep a site to your team with orbit's deployment protection (`orbit protection`)",
     ),
     (
         "@vercel/integrations",
-        "getIntegrationToken (0.1.5) signs in with Vercel's OIDC token unless the code passes `vercelToken`: on forkrail it fails at its first call. Use the integration's own credentials (its env vars from the Vercel project)",
+        "getIntegrationToken (0.1.5) signs in with Vercel's OIDC token unless the code passes `vercelToken`: on orbit it fails at its first call. Use the integration's own credentials (its env vars from the Vercel project)",
     ),
     (
         "@vercel/oidc-aws-credentials-provider",
-        "it (3.3.21) trades Vercel's OIDC token for AWS credentials, and forkrail has no such token, so every AWS call made with it fails. Drop it and give the project an IAM role (`forkrail project NAME --role ROLE`): the AWS SDK's default credentials pick it up, with no keys",
+        "it (3.3.21) trades Vercel's OIDC token for AWS credentials, and orbit has no such token, so every AWS call made with it fails. Drop it and give the project an IAM role (`orbit project NAME --role ROLE`): the AWS SDK's default credentials pick it up, with no keys",
     ),
     (
         "@vercel/oidc",
-        "getVercelOidcToken() (4.0.9) reads Vercel's OIDC token, which Vercel makes for each of its functions and forkrail can't, so what the app signs in to with it fails. For AWS, give the project an IAM role (`forkrail project NAME --role ROLE`); for Vercel's own services, their own keys (AI_GATEWAY_API_KEY, BLOB_READ_WRITE_TOKEN, FLAGS). Never copy VERCEL_OIDC_TOKEN from `vercel env pull`: it is a 12-hour development token",
+        "getVercelOidcToken() (4.0.9) reads Vercel's OIDC token, which Vercel makes for each of its functions and orbit can't, so what the app signs in to with it fails. For AWS, give the project an IAM role (`orbit project NAME --role ROLE`); for Vercel's own services, their own keys (AI_GATEWAY_API_KEY, BLOB_READ_WRITE_TOKEN, FLAGS). Never copy VERCEL_OIDC_TOKEN from `vercel env pull`: it is a 12-hour development token",
     ),
 ];
 
@@ -432,7 +432,7 @@ mod tests {
         assert_eq!(w.len(), 7, "{w:?}");
         assert!(w.iter().all(|w| w.contains("Vercel's OIDC token") || w.contains("Vercel's proxy")), "{w:?}");
         assert!(w.iter().any(|w| w.starts_with("@vercel/oidc-aws-credentials-provider: ") && w.contains("give the project an IAM role")), "{w:?}");
-        // Vercel Queues run here as they are (forkrail_common::queue).
+        // Vercel Queues run here as they are (orbit_common::queue).
         assert!(!w.iter().any(|w| w.starts_with("@vercel/queue: ")), "{w:?}");
         assert!(w.iter().any(|w| w.starts_with("@vercel/passport: ") && w.contains("every visitor reads as signed out")), "{w:?}");
 

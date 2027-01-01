@@ -1,12 +1,12 @@
-//! Edge Config on the router (`forkrail_common::edge_config` has the design): each store's
+//! Edge Config on the router (`orbit_common::edge_config` has the design): each store's
 //! version in force, kept close, for the functions of the projects that read it and for readers
 //! from outside.
 //!
 //! **Copies.** The routing table names each store's version (its digest). A version is read from
 //! the bucket once, when a function or an outside reader first needs it, and written to this
-//! router's disk (`FORKRAIL_EDGE_CONFIG_DIR`, default `/var/lib/forkrail/edge-config`), so a
+//! router's disk (`ORBIT_EDGE_CONFIG_DIR`, default `/var/lib/orbit/edge-config`), so a
 //! restart or a slow bucket doesn't stop reads. In memory are only the stores read lately: at most
-//! `FORKRAIL_EDGE_CONFIG_MEMORY_MB` (default 32) of them, least recently read out first, and none
+//! `ORBIT_EDGE_CONFIG_MEMORY_MB` (default 32) of them, least recently read out first, and none
 //! that nobody read for 10 minutes. A router is a small machine shared by every project: what the
 //! stores take never grows past the budget, however many stores there are. Only stores that
 //! something here asked for are ever read: a router never loads every one.
@@ -18,7 +18,7 @@
 //!
 //! **From outside.** The install's storage host (`Routes::storage_host`, `storage.<base domain>`,
 //! where a path's first part is a store's id, `ecfg_...`; or a host of its own,
-//! `FORKRAIL_EDGE_CONFIG_HOST`, all of whose paths are Edge Config's) is answered here as Vercel's
+//! `ORBIT_EDGE_CONFIG_HOST`, all of whose paths are Edge Config's) is answered here as Vercel's
 //! `edge-config.vercel.com` is: `GET`/`HEAD` `/<id>/item/<key>`,
 //! `/<id>/items[?key=a&key=b]`, `/<id>/digest`, for one of the store's read tokens
 //! (`Authorization: Bearer`, or `?token=`). Answers carry the digest as their ETag and in
@@ -33,9 +33,9 @@ use std::time::{Duration, Instant, SystemTime};
 
 use arc_swap::ArcSwap;
 use bytes::Bytes;
-use forkrail_common::edge_config::{self as wire, Fetch, Reply, StoreRef};
-use forkrail_common::routes::Routes;
-use forkrail_common::{PurgeHello, ack_preface, read_json_line};
+use orbit_common::edge_config::{self as wire, Fetch, Reply, StoreRef};
+use orbit_common::routes::Routes;
+use orbit_common::{PurgeHello, ack_preface, read_json_line};
 use http_body_util::{BodyExt, Empty, Full};
 use hyper::header::{AUTHORIZATION, CACHE_CONTROL, CONTENT_LENGTH, CONTENT_TYPE, ETAG, HeaderName, HeaderValue, IF_NONE_MATCH};
 use hyper::{Method, Request, Response, StatusCode};
@@ -55,7 +55,7 @@ const SWEEP_EVERY: Duration = Duration::from_secs(60);
 /// The disk copies, at most: past it the least recently written go first.
 const DEFAULT_DISK_MB: u64 = 512;
 const DEFAULT_MEMORY_MB: usize = 32;
-const DEFAULT_DIR: &str = "/var/lib/forkrail/edge-config";
+const DEFAULT_DIR: &str = "/var/lib/orbit/edge-config";
 /// A runtime's fetch must come within this.
 const FETCH_READ_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -69,7 +69,7 @@ pub fn get() -> Option<&'static Arc<EdgeConfigs>> {
 /// Start keeping stores, read from `statics`' bucket, with the settings from the environment.
 pub fn init(statics: Arc<Statics>) {
     let mb = |name: &str, default: u64| std::env::var(name).ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(default);
-    let dir = std::env::var("FORKRAIL_EDGE_CONFIG_DIR").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from(DEFAULT_DIR));
+    let dir = std::env::var("ORBIT_EDGE_CONFIG_DIR").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from(DEFAULT_DIR));
     let dir = match std::fs::create_dir_all(&dir) {
         Ok(()) => Some(dir),
         Err(e) => {
@@ -77,8 +77,8 @@ pub fn init(statics: Arc<Statics>) {
             None
         }
     };
-    let host = std::env::var("FORKRAIL_EDGE_CONFIG_HOST").ok().map(|h| forkrail_common::routes::normalize_host(&h)).filter(|h| !h.is_empty());
-    let stores = Arc::new(EdgeConfigs::new(statics, dir, host, mb("FORKRAIL_EDGE_CONFIG_MEMORY_MB", DEFAULT_MEMORY_MB as u64) as usize * (1 << 20), mb("FORKRAIL_EDGE_CONFIG_DISK_MB", DEFAULT_DISK_MB) << 20));
+    let host = std::env::var("ORBIT_EDGE_CONFIG_HOST").ok().map(|h| orbit_common::routes::normalize_host(&h)).filter(|h| !h.is_empty());
+    let stores = Arc::new(EdgeConfigs::new(statics, dir, host, mb("ORBIT_EDGE_CONFIG_MEMORY_MB", DEFAULT_MEMORY_MB as u64) as usize * (1 << 20), mb("ORBIT_EDGE_CONFIG_DISK_MB", DEFAULT_DISK_MB) << 20));
     info!(host = stores.host.as_deref().unwrap_or("none"), memory = %wire::size(stores.memory_budget as u64), disk = %wire::size(stores.disk_budget), "edge config");
     if STORES.set(stores.clone()).is_ok() {
         tokio::spawn(async move {
@@ -129,7 +129,7 @@ impl Table {
             }
             projects.insert(project.clone(), ids);
         }
-        let storage_host = routes.storage_host.as_deref().map(forkrail_common::routes::normalize_host).filter(|h| !h.is_empty());
+        let storage_host = routes.storage_host.as_deref().map(orbit_common::routes::normalize_host).filter(|h| !h.is_empty());
         Self { stores, projects, headers, owners, storage_host }
     }
 }
@@ -186,7 +186,7 @@ impl EdgeConfigs {
     /// Whether a request for `path` at `host` is an outside read: any path of the Edge Config
     /// host, and on the storage host, a path whose first part is a store's id.
     pub fn answers(&self, host: &str, path: &str) -> bool {
-        let host = forkrail_common::routes::normalize_host(host);
+        let host = orbit_common::routes::normalize_host(host);
         if self.host.as_deref() == Some(host.as_str()) {
             return true;
         }
@@ -439,7 +439,7 @@ impl EdgeConfigs {
 
 /// Whether `items` are the version `digest` names: their SHA-256 starts with it.
 fn matches(digest: &str, items: &[u8]) -> bool {
-    forkrail_common::hex(&Sha256::digest(items)).starts_with(digest) && !digest.is_empty()
+    orbit_common::hex(&Sha256::digest(items)).starts_with(digest) && !digest.is_empty()
 }
 
 /// One item's value as JSON, if the store has it.
@@ -554,12 +554,12 @@ pub async fn dialed(mut stream: impl tokio::io::AsyncRead + tokio::io::AsyncWrit
 #[cfg(test)]
 mod tests {
     use super::*;
-    use forkrail_common::routes::ProjectRouting;
+    use orbit_common::routes::ProjectRouting;
     use std::path::Path;
     use http_body_util::BodyExt;
 
     fn digest_of(items: &[u8]) -> String {
-        forkrail_common::hex(&Sha256::digest(items))[..32].to_owned()
+        orbit_common::hex(&Sha256::digest(items))[..32].to_owned()
     }
 
     /// A bucket in a folder with `items` as store `id`'s version, a table naming it for `projects`,
@@ -594,7 +594,7 @@ mod tests {
     }
 
     fn temp(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("forkrail-edge-config-{name}-{}", forkrail_common::random_hex(4)));
+        let dir = std::env::temp_dir().join(format!("orbit-edge-config-{name}-{}", orbit_common::random_hex(4)));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }

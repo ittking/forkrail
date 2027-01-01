@@ -17,7 +17,7 @@
 //!
 //! **Spend.** The routers count each store's S3 requests and the bytes they carry as the spend of
 //! [`spend_name`] (`files:<id>`), toward the install's budget, as they count a project's; what the
-//! files take in S3 is in the bucket's own size, which the guard counts with forkrail's own
+//! files take in S3 is in the bucket's own size, which the guard counts with orbit's own
 //! storage. A store is paused when the install's budget is reached, or when a person paused it
 //! ([`StoreRef::paused`]).
 
@@ -30,7 +30,7 @@ pub const API_PATH: &str = "/_api";
 /// Where files are kept in the install's bucket: `files/<id>/<pathname>`.
 pub const OBJECT_PREFIX: &str = "files/";
 /// The key tokens are made with (64 hex digits), an SSM SecureString in the home region.
-pub const TOKEN_KEY_PARAM: &str = "/forkrail/files/token-key";
+pub const TOKEN_KEY_PARAM: &str = "/orbit/files/token-key";
 /// Control's own token id: always works, never shown.
 pub const CONTROL_TOKEN: &str = "control0";
 /// Stores an install may have: as Vercel's, as many as it needs (a store costs nothing until it

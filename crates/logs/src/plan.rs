@@ -478,8 +478,8 @@ impl Compiler<'_> {
                 Expr::constant(Type::Time(digits), &Val::I(us.div_euclid(unit) * unit))
             }
             "today" => Expr::constant(Type::Date, &Val::I(us.div_euclid(crate::types::DAY))),
-            "currentDatabase" => Expr::constant(Type::Str, &Val::str("forkrail")),
-            "version" => Expr::constant(Type::Str, &Val::str(concat!("forkrail-logs ", env!("CARGO_PKG_VERSION")))),
+            "currentDatabase" => Expr::constant(Type::Str, &Val::str("orbit")),
+            "version" => Expr::constant(Type::Str, &Val::str(concat!("orbit-logs ", env!("CARGO_PKG_VERSION")))),
             "filesystemAvailable" => Expr::constant(Type::UInt, &Val::U(self.ctx.tables.disk().0)),
             "filesystemCapacity" => Expr::constant(Type::UInt, &Val::U(self.ctx.tables.disk().1)),
             _ => return Ok(None),
@@ -651,8 +651,8 @@ fn system(ctx: &Ctx, table: &str) -> R<Rows> {
     };
     match table {
         "one" => row(vec![Val::U(0)]),
-        "columns" => all.iter().for_each(|(t, ..)| t.cols.iter().for_each(|c| row(vec![Val::str("forkrail"), Val::str(&t.name), Val::str(&c.name), Val::str(&c.ty.name())]))),
-        _ => all.iter().for_each(|(t, n, bytes)| row(vec![Val::str("forkrail"), Val::str(&t.name), Val::str(t.engine.name()), Val::U(*n), Val::U(*bytes)])),
+        "columns" => all.iter().for_each(|(t, ..)| t.cols.iter().for_each(|c| row(vec![Val::str("orbit"), Val::str(&t.name), Val::str(&c.name), Val::str(&c.ty.name())]))),
+        _ => all.iter().for_each(|(t, n, bytes)| row(vec![Val::str("orbit"), Val::str(&t.name), Val::str(t.engine.name()), Val::U(*n), Val::U(*bytes)])),
     }
     Ok(Rows { names: names.iter().map(|n| (*n).to_owned()).collect(), types, block: Block { cols: to.into_iter().map(|b| Arc::new(b.done())).collect(), rows } })
 }
@@ -673,10 +673,10 @@ fn read(ctx: &Ctx, source: &crate::sql::Source, env: &Env) -> R<Read> {
             if db == "system" {
                 return Ok(rows(system(ctx, table)?, &of));
             }
-            if !db.is_empty() && db != "forkrail" {
+            if !db.is_empty() && db != "orbit" {
                 return Err(format!("Database {db} does not exist"));
             }
-            let snapshot = ctx.tables.snapshot(table).ok_or_else(|| format!("Table forkrail.{table} does not exist"))?;
+            let snapshot = ctx.tables.snapshot(table).ok_or_else(|| format!("Table orbit.{table} does not exist"))?;
             let names: Vec<String> = snapshot.table.cols.iter().map(|c| c.name.clone()).collect();
             let mut names: Vec<Named> = named(&of, &names);
             names.iter_mut().zip(&snapshot.table.cols).for_each(|(n, c)| n.hidden = c.made);

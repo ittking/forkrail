@@ -14,7 +14,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import forkrail_log  # noqa: E402 - beside this file on the instance
+import orbit_log  # noqa: E402 - beside this file on the instance
 
 
 LINE = re.compile(r"^(\S+)\s+\w+\s+\S+: (.*)$")
@@ -33,7 +33,7 @@ def unquote(text):
 def main():
     since, wanted = sys.argv[1], set(sys.argv[2:])
     shown = 0
-    for raw in forkrail_log.lines(since):
+    for raw in orbit_log.lines(since):
         match = LINE.match(raw)
         if not match or ("app log" not in raw and "dropped" not in raw and "log buffer overflowed" not in raw):
             continue

@@ -1,4 +1,4 @@
-export const metadata = { title: 'forkrail next-app' }
+export const metadata = { title: 'orbit next-app' }
 
 export default function RootLayout({ children }) {
   return (

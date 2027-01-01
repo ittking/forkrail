@@ -11,7 +11,7 @@ CLI shows of them, and what must never work.
 
 Two projects run the same app, so each can try to reach the other's messages and runs. --domain is
 the install's apps domain (`example.com` for `my-app.example.com`), --prefix what the test projects'
-names start with, --cli the forkrail command (`forkrail --aws`). Roles and deletes are asked of the
+names start with, --cli the orbit command (`orbit --aws`). Roles and deletes are asked of the
 control function itself, with the AWS credentials the `aws` command finds. Only projects with the
 prefix are ever changed or deleted. Needs Python 3.9, the aws CLI and no packages.
 """
@@ -37,7 +37,7 @@ ASKS = 16  # at once, of the app: more than its environments
 LONG_S = 16 * 60  # past what SQS holds back, so EventBridge Scheduler keeps it
 FLOW = "/.well-known/workflow/v1/flow"
 SERVICE = "https://iad1.vercel-queue.com"
-ASK_TOPIC = "__wkf_workflow_forkrail-dashboard"
+ASK_TOPIC = "__wkf_workflow_orbit-dashboard"
 
 KEYED = "if (req.headers.get('x-key') !== process.env.JOBS_KEY) return new Response('no', { status: 404 });"
 APP = {
@@ -205,7 +205,7 @@ class Live:
     def cli(self, *words, check=True, timeout=900):
         run = subprocess.run([*self.words, *words], capture_output=True, text=True, timeout=timeout)
         if check and run.returncode != 0:
-            raise RuntimeError(f"forkrail {' '.join(words)}: {run.stdout[-600:]}{run.stderr[-600:]}")
+            raise RuntimeError(f"orbit {' '.join(words)}: {run.stdout[-600:]}{run.stderr[-600:]}")
         return run.returncode, run.stdout, run.stderr
 
     def aws(self, *words, check=True):
@@ -227,7 +227,7 @@ class Live:
         with tempfile.NamedTemporaryFile("w+", suffix=".json") as out, tempfile.NamedTemporaryFile("w", suffix=".json") as given:
             json.dump({"action": action, "role": role, "actor": "jobs-live", **rest}, given)
             given.flush()
-            self.aws("lambda", "invoke", "--function-name", "forkrail-control", "--cli-binary-format", "raw-in-base64-out", "--payload", f"file://{given.name}", out.name)
+            self.aws("lambda", "invoke", "--function-name", "orbit-control", "--cli-binary-format", "raw-in-base64-out", "--payload", f"file://{given.name}", out.name)
             return json.loads(open(out.name).read())
 
     def http(self, host, path, method="GET", body=None, headers=None):
@@ -294,7 +294,7 @@ def long(live, checks):
     live.save(long={"mark": m, "at": at, "run": run})
     checks.ok("long delay: a message for 16 minutes from now is taken", str(sent.get("messageId", "")).startswith("msg_"), str(sent)[:200])
     checks.ok("long sleep: a run that sleeps 16 minutes starts", bool(run))
-    there = eventually(lambda: len(live.aws("scheduler", "list-schedules", "--group-name", "forkrail-queue").get("Schedules", [])) >= 2, 20)
+    there = eventually(lambda: len(live.aws("scheduler", "list-schedules", "--group-name", "orbit-queue").get("Schedules", [])) >= 2, 20)
     checks.ok("long: both wait as schedules of the queue's group", there)
 
 
@@ -382,7 +382,7 @@ def gave_up(live, checks):
 
 def private(live, checks):
     """What a visitor can do: nothing, however the route or the headers are spelled."""
-    forged = {"ce-type": "com.vercel.queue.v2beta", "ce-specversion": "1.0", "ce-vqsqueuename": "orders", "ce-vqsconsumergroup": "x", "ce-vqsmessageid": "msg_forged", "ce-vqsreceipthandle": "x", "ce-vqsdeliverycount": "1", "x-forkrail-delivery": "x", "content-type": "application/json"}
+    forged = {"ce-type": "com.vercel.queue.v2beta", "ce-specversion": "1.0", "ce-vqsqueuename": "orders", "ce-vqsconsumergroup": "x", "ce-vqsmessageid": "msg_forged", "ce-vqsreceipthandle": "x", "ce-vqsdeliverycount": "1", "x-orbit-delivery": "x", "content-type": "application/json"}
     host = live.host(live.one)
     ways = [("POST", "/api/orders"), ("POST", "/api/orders/"), ("POST", "/api/orders?x=1"), ("POST", "//api/orders"), ("POST", "/api/%6frders"), ("POST", "/api/./orders"), ("POST", "/x/../api/orders"), ("GET", "/api/orders"), ("PUT", "/api/orders"), ("POST", "/api/fail"), ("POST", FLOW), ("GET", FLOW), ("POST", FLOW + "/")]
     got = [(way, live.http(host, way[1], way[0], json.dumps({"mark": "forged"}) if way[0] != "GET" else None, forged)[0]) for way in ways]
@@ -424,7 +424,7 @@ def isolation(live, checks):
         checks.ok(f"isolation: {who} can't read a run", "error" in r, str(r)[:140])
         r = live.flow("resume", name, token=f"tok-{m}", payload={"n": 1})
         checks.ok(f"isolation: nor resume its hook", "error" in r, str(r)[:140])
-        store = lambda call, body: live.raw(f"/forkrail/v1/workflow/{call}", name, headers={"content-type": "application/json"}, body=json.dumps(body))
+        store = lambda call, body: live.raw(f"/orbit/v1/workflow/{call}", name, headers={"content-type": "application/json"}, body=json.dumps(body))
         reached = []
         for pk in (f"run/{run}", f"{live.one}/production/run/{run}", f"../../{live.one}/production/run/{run}", f"../production/run/{run}"):
             r = store("query", {"pk": pk, "limit": 10})
@@ -432,10 +432,10 @@ def isolation(live, checks):
                 reached.append(pk)
         checks.ok("isolation: nor its items by hand", not reached, str(reached))
         store("finish", {"run": run})
-        live.raw(f"/api/v3/topic/{ASK_TOPIC}", name, headers={"content-type": "application/json"}, body=json.dumps({"forkrail": "cancel", "runId": run}))
+        live.raw(f"/api/v3/topic/{ASK_TOPIC}", name, headers={"content-type": "application/json"}, body=json.dumps({"orbit": "cancel", "runId": run}))
     time.sleep(3)
     checks.ok("isolation: the run still waits after all of it", live.flow("status", run=run).get("status") == "running")
-    kept = live.aws("dynamodb", "get-item", "--table-name", "forkrail-workflows", "--key", json.dumps({"pk": {"S": f"{live.one}/waiting"}, "sk": {"S": run}}))
+    kept = live.aws("dynamodb", "get-item", "--table-name", "orbit-workflows", "--key", json.dumps({"pk": {"S": f"{live.one}/waiting"}, "sk": {"S": run}}))
     checks.ok("isolation: and is still on its project's list, which keeps its deployment", bool(kept.get("Item")))
     checks.ok("isolation: nothing crossed over", not live.seen("crossed"))
     r = live.flow("resume", token=f"tok-{m}", payload={"n": 41})
@@ -497,7 +497,7 @@ def rights(live, checks):
     who = live.aws("sts", "get-caller-identity")
     account = who["Account"]
     region = live.region()
-    queue, bucket = f"arn:aws:sqs:{region}:{account}:forkrail-queue", f"arn:aws:s3:::forkrail-queue-{account}-{region}"
+    queue, bucket = f"arn:aws:sqs:{region}:{account}:orbit-queue", f"arn:aws:s3:::orbit-queue-{account}-{region}"
     table = lambda name: f"arn:aws:dynamodb:{region}:{account}:table/{name}"
     ctx = lambda **kv: json.dumps([{"ContextKeyName": k.replace("_", ":", 1), "ContextKeyValues": [v], "ContextKeyType": "string"} for k, v in {"aws_RequestedRegion": region, **kv}.items()])
 
@@ -505,10 +505,10 @@ def rights(live, checks):
         got = live.aws("iam", "simulate-principal-policy", "--policy-source-arn", f"arn:aws:iam::{account}:role/{role}", "--action-names", action, "--resource-arns", resource, "--context-entries", ctx(**kv))
         return got["EvaluationResults"][0]["EvalDecision"] == "allowed"
 
-    there = {r["RoleName"] for r in live.aws("iam", "list-roles", "--query", "Roles[?starts_with(RoleName, `forkrail-`)].{RoleName: RoleName}")}
+    there = {r["RoleName"] for r in live.aws("iam", "list-roles", "--query", "Roles[?starts_with(RoleName, `orbit-`)].{RoleName: RoleName}")}
     print("     roles:", ", ".join(sorted(there)))
-    router = next(r for r in sorted(there) if r in ("forkrail-router", "forkrail-test"))
-    scheduler = f"arn:aws:iam::{account}:role/forkrail-queue-scheduler"
+    router = next(r for r in sorted(there) if r in ("orbit-router", "orbit-test"))
+    scheduler = f"arn:aws:iam::{account}:role/orbit-queue-scheduler"
     group = f"arn:aws:scheduler:{region}:{account}:schedule"
     asks = [
         (router, "sqs:ReceiveMessage", queue, {}, True),
@@ -516,39 +516,39 @@ def rights(live, checks):
         (router, "s3:PutObject", f"{bucket}/elsewhere/x", {}, False),
         (router, "s3:DeleteObject", f"{bucket}/queue/x/y", {}, False),
         (router, "sqs:PurgeQueue", queue, {}, False),
-        (router, "dynamodb:Query", table("forkrail-workflows"), {}, True),
-        (router, "dynamodb:Scan", table("forkrail-workflows"), {}, False),
-        (router, "dynamodb:DeleteTable", table("forkrail-workflows"), {}, False),
-        (router, "scheduler:CreateSchedule", f"{group}/forkrail-queue/x", {}, True),
+        (router, "dynamodb:Query", table("orbit-workflows"), {}, True),
+        (router, "dynamodb:Scan", table("orbit-workflows"), {}, False),
+        (router, "dynamodb:DeleteTable", table("orbit-workflows"), {}, False),
+        (router, "scheduler:CreateSchedule", f"{group}/orbit-queue/x", {}, True),
         (router, "scheduler:CreateSchedule", f"{group}/default/x", {}, False),
         (router, "iam:PassRole", scheduler, {"iam_PassedToService": "scheduler.amazonaws.com"}, True),
         (router, "iam:PassRole", scheduler, {"iam_PassedToService": "lambda.amazonaws.com"}, False),
-        (router, "iam:PassRole", f"arn:aws:iam::{account}:role/forkrail-control", {"iam_PassedToService": "scheduler.amazonaws.com"}, False),
-        ("forkrail-control", "sqs:SendMessage", queue, {}, True),
-        ("forkrail-control", "sqs:ReceiveMessage", queue, {}, False),
-        ("forkrail-control", "s3:DeleteObject", f"{bucket}/queue/x/gave-up/y/z", {}, True),
-        ("forkrail-control", "s3:DeleteObject", f"{bucket}/queue/x/y", {}, False),
-        ("forkrail-control", "s3:ListBucket", bucket, {"s3_prefix": "queue/x/gave-up/"}, True),
-        ("forkrail-control", "s3:ListBucket", bucket, {"s3_prefix": "queue/x/"}, False),
-        ("forkrail-control", "dynamodb:BatchWriteItem", table("forkrail-workflows"), {}, True),
-        ("forkrail-queue-scheduler", "sqs:SendMessage", queue, {}, True),
-        ("forkrail-queue-scheduler", "sqs:ReceiveMessage", queue, {}, False),
-        ("forkrail-queue-scheduler", "sqs:SendMessage", f"arn:aws:sqs:{region}:{account}:forkrail-schedules", {}, False),
+        (router, "iam:PassRole", f"arn:aws:iam::{account}:role/orbit-control", {"iam_PassedToService": "scheduler.amazonaws.com"}, False),
+        ("orbit-control", "sqs:SendMessage", queue, {}, True),
+        ("orbit-control", "sqs:ReceiveMessage", queue, {}, False),
+        ("orbit-control", "s3:DeleteObject", f"{bucket}/queue/x/gave-up/y/z", {}, True),
+        ("orbit-control", "s3:DeleteObject", f"{bucket}/queue/x/y", {}, False),
+        ("orbit-control", "s3:ListBucket", bucket, {"s3_prefix": "queue/x/gave-up/"}, True),
+        ("orbit-control", "s3:ListBucket", bucket, {"s3_prefix": "queue/x/"}, False),
+        ("orbit-control", "dynamodb:BatchWriteItem", table("orbit-workflows"), {}, True),
+        ("orbit-queue-scheduler", "sqs:SendMessage", queue, {}, True),
+        ("orbit-queue-scheduler", "sqs:ReceiveMessage", queue, {}, False),
+        ("orbit-queue-scheduler", "sqs:SendMessage", f"arn:aws:sqs:{region}:{account}:orbit-schedules", {}, False),
     ]
-    others = {"forkrail-worker", "forkrail-builder", "forkrail-dashboard", "forkrail-screenshot", "forkrail-notify"}
+    others = {"orbit-worker", "orbit-builder", "orbit-dashboard", "orbit-screenshot", "orbit-notify"}
     # The image optimizer's role is one a region, named after it.
-    for role in sorted(r for r in there if r in others or r.startswith("forkrail-image")):
-        for action, resource in (("sqs:SendMessage", queue), ("sqs:ReceiveMessage", queue), ("s3:GetObject", f"{bucket}/queue/x/y"), ("dynamodb:Query", table("forkrail-workflows")), ("dynamodb:GetItem", table("forkrail-workflows")), ("scheduler:CreateSchedule", f"{group}/forkrail-queue/x")):
+    for role in sorted(r for r in there if r in others or r.startswith("orbit-image")):
+        for action, resource in (("sqs:SendMessage", queue), ("sqs:ReceiveMessage", queue), ("s3:GetObject", f"{bucket}/queue/x/y"), ("dynamodb:Query", table("orbit-workflows")), ("dynamodb:GetItem", table("orbit-workflows")), ("scheduler:CreateSchedule", f"{group}/orbit-queue/x")):
             asks.append((role, action, resource, {}, False))
     with cf.ThreadPoolExecutor(3) as pool:
         got = list(pool.map(lambda a: may(a[0], a[1], a[2], **a[3]), asks))
     wrong = [f"{r} {a} {res.split(':')[-1]} {kv or ''}: {'may' if g else 'may not'}" for (r, a, res, kv, want), g in zip(asks, got) if g != want]
     checks.ok(f"rights: {len(asks)} questions of IAM's simulator answered as meant", not wrong, "; ".join(wrong))
     # Beyond a role's own rights, the queue and the bucket name who may come in at all.
-    for what, words in (("queue", ("sqs", "get-queue-attributes", "--queue-url", f"https://sqs.{region}.amazonaws.com/{account}/forkrail-queue", "--attribute-names", "Policy")), ("bucket", ("s3api", "get-bucket-policy", "--bucket", bucket.split(":::")[1]))):
+    for what, words in (("queue", ("sqs", "get-queue-attributes", "--queue-url", f"https://sqs.{region}.amazonaws.com/{account}/orbit-queue", "--attribute-names", "Policy")), ("bucket", ("s3api", "get-bucket-policy", "--bucket", bucket.split(":::")[1]))):
         got = live.aws(*words)
         policy = json.loads((got.get("Attributes") or got)["Policy"])
-        checks.ok(f"rights: the {what}'s own policy refuses everyone else", any(s["Effect"] == "Deny" and "forkrail-control" in json.dumps(s.get("Condition", {})) for s in policy["Statement"]))
+        checks.ok(f"rights: the {what}'s own policy refuses everyone else", any(s["Effect"] == "Deny" and "orbit-control" in json.dumps(s.get("Condition", {})) for s in policy["Statement"]))
 
 
 CHECKS = {f.__name__: f for f in (long, deliver, options, turns, gave_up, private, isolation, runs, paused, rights)}
@@ -593,8 +593,8 @@ def late(live):
     if got:
         checks.ok("long delay: the message came when due", LONG_S - 2 <= got[0]["at"] / 1000 - long["at"] < LONG_S + 10, f"{got[0]['at'] / 1000 - long['at']:.0f} s")
     else:
-        checks.ok("long delay: the message came when due", False, "not in any environment's memory: look at `forkrail queues inspect`")
-    left = live.aws("scheduler", "list-schedules", "--group-name", "forkrail-queue").get("Schedules", [])
+        checks.ok("long delay: the message came when due", False, "not in any environment's memory: look at `orbit queues inspect`")
+    left = live.aws("scheduler", "list-schedules", "--group-name", "orbit-queue").get("Schedules", [])
     checks.ok("long: the schedules are gone once used", not left, f"{len(left)} left")
     if "paused" in live.state:
         checks.ok("budget: resumed, the message that was due while paused came", bool(live.seen(live.state["paused"]["mark"])))
@@ -606,10 +606,10 @@ def forget(live):
     ended and a message given up on: control's rights must be enough, and nothing may be left."""
     checks = Checks()
     region = live.region()
-    bucket = f"forkrail-queue-{live.aws('sts', 'get-caller-identity')['Account']}-{region}"
+    bucket = f"orbit-queue-{live.aws('sts', 'get-caller-identity')['Account']}-{region}"
 
     def left(name):
-        items = live.aws("dynamodb", "scan", "--table-name", "forkrail-workflows", "--filter-expression", "begins_with(pk, :p)", "--expression-attribute-values", json.dumps({":p": {"S": f"{name}/"}}), "--projection-expression", "pk, sk").get("Items", [])
+        items = live.aws("dynamodb", "scan", "--table-name", "orbit-workflows", "--filter-expression", "begins_with(pk, :p)", "--expression-attribute-values", json.dumps({":p": {"S": f"{name}/"}}), "--projection-expression", "pk, sk").get("Items", [])
         kept = live.aws("s3api", "list-objects-v2", "--bucket", bucket, "--prefix", f"queue/{name}/gave-up/").get("Contents", [])
         return len(items), len(kept)
 
@@ -675,7 +675,7 @@ def main():
     p.add_argument("dir")
     p.add_argument("--domain", default="")
     p.add_argument("--prefix", default="jobs-")
-    p.add_argument("--cli", default="forkrail --aws")
+    p.add_argument("--cli", default="orbit --aws")
     p.add_argument("--aws", default="aws")
     p.add_argument("--only", default="")
     p.add_argument("--server", action="store_true", help=SERVER)

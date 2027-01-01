@@ -1,4 +1,4 @@
-// forkrail, for Next.js 13.5 to 14.2: gives the build's config forkrail's cache handler without a
+// orbit, for Next.js 13.5 to 14.2: gives the build's config orbit's cache handler without a
 // change to the project's next.config.
 //
 // These versions take a cache handler only from the config file (`cacheHandler` on 14.1 and 14.2,
@@ -8,14 +8,14 @@
 // only), which wraps Next's own config loader: the config it returns names the handler and turns
 // Next's in-process page memory off, unless the project names a handler of its own.
 //
-// The handler it names (FORKRAIL_NEXT_CACHE_STUB) is a two-line file the CLI writes into the
-// project's `node_modules/.forkrail/`, where Next's file tracing finds it for the standalone
-// folder: forkrail's class in a worker, Next's own file cache during the build.
+// The handler it names (ORBIT_NEXT_CACHE_STUB) is a two-line file the CLI writes into the
+// project's `node_modules/.orbit/`, where Next's file tracing finds it for the standalone
+// folder: orbit's class in a worker, Next's own file cache during the build.
 'use strict'
 const Module = require('node:module')
 const path = require('node:path')
 
-const stub = process.env.FORKRAIL_NEXT_CACHE_STUB
+const stub = process.env.ORBIT_NEXT_CACHE_STUB
 const CONFIG = path.join('next', 'dist', 'server', 'config.js')
 
 function patch(config, version) {

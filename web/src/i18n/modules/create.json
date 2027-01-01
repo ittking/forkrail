@@ -1,7 +1,7 @@
 {
   "newProjectPageTitle": [
-    "New project – forkrail",
-    "新建项目 – forkrail"
+    "New project – orbit",
+    "新建项目 – orbit"
   ],
   "newProject": [
     "New project",
@@ -12,16 +12,16 @@
     "导入 Git 仓库、从终端部署或上传文件夹。现有的 vercel.json 无需修改。"
   ],
   "cliPageTitle": [
-    "Sign in a terminal – forkrail",
-    "登录终端 – forkrail"
+    "Sign in a terminal – orbit",
+    "登录终端 – orbit"
   ],
   "cliTitle": [
     "Sign in a terminal",
     "登录终端"
   ],
   "cliGetCode": [
-    "Run forkrail login in a terminal, then type the code it shows.",
-    "在终端运行 forkrail login，然后输入终端显示的验证码。"
+    "Run orbit login in a terminal, then type the code it shows.",
+    "在终端运行 orbit login，然后输入终端显示的验证码。"
   ],
   "cliCodeLabel": [
     "The code your terminal shows",
@@ -32,8 +32,8 @@
     "终端已登录"
   ],
   "cliSignedInInfo": [
-    "Go back to it: forkrail is ready there. You can close this tab.",
-    "请返回终端，forkrail 已经就绪。你可以关闭此标签页。"
+    "Go back to it: orbit is ready there. You can close this tab.",
+    "请返回终端，orbit 已经就绪。你可以关闭此标签页。"
   ],
   "refused": [
     "Refused",
@@ -48,8 +48,8 @@
     "允许此终端登录吗？"
   ],
   "cliAllowInfo": [
-    "A terminal ran forkrail login and is waiting for your answer.",
-    "有一个终端运行了 forkrail login，正在等待你的确认。"
+    "A terminal ran orbit login and is waiting for your answer.",
+    "有一个终端运行了 orbit login，正在等待你的确认。"
   ],
   "continue": [
     "Continue",
@@ -68,8 +68,8 @@
     "拒绝"
   ],
   "cliCodeInvalid": [
-    "No login is waiting with that code. Codes last ten minutes and work once. Run <command>forkrail login</command> again.",
-    "找不到与此验证码匹配的登录请求。验证码有效期为十分钟且只能使用一次。请重新运行 <command>forkrail login</command>。"
+    "No login is waiting with that code. Codes last ten minutes and work once. Run <command>orbit login</command> again.",
+    "找不到与此验证码匹配的登录请求。验证码有效期为十分钟且只能使用一次。请重新运行 <command>orbit login</command>。"
   ],
   "cliAccountHint": [
     "It’s listed under <account>Account</account>, where you can sign it out.",
@@ -108,8 +108,8 @@
     "仅当<terminal>你自己的终端</terminal>显示此验证码时才允许登录。它将以 <account>{{account}}</account> 的身份操作，拥有此团队的{{role}}权限。它可以{{permissions}}。你可以随时在账户中将此终端退出登录。"
   ],
   "oauthPageTitle": [
-    "Connect an app – forkrail",
-    "连接应用 – forkrail"
+    "Connect an app – orbit",
+    "连接应用 – orbit"
   ],
   "oauthTitle": [
     "Connect an app",
@@ -120,8 +120,8 @@
     "无法连接此应用"
   ],
   "oauthRequest": [
-    "An app asks to use Forkrail as you.",
-    "有应用请求以你的身份使用 Forkrail。"
+    "An app asks to use Orbit as you.",
+    "有应用请求以你的身份使用 Orbit。"
   ],
   "oauthBack": [
     "Back to the app",
@@ -196,8 +196,8 @@
     "应用未提供身份标识（缺少 client_id）。"
   ],
   "oauthUnknownClient": [
-    "That app isn’t known here: its registration has ended, or its details couldn’t be read. Add Forkrail to it again.",
-    "无法识别此应用。注册可能已过期，也可能无法读取注册信息。请重新将 Forkrail 添加到该应用。"
+    "That app isn’t known here: its registration has ended, or its details couldn’t be read. Add Orbit to it again.",
+    "无法识别此应用。注册可能已过期，也可能无法读取注册信息。请重新将 Orbit 添加到该应用。"
   ],
   "oauthMissingRedirect": [
     "The app didn’t say where to go back to (no redirect_uri).",
@@ -240,12 +240,12 @@
     "它将以 <account>{{account}}</account> 的身份在 <team>{{team}}</team> 中操作，并拥有{{role}}权限。它可以{{permissions}}。你可以随时在账户中断开连接。连接在最后一次使用 90 天后自动失效。"
   ],
   "protectionTitle": [
-    "Protected deployment – Forkrail",
-    "受保护的部署 – Forkrail"
+    "Protected deployment – Orbit",
+    "受保护的部署 – Orbit"
   ],
   "protectionFooter": [
-    "Protected by Forkrail Deployment Protection",
-    "由 Forkrail 部署保护提供防护"
+    "Protected by Orbit Deployment Protection",
+    "由 Orbit 部署保护提供防护"
   ],
   "protectionNotFound": [
     "Not found",
@@ -672,16 +672,16 @@
     "值"
   ],
   "repoMissing": [
-    "Missing a repository? <access>Change what forkrail can read on GitHub</access>",
-    "找不到仓库？<access>在 GitHub 上调整 forkrail 的读取权限</access>"
+    "Missing a repository? <access>Change what orbit can read on GitHub</access>",
+    "找不到仓库？<access>在 GitHub 上调整 orbit 的读取权限</access>"
   ],
   "envKeyFormat": [
     "Letters, digits and underscores, not starting with a digit.",
     "仅限字母、数字和下划线，且不能以数字开头。"
   ],
   "envKeyReserved": [
-    "Kept for the platform: AWS_LAMBDA_*, FORKRAIL_*, PATH, HOME, TZ and the like.",
-    "此名称由平台保留，例如 AWS_LAMBDA_*、FORKRAIL_*、PATH、HOME 和 TZ。"
+    "Kept for the platform: AWS_LAMBDA_*, ORBIT_*, PATH, HOME, TZ and the like.",
+    "此名称由平台保留，例如 AWS_LAMBDA_*、ORBIT_*、PATH、HOME 和 TZ。"
   ],
   "envKeyRequired": [
     "A value needs a key.",
@@ -888,8 +888,8 @@
     "Claude 和 ChatGPT 聊天应用"
   ],
   "agentSetupDescription": [
-    "Each agent runs the MCP server <server>forkrail mcp</server> that comes with the CLI. Install the CLI and run <login /> first, or let the agent sign in when it needs to.",
-    "每个智能体都使用 CLI 自带的 MCP 服务器 <server>forkrail mcp</server>。请先安装 CLI 并运行 <login />，也可以等智能体需要时再登录。"
+    "Each agent runs the MCP server <server>orbit mcp</server> that comes with the CLI. Install the CLI and run <login /> first, or let the agent sign in when it needs to.",
+    "每个智能体都使用 CLI 自带的 MCP 服务器 <server>orbit mcp</server>。请先安装 CLI 并运行 <login />，也可以等智能体需要时再登录。"
   ],
   "agentAdd": [
     "Add to {{agent}}",
@@ -1196,8 +1196,8 @@
     "此控制台未启用登录功能，因此没有可供终端登录的账户。"
   ],
   "cliExpired": [
-    "That code isn’t waiting any more. Run `forkrail login` again.",
-    "此验证码已失效。请重新运行 `forkrail login`。"
+    "That code isn’t waiting any more. Run `orbit login` again.",
+    "此验证码已失效。请重新运行 `orbit login`。"
   ],
   "domainPublicSuffix": [
     "{{domain}} is a public suffix (like co.uk) and can’t be registered as a domain.",

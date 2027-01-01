@@ -1,5 +1,5 @@
 //! A program that runs beside its deployment's app for as long as that's production
-//! (`forkrail_common::daemons`), in a box of its own on a server. The box's one invocation is the
+//! (`orbit_common::daemons`), in a box of its own on a server. The box's one invocation is the
 //! program's life: it starts once the tunnel is up, so what it needs of the router is there (the
 //! queues, purges), its output is the deployment's log as an app's is, and when it ends the
 //! invocation does. The router makes a new box to start it again.
@@ -10,7 +10,7 @@ use std::process::ExitStatus;
 use std::sync::Arc;
 use std::time::Duration;
 
-use forkrail_common::daemons::{FOLDER, RUN_ENV, Run};
+use orbit_common::daemons::{FOLDER, RUN_ENV, Run};
 use tokio::process::Command;
 use tokio::sync::watch;
 use tracing::info;
@@ -99,7 +99,7 @@ impl Daemon {
         // SAFETY: plain syscalls on a process this runtime started and hasn't seen the end of.
         unsafe { libc::kill(pid, libc::SIGTERM) };
         if tokio::time::timeout(Duration::from_secs(self.run.grace_s.into()), self.exited()).await.is_err() {
-            logs::push("stderr", format!("forkrail: it hadn't ended {} s after it was told to (SIGTERM), and was killed", self.run.grace_s), None);
+            logs::push("stderr", format!("orbit: it hadn't ended {} s after it was told to (SIGTERM), and was killed", self.run.grace_s), None);
             // SAFETY: as above; it leads a group of its own.
             unsafe { libc::killpg(pid, libc::SIGKILL) };
             self.exited().await;
@@ -164,8 +164,8 @@ fn command(package: &Path, run: &Run) -> Result<Command, String> {
         let folders = std::env::split_paths(&own).filter(|p| !p.as_os_str().is_empty()).chain([project.clone(), python]);
         command.env("PYTHONPATH", std::env::join_paths(folders).map_err(|e| e.to_string())?);
     }
-    if let Ok(cert) = std::env::var(forkrail_common::own_cert::ENV) {
-        let trust = forkrail_common::own_cert::trust(&cert, &std::env::temp_dir()).map_err(|e| e.to_string())?;
+    if let Ok(cert) = std::env::var(orbit_common::own_cert::ENV) {
+        let trust = orbit_common::own_cert::trust(&cert, &std::env::temp_dir()).map_err(|e| e.to_string())?;
         command.envs(trust.into_iter().filter(|(name, _)| !crate::userenv::is_set(name)));
     }
     Ok(command)
@@ -202,7 +202,7 @@ mod tests {
     use super::*;
 
     fn package(files: &[(&str, &str)]) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("forkrail-daemon-{}", forkrail_common::random_hex(6)));
+        let dir = std::env::temp_dir().join(format!("orbit-daemon-{}", orbit_common::random_hex(6)));
         for (name, text) in files {
             let path = dir.join(name);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();

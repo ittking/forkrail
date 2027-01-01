@@ -1,4 +1,4 @@
-//! What forkrail takes from a project's `vercel.json`, and what kind of project it is:
+//! What orbit takes from a project's `vercel.json`, and what kind of project it is:
 //!
 //! - **An API**: a function's entry (`builds`, `functions`, or `api/main.py` / `server.mjs`), its
 //!   memory and maxDuration, whether it runs on concurrent compute (`fluid`), and `public/` for
@@ -9,8 +9,8 @@
 //! - **A static site**: a framework's build output, or the folder itself (no function at all).
 //!
 //! Every kind takes Vercel's routing keys (`redirects`, `rewrites`, `headers`, `cleanUrls`,
-//! `trailingSlash`, `routes`), compiled into a program the router runs (`forkrail_common::rules`).
-//! Keys forkrail doesn't understand are refused rather than silently ignored, so a deployment
+//! `trailingSlash`, `routes`), compiled into a program the router runs (`orbit_common::rules`).
+//! Keys orbit doesn't understand are refused rather than silently ignored, so a deployment
 //! never behaves differently from Vercel without saying so.
 //!
 //! Two keys say which pushes to a connected repository deploy at all, as on Vercel:
@@ -21,10 +21,10 @@
 use std::path::Path;
 
 use anyhow::{Context, Result, bail};
-use forkrail_common::rules::{self, Program};
+use orbit_common::rules::{self, Program};
 use serde_json::{Map, Value};
 
-use forkrail_common::schedules::{self as sched, Cron, Schedule};
+use orbit_common::schedules::{self as sched, Cron, Schedule};
 
 use crate::backends::{self, Backend};
 use crate::build_settings::{self, BuildSettings};
@@ -111,7 +111,7 @@ pub struct Spec {
     /// Concurrent compute, from `fluid` (Vercel's key for its own version), if set: `false` runs one
     /// request per worker, as Vercel does with fluid compute off.
     pub concurrent: Option<bool>,
-    /// Things forkrail does differently from Vercel, worth telling the user.
+    /// Things orbit does differently from Vercel, worth telling the user.
     pub warnings: Vec<String>,
     /// The `vercel.json` it came from, kept in the deployment record.
     pub config: Option<Value>,
@@ -130,10 +130,10 @@ pub struct Spec {
     /// `crons` and `schedules`: requests made to the production deployment on a cron expression.
     pub schedules: Vec<Schedule>,
     /// `functions`' queue triggers (`experimentalTriggers`): routes the deployment's queue messages
-    /// are posted to (`forkrail_common::queue`).
-    pub queues: Vec<forkrail_common::queue::Consumer>,
+    /// are posted to (`orbit_common::queue`).
+    pub queues: Vec<orbit_common::queue::Consumer>,
     /// `daemons`: programs that run beside the app for as long as it's production (`daemons.rs`).
-    pub daemons: Vec<forkrail_common::daemons::Daemon>,
+    pub daemons: Vec<orbit_common::daemons::Daemon>,
     /// The backend preset that found the entry, if one did.
     pub backend: Option<Backend>,
     /// The version of its language the function runs (Python, Node), and its Lambda runtime. None
@@ -202,7 +202,7 @@ impl Spec {
     }
 }
 
-/// Keys any project may have: ones that change nothing about how it runs on forkrail, the git
+/// Keys any project may have: ones that change nothing about how it runs on orbit, the git
 /// keys, the routing keys, Image Optimization's `images` (checked at build, see `build::images`)
 /// and `proxy` (Routing Middleware: the build says where it can run, middleware.rs).
 const COMMON_KEYS: [&str; 11] = ["$schema", "version", "name", "regions", "github", "devCommand", "git", "ignoreCommand", "bulkRedirectsPath", "images", "proxy"];
@@ -223,9 +223,9 @@ const FUNCTION_KEYS: [&str; 3] = ["memory", "maxDuration", "experimentalTriggers
 const SCHEDULE_KEYS: [&str; 2] = ["crons", "schedules"];
 /// A project of any kind may have programs that run beside it (`daemons.rs`).
 const ANY_KIND: [&str; 1] = [crate::daemons::KEY];
-/// Keys of Vercel's that a later part of forkrail brings, and what to tell the user meanwhile.
+/// Keys of Vercel's that a later part of orbit brings, and what to tell the user meanwhile.
 const LATER: [(&str, &str); 4] = [
-    ("skipMiddlewareRequestBody", "a middleware gets the request's body on forkrail; this setting isn't supported yet"),
+    ("skipMiddlewareRequestBody", "a middleware gets the request's body on orbit; this setting isn't supported yet"),
     ("functionFailoverRegions", "function failover regions aren't supported yet"),
     ("bunVersion", "the Bun runtime isn't supported yet"),
     ("public", "Vercel no longer supports `public` either: deployments are public unless Deployment Protection says otherwise"),
@@ -272,7 +272,7 @@ fn check_keys(top: &Map<String, Value>, kind: Kind, what: &str) -> Result<()> {
         if let Some((_, why)) = LATER.iter().find(|(k, _)| k == key) {
             bail!("`{key}`: {why}");
         }
-        bail!("`{key}` isn't supported for {what} (forkrail understands {}, the routing keys and {})", own.join(", "), COMMON_KEYS.join(", "));
+        bail!("`{key}` isn't supported for {what} (orbit understands {}, the routing keys and {})", own.join(", "), COMMON_KEYS.join(", "));
     }
     if let Some(version) = top.get("version")
         && version != 2
@@ -314,7 +314,7 @@ pub fn load_config(dir: &Path) -> Result<Option<(&'static str, Value)>> {
 /// `load_config` without running anything: a `vercel.ts` (or `.js` …) is the repository's code,
 /// run only in a builder, so outside one it can't be read. What decides a push before it's built
 /// (`push_deploys`, `github_keys`) runs where the commit is fetched, which may be a person's
-/// own machine with their credentials (`forkrail git deploy`).
+/// own machine with their credentials (`orbit git deploy`).
 pub fn load_static_config(dir: &Path) -> Result<Option<(&'static str, Value)>> {
     Ok(load_config_ordered(dir, false)?.map(|(name, value, _)| (name, value)))
 }
@@ -404,10 +404,10 @@ fn keys_in_order(text: &str, key: &str) -> Option<Vec<String>> {
 
 /// Run a `vercel.ts` (or `.js`...) with Node and take the `config` it exports (or its default
 /// export), as JSON. Node strips its types. If it imports `@vercel/config` before the project's
-/// packages are installed, that one package is installed in a cache of forkrail's and the file run
+/// packages are installed, that one package is installed in a cache of orbit's and the file run
 /// again.
 fn run_config(dir: &Path, name: &str) -> Result<String> {
-    // Resolve `@vercel/config` from forkrail's cache when the project hasn't got it.
+    // Resolve `@vercel/config` from orbit's cache when the project hasn't got it.
     const HOOKS: &str = r#"let fallback; export async function initialize(d) { fallback = d }
 export async function resolve(s, c, next) { try { return await next(s, c) } catch (e) { if (fallback && s.startsWith('@vercel/config')) return next(s, { ...c, parentURL: fallback }); throw e } }"#;
     const RUN: &str = r#"import { register } from 'node:module'; import { pathToFileURL } from 'node:url';
@@ -417,8 +417,8 @@ const m = await import(pathToFileURL(file).href);
 let config = m.config ?? m.default?.config ?? m.default;
 if (typeof config === 'function') config = config();
 config = await config;
-process.stdout.write('\n\u0000forkrail-config\u0000' + JSON.stringify(config ?? null));"#;
-    let cache = std::env::temp_dir().join("forkrail-vercel-config");
+process.stdout.write('\n\u0000orbit-config\u0000' + JSON.stringify(config ?? null));"#;
+    let cache = std::env::temp_dir().join("orbit-vercel-config");
     let fallback = format!("file://{}/package.json", cache.display());
     let run = || -> Result<(bool, String, String)> {
         let mut child = std::process::Command::new("node")
@@ -482,7 +482,7 @@ process.stdout.write('\n\u0000forkrail-config\u0000' + JSON.stringify(config ?? 
         let tail: Vec<&str> = err.lines().rev().take(12).collect::<Vec<_>>().into_iter().rev().collect();
         bail!("{name} failed to run:\n{}", tail.join("\n"));
     }
-    let Some((_, json)) = out.rsplit_once("\u{0}forkrail-config\u{0}") else { bail!("{name} ran but gave no configuration") };
+    let Some((_, json)) = out.rsplit_once("\u{0}orbit-config\u{0}") else { bail!("{name} ran but gave no configuration") };
     let value: Value = serde_json::from_str(json).with_context(|| format!("{name}: its config isn't plain JSON data"))?;
     if value.is_null() {
         bail!("{name} exports no `config`");
@@ -519,7 +519,7 @@ fn read_at(dir: &Path, preset: Option<&str>, settings: &BuildSettings, server: b
         spec.schedules = schedules(top)?;
         spec.queues = queues(top)?;
     }
-    let (daemons, warnings) = crate::daemons::read(spec.config.as_ref(), forkrail_common::routes::DEFAULT_MEMORY_MB, server)?;
+    let (daemons, warnings) = crate::daemons::read(spec.config.as_ref(), orbit_common::routes::DEFAULT_MEMORY_MB, server)?;
     spec.daemons = daemons;
     spec.warnings.extend(warnings);
     if spec.daemons.is_empty() {
@@ -537,10 +537,10 @@ fn read_at(dir: &Path, preset: Option<&str>, settings: &BuildSettings, server: b
 
 /// `functions`' queue triggers: `{ "app/api/queue/route.ts": { "experimentalTriggers": [{ "type":
 /// "queue/v2beta", "topic": … }] } }`, each a consumer at the route its file serves, named as
-/// Vercel names it (`forkrail_common::queue`). A file with triggers must be one file, not a
+/// Vercel names it (`orbit_common::queue`). A file with triggers must be one file, not a
 /// pattern: its name is the consumer group's.
-pub fn queues(top: &Map<String, Value>) -> Result<Vec<forkrail_common::queue::Consumer>> {
-    use forkrail_common::queue;
+pub fn queues(top: &Map<String, Value>) -> Result<Vec<orbit_common::queue::Consumer>> {
+    use orbit_common::queue;
     let mut out = Vec::new();
     let Some(functions) = top.get("functions").and_then(Value::as_object) else { return Ok(out) };
     for (file, settings) in functions {
@@ -551,7 +551,7 @@ pub fn queues(top: &Map<String, Value>) -> Result<Vec<forkrail_common::queue::Co
         let file = file.trim_start_matches("./");
         let (found, skipped) = queue::consumers_of(triggers, file, &queue::path_of_file(file)).map_err(|e| anyhow::anyhow!("functions.{e}"))?;
         if let Some(kind) = skipped.first() {
-            bail!("functions.{file}.experimentalTriggers: `{kind}` triggers aren't run; forkrail runs `{}` (Vercel Queues)", queue::TRIGGER_TYPE);
+            bail!("functions.{file}.experimentalTriggers: `{kind}` triggers aren't run; orbit runs `{}` (Vercel Queues)", queue::TRIGGER_TYPE);
         }
         out.extend(found);
     }
@@ -736,8 +736,8 @@ fn find_spec(dir: &Path, preset: Option<&str>, settings: &BuildSettings) -> Resu
     };
     // The functions in `api/`, every file one, as Vercel's zero-config detection finds them.
     let found = backends::discover_functions(dir);
-    // One function, as forkrail has always run a project: `builds`; `functions` naming one file, or
-    // forkrail's own `api/main.py` or `server.mjs` without `functions`, when it's the only function
+    // One function, as orbit has always run a project: `builds`; `functions` naming one file, or
+    // orbit's own `api/main.py` or `server.mjs` without `functions`, when it's the only function
     // of its language in `api/` (a project of Vercel's with one function and a route to it).
     let has_functions = top.is_some_and(|c| c.contains_key("functions"));
     let named = top
@@ -754,7 +754,7 @@ fn find_spec(dir: &Path, preset: Option<&str>, settings: &BuildSettings) -> Resu
     }
     // What that has always taken: Python and JavaScript, not TypeScript.
     .filter(|e| Language::of(e).is_ok());
-    // A Next.js project's `functions` name its routes' source files, not a function of forkrail's.
+    // A Next.js project's `functions` name its routes' source files, not a function of orbit's.
     let next = backend_slug.is_none() && matches!(framework::detect(dir, detect_with.as_ref()), Ok(Some(f)) if f.next());
     let one_function = top.is_some_and(|c| c.contains_key("builds")) || (!next && legacy.as_deref().is_some_and(|e| found.alone(e)));
     // `builds` and `functions` name a function explicitly; otherwise a framework may build the app.
@@ -765,7 +765,7 @@ fn find_spec(dir: &Path, preset: Option<&str>, settings: &BuildSettings) -> Resu
         if framework.server() {
             if !found.is_empty() {
                 bail!(
-                    "{}: functions in api/ ({}) beside a {} server aren't supported yet: forkrail runs one or the other in a project so far",
+                    "{}: functions in api/ ({}) beside a {} server aren't supported yet: orbit runs one or the other in a project so far",
                     path.display(),
                     found.files().join(", "),
                     framework.name
@@ -824,7 +824,7 @@ fn without_framework(config: &Value) -> Value {
 /// a backend preset's one server. As Vercel decides by the project's framework setting:
 /// - a Python preset chosen (FastAPI, Flask, Django, Python) serves the app and turns per-file
 ///   Python functions off; the Node.js preset does the same for Node's. A function of another
-///   language beside it is refused (forkrail runs one language a project so far), as are Node
+///   language beside it is refused (orbit runs one language a project so far), as are Node
 ///   functions beside another Node server (Express, Hono, ...), which Vercel runs side by side;
 /// - "Other" (`"framework": null`), a static site's framework, or Rust: per-file functions;
 /// - nothing chosen: a static site found, or no backend found, means per-file functions. A Python
@@ -837,7 +837,7 @@ fn per_file(dir: &Path, found: &backends::Found, slug: Option<&str>, site: bool,
         if files.is_empty() {
             return Ok(false);
         }
-        bail!("{} functions in api/ ({}) beside the {server} server aren't supported yet: forkrail runs one or the other in a project so far", language.name(), files.join(", "))
+        bail!("{} functions in api/ ({}) beside the {server} server aren't supported yet: orbit runs one or the other in a project so far", language.name(), files.join(", "))
     };
     let others = |served: Language| -> Vec<String> {
         [Language::Node, Language::Python, Language::Go, Language::Rust].into_iter().filter(|l| *l != served).flat_map(|l| found.of(l)).collect()
@@ -850,7 +850,7 @@ fn per_file(dir: &Path, found: &backends::Found, slug: Option<&str>, site: bool,
         // The preset's own language's functions are off; any other's would need a second runtime.
         let rest = others(preset.language);
         if !rest.is_empty() {
-            bail!("functions in api/ ({}) beside the {} server aren't supported yet: forkrail runs one language a project so far", rest.join(", "), preset.name);
+            bail!("functions in api/ ({}) beside the {} server aren't supported yet: orbit runs one language a project so far", rest.join(", "), preset.name);
         }
         if preset.language == Language::Node && preset.slug != "node" {
             return not_yet(preset.name, Language::Node);
@@ -868,7 +868,7 @@ fn per_file(dir: &Path, found: &backends::Found, slug: Option<&str>, site: bool,
             let entry = backend.entry.split(':').next().unwrap_or(&backend.entry).to_owned();
             let layout = entry.starts_with("api/") && found.python.len() > 1 && found.python.iter().any(|f| f.file == entry);
             if !layout && !others(Language::Python).is_empty() {
-                bail!("functions in api/ ({}) beside the {} app ({entry}) aren't supported yet: forkrail runs one language a project so far; set \"framework\": null in vercel.json to serve each file in api/ as its own function", others(Language::Python).join(", "), backend.preset.name);
+                bail!("functions in api/ ({}) beside the {} app ({entry}) aren't supported yet: orbit runs one language a project so far; set \"framework\": null in vercel.json to serve each file in api/ as its own function", others(Language::Python).join(", "), backend.preset.name);
             }
             Ok(layout)
         }
@@ -883,7 +883,7 @@ fn per_file(dir: &Path, found: &backends::Found, slug: Option<&str>, site: bool,
 /// The most a maxDuration may be, and what `"max"` asks for: Lambda's limit.
 const MAX_DURATION_S: u64 = 900;
 
-/// The runtimes `functions.*.runtime` may name: each language's own, which forkrail runs anyway.
+/// The runtimes `functions.*.runtime` may name: each language's own, which orbit runs anyway.
 const OWN_RUNTIMES: [(&str, Language); 5] =
     [("@vercel/node", Language::Node), ("@vercel/python", Language::Python), ("@vercel/go", Language::Go), ("@vercel/rust", Language::Rust), ("vercel-rust", Language::Rust)];
 
@@ -931,7 +931,7 @@ fn functions_spec(dir: &Path, backend: Backend, mut site: Framework, config: Opt
                     match key.as_str() {
                         "memory" | "maxDuration" | "includeFiles" | "excludeFiles" | "runtime" | "experimentalTriggers" => {}
                         "architecture" if v == processor().name => {}
-                        "architecture" => bail!("functions.{pattern}.architecture: forkrail runs functions on {} here", processor().name),
+                        "architecture" => bail!("functions.{pattern}.architecture: orbit runs functions on {} here", processor().name),
                         _ => bail!("functions.{pattern}.{key} isn't supported yet"),
                     }
                 }
@@ -939,7 +939,7 @@ fn functions_spec(dir: &Path, backend: Backend, mut site: Framework, config: Opt
                     let Some(runtime) = runtime.as_str() else { bail!("functions.{pattern}.runtime must be a string") };
                     let name = runtime.rsplit_once('@').map_or(runtime, |(n, _)| n);
                     if !OWN_RUNTIMES.iter().any(|(own, l)| *own == name && *l == language) {
-                        bail!("functions.{pattern}.runtime: {runtime} isn't supported (forkrail runs {} functions with its own runtime; community runtimes aren't supported)", language.name());
+                        bail!("functions.{pattern}.runtime: {runtime} isn't supported (orbit runs {} functions with its own runtime; community runtimes aren't supported)", language.name());
                     }
                 }
                 let memory = value.get("memory").map(|m| int(m, &format!("functions.{pattern}.memory"), 128, 10240)).transpose()?.map(|m| m as u32);
@@ -1117,7 +1117,7 @@ fn git_keys(top: &Map<String, Value>) -> Result<Option<String>> {
     if let Some(git) = top.get("git") {
         let Some(git) = git.as_object() else { bail!("`git` must be an object") };
         if let Some(key) = git.keys().find(|k| *k != "deploymentEnabled") {
-            bail!("`git.{key}` isn't supported yet (forkrail understands git.deploymentEnabled)");
+            bail!("`git.{key}` isn't supported yet (orbit understands git.deploymentEnabled)");
         }
         match git.get("deploymentEnabled") {
             None | Some(Value::Bool(_)) => {}
@@ -1365,7 +1365,7 @@ fn parse_config(config: Value, exists: impl Fn(&str) -> bool) -> Result<Spec> {
     let routing = routing(Some(top), &rules::Function { entry: Some(entry.clone()), catch_all: false, ..Default::default() }, None)?;
     if !top.contains_key("routes") && !top.contains_key("rewrites") {
         warnings.push(format!(
-            "no catch-all route: forkrail sends every path to {entry}, where Vercel would serve it only at /{}",
+            "no catch-all route: orbit sends every path to {entry}, where Vercel would serve it only at /{}",
             entry.rsplit_once('.').map_or(entry.as_str(), |(stem, _)| stem)
         ));
     }
@@ -1385,7 +1385,7 @@ pub fn settings_of(config: Option<&Value>) -> (Option<u32>, Option<u64>, Option<
 
 /// `vercel.json`'s `regions`: the regions the deployment's functions run in, by AWS's names, in
 /// the order given and each once. Vercel's names (`iad1`, `fra1`) and AWS's (`us-east-1`) are both
-/// taken; one forkrail doesn't know, or an empty list, is refused, as Vercel refuses them. None
+/// taken; one orbit doesn't know, or an empty list, is refused, as Vercel refuses them. None
 /// without the key.
 pub fn regions(config: Option<&Value>) -> Result<Option<Vec<String>>> {
     let Some(value) = config.and_then(Value::as_object).and_then(|top| top.get("regions")) else { return Ok(None) };
@@ -1397,7 +1397,7 @@ pub fn regions(config: Option<&Value>) -> Result<Option<Vec<String>>> {
 fn entry_from_builds(builds: &Value, warnings: &mut Vec<String>) -> Result<String> {
     let Some(builds) = builds.as_array() else { bail!("`builds` must be an array") };
     let [build] = builds.as_slice() else {
-        bail!("`builds` has {} entries; forkrail deploys one function per project so far", builds.len())
+        bail!("`builds` has {} entries; orbit deploys one function per project so far", builds.len())
     };
     let Some(build) = build.as_object() else { bail!("`builds[0]` must be an object") };
     let src = file_path(build.get("src"), "builds[0].src")?;
@@ -1408,7 +1408,7 @@ fn entry_from_builds(builds: &Value, warnings: &mut Vec<String>) -> Result<Strin
     match build.get("use").and_then(Value::as_str) {
         None => {}
         Some(builder) if builder == wanted || builder.starts_with(&format!("{wanted}@")) => {}
-        Some(builder) => bail!("builds[0].use is {builder}; for {src} forkrail builds as {wanted}"),
+        Some(builder) => bail!("builds[0].use is {builder}; for {src} orbit builds as {wanted}"),
     }
     if let Some(config) = build.get("config").and_then(Value::as_object) {
         for key in config.keys().filter(|k| *k != "maxLambdaSize") {
@@ -1425,7 +1425,7 @@ fn entry_from_functions(functions: &Value) -> Result<(String, Option<u32>, Optio
     let Some(functions) = functions.as_object() else { bail!("`functions` must be an object") };
     let mut entries = functions.iter();
     let (Some((path, settings)), None) = (entries.next(), entries.next()) else {
-        bail!("`functions` has {} entries; forkrail deploys one function per project so far", functions.len())
+        bail!("`functions` has {} entries; orbit deploys one function per project so far", functions.len())
     };
     let entry = file_path(Some(&Value::String(path.clone())), "functions")?;
     let empty = Map::new();
@@ -1471,7 +1471,7 @@ mod tests {
     const API: &[&str] = &["api/main.py", "requirements.txt"];
 
     fn project(files: &[(&str, &str)]) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("forkrail-spec-{}", forkrail_common::random_hex(6)));
+        let dir = std::env::temp_dir().join(format!("orbit-spec-{}", orbit_common::random_hex(6)));
         std::fs::create_dir_all(&dir).unwrap();
         for (name, text) in files {
             let path = dir.join(name);
@@ -1510,7 +1510,7 @@ mod tests {
         assert_eq!((spec.entry.as_str(), spec.language, spec.runtime().as_str()), (crate::next::ENTRY, Language::Node, "nodejs22.x"));
         assert!(!spec.static_only() && spec.framework.as_ref().unwrap().next());
         assert_eq!(spec.describe(), "Next.js (Node 22)");
-        // Requests go to the files first, then Next's server: no routing program of forkrail's own.
+        // Requests go to the files first, then Next's server: no routing program of orbit's own.
         assert_eq!(spec.routing, None);
         // `functions` names its routes' source files (next.rs reads their settings): the project
         // stays a Next app, though the one file named is there.
@@ -1579,7 +1579,7 @@ mod tests {
         let spec = read_with(&flask, None, &s).unwrap();
         assert_eq!(spec.backend.as_ref().map(|b| b.preset.slug), Some("flask"));
         assert!(notes(&s, &spec).iter().all(|(warning, note)| *warning && note.contains("isn't used for")));
-        // Nor does forkrail's own api/main.py without a vercel.json change.
+        // Nor does orbit's own api/main.py without a vercel.json change.
         let api = project(&[("api/main.py", "app = 1\n")]);
         assert_eq!(read_with(&api, None, &s).unwrap().entry, read(&api).unwrap().entry);
     }
@@ -1627,14 +1627,14 @@ mod tests {
         assert!(!program.fallback);
         // Vercel's Go preset is a server, not functions.
         let server = project(&[("go.mod", "module x\n"), ("main.go", "package main\n\nfunc main() {}\n"), ("vercel.json", r#"{"framework": "go"}"#), ("api/index.go", "package handler\n")]);
-        assert_eq!(read(&server).unwrap().entry, ".forkrail/x");
+        assert_eq!(read(&server).unwrap().entry, ".orbit/x");
     }
 
     const FASTAPI_APP: &str = "from fastapi import FastAPI\napp = FastAPI()\n";
     const HANDLER: &str = "from http.server import BaseHTTPRequestHandler\n\nclass handler(BaseHTTPRequestHandler):\n    pass\n";
     const NODE_FN: &str = "export default function handler(req, res) { res.end('hi') }\n";
 
-    /// Which projects run one function, as forkrail always has, and which serve every file in
+    /// Which projects run one function, as orbit always has, and which serve every file in
     /// `api/` as its own.
     #[test]
     fn one_function_or_functions_in_api() {
@@ -1649,7 +1649,7 @@ mod tests {
         // files beside it don't make it several functions.
         let live = r#"{"version": 2, "functions": {"api/main.py": {"memory": 768}}, "routes": [{"src": "/(.*)", "dest": "api/main.py"}]}"#;
         assert_eq!(kind(&[("vercel.json", live), ("requirements.txt", "fastapi\n"), ("api/main.py", FASTAPI_APP), ("api/auth.js", NODE_FN), ("api/index.js", NODE_FN)]), "one: api/main.py");
-        // forkrail's own api/main.py, and a helper module beside it (not a function).
+        // orbit's own api/main.py, and a helper module beside it (not a function).
         assert_eq!(kind(&[("requirements.txt", "fastapi\n"), ("api/main.py", FASTAPI_APP), ("api/helpers.py", "def f():\n    pass\n")]), "one: api/main.py");
         // Two Python functions are two functions.
         assert_eq!(kind(&[("api/main.py", FASTAPI_APP), ("api/other.py", HANDLER)]), "Python functions: api/main.py api/other.py");
@@ -1666,7 +1666,7 @@ mod tests {
         let vite = r#"{"scripts": {"build": "vite build"}, "devDependencies": {"vite": "7"}}"#;
         assert_eq!(kind(&[("package.json", vite), ("requirements.txt", "fastapi\n"), ("api/index.py", FASTAPI_APP)]), "Python functions: api/index.py");
         assert_eq!(kind(&[("package.json", vite), ("api/hello.ts", NODE_FN), ("api/users/[id].ts", NODE_FN), ("api/_lib/db.ts", "")]), "Node functions: api/hello.ts api/users/[id].ts");
-        // forkrail's own server.mjs serves everything, as Vercel's Node.js preset would.
+        // orbit's own server.mjs serves everything, as Vercel's Node.js preset would.
         assert_eq!(kind(&[("server.mjs", "import http from 'node:http'\n"), ("api/hello.js", NODE_FN)]), "one: server.mjs");
         // `builds` names its one function.
         assert_eq!(kind(&[("vercel.json", r#"{"builds": [{"src": "api/main.py", "use": "@vercel/python"}]}"#), ("api/main.py", FASTAPI_APP), ("api/b.py", HANDLER)]), "one: api/main.py");
@@ -1784,7 +1784,7 @@ mod tests {
         let read = |json: &str| regions(Some(&serde_json::from_str::<Value>(json).unwrap()));
         assert_eq!(read(r#"{}"#).unwrap(), None);
         assert_eq!(read(r#"{"regions": ["fra1", "iad1", "fra1"]}"#).unwrap(), Some(vec!["eu-central-1".to_owned(), "us-east-1".to_owned()]));
-        // AWS's names too, as forkrail shows them.
+        // AWS's names too, as orbit shows them.
         assert_eq!(read(r#"{"regions": ["ap-southeast-2"]}"#).unwrap(), Some(vec!["ap-southeast-2".to_owned()]));
         for (json, says) in [
             (r#"{"regions": "iad1"}"#, "must be an array"),
@@ -1826,7 +1826,7 @@ mod tests {
             // two functions and a specific route
             (r#"{"functions": {"api/main.py": {"memory": 512}, "api/auth.js": {"memory": 1024}},
                  "routes": [{"src": "/api/auth", "dest": "api/auth.js"}, {"src": "/(.*)", "dest": "api/main.py"}]}"#, "2 entries"),
-            (r#"{"builds": [{"src": "api/main.py"}], "routes": [{"src": "/(", "dest": "api/main.py"}]}"#, "isn't one forkrail can run"),
+            (r#"{"builds": [{"src": "api/main.py"}], "routes": [{"src": "/(", "dest": "api/main.py"}]}"#, "isn't one orbit can run"),
             (r#"{"builds": [{"src": "api/main.py"}], "redirects": [{"source": "/a/:x", "destination": "/:y"}]}"#, "\":y\""),
             (r#"{"builds": [{"src": "api/main.py"}], "crons": {}}"#, "must be a list"),
             (r#"{"builds": [{"src": "api/main.py"}], "crons": [{"path": "api/x", "schedule": "* * * * *"}]}"#, "single /"),
@@ -1904,7 +1904,7 @@ mod tests {
     }
 
     fn folder(files: &[(&str, &str)]) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("forkrail-vercel-{}", forkrail_common::random_hex(6)));
+        let dir = std::env::temp_dir().join(format!("orbit-vercel-{}", orbit_common::random_hex(6)));
         for (name, text) in files {
             let path = dir.join(name);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -1953,7 +1953,7 @@ mod tests {
         assert!(format!("{err:#}").contains("keep one"), "{err:#}");
         // vercel.ts runs with Node, its types stripped; `config` may be computed, even awaited.
         let ts = "type C = { cleanUrls: boolean; redirects: { source: string; destination: string }[] };\n\
-                  const from: string = process.env.FORKRAIL_TEST_FROM ?? '/old';\n\
+                  const from: string = process.env.ORBIT_TEST_FROM ?? '/old';\n\
                   export const config: Promise<C> = Promise.resolve({ cleanUrls: true, redirects: [{ source: from, destination: '/' }] });\n";
         let spec = read(&folder(&[("index.html", "<p>"), ("vercel.ts", ts)])).unwrap();
         assert!(spec.routing.as_ref().is_some_and(|p| p.clean_urls && p.rule_count() > 0));
@@ -1961,7 +1961,7 @@ mod tests {
         assert!(format!("{err:#}").contains("nope"), "{err:#}");
     }
 
-    /// Installs `@vercel/config` from npm: `cargo test -p forkrail-cli -- --ignored vercel_config_helpers`.
+    /// Installs `@vercel/config` from npm: `cargo test -p orbit-cli -- --ignored vercel_config_helpers`.
     #[test]
     #[ignore]
     fn vercel_config_helpers() {

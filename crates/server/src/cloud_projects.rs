@@ -1,5 +1,5 @@
-//! The projects that Forkrail Cloud puts on this server: production of a project that its team runs
-//! here (`forkrail_common::connected`). Cloud says what production is to be, as often as it likes: a
+//! The projects that Orbit Cloud puts on this server: production of a project that its team runs
+//! here (`orbit_common::connected`). Cloud says what production is to be, as often as it likes: a
 //! version of the project, its env vars and settings, and which of its schedules are off. What isn't
 //! so yet is made so here, by the same steps as when someone deploys to this server.
 //!
@@ -18,17 +18,17 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Context, Result, bail};
-use forkrail_cli::deploy::{self, Ctx, PreviewEnv};
-use forkrail_cli::edge::update_routes;
-use forkrail_cli::project::{self, Change};
-use forkrail_cli::remote::{self, Built, PublishOptions, Start};
-use forkrail_cli::secrets::Secrets;
-use forkrail_cli::source::{Archive, BuildSource};
-use forkrail_cli::state::{self, DeploymentRecord, EnvTarget, Failure, GitCommit, Project, ROUTES_KEY, Status, Target, Via};
-use forkrail_cli::track::{self, LogEnd};
-use forkrail_cli::{env, place, schedules};
-use forkrail_common::protection::{Protection, ProtectionScope};
-use forkrail_common::routes::Routes;
+use orbit_cli::deploy::{self, Ctx, PreviewEnv};
+use orbit_cli::edge::update_routes;
+use orbit_cli::project::{self, Change};
+use orbit_cli::remote::{self, Built, PublishOptions, Start};
+use orbit_cli::secrets::Secrets;
+use orbit_cli::source::{Archive, BuildSource};
+use orbit_cli::state::{self, DeploymentRecord, EnvTarget, Failure, GitCommit, Project, ROUTES_KEY, Status, Target, Via};
+use orbit_cli::track::{self, LogEnd};
+use orbit_cli::{env, place, schedules};
+use orbit_common::protection::{Protection, ProtectionScope};
+use orbit_common::routes::Routes;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
@@ -139,7 +139,7 @@ pub async fn answer(ctx: &'static Ctx, request: &Value, server: &str) -> Result<
             let _turn = TURN.lock().await;
             leave(ctx, request["project"].as_str().context("bad request: no project")?).await
         }
-        _ => bail!("this server's Forkrail doesn't know that yet: upgrade it"),
+        _ => bail!("this server's Orbit doesn't know that yet: upgrade it"),
     }
 }
 
@@ -180,7 +180,7 @@ fn mark(mut routes: Routes, project: &str, clouds: bool) -> Routes {
 /// Where `put` got to: `source` (it has to be sent first), `building`, `failed` (and why) or `ready`.
 async fn put(ctx: &'static Ctx, mut p: Put, server: &str) -> Result<Value> {
     deploy::check_project(&p.project)?;
-    if p.project == forkrail_common::install::DASHBOARD_PROJECT {
+    if p.project == orbit_common::install::DASHBOARD_PROJECT {
         bail!("{} is this server's own dashboard: a project of that name can't run here", p.project);
     }
     let project = p.project.as_str();
@@ -394,7 +394,7 @@ async fn look(ctx: &Ctx) -> Result<Value> {
         let production = p.production.as_deref().and_then(|id| one.version(id)).map(str::to_owned);
         all.insert(project, json!({"production": production, "newest": newest}));
     }
-    Ok(json!({"projects": all, "version": forkrail_common::connected::release()}))
+    Ok(json!({"projects": all, "version": orbit_common::connected::release()}))
 }
 
 /// The server is no longer Cloud's: what's here of Cloud's projects runs there again.
@@ -403,7 +403,7 @@ pub async fn leave_all(ctx: &Ctx) {
     let projects = placed(ctx).await.map(|placed| placed.projects).unwrap_or_default();
     for project in projects.iter().filter(|(_, one)| !one.left).map(|(project, _)| project) {
         if let Err(e) = leave(ctx, project).await {
-            warn!(project, error = %format!("{e:#}"), "a project from Forkrail Cloud is still marked as one");
+            warn!(project, error = %format!("{e:#}"), "a project from Orbit Cloud is still marked as one");
         }
     }
 }

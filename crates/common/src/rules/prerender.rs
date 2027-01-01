@@ -48,7 +48,7 @@ pub struct Prerender {
     #[serde(default, rename = "passQuery", skip_serializing_if = "std::ops::Not::not")]
     pub pass_query: bool,
     /// The page served while none has been made yet: its key in the deployment's static manifest
-    /// (`forkrail_common::statics::fallback_key`).
+    /// (`orbit_common::statics::fallback_key`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fallback: Option<String>,
     /// The fallback's status and headers (`initialStatus`, `initialHeaders`).

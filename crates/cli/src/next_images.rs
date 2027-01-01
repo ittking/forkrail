@@ -19,7 +19,7 @@ use crate::package::{Entry, Source};
 /// `1` in the project's env vars keeps the library and the images' copies whatever the app looks
 /// like: for code that loads sharp by a name, or reads an image of `public/` by a path, that no
 /// trace can see, and for running a package without the router.
-pub const SETTING: &str = "FORKRAIL_NEXT_IMAGE_LIBRARY";
+pub const SETTING: &str = "ORBIT_NEXT_IMAGE_LIBRARY";
 
 /// Whether the build's variables ask for it.
 pub fn asked(env: &BTreeMap<String, String>) -> bool {
@@ -285,7 +285,7 @@ mod tests {
     fn manifest(with: impl FnOnce(&mut Manifest)) -> Manifest {
         let mut manifest: Manifest = serde_json::from_value(serde_json::json!({
             "format": 1, "nextVersion": "16.5.3", "source": "adapter", "buildId": "b1", "basePath": "", "assetPrefix": "",
-            "trailingSlash": false, "appDir": "", "distDir": ".next", "entry": ".forkrail/next.mjs",
+            "trailingSlash": false, "appDir": "", "distDir": ".next", "entry": ".orbit/next.mjs",
             "preview": {"id": "0123456789abcdef0123456789abcdef"}, "routes": {}, "functions": [], "prerenders": [], "prerenderFiles": "seed", "staticFiles": [],
             "images": {"loader": "default", "path": "/_next/image", "deviceSizes": [640, 1080], "imageSizes": [32, 64], "qualities": [75], "formats": ["image/webp"], "minimumCacheTTL": 14400, "unoptimized": false}
         }))

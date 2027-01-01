@@ -154,7 +154,7 @@ export const PARTNERS: Record<DbPartner, { label: string; kinds: DbKind[]; text:
   url: { label: 'Another provider', kinds: ['postgres', 'redis'], text: 'Any database you have: paste its connection string.', how: 'url' },
 }
 
-/** A region's city: `Frankfurt`, or the name itself for one forkrail doesn't list. */
+/** A region's city: `Frankfurt`, or the name itself for one orbit doesn't list. */
 export const regionCity = (region: string) => functionRegion(region)?.city ?? region
 
 /**

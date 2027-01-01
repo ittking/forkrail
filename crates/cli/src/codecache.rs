@@ -6,7 +6,7 @@
 //! A production deployment has two:
 //!
 //! - its own, made from itself: stored in each region its function runs in, where every new
-//!   environment downloads it as it starts (forkrail_common::codecache has where, the runtime's
+//!   environment downloads it as it starts (orbit_common::codecache has where, the runtime's
 //!   livecache.rs how). A published deployment never changes, and needn't: what's stored for it does.
 //! - the one it's published with, a layer: made from the production deployment before it, for the
 //!   starts before it has its own, and for the modules a start needs before the download is there.
@@ -16,12 +16,12 @@
 //!
 //! Its own is taken in rounds (`ROUNDS`): as it goes live, for what starting it compiles, and again
 //! as its requests have reached more of its code. A round asks its function for the cache
-//! (forkrail_common::CodeCacheRequest), and the environments that answer say what their app has
+//! (orbit_common::CodeCacheRequest), and the environments that answer say what their app has
 //! compiled by then. What they add is merged with what's stored: of a module both have, the one
-//! with more of its functions compiled. The rounds are messages of the queue `forkrail-code-cache`
+//! with more of its functions compiled. The rounds are messages of the queue `orbit-code-cache`
 //! (`begin`), which the control function reads (`take`), so nothing waits for one, however many
 //! projects deploy at once. The first and the last round also publish the result as a version of
-//! the project's layer `forkrail-cache-<project>` in each region, for the next deployment
+//! the project's layer `orbit-cache-<project>` in each region, for the next deployment
 //! (`newest`; lambda.rs `publish_package`). `state/code-cache/<project>.json` keeps those versions
 //! (`Kept`), the newest first; older ones are deleted but for the one before (`KEEP`), which a
 //! publish may have just picked.
@@ -32,7 +32,7 @@
 //! reach production. The app could have written anything into its answer: it's read as a pack
 //! within limits and written again (`unpacked`), and only ever goes back to its own project. To a
 //! project whose app was broken into, that's the way its next deployment could be too: one deployed
-//! with `FORKRAIL_CODE_CACHE=0` drops all the project has (`forget`), and it starts over. So does
+//! with `ORBIT_CODE_CACHE=0` drops all the project has (`forget`), and it starts over. So does
 //! one built without the build cache once it's production, which keeps the cache on: what was
 //! published before it is behind the project's floor (`before_floor`), never used or made again,
 //! and deleted by the next production deployment's first round (`drop_older`).
@@ -49,9 +49,9 @@ use aws_sdk_lambda::error::DisplayErrorContext;
 use aws_sdk_lambda::primitives::Blob;
 use aws_sdk_lambda::types::InvocationType;
 use base64::Engine;
-use forkrail_common::codecache::{self, MAX_LIVE_BYTES, PLACE_ENV, Place};
-use forkrail_common::install::{WORKER_ROLE, function_name, shared_role};
-use forkrail_common::{CODE_CACHE_ZIP_DIR, CodeCacheReport, CodeCacheRequest};
+use orbit_common::codecache::{self, MAX_LIVE_BYTES, PLACE_ENV, Place};
+use orbit_common::install::{WORKER_ROLE, function_name, shared_role};
+use orbit_common::{CODE_CACHE_ZIP_DIR, CodeCacheReport, CodeCacheRequest};
 use serde::{Deserialize, Serialize};
 
 use crate::deploy::Ctx;
@@ -75,7 +75,7 @@ const NODE_META: &str = "node";
 /// Layer versions kept per region: the newest, and the one a publish may have just picked.
 const KEEP: usize = 2;
 /// How a cache's layer versions are described: `<DESCRIPTION>: deployment <id>`.
-pub const DESCRIPTION: &str = "forkrail code cache";
+pub const DESCRIPTION: &str = "orbit code cache";
 /// The entries Node runs (the runtime's app.rs `NODE_EXTENSIONS`).
 const NODE_EXTENSIONS: [&str; 6] = ["mjs", "js", "cjs", "ts", "mts", "cts"];
 const STATE_PREFIX: &str = "state/code-cache/";
@@ -120,7 +120,7 @@ pub fn ships(target: Target, runtime: &str, entry: &str) -> bool {
 
 /// `0` in the project's env vars turns the cache off: the runtime uses none and gives none
 /// (its codecache.rs), so nothing is shipped either.
-pub const SETTING: &str = "FORKRAIL_CODE_CACHE";
+pub const SETTING: &str = "ORBIT_CODE_CACHE";
 
 pub fn turned_off(env: &BTreeMap<String, String>) -> bool {
     env.get(SETTING).is_some_and(|v| v.trim() == "0")
@@ -767,7 +767,7 @@ async fn delete(ctx: &Ctx, versions: impl IntoIterator<Item = (String, String)>)
             continue;
         };
         if let Err(e) = ctx.lambda_in(&region).delete_layer_version(layer, version).await {
-            crate::deploy::warn(&format!("{e:#}; `forkrail sweep` removes it"));
+            crate::deploy::warn(&format!("{e:#}; `orbit sweep` removes it"));
         }
     }
 }
@@ -782,7 +782,7 @@ pub async fn forget(ctx: &Ctx, project: &str) -> Result<()> {
             // One that can't be deleted now is no longer kept once the record below goes: the
             // sweep finds it.
             if let Err(e) = ctx.lambda_in(&region).delete_layer_version(layer, version).await {
-                crate::deploy::warn(&format!("{project}'s code cache in {region} is left for `forkrail sweep`: {e:#}"));
+                crate::deploy::warn(&format!("{project}'s code cache in {region} is left for `orbit sweep`: {e:#}"));
             }
         }
     }
@@ -811,7 +811,7 @@ fn unpacked(answer: &str) -> Result<Vec<u8>> {
     Ok(pack)
 }
 
-/// The layer that ships `pack`: at `/opt/forkrail-cache/cjs.pack`, read only.
+/// The layer that ships `pack`: at `/opt/orbit-cache/cjs.pack`, read only.
 fn layer(pack: &[u8]) -> Result<Vec<u8>> {
     use std::io::Write;
     let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
@@ -821,7 +821,7 @@ fn layer(pack: &[u8]) -> Result<Vec<u8>> {
     Ok(zip.finish()?.into_inner())
 }
 
-/// The cache's one file, under `CODE_CACHE_ZIP_DIR` (`/opt/forkrail-cache` once it's a layer).
+/// The cache's one file, under `CODE_CACHE_ZIP_DIR` (`/opt/orbit-cache` once it's a layer).
 const PACK: &str = "cjs.pack";
 
 #[cfg(test)]
@@ -851,7 +851,7 @@ mod tests {
         // As a layer: the one file, read only.
         let mut archive = zip::ZipArchive::new(std::io::Cursor::new(layer(&good).unwrap())).unwrap();
         assert_eq!(archive.len(), 1);
-        assert_eq!(archive.by_name("forkrail-cache/cjs.pack").unwrap().unix_mode(), Some(0o100444));
+        assert_eq!(archive.by_name("orbit-cache/cjs.pack").unwrap().unix_mode(), Some(0o100444));
     }
 
     #[test]
@@ -871,7 +871,7 @@ mod tests {
         let rec = |id: &str, seq: u64, no_cache: bool| -> DeploymentRecord {
             serde_json::from_value(serde_json::json!({
                 "id": id, "project": "shop", "target": "production", "created": "2026-12-24T18:00:00Z", "status": "ready",
-                "function": "forkrail-app-shop", "version": "3", "runtime": "nodejs24.x", "entry": "server.mjs", "seq": seq, "no_cache": no_cache,
+                "function": "orbit-app-shop", "version": "3", "runtime": "nodejs24.x", "entry": "server.mjs", "seq": seq, "no_cache": no_cache,
             }))
             .unwrap()
         };
@@ -933,11 +933,11 @@ mod tests {
     #[test]
     fn only_node_apps_have_a_code_cache() {
         assert!(node_app("nodejs24.x", "server.mjs"));
-        assert!(node_app("nodejs22.x", ".forkrail/functions.mjs"));
+        assert!(node_app("nodejs22.x", ".orbit/functions.mjs"));
         assert!(node_app("nodejs24.x", "dist/main.js"));
         assert!(node_app("nodejs24.x", ".next/standalone/server.js"));
         assert!(!node_app("python3.13", "api/main.py"));
-        assert!(!node_app("nodejs24.x", ".forkrail/functions.json"));
+        assert!(!node_app("nodejs24.x", ".orbit/functions.json"));
         assert!(!node_app("provided.al2023", "server"));
         assert!(!node_app("nodejs24.x", ""));
         // Production's only: a preview neither makes one nor gets one.
@@ -950,10 +950,10 @@ mod tests {
 
     #[test]
     fn the_newest_first_and_one_before_it() {
-        let kept: Kept = serde_json::from_str(r#"{"deployment":"d2","layers":{"us-east-1":["arn:aws:lambda:us-east-1:1:layer:forkrail-cache-shop:9","arn:aws:lambda:us-east-1:1:layer:forkrail-cache-shop:7"]}}"#).unwrap();
-        assert_eq!(kept.layers["us-east-1"][0], "arn:aws:lambda:us-east-1:1:layer:forkrail-cache-shop:9");
+        let kept: Kept = serde_json::from_str(r#"{"deployment":"d2","layers":{"us-east-1":["arn:aws:lambda:us-east-1:1:layer:orbit-cache-shop:9","arn:aws:lambda:us-east-1:1:layer:orbit-cache-shop:7"]}}"#).unwrap();
+        assert_eq!(kept.layers["us-east-1"][0], "arn:aws:lambda:us-east-1:1:layer:orbit-cache-shop:9");
         // Not the env layer: a function takes one version of each layer, and a sealed env is one.
-        assert_eq!((codecache::layer_name("shop"), forkrail_common::envfile::layer_name("shop")), ("forkrail-cache-shop".to_owned(), "forkrail-env-shop".to_owned()));
+        assert_eq!((codecache::layer_name("shop"), orbit_common::envfile::layer_name("shop")), ("orbit-cache-shop".to_owned(), "orbit-env-shop".to_owned()));
         assert_eq!(state_key("shop"), "state/code-cache/shop.json");
     }
 
@@ -961,9 +961,9 @@ mod tests {
     #[test]
     fn control_may_write_what_a_round_keeps() {
         let template = crate::install::stacks::template("control").unwrap();
-        let policy = template.split("ManagedPolicyName: forkrail-control-code-cache").nth(1).and_then(|rest| rest.split("\n  Function:").next()).unwrap();
+        let policy = template.split("ManagedPolicyName: orbit-control-code-cache").nth(1).and_then(|rest| rest.split("\n  Function:").next()).unwrap();
         for kept in [STATE_PREFIX, codecache::PREFIX] {
-            let statement = policy.split("- Sid: ").find(|s| s.contains(&format!("forkrail-artifacts-${{AWS::AccountId}}/{kept}*"))).unwrap_or_else(|| panic!("no statement for {kept}"));
+            let statement = policy.split("- Sid: ").find(|s| s.contains(&format!("orbit-artifacts-${{AWS::AccountId}}/{kept}*"))).unwrap_or_else(|| panic!("no statement for {kept}"));
             assert!(statement.contains("s3:PutObject") && statement.contains("s3:DeleteObject"), "{kept}");
         }
         // And publish, attach and delete the layers it keeps.
@@ -975,9 +975,9 @@ mod tests {
 
     /// The control side against a stand-in AWS:
     ///
-    ///   moto_server -p 5055   (with `127.0.0.1 forkrail-e2e.localhost forkrail-e2e-eu-west-1.localhost` in /etc/hosts)
+    ///   moto_server -p 5055   (with `127.0.0.1 orbit-e2e.localhost orbit-e2e-eu-west-1.localhost` in /etc/hosts)
     ///   AWS_ENDPOINT_URL=http://localhost:5055 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test \
-    ///   AWS_REGION=us-east-1 cargo test -p forkrail-cli --lib codecache_e2e -- --ignored --nocapture
+    ///   AWS_REGION=us-east-1 cargo test -p orbit-cli --lib codecache_e2e -- --ignored --nocapture
     #[test]
     #[ignore = "needs a stand-in AWS: moto_server on localhost:5055 (see its comment)"]
     fn codecache_e2e_rounds_are_stored_merged_and_deleted() {
@@ -987,14 +987,14 @@ mod tests {
     }
 
     async fn rounds_are_stored_merged_and_deleted() {
-        const BUCKET: &str = "forkrail-e2e";
+        const BUCKET: &str = "orbit-e2e";
         let aws = aws_config::defaults(aws_config::BehaviorVersion::latest()).load().await;
         let _ = aws_sdk_s3::Client::new(&aws).create_bucket().bucket(BUCKET).send().await;
         let _ = aws_sdk_iam::Client::new(&aws).create_role().role_name(WORKER_ROLE).assume_role_policy_document("{}").send().await;
         let ctx = &Ctx::connect(aws, "us-east-1", Some(BUCKET)).await.unwrap();
         crate::regions::ensure_code_bucket(ctx, "eu-west-1").await.unwrap();
         let queue = crate::schedules::sqs(ctx).create_queue().queue_name(codecache::QUEUE).send().await.unwrap().queue_url.unwrap();
-        let project = format!("cc-{}", forkrail_common::random_hex(3));
+        let project = format!("cc-{}", orbit_common::random_hex(3));
         let put = async |key: String, value: serde_json::Value| ctx.store.put_bytes(&key, serde_json::to_vec(&value).unwrap(), "application/json").await.unwrap();
         let id = format!("{project}-1a2b3c4d");
         let mut file = serde_json::to_value(crate::deploy::new_project(&project)).unwrap();
@@ -1012,9 +1012,9 @@ mod tests {
         let (name, place) = self::place(ctx, Target::Production, "nodejs24.x", "server.mjs", None, &rec.function, &id).await.unwrap();
         assert_eq!(name, PLACE_ENV);
         let key = Place::parse(&place).unwrap().key;
-        assert!(key.ends_with(&format!(":forkrail-app-{project}/{id}.pack.zst")), "{key}");
+        assert!(key.ends_with(&format!(":orbit-app-{project}/{id}.pack.zst")), "{key}");
         assert!(self::place(ctx, Target::Preview, "nodejs24.x", "server.mjs", None, &rec.function, &id).await.is_none());
-        assert!(self::place(ctx, Target::Production, "nodejs24.x", "server.mjs", Some("forkrail-own"), &rec.function, &id).await.is_none());
+        assert!(self::place(ctx, Target::Production, "nodejs24.x", "server.mjs", Some("orbit-own"), &rec.function, &id).await.is_none());
 
         // Going live sends the first round; one that isn't due yet is held back again.
         let next = async || {
@@ -1154,7 +1154,7 @@ mod tests {
         put(state::deployment_key(&after_id), after).await;
         let after_rec = crate::deploy::record(ctx, &after_id).await.unwrap();
         let after_round = |round| Round { deployment: after_id.clone(), round, since: 0 };
-        let behind = serde_json::json!({"deployment": id, "layers": {"eu-west-1": ["arn:aws:lambda:eu-west-1:123456789012:layer:forkrail-cache-gone:1"]}});
+        let behind = serde_json::json!({"deployment": id, "layers": {"eu-west-1": ["arn:aws:lambda:eu-west-1:123456789012:layer:orbit-cache-gone:1"]}});
         put(state_key(&project), behind.clone()).await;
         production(&after_id, Some(&floor)).await;
         assert_eq!(usable().await, None);
@@ -1166,7 +1166,7 @@ mod tests {
         keep(ctx, &after_rec, &after_round(0), true, vec![answer(&[('9', b"after")], 0)]).await.unwrap();
         let layers = newest(ctx, &project).await.unwrap();
         assert_eq!((layers.deployment.as_str(), layers.seq), (after_id.as_str(), 4));
-        assert!(layers.layers.values().all(|arn| !arn.contains("forkrail-cache-gone")), "{:?}", layers.layers);
+        assert!(layers.layers.values().all(|arn| !arn.contains("orbit-cache-gone")), "{:?}", layers.layers);
         assert_eq!(usable().await.as_deref(), Some(after_id.as_str()));
 
         // Rolled back to one from behind before the drop was done: it runs with the layer it was

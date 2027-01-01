@@ -1,7 +1,7 @@
 //! The log store by itself, to try and to compare with ClickHouse (tools/logs/compare.py):
 //! `serve FOLDER ADDRESS`, one user `t` with the password `t`.
 
-use forkrail_logs::{Config, Limits, Logs, User, Writes};
+use orbit_logs::{Config, Limits, Logs, User, Writes};
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() {

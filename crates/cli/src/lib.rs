@@ -1,5 +1,5 @@
-//! forkrail's CLI as a library: building and publishing deployments, and the install's state in S3.
-//! The `forkrail` command (main.rs) is the command line around it, and the install's control
+//! orbit's CLI as a library: building and publishing deployments, and the install's state in S3.
+//! The `orbit` command (main.rs) is the command line around it, and the install's control
 //! function (crates/control) runs the same code for the dashboard; the builder is to as well.
 
 pub mod agent;

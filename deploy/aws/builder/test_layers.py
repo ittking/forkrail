@@ -271,7 +271,7 @@ class Commands(unittest.TestCase):
     def test_the_licences_and_the_source_go_with_them(self):
         found = {m.name: content for m, content in self.layer(COMMANDS)}
         self.assertEqual(found["usr/share/licenses/git-core/COPYING"], b"GPL")
-        source = found["usr/share/licenses/forkrail-commands/SOURCE.txt"].decode()
+        source = found["usr/share/licenses/orbit-commands/SOURCE.txt"].decode()
         self.assertIn("\n  git-core\n  systemd-libs\n  tools\n", source)
         self.assertIn("  tar-1.34-1.amzn2023.0.4\n", layers.commands_source(["/x/tar-1.34-1.amzn2023.0.4.aarch64.rpm"]))
 

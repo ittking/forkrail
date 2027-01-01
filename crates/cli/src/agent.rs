@@ -1,9 +1,9 @@
 //! What a coding agent asks of an install, answered as data instead of printed: the MCP server
-//! (`forkrail mcp`, mcp.rs) and `--json` (main.rs) both answer from here. Everything goes
-//! through the install's API as the person signed in (`forkrail login`, api.rs), so an agent can
+//! (`orbit mcp`, mcp.rs) and `--json` (main.rs) both answer from here. Everything goes
+//! through the install's API as the person signed in (`orbit login`, api.rs), so an agent can
 //! do what its person may do and no more: their role decides, as in the dashboard.
 //!
-//! Nothing here prints to stdout: in `forkrail mcp` that's the protocol's own channel.
+//! Nothing here prints to stdout: in `orbit mcp` that's the protocol's own channel.
 //!
 //! A deploy is started, then waited for a while (`wait`): a build that's still going when the
 //! wait ends is answered as `building`, and `deployment` waits again. An agent's tools usually
@@ -39,7 +39,7 @@ const FAILED_TAIL: usize = 40;
 /// a command then, not a tool.
 static CLI: AtomicBool = AtomicBool::new(false);
 
-/// Say what to do next as `forkrail` commands, for `--json`.
+/// Say what to do next as `orbit` commands, for `--json`.
 pub fn for_cli() {
     CLI.store(true, Ordering::Relaxed);
 }
@@ -96,7 +96,7 @@ pub async fn deployments(client: &Client, project: &str, limit: usize) -> Result
     check_project(project)?;
     let list: Value = client.get(&format!("projects/{project}/deployments")).await?;
     let mut rows: Vec<Value> = list.get("deployments").and_then(Value::as_array).cloned().unwrap_or_default();
-    // Listed oldest first, as `forkrail ls` prints them.
+    // Listed oldest first, as `orbit ls` prints them.
     rows.sort_by(|a, b| b.get("created").and_then(Value::as_str).cmp(&a.get("created").and_then(Value::as_str)));
     let total = rows.len();
     rows.truncate(limit.max(1));
@@ -284,22 +284,22 @@ pub async fn wait_for(client: &Client, id: &str, wait: Duration, step: &(dyn Fn(
         }
         out["next"] = json!(hint(
             "Read the error and log_tail, fix the project, and deploy again. get_build_logs shows the whole log.".into(),
-            format!("Read the error and log_tail, fix the project, and deploy again. `forkrail inspect {id} --logs --json` shows the whole log."),
+            format!("Read the error and log_tail, fix the project, and deploy again. `orbit inspect {id} --logs --json` shows the whole log."),
         ));
     } else if status == Status::Queued.as_str() || status == Status::Building.as_str() {
         out["next"] = json!(hint(
             format!("Still building. Call get_deployment with id {id} and wait_seconds to wait for it to end."),
-            format!("Still building. `forkrail inspect {id} --wait 300 --json` waits for it to end."),
+            format!("Still building. `orbit inspect {id} --wait 300 --json` waits for it to end."),
         ));
     } else if status == Status::Ready.as_str() && out["target"] == "preview" {
         out["next"] = json!(hint(
             format!("A preview: production is unchanged. Only if the person asks for production, promote {id} or deploy with production."),
-            format!("A preview: production is unchanged. Only if the person asks for production: `forkrail promote {id}`, or deploy with --prod."),
+            format!("A preview: production is unchanged. Only if the person asks for production: `orbit promote {id}`, or deploy with --prod."),
         ));
     } else if status == Status::Ready.as_str() && staged(&out) {
         out["next"] = json!(hint(
             format!("Ready, but not live: production is unchanged. get_build_logs says why. Only if the person wants it live, promote {id}."),
-            format!("Ready, but not live: production is unchanged. `forkrail inspect {id} --logs --json` says why. Only if the person wants it live: `forkrail promote {id}`."),
+            format!("Ready, but not live: production is unchanged. `orbit inspect {id} --logs --json` says why. Only if the person wants it live: `orbit promote {id}`."),
         ));
     }
     Ok(out)
@@ -382,7 +382,7 @@ pub struct LogsQuery {
     pub request: Option<String>,
 }
 
-/// One of `forkrail logs`' queries through the API, by name (observe.rs, the dashboard's
+/// One of `orbit logs`' queries through the API, by name (observe.rs, the dashboard's
 /// log-queries.ts): the project comes from the address, every parameter is checked there.
 async fn query(client: &Client, project: &str, name: &str, params: Map<String, Value>) -> Result<Vec<Value>> {
     #[derive(Deserialize)]
@@ -519,7 +519,7 @@ pub async fn runtime_logs(client: &Client, q: LogsQuery) -> Result<Value> {
         "requests": out,
         "next": hint(
             "For one request in full, with what its app printed, ask again with `request` set to its id.".into(),
-            format!("For one request in full, with what its app printed: `forkrail logs {project} --request ID --json`."),
+            format!("For one request in full, with what its app printed: `orbit logs {project} --request ID --json`."),
         ),
     }))
 }
@@ -568,7 +568,7 @@ pub async fn env_remove(client: &Client, project: &str, key: &str, targets: &[En
     Ok(json!({ "project": project, "key": key, "removed": removed, "targets": targets }))
 }
 
-/// A custom domain op, as `forkrail domains` sends it.
+/// A custom domain op, as `orbit domains` sends it.
 pub async fn domains(client: &Client, op: DomainsOp) -> Result<Value> {
     let body = serde_json::to_value(&op)?;
     if op.changes() { client.post("domains", body).await } else { client.ask("domains", body).await }
@@ -595,7 +595,7 @@ pub fn error_value(e: &anyhow::Error) -> Value {
         out["http_status"] = json!(status);
     }
     if status == Some(401) {
-        out["next"] = json!("The person signs this machine in: `forkrail login` (or the login tool), then try again.");
+        out["next"] = json!("The person signs this machine in: `orbit login` (or the login tool), then try again.");
     }
     out
 }

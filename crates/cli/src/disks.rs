@@ -1,4 +1,4 @@
-//! A project's disk on a server of one's own: a folder, `/data` (and `FORKRAIL_DISK`, which says
+//! A project's disk on a server of one's own: a folder, `/data` (and `ORBIT_DISK`, which says
 //! so), whose files its production keeps across deploys, restarts and copies, for SQLite and
 //! whatever else an app writes itself. Its previews share a small one of their own.
 //!
@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use anyhow::{Context, Result, bail};
-use forkrail_common::boxes::{self, DISK_FOLDER, DiskUse, Job, PREVIEWS_GB};
+use orbit_common::boxes::{self, DISK_FOLDER, DiskUse, Job, PREVIEWS_GB};
 
 use crate::deploy::{Ctx, warn};
 use crate::state::{Project, project_key};

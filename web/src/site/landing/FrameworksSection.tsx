@@ -11,7 +11,7 @@ export function FrameworksSection() {
     { slug: 'sveltekit', name: 'SvelteKit', note: tx('@sveltejs/adapter-vercel · ssr + isr + images') },
     { slug: 'astro', name: 'Astro', note: tx('@astrojs/vercel · islands + edge middleware') },
     { slug: 'nuxt', name: 'Nuxt', note: tx('nitro vercel preset · routeRules + crons') },
-    { slug: 'tanstack-start', name: 'TanStack Start', note: tx('streaming ssr · powers forkrail’s own dashboard') },
+    { slug: 'tanstack-start', name: 'TanStack Start', note: tx('streaming ssr · powers orbit’s own dashboard') },
     { slug: 'react-router', name: 'React Router', note: tx('react router 7 · vercelPreset() verbatim') },
     { slug: 'remix', name: 'Remix', note: tx('remix 2 · streaming loaders & actions') },
     { slug: 'vite', name: 'Vite', note: tx('zero-lambda content-hashed s3 delivery') },
@@ -33,7 +33,7 @@ export function FrameworksSection() {
           title={tx("Your Vercel project already works here.")}
           lead={
             <>
-              {tx("forkrail reads")} <code className="font-mono text-[0.92em] text-foreground">vercel.json</code> {tx("and builds each framework with the adapters you already use, so moving is a deploy, not a migration.")}
+              {tx("orbit reads")} <code className="font-mono text-[0.92em] text-foreground">vercel.json</code> {tx("and builds each framework with the adapters you already use, so moving is a deploy, not a migration.")}
             </>
           }
         />

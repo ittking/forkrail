@@ -7,8 +7,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
-use forkrail_common::websocket::MAX_PER_WORKER;
-use forkrail_common::{Inflight, InflightGuard, InvokePayload, Preface, WorkerReport, random_hex};
+use orbit_common::websocket::MAX_PER_WORKER;
+use orbit_common::{Inflight, InflightGuard, InvokePayload, Preface, WorkerReport, random_hex};
 use http_body_util::BodyExt;
 use hyper::client::conn::http2::SendRequest;
 use tokio::sync::{Notify, watch};
@@ -94,9 +94,9 @@ const RETRY_MAX: f64 = 10.0;
 const CAP_WARN_EVERY: Duration = Duration::from_secs(10);
 /// How many invocations open at once are tracked for keeping environments alive: as many as a
 /// project may have kept.
-const KEEP_TRACKED: usize = forkrail_common::routes::KEEP_WARM_MAX as usize;
+const KEEP_TRACKED: usize = orbit_common::routes::KEEP_WARM_MAX as usize;
 
-/// Workers open across every pool, against `FORKRAIL_MAX_WORKERS` (`usize::MAX` when there's no
+/// Workers open across every pool, against `ORBIT_MAX_WORKERS` (`usize::MAX` when there's no
 /// cap, the default: then Lambda's account concurrency is the limit).
 pub struct WorkerBudget {
     max: usize,
@@ -129,7 +129,7 @@ pub struct PoolConfig {
     pub max_inflight: u32,
     /// Retire a worker after this long with nothing in flight.
     pub idle: Duration,
-    /// `FORKRAIL_IDLE_MS=auto`: each deployment's `idle` is `economic_idle_ms` of its memory size,
+    /// `ORBIT_IDLE_MS=auto`: each deployment's `idle` is `economic_idle_ms` of its memory size,
     /// unless its table entry sets one.
     pub idle_auto: bool,
     /// Stop routing to a worker this long after it connects, before Lambda's 15-minute limit.
@@ -188,7 +188,7 @@ pub struct PoolConfig {
 }
 
 /// On a server: what becomes of the requests that an app's copies there have no time for
-/// (`forkrail_common::busy`).
+/// (`orbit_common::busy`).
 #[derive(Clone)]
 pub struct Outlet {
     /// How long one may stand in line.
@@ -197,7 +197,7 @@ pub struct Outlet {
     pub address: Option<Arc<crate::overflow::Address>>,
 }
 
-/// One of a deployment's daemons (`forkrail_common::daemons`), whose pool is named
+/// One of a deployment's daemons (`orbit_common::daemons`), whose pool is named
 /// `<deployment>~<name>`.
 #[derive(Clone)]
 pub struct Keep {
@@ -226,7 +226,7 @@ pub struct Pool {
     /// them.
     line: Arc<Line>,
     outlet: Mutex<Outlet>,
-    /// And how many of Forkrail Cloud's new visitors should go elsewhere (`connected.rs`).
+    /// And how many of Orbit Cloud's new visitors should go elsewhere (`connected.rs`).
     pub spill: crate::connected::Spill,
 }
 
@@ -769,7 +769,7 @@ impl Pool {
             log_limiter,
             connected: Mutex::new(HashMap::new()),
             line: Arc::default(),
-            outlet: Mutex::new(Outlet { wait: Duration::from_secs(forkrail_common::busy::WAIT_S.into()), address: None }),
+            outlet: Mutex::new(Outlet { wait: Duration::from_secs(orbit_common::busy::WAIT_S.into()), address: None }),
             spill: Default::default(),
         })
     }
@@ -1428,7 +1428,7 @@ impl Pool {
         state.cpu_budget = cpu_budget;
         drop(state);
         if self.cfg.keep.is_some() {
-            logs::note(&self.cfg.project, deployment, &worker.id, "stdout", "forkrail: the program starts");
+            logs::note(&self.cfg.project, deployment, &worker.id, "stdout", "orbit: the program starts");
         }
         self.changed.notify_waiters();
         worker
@@ -1491,12 +1491,12 @@ impl Pool {
     /// region its functions run in.
     pub fn spend_owner(&self) -> crate::spend::Owner {
         let region = if self.cfg.region.is_empty() { crate::spend::ledger().region() } else { &self.cfg.region };
-        crate::spend::Owner::new(&self.cfg.project, forkrail_common::daemons::split(&self.cfg.name).0, region)
+        crate::spend::Owner::new(&self.cfg.project, orbit_common::daemons::split(&self.cfg.name).0, region)
     }
 
     /// The deployment its workers' logs belong to.
     fn deployment(&self) -> &str {
-        if self.cfg.name.is_empty() { "default" } else { forkrail_common::daemons::split(&self.cfg.name).0 }
+        if self.cfg.name.is_empty() { "default" } else { orbit_common::daemons::split(&self.cfg.name).0 }
     }
 
     /// The deployment's project, for the access log; empty for the default pool.
@@ -1577,7 +1577,7 @@ impl Pool {
             && let Some(total) = report.net_out
         {
             let tail = total.saturating_sub(life.net_streamed.load(Ordering::Relaxed));
-            crate::spend::ledger().add(&self.spend_owner(), forkrail_common::prices::Meter::FnEgressBytes, None, tail);
+            crate::spend::ledger().add(&self.spend_owner(), orbit_common::prices::Meter::FnEgressBytes, None, tail);
         }
         self.log_invocation(worker_id, secs, &outcome, life);
     }
@@ -1793,9 +1793,9 @@ impl Pool {
             info!(worker = %worker.id, reason, "a daemon is told to end");
             let pool = self.clone();
             tokio::spawn(async move {
-                let request = hyper::Request::get(format!("http://forkrail-worker{}", forkrail_common::daemons::STOP_PATH))
+                let request = hyper::Request::get(format!("http://orbit-worker{}", orbit_common::daemons::STOP_PATH))
                     .version(hyper::Version::HTTP_2)
-                    .header(forkrail_common::LOGS_TOKEN_HEADER, &worker.token)
+                    .header(orbit_common::LOGS_TOKEN_HEADER, &worker.token)
                     .body(http_body_util::Empty::new().map_err(|never| match never {}).boxed())
                     .expect("a valid request");
                 let mut sender = worker.sender.clone();
@@ -1975,8 +1975,8 @@ fn daemon_end(outcome: &Result<Option<WorkerReport>, InvokeFailure>, memory_mb: 
     };
     match again {
         // The word that has the log store and drains take a line for an error.
-        Some(again) => format!("forkrail: {}{how}. It starts again in {} s", if how.contains("(exit code 0)") { "" } else { "error: " }, again.as_secs()),
-        None => format!("forkrail: {how}, as it was told to"),
+        Some(again) => format!("orbit: {}{how}. It starts again in {} s", if how.contains("(exit code 0)") { "" } else { "error: " }, again.as_secs()),
+        None => format!("orbit: {how}, as it was told to"),
     }
 }
 
@@ -2136,7 +2136,7 @@ pub(crate) mod tests {
     }
 
     pub(crate) fn hanging_spawner() -> (Spawner, PathBuf) {
-        let dir = std::env::temp_dir().join(format!("forkrail-pool-{}", random_hex(4)));
+        let dir = std::env::temp_dir().join(format!("orbit-pool-{}", random_hex(4)));
         std::fs::create_dir_all(&dir).unwrap();
         let bin = dir.join("hang.sh");
         std::fs::write(&bin, "#!/bin/sh\nexec sleep 5\n").unwrap();
@@ -2150,7 +2150,7 @@ pub(crate) mod tests {
 
     /// Workers that fail after `secs`, as the runtime does: with `printed` on stdout and status 1.
     fn failing_spawner(secs: f64, printed: &str) -> (Spawner, PathBuf) {
-        let dir = std::env::temp_dir().join(format!("forkrail-pool-{}", random_hex(4)));
+        let dir = std::env::temp_dir().join(format!("orbit-pool-{}", random_hex(4)));
         std::fs::create_dir_all(&dir).unwrap();
         let bin = dir.join("fail.sh");
         std::fs::write(&bin, format!("#!/bin/sh\nsleep {secs}\nprintf '%s' '{printed}'\nexit 1\n")).unwrap();
@@ -2886,9 +2886,9 @@ pub(crate) mod tests {
             Ok(Some(serde_json::from_value(report).unwrap()))
         };
         let again = Some(Duration::from_secs(4));
-        assert_eq!(daemon_end(&report(Some("exit code 1")), 512, again), "forkrail: error: the program ended (exit code 1). It starts again in 4 s");
-        assert_eq!(daemon_end(&report(Some("exit code 0")), 512, again), "forkrail: the program ended (exit code 0). It starts again in 4 s");
-        assert_eq!(daemon_end(&report(Some("SIGTERM")), 512, None), "forkrail: the program ended (SIGTERM), as it was told to");
+        assert_eq!(daemon_end(&report(Some("exit code 1")), 512, again), "orbit: error: the program ended (exit code 1). It starts again in 4 s");
+        assert_eq!(daemon_end(&report(Some("exit code 0")), 512, again), "orbit: the program ended (exit code 0). It starts again in 4 s");
+        assert_eq!(daemon_end(&report(Some("SIGTERM")), 512, None), "orbit: the program ended (SIGTERM), as it was told to");
         let over = Err(InvokeFailure::other(format!("box 3501: {}", crate::boxes::OVER_LIMIT)));
         assert!(daemon_end(&over, 512, again).contains("memory limit of 512 MB"));
     }

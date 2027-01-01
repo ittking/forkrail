@@ -1,4 +1,4 @@
-# Echoes what the app was asked for, so forkrail's router and Vercel's can be compared: which
+# Echoes what the app was asked for, so orbit's router and Vercel's can be compared: which
 # path and query a rewrite hands a function. Part of tools/routing-check.py's projects.
 
 from fastapi import FastAPI, Request

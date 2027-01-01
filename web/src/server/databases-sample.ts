@@ -1,5 +1,5 @@
 /*
- * Databases with sample data (FORKRAIL_DATA=sample): a Neon Postgres, an
+ * Databases with sample data (ORBIT_DATA=sample): a Neon Postgres, an
  * Upstash Redis and one by URL, with Neon and Upstash linked and Supabase not,
  * so every step of making one can be seen. Changes apply until the server
  * restarts. A change, a link or a connection string is a member's, as on a

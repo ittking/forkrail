@@ -5,7 +5,7 @@ import { checkJobsOp, workflowOf } from '../src/lib/jobs.ts'
 import { HOUR, NOTHING, queueSql, topicsOf } from '../src/server/queue-read.ts'
 
 /** The tables a read names, in the order it names them first. */
-const tablesNamed = (sql: string) => [...new Set([...sql.matchAll(/\bforkrail\.(\w+)/g)].map((m) => m[1]))]
+const tablesNamed = (sql: string) => [...new Set([...sql.matchAll(/\borbit\.(\w+)/g)].map((m) => m[1]))]
 
 const NOW = 1_798_000_000_000
 
@@ -93,7 +93,7 @@ test('a message sent again and delivered is given up on no more, and hides none 
 test('a workflow’s topic is named after its workflow, an app’s own is not', () => {
   assert.equal(workflowOf('__wkf_workflow_workflow----src-flows--signup'), 'signup')
   assert.equal(workflowOf('__shop2_wkf_workflow_workflow----src-flows--signup'), 'signup')
-  assert.equal(workflowOf('__wkf_workflow_forkrail-dashboard'), 'forkrail-dashboard')
+  assert.equal(workflowOf('__wkf_workflow_orbit-dashboard'), 'orbit-dashboard')
   assert.equal(workflowOf('orders'), null)
 })
 

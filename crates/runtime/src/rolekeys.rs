@@ -12,7 +12,7 @@ use std::io::{Error, Read, Result, Write};
 use std::os::fd::FromRawFd;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use forkrail_common::install::{ROLE_KEY_VARS, SHARED_ROLE_ENV};
+use orbit_common::install::{ROLE_KEY_VARS, SHARED_ROLE_ENV};
 
 /// Whether the function runs as the role all projects share, whose keys no app gets.
 pub fn shared_role() -> bool {

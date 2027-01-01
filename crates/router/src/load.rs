@@ -1,4 +1,4 @@
-//! On a server that's connected to Forkrail Cloud (`connected.rs`): how much of its processors, its
+//! On a server that's connected to Orbit Cloud (`connected.rs`): how much of its processors, its
 //! memory and its disk is taken right now, for Cloud's page about the server. It's asked every few
 //! seconds while somebody looks at that page, with a pass that is good for this alone (`load_pass`).
 //! This router answers from the kernel's own counts, so that nobody's looking wakes the dashboard, which
@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use forkrail_common::connected::LOAD;
+use orbit_common::connected::LOAD;
 use hyper::header::{CACHE_CONTROL, CONTENT_TYPE, HeaderValue};
 use hyper::{Method, Request, Response, StatusCode};
 use serde::Serialize;
@@ -15,7 +15,7 @@ use crate::boxes::kb;
 use crate::proxy::ResponseBody;
 
 /// Where the server keeps what it stores.
-const DATA: &str = "/var/lib/forkrail";
+const DATA: &str = "/var/lib/orbit";
 
 #[derive(Debug, Default, PartialEq, Serialize)]
 struct Load {

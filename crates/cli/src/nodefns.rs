@@ -4,11 +4,11 @@
 //! - The project's dependencies are installed (flat, as for Node backends) when the site's build
 //!   hasn't already, and TypeScript is compiled per file with esbuild (the project's own, else the
 //!   pinned one nodeapp.rs uses): the project's own files bundled in, its packages left to
-//!   `node_modules`, written beside the source as `<name>.forkrail.mjs` (or `.cjs`), so a function
+//!   `node_modules`, written beside the source as `<name>.orbit.mjs` (or `.cjs`), so a function
 //!   finds the files beside it as it did in the source. JavaScript runs as it is.
-//! - `.forkrail/functions.mjs` lists the functions, each with its file, its URL paths and a loader,
+//! - `.orbit/functions.mjs` lists the functions, each with its file, its URL paths and a loader,
 //!   and hands them to the runtime's shim (crates/runtime/src/shim.mjs), which dispatches to them
-//!   by the router's `x-forkrail-function` header.
+//!   by the router's `x-orbit-function` header.
 //! - What the functions import from npm is found from esbuild's metafile, and the package keeps
 //!   those packages and what they depend on, not the whole `node_modules` (a site's build tools
 //!   stay out): Vercel traces each function's files the same way.
@@ -26,7 +26,7 @@ use crate::functions;
 
 /// The app's entry, relative to the package's `app/`: the runtime passes the router's function
 /// header to it (crates/runtime/src/app.rs, `DISPATCHERS`).
-pub const ENTRY: &str = ".forkrail/functions.mjs";
+pub const ENTRY: &str = ".orbit/functions.mjs";
 /// The extensions of Node functions, as Vercel's zero-config `api/` takes them (`.cjs`, `.mts` and
 /// `.cts` files are modules the functions may import, not functions).
 pub const EXTENSIONS: [&str; 4] = ["js", "mjs", "ts", "tsx"];
@@ -51,10 +51,10 @@ fn compiles_to_esm(file: &str, module_package: bool) -> bool {
     file.ends_with(".mts") || (module_package && !file.ends_with(".cts"))
 }
 
-/// The compiled file of a TypeScript function, beside it: `api/users/[id].forkrail.cjs`.
+/// The compiled file of a TypeScript function, beside it: `api/users/[id].orbit.cjs`.
 pub fn compiled_name(file: &str, esm: bool) -> String {
     let stem = file.rsplit_once('.').map_or(file, |(s, _)| s);
-    format!("{stem}.forkrail.{}", if esm { "mjs" } else { "cjs" })
+    format!("{stem}.orbit.{}", if esm { "mjs" } else { "cjs" })
 }
 
 /// Install the project's dependencies if they aren't (or `install` says always, and the site's
@@ -80,7 +80,7 @@ pub fn build(dir: &Path, files: &[String], config: Option<&Value>, work: &Path, 
             continue;
         }
         let meta = work.join(if esm { "esm-meta.json" } else { "cjs-meta.json" });
-        let extension = if esm { ".forkrail.mjs" } else { ".forkrail.cjs" };
+        let extension = if esm { ".orbit.mjs" } else { ".orbit.cjs" };
         let mut command = esbuild(dir);
         command
             .args(batch.iter().map(|f| f.as_str()))
@@ -138,14 +138,14 @@ fn esbuild(dir: &Path) -> Command {
 /// The entry: every function with its file, paths and loader, handed to the shim.
 pub fn entry_source(files: &[String], module_package: bool) -> String {
     let mut out = String::from(
-        "// Written by forkrail: the project's functions in api/, served by forkrail's runtime (shim.mjs).\n\
-         const serve = globalThis[Symbol.for('forkrail.functions')];\n\
-         if (typeof serve !== 'function') throw new Error('forkrail: this app runs under forkrail\\'s runtime');\n\
+        "// Written by orbit: the project's functions in api/, served by orbit's runtime (shim.mjs).\n\
+         const serve = globalThis[Symbol.for('orbit.functions')];\n\
+         if (typeof serve !== 'function') throw new Error('orbit: this app runs under orbit\\'s runtime');\n\
          serve([\n",
     );
     for file in files {
         let loaded = if typescript(file) { compiled_name(file, compiles_to_esm(file, module_package)) } else { file.clone() };
-        let paths = forkrail_common::rules::file_paths(file);
+        let paths = orbit_common::rules::file_paths(file);
         let target = serde_json::to_string(&format!("../{loaded}")).expect("a string");
         out.push_str(&format!(
             "  {{ file: {}, paths: {}, load: () => import(new URL({target}, import.meta.url).href) }},\n",
@@ -320,7 +320,7 @@ mod tests {
     use super::*;
 
     fn project(files: &[(&str, &str)]) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("forkrail-nodefns-{}", forkrail_common::random_hex(6)));
+        let dir = std::env::temp_dir().join(format!("orbit-nodefns-{}", orbit_common::random_hex(6)));
         for (name, text) in files {
             let path = dir.join(name);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -375,10 +375,10 @@ mod tests {
     fn the_entry_lists_every_function() {
         let files = vec!["api/hello.ts".to_owned(), "api/users/[id].js".to_owned(), "api/index.mts".to_owned(), "api/old.cts".to_owned()];
         let source = entry_source(&files, false);
-        assert!(source.contains(r#"{ file: "api/hello.ts", paths: ["/api/hello.ts","/api/hello"], load: () => import(new URL("../api/hello.forkrail.cjs", import.meta.url).href) }"#), "{source}");
+        assert!(source.contains(r#"{ file: "api/hello.ts", paths: ["/api/hello.ts","/api/hello"], load: () => import(new URL("../api/hello.orbit.cjs", import.meta.url).href) }"#), "{source}");
         assert!(source.contains(r#"import(new URL("../api/users/[id].js""#), "{source}");
-        assert!(source.contains(r#"paths: ["/api/index.mts","/api/index","/api","/api/"]"#) && source.contains("../api/index.forkrail.mjs"), "{source}");
-        assert!(entry_source(&files, true).contains("../api/hello.forkrail.mjs") && entry_source(&files, true).contains("../api/old.forkrail.cjs"));
+        assert!(source.contains(r#"paths: ["/api/index.mts","/api/index","/api","/api/"]"#) && source.contains("../api/index.orbit.mjs"), "{source}");
+        assert!(entry_source(&files, true).contains("../api/hello.orbit.mjs") && entry_source(&files, true).contains("../api/old.orbit.cjs"));
     }
 
     #[test]

@@ -349,7 +349,7 @@ export async function settings(name: string, _now: number) {
 /* ── changes, through the control function ───────────────────── */
 
 /**
- * Do something through forkrail's control function, then read the state again.
+ * Do something through orbit's control function, then read the state again.
  * `actor` is who's signed in (their GitHub username): the function logs it, and
  * a redeploy records it as the deployer.
  */
@@ -602,7 +602,7 @@ export async function icon(name: string) {
 export async function team() {
   const [s, r] = await Promise.all([st.settings(), roster()])
   return {
-    team: { slug: r.team?.slug ?? 'team', name: r.team?.name ?? 'Your team', hosting: { kind: onServer ? ('server' as const) : ('own-aws' as const), profile: 'forkrail', regions: [HOME_REGION, ...(s.regions ?? [])] as ('us-east-1' | 'us-west-1')[] }, createdAt: r.team?.createdAt ?? 0 },
+    team: { slug: r.team?.slug ?? 'team', name: r.team?.name ?? 'Your team', hosting: { kind: onServer ? ('server' as const) : ('own-aws' as const), profile: 'orbit', regions: [HOME_REGION, ...(s.regions ?? [])] as ('us-east-1' | 'us-west-1')[] }, createdAt: r.team?.createdAt ?? 0 },
     members: r.members,
     stored: r.stored,
   }

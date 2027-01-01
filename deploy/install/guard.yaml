@@ -1,32 +1,32 @@
 AWSTemplateFormatVersion: "2010-09-09"
-# forkrail-guard (crates/guard): spend protection's second line, apart from the routers. Every few
-# minutes it reads AWS's own numbers (Lambda's Duration for every forkrail function, in every
+# orbit-guard (crates/guard): spend protection's second line, apart from the routers. Every few
+# minutes it reads AWS's own numbers (Lambda's Duration for every orbit function, in every
 # region; the egress Global Accelerator counted) and pauses a project whose budget they show
 # reached, which the routers should have done within a second. It sets the project's function's
-# reserved concurrency to 0 in every region and tells control (forkrail-spend), which records the
-# pause; it tells the team (forkrail-events). It also says when AWS shows more function time than
+# reserved concurrency to 0 in every region and tells control (orbit-spend), which records the
+# pause; it tells the team (orbit-events). It also says when AWS shows more function time than
 # the routers' ledger (state/spend/<region>.json): the meter is missing something. And it counts
-# forkrail's own costs, which no router sees (storage, the state table and the dashboard's,
+# orbit's own costs, which no router sees (storage, the state table and the dashboard's,
 # control and the other functions of its own: crates/guard/src/own.rs), into
 # state/spend/own.json, which the routers and the dashboard add to the team's spend.
 #
 # Two more checks, both off unless asked for (crates/guard/src/account.rs):
 # - Distribution: an install with CloudFront in front of its routers. With each hourly read it
 #   holds what CloudWatch shows the distribution served against what the routers counted of it,
-#   and adds the rest to forkrail's own costs.
+#   and adds the rest to orbit's own costs.
 # - BillAccount=1: an AWS account that holds nothing but this install. Once a day it reads the
 #   whole account's bill for the month, by service and usage type, holds each kind of cost
 #   against what was counted of it, and adds what nothing counted (the machines, their disks and
-#   addresses, a log stream, monitoring, tax, anything new) to forkrail's own costs, so the
+#   addresses, a log stream, monitoring, tax, anything new) to orbit's own costs, so the
 #   budgets see the whole bill. It writes what it found to state/spend/bill.json. Don't set it
-#   in an account that runs other things: their cost would be counted as forkrail's.
+#   in an account that runs other things: their cost would be counted as orbit's.
 #
 # Its cost: the Lambda itself, cents a month; once a day, yesterday's bill from Cost Explorer ($0.01
 # a look, about $0.30 a month; it needs the `project` cost allocation tag active; BillAccount adds
 # one more look a day, and one for last month's at each month's start); and CloudWatch's
 # GetMetricStatistics, which is in CloudWatch's free million requests a month: two a run (the
 # account's Duration in each region), and once an hour, or when a budget comes near, one per
-# forkrail function in each region and about 20 for forkrail's own costs. For 50 projects in two
+# orbit function in each region and about 20 for orbit's own costs. For 50 projects in two
 # regions that's about 90,000 a month (850,000 if the whole month is spent near a budget), so
 # nothing; past the free million, $0.01 per 1,000. About $0.35 a month in all.
 #
@@ -34,7 +34,7 @@ AWSTemplateFormatVersion: "2010-09-09"
 # zip deploy/aws/guard.sh built:
 #
 #   deploy/aws/guard.sh release
-Description: forkrail's spend guard, which holds AWS's own numbers against the budgets and pauses what the routers missed.
+Description: orbit's spend guard, which holds AWS's own numbers against the budgets and pauses what the routers missed.
 Metadata:
   AWSToolsMetrics:
     AWSAgentToolkit: aws-cloudformation@3
@@ -42,7 +42,7 @@ Metadata:
 Parameters:
   CodeKey:
     Type: String
-    AllowedPattern: "guard/forkrail-guard-[0-9a-f]{16}\\.zip"
+    AllowedPattern: "guard/orbit-guard-[0-9a-f]{16}\\.zip"
     Description: The function's zip in the install's bucket, as deploy/aws/guard.sh uploaded it.
   Regions:
     Type: String
@@ -58,12 +58,12 @@ Parameters:
     Type: String
     Default: ""
     AllowedPattern: "(E[A-Z0-9]{5,20})?"
-    Description: The id of the CloudFront distribution in front of the install's routers. What it served over what the routers counted is added to forkrail's own costs. Empty, it isn't read.
+    Description: The id of the CloudFront distribution in front of the install's routers. What it served over what the routers counted is added to orbit's own costs. Empty, it isn't read.
   BillAccount:
     Type: String
     Default: "0"
     AllowedValues: ["0", "1"]
-    Description: 1 when this AWS account holds nothing but this install. The whole account's bill is then read once a day, and what nothing counted is added to forkrail's own costs.
+    Description: 1 when this AWS account holds nothing but this install. The whole account's bill is then read once a day, and what nothing counted is added to orbit's own costs.
   EveryMinutes:
     Type: Number
     Default: 5
@@ -85,14 +85,14 @@ Resources:
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
-      LogGroupName: /aws/lambda/forkrail-guard
+      LogGroupName: /aws/lambda/orbit-guard
       RetentionInDays: 30
 
   Role:
     Type: AWS::IAM::Role
     Properties:
-      RoleName: forkrail-guard
-      Description: forkrail's spend guard. Reads metrics and the routing table; may only pause forkrail's app functions.
+      RoleName: orbit-guard
+      Description: orbit's spend guard. Reads metrics and the routing table; may only pause orbit's app functions.
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -109,14 +109,14 @@ Resources:
                 Effect: Allow
                 Action: s3:GetObject
                 Resource:
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/state/routes.json
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/state/spend/*
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/state/guard.json
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/state/routes.json
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/state/spend/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/state/guard.json
               # A missing object reads as 404 rather than 403 (its own state, before its first run).
               - Sid: ListState
                 Effect: Allow
                 Action: s3:ListBucket
-                Resource: !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}
+                Resource: !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}
                 Condition:
                   StringLike:
                     s3:prefix: ["state/guard.json", "state/spend/*"]
@@ -124,31 +124,31 @@ Resources:
                 Effect: Allow
                 Action: s3:PutObject
                 Resource:
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/state/guard.json
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/state/spend/own.json
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/state/spend/bill.json
-              # forkrail's own costs: what the tables keep, the builder's images, the size of
-              # forkrail's own functions (their time and the buckets' sizes come from CloudWatch).
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/state/guard.json
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/state/spend/own.json
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/state/spend/bill.json
+              # orbit's own costs: what the tables keep, the builder's images, the size of
+              # orbit's own functions (their time and the buckets' sizes come from CloudWatch).
               - Sid: OwnCosts
                 Effect: Allow
                 Action:
                   - dynamodb:DescribeTable
                   - dynamodb:DescribeContinuousBackups
                 Resource:
-                  - !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/forkrail-state
-                  - !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/forkrail-web
+                  - !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/orbit-state
+                  - !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/orbit-web
               - Sid: BuilderImages
                 Effect: Allow
                 Action: ecr:DescribeImages
-                Resource: !Sub arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/forkrail-builder
+                Resource: !Sub arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/orbit-builder
               - Sid: OwnFunctions
                 Effect: Allow
                 Action: lambda:GetFunctionConfiguration
                 Resource:
-                  - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:forkrail-control
-                  - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:forkrail-notify
-                  - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:forkrail-guard
-                  - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:forkrail-cost-tags
+                  - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:orbit-control
+                  - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:orbit-notify
+                  - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:orbit-guard
+                  - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:orbit-cost-tags
               # GetMetricStatistics can't be limited to a namespace or a resource.
               - Sid: Metrics
                 Effect: Allow
@@ -165,13 +165,13 @@ Resources:
                 Action:
                   - lambda:GetFunctionConcurrency
                   - lambda:PutFunctionConcurrency
-                Resource: !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:forkrail-app-*
+                Resource: !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:orbit-app-*
               - Sid: TellControlAndTheTeam
                 Effect: Allow
                 Action: sqs:SendMessage
                 Resource:
-                  - !Sub arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:forkrail-spend
-                  - !Sub arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:forkrail-events
+                  - !Sub arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:orbit-spend
+                  - !Sub arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:orbit-events
               - Sid: Logs
                 Effect: Allow
                 Action:
@@ -180,13 +180,13 @@ Resources:
                 Resource: !Sub ${LogGroup.Arn}:*
       Tags:
         - Key: project
-          Value: forkrail
+          Value: orbit
 
   Function:
     Type: AWS::Lambda::Function
     Properties:
-      FunctionName: forkrail-guard
-      Description: forkrail's spend guard (crates/guard). Runs on a schedule; pauses what AWS's own numbers show over budget.
+      FunctionName: orbit-guard
+      Description: orbit's spend guard (crates/guard). Runs on a schedule; pauses what AWS's own numbers show over budget.
       Runtime: provided.al2023
       Architectures: [arm64]
       Handler: bootstrap
@@ -195,30 +195,30 @@ Resources:
       Role: !GetAtt Role.Arn
       ReservedConcurrentExecutions: !If [Reserved, !Ref ReservedConcurrency, !Ref AWS::NoValue]
       Code:
-        S3Bucket: !Sub forkrail-artifacts-${AWS::AccountId}
+        S3Bucket: !Sub orbit-artifacts-${AWS::AccountId}
         S3Key: !Ref CodeKey
       Environment:
         Variables:
-          FORKRAIL_STATE_BUCKET: !Sub forkrail-artifacts-${AWS::AccountId}
-          FORKRAIL_HOME_REGION: !Ref AWS::Region
-          FORKRAIL_REGIONS: !Ref Regions
-          FORKRAIL_ACCELERATOR: !Ref Accelerator
-          FORKRAIL_DISTRIBUTION: !Ref Distribution
-          FORKRAIL_BILL_ACCOUNT: !Ref BillAccount
-          FORKRAIL_SPEND_QUEUE: !Sub https://sqs.${AWS::Region}.amazonaws.com/${AWS::AccountId}/forkrail-spend
-          FORKRAIL_EVENTS_QUEUE: !Sub https://sqs.${AWS::Region}.amazonaws.com/${AWS::AccountId}/forkrail-events
+          ORBIT_STATE_BUCKET: !Sub orbit-artifacts-${AWS::AccountId}
+          ORBIT_HOME_REGION: !Ref AWS::Region
+          ORBIT_REGIONS: !Ref Regions
+          ORBIT_ACCELERATOR: !Ref Accelerator
+          ORBIT_DISTRIBUTION: !Ref Distribution
+          ORBIT_BILL_ACCOUNT: !Ref BillAccount
+          ORBIT_SPEND_QUEUE: !Sub https://sqs.${AWS::Region}.amazonaws.com/${AWS::AccountId}/orbit-spend
+          ORBIT_EVENTS_QUEUE: !Sub https://sqs.${AWS::Region}.amazonaws.com/${AWS::AccountId}/orbit-events
       LoggingConfig:
         LogGroup: !Ref LogGroup
         LogFormat: Text
       Tags:
         - Key: project
-          Value: forkrail
+          Value: orbit
 
   Schedule:
     Type: AWS::Events::Rule
     Properties:
-      Name: forkrail-guard
-      Description: Runs forkrail-guard.
+      Name: orbit-guard
+      Description: Runs orbit-guard.
       ScheduleExpression: !Sub rate(${EveryMinutes} minutes)
       State: ENABLED
       Targets:

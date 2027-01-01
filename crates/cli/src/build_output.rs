@@ -13,7 +13,7 @@
 //! - `functions/<path>.prerender-config.json` (and its fallback file): the function at `<path>` is
 //!   cached as a page (ISR).
 //!
-//! Nothing here decides what forkrail supports: the importer does, and refuses by name what it
+//! Nothing here decides what orbit supports: the importer does, and refuses by name what it
 //! can't run yet.
 
 use std::collections::BTreeMap;
@@ -156,10 +156,10 @@ pub struct FunctionConfig {
     /// Env vars this function has besides the project's.
     #[serde(default)]
     pub environment: BTreeMap<String, String>,
-    /// Vercel's regions (a list, one name, or `all`): forkrail runs a project in its own regions.
+    /// Vercel's regions (a list, one name, or `all`): orbit runs a project in its own regions.
     #[serde(default)]
     pub regions: Option<Value>,
-    /// `x86_64` or `arm64`: forkrail builds and runs arm64.
+    /// `x86_64` or `arm64`: orbit builds and runs arm64.
     #[serde(default)]
     pub architecture: Option<String>,
     /// `Nodejs` for a Node function.
@@ -320,7 +320,7 @@ pub fn read(root: &Path) -> Result<Output> {
     let text = std::fs::read_to_string(&config_path).with_context(|| format!("reading {}", config_path.display()))?;
     let config: Config = serde_json::from_str(&text).with_context(|| format!("{} isn't a Build Output configuration", config_path.display()))?;
     if config.version != 3 {
-        bail!("{} is version {} of Vercel's Build Output API; forkrail reads version 3", config_path.display(), config.version);
+        bail!("{} is version {} of Vercel's Build Output API; orbit reads version 3", config_path.display(), config.version);
     }
     let functions_dir = root.join("functions");
     let mut found = Found::default();
@@ -471,26 +471,26 @@ fn inside(path: &Path, dir: &Path) -> bool {
     true
 }
 
-// ---- The import: a Build Output as forkrail's build ----
+// ---- The import: a Build Output as orbit's build ----
 
 /// Where the functions go in the package's `app/`, and the dispatcher that serves them (the
 /// runtime passes the router's function header to this entry: crates/runtime/src/app.rs).
-pub const FUNCTIONS_DIR: &str = ".forkrail/fn";
-pub const DISPATCHER: &str = ".forkrail/functions.mjs";
+pub const FUNCTIONS_DIR: &str = ".orbit/fn";
+pub const DISPATCHER: &str = ".orbit/functions.mjs";
 /// Where functions whose files all stay in the project (`filePathMap`, as `vercel build` leaves
 /// React Router's and Remix's) keep them, laid out as the project: one copy of a file serves every
 /// such function whose map gives it the same source.
-pub const PROJECT_DIR: &str = ".forkrail/project";
-/// Vercel's `"maxDuration": "max"` (the plan's longest): forkrail's, as `vercel.json`'s `max`.
+pub const PROJECT_DIR: &str = ".orbit/project";
+/// Vercel's `"maxDuration": "max"` (the plan's longest): orbit's, as `vercel.json`'s `max`.
 const MAX_DURATION_S: u64 = 900;
 /// Lambda's limit on a package, unzipped, less room for the runtime.
 const MAX_PACKAGE_BYTES: u64 = 240 * 1024 * 1024;
 
-/// What a Build Output becomes in forkrail's build.
+/// What a Build Output becomes in orbit's build.
 #[derive(Debug)]
 pub struct Imported {
     /// The routes, merged with the project's `vercel.json`, every function path in the filesystem.
-    pub program: forkrail_common::rules::Program,
+    pub program: orbit_common::rules::Program,
     /// The functions' files, by their path in the package's `app/` (under `FUNCTIONS_DIR`).
     pub files: Vec<crate::package::SourceFile>,
     /// `DISPATCHER`'s source.
@@ -502,7 +502,7 @@ pub struct Imported {
     /// `config.json`'s schedules (path targets only: the import refuses the others).
     pub schedules: Option<serde_json::Map<String, Value>>,
     /// Its functions' queue consumers (`experimentalTriggers`), each at its function's path.
-    pub queues: Vec<forkrail_common::queue::Consumer>,
+    pub queues: Vec<orbit_common::queue::Consumer>,
     /// The framework, as the output names it (`sveltekit`), for the record.
     pub framework: Option<String>,
     /// Image Optimization's settings (`config.json`'s `images`), as written.
@@ -511,7 +511,7 @@ pub struct Imported {
     pub static_dir: PathBuf,
     pub overrides: BTreeMap<String, Override>,
     /// Prerenders' fallback pages, by their key in the static manifest
-    /// (`forkrail_common::statics::fallback_key`): uploaded with the static files, served by the
+    /// (`orbit_common::statics::fallback_key`): uploaded with the static files, served by the
     /// router while a page has never been made.
     pub fallbacks: BTreeMap<String, PathBuf>,
     /// The real functions' paths, for the record.
@@ -521,7 +521,7 @@ pub struct Imported {
     pub deployment_id: Option<String>,
     /// Its functions, prerenders and middleware, for the record (`state::Outline`).
     pub outline: crate::state::Outline,
-    /// Things forkrail does differently, worth telling the user.
+    /// Things orbit does differently, worth telling the user.
     pub warnings: Vec<String>,
 }
 
@@ -541,35 +541,35 @@ pub fn paths_of(path: &str) -> Vec<String> {
     out
 }
 
-/// Turn a read Build Output into forkrail's build: its program (with `vercel_json`'s routing keys
+/// Turn a read Build Output into orbit's build: its program (with `vercel_json`'s routing keys
 /// merged in, as `vercel build` does), its functions packaged for one Lambda with a dispatcher,
-/// its static files. `framework` names it in errors and logs. What forkrail can't run yet is
+/// its static files. `framework` names it in errors and logs. What orbit can't run yet is
 /// refused by name, never deployed half-working.
 pub fn import(project: &Path, output: Output, vercel_json: &serde_json::Map<String, Value>, framework: &str) -> Result<Imported> {
     let mut warnings = Vec::new();
     let config = &output.config;
     if config.services.as_ref().is_some_and(|s| !s.is_empty()) {
-        bail!("{framework}'s Build Output has services (several apps in one deployment), which forkrail doesn't run yet");
+        bail!("{framework}'s Build Output has services (several apps in one deployment), which orbit doesn't run yet");
     }
     if config.daemons.as_ref().is_some_and(|d| !d.is_empty()) {
-        bail!("{framework}'s Build Output has daemons, which forkrail doesn't run yet");
+        bail!("{framework}'s Build Output has daemons, which orbit doesn't run yet");
     }
     if let Some(name) = &config.deployment_id
-        && !forkrail_common::routes::valid_skew_id(name)
+        && !orbit_common::routes::valid_skew_id(name)
     {
         bail!("{framework}'s Build Output names its deployment {name:?} (`deploymentId`): use 1-64 of A-Z, a-z, 0-9, - and _");
     }
     // Vercel Schedules sent to a function by name (Nitro's `NITRO_VERCEL_SCHEDULES=private`) or to
-    // a queue: forkrail's schedules call a path on the deployment.
+    // a queue: orbit's schedules call a path on the deployment.
     for (name, entry) in config.schedules.iter().flatten() {
         if let Some(target) = ["function", "topic", "service"].into_iter().find(|t| entry.get(*t).is_some()) {
             bail!(
-                "{framework}'s Build Output has a schedule ({name}) sent to a `{target}`, which forkrail doesn't run yet: its schedules call a path. For Nitro, leave NITRO_VERCEL_SCHEDULES unset (its tasks then run as cron jobs, through /_vercel/cron)"
+                "{framework}'s Build Output has a schedule ({name}) sent to a `{target}`, which orbit doesn't run yet: its schedules call a path. For Nitro, leave NITRO_VERCEL_SCHEDULES unset (its tasks then run as cron jobs, through /_vercel/cron)"
             );
         }
     }
     let mut env: BTreeMap<String, String> = BTreeMap::new();
-    let mut queues: Vec<forkrail_common::queue::Consumer> = Vec::new();
+    let mut queues: Vec<orbit_common::queue::Consumer> = Vec::new();
     // Functions a route runs as Routing Middleware (`middlewarePath`): not paths anyone can ask for
     // (seen on Vercel: a middleware function's own path is a 404), only the router calls them.
     let middleware = middleware_functions(config.routes.as_deref().unwrap_or_default());
@@ -588,18 +588,18 @@ pub fn import(project: &Path, output: Output, vercel_json: &serde_json::Map<Stri
                     warnings.push(format!("{}: its Edge `assets` aren't served to `fetch` as on Vercel's Edge runtime", f.path));
                 }
             }
-            Kind::Python | Kind::Other => bail!("{framework}'s function {} runs on `{}`; forkrail runs a Build Output's Node and Edge functions", f.path, f.config.runtime),
+            Kind::Python | Kind::Other => bail!("{framework}'s function {} runs on `{}`; orbit runs a Build Output's Node and Edge functions", f.path, f.config.runtime),
         }
         if f.config.aws_lambda_handler.is_some() {
-            bail!("{framework}'s function {} is written for AWS Lambda's own handler signature (`awsLambdaHandler`), which forkrail doesn't run yet", f.path);
+            bail!("{framework}'s function {} is written for AWS Lambda's own handler signature (`awsLambdaHandler`), which orbit doesn't run yet", f.path);
         }
         // Functions Vercel runs on an event: queue messages are posted to the function's own path
-        // (`forkrail_common::queue`); other triggers (Vercel Schedules sent to a function) aren't run.
+        // (`orbit_common::queue`); other triggers (Vercel Schedules sent to a function) aren't run.
         if let Some(triggers) = f.config.other.get("experimentalTriggers") {
             let file = f.path.trim_start_matches('/');
-            let (found, skipped) = forkrail_common::queue::consumers_of(triggers, file, &f.path).map_err(|e| anyhow::anyhow!("{framework}'s function {e}"))?;
+            let (found, skipped) = orbit_common::queue::consumers_of(triggers, file, &f.path).map_err(|e| anyhow::anyhow!("{framework}'s function {e}"))?;
             if let Some(kind) = skipped.first() {
-                bail!("{framework}'s function {} runs on a `{kind}` trigger, which forkrail doesn't run yet: it runs `{}` triggers (Vercel Queues)", f.path, forkrail_common::queue::TRIGGER_TYPE);
+                bail!("{framework}'s function {} runs on a `{kind}` trigger, which orbit doesn't run yet: it runs `{}` triggers (Vercel Queues)", f.path, orbit_common::queue::TRIGGER_TYPE);
             }
             queues.extend(found);
         }
@@ -609,7 +609,7 @@ pub fn import(project: &Path, output: Output, vercel_json: &serde_json::Map<Stri
         // One process runs every function: their own env vars must agree.
         for (key, value) in &f.config.environment {
             match env.get(key) {
-                Some(other) if other != value => bail!("{framework}'s functions give {key} different values; forkrail runs them in one process"),
+                Some(other) if other != value => bail!("{framework}'s functions give {key} different values; orbit runs them in one process"),
                 _ => {
                     env.insert(key.clone(), value.clone());
                 }
@@ -649,7 +649,7 @@ pub fn import(project: &Path, output: Output, vercel_json: &serde_json::Map<Stri
     }
     let routes = Value::Array(config.routes.clone().unwrap_or_default());
     let wildcard = config.wildcard.iter().map(|w| (w.domain.clone(), w.value.clone())).collect();
-    let mut program = forkrail_common::rules::Program::from_build_output(vercel_json, framework, &routes, paths, max_duration, wildcard).map_err(|e| anyhow::anyhow!("{framework}'s routes: {e}"))?;
+    let mut program = orbit_common::rules::Program::from_build_output(vercel_json, framework, &routes, paths, max_duration, wildcard).map_err(|e| anyhow::anyhow!("{framework}'s routes: {e}"))?;
     let (prerenders, fallbacks) = prerenders(&output.prerenders, &mut warnings);
     program.prerenders = prerenders;
 
@@ -810,10 +810,10 @@ fn outline(output: &Output, middleware: &[String]) -> crate::state::Outline {
     Outline { functions, prerenders, middleware: found, images: None }
 }
 
-/// The prerenders as the router serves them (Vercel's ISR: `forkrail_common::rules::prerender`), by
+/// The prerenders as the router serves them (Vercel's ISR: `orbit_common::rules::prerender`), by
 /// every path their function answers at, and their fallback pages by manifest key. A bypass token
 /// is kept as its SHA-256: the routers only have to recognise it.
-fn prerenders(found: &[Prerender], warnings: &mut Vec<String>) -> (BTreeMap<String, forkrail_common::rules::Prerender>, BTreeMap<String, PathBuf>) {
+fn prerenders(found: &[Prerender], warnings: &mut Vec<String>) -> (BTreeMap<String, orbit_common::rules::Prerender>, BTreeMap<String, PathBuf>) {
     use sha2::{Digest, Sha256};
     let mut out = BTreeMap::new();
     let mut fallbacks = BTreeMap::new();
@@ -821,17 +821,17 @@ fn prerenders(found: &[Prerender], warnings: &mut Vec<String>) -> (BTreeMap<Stri
         let c = &p.config;
         if !c.other.is_empty() {
             let keys: Vec<&str> = c.other.keys().map(String::as_str).collect();
-            warnings.push(format!("{}'s prerender settings {} aren't read by forkrail", p.path, keys.join(", ")));
+            warnings.push(format!("{}'s prerender settings {} aren't read by orbit", p.path, keys.join(", ")));
         }
         if c.fallback.is_some() && p.fallback.is_none() {
             warnings.push(format!("{}'s prerender fallback {:?} isn't in the Build Output; the page is made on its first request", p.path, c.fallback.as_deref().unwrap_or_default()));
         }
         let fallback = p.fallback.as_ref().map(|file| {
-            let key = forkrail_common::statics::fallback_key(&p.path);
+            let key = orbit_common::statics::fallback_key(&p.path);
             fallbacks.insert(key.clone(), file.clone());
             key
         });
-        let prerender = forkrail_common::rules::Prerender {
+        let prerender = orbit_common::rules::Prerender {
             path: p.path.clone(),
             expiration: match c.expiration {
                 Expiration::Seconds(s) => Some(s),
@@ -839,7 +839,7 @@ fn prerenders(found: &[Prerender], warnings: &mut Vec<String>) -> (BTreeMap<Stri
             },
             group: c.group,
             // An empty token would let anyone bypass the cache (Next.js's builder may write one).
-            bypass_hash: c.bypass_token.as_deref().filter(|t| !t.is_empty()).map(|t| forkrail_common::hex(&Sha256::digest(t.as_bytes()))),
+            bypass_hash: c.bypass_token.as_deref().filter(|t| !t.is_empty()).map(|t| orbit_common::hex(&Sha256::digest(t.as_bytes()))),
             allow_query: c.allow_query.clone(),
             pass_query: c.pass_query,
             fallback,
@@ -892,7 +892,7 @@ fn shared_working_directory(main: &Function, functions: &[&Function], files: &[c
         match in_main.get(rel) {
             Some(theirs) => {
                 if conflicts.len() < 20 && digest(&s.abs) != *main_digests.entry(rel).or_insert_with(|| digest(theirs)) {
-                    conflicts.push(format!("{path}'s {rel} differs from {}'s; forkrail runs every function in {}'s folder, so {path} reads that one", main.path, main.path));
+                    conflicts.push(format!("{path}'s {rel} differs from {}'s; orbit runs every function in {}'s folder, so {path} reads that one", main.path, main.path));
                 }
             }
             None if added.insert(rel) => {
@@ -906,23 +906,23 @@ fn shared_working_directory(main: &Function, functions: &[&Function], files: &[c
 }
 
 /// The dispatcher: every real function with the paths it answers at, whether it gets Vercel's
-/// helpers, and a loader for its handler, handed to the runtime's shim (`forkrail.buildOutput`).
+/// helpers, and a loader for its handler, handed to the runtime's shim (`orbit.buildOutput`).
 /// The working directory is `main`'s folder (`main_function`), with the other functions' data
 /// files in it (`shared_working_directory`), as each function's own is on Vercel. A function's
 /// folder is its root (`roots`): its own `.func` copy, or the shared project folder.
 fn dispatcher_source(functions: &[&Function], main: Option<&Function>, names: &BTreeMap<String, Vec<String>>, roots: &BTreeMap<String, String>, env: &BTreeMap<String, String>) -> String {
-    // A function's folder, relative to the dispatcher (both in `.forkrail/`).
+    // A function's folder, relative to the dispatcher (both in `.orbit/`).
     let url = |f: &Function, rest: &str| {
-        let root = roots.get(&f.path).and_then(|r| r.strip_prefix(".forkrail/")).map_or_else(|| format!("fn{}.func", f.path), str::to_owned);
+        let root = roots.get(&f.path).and_then(|r| r.strip_prefix(".orbit/")).map_or_else(|| format!("fn{}.func", f.path), str::to_owned);
         let path = format!("{root}/{rest}");
         path.split('/').map(url_segment).collect::<Vec<_>>().join("/")
     };
     let mut out = String::from(
-        "// Written by forkrail: the functions of the build's Build Output (.vercel/output), served by\n\
-         // forkrail's runtime (shim.mjs), which picks one by the router's function header.\n\
+        "// Written by orbit: the functions of the build's Build Output (.vercel/output), served by\n\
+         // orbit's runtime (shim.mjs), which picks one by the router's function header.\n\
          import { fileURLToPath } from 'node:url';\n\
-         const serve = globalThis[Symbol.for('forkrail.buildOutput')];\n\
-         if (typeof serve !== 'function') throw new Error(\"forkrail: this app runs under forkrail's runtime\");\n\
+         const serve = globalThis[Symbol.for('orbit.buildOutput')];\n\
+         if (typeof serve !== 'function') throw new Error(\"orbit: this app runs under orbit's runtime\");\n\
          const at = (rel) => new URL(rel, import.meta.url);\n\
          serve({\n",
     );
@@ -1003,7 +1003,7 @@ mod tests {
     use super::*;
 
     fn temp() -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("forkrail-boa-{}", forkrail_common::random_hex(6)));
+        let dir = std::env::temp_dir().join(format!("orbit-boa-{}", orbit_common::random_hex(6)));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -1227,7 +1227,7 @@ mod tests {
     /// 2026-11-16): each imports and routes as its README says.
     #[test]
     fn vercel_examples_import_and_route() {
-        use forkrail_common::rules::{Engine, Files, Outcome, Request};
+        use orbit_common::rules::{Engine, Files, Outcome, Request};
         struct Static(Vec<String>);
         impl Files for Static {
             fn has(&self, path: &str) -> bool {
@@ -1354,7 +1354,7 @@ mod tests {
         let headers = hyper::HeaderMap::new();
         let site = Static(vec!["/index.html".to_owned()]);
         let step = engine.step(&Request { method: "GET", path: "/", query: None, host: "x", headers: &headers }, &site);
-        assert!(matches!(&step, forkrail_common::rules::Step::Middleware { function, .. } if function == "/_middleware"), "{step:?}");
+        assert!(matches!(&step, orbit_common::rules::Step::Middleware { function, .. } if function == "/_middleware"), "{step:?}");
         assert_eq!(route(&i, &["/index.html"], "x", "/").0, Outcome::Static { file: "/index.html".into() });
         assert_eq!(route(&i, &["/index.html"], "x", "/_middleware").1, Some(404));
         // edge-functions: an Edge function at `/` (and `/index`), run on Node.
@@ -1412,9 +1412,9 @@ mod tests {
         let i = import(&root, read(&root).unwrap(), &serde_json::Map::new(), "kit").unwrap();
         let rels: Vec<&str> = i.files.iter().map(|f| f.rel.as_str()).collect();
         assert!(i.dispatcher.contains(r#"cwd: fileURLToPath(at("fn/a.func/"))"#), "{}", i.dispatcher);
-        assert!(rels.contains(&".forkrail/fn/a.func/_app/immutable/assets/note.abc.txt"), "{rels:?}");
-        assert!(rels.contains(&".forkrail/fn/b.func/_app/immutable/assets/note.abc.txt"), "b keeps its own");
-        for code in [".forkrail/fn/a.func/chunk.js", ".forkrail/fn/a.func/node_modules/y/data.txt"] {
+        assert!(rels.contains(&".orbit/fn/a.func/_app/immutable/assets/note.abc.txt"), "{rels:?}");
+        assert!(rels.contains(&".orbit/fn/b.func/_app/immutable/assets/note.abc.txt"), "b keeps its own");
+        for code in [".orbit/fn/a.func/chunk.js", ".orbit/fn/a.func/node_modules/y/data.txt"] {
             assert!(!rels.contains(&code), "{code}: code and packages stay in their function");
         }
         assert_eq!(rels.iter().filter(|r| r.ends_with("a.func/shared.txt")).count(), 1, "the same file once");
@@ -1440,22 +1440,22 @@ mod tests {
         write(&root, "functions/c.func/.vc-config.json", &mapped("b/entry.mjs", "other-lib.js"));
         let i = import(&project, read(&root).unwrap(), &serde_json::Map::new(), "test").unwrap();
         let rels: Vec<&str> = i.files.iter().map(|f| f.rel.as_str()).collect();
-        assert_eq!(rels.iter().filter(|r| **r == ".forkrail/project/lib.js").count(), 1, "{rels:?}");
-        assert!(rels.contains(&".forkrail/project/a/entry.mjs") && rels.contains(&".forkrail/project/b/entry.mjs"));
-        assert!(rels.contains(&".forkrail/fn/c.func/lib.js"), "c's lib.js is another file: {rels:?}");
+        assert_eq!(rels.iter().filter(|r| **r == ".orbit/project/lib.js").count(), 1, "{rels:?}");
+        assert!(rels.contains(&".orbit/project/a/entry.mjs") && rels.contains(&".orbit/project/b/entry.mjs"));
+        assert!(rels.contains(&".orbit/fn/c.func/lib.js"), "c's lib.js is another file: {rels:?}");
         assert!(i.dispatcher.contains(r#"load: () => import(at("project/a/entry.mjs").href)"#), "{}", i.dispatcher);
         assert!(i.dispatcher.contains(r#"load: () => import(at("fn/c.func/b/entry.mjs").href)"#), "{}", i.dispatcher);
         assert_eq!(i.dispatcher.matches("web: true").count(), 3);
     }
 
-    /// Nitro's Build Outputs as forkrail's build of test-apps/fw-nuxt (Nitro 2), fw-tanstack and
+    /// Nitro's Build Outputs as orbit's build of test-apps/fw-nuxt (Nitro 2), fw-tanstack and
     /// fw-vite-nitro (Nitro 3) left them, with skew protection on (`testdata/nitro/<app>.json`):
     /// made again on disk, imported with the project's vercel.json, and what the import makes (its
     /// functions, prerenders, crons, routes, and how a list of requests routes) checked against
-    /// `testdata/nitro/<app>.golden.json`. `FORKRAIL_BLESS=1` writes the golden files anew.
+    /// `testdata/nitro/<app>.golden.json`. `ORBIT_BLESS=1` writes the golden files anew.
     #[test]
     fn nitro_outputs_import_as_their_golden_files() {
-        use forkrail_common::rules::{Engine, Files, Request};
+        use orbit_common::rules::{Engine, Files, Request};
         struct Static(Vec<String>);
         impl Files for Static {
             fn has(&self, path: &str) -> bool {
@@ -1463,7 +1463,7 @@ mod tests {
             }
         }
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/testdata/nitro");
-        let bless = std::env::var("FORKRAIL_BLESS").is_ok_and(|v| v == "1");
+        let bless = std::env::var("ORBIT_BLESS").is_ok_and(|v| v == "1");
         for app in ["fw-nuxt", "fw-tanstack", "fw-vite-nitro"] {
             let input: Value = serde_json::from_str(&std::fs::read_to_string(dir.join(format!("{app}.json"))).unwrap()).unwrap();
             let root = temp();
@@ -1520,7 +1520,7 @@ mod tests {
                 std::fs::write(&golden, serde_json::to_string_pretty(&got).unwrap() + "\n").unwrap();
                 continue;
             }
-            let want: Value = serde_json::from_str(&std::fs::read_to_string(&golden).unwrap_or_else(|_| panic!("{} is missing: FORKRAIL_BLESS=1 writes it", golden.display()))).unwrap();
+            let want: Value = serde_json::from_str(&std::fs::read_to_string(&golden).unwrap_or_else(|_| panic!("{} is missing: ORBIT_BLESS=1 writes it", golden.display()))).unwrap();
             for key in want.as_object().unwrap().keys() {
                 assert_eq!(got[key], want[key], "{app}: {key} differs from {}", golden.display());
             }
@@ -1545,13 +1545,13 @@ mod tests {
     }
 }
 
-/// Reads a real Build Output named by `FORKRAIL_BOA` (a `.vercel/output` folder), when set:
-/// `FORKRAIL_BOA=test-apps/fw-sveltekit/.vercel/output cargo test -p forkrail-cli real_output -- --ignored --nocapture`.
+/// Reads a real Build Output named by `ORBIT_BOA` (a `.vercel/output` folder), when set:
+/// `ORBIT_BOA=test-apps/fw-sveltekit/.vercel/output cargo test -p orbit-cli real_output -- --ignored --nocapture`.
 #[cfg(test)]
 #[test]
 #[ignore]
 fn real_output() {
-    let Ok(dir) = std::env::var("FORKRAIL_BOA") else { return };
+    let Ok(dir) = std::env::var("ORBIT_BOA") else { return };
     let out = read(Path::new(&dir)).unwrap();
     println!("functions: {} ({} real), prerenders: {}, routes: {}", out.functions.len(), out.real_functions().count(), out.prerenders.len(), out.config.routes.as_ref().map_or(0, Vec::len));
     for f in out.real_functions() {
@@ -1564,7 +1564,7 @@ fn real_output() {
 }
 
 /// Imports every Build Output example in `test-apps/boa/` (kept on this machine only: Vercel's
-/// vercel/examples `build-output-api/`) and prints what it made or why it was refused: `cargo test -p forkrail-cli boa_examples -- --ignored --nocapture`.
+/// vercel/examples `build-output-api/`) and prints what it made or why it was refused: `cargo test -p orbit-cli boa_examples -- --ignored --nocapture`.
 #[cfg(test)]
 #[test]
 #[ignore]

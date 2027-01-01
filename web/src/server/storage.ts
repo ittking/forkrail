@@ -1,5 +1,5 @@
 /*
- * What forkrail keeps, and what keeping it costs: every region's bucket of
+ * What orbit keeps, and what keeping it costs: every region's bucket of
  * deployments' code, sites' files, sources, build caches, archived logs and
  * backups, and the builder's images in the registry.
  *
@@ -70,8 +70,8 @@ async function ownBuckets(): Promise<{ name: string; region: string; only: strin
   const account = /-(\d{12})$/.exec(await bucket())?.[1]
   if (!account) return []
   return [
-    { name: `forkrail-audit-${account}`, region: HOME_REGION, only: 'The audit trail of changes, kept a year' },
-    { name: `forkrail-queue-${account}-${HOME_REGION}`, region: HOME_REGION, only: 'Queue messages too big to send as they are, kept 8 days' },
+    { name: `orbit-audit-${account}`, region: HOME_REGION, only: 'The audit trail of changes, kept a year' },
+    { name: `orbit-queue-${account}-${HOME_REGION}`, region: HOME_REGION, only: 'Queue messages too big to send as they are, kept 8 days' },
   ]
 }
 
@@ -139,7 +139,7 @@ async function images() {
   const out: { bytes: number; since: number }[] = []
   let token: string | undefined
   do {
-    const page = await ecr.send(new DescribeImagesCommand({ repositoryName: 'forkrail-builder', nextToken: token }))
+    const page = await ecr.send(new DescribeImagesCommand({ repositoryName: 'orbit-builder', nextToken: token }))
     for (const i of page.imageDetails ?? []) out.push({ bytes: i.imageSizeInBytes ?? 0, since: i.imagePushedAt?.getTime() ?? 0 })
     token = page.nextToken
   } while (token)

@@ -12,7 +12,7 @@ export const Route = createFileRoute('/_app/projects/$project/workflows/$run')({
   loader: ({ context, params }) => {
     void context.queryClient.prefetchQuery(jobsQ.run(params.project, params.run))
   },
-  head: ({ matches }) => ({ meta: [{ title: `${initialWorkflowTitle(matches, 'workflow.runTitle')} – forkrail` }] }),
+  head: ({ matches }) => ({ meta: [{ title: `${initialWorkflowTitle(matches, 'workflow.runTitle')} – orbit` }] }),
   pendingComponent: RunPending,
   component: Run,
 })
@@ -20,7 +20,7 @@ export const Route = createFileRoute('/_app/projects/$project/workflows/$run')({
 function Run() {
   const { t } = useTranslation()
   const { project, run } = Route.useParams()
-  useWorkflowPageTitle(`${t('workflow.runTitle')} – forkrail`)
+  useWorkflowPageTitle(`${t('workflow.runTitle')} – orbit`)
   return (
     <Page>
       <RunPage project={project} run={run} />

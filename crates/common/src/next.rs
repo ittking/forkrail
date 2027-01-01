@@ -54,7 +54,7 @@ pub const APP_VARY: &str = "rsc, next-router-state-tree, next-router-prefetch, n
 /// POST of the page with the shell's postponed state as its body, naming the build's preview id.
 /// The H server makes Next's own resume request of it (`next-resume`) and answers what comes
 /// after the shell. No visitor may send it (`internal_request_header`).
-pub const RESUME_HEADER: &str = "x-forkrail-resume";
+pub const RESUME_HEADER: &str = "x-orbit-resume";
 /// Next's `didPostponeHeader` (`routes-manifest.json`'s `rsc`): `2` on a segment prefetch's
 /// answer says it came from the per-segment prerender; `1` on a page's, that it has a PPR shell.
 pub const DID_POSTPONE_HEADER: &str = "x-nextjs-postponed";
@@ -63,10 +63,10 @@ pub const DID_POSTPONE_HEADER: &str = "x-nextjs-postponed";
 /// (a config rewrite: `/docs/:path*` to `/:path*`) can land on a file the router serves and the
 /// package doesn't hold (`public/`, `/_next/static/`); the worker says so, with no body, and the
 /// router answers with the file as it serves it to a request for its own path. Set by the H
-/// server (`runtime/src/next/server.mjs`) and by forkrail's part of Next's own server
+/// server (`runtime/src/next/server.mjs`) and by orbit's part of Next's own server
 /// (`runtime/src/next-standalone.cjs`); honoured only on a worker's answer to a request for a Next
 /// deployment, for that deployment's own files, and never passed on to anyone.
-pub const STATIC_HEADER: &str = "x-forkrail-static";
+pub const STATIC_HEADER: &str = "x-orbit-static";
 
 /// The facts of one Next.js build the router serves by: `static/next/<id>.json`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1130,7 +1130,7 @@ mod tests {
 
     #[test]
     fn headers_between_visitors_and_next() {
-        for name in ["next-resume", "x-next-resume-state-length", "x-invoke-path", "x-invoke-query", "x-invocation-id", "x-nextjs-rewrite", "x-nextjs-internal", "x-forkrail-resume"] {
+        for name in ["next-resume", "x-next-resume-state-length", "x-invoke-path", "x-invoke-query", "x-invocation-id", "x-nextjs-rewrite", "x-nextjs-internal", "x-orbit-resume"] {
             assert!(internal_request_header(name), "{name}");
         }
         for name in ["x-nextjs-data", "rsc", "next-router-state-tree", "next-url", "x-middleware-prefetch"] {

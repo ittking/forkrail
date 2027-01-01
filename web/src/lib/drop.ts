@@ -23,7 +23,7 @@ export const MAX_BYTES = 1 << 30
 /** Folders and files never sent, wherever they are (the CLI's, and macOS's zip leftovers). */
 const DEPENDENCIES = new Set(['node_modules', '.venv', 'venv', '__pycache__', 'bower_components', 'jspm_packages'])
 const VERSION_CONTROL = new Set(['.git', '.hg', '.svn'])
-const BUILD_OUTPUT = new Set(['.vercel', '.output', '.nitro', '.tanstack', '.next', '.nuxt', '.svelte-kit', '.turbo', '.cache', '.pytest_cache', '.mypy_cache', '.ruff_cache', '.parcel-cache', '.forkrail'])
+const BUILD_OUTPUT = new Set(['.vercel', '.output', '.nitro', '.tanstack', '.next', '.nuxt', '.svelte-kit', '.turbo', '.cache', '.pytest_cache', '.mypy_cache', '.ruff_cache', '.parcel-cache', '.orbit'])
 const JUNK = new Set(['.DS_Store', '__MACOSX', 'Thumbs.db', 'desktop.ini'])
 
 /** Why a file isn't sent, as the page lists them. */

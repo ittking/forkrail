@@ -1,9 +1,9 @@
-//! Bringing a backup back: `forkrail server restore` (crates/cli) runs this as the store's user
+//! Bringing a backup back: `orbit server restore` (crates/cli) runs this as the store's user
 //! with two folders to fill, and puts them in the place of the server's own once everything is in
 //! them. Projects' disks and Postgres's data are filled by the helper, and wait there. Until then
 //! nothing on the server has changed.
 //!
-//! Before a move (`forkrail server move`) the folders are filled once ahead, while the other server
+//! Before a move (`orbit server move`) the folders are filled once ahead, while the other server
 //! still runs: the last copy then finds nearly everything there, and visitors wait less.
 //!
 //! What to do comes as JSON on its input, and what it says, a line each, goes to its output.
@@ -13,8 +13,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
-use forkrail_common::boxes::{Disk, Job};
-use forkrail_local::Store;
+use orbit_common::boxes::{Disk, Job};
+use orbit_local::Store;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -110,12 +110,12 @@ pub async fn run(store: &Path, code: &Path) -> Result<()> {
     }
 
     say(json!({"step": "code"}));
-    let (database, key) = (store.join(forkrail_local::FILE), store.join("store.key"));
+    let (database, key) = (store.join(orbit_local::FILE), store.join("store.key"));
     let has = tokio::task::spawn_blocking(move || Store::check(&database, &key)).await?.map_err(anyhow::Error::msg)?;
     let opened: Arc<Store> = Store::open(store, code).map_err(anyhow::Error::msg)?;
     // This server's own comes with its release: the start makes it again.
-    forkrail_local::forget(&opened, crate::setup::IMAGE_FUNCTION).await.map_err(|e| anyhow::anyhow!("{}", e.message))?;
-    let missing = forkrail_local::unpack_missing(&opened).await.map_err(|e| anyhow::anyhow!("{}", e.message))?;
+    orbit_local::forget(&opened, crate::setup::IMAGE_FUNCTION).await.map_err(|e| anyhow::anyhow!("{}", e.message))?;
+    let missing = orbit_local::unpack_missing(&opened).await.map_err(|e| anyhow::anyhow!("{}", e.message))?;
     if ask.ahead {
         return Ok(say(json!({"done": name, "versions": has.versions, "missing": missing})));
     }
@@ -181,7 +181,7 @@ mod tests {
 
     #[test]
     fn what_was_fetched_ahead_is_kept_and_the_rest_goes() {
-        let folder = std::env::temp_dir().join(format!("forkrail-ahead-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("orbit-ahead-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         assert!(keep(&folder, &BTreeMap::new()).unwrap().is_empty());
         for (name, text) in [("aa01", "whole"), ("aa02", "cut sh"), ("bb01", "gone since")] {

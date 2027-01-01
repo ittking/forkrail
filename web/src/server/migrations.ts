@@ -77,7 +77,7 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
   {
     name: 'cli',
     sql: `
-      -- A terminal signed in with forkrail login. It holds a random token; only its SHA-256 is
+      -- A terminal signed in with orbit login. It holds a random token; only its SHA-256 is
       -- kept here, as for sessions. It acts as its person, with their role as it is now.
       CREATE TABLE cli_tokens (
         id bytea PRIMARY KEY,
@@ -91,7 +91,7 @@ export const MIGRATIONS: { name: string; sql: string }[] = [
       );
       CREATE INDEX cli_tokens_user ON cli_tokens (user_id);
 
-      -- A forkrail login under way: the terminal holds a secret (its SHA-256 is the id) and
+      -- A orbit login under way: the terminal holds a secret (its SHA-256 is the id) and
       -- shows a short code; someone signed in to the dashboard types or opens that code and says
       -- yes or no; the terminal then exchanges its secret for a token, once.
       CREATE TABLE cli_logins (

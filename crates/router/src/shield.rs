@@ -1,15 +1,15 @@
 //! System mitigations: limits on each client address across every project, always on, in front of
 //! the firewall, so one address can't take the router's connections or CPU from everyone else.
 //!
-//! - **Connections:** at most `FORKRAIL_SHIELD_CONNECTIONS` (default 256) open at once from one
+//! - **Connections:** at most `ORBIT_SHIELD_CONNECTIONS` (default 256) open at once from one
 //!   address. Checked when the connection is accepted, before the TLS handshake: a refused one is
 //!   closed at once and costs a hash lookup.
-//! - **Requests:** an address sending more than `FORKRAIL_SHIELD_REQUESTS` (default 5,000) in 10
-//!   seconds, over every project and port, is blocked for `FORKRAIL_SHIELD_BLOCK_S` (default 600):
+//! - **Requests:** an address sending more than `ORBIT_SHIELD_REQUESTS` (default 5,000) in 10
+//!   seconds, over every project and port, is blocked for `ORBIT_SHIELD_BLOCK_S` (default 600):
 //!   its new connections are closed when accepted, and requests on connections it already has get
 //!   429 with `connection: close`. A block is renewed while the address keeps sending. Measured
 //!   2026-11-14 over 7 days: the busiest legitimate client sent 391 in 10 s, scanners up to 2,708.
-//! - **All connections together:** at most `FORKRAIL_SHIELD_OPEN`, on a server of one's own by default
+//! - **All connections together:** at most `ORBIT_SHIELD_OPEN`, on a server of one's own by default
 //!   as many as take a quarter of its memory (`most_for`), else no limit. Many addresses, each within
 //!   its own limit, would else leave the server without memory. Once half of the places are taken, the
 //!   addresses' own limit falls with those that are left, to `LEAST_SHARE`: a visitor's few still fit
@@ -38,8 +38,8 @@ use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use forkrail_common::firewall::{Cidr, HostScope, IpSet};
-use forkrail_common::routes::{Routes, SHIELD_DEFAULTS, ShieldLimits};
+use orbit_common::firewall::{Cidr, HostScope, IpSet};
+use orbit_common::routes::{Routes, SHIELD_DEFAULTS, ShieldLimits};
 use tokio::sync::watch;
 use tracing::{info, warn};
 
@@ -110,7 +110,7 @@ impl Settings {
 #[derive(Debug, Default, Clone, Copy)]
 struct Client {
     conns: u32,
-    /// Requests under way that came through Forkrail Cloud (`hold`).
+    /// Requests under way that came through Orbit Cloud (`hold`).
     held: u32,
     /// The request window's number, and requests in it.
     window: u64,
@@ -241,7 +241,7 @@ impl Drop for Conn {
     }
 }
 
-/// A request that came through Forkrail Cloud, counted for its visitor until it's dropped.
+/// A request that came through Orbit Cloud, counted for its visitor until it's dropped.
 pub struct Held {
     shield: Arc<Shield>,
     key: Option<u128>,
@@ -317,7 +317,7 @@ impl Shield {
         Ok(Conn { shield: self.clone(), key: None })
     }
 
-    /// Take a request of the visitor `ip` that came through Forkrail Cloud, whose connections carry
+    /// Take a request of the visitor `ip` that came through Orbit Cloud, whose connections carry
     /// everybody's: None when they have as many under way as they may have connections.
     pub fn hold(self: &Arc<Self>, ip: IpAddr) -> Option<Held> {
         let (policy, key) = (self.policy(), key(ip));
@@ -697,10 +697,10 @@ mod tests {
         assert!(s.request_at(office, "other.test", || None, T).is_some());
         // A project's covers that project's hosts only.
         for _ in 0..5 {
-            assert!(s.request_at(partner, "api.forkrail.com", || Some("api".to_owned()), T).is_none());
+            assert!(s.request_at(partner, "api.apps.oopc.cc", || Some("api".to_owned()), T).is_none());
         }
-        assert!(s.request_at(partner, "web.forkrail.com", || Some("web".to_owned()), T).is_none());
-        assert!(s.request_at(partner, "web.forkrail.com", || Some("web".to_owned()), T).is_some());
+        assert!(s.request_at(partner, "web.apps.oopc.cc", || Some("web".to_owned()), T).is_none());
+        assert!(s.request_at(partner, "web.apps.oopc.cc", || Some("web".to_owned()), T).is_some());
         // The install's bypass isn't refused at connect, whatever it's blocked for elsewhere; a
         // project's is, once blocked elsewhere (its members set it, and the connection names no
         // host yet), and it counts toward the connection cap.

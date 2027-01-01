@@ -18,7 +18,7 @@ test('requests are checked before they go to the control function', () => {
   assert.deepEqual(checkDbOp({ op: 'create', kind: 'postgres', partner: 'neon', name: 'shop-db', region: 'us-east-1' }), { op: 'create', kind: 'postgres', partner: 'neon', name: 'shop-db', region: 'us-east-1' })
   assert.deepEqual(checkDbOp({ op: 'create', kind: 'redis', partner: 'url', name: 'cache', url: 'rediss://default:pw@host:6379', region: 'us-east-1' }), { op: 'create', kind: 'redis', partner: 'url', name: 'cache', url: 'rediss://default:pw@host:6379' })
   assert.throws(() => checkDbOp({ op: 'create', kind: 'redis', partner: 'neon', name: 'x', region: 'us-east-1' }), /partner/, 'Neon runs no Redis')
-  assert.throws(() => checkDbOp({ op: 'create', kind: 'postgres', partner: 'forkrail', name: 'x', region: 'us-east-1' }), /partner/, 'Forkrail makes none itself')
+  assert.throws(() => checkDbOp({ op: 'create', kind: 'postgres', partner: 'orbit', name: 'x', region: 'us-east-1' }), /partner/, 'Orbit makes none itself')
   assert.throws(() => checkDbOp({ op: 'create', kind: 'mysql', partner: 'url', name: 'x' }), /kind/)
   assert.throws(() => checkDbOp({ op: 'create', kind: 'postgres', partner: 'neon', name: 'x', region: 'eu-west-9' }), /region/)
   assert.throws(() => checkDbOp({ op: 'create', kind: 'postgres', partner: 'neon', name: 'x', region: 7 }), /region/)

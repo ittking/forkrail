@@ -531,7 +531,7 @@ impl Program {
     /// merges them (the framework's routes are the builder's). `functions` are the paths its
     /// functions answer at (each `.func` name, with the aliases the filesystem gives it), and
     /// `max_duration` each one's own limit. Nothing reaches a function but its routes: there's
-    /// no catch-all of forkrail's own.
+    /// no catch-all of orbit's own.
     pub fn from_build_output(config: &Map<String, Value>, framework: &str, routes: &Value, functions: Vec<String>, max_duration: std::collections::BTreeMap<String, u64>, wildcard: std::collections::BTreeMap<String, String>) -> Result<Program, String> {
         let mut program = Program::from_vercel(config, &Function::default(), Some((framework, routes)))?.unwrap_or_default();
         program.function = functions;

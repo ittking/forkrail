@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""WebSockets through forkrail with the packages Vercel's WebSockets docs use, end to end on a
+"""WebSockets through orbit with the packages Vercel's WebSockets docs use, end to end on a
 local router (as tools/websocket-check.py): `ws` on an Express server, Socket.IO (websocket
 transport, rooms), Hono's `@hono/node-ws`, a function's `export default server`, a function and a
 Web handler calling `@vercel/functions`' `upgradeWebSocket()`, and FastAPI on uvicorn, as an app
@@ -11,11 +11,11 @@ The packages come from where you installed them; nothing here installs anything:
 
 Next.js, optional: an app with `app/api/ws/route.js` answering an upgrade with `upgradeWebSocket()`
 (each message back as `next:<message>:<room query>`, and `ws route page` to a plain GET), built
-as a deploy builds it (`forkrail build --out OUT --request request.json APP`; FORKRAIL_BOOTSTRAP
+as a deploy builds it (`orbit build --out OUT --request request.json APP`; ORBIT_BOOTSTRAP
 may be any arm64 ELF header here, the local runtime runs it), its `package.zip` unzipped: pass
 its `app` folder as --next-app.
 
-Usage (after `cargo build -p forkrail-router -p forkrail-runtime`):
+Usage (after `cargo build -p orbit-router -p orbit-runtime`):
     python3 tools/websocket-frameworks.py [--node-modules /tmp/ws-frameworks/node_modules] [--python /tmp/ws-py/bin/python] [--next-app DIR]
 Exit status 0 when every check passed.
 """
@@ -128,7 +128,7 @@ const server = serve({ fetch: app.fetch, websocket: { server: wss } });
 export default server;
 """,
         "functions.mjs": """
-globalThis[Symbol.for('forkrail.functions')]([
+globalThis[Symbol.for('orbit.functions')]([
   { file: 'api/server.mjs', paths: ['/api/server'], load: () => import('./api/server.mjs') },
   { file: 'api/hono.mjs', paths: ['/api/hono'], load: () => import('./api/hono.mjs') },
   { file: 'api/node.mjs', paths: ['/api/node'], load: () => import('./api/node.mjs') },
@@ -156,7 +156,7 @@ async def ws(websocket: WebSocket):
 """,
     }),
     # A Python function in api/.
-    "pyfns": (".forkrail/functions.py", {
+    "pyfns": (".orbit/functions.py", {
         "api/chat.py": """
 from fastapi import FastAPI, WebSocket
 app = FastAPI()
@@ -175,13 +175,13 @@ class Local:
     def __init__(self, port, tunnel_port, node_modules, python, next_app=None):
         self.port = port
         self.visitor = "127.0.0.1"
-        self.dir = tempfile.mkdtemp(prefix="forkrail-ws-frameworks-")
+        self.dir = tempfile.mkdtemp(prefix="orbit-ws-frameworks-")
         deployments = {}
         if next_app:
             deployments["dplnext"] = {
                 "project": "next", "function": "local", "qualifier": "1", "max_inflight": 10, "max_workers": 1, "idle_ms": 60000,
-                "max_duration_s": 60, "memory_mb": 1024, "target": "production", "runtime": "nodejs24.x", "entry": "forkrail-server.mjs",
-                "env": {"FORKRAIL_APP_DIR": next_app, "FORKRAIL_APP_ENTRY": "forkrail-server.mjs"},
+                "max_duration_s": 60, "memory_mb": 1024, "target": "production", "runtime": "nodejs24.x", "entry": "orbit-server.mjs",
+                "env": {"ORBIT_APP_DIR": next_app, "ORBIT_APP_ENTRY": "orbit-server.mjs"},
             }
         for name, (entry, files) in APPS.items():
             app = os.path.join(self.dir, name)
@@ -191,10 +191,10 @@ class Local:
                     f.write(source)
             if entry.endswith(".mjs"):
                 os.symlink(node_modules, os.path.join(app, "node_modules"))
-            env = {"FORKRAIL_APP_DIR": app, "FORKRAIL_APP_ENTRY": entry}
+            env = {"ORBIT_APP_DIR": app, "ORBIT_APP_ENTRY": entry}
             if name == "pyfns":
                 # As the packager writes it (crates/cli/src/python.rs).
-                os.makedirs(os.path.join(app, ".forkrail"), exist_ok=True)
+                os.makedirs(os.path.join(app, ".orbit"), exist_ok=True)
                 with open(os.path.join(app, entry), "w") as f:
                     f.write('FUNCTIONS = [{"file": "api/chat.py", "paths": ["/api/chat"]}]\n')
             deployments[f"dpl{name}"] = {
@@ -208,20 +208,20 @@ class Local:
         self.log = open(os.path.join(self.dir, "router.log"), "w")
         env = {
             **os.environ,
-            "FORKRAIL_RUNTIME_BIN": os.path.join(ROOT, "target/debug/forkrail-runtime"),
-            "FORKRAIL_PYTHON": python,
-            "FORKRAIL_LISTEN": f"127.0.0.1:{port}",
-            "FORKRAIL_TUNNEL_LISTEN": f"127.0.0.1:{tunnel_port}",
-            "FORKRAIL_TUNNEL_ADDR": f"127.0.0.1:{tunnel_port}",
-            "FORKRAIL_ROUTES": os.path.join(self.dir, "routes.json"),
-            "FORKRAIL_STATIC_DIR": self.dir,
-            "FORKRAIL_DEFAULT_POOL": "0",
-            "FORKRAIL_BOTS": "0",
-            "FORKRAIL_HOME_REGION": "us-east-1",
-            "FORKRAIL_PAGES_DIR": os.path.join(self.dir, "pages"),
+            "ORBIT_RUNTIME_BIN": os.path.join(ROOT, "target/debug/orbit-runtime"),
+            "ORBIT_PYTHON": python,
+            "ORBIT_LISTEN": f"127.0.0.1:{port}",
+            "ORBIT_TUNNEL_LISTEN": f"127.0.0.1:{tunnel_port}",
+            "ORBIT_TUNNEL_ADDR": f"127.0.0.1:{tunnel_port}",
+            "ORBIT_ROUTES": os.path.join(self.dir, "routes.json"),
+            "ORBIT_STATIC_DIR": self.dir,
+            "ORBIT_DEFAULT_POOL": "0",
+            "ORBIT_BOTS": "0",
+            "ORBIT_HOME_REGION": "us-east-1",
+            "ORBIT_PAGES_DIR": os.path.join(self.dir, "pages"),
             "RUST_LOG": "info",
         }
-        self.proc = subprocess.Popen([os.path.join(ROOT, "target/debug/forkrail-router")], env=env, stdout=self.log, stderr=subprocess.STDOUT, cwd=ROOT)
+        self.proc = subprocess.Popen([os.path.join(ROOT, "target/debug/orbit-router")], env=env, stdout=self.log, stderr=subprocess.STDOUT, cwd=ROOT)
         for _ in range(100):
             try:
                 socket.create_connection(("127.0.0.1", port), timeout=0.2).close()

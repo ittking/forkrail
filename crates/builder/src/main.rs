@@ -1,28 +1,28 @@
-//! `forkrail-builder`: the install's builder, a Lambda function run from a container image with
-//! Node 24, Python 3.13 and forkrail on Lambda's own Amazon Linux 2023 (deploy/aws/builder.sh,
-//! deploy/install/builder.yaml). Each invocation builds one deployment (forkrail_cli::builder):
+//! `orbit-builder`: the install's builder, a Lambda function run from a container image with
+//! Node 24, Python 3.13 and orbit on Lambda's own Amazon Linux 2023 (deploy/aws/builder.sh,
+//! deploy/install/builder.yaml). Each invocation builds one deployment (orbit_cli::builder):
 //! the control function or the CLI sends it, asynchronously, and Lambda reports how it ended to the
-//! builds topic, which the control function publishes from (forkrail_cli::remote).
+//! builds topic, which the control function publishes from (orbit_cli::remote).
 //!
 //! Its role has no rights over the install: everything it reads and writes is through the URLs the
 //! job brings, presigned for this build alone. It writes no CloudWatch logs; its lines go to the
 //! deployment's build log.
 //!
-//! `forkrail-builder --job FILE` runs one job from a file and prints the outcome, for tests away
-//! from Lambda (with FORKRAIL_BUILDER_ROOT set to a folder of its own).
+//! `orbit-builder --job FILE` runs one job from a file and prints the outcome, for tests away
+//! from Lambda (with ORBIT_BUILDER_ROOT set to a folder of its own).
 //!
-//! `forkrail-builder tool NAME`, in a server's build box, has the server fetch a tool that it
+//! `orbit-builder tool NAME`, in a server's build box, has the server fetch a tool that it
 //! hasn't got yet (`fetch`).
 
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::PathBuf;
 
-use forkrail_cli::builder::{Builder, ROOT_ENV};
-use forkrail_cli::remote::{FIRST_FETCH, Job};
-use forkrail_cli::state::now_ms;
-use forkrail_common::boxes::{BUILD_API_PORT, HOST_ADDRESS, TOOLS_PATH};
-use forkrail_common::own_cert;
+use orbit_cli::builder::{Builder, ROOT_ENV};
+use orbit_cli::remote::{FIRST_FETCH, Job};
+use orbit_cli::state::now_ms;
+use orbit_common::boxes::{BUILD_API_PORT, HOST_ADDRESS, TOOLS_PATH};
+use orbit_common::own_cert;
 use lambda_runtime::{Error, LambdaEvent, service_fn};
 
 /// A job from a file gets Lambda's 15 minutes.
@@ -57,7 +57,7 @@ fn main() -> Result<(), Error> {
         libc::umask(0o022);
     }
     let root = std::env::var_os(ROOT_ENV).map_or_else(|| PathBuf::from("/tmp"), PathBuf::from);
-    // Where the project's tools keep their files (npm's cache, pip's, forkrail's own): all in the
+    // Where the project's tools keep their files (npm's cache, pip's, orbit's own): all in the
     // scratch folder, the only one Lambda lets anything write to.
     // On a server that vouches for itself, a build takes its word too (`own_cert.rs`): Next.js, say,
     // reads an app's files and settings while it makes the pages.
@@ -112,8 +112,8 @@ fn fetch(name: &str) -> Result<(), String> {
 }
 
 async fn serve(root: PathBuf) -> Result<(), Error> {
-    let bootstrap = std::env::var_os("FORKRAIL_BOOTSTRAP").map_or_else(|| PathBuf::from("/opt/forkrail/forkrail-runtime"), PathBuf::from);
-    let python = std::env::var("FORKRAIL_PYTHON").unwrap_or_else(|_| "python3.13".to_owned());
+    let bootstrap = std::env::var_os("ORBIT_BOOTSTRAP").map_or_else(|| PathBuf::from("/opt/orbit/orbit-runtime"), PathBuf::from);
+    let python = std::env::var("ORBIT_PYTHON").unwrap_or_else(|_| "python3.13".to_owned());
     let builder: &'static Builder = Box::leak(Box::new(Builder::new(root, bootstrap, python)?));
 
     let args: Vec<String> = std::env::args().skip(1).collect();

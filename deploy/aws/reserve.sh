@@ -8,7 +8,7 @@
 # AWS keeps at least 100 of a region's concurrency unreserved. An account with a small quota (a
 # new account has 10) can reserve nothing, and is told so: ask AWS for a higher quota.
 #
-# The dashboard isn't reserved for by default: it runs as an app (forkrail-app-forkrail-web), its
+# The dashboard isn't reserved for by default: it runs as an app (orbit-app-orbit-web), its
 # peak can be tens of workers, and a reserve under that would throttle it. When a runaway takes
 # the region's concurrency, the routers pause it within a second and the dashboard gets its share
 # back as the runaway's workers retire. `--dashboard N` reserves N for it anyway (a pause keeps
@@ -18,7 +18,7 @@
 #   deploy/aws/reserve.sh apply [--dashboard N]   the same, then apply it (stack.sh asks for each)
 set -euo pipefail
 
-export AWS_PROFILE="${AWS_PROFILE:-forkrail}"
+export AWS_PROFILE="${AWS_PROFILE:-orbit}"
 export AWS_REGION="${AWS_REGION:-us-east-1}"
 export AWS_PAGER=""
 
@@ -55,24 +55,24 @@ reserved_now() {
 }
 
 read -r limit unreserved < <(aws lambda get-account-settings --query 'AccountLimit.[ConcurrentExecutions,UnreservedConcurrentExecutions]' --output text)
-# What forkrail's functions hold now goes back into the pool before sizing.
-names=(forkrail-guard forkrail-control forkrail-notify forkrail-app-forkrail-web)
+# What orbit's functions hold now goes back into the pool before sizing.
+names=(orbit-guard orbit-control orbit-notify orbit-app-orbit-web)
 held=0
 for f in "${names[@]}"; do held=$((held + $(reserved_now "$f"))); done
 room=$((unreserved + held - KEEP_UNRESERVED))
-log "$AWS_REGION: quota $limit, unreserved $unreserved (forkrail's functions hold $held), room for $((room > 0 ? room : 0))"
+log "$AWS_REGION: quota $limit, unreserved $unreserved (orbit's functions hold $held), room for $((room > 0 ? room : 0))"
 
 # In this order: the guard first (it acts when the routers can't), then control, then the notifier.
 declare -A want
-want[forkrail-guard]=1
-for f in forkrail-control forkrail-notify; do
+want[orbit-guard]=1
+for f in orbit-control orbit-notify; do
   p="$(peak "$f")"
   w=$((2 * p)); [ "$w" -ge 2 ] || w=2
   want[$f]=$w
   log "$f: peak $p over 14 days"
 done
-want[forkrail-app-forkrail-web]=$dashboard
-[ "$dashboard" -eq 0 ] && log "forkrail-app-forkrail-web: peak $(peak forkrail-app-forkrail-web) over 14 days; not reserved (--dashboard N to)"
+want[orbit-app-orbit-web]=$dashboard
+[ "$dashboard" -eq 0 ] && log "orbit-app-orbit-web: peak $(peak orbit-app-orbit-web) over 14 days; not reserved (--dashboard N to)"
 
 declare -A give
 left=$room
@@ -89,10 +89,10 @@ done
 [ "$cmd" = apply ] || exit 0
 
 # Through each stack, so the template and the function agree; the dashboard's directly (an app).
-"$ROOT/deploy/aws/stack.sh" apply guard "ReservedConcurrency=${give[forkrail-guard]}"
-"$ROOT/deploy/aws/stack.sh" apply control "ReservedConcurrency=${give[forkrail-control]}"
-"$ROOT/deploy/aws/stack.sh" apply notify "ReservedConcurrency=${give[forkrail-notify]}"
-if [ "${give[forkrail-app-forkrail-web]}" -gt 0 ]; then
-  aws lambda put-function-concurrency --function-name forkrail-app-forkrail-web --reserved-concurrent-executions "${give[forkrail-app-forkrail-web]}" >/dev/null
-  log "forkrail-app-forkrail-web: ${give[forkrail-app-forkrail-web]} reserved"
+"$ROOT/deploy/aws/stack.sh" apply guard "ReservedConcurrency=${give[orbit-guard]}"
+"$ROOT/deploy/aws/stack.sh" apply control "ReservedConcurrency=${give[orbit-control]}"
+"$ROOT/deploy/aws/stack.sh" apply notify "ReservedConcurrency=${give[orbit-notify]}"
+if [ "${give[orbit-app-orbit-web]}" -gt 0 ]; then
+  aws lambda put-function-concurrency --function-name orbit-app-orbit-web --reserved-concurrent-executions "${give[orbit-app-orbit-web]}" >/dev/null
+  log "orbit-app-orbit-web: ${give[orbit-app-orbit-web]} reserved"
 fi

@@ -1,10 +1,10 @@
-// @forkrail/analytics: loads forkrail's routers' own script (/_forkrail/insights/script.js, the
+// @orbit/analytics: loads orbit's routers' own script (/_orbit/insights/script.js, the
 // router's crates/router/src/insights.js) and queues calls for it until it has loaded, the way
 // @vercel/analytics does; the script reads the same `window.va` queue, so either package works.
 
-const NAME = '@forkrail/analytics'
+const NAME = '@orbit/analytics'
 const VERSION = '0.1.0'
-const BASE = '/_forkrail/insights'
+const BASE = '/_orbit/insights'
 
 const browser = () => typeof window !== 'undefined'
 
@@ -45,7 +45,7 @@ export function inject(props = {}) {
   if (props.disableAutoTrack) script.dataset.disableAutoTrack = '1'
   if (props.endpoint) script.dataset.endpoint = props.endpoint
   if (mode === 'development' || props.debug) script.dataset.debug = 'true'
-  script.onerror = () => console.log(`[forkrail analytics] couldn't load ${src}: is Web Analytics on for this project?`)
+  script.onerror = () => console.log(`[orbit analytics] couldn't load ${src}: is Web Analytics on for this project?`)
   document.head.appendChild(script)
 }
 

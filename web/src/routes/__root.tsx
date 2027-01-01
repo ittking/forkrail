@@ -17,9 +17,10 @@ import { TooltipProvider } from '#/components/ui/tooltip'
 
 import appCss from '../styles.css?url'
 
-const initialLanguage = createServerFn({ method: 'GET' }).handler(() => {
+const initialLanguage = createServerFn({ method: 'GET' }).handler(async () => {
   const choice = preference(getCookie(cookie))
-  return { choice, locale: choice === 'auto' ? detect(getRequestHeader('accept-language')) : choice }
+  const { publicOrigin, consoleOrigin, appsDomain } = await import('#/server/site')
+  return { publicOrigin, consoleOrigin, appsDomain, choice, locale: choice === 'auto' ? detect(getRequestHeader('accept-language')) : choice }
 })
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
@@ -30,13 +31,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'forkrail' },
+      { title: 'orbit' },
       { name: 'robots', content: 'noindex, nofollow' },
     ],
     links: [
       { rel: 'stylesheet', href: appCss },
-      // The logo's white squares on a black tile. `v` changes with it: browsers keep a favicon for long.
-      { rel: 'icon', href: '/favicon.svg?v=3', type: 'image/svg+xml' },
+      // Bump the revision when the artwork changes to refresh cached favicons.
+      { rel: 'icon', href: '/favicon.svg?v=4', type: 'image/svg+xml' },
     ],
   }),
   shellComponent: RootDocument,

@@ -1,0 +1,27 @@
+{
+  "providerId": "orbit.oopc.cc",
+  "providerName": "OOPC Orbit",
+  "serviceId": "custom-domain",
+  "serviceName": "自定义子域 / Custom subdomain",
+  "version": 1,
+  "description": "为项目配置指向 apps.oopc.cc 下项目地址的 CNAME。 Use a CNAME to map a custom subdomain to its project under apps.oopc.cc.",
+  "variableDescription": "%project%: 项目名，一个 DNS 标签 / project name as one DNS label. %acme%: 后台给出的 ACME 目标标签 / the ACME target label shown by the console.",
+  "syncBlock": false,
+  "hostRequired": true,
+  "records": [
+    {
+      "groupId": "serve",
+      "type": "CNAME",
+      "host": "@",
+      "pointsTo": "%project%.apps.oopc.cc",
+      "ttl": 300
+    },
+    {
+      "groupId": "certificate",
+      "type": "CNAME",
+      "host": "_acme-challenge",
+      "pointsTo": "%acme%._acme.apps.oopc.cc",
+      "ttl": 300
+    }
+  ]
+}

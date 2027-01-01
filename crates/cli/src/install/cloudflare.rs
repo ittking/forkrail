@@ -14,7 +14,7 @@ use crate::fetch::Http;
 
 const API: &str = "https://api.cloudflare.com/client/v4";
 /// On every record the installer makes.
-pub const COMMENT: &str = "forkrail install";
+pub const COMMENT: &str = "orbit install";
 
 pub struct Cloudflare {
     http: Http,
@@ -140,18 +140,18 @@ fn encode(text: &str) -> String {
 
 /// The page where a person makes a token for one zone's DNS, with the permission filled in.
 /// Cloudflare's page for a new API token with everything filled in (DNS edit and zone read, on
-/// every zone of the person's accounts, named forkrail): Continue to summary, then Create Token.
+/// every zone of the person's accounts, named orbit): Continue to summary, then Create Token.
 /// Limiting it to the one zone is a choice under Zone Resources on the same page.
-pub const TOKEN_PAGE: &str = "https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%5D&accountId=%2A&zoneId=all&name=forkrail";
+pub const TOKEN_PAGE: &str = "https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%5D&accountId=%2A&zoneId=all&name=orbit";
 
 /// Where a domain goes on Cloudflare.
 pub const ADD_SITE_PAGE: &str = "https://dash.cloudflare.com/?to=/:account/add-site";
 
 /// For a domain whose DNS is elsewhere: what to do first.
-pub const MOVE_DNS: &str = "forkrail sets up your apps' addresses and HTTPS certificates by itself through Cloudflare's DNS, which is free. Your domain stays with the company you bought it from; only its DNS moves:
+pub const MOVE_DNS: &str = "orbit sets up your apps' addresses and HTTPS certificates by itself through Cloudflare's DNS, which is free. Your domain stays with the company you bought it from; only its DNS moves:
   1. Add the domain to Cloudflare (free plan): https://dash.cloudflare.com/?to=/:account/add-site
   2. Where you bought the domain (GoDaddy, Namecheap, Route 53, ...), replace its nameservers with the two Cloudflare shows you.
-  3. When Cloudflare says the domain is active (usually within an hour), run `forkrail install` again.";
+  3. When Cloudflare says the domain is active (usually within an hour), run `orbit install` again.";
 
 #[cfg(test)]
 mod tests {
@@ -167,6 +167,6 @@ mod tests {
     #[test]
     fn names_are_encoded() {
         assert_eq!(encode("*.example.com"), "%2A.example.com");
-        assert_eq!(encode("forkrail install"), "forkrail%20install");
+        assert_eq!(encode("orbit install"), "orbit%20install");
     }
 }

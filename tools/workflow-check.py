@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Do apps that use the Workflow SDK (`workflow`) work on forkrail unchanged? End-to-end, on a local
+"""Do apps that use the Workflow SDK (`workflow`) work on orbit unchanged? End-to-end, on a local
 router with workers as local processes (the runtime and its Node shim, as on Lambda), queue
-messages and workflow storage kept in the router's memory (`FORKRAIL_QUEUE=memory`):
+messages and workflow storage kept in the router's memory (`ORBIT_QUEUE=memory`):
 
 - the SDK's own test app and test suite (`@workflow/world-testing`, Vercel's kit for anyone who
   writes a backend for the SDK), the app deployed as an app would be: the runtime gives it
-  forkrail's backend (workflow-world.mjs, by `WORKFLOW_TARGET_WORLD`), and the deployment's queue
+  orbit's backend (workflow-world.mjs, by `WORKFLOW_TARGET_WORLD`), and the deployment's queue
   consumer is the one the build adds for the SDK's flow route (workflows.rs). Every test of the
   suite calls the app through the router, so every step, sleep, hook and stream goes through the
   router's queue and the router's workflow store;
 - then checks of our own: a second project can't read, resume or list the first one's runs, the
   flow route is private, and deliveries are in the access log.
 
-Usage (after `cargo build -p forkrail-router -p forkrail-runtime`):
+Usage (after `cargo build -p orbit-router -p orbit-runtime`):
     python3 tools/workflow-check.py [--port 28590] [--tunnel-port 28553] [--keep] [--only addition]
 Needs node and npm (installs the kit once into a temporary folder). Exit status 0 when every check
 passed. The suite's tests that need a capability our backend doesn't claim (the in-band fence) or
@@ -33,7 +33,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KIT = "@workflow/world-testing@5.1.19"
 VITEST = "vitest@5.1.2"
-BASE = "forkrail.test"
+BASE = "orbit.test"
 FLOW = "/.well-known/workflow/v1/flow"
 KIT_DIST = "node_modules/@workflow/world-testing/dist"
 
@@ -44,8 +44,8 @@ CONSUMERS = [{"path": FLOW, "group": "default", "topic": "__wkf_workflow_*", "fi
 # app, behind the router, so it answers with the router's port instead (`localhost` is the
 # deployment's host). Each test still gets its runs to itself: they're told apart by run id.
 UTIL_PATCH = """export async function startServer(opts) {
-    if (process.env.FORKRAIL_ROUTER_PORT) {
-        return { state: 'listening', info: { port: Number(process.env.FORKRAIL_ROUTER_PORT) }, dataDir: '', getOutput: () => '' };
+    if (process.env.ORBIT_ROUTER_PORT) {
+        return { state: 'listening', info: { port: Number(process.env.ORBIT_ROUTER_PORT) }, dataDir: '', getOutput: () => '' };
     }
 """
 
@@ -53,13 +53,13 @@ UTIL_PATCH = """export async function startServer(opts) {
 # flow route's line as the platform puts it (crates/cli/src/workflows.rs), the app's own World sending.
 SERVER_HOOK = "    .post('/invoke', async (ctx) => {\n"
 SERVER_PATCH = """    .post('/_ask', async (ctx) => {
-    const { messageId } = await (await getWorld()).queue('__wkf_workflow_forkrail-dashboard', await ctx.req.json());
+    const { messageId } = await (await getWorld()).queue('__wkf_workflow_orbit-dashboard', await ctx.req.json());
     return ctx.json({ messageId });
 })
 """ + SERVER_HOOK
 
 SUITE = """import { createTestSuite } from '@workflow/world-testing';
-createTestSuite(process.env.WORKFLOW_TARGET_WORLD || 'forkrail');
+createTestSuite(process.env.WORKFLOW_TARGET_WORLD || 'orbit');
 """
 
 VITEST_CONFIG = """export default { test: { testTimeout: 90000, hookTimeout: 90000, fileParallelism: false, maxConcurrency: 4 } };
@@ -133,7 +133,7 @@ def patch_server(folder):
 class Local:
     def __init__(self, port, tunnel_port, kit):
         self.port = port
-        self.dir = tempfile.mkdtemp(prefix="forkrail-workflows-")
+        self.dir = tempfile.mkdtemp(prefix="orbit-workflows-")
         deployments, hosts = {}, {}
         for project in ("alpha", "beta"):
             app = os.path.join(self.dir, project)
@@ -154,7 +154,7 @@ class Local:
                 "entry": f"{KIT_DIST}/src/server.mjs",
                 "queues": CONSUMERS,
                 # As the build sets them (`system_env.rs`).
-                "env": {"FORKRAIL_APP_DIR": app, "FORKRAIL_APP_ENTRY": f"{KIT_DIST}/src/server.mjs", "VERCEL_DEPLOYMENT_ID": dpl, "VERCEL_ENV": "production", "VERCEL_REGION": "iad1"},
+                "env": {"ORBIT_APP_DIR": app, "ORBIT_APP_ENTRY": f"{KIT_DIST}/src/server.mjs", "VERCEL_DEPLOYMENT_ID": dpl, "VERCEL_ENV": "production", "VERCEL_REGION": "iad1"},
             }
             hosts[f"{project}.{BASE}"] = dpl
             hosts[f"{project}-{dpl}.{BASE}"] = dpl
@@ -165,21 +165,21 @@ class Local:
         self.log = open(os.path.join(self.dir, "router.log"), "w")
         env = {
             **os.environ,
-            "FORKRAIL_RUNTIME_BIN": os.path.join(ROOT, "target/debug/forkrail-runtime"),
-            "FORKRAIL_LISTEN": f"127.0.0.1:{port}",
-            "FORKRAIL_TUNNEL_LISTEN": f"127.0.0.1:{tunnel_port}",
-            "FORKRAIL_TUNNEL_ADDR": f"127.0.0.1:{tunnel_port}",
-            "FORKRAIL_ROUTES": os.path.join(self.dir, "routes.json"),
-            "FORKRAIL_STATIC_DIR": self.dir,
-            "FORKRAIL_DEFAULT_POOL": "0",
-            "FORKRAIL_BOTS": "0",
-            "FORKRAIL_HOME_REGION": "us-east-1",
-            "FORKRAIL_BASE_DOMAIN": BASE,
-            "FORKRAIL_PAGES_DIR": os.path.join(self.dir, "pages"),
-            "FORKRAIL_QUEUE": "memory",
+            "ORBIT_RUNTIME_BIN": os.path.join(ROOT, "target/debug/orbit-runtime"),
+            "ORBIT_LISTEN": f"127.0.0.1:{port}",
+            "ORBIT_TUNNEL_LISTEN": f"127.0.0.1:{tunnel_port}",
+            "ORBIT_TUNNEL_ADDR": f"127.0.0.1:{tunnel_port}",
+            "ORBIT_ROUTES": os.path.join(self.dir, "routes.json"),
+            "ORBIT_STATIC_DIR": self.dir,
+            "ORBIT_DEFAULT_POOL": "0",
+            "ORBIT_BOTS": "0",
+            "ORBIT_HOME_REGION": "us-east-1",
+            "ORBIT_BASE_DOMAIN": BASE,
+            "ORBIT_PAGES_DIR": os.path.join(self.dir, "pages"),
+            "ORBIT_QUEUE": "memory",
             "RUST_LOG": "info",
         }
-        self.proc = subprocess.Popen([os.path.join(ROOT, "target/debug/forkrail-router")], env=env, stdout=self.log, stderr=subprocess.STDOUT, cwd=ROOT)
+        self.proc = subprocess.Popen([os.path.join(ROOT, "target/debug/orbit-router")], env=env, stdout=self.log, stderr=subprocess.STDOUT, cwd=ROOT)
         for _ in range(100):
             try:
                 socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
@@ -217,7 +217,7 @@ class Local:
 
 
 def run_suite(kit, port, only):
-    env = {**os.environ, "FORKRAIL_ROUTER_PORT": str(port)}
+    env = {**os.environ, "ORBIT_ROUTER_PORT": str(port)}
     command = ["npx", "vitest", "run", "--reporter=verbose"]
     if only:
         command += ["-t", only]
@@ -235,7 +235,7 @@ def main():
     ap.add_argument("--only", help="run only the suite's tests whose name matches (vitest -t)")
     ap.add_argument("--kit", help="a folder this script installed the kit into before (kept with --keep)")
     args = ap.parse_args()
-    kit = args.kit or tempfile.mkdtemp(prefix="forkrail-workflow-kit-")
+    kit = args.kit or tempfile.mkdtemp(prefix="orbit-workflow-kit-")
     if not args.kit:
         install_kit(kit)
     patch_server(kit)
@@ -244,7 +244,7 @@ def main():
     try:
         # The app starts, and its backend is ours.
         status, caps = local.call("alpha", "GET", "/_queue-auth")
-        checks.ok("the app's backend is forkrail's (queue auth `skip`: only the router delivers)", status == 200 and caps.get("queueAuthMode") == "skip", f"{status} {caps}")
+        checks.ok("the app's backend is orbit's (queue auth `skip`: only the router delivers)", status == 200 and caps.get("queueAuthMode") == "skip", f"{status} {caps}")
 
         # The SDK's suite, through the router.
         code, out, counts = run_suite(kit, args.port, args.only)
@@ -273,15 +273,15 @@ def main():
         status, parked = local.call("alpha", "POST", "/invoke", {"file": "workflows/hooks.ts", "workflow": "collectWithHook", "args": [token, "data"]})
         parked_id = parked.get("runId", "") if isinstance(parked, dict) else ""
         time.sleep(2)
-        local.call("beta", "POST", "/_ask", {"forkrail": "cancel", "runId": parked_id})
+        local.call("beta", "POST", "/_ask", {"orbit": "cancel", "runId": parked_id})
         time.sleep(2)
         status, still = local.call("alpha", "GET", f"/runs/{parked_id}")
         told = [l for l in local.lines() if 'project="beta"' in l and "ask couldn't be done" in l]
         checks.ok("isolation: another project's ask can't cancel the run", status == 200 and isinstance(still, dict) and still.get("status") not in ("cancelled",) and told, f"{status} {str(still)[:160]}; beta told: {len(told)}")
-        local.call("alpha", "POST", "/_ask", {"forkrail": "cancel", "runId": parked_id})
+        local.call("alpha", "POST", "/_ask", {"orbit": "cancel", "runId": parked_id})
         run = local.wait_run("alpha", parked_id)
         checks.ok("Cancel run: a run waiting on a hook is cancelled", isinstance(run, dict) and run.get("status") == "cancelled", str(run)[:300])
-        local.call("alpha", "POST", "/_ask", {"forkrail": "rerun", "runId": run_id})
+        local.call("alpha", "POST", "/_ask", {"orbit": "rerun", "runId": run_id})
         again = ""
         for _ in range(50):
             found = [re.search(r"started again from the dashboard, as (wrun_[0-9A-Za-z]+)", l) for l in local.lines()]

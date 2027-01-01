@@ -1,25 +1,25 @@
 //! A deployment's static files, served by the router before the function, from S3 in the router's
-//! own region (see `forkrail_common::statics` for the layout). S3 to the router is free in-region,
+//! own region (see `orbit_common::statics` for the layout). S3 to the router is free in-region,
 //! so a file costs only its egress to the client, once; the function never sees the request.
 //!
 //! Manifests are kept once read: they never change. File contents are kept in memory up to
-//! `FORKRAIL_STATIC_CACHE_MB` (default 64), least recently used out first. A file the manifest
+//! `ORBIT_STATIC_CACHE_MB` (default 64), least recently used out first. A file the manifest
 //! names but S3 can't give is left to the function, which carries its own copy.
 //!
-//! Deployments' routing programs (`forkrail_common::rules`) are read from the same place, at
+//! Deployments' routing programs (`orbit_common::rules`) are read from the same place, at
 //! `static/rules/<id>.json`, and kept compiled; a project's own rules are compiled in front of
 //! each of its deployments' programs. Tables of bulk redirects (`static/redirects/<id>`) are kept
-//! in memory, or past `MAP_FROM` written to `FORKRAIL_REDIRECTS_DIR` (default
-//! `/var/lib/forkrail/redirects`) and mapped from there, as the GeoIP files are.
+//! in memory, or past `MAP_FROM` written to `ORBIT_REDIRECTS_DIR` (default
+//! `/var/lib/orbit/redirects`) and mapped from there, as the GeoIP files are.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use bytes::Bytes;
-use forkrail_common::rules::bulk::Table;
-use forkrail_common::rules::{Engine, Program};
-use forkrail_common::statics::{Encoding, Manifest, StaticFile, manifest_key, negotiate, redirects_key, rules_key};
+use orbit_common::rules::bulk::Table;
+use orbit_common::rules::{Engine, Program};
+use orbit_common::statics::{Encoding, Manifest, StaticFile, manifest_key, negotiate, redirects_key, rules_key};
 use http_body_util::{BodyExt, Empty, Full};
 use hyper::header::{
     ACCEPT_ENCODING, ACCEPT_RANGES, ACCESS_CONTROL_ALLOW_ORIGIN, AGE, CACHE_CONTROL, CONTENT_ENCODING, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, ETAG,
@@ -31,7 +31,7 @@ use tracing::warn;
 use crate::proxy::ResponseBody;
 
 /// Says whether the file came from the router's memory (`HIT`) or from S3 (`MISS`).
-pub(crate) const CACHE_HEADER: HeaderName = HeaderName::from_static("x-forkrail-cache");
+pub(crate) const CACHE_HEADER: HeaderName = HeaderName::from_static("x-orbit-cache");
 /// After a manifest fails to load, requests go to the function for this long before it's tried again.
 const RETRY_FAILED_MANIFEST: Duration = Duration::from_secs(30);
 /// A routing program that couldn't be read is tried again this soon: until then its deployment
@@ -269,7 +269,7 @@ impl Statics {
                 // Vercel's error, with the file's caching headers and none of a representation's.
                 set(&mut response_headers, CONTENT_RANGE, &format!("bytes */{}", file.size));
                 response_headers.insert(CONTENT_TYPE, HeaderValue::from_static("text/plain; charset=utf-8"));
-                response_headers.insert(HeaderName::from_static("x-forkrail-error"), HeaderValue::from_static("RANGE_NOT_SATISFIABLE"));
+                response_headers.insert(HeaderName::from_static("x-orbit-error"), HeaderValue::from_static("RANGE_NOT_SATISFIABLE"));
                 for name in [ACCEPT_RANGES, VARY] {
                     response_headers.remove(name);
                 }
@@ -391,7 +391,7 @@ impl Statics {
                     // (published before rules said so), never as the deployment's routes do.
                     let mut routes = own.routes;
                     for route in &mut routes {
-                        if let forkrail_common::rules::Route::Source(source) = route {
+                        if let orbit_common::rules::Route::Source(source) = route {
                             source.case_sensitive.get_or_insert(false);
                         }
                     }
@@ -447,7 +447,7 @@ impl Statics {
             return found;
         }
         // Its name is its hash, and a file on disk is named after it (`map`): nothing else is one.
-        if !forkrail_common::statics::valid_manifest_id(id) {
+        if !orbit_common::statics::valid_manifest_id(id) {
             warn!(id, "bulk redirects named by something that isn't a hash; requests go on without them");
             return None;
         }
@@ -513,7 +513,7 @@ impl Statics {
             Ok(bytes) => serde_json::from_slice::<Manifest>(&bytes).map_err(|e| e.to_string()).and_then(|m| {
                 // Every file is named by its hash: anything else would read another object of the
                 // bucket's `static/` (another deployment's) as this one's.
-                match m.files.iter().find(|(_, f)| !forkrail_common::statics::valid_manifest_id(&f.sha256)) {
+                match m.files.iter().find(|(_, f)| !orbit_common::statics::valid_manifest_id(&f.sha256)) {
                     Some((path, _)) => Err(format!("{path}: not named by a SHA-256")),
                     None => Ok(m),
                 }
@@ -570,7 +570,7 @@ impl Statics {
     pub async fn stored(&self, key: &str) -> Result<Option<Stored>, String> {
         match &self.source {
             Source::S3 { client, bucket } => {
-                crate::spend::ledger().s3(forkrail_common::prices::Meter::S3Get);
+                crate::spend::ledger().s3(orbit_common::prices::Meter::S3Get);
                 let out = match client.get_object().bucket(bucket).key(key).send().await {
                     Ok(out) => out,
                     Err(e) => {
@@ -611,7 +611,7 @@ impl Statics {
     /// Write an object as `stored` reads it.
     pub async fn keep(&self, key: &str, content_type: &str, bytes: Bytes, meta: HashMap<String, String>) -> Result<(), String> {
         let Source::S3 { client, bucket } = &self.source else { return Err("only to a bucket".into()) };
-        crate::spend::ledger().s3(forkrail_common::prices::Meter::S3Put);
+        crate::spend::ledger().s3(orbit_common::prices::Meter::S3Put);
         let sent = client.put_object().bucket(bucket).key(key).content_type(content_type).set_metadata(Some(meta)).body(bytes.into()).send().await;
         sent.map(drop).map_err(|e| aws_sdk_s3::error::DisplayErrorContext(&e).to_string())
     }
@@ -622,7 +622,7 @@ impl Statics {
         let too_large = |size: u64| format!("{size} bytes, more than the {max} this may be");
         match &self.source {
             Source::S3 { client, bucket } => {
-                crate::spend::ledger().s3(forkrail_common::prices::Meter::S3Get);
+                crate::spend::ledger().s3(orbit_common::prices::Meter::S3Get);
                 let out = client
                     .get_object()
                     .bucket(bucket)
@@ -652,7 +652,7 @@ impl Statics {
 /// A large table written to disk (once: its name is its hash, and it's renamed into place) and
 /// mapped, so it doesn't sit in the router's memory. `None` if that can't be done.
 fn map(id: &str, bytes: &[u8]) -> Option<TableBytes> {
-    let dir = std::env::var("FORKRAIL_REDIRECTS_DIR").unwrap_or_else(|_| "/var/lib/forkrail/redirects".into());
+    let dir = std::env::var("ORBIT_REDIRECTS_DIR").unwrap_or_else(|_| "/var/lib/orbit/redirects".into());
     let dir = std::path::Path::new(&dir);
     let path = dir.join(id);
     let write = || -> std::io::Result<()> {
@@ -857,7 +857,7 @@ impl<V: Clone> Lru<V> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use forkrail_common::statics::REVALIDATE;
+    use orbit_common::statics::REVALIDATE;
 
     #[test]
     fn etag_matching() {
@@ -929,7 +929,7 @@ mod tests {
     fn files_answer_as_vercel_cdn_answers_them() {
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
         rt.block_on(async {
-            let dir = std::env::temp_dir().join(format!("forkrail-statics-{}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!("orbit-statics-{}", std::process::id()));
             let body: Vec<u8> = (0..100u8).collect();
             let sha = "cd".repeat(32);
             let file = StaticFile { sha256: sha.clone(), size: 100, content_type: "application/javascript".into(), cache_control: REVALIDATE.into(), br: Some(40), br7: None, gz: None };
@@ -983,7 +983,7 @@ mod tests {
             // Outside: 416, Vercel's error, the file's caching headers but no ranges offered.
             let (status, h, b) = get(ask(&[("range", "bytes=100-")]), Method::GET, None).await;
             assert_eq!((status, h["content-range"].to_str().unwrap(), &b[..]), (416, "bytes */100", &b"An error occurred\n\nRANGE_NOT_SATISFIABLE\n"[..]));
-            assert_eq!((h["x-forkrail-error"].to_str().unwrap(), h.get("accept-ranges"), h["x-vercel-cache"].to_str().unwrap()), ("RANGE_NOT_SATISFIABLE", None, "HIT"));
+            assert_eq!((h["x-orbit-error"].to_str().unwrap(), h.get("accept-ranges"), h["x-vercel-cache"].to_str().unwrap()), ("RANGE_NOT_SATISFIABLE", None, "HIT"));
             // Several ranges, or an If-Range that names another file: the whole file.
             assert_eq!(get(ask(&[("range", "bytes=0-1,3-4")]), Method::GET, None).await.0, 200);
             assert_eq!(get(ask(&[("range", "bytes=0-1"), ("if-range", "\"other\"")]), Method::GET, None).await.0, 200);
@@ -1025,7 +1025,7 @@ mod tests {
 
     #[tokio::test]
     async fn concurrent_first_requests_share_one_manifest_load() {
-        let dir = std::env::temp_dir().join(format!("forkrail-statics-flight-{}", forkrail_common::random_hex(4)));
+        let dir = std::env::temp_dir().join(format!("orbit-statics-flight-{}", orbit_common::random_hex(4)));
         let id = "ab".repeat(32);
         let manifest_dir = dir.join("static/manifests");
         std::fs::create_dir_all(&manifest_dir).unwrap();

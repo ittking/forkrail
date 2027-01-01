@@ -10,7 +10,7 @@ export const Route = createFileRoute('/api/builds/$id/log')({
     handlers: {
       // How far the log has got, for a build that goes on from another's (server/builds.ts `logSoFar`).
       GET: async ({ params, request }) => {
-        if (process.env.FORKRAIL_DATA === 'sample') return Response.json({ message: 'sample data keeps no build logs' }, { status: 404 })
+        if (process.env.ORBIT_DATA === 'sample') return Response.json({ message: 'sample data keeps no build logs' }, { status: 404 })
         const builds = await import('../server/builds.ts')
         try {
           const a = await builds.logSoFar(params.id, request.headers.get('authorization'))
@@ -23,7 +23,7 @@ export const Route = createFileRoute('/api/builds/$id/log')({
       },
       POST: async ({ params, request }) => {
         const answer = (status: number, message: string) => Response.json({ message }, { status, headers: { 'cache-control': 'no-store' } })
-        if (process.env.FORKRAIL_DATA === 'sample') return answer(404, 'sample data keeps no build logs')
+        if (process.env.ORBIT_DATA === 'sample') return answer(404, 'sample data keeps no build logs')
         const builds = await import('../server/builds.ts')
         if (Number(request.headers.get('content-length') ?? 0) > builds.MAX_BODY_BYTES) return answer(413, 'at most 1 MB a request')
         try {

@@ -3,7 +3,7 @@
 //!
 //! A bucket is found by a keyed hash of (configuration, rule, client): 64 bits, so two clients
 //! share one only by a chance no one can steer (the key is random per process). The map is cut
-//! into shards, each behind its own lock, and capped in total (`FORKRAIL_RATE_LIMIT_BUCKETS`,
+//! into shards, each behind its own lock, and capped in total (`ORBIT_RATE_LIMIT_BUCKETS`,
 //! default 1,000,000, about 30 MB). Buckets that would start over anyway are dropped every few
 //! seconds. When a shard is full of live buckets, a new client isn't counted (its request goes on)
 //! and a warning says so once a minute: an attacker inventing keys can't make the router refuse
@@ -15,7 +15,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use forkrail_common::firewall::{Bucket, Hit, Limiter, RateSpec};
+use orbit_common::firewall::{Bucket, Hit, Limiter, RateSpec};
 use tracing::warn;
 
 const SHARDS: usize = 64;
@@ -143,7 +143,7 @@ fn now_ns() -> u64 {
 
 #[cfg(test)]
 mod tests {
-    use forkrail_common::firewall::Algo;
+    use orbit_common::firewall::Algo;
 
     use super::*;
 

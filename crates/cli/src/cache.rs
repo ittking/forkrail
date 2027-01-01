@@ -50,7 +50,7 @@ use crate::vercel::{self, Language, Spec};
 /// The version of the archive's layout. One a builder doesn't know isn't restored.
 pub const FORMAT: u32 = 1;
 /// The archive's first entry.
-const MANIFEST_NAME: &str = "forkrail-cache.json";
+const MANIFEST_NAME: &str = "orbit-cache.json";
 /// A cache started longer ago than this isn't used. With the bucket's rule that deletes a cache 7
 /// days after it was last written or touched, none is kept past 31 days (24 + 7).
 pub const MAX_AGE: Duration = Duration::from_secs(24 * 24 * 60 * 60);
@@ -113,7 +113,7 @@ pub struct Manifest {
     pub dirs: Vec<String>,
     /// When the cache it was kept from was started, Unix milliseconds: set when a build kept it
     /// again from a restored one, so what's in it is used `MAX_AGE` from there however often it's
-    /// kept again. None for a cache started by this archive (and from a forkrail before this).
+    /// kept again. None for a cache started by this archive (and from a orbit before this).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub since_ms: Option<u64>,
     /// For a project built with the rest of its repository (a monorepo's workspace,
@@ -211,7 +211,7 @@ fn plan_for(dir: &Path, workspace: Option<(&Path, &str)>, spec: &Spec) -> Result
                 h.update(&bytes);
             }
         }
-        let key = forkrail_common::hex(&h.finalize())[..16].to_owned();
+        let key = orbit_common::hex(&h.finalize())[..16].to_owned();
         return Ok(Some(Plan { kind, key, base: package::native_cache()?, output: Vec::new(), extra: Vec::new(), next: None, project: dir.to_path_buf(), root: None }));
     }
     if let Some(framework) = &spec.framework {
@@ -264,7 +264,7 @@ fn node_key(dir: &Path, install: &str) -> Result<String> {
         h.update([0]);
         h.update(package::file_sha256(&path)?);
     }
-    Ok(forkrail_common::hex(&h.finalize())[..16].to_owned())
+    Ok(orbit_common::hex(&h.finalize())[..16].to_owned())
 }
 
 impl Plan {
@@ -1020,7 +1020,7 @@ mod tests {
         };
         let outside = archive(&[("elsewhere/file", None)]);
         assert!(restore(&outside, &base, &staging, |_| Ok(())).unwrap_err().to_string().contains("isn't in a folder"));
-        let through = archive(&[("node_modules/out", Some("/")), ("node_modules/out/tmp/forkrail-escaped", None)]);
+        let through = archive(&[("node_modules/out", Some("/")), ("node_modules/out/tmp/orbit-escaped", None)]);
         assert!(restore(&through, &base, &staging, |_| Ok(())).unwrap_err().to_string().contains("behind a link"));
         // A file entry at a link's own path would be written through the link.
         let escaped = tmp.path().join("escaped-through-link");

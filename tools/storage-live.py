@@ -13,7 +13,7 @@ they are, who may do what, what it costs is counted, and that nothing is left on
 
 --domain is the install's apps domain (`example.com` for `my-app.example.com`), --dashboard its
 dashboard, --prefix what the test projects', stores' and database's names start with, --cli the
-forkrail command (`forkrail --aws`). Roles are asked of the control function itself, with the AWS
+orbit command (`orbit --aws`). Roles are asked of the control function itself, with the AWS
 credentials the `aws` command finds. No provider's account is used: the databases' keys and
 passwords are made up, and looked for in control's log afterwards. Only what has the prefix is ever
 changed or deleted. Needs Python 3.9, the aws CLI, and Node 22+ with npm for `sdk`.
@@ -51,7 +51,7 @@ import { del, head, put } from '@vercel/blob';
 import { WebSocketServer } from 'ws';
 
 const config = process.env.EDGE_CONFIG ? createClient(process.env.EDGE_CONFIG) : null;
-const inside = (req) => Object.keys(req.headers).filter((h) => h.startsWith('x-forkrail-edge'));
+const inside = (req) => Object.keys(req.headers).filter((h) => h.startsWith('x-orbit-edge'));
 const read = async (key) => (config ? ((await config.get(key)) ?? null) : 'no store');
 
 const server = http.createServer(async (req, res) => {
@@ -126,7 +126,7 @@ class Live(jobs.Live):
 
     def under(self, prefix):
         """How many objects the install's bucket keeps under `prefix`."""
-        return len(self.aws("s3api", "list-objects-v2", "--bucket", f"forkrail-artifacts-{self.account()}", "--prefix", prefix, "--max-items", "50").get("Contents", []))
+        return len(self.aws("s3api", "list-objects-v2", "--bucket", f"orbit-artifacts-{self.account()}", "--prefix", prefix, "--max-items", "50").get("Contents", []))
 
     def account(self):
         if "account" not in self.state:
@@ -186,10 +186,10 @@ def app(live, checks):
     with open(os.path.join(live.dir, "note.txt"), "w") as f:
         f.write("from the command line")
     code, out, err = live.cli("files", "put", live.name("app"), os.path.join(live.dir, "note.txt"), "--pathname", "cli/note.txt", check=False)
-    checks.ok("app: forkrail files put", code == 0 and out.strip().endswith("/cli/note.txt"), (out + err)[-200:])
+    checks.ok("app: orbit files put", code == 0 and out.strip().endswith("/cli/note.txt"), (out + err)[-200:])
     out = live.cli("files", "ls", live.name("app"), "-r")[1]
-    checks.ok("app: forkrail files ls", "cli/note.txt" in out and "app/hello.txt" in out, out[-200:])
-    checks.ok("app: forkrail files rm", "1 deleted" in live.cli("files", "rm", live.name("app"), "cli/note.txt")[1])
+    checks.ok("app: orbit files ls", "cli/note.txt" in out and "app/hello.txt" in out, out[-200:])
+    checks.ok("app: orbit files rm", "1 deleted" in live.cli("files", "rm", live.name("app"), "cli/note.txt")[1])
 
 
 def edge_config(live, checks):
@@ -206,7 +206,7 @@ def edge_config(live, checks):
         checks.ok("edge config: so does a request", eventually(lambda: live.flag().get("flag") == value, 10, 0.3), str(live.flag()))
     steady = [live.flag().get("flag") for _ in range(20)] + [live.socket_flag().get("flag") for _ in range(5)]
     checks.ok("edge config: every environment has the last version", set(steady) == {"two"}, str(set(steady)))
-    for what, got in (("a request", live.flag(headers={"x-forkrail-edge-config": f"{store}=0" * 2})), ("a socket", live.socket_flag(headers={"x-forkrail-edge-config": f"{store}=0" * 2}))):
+    for what, got in (("a request", live.flag(headers={"x-orbit-edge-config": f"{store}=0" * 2})), ("a socket", live.socket_flag(headers={"x-orbit-edge-config": f"{store}=0" * 2}))):
         checks.ok(f"edge config: {what} from outside that names a version is answered as any other", got.get("flag") == "two" and got.get("inside") == [], str(got))
     checks.ok("edge config: a project that isn't connected has none", live.flag(live.two).get("flag") == "no store", str(live.flag(live.two)))
     good = live.did("edge_config", "token_create", id=store, label="outside")
@@ -232,8 +232,8 @@ def databases(live, checks):
     checks.ok("databases: the project that isn't connected hasn't", "DATABASE_URL" not in live.app(live.two, "/env").get("names", ["DATABASE_URL"]))
     for what, words in (("ls", ("db", "ls")), ("show", ("db", "show", live.name("db")))):
         out = "".join(live.cli(*words)[1:])
-        checks.ok(f"databases: forkrail db {what} hides the password", live.name("db") in out and secret not in out, out[-300:] if secret not in out else "SHOWN")
-    checks.ok("databases: forkrail db url shows it to who may see it", secret in live.cli("db", "url", live.name("db"))[1])
+        checks.ok(f"databases: orbit db {what} hides the password", live.name("db") in out and secret not in out, out[-300:] if secret not in out else "SHOWN")
+    checks.ok("databases: orbit db url shows it to who may see it", secret in live.cli("db", "url", live.name("db"))[1])
     for op in ("list", "get"):
         got = json.dumps(live.ask("databases", op, "viewer", id=db))
         checks.ok(f"databases: a viewer's {op} has it hidden", '"ok": true' in got and secret not in got, got[:200] if secret not in got else "SHOWN")
@@ -243,7 +243,7 @@ def databases(live, checks):
         got = live.ask("databases", "link", partner=partner, key=key, **rest)
         checks.ok(f"databases: a made-up {partner} key is refused, and not said back", got.get("ok") is False and key not in json.dumps(got), str(got.get("error"))[:160])
     checks.ok("databases: and none is linked", live.did("databases", "list")["links"] == [])
-    there = live.aws("ssm", "get-parameters-by-path", "--path", "/forkrail/databases/", "--recursive", "--query", "Parameters[].Name")
+    there = live.aws("ssm", "get-parameters-by-path", "--path", "/orbit/databases/", "--recursive", "--query", "Parameters[].Name")
     checks.ok("databases: nor kept", not [n for n in there if "/links/" in n or any(p in n for p in live.state["keys"])], str(there))
 
 
@@ -293,19 +293,19 @@ def outside(live, checks):
 def rights(live, checks):
     """What each of the install's roles may do with the files and the secrets, by IAM's simulator."""
     account, region = live.account(), live.region()
-    bucket = f"arn:aws:s3:::forkrail-artifacts-{account}"
-    param = lambda name: f"arn:aws:ssm:{region}:{account}:parameter/forkrail/{name}"
+    bucket = f"arn:aws:s3:::orbit-artifacts-{account}"
+    param = lambda name: f"arn:aws:ssm:{region}:{account}:parameter/orbit/{name}"
     key, state = "files/token-key", "state/files/x.json"
-    install_key = live.aws("kms", "describe-key", "--key-id", "alias/forkrail-install")["KeyMetadata"]["Arn"]
+    install_key = live.aws("kms", "describe-key", "--key-id", "alias/orbit-install")["KeyMetadata"]["Arn"]
 
     def may(role, action, resource, context):
         entries = [{"ContextKeyName": k, "ContextKeyValues": [v], "ContextKeyType": "stringList" if k == "kms:ResourceAliases" else "string"} for k, v in {"aws:RequestedRegion": region, **context}.items()]
         got = live.aws("iam", "simulate-principal-policy", "--policy-source-arn", f"arn:aws:iam::{account}:role/{role}", "--action-names", action, "--resource-arns", resource, "--context-entries", json.dumps(entries))
         return got["EvaluationResults"][0]["EvalDecision"] == "allowed"
 
-    there = {r["RoleName"] for r in live.aws("iam", "list-roles", "--query", "Roles[?starts_with(RoleName, `forkrail-`)].{RoleName: RoleName}")}
-    router = next(r for r in sorted(there) if r in ("forkrail-router", "forkrail-test"))
-    through = lambda name, via="ssm": {"kms:ResourceAliases": "alias/forkrail-install", "kms:ViaService": f"{via}.{region}.amazonaws.com", "kms:EncryptionContext:PARAMETER_ARN": param(name)}
+    there = {r["RoleName"] for r in live.aws("iam", "list-roles", "--query", "Roles[?starts_with(RoleName, `orbit-`)].{RoleName: RoleName}")}
+    router = next(r for r in sorted(there) if r in ("orbit-router", "orbit-test"))
+    through = lambda name, via="ssm": {"kms:ResourceAliases": "alias/orbit-install", "kms:ViaService": f"{via}.{region}.amazonaws.com", "kms:EncryptionContext:PARAMETER_ARN": param(name)}
     asks = [
         (router, "s3:PutObject", f"{bucket}/files/s1/x", {}, True),
         (router, "s3:DeleteObject", f"{bucket}/files/s1/x", {}, True),
@@ -315,22 +315,22 @@ def rights(live, checks):
         (router, "s3:PutObject", f"{bucket}/state/edge-config/x.json", {}, False),
         (router, "ssm:GetParameter", param(key), {}, True),
         (router, "ssm:GetParameter", param("databases/install/x"), {}, False),
-        ("forkrail-control", "s3:PutObject", f"{bucket}/{state}", {}, True),
-        ("forkrail-control", "s3:PutObject", f"{bucket}/state/edge-config/x.json", {}, True),
-        ("forkrail-control", "s3:PutObject", f"{bucket}/state/databases/install.json", {}, True),
-        ("forkrail-control", "s3:PutObject", f"{bucket}/files/s1/x", {}, False),
-        ("forkrail-control", "s3:DeleteObject", f"{bucket}/files/s1/x", {}, False),
-        ("forkrail-control", "s3:DeleteObject", f"{bucket}/static/edge-config/x/y.json", {}, True),
-        ("forkrail-control", "ssm:GetParameter", param(key), {}, True),
-        ("forkrail-control", "ssm:PutParameter", param(key), {}, False),
-        ("forkrail-control", "ssm:PutParameter", param("databases/install/x"), {}, True),
-        ("forkrail-control", "kms:Decrypt", install_key, through(key), True),
-        ("forkrail-control", "kms:Decrypt", install_key, through("drains/x"), False),
-        ("forkrail-control", "kms:Decrypt", install_key, through(key, "s3"), False),
-        ("forkrail-control", "kms:Decrypt", install_key, {"kms:ResourceAliases": "alias/forkrail-install"}, False),
+        ("orbit-control", "s3:PutObject", f"{bucket}/{state}", {}, True),
+        ("orbit-control", "s3:PutObject", f"{bucket}/state/edge-config/x.json", {}, True),
+        ("orbit-control", "s3:PutObject", f"{bucket}/state/databases/install.json", {}, True),
+        ("orbit-control", "s3:PutObject", f"{bucket}/files/s1/x", {}, False),
+        ("orbit-control", "s3:DeleteObject", f"{bucket}/files/s1/x", {}, False),
+        ("orbit-control", "s3:DeleteObject", f"{bucket}/static/edge-config/x/y.json", {}, True),
+        ("orbit-control", "ssm:GetParameter", param(key), {}, True),
+        ("orbit-control", "ssm:PutParameter", param(key), {}, False),
+        ("orbit-control", "ssm:PutParameter", param("databases/install/x"), {}, True),
+        ("orbit-control", "kms:Decrypt", install_key, through(key), True),
+        ("orbit-control", "kms:Decrypt", install_key, through("drains/x"), False),
+        ("orbit-control", "kms:Decrypt", install_key, through(key, "s3"), False),
+        ("orbit-control", "kms:Decrypt", install_key, {"kms:ResourceAliases": "alias/orbit-install"}, False),
     ]
-    others = {"forkrail-worker", "forkrail-builder", "forkrail-dashboard", "forkrail-screenshot", "forkrail-notify"}
-    for role in sorted(r for r in there if r in others or r.startswith("forkrail-image")):
+    others = {"orbit-worker", "orbit-builder", "orbit-dashboard", "orbit-screenshot", "orbit-notify"}
+    for role in sorted(r for r in there if r in others or r.startswith("orbit-image")):
         # The dashboard asks control and the routers: it holds neither the files nor the keys.
         for action, resource in (("s3:GetObject", f"{bucket}/files/s1/x"), ("s3:PutObject", f"{bucket}/files/s1/x"), ("s3:PutObject", f"{bucket}/{state}"), ("ssm:GetParameter", param(key)), ("ssm:GetParameter", param("databases/install/x"))):
             asks.append((role, action, resource, {}, False))
@@ -341,7 +341,7 @@ def rights(live, checks):
 def logged(live, checks):
     """Run last: no made-up password, key or store token of this run is in control's log."""
     since = str(int((live.state["at"] - 60) * 1000))
-    group = "/aws/lambda/forkrail-control"
+    group = "/aws/lambda/orbit-control"
     count = lambda text: len(live.aws("logs", "filter-log-events", "--log-group-name", group, "--start-time", since, "--filter-pattern", json.dumps(text), "--max-items", "20").get("events", []))
     # The log is seconds behind: what this run did is there before its absence of secrets says anything.
     checks.ok("log: control wrote this run's asks down", eventually(lambda: count(live.state["database"]) > 0, 90, 5))
@@ -408,7 +408,7 @@ def forget(live):
     left = {p: n for p in [f"{of}{s}/" for of in ("files/", "files/_ttl/", "images/files.") for s in live.state["stores"].values()] + [f"static/edge-config/{config}/"] if (n := live.under(p))}
     checks.ok("delete: no file, marker, resized picture or version is left in the bucket", not left, str(left))
     checks.ok("delete: a deleted store's files aren't served", eventually(lambda: live.http(live.storage, f"/{store}/app/hello.txt?v={mark()}")[0] == 404, 30))
-    names = live.aws("ssm", "get-parameters-by-path", "--path", "/forkrail/databases/", "--recursive", "--query", "Parameters[].Name")
+    names = live.aws("ssm", "get-parameters-by-path", "--path", "/orbit/databases/", "--recursive", "--query", "Parameters[].Name")
     checks.ok("delete: nor a secret of the database", not [n for n in names if db in n], str(names))
     listed = json.dumps([live.did(a, "list") for a in ("files", "edge_config", "databases")])
     checks.ok("delete: nor anything with the prefix", f'"{live.prefix}' not in listed, listed[:300])
@@ -433,7 +433,7 @@ def main():
     p.add_argument("--domain", default="")
     p.add_argument("--dashboard", default="")
     p.add_argument("--prefix", default="storage-check-")
-    p.add_argument("--cli", default="forkrail --aws")
+    p.add_argument("--cli", default="orbit --aws")
     p.add_argument("--aws", default="aws")
     p.add_argument("--only", default="")
     p.add_argument("--server", action="store_true", help=jobs.SERVER)

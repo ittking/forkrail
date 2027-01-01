@@ -10,7 +10,7 @@ export const MONITOR_PAGES: DocPage[] = [
     summary:
       'Every request, its function run, your app’s output and its outgoing calls, kept in your own account and searchable from the dashboard or the CLI.',
     description:
-      'Search forkrail request logs and app output, follow them live, trace one request, and chart traffic, latency, cold starts, cache hits and external APIs.',
+      'Search orbit request logs and app output, follow them live, trace one request, and chart traffic, latency, cold starts, cache hits and external APIs.',
     sections: [
       {
         id: 'whats-kept',
@@ -34,7 +34,7 @@ export const MONITOR_PAGES: DocPage[] = [
           },
           {
             type: 'p',
-            text: 'Every response has an `x-forkrail-request-id` header. Ask a user for it and you can find their exact request.',
+            text: 'Every response has an `x-orbit-request-id` header. Ask a user for it and you can find their exact request.',
           },
           { type: 'h3', id: 'output-limits', text: 'App output limits' },
           {
@@ -64,14 +64,14 @@ export const MONITOR_PAGES: DocPage[] = [
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail logs my-api                              # the last hour's requests, newest last
-forkrail logs my-api --status 5xx --since 1d
-forkrail logs my-api --path /search -f            # follow: new requests every 2 seconds
-forkrail logs my-api --request 1f3a9c0d2e4b5a6c   # one request in full, with its output
-forkrail logs my-api --app --level error --since 6h   # your app's output; --search TEXT
-forkrail stats my-api --since 7d                  # status, latency, cold starts, busiest paths
-forkrail usage --since 30d                        # requests, GB-seconds, transfer and cost per project
-forkrail usage my-api --daily`,
+            code: `orbit logs my-api                              # the last hour's requests, newest last
+orbit logs my-api --status 5xx --since 1d
+orbit logs my-api --path /search -f            # follow: new requests every 2 seconds
+orbit logs my-api --request 1f3a9c0d2e4b5a6c   # one request in full, with its output
+orbit logs my-api --app --level error --since 6h   # your app's output; --search TEXT
+orbit stats my-api --since 7d                  # status, latency, cold starts, busiest paths
+orbit usage --since 30d                        # requests, GB-seconds, transfer and cost per project
+orbit usage my-api --daily`,
           },
           {
             type: 'table',
@@ -121,7 +121,7 @@ forkrail usage my-api --daily`,
     summary:
       'Visitors, page views, bounce rate, pages, referrers, countries, devices and custom events per project, without cookies, kept in your own account. Apps using `@vercel/analytics` need no change.',
     description:
-      'Turn on forkrail Web Analytics: cookieless visitors, page views, bounce rate and custom events, compatible with @vercel/analytics, kept in your AWS account.',
+      'Turn on orbit Web Analytics: cookieless visitors, page views, bounce rate and custom events, compatible with @vercel/analytics, kept in your AWS account.',
     sections: [
       {
         id: 'turn-on',
@@ -133,13 +133,13 @@ forkrail usage my-api --daily`,
               {
                 title: 'Switch it on for the project',
                 text: 'Open the project’s **Analytics** page and choose **Enable**, or use the CLI. It applies within seconds, with no redeploy.',
-                code: 'forkrail project my-site --analytics on      # off stops collecting; what was kept stays',
+                code: 'orbit project my-site --analytics on      # off stops collecting; what was kept stays',
                 language: 'bash',
               },
               {
                 title: 'Add the script to your pages',
                 text: 'Add the script tag to your HTML, or keep `@vercel/analytics` if your app already uses it. Then deploy.',
-                code: '<script defer src="/_forkrail/insights/script.js"></script>',
+                code: '<script defer src="/_orbit/insights/script.js"></script>',
                 language: 'text',
               },
               {
@@ -162,7 +162,7 @@ track('signup', { plan: 'pro' })`,
           },
           {
             type: 'p',
-            text: 'While analytics is off, the script is an empty one, so you can ship the tag before you turn it on. forkrail’s own package, `@forkrail/analytics`, is in the forkrail source (`packages/analytics`) and isn’t on npm yet; until it is, use the script tag or `@vercel/analytics`.',
+            text: 'While analytics is off, the script is an empty one, so you can ship the tag before you turn it on. orbit’s own package, `@orbit/analytics`, is in the orbit source (`packages/analytics`) and isn’t on npm yet; until it is, use the script tag or `@vercel/analytics`.',
           },
         ],
       },
@@ -194,7 +194,7 @@ track('signup', { plan: 'pro' })`,
           },
           {
             type: 'table',
-            headers: ['', 'forkrail', 'Vercel'],
+            headers: ['', 'orbit', 'Vercel'],
             rows: [
               ['Price', 'No charge beyond the beacons’ transfer', 'Per event, by plan'],
               ['Where data lives', 'Your AWS account', 'Vercel'],
@@ -213,9 +213,9 @@ track('signup', { plan: 'pro' })`,
     nav: 'Spend limits',
     seoTitle: 'Spend limits: pause a project at its budget',
     summary:
-      'forkrail counts what each project costs as it’s spent and pauses a project the moment it reaches its budget, so a bug, a loop or a flood can’t run up your AWS bill.',
+      'orbit counts what each project costs as it’s spent and pauses a project the moment it reaches its budget, so a bug, a loop or a flood can’t run up your AWS bill.',
     description:
-      'Set monthly spend budgets in forkrail: what is counted, how projects pause within a second at 503 DEPLOYMENT_PAUSED, alerts at 50, 75 and 100%, and how to resume.',
+      'Set monthly spend budgets in orbit: what is counted, how projects pause within a second at 503 DEPLOYMENT_PAUSED, alerts at 50, 75 and 100%, and how to resume.',
     sections: [
       {
         id: 'set-a-budget',
@@ -228,11 +228,11 @@ track('signup', { plan: 'pro' })`,
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail spend show                          # the budgets, and what's paused
-forkrail spend budget 200                    # the team budget: $200 a month
-forkrail spend budget 50 --project my-api    # my-api's own budget
-forkrail spend no-budget my-api              # only the team budget applies to it again
-forkrail spend exempt my-dashboard           # keeps running when the team budget is reached`,
+            code: `orbit spend show                          # the budgets, and what's paused
+orbit spend budget 200                    # the team budget: $200 a month
+orbit spend budget 50 --project my-api    # my-api's own budget
+orbit spend no-budget my-api              # only the team budget applies to it again
+orbit spend exempt my-dashboard           # keeps running when the team budget is reached`,
           },
           {
             type: 'p',
@@ -288,7 +288,7 @@ forkrail spend exempt my-dashboard           # keeps running when the team budge
             type: 'callout',
             tone: 'note',
             title: 'A second line of defence',
-            body: 'A separate guard reads AWS’s own numbers every 5 minutes and pauses a project if the routers somehow didn’t. The installer also creates an AWS Budget of $150 a month that emails you, as a backstop for anything outside forkrail.',
+            body: 'A separate guard reads AWS’s own numbers every 5 minutes and pauses a project if the routers somehow didn’t. The installer also creates an AWS Budget of $150 a month that emails you, as a backstop for anything outside orbit.',
           },
         ],
       },
@@ -303,10 +303,10 @@ forkrail spend exempt my-dashboard           # keeps running when the team budge
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail spend resume                  # every paused project
-forkrail spend resume my-api           # just my-api
-forkrail spend resume --keep shop      # all but shop (say, the one under attack)
-forkrail spend pause my-api            # pause by hand`,
+            code: `orbit spend resume                  # every paused project
+orbit spend resume my-api           # just my-api
+orbit spend resume --keep shop      # all but shop (say, the one under attack)
+orbit spend pause my-api            # pause by hand`,
           },
           {
             type: 'p',
@@ -320,7 +320,7 @@ forkrail spend pause my-api            # pause by hand`,
         blocks: [
           {
             type: 'p',
-            text: 'On Vercel, Spend Management is a Pro plan setting that can pause production deployments when you reach an amount. On forkrail every install has a budget from the start, counted every few seconds; it pauses previews and production alike and stops work already in flight. It covers what your AWS resources cost, since there is no plan and no included usage.',
+            text: 'On Vercel, Spend Management is a Pro plan setting that can pause production deployments when you reach an amount. On orbit every install has a budget from the start, counted every few seconds; it pauses previews and production alike and stops work already in flight. It covers what your AWS resources cost, since there is no plan and no included usage.',
           },
         ],
       },
@@ -335,7 +335,7 @@ forkrail spend pause my-api            # pause by hand`,
     summary:
       'Get told when a deployment fails, a budget is reached or an attack starts: in the dashboard’s bell, by email through your own provider, or as signed webhooks.',
     description:
-      'Set up forkrail webhooks for deployment, budget and attack events, with HMAC signatures and retries, plus email through Amazon SES or SMTP.',
+      'Set up orbit webhooks for deployment, budget and attack events, with HMAC signatures and retries, plus email through Amazon SES or SMTP.',
     sections: [
       {
         id: 'events',
@@ -375,18 +375,18 @@ forkrail spend pause my-api            # pause by hand`,
           },
           {
             type: 'p',
-            text: 'Each event is one POST with Vercel’s body shape: `{ "id", "type", "createdAt", "payload", "region" }`, where `payload` has the deployment, its links, its target and the project. Check the `x-forkrail-signature` header, the hex HMAC-SHA1 of the raw body with your secret:',
+            text: 'Each event is one POST with Vercel’s body shape: `{ "id", "type", "createdAt", "payload", "region" }`, where `payload` has the deployment, its links, its target and the project. Check the `x-orbit-signature` header, the hex HMAC-SHA1 of the raw body with your secret:',
           },
           {
             type: 'code',
-            title: 'api/forkrail-webhook.ts',
+            title: 'api/orbit-webhook.ts',
             language: 'ts',
             code: `import crypto from 'node:crypto'
 
 export async function POST(request: Request) {
   const body = await request.text()
   const expected = crypto.createHmac('sha1', process.env.WEBHOOK_SECRET!).update(body).digest('hex')
-  const given = request.headers.get('x-forkrail-signature') ?? ''
+  const given = request.headers.get('x-orbit-signature') ?? ''
   if (given.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected))) {
     return new Response('bad signature', { status: 401 })
   }
@@ -399,7 +399,7 @@ export async function POST(request: Request) {
             type: 'list',
             items: [
               'An answer other than 2xx within 30 seconds is retried after 1, 5 and 15 minutes, then 1, 2, 4, 8 and 12 hours, for up to a day. Each try is listed with the webhook for 30 days.',
-              '`x-forkrail-event` names the event and `x-forkrail-delivery` the try.',
+              '`x-orbit-event` names the event and `x-orbit-delivery` the try.',
               'Webhooks reach public addresses only, and redirects aren’t followed.',
             ],
           },
@@ -411,7 +411,7 @@ export async function POST(request: Request) {
         blocks: [
           {
             type: 'p',
-            text: 'Email is off until an owner sets it up under team **Settings → Email**. It goes through your own provider; forkrail sends nothing itself.',
+            text: 'Email is off until an owner sets it up under team **Settings → Email**. It goes through your own provider; orbit sends nothing itself.',
           },
           {
             type: 'table',

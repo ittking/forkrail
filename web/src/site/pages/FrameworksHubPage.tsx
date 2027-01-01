@@ -18,7 +18,7 @@ export function FrameworksHubPage() {
           {tx("Bring the framework you already ship with.")}
         </h1>
         <p className="mt-5 max-w-[62ch] text-base leading-relaxed text-muted-foreground sm:text-[17px]">
-          {tx("forkrail reads")} <code className="font-mono text-[0.92em] text-foreground">vercel.json</code> {tx("and builds each framework with the adapters and runtimes you already use. Pick a framework below for its setup and deployment guide.")}
+          {tx("orbit reads")} <code className="font-mono text-[0.92em] text-foreground">vercel.json</code> {tx("and builds each framework with the adapters and runtimes you already use. Pick a framework below for its setup and deployment guide.")}
         </p>
       </FrameSection>
 

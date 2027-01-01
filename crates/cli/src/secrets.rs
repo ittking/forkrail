@@ -1,11 +1,11 @@
 //! Env var values: one SSM SecureString parameter per variable,
-//! `/forkrail/env/<project>/<target>/<KEY>`, encrypted with the install's own KMS key
-//! (`alias/forkrail-env`, from deploy/install/secrets.yaml). Project files keep only the names.
+//! `/orbit/env/<project>/<target>/<KEY>`, encrypted with the install's own KMS key
+//! (`alias/orbit-env`, from deploy/install/secrets.yaml). Project files keep only the names.
 //! A value longer than a parameter holds (4 KB) is kept in pieces: `<KEY>`, then `<KEY>.1`,
 //! `<KEY>.2` … (no env var's name has a dot), joined again when read.
 //!
 //! Previews' values for one Git branch, which win over preview's own for that branch's previews,
-//! are kept the same way under `/forkrail/env/<project>/branches/<branch>/` (`Scope::Branch`).
+//! are kept the same way under `/orbit/env/<project>/branches/<branch>/` (`Scope::Branch`).
 //!
 //! The key, not SSM, is what keeps values private: AWS's managed SSM policy (the routers' role has
 //! it) can read any parameter, but only a principal IAM gives `kms:Decrypt` on this key gets a
@@ -18,12 +18,12 @@ use std::collections::BTreeMap;
 use anyhow::{Context, Result, bail};
 use aws_sdk_ssm::error::DisplayErrorContext;
 use aws_sdk_ssm::types::{ParameterTier, ParameterType, Tag};
-use forkrail_common::install::{ENV_KEY_ALIAS, ENV_PARAM_PREFIX, PROJECT_TAG, TAG_KEY, TAG_VALUE, env_branch_dir, env_param};
+use orbit_common::install::{ENV_KEY_ALIAS, ENV_PARAM_PREFIX, PROJECT_TAG, TAG_KEY, TAG_VALUE, env_branch_dir, env_param};
 
 use crate::deploy::Ctx;
 use crate::state::{EnvTarget, Project, Target};
 
-/// Which of a project's values: a target's, or one Git branch's previews' (`forkrail env add
+/// Which of a project's values: a target's, or one Git branch's previews' (`orbit env add
 /// --git-branch`), which win over preview's own of the same name for that branch's previews.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scope<'a> {
@@ -62,10 +62,10 @@ impl From<Target> for Scope<'_> {
 }
 
 /// A project whose values are still in its file, from before they moved, can't be deployed or
-/// promoted until `forkrail env migrate` moves them: SSM wouldn't have them.
+/// promoted until `orbit env migrate` moves them: SSM wouldn't have them.
 pub fn check_moved(project: &Project) -> Result<()> {
     if project.legacy_env.has_values() {
-        bail!("{}'s env var values are still in its project file: run `forkrail env migrate` first", project.name);
+        bail!("{}'s env var values are still in its project file: run `orbit env migrate` first", project.name);
     }
     Ok(())
 }
@@ -313,7 +313,7 @@ impl Secrets {
 
 #[cfg(test)]
 mod tests {
-    use forkrail_common::install::env_param;
+    use orbit_common::install::env_param;
 
     #[test]
     fn long_values_are_kept_in_pieces() {

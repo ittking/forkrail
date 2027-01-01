@@ -2,7 +2,7 @@
 //! from every worker over its tunnel. Without it each Lambda environment keeps its own (three
 //! environments served three versions of one ISR page; `revalidateTag` reached only the
 //! environment that ran it). Next's side is `crates/runtime/src/next-cache.mjs`; the frames and
-//! the entry layout are in `forkrail_common::nextcache`.
+//! the entry layout are in `orbit_common::nextcache`.
 //!
 //! **Channel.** A worker that announces the `cache` feature gets one long request opened on its
 //! tunnel (`follow`, as the log stream is), frames both ways: `GET`, `SET`, `TAGS`, `SYNC` from
@@ -11,7 +11,7 @@
 //! its copy of the marks stay right without asking. No connection is made for a read: it's a
 //! frame each way on the tunnel (1.5 ms kept-alive against 7-9 ms dialed, 24-28 ms from S3; N0).
 //! Work still running after the worker was retired (`after()`, `waitUntil`) dials in instead
-//! (`dialed`, `FORKRAIL-CACHE/1`): a worker's token is remembered for 15 minutes for that, since a
+//! (`dialed`, `ORBIT-CACHE/1`): a worker's token is remembered for 15 minutes for that, since a
 //! lost `revalidateTag` would be stale content for good.
 //!
 //! **Store: C16's, not a second one.** An entry is a page of the response cache (`super::Entry`):
@@ -30,7 +30,7 @@
 //! id in every `'use cache'` key). The data cache (`fetch`, `unstable_cache`) is the project and
 //! environment's, kept across deployments, as Vercel's is; here it's one for all regions, where
 //! Vercel's is one a region. Tags are the project and environment's, Vercel's scope, in the same
-//! map as C16's cache tags: `forkrail cache invalidate --tag x` and `revalidateTag('x')` are the
+//! map as C16's cache tags: `orbit cache invalidate --tag x` and `revalidateTag('x')` are the
 //! same mark. `revalidateTag(t)` and `updateTag(t)` delete; with a profile that has `expire`, a
 //! delete with that deadline (stale until then); a profile without, an invalidation.
 //!
@@ -44,7 +44,7 @@
 //!
 //! **Limits.** A page up to 20 MB (C16's and Vercel's), a data or `'use cache'` entry 2 MB
 //! (Vercel's item size), 128 tags of 256 bytes. Pages share C16's disk caps and its 31-day rule;
-//! the data cache has `FORKRAIL_NEXT_DATA_MB` (default 256) for each project and environment,
+//! the data cache has `ORBIT_NEXT_DATA_MB` (default 256) for each project and environment,
 //! least used out first, so one project's data can't push out another's pages.
 //!
 //! **Seed.** The build's prerenders are in S3 among the static files (`static/next-seed/<deployment>/`,
@@ -63,8 +63,8 @@ use std::task::{Context, Poll};
 use std::time::Duration;
 
 use bytes::{Bytes, BytesMut};
-use forkrail_common::nextcache::{self as wire, Class, Frame, kind};
-use forkrail_common::purge::{self, PurgeOp};
+use orbit_common::nextcache::{self as wire, Class, Frame, kind};
+use orbit_common::purge::{self, PurgeOp};
 use http_body_util::BodyExt;
 use hyper::client::conn::http2::SendRequest;
 use hyper::header::{HeaderName, HeaderValue};
@@ -603,7 +603,7 @@ impl NextCache {
         self.remember(&ident, token);
         let (out, out_rx) = mpsc::channel::<Bytes>(OUT_QUEUE);
         let (stop_tx, mut stop) = oneshot::channel::<()>();
-        let request = Request::post(format!("http://forkrail-worker{}", wire::PATH))
+        let request = Request::post(format!("http://orbit-worker{}", wire::PATH))
             .version(Version::HTTP_2)
             .header(wire::TOKEN_HEADER, token)
             .body(Outgoing(out_rx).map_err(|never| match never {}).boxed())
@@ -682,7 +682,7 @@ impl NextCache {
         });
     }
 
-    /// A worker's dialed connection (`FORKRAIL-CACHE/1`): its tunnel is gone, and its app's
+    /// A worker's dialed connection (`ORBIT-CACHE/1`): its tunnel is gone, and its app's
     /// background work still reads and writes. The same frames, answers only.
     pub async fn dialed<S>(self: &Arc<Self>, mut stream: S, worker_id: &str, token: &str) -> Result<(), BoxError>
     where
@@ -693,7 +693,7 @@ impl NextCache {
             recent.get(worker_id).filter(|r| r.until > now_ms() && same(&r.token, &digest(token))).map(|r| r.ident.clone())
         };
         let Some(ident) = ident else { return Err(format!("cache connection from {worker_id}: unknown worker or bad token").into()) };
-        forkrail_common::ack_preface(&mut stream).await?;
+        orbit_common::ack_preface(&mut stream).await?;
         let (mut read, mut write) = tokio::io::split(stream);
         let (out, mut out_rx) = mpsc::channel::<Bytes>(OUT_QUEUE);
         let writer = tokio::spawn(async move {
@@ -818,7 +818,7 @@ mod tests {
     }
 
     fn key(name: &str) -> String {
-        forkrail_common::hex(&Sha256::digest(name.as_bytes()))
+        orbit_common::hex(&Sha256::digest(name.as_bytes()))
     }
 
     fn next_on(cache: Arc<ResponseCache>, seeds: Option<Arc<Statics>>, data_max: u64) -> Arc<NextCache> {
@@ -1013,7 +1013,7 @@ mod tests {
         assert_eq!((changed.class, changed.key_hash, changed.t), (Class::Deployment, key("/blog/a"), t));
         assert!(rx_e.try_recv().is_err(), "another project's worker hears neither");
         // A purge from the CLI (the routing table) is the same mark, and is sent the same way.
-        let purge = forkrail_common::purge::Purge { op: PurgeOp::Invalidate, tags: vec!["posts".into()], src_images: false, target: Some("production".into()), deadline_s: None, at_ms: now_ms(), by: None };
+        let purge = orbit_common::purge::Purge { op: PurgeOp::Invalidate, tags: vec!["posts".into()], src_images: false, target: Some("production".into()), deadline_s: None, at_ms: now_ms(), by: None };
         next.cache.table_purges(&[("shop".to_owned(), vec![purge])].into());
         let (marks, _) = open::<wire::Marks>(&rx_b.try_recv().unwrap());
         assert!(marks.marks[0].s > 0 && marks.marks[0].d == 0, "the change, for the worker to merge into what it has");
@@ -1031,7 +1031,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_builds_seed_is_read_when_first_asked_for() {
-        let dir = std::env::temp_dir().join(format!("forkrail-seed-{}", forkrail_common::random_hex(6)));
+        let dir = std::env::temp_dir().join(format!("orbit-seed-{}", orbit_common::random_hex(6)));
         std::fs::create_dir_all(dir.join(format!("{}dep1", wire::SEED_PREFIX))).unwrap();
         let name = "/blog/seeded";
         let meta = wire::Meta { kind: "APP_PAGE".into(), key_hash: key(name), key: name.into(), parts: vec![("html".into(), 11)], rev: Some(3600.0), ..wire::Meta::default() };
@@ -1065,7 +1065,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_data_cache_has_its_own_size_and_gone_deployments_are_swept() {
-        let dir = std::env::temp_dir().join(format!("forkrail-next-{}", forkrail_common::random_hex(6)));
+        let dir = std::env::temp_dir().join(format!("orbit-next-{}", orbit_common::random_hex(6)));
         let cache = Arc::new(ResponseCache::new(1 << 20, 8 << 20, Some(Disk::open(dir.clone(), 64 << 20, 0).unwrap()), None, true));
         let next = next_on(cache.clone(), None, 40_000);
         let a = ident("dep1.aa", "dep1");

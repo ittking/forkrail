@@ -1,4 +1,4 @@
-//! `forkrail edge-config …`: the install's Edge Config stores (edge_config.rs). Signed in, each op
+//! `orbit edge-config …`: the install's Edge Config stores (edge_config.rs). Signed in, each op
 //! goes through the dashboard's API as you (`POST /api/v1/edge-config/op`); with `--aws`, straight
 //! to the install. A store is named by its id (`ecfg_…`) or its name.
 
@@ -67,7 +67,7 @@ pub async fn run(via: Via<'_>, command: EdgeConfigCommand) -> Result<()> {
             let list = send(&via, EdgeConfigOp::List).await?;
             let stores = list.get("stores").and_then(Value::as_array).cloned().unwrap_or_default();
             if stores.is_empty() {
-                println!("no Edge Config stores yet: forkrail edge-config create NAME");
+                println!("no Edge Config stores yet: orbit edge-config create NAME");
                 return Ok(());
             }
             println!("{:<24} {:<32} {:>6} {:>10}  PROJECTS", "NAME", "ID", "ITEMS", "SIZE");
@@ -90,7 +90,7 @@ pub async fn run(via: Via<'_>, command: EdgeConfigCommand) -> Result<()> {
             };
             let made = send(&via, EdgeConfigOp::Create { name, items }).await?;
             println!("created {} ({})", made["name"].as_str().unwrap_or(""), made["id"].as_str().unwrap_or(""));
-            println!("connect it to a project: forkrail edge-config connect {} PROJECT", made["name"].as_str().unwrap_or(""));
+            println!("connect it to a project: orbit edge-config connect {} PROJECT", made["name"].as_str().unwrap_or(""));
         }
         EdgeConfigCommand::Pull { store, file } => {
             let id = resolve(&via, &store).await?;
@@ -174,7 +174,7 @@ pub async fn run(via: Via<'_>, command: EdgeConfigCommand) -> Result<()> {
     Ok(())
 }
 
-/// `forkrail edge-config … --json`, through a login: the install's answer as it is, for scripts
+/// `orbit edge-config … --json`, through a login: the install's answer as it is, for scripts
 /// and coding agents. A token is in it only for `token`, as without --json.
 pub async fn json(via: Via<'_>, command: EdgeConfigCommand) -> Result<Value> {
     let op = match command {
@@ -210,12 +210,12 @@ pub async fn json(via: Via<'_>, command: EdgeConfigCommand) -> Result<Value> {
 
 /// A store's id, from its id or its name.
 async fn resolve(via: &Via<'_>, store: &str) -> Result<String> {
-    if forkrail_common::edge_config::valid_id(store) {
+    if orbit_common::edge_config::valid_id(store) {
         return Ok(store.to_owned());
     }
     let list = send(via, EdgeConfigOp::List).await?;
     let found = list["stores"].as_array().into_iter().flatten().find(|s| s["name"].as_str() == Some(store)).and_then(|s| s["id"].as_str());
-    found.map(str::to_owned).with_context(|| format!("no Edge Config store named {store}: forkrail edge-config ls"))
+    found.map(str::to_owned).with_context(|| format!("no Edge Config store named {store}: orbit edge-config ls"))
 }
 
 fn read_items(file: &PathBuf) -> Result<Map<String, Value>> {

@@ -1,12 +1,12 @@
 /*
  * A project's drains (Project Settings → Drains), as Vercel's: where the routers send its logs or
- * its Web Analytics events within seconds (forkrail `crates/router/src/drains.rs`), in Vercel's
+ * its Web Analytics events within seconds (orbit `crates/router/src/drains.rs`), in Vercel's
  * shapes and with its signature, so a receiver made for Vercel's drains works unchanged.
  *
  * The control function keeps them on the project's routing entry, and seals each one's signing
- * secret and headers so that only the routers read them (forkrail `crates/cli/src/drains.rs`,
+ * secret and headers so that only the routers read them (orbit `crates/cli/src/drains.rs`,
  * whose rules `crates/common/src/drains.rs` has: the numbers here are its). What each delivery did
- * is in `forkrail.drain_deliveries`.
+ * is in `orbit.drain_deliveries`.
  *
  * Pure: the page, the server functions and the tests read it.
  */
@@ -19,8 +19,8 @@ export const MAX_HEADER_NAME = 64
 export const MAX_HEADER_VALUE = 1024
 export const SECRET_MIN = 16
 export const SECRET_MAX = 256
-/** Headers a drain may not set: the request's own, and those Forkrail sets. */
-export const RESERVED_HEADERS = ['host', 'content-length', 'content-type', 'content-encoding', 'transfer-encoding', 'connection', 'user-agent', 'x-vercel-signature', 'x-forkrail-signature', 'x-forkrail-drain']
+/** Headers a drain may not set: the request's own, and those Orbit sets. */
+export const RESERVED_HEADERS = ['host', 'content-length', 'content-type', 'content-encoding', 'transfer-encoding', 'connection', 'user-agent', 'x-vercel-signature', 'x-orbit-signature', 'x-orbit-drain']
 /** The docs page: the records' shapes and checking the signature. */
 export const DRAINS_DOCS = '/docs/drains'
 
@@ -29,7 +29,7 @@ export type DrainFormat = 'json' | 'ndjson'
 export type Source = 'lambda' | 'static' | 'external' | 'firewall' | 'redirect' | 'build'
 export type Environment = 'production' | 'preview'
 
-/** The data a drain may carry: what Forkrail records. One type a drain, as on Vercel. */
+/** The data a drain may carry: what Orbit records. One type a drain, as on Vercel. */
 export const TYPES: { value: DrainType; label: string; about: string }[] = [
   { value: 'log', label: 'Logs', about: 'Requests, function output and build output.' },
   { value: 'analytics', label: 'Web Analytics', about: 'Page views and custom events.' },
@@ -70,7 +70,7 @@ export type Drain = {
   test: { id: string; at: number } | null
 }
 
-/** What a drain delivered over the last day, from `forkrail.drain_deliveries`. */
+/** What a drain delivered over the last day, from `orbit.drain_deliveries`. */
 export type Deliveries = {
   /** Records and bytes (uncompressed, what's billed) delivered. */
   records: number
@@ -174,7 +174,7 @@ export function urlProblem(url: string): string | null {
 export function headerProblem(h: Header): string | null {
   const name = h.name.trim().toLowerCase()
   if (!name || name.length > MAX_HEADER_NAME || !HEADER_NAME.test(name)) return `Header “${h.name.trim()}”: letters, digits, - and _ only.`
-  if (RESERVED_HEADERS.includes(name)) return `${name} is set by Forkrail.`
+  if (RESERVED_HEADERS.includes(name)) return `${name} is set by Orbit.`
   if (h.value.length > MAX_HEADER_VALUE || /[\u0000-\u0008\u000a-\u001f\u007f]/.test(h.value)) return `${name}: the value is too long or has a line break.`
   return null
 }
@@ -318,7 +318,7 @@ export const DELIVERIES_SQL = `SELECT drain,
   argMaxIf(status, time, test = 0) AS last_status,
   argMaxIf(error, time, test = 0) AS last_error,
   toUnixTimestamp64Milli(maxIf(time, ok = 1 AND test = 0)) AS delivered_ms
-FROM forkrail.drain_deliveries
+FROM orbit.drain_deliveries
 WHERE project = {project:String} AND drain IN {drains:Array(String)} AND time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
 GROUP BY drain`
 

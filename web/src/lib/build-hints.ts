@@ -27,7 +27,7 @@ export function missingValues(lines: string[], max = 4): string[] {
   for (const line of tail) {
     for (const m of line.matchAll(SECRET_NAME)) {
       // The platform's own variables are never the app's to set.
-      if (/^(?:VERCEL|FORKRAIL|AWS|NODE|NPM|CI)_/.test(m[0])) continue
+      if (/^(?:VERCEL|ORBIT|AWS|NODE|NPM|CI)_/.test(m[0])) continue
       if (!found.includes(m[0])) found.push(m[0])
     }
   }

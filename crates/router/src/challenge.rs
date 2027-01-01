@@ -2,18 +2,18 @@
 //! little work (a proof of work) before the browser may go on. It's for browsers: anything that
 //! doesn't run JavaScript stays at the page.
 //!
-//! 1. The page (403, `x-forkrail-mitigated: challenge`) carries a seed the router signed: when it
+//! 1. The page (403, `x-orbit-mitigated: challenge`) carries a seed the router signed: when it
 //!    was made, how hard the work is, and (inside the signature, not shown) the client's network
 //!    (its /24, or /48 for IPv6), user agent and host.
 //! 2. The script looks for a number whose SHA-256 with the seed starts with `bits` zero bits (2^18
 //!    tries on average by default: well under a second on a phone), and posts it to
-//!    `/.well-known/forkrail/challenge`.
+//!    `/.well-known/orbit/challenge`.
 //! 3. The router checks the signature, that the seed is under 10 minutes old, still the same
-//!    network, agent and host, and the work, then sets `_forkrail_challenge`: a pass for an hour,
+//!    network, agent and host, and the work, then sets `_orbit_challenge`: a pass for an hour,
 //!    signed the same way. The page reloads, and every rule that would challenge lets it by.
 //!
 //! Nothing is stored: seeds and passes are checked by their signatures. The key is the same on
-//! every router (`/forkrail/router/challenge-key` in SSM, 32 random bytes as hex) so a pass from
+//! every router (`/orbit/router/challenge-key` in SSM, 32 random bytes as hex) so a pass from
 //! one is good on the other; reading the code doesn't let anyone make a pass without it. Without
 //! the key a router makes its own, and passes are good on it alone until it restarts.
 
@@ -31,9 +31,9 @@ use sha2::{Digest, Sha256};
 use crate::proxy::ResponseBody;
 
 /// Where the script posts its answer, on any host the router serves.
-pub const PATH: &str = "/.well-known/forkrail/challenge";
+pub const PATH: &str = "/.well-known/orbit/challenge";
 /// The pass.
-pub const COOKIE_NAME: &str = "_forkrail_challenge";
+pub const COOKIE_NAME: &str = "_orbit_challenge";
 /// How long a pass lasts.
 pub const PASS_S: u64 = 3600;
 /// How long a seed may be worked on.
@@ -168,7 +168,7 @@ impl Challenger {
         let h = response.headers_mut();
         h.insert(CONTENT_TYPE, HeaderValue::from_static("text/html; charset=utf-8"));
         h.insert(CACHE_CONTROL, HeaderValue::from_static("private, no-store"));
-        h.insert("x-forkrail-mitigated", HeaderValue::from_static("challenge"));
+        h.insert("x-orbit-mitigated", HeaderValue::from_static("challenge"));
         h.insert("x-robots-tag", HeaderValue::from_static("noindex"));
         response
     }

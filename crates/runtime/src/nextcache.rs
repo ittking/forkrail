@@ -1,18 +1,18 @@
 //! Next.js's shared cache, the runtime's part (N2; the design is in the router's
-//! `cache/next.rs`, the frames in `forkrail_common::nextcache`): a relay between Next's process
+//! `cache/next.rs`, the frames in `orbit_common::nextcache`): a relay between Next's process
 //! and the router.
 //!
-//! With `FORKRAIL_NEXT_CACHE=1` in the function's environment (the builder sets it for a Next.js
+//! With `ORBIT_NEXT_CACHE=1` in the function's environment (the builder sets it for a Next.js
 //! deployment) the runtime preloads `next-cache.mjs` into the app (Next's two cache interfaces),
-//! listens on a loopback port for it (`FORKRAIL_NEXT_CACHE_AT`, `127.0.0.1:<port>:<secret>`, as
-//! `FORKRAIL_PURGE`), and announces `cache` in the worker's preface. The router then opens the
+//! listens on a loopback port for it (`ORBIT_NEXT_CACHE_AT`, `127.0.0.1:<port>:<secret>`, as
+//! `ORBIT_PURGE`), and announces `cache` in the worker's preface. The router then opens the
 //! cache stream on each invocation's tunnel (`attach`): the app's frames go up it and the
 //! router's come down, with no connection of their own. Requests get an id of the runtime's on
 //! the way up (the app may run more than one process), and their own back on the way down.
 //!
 //! While no stream is up but an invocation still runs (the router retired the worker and
 //! `after()` / `waitUntil` work goes on) the frames go over a connection dialed as the worker
-//! (`FORKRAIL-CACHE/1`), kept until the router closes it. With neither, a request is answered
+//! (`ORBIT-CACHE/1`), kept until the router closes it. With neither, a request is answered
 //! here with an error, which the app takes as a miss or drops.
 
 use std::collections::HashMap;
@@ -24,8 +24,8 @@ use std::task::{Context, Poll};
 use std::time::Duration;
 
 use bytes::{Bytes, BytesMut};
-use forkrail_common::nextcache::{self as wire, Frame, kind};
-use forkrail_common::{PurgeHello, send_cache};
+use orbit_common::nextcache::{self as wire, Frame, kind};
+use orbit_common::{PurgeHello, send_cache};
 use http_body_util::BodyExt;
 use hyper::body::{Body, Incoming};
 use serde::{Deserialize, Serialize};
@@ -53,7 +53,7 @@ const QUEUE: usize = 256;
 /// Whether this function's app is a Next.js server whose caches are the router's.
 pub fn enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| crate::userenv::var("FORKRAIL_NEXT_CACHE").is_some_and(|v| v == "1"))
+    *ON.get_or_init(|| crate::userenv::var("ORBIT_NEXT_CACHE").is_some_and(|v| v == "1"))
 }
 
 /// The variables to give the app.
@@ -118,8 +118,8 @@ pub fn start() {
         }
     };
     let Ok(addr) = listener.local_addr() else { return };
-    let secret = forkrail_common::random_hex(16);
-    let _ = APP_ENV.set(vec![("FORKRAIL_NEXT_CACHE_AT".to_owned(), format!("{addr}:{secret}"))]);
+    let secret = orbit_common::random_hex(16);
+    let _ = APP_ENV.set(vec![("ORBIT_NEXT_CACHE_AT".to_owned(), format!("{addr}:{secret}"))]);
     let relay = Arc::new(Relay {
         secret,
         conns: Mutex::default(),

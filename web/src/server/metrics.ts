@@ -43,14 +43,14 @@ export async function summaries24h(now: number) {
   const [hours, totals] = await Promise.all([
     query<{ project: string; t: number; requests: number }>(
       `SELECT r.project AS project, toUnixTimestamp(toStartOfHour(r.minute)) * 1000 AS t, sum(r.requests) AS requests
-       FROM forkrail.requests_1m AS r
+       FROM orbit.requests_1m AS r
        WHERE r.minute >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND r.entry = 'https'
        GROUP BY project, t`,
       params,
     ),
     query<{ project: string; requests: number; errors: number; q: number[] }>(
       `SELECT r.project AS project, sum(r.requests) AS requests, sumIf(r.requests, r.status >= 500) AS errors, ${q4} AS q
-       FROM forkrail.requests_1m AS r
+       FROM orbit.requests_1m AS r
        WHERE r.minute >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND r.entry = 'https'
        GROUP BY project`,
       params,
@@ -86,13 +86,13 @@ export async function observability(project: string | undefined, range: Range, n
       `SELECT toUnixTimestamp(${sql}) * 1000 AS t, sumIf(r.requests, r.status < 400) AS ok,
               sumIf(r.requests, r.status BETWEEN 400 AND 499) AS client, sumIf(r.requests, r.status >= 500) AS server,
               ${q4} AS q
-       FROM forkrail.requests_1m AS r WHERE ${window} GROUP BY t ORDER BY t`,
+       FROM orbit.requests_1m AS r WHERE ${window} GROUP BY t ORDER BY t`,
       p,
     ),
     query<{ requests: number; errors: number; bytes_out: number; q: number[] }>(
       `SELECT sum(r.requests) AS requests, sumIf(r.requests, r.status >= 500) AS errors,
               sum(r.bytes_out) AS bytes_out, ${q4} AS q
-       FROM forkrail.requests_1m AS r WHERE ${window}`,
+       FROM orbit.requests_1m AS r WHERE ${window}`,
       p,
     ),
     project
@@ -100,7 +100,7 @@ export async function observability(project: string | undefined, range: Range, n
           `SELECT p.path AS route, sum(p.requests) AS requests, sumIf(p.requests, p.status >= 500) AS errors, sum(p.bytes_out) AS bytes_out,
                   sum(p.cpu_us) / greatest(sum(p.cpu_measured), 1) / 1000 AS cpu_ms,
                   arrayMap(x -> if(isNaN(x), 0, x), quantilesTDigestMerge(0.5, 0.75, 0.95, 0.99)(p.duration)) AS q
-           FROM forkrail.requests_paths_1h AS p
+           FROM orbit.requests_paths_1h AS p
            WHERE p.project = {project:String} AND p.hour >= fromUnixTimestamp64Milli({hourFrom:Int64}, 'UTC')
            GROUP BY route ORDER BY requests DESC LIMIT 15`,
           p,
@@ -108,19 +108,19 @@ export async function observability(project: string | undefined, range: Range, n
       : query<{ route: string; requests: number; errors: number; bytes_out: number; cpu_ms: number; q: number[] }>(
           `SELECT r.project AS route, sum(r.requests) AS requests, sumIf(r.requests, r.status >= 500) AS errors, sum(r.bytes_out) AS bytes_out,
                   0 AS cpu_ms, ${q4} AS q
-           FROM forkrail.requests_1m AS r WHERE ${window} GROUP BY route ORDER BY requests DESC LIMIT 40`,
+           FROM orbit.requests_1m AS r WHERE ${window} GROUP BY route ORDER BY requests DESC LIMIT 40`,
           p,
         ),
     query<{ project: string; cpu_ms: number }>(
       `SELECT p.project AS project, sum(p.cpu_us) / greatest(sum(p.cpu_measured), 1) / 1000 AS cpu_ms
-       FROM forkrail.requests_paths_1h AS p
+       FROM orbit.requests_paths_1h AS p
        WHERE ${projectIs('p.project')} AND p.hour >= fromUnixTimestamp64Milli({hourFrom:Int64}, 'UTC')
        GROUP BY project`,
       p,
     ),
     query<{ key: string; value: number }>(
       `SELECT if(g.country = '', '-', g.country) AS key, sum(g.requests) AS value
-       FROM forkrail.requests_geo_1h AS g
+       FROM orbit.requests_geo_1h AS g
        WHERE ${projectIs('g.project')} AND g.hour >= fromUnixTimestamp64Milli({hourFrom:Int64}, 'UTC')
        GROUP BY key ORDER BY value DESC LIMIT 12`,
       p,
@@ -128,20 +128,20 @@ export async function observability(project: string | undefined, range: Range, n
     // How each request got its worker, by bucket: the cold starts below are counted from it, as `starts` counts them.
     query<{ t: number; key: string; value: number }>(
       `SELECT toUnixTimestamp(${WINDOW_SQL[range]}) * 1000 AS t, if(q.start = '', 'unknown', q.start) AS key, count() AS value
-       FROM forkrail.requests AS q
+       FROM orbit.requests AS q
        WHERE ${projectIs('q.project')} AND q.time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND q.entry = 'https'
        GROUP BY t, key`,
       p,
     ),
     query<{ key: string; value: number }>(
-      `SELECT r.region AS key, sum(r.requests) AS value FROM forkrail.requests_1m AS r WHERE ${window} AND r.region != ''
+      `SELECT r.region AS key, sum(r.requests) AS value FROM orbit.requests_1m AS r WHERE ${window} AND r.region != ''
        GROUP BY key ORDER BY value DESC`,
       p,
     ),
     query<{ key: string; value: number; errors: number; p95: number }>(
       `SELECT o.host AS key, sum(o.calls) AS value, sum(o.failed) + sumIf(o.calls, o.status >= 400) AS errors,
               arrayMap(x -> if(isNaN(x), 0, x), quantilesTDigestMerge(0.5, 0.75, 0.95, 0.99)(o.duration))[3] AS p95
-       FROM forkrail.outgoing_1h AS o
+       FROM orbit.outgoing_1h AS o
        WHERE ${projectIs('o.project')} ${CALLED_OUT}AND o.hour >= fromUnixTimestamp64Milli({hourFrom:Int64}, 'UTC')
        GROUP BY key ORDER BY value DESC LIMIT 10`,
       p,
@@ -224,7 +224,7 @@ function windowOf(range: Range, now: number) {
  * (`invocations`, `env_invocations = 1`): how long each took to be ready and
  * how much of that was the app starting.
  *
- * The dashboard's own queries: `forkrail logs` (crates/cli/src/observe.rs) has none like them.
+ * The dashboard's own queries: `orbit logs` (crates/cli/src/observe.rs) has none like them.
  */
 export async function starts(project: string | undefined, range: Range, now: number): Promise<StartStats> {
   const { bucketMs, count, from } = windowOf(range, now)
@@ -234,7 +234,7 @@ export async function starts(project: string | undefined, range: Range, now: num
       `SELECT toUnixTimestamp(${WINDOW_SQL[range]}) * 1000 AS t,
               countIf(q.start = 'warm') AS warm, countIf(q.start = 'thaw') AS thaw, countIf(q.start = 'cold') AS cold,
               arrayMap(x -> if(isNaN(x), 0, x), quantilesTDigestIf(0.5, 0.95)(q.queue_ms, q.start = 'cold')) AS cq
-       FROM forkrail.requests AS q
+       FROM orbit.requests AS q
        WHERE ${projectIs('q.project')} AND q.time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND q.entry = 'https' AND q.start != ''
        GROUP BY t ORDER BY t`,
       p,
@@ -243,7 +243,7 @@ export async function starts(project: string | undefined, range: Range, now: num
       `SELECT countIf(i.env_invocations = 1) AS started,
               arrayMap(x -> if(isNaN(x), 0, x), quantilesTDigestIf(0.5, 0.95)(ifNull(i.connect_ms, 0), i.env_invocations = 1)) AS cq,
               ifNotFinite(avgIf(i.app_start_ms, i.env_invocations = 1 AND i.app_start_ms > 0), 0) AS app
-       FROM forkrail.invocations AS i
+       FROM orbit.invocations AS i
        WHERE ${projectIs('i.project')} AND i.time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')`,
       p,
     ).catch(() => null),
@@ -251,7 +251,7 @@ export async function starts(project: string | undefined, range: Range, now: num
   // One query more for the window's own quantiles: a bucket's can't be added up.
   const whole = await query<{ cq: number[] }>(
     `SELECT arrayMap(x -> if(isNaN(x), 0, x), quantilesTDigestIf(0.5, 0.95)(q.queue_ms, q.start = 'cold')) AS cq
-     FROM forkrail.requests AS q
+     FROM orbit.requests AS q
      WHERE ${projectIs('q.project')} AND q.time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND q.entry = 'https' AND q.start = 'cold'`,
     p,
   )
@@ -287,7 +287,7 @@ export async function cacheSplit(project: string | undefined, range: Range, now:
   if (!has.cache) return { range, bucketMs, recorded: false, series: blank(), totals: zero() }
   const rows = await query<{ t: number; cache: string; n: number }>(
     `SELECT toUnixTimestamp(${WINDOW_SQL[range]}) * 1000 AS t, q.cache AS cache, count() AS n
-     FROM forkrail.requests AS q
+     FROM orbit.requests AS q
      WHERE ${projectIs('q.project')} AND q.time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND q.entry = 'https'
        AND q.cache IN {results:Array(String)}
      GROUP BY t, cache ORDER BY t`,
@@ -354,20 +354,20 @@ export async function functionStats(project: string | undefined, range: Range, n
     query<{ t: number; ok: number; client: number; server: number; q: number[] }>(
       `SELECT toUnixTimestamp(${WINDOW_SQL[range]}) * 1000 AS t, countIf(q.status < 400) AS ok, countIf(q.status BETWEEN 400 AND 499) AS client,
               countIf(q.status >= 500) AS server, ${quantiles('q.total_ms')} AS q
-       FROM forkrail.requests AS q WHERE ${where} GROUP BY t ORDER BY t`,
+       FROM orbit.requests AS q WHERE ${where} GROUP BY t ORDER BY t`,
       p,
     ),
     query<{ requests: number; errors: number; q: number[]; ttfb: number; cpu: number; mem: number; configured: number }>(
       `SELECT count() AS requests, countIf(q.status >= 500) AS errors, ${quantiles('q.total_ms')} AS q,
               ${measured('p75', 'q.ttfb_ms')} AS ttfb, ${measured('p75', 'q.cpu_us')} AS cpu,
               ${measured('avg', 'q.rss_kb')} AS mem, argMax(q.memory_mb, q.time) AS configured
-       FROM forkrail.requests AS q WHERE ${where}`,
+       FROM orbit.requests AS q WHERE ${where}`,
       p,
     ),
     query<{ key: string; requests: number; errors: number; p75: number; cpu: number; mem: number; cold: number }>(
       `SELECT ${key} AS key, count() AS requests, countIf(q.status >= 500) AS errors, ifNotFinite(quantileTDigest(0.75)(q.total_ms), 0) AS p75,
               ${measured('p75', 'q.cpu_us')} AS cpu, ${measured('avg', 'q.rss_kb')} AS mem, countIf(q.start = 'cold') AS cold
-       FROM forkrail.requests AS q WHERE ${where} GROUP BY key ORDER BY requests DESC LIMIT 50 ${TOP_LIST}`,
+       FROM orbit.requests AS q WHERE ${where} GROUP BY key ORDER BY requests DESC LIMIT 50 ${TOP_LIST}`,
       p,
     ),
   ])
@@ -413,19 +413,19 @@ export async function requestStats(project: string | undefined, range: Range, no
     query<{ t: number; served: string; n: number; bytes_out: number; bytes_in: number }>(
       `SELECT toUnixTimestamp(${WINDOW_SQL[range]}) * 1000 AS t, ${SERVED_SQL} AS served, count() AS n,
               sum(q.bytes_out) AS bytes_out, sum(ifNull(q.bytes_in, 0)) AS bytes_in
-       FROM forkrail.requests AS q WHERE ${where} GROUP BY t, served`,
+       FROM orbit.requests AS q WHERE ${where} GROUP BY t, served`,
       p,
     ),
     project
       ? query<{ path: string; requests: number; errors: number; bytes_out: number; served: string }>(
           `SELECT q.path AS path, count() AS requests, countIf(q.status >= 500) AS errors, sum(q.bytes_out) AS bytes_out, topK(1)(${SERVED_SQL})[1] AS served
-           FROM forkrail.requests AS q WHERE ${where} GROUP BY path ORDER BY requests DESC LIMIT 20 ${TOP_LIST}`,
+           FROM orbit.requests AS q WHERE ${where} GROUP BY path ORDER BY requests DESC LIMIT 20 ${TOP_LIST}`,
           p,
         )
       : Promise.resolve([]),
     query<{ host: string; requests: number; bytes_out: number }>(
       `SELECT r.host AS host, sum(r.requests) AS requests, sum(r.bytes_out) AS bytes_out
-       FROM forkrail.requests_1m AS r
+       FROM orbit.requests_1m AS r
        WHERE ${projectIs('r.project')} AND r.minute >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND r.entry = 'https'
        GROUP BY host ORDER BY requests DESC LIMIT 12`,
       p,
@@ -466,7 +466,7 @@ export async function externalStats(project: string | undefined, range: Range, n
   const rolled = range !== '1h'
   const src = rolled
     ? {
-        from: `forkrail.outgoing_1h AS o WHERE ${projectIs('o.project')} ${CALLED_OUT}AND o.hour >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')`,
+        from: `orbit.outgoing_1h AS o WHERE ${projectIs('o.project')} ${CALLED_OUT}AND o.hour >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')`,
         t: range === '24h' ? 'toStartOfHour(o.hour)' : 'toStartOfInterval(o.hour, INTERVAL 6 HOUR)',
         calls: 'sum(o.calls)',
         failed: 'sum(o.failed) + sumIf(o.calls, o.status >= 400)',
@@ -474,7 +474,7 @@ export async function externalStats(project: string | undefined, range: Range, n
         q: 'arrayMap(x -> if(isNaN(x), 0, x), quantilesTDigestMerge(0.5, 0.75, 0.95, 0.99)(o.duration))',
       }
     : {
-        from: `forkrail.outgoing AS o WHERE ${projectIs('o.project')} ${CALLED_OUT}AND o.time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')`,
+        from: `orbit.outgoing AS o WHERE ${projectIs('o.project')} ${CALLED_OUT}AND o.time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')`,
         t: 'toStartOfMinute(o.time)',
         calls: 'count()',
         failed: 'countIf(o.status = 0 OR o.status >= 400)',
@@ -492,7 +492,7 @@ export async function externalStats(project: string | undefined, range: Range, n
     query<{ host: string; path: string; calls: number; failed: number; q: number[] }>(
       `SELECT o.host AS host, o.path AS path, count() AS calls, countIf(o.status = 0 OR o.status >= 400) AS failed,
               arrayMap(x -> if(isNaN(x), 0, x), quantilesTDigest(0.5, 0.95)(o.duration_ms)) AS q
-       FROM forkrail.outgoing AS o
+       FROM orbit.outgoing AS o
        WHERE ${projectIs('o.project')} ${CALLED_OUT}AND o.time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
        GROUP BY host, path ORDER BY calls DESC LIMIT 25 ${TOP_LIST}`,
       p,
@@ -524,15 +524,15 @@ export async function middlewareStats(project: string | undefined, range: Range,
   const took = 'arrayMap(x -> if(isNaN(x), 0, x), quantilesTDigestIf(0.5, 0.95)(ifNull(q.middleware_ms, 0), q.middleware_ms IS NOT NULL))'
   const [rows, timing, totals, paths] = await Promise.all([
     query<{ t: number; result: string; n: number }>(
-      `SELECT toUnixTimestamp(${WINDOW_SQL[range]}) * 1000 AS t, q.middleware AS result, count() AS n FROM forkrail.requests AS q WHERE ${where} GROUP BY t, result`,
+      `SELECT toUnixTimestamp(${WINDOW_SQL[range]}) * 1000 AS t, q.middleware AS result, count() AS n FROM orbit.requests AS q WHERE ${where} GROUP BY t, result`,
       p,
     ),
-    query<{ t: number; q: number[] }>(`SELECT toUnixTimestamp(${WINDOW_SQL[range]}) * 1000 AS t, ${took} AS q FROM forkrail.requests AS q WHERE ${where} GROUP BY t`, p),
-    query<{ requests: number; q: number[] }>(`SELECT count() AS requests, ${took} AS q FROM forkrail.requests AS q WHERE ${where}`, p),
+    query<{ t: number; q: number[] }>(`SELECT toUnixTimestamp(${WINDOW_SQL[range]}) * 1000 AS t, ${took} AS q FROM orbit.requests AS q WHERE ${where} GROUP BY t`, p),
+    query<{ requests: number; q: number[] }>(`SELECT count() AS requests, ${took} AS q FROM orbit.requests AS q WHERE ${where}`, p),
     query<{ key: string; requests: number; failed: number; p95: number; result: string }>(
       `SELECT ${project ? 'q.path' : 'q.project'} AS key, count() AS requests, countIf(q.middleware = 'failed') AS failed,
               ifNotFinite(quantileTDigestIf(0.95)(ifNull(q.middleware_ms, 0), q.middleware_ms IS NOT NULL), 0) AS p95, topK(1)(q.middleware)[1] AS result
-       FROM forkrail.requests AS q WHERE ${where} GROUP BY key ORDER BY requests DESC LIMIT 20 ${TOP_LIST}`,
+       FROM orbit.requests AS q WHERE ${where} GROUP BY key ORDER BY requests DESC LIMIT 20 ${TOP_LIST}`,
       p,
     ),
   ])
@@ -568,7 +568,7 @@ export async function cachePaths(project: string | undefined, range: Range, now:
   const rows = await query<{ key: string; requests: number; served: number; hit: number; stale: number; miss: number }>(
     `SELECT ${project ? 'q.path' : 'q.project'} AS key, count() AS requests, countIf(q.cache IN ('HIT', 'STALE', 'PRERENDER')) AS served,
             countIf(q.cache = 'HIT') AS hit, countIf(q.cache = 'STALE') AS stale, countIf(q.cache IN ('MISS', 'BYPASS')) AS miss
-     FROM forkrail.requests AS q
+     FROM orbit.requests AS q
      WHERE ${projectIs('q.project')} AND q.time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND q.entry = 'https'
        AND q.cache IN {results:Array(String)}
      GROUP BY key ORDER BY requests DESC LIMIT 20 ${TOP_LIST}`,
@@ -590,7 +590,7 @@ const SPARSE: LogFacet[] = ['type', 'output', 'schedule', 'cache', 'middleware',
  * are printed while a request runs, before the router logs it as finished, so
  * the window reaches back a quarter of an hour for long ones.
  */
-const printed = (cond: string) => `q.request IN (SELECT a.request FROM forkrail.app_logs AS a
+const printed = (cond: string) => `q.request IN (SELECT a.request FROM orbit.app_logs AS a
     WHERE ${projectIs('a.project')} AND a.time > fromUnixTimestamp64Milli({from:Int64}, 'UTC') - INTERVAL 15 MINUTE
       AND a.time <= fromUnixTimestamp64Milli({to:Int64}, 'UTC') + INTERVAL 1 MINUTE AND a.request != ''${cond})`
 
@@ -704,7 +704,7 @@ async function filterSql(project: string | undefined, f: LogFilters, from: numbe
     params.q = text
     where.push(`(positionCaseInsensitive(q.path, {q:String}) > 0 OR positionCaseInsensitive(q.query, {q:String}) > 0
       OR q.request = {q:String} OR positionCaseInsensitive(q.project, {q:String}) > 0${schedules ? ' OR q.schedule_run = {q:String}' : ''}
-      OR q.request IN (SELECT a.request FROM forkrail.app_logs AS a
+      OR q.request IN (SELECT a.request FROM orbit.app_logs AS a
                        WHERE ${projectIs('a.project')} AND a.time > fromUnixTimestamp64Milli({from:Int64}, 'UTC') - INTERVAL 15 MINUTE
                          AND a.time <= fromUnixTimestamp64Milli({to:Int64}, 'UTC') + INTERVAL 1 MINUTE
                          AND a.request != '' AND positionCaseInsensitive(a.line, {q:String}) > 0))`)
@@ -831,20 +831,20 @@ async function linesAndCalls(project: string | undefined, ids: string[], lo: num
   // Only requests whose count differs from what the caller holds.
   const changed = (alias: string, table: string, held: string) =>
     have
-      ? `AND ${alias}.request IN (SELECT b.request FROM forkrail.${table} AS b
+      ? `AND ${alias}.request IN (SELECT b.request FROM orbit.${table} AS b
            WHERE ${projectIs('b.project')} AND ${inWindow('b.time')} AND b.request IN {ids:Array(String)}
            GROUP BY b.request
            HAVING least(count(), {per:UInt32}) != transform(b.request, {ids:Array(String)}, {${held}:Array(UInt32)}, toUInt32(0)))`
       : ''
   const [lines, calls] = await Promise.all([
     query<LineRow>(
-      `SELECT ${LIST_LINE_COLS} FROM forkrail.app_logs AS a
+      `SELECT ${LIST_LINE_COLS} FROM orbit.app_logs AS a
        WHERE ${projectIs('a.project')} AND ${inWindow('a.time')} AND a.request IN {ids:Array(String)} ${changed('a', 'app_logs', 'haveLines')}
        ORDER BY a.time LIMIT {per:UInt32} BY a.request`,
       p,
     ),
     query<CallRow>(
-      `SELECT ${CALL_COLS} FROM forkrail.outgoing AS o
+      `SELECT ${CALL_COLS} FROM orbit.outgoing AS o
        WHERE ${projectIs('o.project')} AND ${inWindow('o.time')} AND o.request IN {ids:Array(String)} ${changed('o', 'outgoing', 'haveCalls')}
        ORDER BY o.time LIMIT {per:UInt32} BY o.request`,
       p,
@@ -876,7 +876,7 @@ export async function logSearch(opts: { project?: string; from: number; to: numb
             ${schedules ? 'q.schedule_delay_ms' : 'NULL'} AS schedule_delay_ms,
             ${c16.cache ? 'q.cache' : "''"} AS cache, ${c16.middleware ? 'q.middleware' : "''"} AS middleware,
             ${c16.middleware ? 'q.middleware_ms' : 'NULL'} AS middleware_ms, ${c16.skew ? 'q.skew' : "''"} AS skew
-     FROM forkrail.requests AS q WHERE ${where}
+     FROM orbit.requests AS q WHERE ${where}
      ORDER BY q.time DESC LIMIT {limit:UInt32}`,
     params,
   )
@@ -967,18 +967,18 @@ export async function requestLog(opts: { project: string; id: string; time: numb
   const p: Params = { project: opts.project, id: opts.id, lo: started - MIN, hi: opts.time + 15 * MIN, limit: PANEL_LINES }
   const [lines, calls, late] = await Promise.all([
     query<LineRow>(
-      `SELECT ${LINE_COLS} FROM forkrail.app_logs AS a
+      `SELECT ${LINE_COLS} FROM orbit.app_logs AS a
        WHERE a.project = {project:String} AND ${inWindow('a.time')} AND a.request = {id:String} ORDER BY a.time LIMIT {limit:UInt32}`,
       p,
     ),
     query<CallRow>(
-      `SELECT ${CALL_COLS} FROM forkrail.outgoing AS o
+      `SELECT ${CALL_COLS} FROM orbit.outgoing AS o
        WHERE o.project = {project:String} AND ${inWindow('o.time')} AND o.request = {id:String} ORDER BY o.time LIMIT {limit:UInt32}`,
       p,
     ),
     query<{ lines: number; calls: number }>(
       `SELECT sum(JSONExtractUInt(e.fields, 'lines_dropped')) AS lines, sum(JSONExtractUInt(e.fields, 'calls_dropped')) AS calls
-       FROM forkrail.router_events AS e
+       FROM orbit.router_events AS e
        WHERE e.time >= fromUnixTimestamp64Milli({t:Int64}, 'UTC') AND e.time <= fromUnixTimestamp64Milli({t:Int64}, 'UTC') + INTERVAL 2 MINUTE
          AND e.message = 'late drops' AND e.request = {id:String}`,
       { id: opts.id, t: opts.time },
@@ -1010,7 +1010,7 @@ export async function logStats(opts: { project?: string; from: number; to: numbe
       for (const [name, v] of Object.entries(w.params)) if (name.startsWith('f_')) facetParams[name] = v
       const where = w.where.replaceAll('{from:Int64}', '{sfrom:Int64}').replaceAll('{to:Int64}', '{sto:Int64}')
       const sql = facetSql(k, all.schedules)
-      return `(SELECT '${k}' AS facet, ${sql} AS value, count() AS count FROM forkrail.requests AS q WHERE ${where}${SPARSE.includes(k) ? ` AND ${sql} != ''` : ''}
+      return `(SELECT '${k}' AS facet, ${sql} AS value, count() AS count FROM orbit.requests AS q WHERE ${where}${SPARSE.includes(k) ? ` AND ${sql} != ''` : ''}
                GROUP BY value ORDER BY count DESC LIMIT ${k === 'schedule' || k === 'host' || k === 'deploy' ? 50 : 12})`
     }),
   )
@@ -1019,7 +1019,7 @@ export async function logStats(opts: { project?: string; from: number; to: numbe
       `SELECT toUnixTimestamp(toStartOfInterval(q.time, INTERVAL ${sec} SECOND)) * 1000 AS t,
               countIf(q.status < 400 AND q.status != 0) AS ok, countIf(q.status BETWEEN 400 AND 499) AS client,
               countIf(q.status >= 500 OR q.status = 0) AS server
-       FROM forkrail.requests AS q WHERE ${all.where} GROUP BY t ORDER BY t`,
+       FROM orbit.requests AS q WHERE ${all.where} GROUP BY t ORDER BY t`,
       all.params,
     ),
     query<{ facet: LogFacet; value: string; count: number }>(parts.join('\nUNION ALL\n'), facetParams),
@@ -1044,7 +1044,7 @@ export async function logStats(opts: { project?: string; from: number; to: numbe
 
 export type { LineFacet, LineFilters } from '../lib/data/types.ts'
 const LINE_FACETS: LineFacet[] = onServer ? ['level', 'project', 'program'] : ['level', 'project']
-/** A copy of an always-on program is `<deployment>~<program>.<hex>`, one of the app `<deployment>.<hex>` (forkrail crates/common/src/daemons.rs). */
+/** A copy of an always-on program is `<deployment>~<program>.<hex>`, one of the app `<deployment>.<hex>` (orbit crates/common/src/daemons.rs). */
 const LINE_PROGRAM = "splitByChar('.', splitByChar('~', a.worker)[2])[1]"
 const LINE_FACET_SQL: Record<LineFacet, string> = { level: 'a.level', project: 'a.project', program: LINE_PROGRAM }
 
@@ -1089,7 +1089,7 @@ export async function lineSearch(opts: { project?: string; from: number; to: num
     `SELECT toUnixTimestamp64Micro(a.time) AS us, toString(cityHash64(a.worker, a.stream, a.line)) AS h, a.project AS project,
             a.deployment AS deployment, a.request AS request, a.stream AS stream, a.level AS level,${onServer ? ` ${LINE_PROGRAM} AS program,` : ''}
             if(length(a.line) > ${LIST_LINE * 4}, concat(substringUTF8(a.line, 1, ${LIST_LINE}), ' …'), a.line) AS line
-     FROM forkrail.app_logs AS a WHERE ${where}
+     FROM orbit.app_logs AS a WHERE ${where}
      ORDER BY a.time DESC LIMIT {limit:UInt32}`,
     w.params,
   )
@@ -1101,7 +1101,7 @@ export async function lineSearch(opts: { project?: string; from: number; to: num
   const sources = ids.length
     ? await query<{ request: string; method: string; path: string; status: number; t: number; total_ms: number }>(
         `SELECT q.request AS request, q.method AS method, q.path AS path, q.status AS status, toUnixTimestamp64Milli(q.time) AS t, q.total_ms AS total_ms
-         FROM forkrail.requests AS q
+         FROM orbit.requests AS q
          WHERE ${projectIs('q.project')} AND q.time >= fromUnixTimestamp64Milli({lo:Int64}, 'UTC') AND q.time <= fromUnixTimestamp64Milli({hi:Int64}, 'UTC')
            AND q.request IN {ids:Array(String)}
          LIMIT 1 BY q.request`,
@@ -1140,13 +1140,13 @@ export async function lineStats(opts: { project?: string; from: number; to: numb
     query<{ t: number; info: number; warning: number; error: number }>(
       `SELECT toUnixTimestamp(toStartOfInterval(a.time, INTERVAL ${sec} SECOND)) * 1000 AS t,
               countIf(a.level NOT IN ('warning', 'error')) AS info, countIf(a.level = 'warning') AS warning, countIf(a.level = 'error') AS error
-       FROM forkrail.app_logs AS a WHERE ${all.where} GROUP BY t ORDER BY t`,
+       FROM orbit.app_logs AS a WHERE ${all.where} GROUP BY t ORDER BY t`,
       all.params,
     ),
     ...counted.map((k) => {
       const w = lineWhere(opts.project, opts.filters, sfrom, sto, k)
       return query<{ value: string; count: number }>(
-        `SELECT ${LINE_FACET_SQL[k]} AS value, count() AS count FROM forkrail.app_logs AS a WHERE ${w.where} GROUP BY value ORDER BY count DESC LIMIT 50`,
+        `SELECT ${LINE_FACET_SQL[k]} AS value, count() AS count FROM orbit.app_logs AS a WHERE ${w.where} GROUP BY value ORDER BY count DESC LIMIT 50`,
         w.params,
       )
     }),
@@ -1192,7 +1192,7 @@ type UsageRow = {
 const hasTunnelColumns = cached(60_000, async () => {
   const cols = await query<{ name: string }>(
     `SELECT c.name AS name FROM system.columns AS c
-     WHERE c.database = 'forkrail' AND c.table = 'invocations_1h' AND c.name IN ('tunnel_bytes_in', 'tunnel_bytes_out')`,
+     WHERE c.database = 'orbit' AND c.table = 'invocations_1h' AND c.name IN ('tunnel_bytes_in', 'tunnel_bytes_out')`,
   )
   return cols.length === 2
 })
@@ -1204,7 +1204,7 @@ const hasTunnelColumns = cached(60_000, async () => {
 const near = (ledger: boolean) =>
   ledger
     ? `(i.hour, i.deployment, i.region) NOT IN (
-                     SELECT f.hour, f.deployment, f.region FROM forkrail.usage_1h AS f
+                     SELECT f.hour, f.deployment, f.region FROM orbit.usage_1h AS f
                      WHERE f.hour >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND f.hour < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND f.meter IN ('inter_region_bytes', 'tunnel_bytes')
                      GROUP BY f.hour, f.deployment, f.region HAVING countIf(f.meter = 'tunnel_bytes') = 0)`
     : '1'
@@ -1217,20 +1217,20 @@ const usageSql = (tunnel: boolean, ledger: boolean) => `WITH
     ${
       tunnel
         ? `(SELECT ifNull(minOrNull(c.hour), toDateTime('2100-01-01 00:00:00', 'UTC'))
-        FROM forkrail.invocations_1h AS c
+        FROM orbit.invocations_1h AS c
         WHERE c.hour >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') - INTERVAL 1 DAY AND c.hour < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND c.tunnel_bytes_in + c.tunnel_bytes_out > 0)`
         : `toDateTime('2100-01-01 00:00:00', 'UTC')`
     } AS counted_from,
     req AS (SELECT toString(toDate(r.minute)) AS d, r.project AS p, r.deployment AS dep, sum(r.requests) AS requests, sum(r.bytes_out) AS bytes_out, sum(r.bytes_in) AS bytes_in,
                    sumIf(r.bytes_out, r.minute < fromUnixTimestamp64Milli({ledger_from:Int64}, 'UTC')) AS out_before,
                    sumIf(r.bytes_out + r.bytes_in, r.minute < counted_from) AS hop_bodies
-            FROM forkrail.requests_1m AS r
+            FROM orbit.requests_1m AS r
             WHERE r.minute >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND r.minute < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND r.entry = 'https'
             GROUP BY d, p, dep),
     inv AS (SELECT toString(toDate(i.hour)) AS d, i.project AS p, i.deployment AS dep, sum(i.invocations) AS invocations,
                    sum(i.duration_ms * i.memory_mb) / 1024 / 1000 AS gb_s,
                    ${tunnel ? `sumIf(i.tunnel_bytes_out, ${near(ledger)})` : '0'} AS hop_out, ${tunnel ? `sumIf(i.tunnel_bytes_in, ${near(ledger)})` : '0'} AS hop_in
-            FROM forkrail.invocations_1h AS i
+            FROM orbit.invocations_1h AS i
             WHERE i.hour >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND i.hour < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
             GROUP BY d, p, dep)
   SELECT if(req.p != '', req.d, inv.d) AS day, if(req.p != '', req.p, inv.p) AS project, if(req.p != '', req.dep, inv.dep) AS deployment,
@@ -1242,14 +1242,14 @@ const usageSql = (tunnel: boolean, ledger: boolean) => `WITH
 
 /** Response bodies by the hour, to set beside what the network counted in the same hour. */
 const HOURLY_SQL = `SELECT toUnixTimestamp(toStartOfHour(r.minute)) * 1000 AS t, sum(r.bytes_out) AS bytes_out
-  FROM forkrail.requests_1m AS r
+  FROM orbit.requests_1m AS r
   WHERE r.minute >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND r.minute < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND r.entry = 'https'
   GROUP BY t`
 
 /** When the routers' ledger of every cost (`usage_1h`) began, and the CDN's first log line in it; null for what isn't there. */
 const ledgerStart = cached(10 * 60_000, async (): Promise<{ from: number | null; cdn: number | null }> => {
   const [r] = await query<{ t: number; cdn: number }>(
-    `SELECT toUnixTimestamp(min(u.hour)) * 1000 AS t, toUnixTimestamp(minIf(u.hour, u.meter = 'edge_log_lines')) * 1000 AS cdn FROM forkrail.usage_1h AS u`,
+    `SELECT toUnixTimestamp(min(u.hour)) * 1000 AS t, toUnixTimestamp(minIf(u.hour, u.meter = 'edge_log_lines')) * 1000 AS cdn FROM orbit.usage_1h AS u`,
   )
   return { from: Number(r?.t) || null, cdn: Number(r?.cdn) || null }
 })
@@ -1259,7 +1259,7 @@ const NEVER = Date.UTC(2100, 0, 1)
 /** What the ledger has that the other readings don't (lib/ledger.ts). */
 const LEDGER_SQL = `SELECT toString(toDate(u.hour)) AS day, u.project AS project, u.deployment AS deployment, u.region AS region, u.meter AS meter,
          toFloat64(sum(u.quantity)) AS quantity, toFloat64(sum(u.cost_n)) / 1e9 AS usd
-  FROM forkrail.usage_1h AS u
+  FROM orbit.usage_1h AS u
   WHERE u.hour >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND u.hour < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
     AND u.meter NOT IN ('fn_mb_ms', 'fn_requests', 'ingress_bytes', 'tunnel_bytes', 'builds')
   GROUP BY day, project, deployment, region, meter`
@@ -1270,7 +1270,7 @@ const LEDGER_SQL = `SELECT toString(toDate(u.hour)) AS day, u.project AS project
  * pages and what the firewall stopped need no function either way.
  */
 const ALONE_SQL = `SELECT q.project AS project, q.deployment AS deployment, sum(toFloat64(ifNull(q.worker_ms, 0)) * q.memory_mb) / 1024 / 1000 AS gb_s, count() AS requests
-  FROM forkrail.requests AS q
+  FROM orbit.requests AS q
   WHERE q.time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND q.time < fromUnixTimestamp64Milli({to:Int64}, 'UTC') AND q.worker_ms IS NOT NULL AND q.memory_mb > 0
   GROUP BY project, deployment`
 
@@ -1286,7 +1286,7 @@ async function imagesAndCache(from: number, to: number) {
             ${detailed ? "countIf(q.outcome = 'cache' AND q.cache = 'PRERENDER')" : '0'} AS prerender,
             ${detailed ? "countIf(q.cache IN ('background', 'peer'))" : '0'} AS renders,
             ${detailed ? "countIf(q.cache NOT IN ('', 'background', 'peer'))" : "countIf(q.outcome = 'cache')"} AS looked
-     FROM forkrail.requests AS q
+     FROM orbit.requests AS q
      WHERE q.time >= fromUnixTimestamp64Milli({from:Int64}, 'UTC') AND q.time < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
        AND (startsWith(q.outcome, 'image_') OR q.outcome = 'cache'${detailed ? " OR q.cache != ''" : ''})
      GROUP BY day, project, environment`,
@@ -1903,7 +1903,7 @@ export async function usage(now: number, filter?: UsageQuery): Promise<Usage> {
  */
 export async function fastapiProjects(): Promise<Set<string>> {
   const rows = await query<{ project: string }>(
-    `SELECT p.project AS project FROM forkrail.requests_paths_1h AS p
+    `SELECT p.project AS project FROM orbit.requests_paths_1h AS p
      WHERE p.path = '/openapi.json' AND p.status = 200
      GROUP BY p.project`,
     {},
@@ -1936,11 +1936,11 @@ export async function routingTraffic(project: string, now: number): Promise<Rout
               q.outcome IN ('not_found', 'routed', 'rules_unavailable', 'bad_request', 'loop', 'too_large', 'headers_too_large', 'paused', 'busy', 'redirect', 'redirect_failed')
                 OR startsWith(q.outcome, 'insights'), 'router',
               'function') AS step, count() AS n
-       FROM forkrail.requests AS q WHERE ${where} GROUP BY step`,
+       FROM orbit.requests AS q WHERE ${where} GROUP BY step`,
       { project, from },
     ),
     query<{ rule: string; requests: number }>(
-      `SELECT q.rule AS rule, count() AS requests FROM forkrail.requests AS q WHERE ${where} AND q.rule != ''
+      `SELECT q.rule AS rule, count() AS requests FROM orbit.requests AS q WHERE ${where} AND q.rule != ''
        GROUP BY rule ORDER BY requests DESC, rule LIMIT 8`,
       { project, from },
     ),
@@ -2026,18 +2026,18 @@ export async function cdnOverview(project: string, range: Range, now: number): P
   const [buckets, windows, hits, steps, regions, settings, isrNow, isrBefore, reasons, reasonPaths, lineBuckets, lineWindows, places] = await Promise.all([
     query<Row>(
       `SELECT toUnixTimestamp(${WINDOW_SQL[range]}) * 1000 AS t, ${figures}
-       FROM forkrail.requests AS q WHERE ${routed} AND ${cur} GROUP BY t ORDER BY t`,
+       FROM orbit.requests AS q WHERE ${routed} AND ${cur} GROUP BY t ORDER BY t`,
       p,
     ),
-    query<Row>(`SELECT if(${cur}, 1, 0) AS t, ${figures} FROM forkrail.requests AS q WHERE ${routed} GROUP BY t`, p),
+    query<Row>(`SELECT if(${cur}, 1, 0) AS t, ${figures} FROM orbit.requests AS q WHERE ${routed} GROUP BY t`, p),
     query<{ t: number; n: number }>(
       `SELECT toUnixTimestamp(${WINDOW_SQL[range].replaceAll('q.', 'u.')}) * 1000 AS t, sum(u.quantity) AS n
-       FROM forkrail.usage AS u WHERE ${edge} GROUP BY t`,
+       FROM orbit.usage AS u WHERE ${edge} GROUP BY t`,
       p,
     ),
-    query<{ cur: number; step: PathStep; n: number }>(`SELECT if(${cur}, 1, 0) AS cur, ${PATH_STEP} AS step, count() AS n FROM forkrail.requests AS q WHERE ${routed} GROUP BY cur, step`, p),
+    query<{ cur: number; step: PathStep; n: number }>(`SELECT if(${cur}, 1, 0) AS cur, ${PATH_STEP} AS step, count() AS n FROM orbit.requests AS q WHERE ${routed} GROUP BY cur, step`, p),
     query<{ region: string; n: number }>(
-      `SELECT q.region AS region, count() AS n FROM forkrail.requests AS q
+      `SELECT q.region AS region, count() AS n FROM orbit.requests AS q
        WHERE ${routed} AND ${cur} AND q.region != '' AND ${PATH_STEP} = 'app' GROUP BY region ORDER BY n DESC`,
       p,
     ),
@@ -2046,14 +2046,14 @@ export async function cdnOverview(project: string, range: Range, now: number): P
     cacheSplit(project, range, now - span),
     has.edge
       ? query<{ reason: string; n: number }>(
-          `SELECT ${EDGE_REASON} AS reason, count() AS n FROM forkrail.requests AS q
+          `SELECT ${EDGE_REASON} AS reason, count() AS n FROM orbit.requests AS q
            WHERE ${routed} AND ${cur} AND q.via = 'cloudfront' GROUP BY reason`,
           p,
         )
       : none,
     has.edge
       ? query<{ path: string; reason: string; n: number }>(
-          `SELECT q.path AS path, ${EDGE_REASON} AS reason, count() AS n FROM forkrail.requests AS q
+          `SELECT q.path AS path, ${EDGE_REASON} AS reason, count() AS n FROM orbit.requests AS q
            WHERE ${routed} AND ${cur} AND q.via = 'cloudfront' AND reason IN {reasons:Array(String)}
            GROUP BY path, reason ORDER BY n DESC LIMIT 8`,
           { ...p, reasons: Object.keys(NOT_CACHED).filter(Boolean) },
@@ -2062,15 +2062,15 @@ export async function cdnOverview(project: string, range: Range, now: number): P
     has.lines
       ? query<Lines>(
           `SELECT toUnixTimestamp(${WINDOW_SQL[range].replaceAll('q.', 'e.')}) * 1000 AS t, ${lineFigures}
-           FROM forkrail.edge_requests AS e WHERE ${lined} AND ${eCur} GROUP BY t ORDER BY t`,
+           FROM orbit.edge_requests AS e WHERE ${lined} AND ${eCur} GROUP BY t ORDER BY t`,
           p,
         )
       : none,
-    has.lines ? query<Lines>(`SELECT if(${eCur}, 1, 0) AS t, ${lineFigures} FROM forkrail.edge_requests AS e WHERE ${lined} GROUP BY t`, p) : none,
+    has.lines ? query<Lines>(`SELECT if(${eCur}, 1, 0) AS t, ${lineFigures} FROM orbit.edge_requests AS e WHERE ${lined} GROUP BY t`, p) : none,
     has.lines
       ? query<{ code: string; n: number; hits: number; p90: number }>(
           `SELECT upper(substring(e.location, 1, 3)) AS code, sum(e.requests) AS n, sumIf(e.requests, e.result = 'Hit') AS hits, ${e90('1')} AS p90
-           FROM forkrail.edge_requests AS e WHERE ${lined} AND ${eCur} AND e.location != '' AND e.location != '-'
+           FROM orbit.edge_requests AS e WHERE ${lined} AND ${eCur} AND e.location != '' AND e.location != '-'
            GROUP BY code ORDER BY n DESC`,
           p,
         )

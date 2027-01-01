@@ -1,5 +1,5 @@
 /*
- * Skew protection's limits and checks, as forkrail's own (crates/cli/src/skew.rs
+ * Skew protection's limits and checks, as orbit's own (crates/cli/src/skew.rs
  * and crates/common/src/routes.rs): change one, change both. The control
  * function checks everything again.
  */

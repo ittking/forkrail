@@ -218,7 +218,7 @@ function Quickstart({ store, may, onConnect }: { store: EdgeConfigDetail; may: b
   const tabs = [
     { id: 'ts', label: 'TypeScript', code: snippet(key) },
     { id: 'env', label: '.env.local', code: `EDGE_CONFIG=${made?.connectionString ?? '<connection string>'}` },
-    { id: 'cli', label: 'CLI', code: `forkrail edge-config set ${store.name} ${key} '"hello"'\nforkrail edge-config pull ${store.name}` },
+    { id: 'cli', label: 'CLI', code: `orbit edge-config set ${store.name} ${key} '"hello"'\norbit edge-config pull ${store.name}` },
   ]
   const item = made && itemUrl(made.connectionString, key)
   if (item) tabs.push({ id: 'curl', label: 'cURL', code: `curl "${item}"` })

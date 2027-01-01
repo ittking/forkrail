@@ -1,14 +1,14 @@
 {
-  "name": "forkrail",
+  "name": "orbit",
   "interface": {
-    "displayName": "Forkrail"
+    "displayName": "OOPC Orbit"
   },
   "plugins": [
     {
-      "name": "forkrail",
+      "name": "orbit",
       "source": {
         "source": "local",
-        "path": "./plugins/forkrail"
+        "path": "./plugins/orbit"
       },
       "policy": {
         "installation": "AVAILABLE",

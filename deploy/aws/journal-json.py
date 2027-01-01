@@ -14,7 +14,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import forkrail_log  # noqa: E402 - beside this file on the instance
+import orbit_log  # noqa: E402 - beside this file on the instance
 
 EVENTS = {"request", "spawning worker", "worker connected", "worker ended", "worker failed", "retiring worker",
           "worker died with requests in flight", "spawn failed", "route cpu share", "route memory cost", "router up"}
@@ -39,7 +39,7 @@ def value(text):
 
 
 def main():
-    for line in forkrail_log.lines(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None):
+    for line in orbit_log.lines(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None):
         match = LINE.match(line)
         if not match:
             continue

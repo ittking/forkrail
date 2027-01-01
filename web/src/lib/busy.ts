@@ -1,6 +1,6 @@
 /*
  * A server that has more visitors than it can take: what each project's app gets then
- * (crates/common/src/busy.rs in forkrail/forkrail), and how many builds run beside the apps
+ * (crates/common/src/busy.rs in ittking/orbit), and how many builds run beside the apps
  * (crates/server/src/turns.rs there).
  */
 

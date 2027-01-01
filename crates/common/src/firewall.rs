@@ -54,7 +54,7 @@ pub const MAX_CONDITIONS: usize = 65;
 pub const MAX_VALUES: usize = 75;
 pub const MAX_NAME: usize = 160;
 pub const MAX_DESCRIPTION: usize = 256;
-/// forkrail's own: rules, rate-limit rules and IP blocks in one configuration, named lists, and
+/// orbit's own: rules, rate-limit rules and IP blocks in one configuration, named lists, and
 /// addresses in a list. Vercel's Pro plan allows 40 rules, 40 rate limits and 100 IP blocks; a
 /// self-hosted install has no plans, so these follow what a router can afford (measured in
 /// `forty_rules_judge_quickly` and on the bench). System bypasses aren't published with the rules:
@@ -281,7 +281,7 @@ pub struct Request<'a> {
     pub asn: Option<u32>,
     pub ja4: Option<&'a str>,
     /// Set when the request is an app asking whether a rate limit allows something
-    /// (`/.well-known/forkrail/rate-limit-api/<id>`): only rules naming that id run, and their
+    /// (`/.well-known/orbit/rate-limit-api/<id>`): only rules naming that id run, and their
     /// rate limits count the key the app sent.
     pub rate_limit_api: Option<ApiCheck<'a>>,
     /// Whether it carries a valid pass from solving the challenge (the router checks the cookie).

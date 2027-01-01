@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# Test environment: one router instance and Lambda worker functions: forkrail-echo (the
-# runtime's built-in echo app), forkrail-node (test-apps/node-http on Node), forkrail-python
-# (test-apps/python-fastapi), and any app deployed with `app`. Every resource is named forkrail-*
-# and tagged project=forkrail, and `down` deletes only resources that carry that tag.
+# Test environment: one router instance and Lambda worker functions: orbit-echo (the
+# runtime's built-in echo app), orbit-node (test-apps/node-http on Node), orbit-python
+# (test-apps/python-fastapi), and any app deployed with `app`. Every resource is named orbit-*
+# and tagged project=orbit, and `down` deletes only resources that carry that tag.
 #
-# The router serves the deployments in s3://$BUCKET/state/routes.json, which the forkrail CLI
-# (target/release/forkrail, built by up and push) writes; hosts it doesn't know go to the function
+# The router serves the deployments in s3://$BUCKET/state/routes.json, which the orbit CLI
+# (target/release/orbit, built by up and push) writes; hosts it doesn't know go to the function
 # `use` picked.
 #
 #   deploy/aws/test-env.sh up          build, create everything, deploy
 #   deploy/aws/test-env.sh push        build and redeploy the router and the three test functions, then restart the
 #                                      router with the new binary already on the instance, so the gap is short.
 #                                      deploy/aws/release.sh runs it with these, to skip what it has done already:
-#                                      FORKRAIL_PREBUILT=1 (no compiling: target/'s binaries as they are),
-#                                      FORKRAIL_TEST_FUNCTIONS=0 (the test functions left as they are),
-#                                      FORKRAIL_ROLES=0 (IAM is global: applied by the first region's push),
-#                                      FORKRAIL_ROUTER_BIN=PATH (that router binary instead of target/'s)
+#                                      ORBIT_PREBUILT=1 (no compiling: target/'s binaries as they are),
+#                                      ORBIT_TEST_FUNCTIONS=0 (the test functions left as they are),
+#                                      ORBIT_ROLES=0 (IAM is global: applied by the first region's push),
+#                                      ORBIT_ROUTER_BIN=PATH (that router binary instead of target/'s)
 #   deploy/aws/test-env.sh domain BASE ZONE_ID [staging]
 #                                      serve https://<project>.BASE: the router's Elastic IP, a DNS-only wildcard
 #                                      *.BASE in Cloudflare zone ZONE_ID (token from SSM, never printed), BASE in
@@ -34,18 +34,18 @@
 #                                      to TARGET with TTL 60, and print what it was: moves a custom domain to the
 #                                      router (TARGET <project>.<base>) and back. Only an existing CNAME is changed
 #   deploy/aws/test-env.sh monitor HOST EMAIL
-#                                      watch HOST from outside: a Route 53 HTTPS health check of /_forkrail/health
+#                                      watch HOST from outside: a Route 53 HTTPS health check of /_orbit/health
 #                                      from several regions (with latency), alarms on it and on 5xx (from the
-#                                      router's 10-minute metrics), mailed to EMAIL through SNS topic forkrail-alerts
+#                                      router's 10-minute metrics), mailed to EMAIL through SNS topic orbit-alerts
 #                                      (confirm the subscription mail once), and the certificate expiry alarm
 #                                      (expiry-alarm). Idempotent. Also installs the log export (below), which
 #                                      push keeps up to date
 #   deploy/aws/test-env.sh roles       the routers' and workers' IAM roles alone, as push applies them (no router change)
 #   deploy/aws/test-env.sh attack-alarm
-#                                      alarm forkrail-attack alone, on the existing topic: the routers' system
+#                                      alarm orbit-attack alone, on the existing topic: the routers' system
 #                                      mitigations refused 10,000 or more requests and connections in 10 minutes
 #   deploy/aws/test-env.sh expiry-alarm
-#                                      alarm forkrail-cert-expiry alone, on the existing topic: a certificate with
+#                                      alarm orbit-cert-expiry alone, on the existing topic: a certificate with
 #                                      under 14 days left, or 6 hours without the issuer's hourly word on it
 #   deploy/aws/test-env.sh alerts-policy [default]
 #                                      the alerts topic's policy alone (monitor sets it too): the account's alarms
@@ -54,12 +54,12 @@
 #
 # The router's journal goes to s3://$BUCKET/logs/router/ every 10 minutes as JSON lines
 # (log-export.sh, a systemd timer), with request, 5xx and p95 counts as CloudWatch metrics in the
-# forkrail namespace, and the issuer's soonest certificate expiry (CertificateDaysLeft).
+# orbit namespace, and the issuer's soonest certificate expiry (CertificateDaysLeft).
 #   deploy/aws/test-env.sh app NAME DIR ENTRY [KEY=VALUE...]
-#                                      deploy the Python app in DIR as forkrail-NAME, e.g.
+#                                      deploy the Python app in DIR as orbit-NAME, e.g.
 #                                      `app atlas ../apps/atlas api/main.py`, with
 #                                      KEY=VALUE as extra environment variables
-#   deploy/aws/test-env.sh use NAME    point the router at forkrail-NAME (echo, node, python or an app)
+#   deploy/aws/test-env.sh use NAME    point the router at orbit-NAME (echo, node, python or an app)
 #   deploy/aws/test-env.sh ip          print the router's public IP (its Elastic IP once `domain` has run)
 #   deploy/aws/test-env.sh run CMD     run a shell command on the router through SSM
 #   deploy/aws/test-env.sh tcp         apply deploy/aws/tcp-tuning.sh on the router (push and up do too) and print
@@ -68,9 +68,9 @@
 #                                      load-test the router from its own instance with oha,
 #                                      e.g. `load 60s 50 '/sleep?ms=200'`, then summarize its log;
 #                                      with HOSTs, one oha per Host header at once, CONNECTIONS each;
-#                                      a URL (https://pyapp.forkrail.com/...) goes through the public name.
+#                                      a URL (https://pyapp.apps.oopc.cc/...) goes through the public name.
 #                                      OHA_ARGS adds oha options, e.g. OHA_ARGS=--http2
-#   deploy/aws/test-env.sh memory NAME MB   set forkrail-NAME's memory size
+#   deploy/aws/test-env.sh memory NAME MB   set orbit-NAME's memory size
 #   deploy/aws/test-env.sh router-env KEY=VALUE...
 #                                      set router environment variables and restart it
 #   deploy/aws/test-env.sh replay PATHS_FILE MODE [ARGS...]
@@ -88,11 +88,11 @@
 #
 # Regions: AWS_REGION picks the router a command works on, default us-east-1 (STATE_REGION, which
 # keeps the state and issues certificates). `AWS_REGION=us-west-1 test-env.sh up` starts a router
-# there that serves every host with the same certificates; `forkrail regions add us-west-1` then
+# there that serves every host with the same certificates; `orbit regions add us-west-1` then
 # publishes the deployments there, so it invokes them in its own region.
 #   deploy/aws/test-env.sh accelerator Global Accelerator in front of the routers in ROUTER_REGIONS: two static
 #                                      IPs, each client to the nearest healthy router (health: HTTP on port 80,
-#                                      /_forkrail/health). Idempotent; prints the IPs. DNS isn't touched
+#                                      /_orbit/health). Idempotent; prints the IPs. DNS isn't touched
 #   deploy/aws/test-env.sh dial REGION PERCENT
 #                                      the share of its nearby traffic REGION's router takes (0 sends it all to
 #                                      the next nearest), before maintenance, say
@@ -101,12 +101,12 @@
 #                                      deleting so it always resolves, and print what they were: the accelerator's
 #                                      IPs to move every project behind it, the router's Elastic IP to move back
 #   deploy/aws/test-env.sh arecord ZONE_ID NAME [IP...]
-#                                      the same for one name, e.g. atlas.forkrail.com to move one project (and
+#                                      the same for one name, e.g. atlas.apps.oopc.cc to move one project (and
 #                                      the custom domains that CNAME to it) ahead of the wildcard; without IPs, its
 #                                      A records go and it follows the wildcard again
 set -euo pipefail
 
-export AWS_PROFILE="${AWS_PROFILE:-forkrail}"
+export AWS_PROFILE="${AWS_PROFILE:-orbit}"
 export AWS_REGION="${AWS_REGION:-us-east-1}"
 export AWS_PAGER=""
 # AWS_REGION picks the router being worked on (each region has its own instance, Elastic IP and
@@ -118,54 +118,54 @@ STATE_REGION=us-east-1
 ROUTER_REGIONS="${ROUTER_REGIONS:-us-east-1 us-west-1}"
 # Global Accelerator's API is in us-west-2, whatever regions it serves.
 GA_REGION=us-west-2
-GA_NAME=forkrail
+GA_NAME=orbit
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 TARGET=aarch64-unknown-linux-gnu
 RELEASE="$ROOT/target/$TARGET/release"
-ROUTER_BIN="${FORKRAIL_ROUTER_BIN:-$RELEASE/forkrail-router}"
+ROUTER_BIN="${ORBIT_ROUTER_BIN:-$RELEASE/orbit-router}"
 PACKAGES="$ROOT/target/lambda"
 ZIP="$PACKAGES/runtime.zip"
 PYTHON_ZIP="$PACKAGES/python.zip"
 ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
-BUCKET="forkrail-artifacts-$ACCOUNT"
-FUNCTION=forkrail-echo
-NODE_FUNCTION=forkrail-node
+BUCKET="orbit-artifacts-$ACCOUNT"
+FUNCTION=orbit-echo
+NODE_FUNCTION=orbit-node
 # Lambda's managed Node runtime, with our bootstrap as its exec wrapper: the wrapper starts in
 # place of AWS's Node bootstrap and never runs it, and Node comes from the runtime's image at
 # /var/lang/bin/node. Cold starts measured 240-440 ms this way, against 850-1,100 ms with Node in
 # a layer on provided.al2023, and AWS keeps Node patched.
 NODE_RUNTIME=nodejs24.x
-PYTHON_FUNCTION=forkrail-python
+PYTHON_FUNCTION=orbit-python
 # The same for Python: the wrapper runs /var/lang/bin/python3 from the managed runtime's image.
 PYTHON_RUNTIME=python3.13
 # Packages are compiled to bytecode with the same Python version (python@3.13 from Homebrew).
 PYTHON="${PYTHON:-python3.13}"
 # The environment every Python app runs with; packages are in python/ (see package_python).
-PYTHON_ENV="AWS_LAMBDA_EXEC_WRAPPER=/var/task/bootstrap,FORKRAIL_APP_DIR=/var/task/app,PYTHONPATH=/var/task/python"
-WORKER_ROLE=forkrail-worker
-NAME=forkrail-router # router role, instance profile, security group and instance
-EIP_NAME=forkrail-router-eip
+PYTHON_ENV="AWS_LAMBDA_EXEC_WRAPPER=/var/task/bootstrap,ORBIT_APP_DIR=/var/task/app,PYTHONPATH=/var/task/python"
+WORKER_ROLE=orbit-worker
+NAME=orbit-router # router role, instance profile, security group and instance
+EIP_NAME=orbit-router-eip
 # The Cloudflare API token (DNS edit on the base domain's zone), as an SSM SecureString.
-CLOUDFLARE_TOKEN_PARAM=/forkrail/cloudflare-api-token
+CLOUDFLARE_TOKEN_PARAM=/orbit/cloudflare-api-token
 # The routers' shared key for the firewall's challenge passes (crates/common/src/install.rs).
-CHALLENGE_KEY_PARAM=/forkrail/router/challenge-key
+CHALLENGE_KEY_PARAM=/orbit/router/challenge-key
 # The routers' shared key for their link, over which pages go between them (cache/peers.rs).
-PEER_KEY_PARAM=/forkrail/router/peer-key
+PEER_KEY_PARAM=/orbit/router/peer-key
 # The secret CloudFront sends the routers (crates/router/src/front.rs), made by deploy/aws/cloudfront.sh;
-# routers read it only with FORKRAIL_CLOUDFRONT_SECRET_PARAM set.
-CLOUDFRONT_SECRET_PARAM=/forkrail/router/cloudfront-secret
+# routers read it only with ORBIT_CLOUDFRONT_SECRET_PARAM set.
+CLOUDFRONT_SECRET_PARAM=/orbit/router/cloudfront-secret
 # The key Files' tokens are made and checked with (crates/common/src/files.rs), control's and the
 # routers'.
-FILES_TOKEN_KEY_PARAM=/forkrail/files/token-key
+FILES_TOKEN_KEY_PARAM=/orbit/files/token-key
 # The port routers reach each other on for pages, open to the other routers' addresses only.
 PEER_PORT=7445
 # The install's own secrets' key (deploy/install/install-secrets.yaml): the token, the challenge and
 # peer keys and the ClickHouse passwords are encrypted with it.
-INSTALL_KEY=alias/forkrail-install
+INSTALL_KEY=alias/orbit-install
 INSTANCE_TYPE=t4g.small
 TAG_KEY=project
-TAG_VALUE=forkrail
+TAG_VALUE=orbit
 # Load generator, run on the router instance so home bandwidth isn't in the numbers.
 OHA_URL=https://github.com/hatoo/oha/releases/download/v1.16.0/oha-linux-arm64
 OHA_SHA256=99a790eb8c3e0feaca974bd6b32f0f8d4426a0c5b289f39e833e5b2c7529cd39
@@ -174,43 +174,43 @@ OHA_SHA256=99a790eb8c3e0feaca974bd6b32f0f8d4426a0c5b289f39e833e5b2c7529cd39
 VECTOR_VERSION=0.60.0
 VECTOR_TARBALL=vector-$VECTOR_VERSION-aarch64-unknown-linux-musl.tar.gz
 VECTOR_SHA256=e2984f826aa61bf3ea98fba4cccde2437f645794b2f8a3d45c97df9594dcfbd1
-CLICKHOUSE_INGEST_PARAM=/forkrail/clickhouse/ingest
+CLICKHOUSE_INGEST_PARAM=/orbit/clickhouse/ingest
 
 log() { echo "==> $*" >&2; }
 
 build_binaries() {
   log "building arm64 binaries"
-  (cd "$ROOT" && cargo zigbuild --release --target "$TARGET.2.34" -p forkrail-runtime -p forkrail-router)
+  (cd "$ROOT" && cargo zigbuild --release --target "$TARGET.2.34" -p orbit-runtime -p orbit-router)
 }
 
-# The CLI, for this machine. It packages target/$TARGET/release/forkrail-runtime as each project's bootstrap.
+# The CLI, for this machine. It packages target/$TARGET/release/orbit-runtime as each project's bootstrap.
 build_cli() {
-  log "building the forkrail CLI"
-  (cd "$ROOT" && cargo build --release -p forkrail-cli)
+  log "building the orbit CLI"
+  (cd "$ROOT" && cargo build --release -p orbit-cli)
 }
 
-# FORKRAIL_PEERS, as the routers in ROUTER_REGIONS are now: the router finds the others with it
+# ORBIT_PEERS, as the routers in ROUTER_REGIONS are now: the router finds the others with it
 # (and its home, the one in STATE_REGION). Written on every push, so a router added since is known.
 peers_env() {
   local spec
   spec="$(peers_spec)"
   [ -n "$spec" ] || return 0
-  echo "sed -i '/^FORKRAIL_PEERS=/d' /etc/forkrail/router.env && echo 'FORKRAIL_PEERS=$spec' >> /etc/forkrail/router.env"
+  echo "sed -i '/^ORBIT_PEERS=/d' /etc/orbit/router.env && echo 'ORBIT_PEERS=$spec' >> /etc/orbit/router.env"
 }
 
-# Routers launched before projects existed have no FORKRAIL_ROUTES; add it. Ones launched before
+# Routers launched before projects existed have no ORBIT_ROUTES; add it. Ones launched before
 # the router's tester port listened on 127.0.0.1 by default keep it open to the tester's machine.
-ROUTES_ENV="grep -q '^FORKRAIL_ROUTES=' /etc/forkrail/router.env || echo 'FORKRAIL_ROUTES=s3://$BUCKET/state/routes.json' >> /etc/forkrail/router.env
-grep -q '^FORKRAIL_STATE_REGION=' /etc/forkrail/router.env || printf 'FORKRAIL_STATE_REGION=%s\\nFORKRAIL_HOME_REGION=%s\\n' $STATE_REGION $STATE_REGION >> /etc/forkrail/router.env
-grep -q '^FORKRAIL_LISTEN=' /etc/forkrail/router.env || echo 'FORKRAIL_LISTEN=0.0.0.0:8080' >> /etc/forkrail/router.env"
+ROUTES_ENV="grep -q '^ORBIT_ROUTES=' /etc/orbit/router.env || echo 'ORBIT_ROUTES=s3://$BUCKET/state/routes.json' >> /etc/orbit/router.env
+grep -q '^ORBIT_STATE_REGION=' /etc/orbit/router.env || printf 'ORBIT_STATE_REGION=%s\\nORBIT_HOME_REGION=%s\\n' $STATE_REGION $STATE_REGION >> /etc/orbit/router.env
+grep -q '^ORBIT_LISTEN=' /etc/orbit/router.env || echo 'ORBIT_LISTEN=0.0.0.0:8080' >> /etc/orbit/router.env"
 
 build() {
   build_binaries
   mkdir -p "$PACKAGES"
   local stage
   stage="$(mktemp -d)"
-  cp "$RELEASE/forkrail-runtime" "$stage/bootstrap"
-  # One package for echo and Node. Only forkrail-node is configured to run the app.
+  cp "$RELEASE/orbit-runtime" "$stage/bootstrap"
+  # One package for echo and Node. Only orbit-node is configured to run the app.
   mkdir "$stage/app"
   cp "$ROOT/test-apps/node-http/server.mjs" "$stage/app/"
   rm -f "$ZIP"
@@ -228,7 +228,7 @@ package_python() {
   log "packaging $src"
   [ -x "$venv/bin/python" ] || "$PYTHON" -m venv "$venv"
   stage="$(mktemp -d)"
-  cp "$RELEASE/forkrail-runtime" "$stage/bootstrap"
+  cp "$RELEASE/orbit-runtime" "$stage/bootstrap"
   rsync -a --exclude .git --exclude .vercel --exclude __pycache__ --exclude '.env*' --exclude .DS_Store \
     --exclude node_modules --exclude .venv --exclude venv "$src/" "$stage/app/"
   local requirements=() platforms=(--platform manylinux2014_aarch64) glibc
@@ -256,7 +256,7 @@ ensure_roles() {
   if ! aws iam get-role --role-name "$WORKER_ROLE" >/dev/null 2>&1; then
     log "creating role $WORKER_ROLE"
     aws iam create-role --role-name "$WORKER_ROLE" \
-      --description "forkrail Lambda workers. No policies: logs go to the router, not CloudWatch." \
+      --description "orbit Lambda workers. No policies: logs go to the router, not CloudWatch." \
       --assume-role-policy-document "$(assume_role_policy lambda.amazonaws.com)" \
       --tags "Key=$TAG_KEY,Value=$TAG_VALUE" >/dev/null
   fi
@@ -269,24 +269,24 @@ ensure_roles() {
   if ! aws iam get-role --role-name "$NAME" >/dev/null 2>&1; then
     log "creating role $NAME"
     aws iam create-role --role-name "$NAME" \
-      --description "forkrail test router: invoke forkrail-* functions, read build artifacts and routes, SSM." \
+      --description "orbit test router: invoke orbit-* functions, read build artifacts and routes, SSM." \
       --assume-role-policy-document "$(assume_role_policy ec2.amazonaws.com)" \
       --tags "Key=$TAG_KEY,Value=$TAG_VALUE" >/dev/null
     aws iam attach-role-policy --role-name "$NAME" \
       --policy-arn arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
   fi
   # Applied on every run, so edits here take effect.
-  # forkrail-control matches forkrail-* but is the dashboard's alone (deploy/install/control.yaml):
+  # orbit-control matches orbit-* but is the dashboard's alone (deploy/install/control.yaml):
   # a router faces the internet, so it's denied outright.
   aws iam put-role-policy --role-name "$NAME" --policy-name "$NAME" --policy-document "$(jq -n \
-    --arg functions "arn:aws:lambda:*:$ACCOUNT:function:forkrail-*" \
-    --arg control "arn:aws:lambda:*:$ACCOUNT:function:forkrail-control" \
-    --arg control_versions "arn:aws:lambda:*:$ACCOUNT:function:forkrail-control:*" \
+    --arg functions "arn:aws:lambda:*:$ACCOUNT:function:orbit-*" \
+    --arg control "arn:aws:lambda:*:$ACCOUNT:function:orbit-control" \
+    --arg control_versions "arn:aws:lambda:*:$ACCOUNT:function:orbit-control:*" \
     --arg bucket "arn:aws:s3:::$BUCKET" \
     --arg statics_home "arn:aws:s3:::$BUCKET/static/*" \
     --arg images "arn:aws:s3:::$BUCKET/images/*" \
     --arg routes "arn:aws:s3:::$BUCKET/state/routes.json" \
-    --arg binary "arn:aws:s3:::$BUCKET/forkrail-router" \
+    --arg binary "arn:aws:s3:::$BUCKET/orbit-router" \
     --arg tools "arn:aws:s3:::$BUCKET/tools/*" \
     --arg analytics_ca "arn:aws:s3:::$BUCKET/state/analytics/ca.pem" \
     --arg statics "arn:aws:s3:::$BUCKET-*/static/*" \
@@ -305,31 +305,31 @@ ensure_roles() {
     --arg files_key "arn:aws:ssm:$STATE_REGION:$ACCOUNT:parameter$FILES_TOKEN_KEY_PARAM" \
     --arg files "arn:aws:s3:::$BUCKET/files/*" \
     --arg files_images "arn:aws:s3:::$BUCKET/images/files.*" \
-    --arg schedules "arn:aws:sqs:$STATE_REGION:$ACCOUNT:forkrail-schedules" \
-    --arg edge_stream "arn:aws:kinesis:*:$ACCOUNT:stream/forkrail-edge" \
-    --arg events "arn:aws:sqs:$STATE_REGION:$ACCOUNT:forkrail-events" \
-    --arg spend "arn:aws:sqs:$STATE_REGION:$ACCOUNT:forkrail-spend" \
-    --arg notify "arn:aws:lambda:*:$ACCOUNT:function:forkrail-notify" \
-    --arg notify_versions "arn:aws:lambda:*:$ACCOUNT:function:forkrail-notify:*" \
-    --arg builders "arn:aws:lambda:*:$ACCOUNT:function:forkrail-builder*" \
-    --arg guard "arn:aws:lambda:*:$ACCOUNT:function:forkrail-guard*" \
-    --arg screenshot "arn:aws:lambda:*:$ACCOUNT:function:forkrail-screenshot*" \
-    --arg cost_tags "arn:aws:lambda:*:$ACCOUNT:function:forkrail-cost-tags*" \
-    --arg install_fetch "arn:aws:lambda:*:$ACCOUNT:function:forkrail-install-fetch*" \
-    --arg upgrader "arn:aws:lambda:*:$ACCOUNT:function:forkrail-upgrade*" \
+    --arg schedules "arn:aws:sqs:$STATE_REGION:$ACCOUNT:orbit-schedules" \
+    --arg edge_stream "arn:aws:kinesis:*:$ACCOUNT:stream/orbit-edge" \
+    --arg events "arn:aws:sqs:$STATE_REGION:$ACCOUNT:orbit-events" \
+    --arg spend "arn:aws:sqs:$STATE_REGION:$ACCOUNT:orbit-spend" \
+    --arg notify "arn:aws:lambda:*:$ACCOUNT:function:orbit-notify" \
+    --arg notify_versions "arn:aws:lambda:*:$ACCOUNT:function:orbit-notify:*" \
+    --arg builders "arn:aws:lambda:*:$ACCOUNT:function:orbit-builder*" \
+    --arg guard "arn:aws:lambda:*:$ACCOUNT:function:orbit-guard*" \
+    --arg screenshot "arn:aws:lambda:*:$ACCOUNT:function:orbit-screenshot*" \
+    --arg cost_tags "arn:aws:lambda:*:$ACCOUNT:function:orbit-cost-tags*" \
+    --arg install_fetch "arn:aws:lambda:*:$ACCOUNT:function:orbit-install-fetch*" \
+    --arg upgrader "arn:aws:lambda:*:$ACCOUNT:function:orbit-upgrade*" \
     --arg keys "arn:aws:kms:$STATE_REGION:$ACCOUNT:key/*" \
     --arg ssm "ssm.$STATE_REGION.amazonaws.com" \
     --arg install_key "$INSTALL_KEY" \
     '{Version: "2012-10-17", Statement: [
       {Effect: "Allow", Action: "lambda:InvokeFunction", Resource: $functions},
       # Not control, and not the notifier (it sends email as the team): the router sends events to
-      # its queue instead, below. Nor the rest of forkrail itself, which it never calls: the
+      # its queue instead, below. Nor the rest of orbit itself, which it never calls: the
       # builders (a job of its making would run anything and report to control), the spend guard,
       # the screenshot and cost-tag functions, the release copier and the upgrader.
       {Effect: "Deny", Action: "lambda:*", Resource: [$control, $control_versions, $notify, $notify_versions, $builders, $guard, $screenshot, $cost_tags, $install_fetch, $upgrader]},
       {Effect: "Allow", Action: "sqs:SendMessage", Resource: $events},
       # Spend pauses, for control to record (deploy/install/control.yaml; router env
-      # FORKRAIL_SPEND_QUEUE=<its SpendQueueUrl output>).
+      # ORBIT_SPEND_QUEUE=<its SpendQueueUrl output>).
       {Effect: "Allow", Action: "sqs:SendMessage", Resource: $spend},
       # Only what a router serves or reads to serve (deploy/install/install-roles.yaml):
       # not source archives, uploads, packages or build caches. And what the machine fetches as
@@ -337,7 +337,7 @@ ensure_roles() {
       # (Vector, to_router), the analytics certificate (install_vector, install_sink).
       {Effect: "Allow", Action: "s3:GetObject", Resource: [$statics_home, $images, $routes, $certs, $challenges, $spend_ledger, $routers, $salts, $statics, $binary, $tools, $analytics_ca]},
       {Effect: "Allow", Action: "s3:ListBucket", Resource: $bucket},
-      # state/spend/<region>.json: the month to date, for forkrail-guard (deploy/install/guard.yaml).
+      # state/spend/<region>.json: the month to date, for orbit-guard (deploy/install/guard.yaml).
       # state/routers/<region>/<host:port>: where it is, for the other routers (crates/router/src/routers.rs).
       {Effect: "Allow", Action: "s3:PutObject", Resource: [$results, $certs, $logs, $challenges, $spend_ledger, $routers]},
       {Effect: "Allow", Action: "s3:DeleteObject", Resource: $challenges},
@@ -349,7 +349,7 @@ ensure_roles() {
       # What the image optimizer made for a store, deleted once the store has it.
       {Effect: "Allow", Action: "s3:DeleteObject", Resource: $files_images},
       {Effect: "Allow", Action: "cloudwatch:PutMetricData", Resource: "*",
-        Condition: {StringEquals: {"cloudwatch:namespace": "forkrail"}}},
+        Condition: {StringEquals: {"cloudwatch:namespace": "orbit"}}},
       {Effect: "Allow", Action: "ssm:GetParameter", Resource: [$token, $ingest, $challenge, $peer, $cloudfront, $files_key]},
       # Its secrets, decrypted through SSM with the install key, and no other parameter of the
       # account: AmazonSSMManagedInstanceCore (for Run Command) allows ssm:GetParameter on all.
@@ -358,7 +358,7 @@ ensure_roles() {
         StringEquals: {"kms:ViaService": $ssm, "kms:EncryptionContext:PARAMETER_ARN": [$token, $ingest, $challenge, $peer, $cloudfront, $files_key]}}},
       {Sid: "OpenDrainSecrets", Effect: "Allow", Action: "kms:Decrypt", Resource: $keys, Condition: {
         "ForAnyValue:StringEquals": {"kms:ResourceAliases": $install_key},
-        StringEquals: {"kms:EncryptionContext:forkrail": "drain-secret"}}},
+        StringEquals: {"kms:EncryptionContext:orbit": "drain-secret"}}},
       {Sid: "NoOtherParameters", Effect: "Deny",
         Action: ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath", "ssm:GetParameterHistory"],
         NotResource: [$token, $ingest, $challenge, $peer, $cloudfront, $files_key]},
@@ -384,12 +384,12 @@ ensure_bucket() {
 }
 
 # The router binary every router starts from after a reboot (and push stages), with its SHA-256 as
-# metadata. The one it replaces stays as releases/router/forkrail-router-<first 16 of its SHA-256>,
+# metadata. The one it replaces stays as releases/router/orbit-router-<first 16 of its SHA-256>,
 # for release.sh's routers-back. Skipped when S3 has this binary already (the second region's push).
 upload_router() {
   local sha old
   sha="$(shasum -a 256 "$ROUTER_BIN" | cut -d' ' -f1)"
-  old="$(aws s3api head-object --region $STATE_REGION --bucket "$BUCKET" --key forkrail-router \
+  old="$(aws s3api head-object --region $STATE_REGION --bucket "$BUCKET" --key orbit-router \
     --query 'Metadata.sha256' --output text 2>/dev/null || true)"
   if [ "$old" = "$sha" ]; then
     log "the router binary is in S3 already (${sha:0:16})"
@@ -398,16 +398,16 @@ upload_router() {
   if [ -z "$old" ] || [ "$old" = None ]; then
     old=""
     # Uploaded before the SHA-256 was kept: hashed from the copy itself. A new install has none.
-    if aws s3api head-object --region $STATE_REGION --bucket "$BUCKET" --key forkrail-router >/dev/null 2>&1; then
-      old="$(aws s3 --region $STATE_REGION cp --quiet "s3://$BUCKET/forkrail-router" - | shasum -a 256 | cut -d' ' -f1)"
+    if aws s3api head-object --region $STATE_REGION --bucket "$BUCKET" --key orbit-router >/dev/null 2>&1; then
+      old="$(aws s3 --region $STATE_REGION cp --quiet "s3://$BUCKET/orbit-router" - | shasum -a 256 | cut -d' ' -f1)"
     fi
   fi
   if [ -n "$old" ]; then
-    aws s3 --region $STATE_REGION cp --quiet "s3://$BUCKET/forkrail-router" "s3://$BUCKET/releases/router/forkrail-router-${old:0:16}" \
+    aws s3 --region $STATE_REGION cp --quiet "s3://$BUCKET/orbit-router" "s3://$BUCKET/releases/router/orbit-router-${old:0:16}" \
       --metadata "sha256=$old" --metadata-directive REPLACE
   fi
   log "uploading the router binary (${sha:0:16})"
-  aws s3 --region $STATE_REGION cp --quiet "$ROUTER_BIN" "s3://$BUCKET/forkrail-router" --metadata "sha256=$sha"
+  aws s3 --region $STATE_REGION cp --quiet "$ROUTER_BIN" "s3://$BUCKET/orbit-router" --metadata "sha256=$sha"
 }
 
 # deploy_function NAME RUNTIME HANDLER ENVIRONMENT [ZIP]: create or update a worker function
@@ -447,9 +447,9 @@ deploy_functions() {
   deploy_function "$FUNCTION" provided.al2023 bootstrap "Variables={}"
   # The handler is required, and unused.
   deploy_function "$NODE_FUNCTION" "$NODE_RUNTIME" unused \
-    "Variables={AWS_LAMBDA_EXEC_WRAPPER=/var/task/bootstrap,FORKRAIL_APP_DIR=/var/task/app,FORKRAIL_APP_ENTRY=server.mjs}"
+    "Variables={AWS_LAMBDA_EXEC_WRAPPER=/var/task/bootstrap,ORBIT_APP_DIR=/var/task/app,ORBIT_APP_ENTRY=server.mjs}"
   deploy_function "$PYTHON_FUNCTION" "$PYTHON_RUNTIME" unused \
-    "Variables={$PYTHON_ENV,FORKRAIL_APP_ENTRY=api/main.py}" "$PYTHON_ZIP"
+    "Variables={$PYTHON_ENV,ORBIT_APP_ENTRY=api/main.py}" "$PYTHON_ZIP"
 }
 
 function_tag() {
@@ -473,7 +473,7 @@ ensure_security_group() {
   if [ "$SG" = None ]; then
     log "creating security group $NAME"
     SG="$(aws ec2 create-security-group --group-name "$NAME" --vpc-id "$VPC" \
-      --description "forkrail test router" \
+      --description "orbit test router" \
       --tag-specifications "ResourceType=security-group,Tags=[{Key=$TAG_KEY,Value=$TAG_VALUE}]" \
       --query GroupId --output text)"
     # Lambda outside a VPC has no fixed source range. The pinned certificate and
@@ -529,12 +529,12 @@ eip_address() {
 }
 
 # The router's systemd unit, as router-init.sh writes it at launch. `push` and `domain` write it
-# again, so older instances get its changes. A template: a restart starts forkrail-router@blue or
+# again, so older instances get its changes. A template: a restart starts orbit-router@blue or
 # @green beside the other, which stops once the new one is ready (see ROUTER_RESTART).
 router_unit() {
   cat <<UNIT
 [Unit]
-Description=forkrail router (%i)
+Description=orbit router (%i)
 After=network-online.target
 Wants=network-online.target
 StartLimitIntervalSec=0
@@ -546,22 +546,22 @@ NotifyAccess=main
 TimeoutStartSec=180
 # Stopping closes the listeners at once, then lets requests in flight finish (up to 30 s).
 TimeoutStopSec=45
-User=forkrail
+User=orbit
 # Two routers at once each take one of the tunnel ports; the log goes to hourly files.
-Environment=FORKRAIL_TUNNEL_LISTEN=0.0.0.0:7443,0.0.0.0:7444
-Environment=FORKRAIL_LOG_DIR=/var/log/forkrail
+Environment=ORBIT_TUNNEL_LISTEN=0.0.0.0:7443,0.0.0.0:7444
+Environment=ORBIT_LOG_DIR=/var/log/orbit
 # Buffers of a megabyte or more (batches of app logs for ClickHouse) go back to the system when
 # freed: without this glibc keeps them, and a backlog took the router from 140 to 560 MB.
 Environment=MALLOC_MMAP_THRESHOLD_=1048576
-LogsDirectory=forkrail
+LogsDirectory=orbit
 # Large tables of bulk redirects, kept on disk and mapped rather than held in memory (statics.rs),
 # the verified crawlers' published ranges (bots.rs), and pages (cache/disk.rs).
-StateDirectory=forkrail/redirects forkrail/bots forkrail/pages forkrail/keepwarm forkrail/edge-config
-EnvironmentFile=/etc/forkrail/router.env
+StateDirectory=orbit/redirects orbit/bots orbit/pages orbit/keepwarm orbit/edge-config
+EnvironmentFile=/etc/orbit/router.env
 # The binary push staged goes in place; without one (after a reboot, say), the latest build comes from S3.
-ExecStartPre=+/bin/sh -c 'if [ -f /opt/forkrail/forkrail-router.new ]; then mv -f /opt/forkrail/forkrail-router.new /opt/forkrail/forkrail-router; else /usr/bin/aws s3 --region $STATE_REGION cp --quiet s3://$BUCKET/forkrail-router /opt/forkrail/forkrail-router; fi; chmod 755 /opt/forkrail/forkrail-router'
-ExecStart=/opt/forkrail/start.sh
-# Ports 80 and 443, as the forkrail user.
+ExecStartPre=+/bin/sh -c 'if [ -f /opt/orbit/orbit-router.new ]; then mv -f /opt/orbit/orbit-router.new /opt/orbit/orbit-router; else /usr/bin/aws s3 --region $STATE_REGION cp --quiet s3://$BUCKET/orbit-router /opt/orbit/orbit-router; fi; chmod 755 /opt/orbit/orbit-router'
+ExecStart=/opt/orbit/start.sh
+# Ports 80 and 443, as the orbit user.
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 # The last process the kernel kills when memory runs out, after tools run on the instance.
 OOMScoreAdjust=-900
@@ -575,11 +575,11 @@ UNIT
 }
 
 # Connections queued on a router that stops are handed to the one beside it, not reset.
-INSTALL_UNIT="cat > /etc/systemd/system/forkrail-router@.service <<'UNITFILE'
+INSTALL_UNIT="cat > /etc/systemd/system/orbit-router@.service <<'UNITFILE'
 $(router_unit)
 UNITFILE
-echo 'net.ipv4.tcp_migrate_req = 1' > /etc/sysctl.d/90-forkrail.conf
-sysctl -q -p /etc/sysctl.d/90-forkrail.conf
+echo 'net.ipv4.tcp_migrate_req = 1' > /etc/sysctl.d/90-orbit.conf
+sysctl -q -p /etc/sysctl.d/90-orbit.conf
 $(cat "$ROOT/deploy/aws/tcp-tuning.sh")
 systemctl daemon-reload"
 
@@ -589,29 +589,29 @@ systemctl daemon-reload"
 # new one fails to start, the old one keeps serving. An instance still on the single unit from
 # before goes through one last restart with a gap.
 ROUTER_RESTART='active=""
-for color in blue green; do systemctl is-active --quiet forkrail-router@$color && active=$color; done
-if [ -z "$active" ] && [ -f /etc/systemd/system/forkrail-router.service ]; then
-  echo "router: moving from forkrail-router.service to forkrail-router@blue (one restart with a gap)"
-  systemctl disable --quiet forkrail-router 2>/dev/null || true
-  systemctl stop forkrail-router || true
-  rm -f /etc/systemd/system/forkrail-router.service
+for color in blue green; do systemctl is-active --quiet orbit-router@$color && active=$color; done
+if [ -z "$active" ] && [ -f /etc/systemd/system/orbit-router.service ]; then
+  echo "router: moving from orbit-router.service to orbit-router@blue (one restart with a gap)"
+  systemctl disable --quiet orbit-router 2>/dev/null || true
+  systemctl stop orbit-router || true
+  rm -f /etc/systemd/system/orbit-router.service
   systemctl daemon-reload
 fi
 next=blue; [ "$active" = blue ] && next=green
 started=$(date +%s%N)
-if ! systemctl start forkrail-router@$next; then
-  echo "router: forkrail-router@$next did not get ready; ${active:-nothing} keeps serving" >&2
-  journalctl -u forkrail-router@$next --no-pager -n 30 >&2
-  systemctl stop forkrail-router@$next 2>/dev/null || true
+if ! systemctl start orbit-router@$next; then
+  echo "router: orbit-router@$next did not get ready; ${active:-nothing} keeps serving" >&2
+  journalctl -u orbit-router@$next --no-pager -n 30 >&2
+  systemctl stop orbit-router@$next 2>/dev/null || true
   exit 1
 fi
 ready_ms=$(( ($(date +%s%N) - started) / 1000000 ))
-systemctl enable --quiet forkrail-router@$next
+systemctl enable --quiet orbit-router@$next
 if [ -n "$active" ]; then
-  systemctl disable --quiet forkrail-router@$active
-  systemctl stop forkrail-router@$active
+  systemctl disable --quiet orbit-router@$active
+  systemctl stop orbit-router@$active
 fi
-echo "router: forkrail-router@$next serving, ready after ${ready_ms} ms${active:+; @$active stopped and drained}"'
+echo "router: orbit-router@$next serving, ready after ${ready_ms} ms${active:+; @$active stopped and drained}"'
 
 # Shell lines for the router instance that install the log export: the scripts, and a timer that
 # runs them every 10 minutes (see log-export.sh).
@@ -619,26 +619,26 @@ install_export() {
   cat <<EXPORT
 $(to_router "$ROOT/deploy/aws/log-export.sh")
 $(to_router "$ROOT/deploy/aws/log-export.py")
-chmod 755 /opt/forkrail/log-export.sh
-cat > /etc/systemd/system/forkrail-log-export.service <<'UNITFILE'
+chmod 755 /opt/orbit/log-export.sh
+cat > /etc/systemd/system/orbit-log-export.service <<'UNITFILE'
 [Unit]
-Description=forkrail: router log to S3, request metrics to CloudWatch
+Description=orbit: router log to S3, request metrics to CloudWatch
 
 [Service]
 Type=oneshot
 OOMScoreAdjust=500
 # As the router's own user, which owns the log folder: run as root, a link the router left
 # there would have root write wherever it pointed.
-User=forkrail
-StateDirectory=forkrail-log-export
-Environment=HOME=/var/lib/forkrail-log-export
+User=orbit
+StateDirectory=orbit-log-export
+Environment=HOME=/var/lib/orbit-log-export
 # The bucket and the 5xx alarm are in the state region, whichever region this router is in.
 Environment=AWS_REGION=$STATE_REGION
-ExecStart=/opt/forkrail/log-export.sh $BUCKET
+ExecStart=/opt/orbit/log-export.sh $BUCKET
 UNITFILE
-cat > /etc/systemd/system/forkrail-log-export.timer <<'UNITFILE'
+cat > /etc/systemd/system/orbit-log-export.timer <<'UNITFILE'
 [Unit]
-Description=forkrail log export every 10 minutes
+Description=orbit log export every 10 minutes
 
 [Timer]
 OnCalendar=*:0/10
@@ -649,7 +649,7 @@ AccuracySec=10s
 WantedBy=timers.target
 UNITFILE
 systemctl daemon-reload
-systemctl enable --now forkrail-log-export.timer >/dev/null 2>&1
+systemctl enable --now orbit-log-export.timer >/dev/null 2>&1
 EXPORT
 }
 
@@ -683,7 +683,7 @@ if ! /opt/vector/bin/vector --version 2>/dev/null | grep -q '^vector $VECTOR_VER
 fi
 mkdir -p /etc/vector
 $(to_router "$config")
-mv /opt/forkrail/$(basename "$config") /etc/vector/vector.yaml
+mv /opt/orbit/$(basename "$config") /etc/vector/vector.yaml
 chmod 644 /etc/vector/vector.yaml
 ${tls:+aws s3 --region $STATE_REGION cp --quiet s3://$BUCKET/state/analytics/ca.pem /etc/vector/clickhouse-ca.pem && chmod 644 /etc/vector/clickhouse-ca.pem}
 imds=\$(curl -sf -X PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 60')
@@ -691,16 +691,16 @@ instance=\$(curl -sf -H "X-aws-ec2-metadata-token: \$imds" http://169.254.169.25
 sed -i -e "s|@REGION@|$AWS_REGION|" -e "s|@INSTANCE@|\$instance|" -e "s|@ENDPOINT@|$url|" /etc/vector/vector.yaml
 (umask 077; aws ssm get-parameter --region $STATE_REGION --name $CLICKHOUSE_INGEST_PARAM --with-decryption --query Parameter.Value --output text > /etc/vector/ch_password)
 rm -f /etc/vector/vector.env
-cat > /etc/systemd/system/forkrail-vector.service <<'UNITFILE'
+cat > /etc/systemd/system/orbit-vector.service <<'UNITFILE'
 [Unit]
-Description=forkrail: the router's log to ClickHouse (Vector)
+Description=orbit: the router's log to ClickHouse (Vector)
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 DynamicUser=yes
 StateDirectory=vector
-# The password, readable by this service alone at /run/credentials/forkrail-vector.service/.
+# The password, readable by this service alone at /run/credentials/orbit-vector.service/.
 LoadCredential=ch_password:/etc/vector/ch_password
 Environment=VECTOR_LOG=warn
 ExecStartPre=/opt/vector/bin/vector validate --no-environment --config-yaml /etc/vector/vector.yaml
@@ -717,10 +717,10 @@ RestartSec=5
 WantedBy=multi-user.target
 UNITFILE
 systemctl daemon-reload
-systemctl enable --quiet forkrail-vector
-systemctl restart forkrail-vector
+systemctl enable --quiet orbit-vector
+systemctl restart orbit-vector
 sleep 3
-systemctl is-active forkrail-vector
+systemctl is-active orbit-vector
 VECTOR
 }
 
@@ -732,25 +732,25 @@ install_sink() {
   local endpoint url ca=""
   endpoint="$(aws s3 --region $STATE_REGION cp --quiet "s3://$BUCKET/state/analytics/endpoint.json" - 2>/dev/null)" || return 0
   if [ "${DIRECT_LOGS:-1}" != 1 ]; then
-    echo "sed -i -e '/^FORKRAIL_CLICKHOUSE_URL=/d' -e '/^FORKRAIL_CLICKHOUSE_CA=/d' /etc/forkrail/router.env"
+    echo "sed -i -e '/^ORBIT_CLICKHOUSE_URL=/d' -e '/^ORBIT_CLICKHOUSE_CA=/d' /etc/orbit/router.env"
     return 0
   fi
   if [ "$AWS_REGION" = "$(jq -r .region <<<"$endpoint")" ]; then
     url="http://$(jq -r .private_ip <<<"$endpoint"):$(jq -r .http_port <<<"$endpoint")"
   else
     url="https://$(jq -r .public_ip <<<"$endpoint"):$(jq -r .https_port <<<"$endpoint")"
-    ca=/etc/forkrail/clickhouse-ca.pem
+    ca=/etc/orbit/clickhouse-ca.pem
   fi
   cat <<SINK
-(umask 077; aws ssm get-parameter --region $STATE_REGION --name $CLICKHOUSE_INGEST_PARAM --with-decryption --query Parameter.Value --output text > /etc/forkrail/ch_password.new)
-chown forkrail:forkrail /etc/forkrail/ch_password.new && mv -f /etc/forkrail/ch_password.new /etc/forkrail/ch_password
+(umask 077; aws ssm get-parameter --region $STATE_REGION --name $CLICKHOUSE_INGEST_PARAM --with-decryption --query Parameter.Value --output text > /etc/orbit/ch_password.new)
+chown orbit:orbit /etc/orbit/ch_password.new && mv -f /etc/orbit/ch_password.new /etc/orbit/ch_password
 ${ca:+aws s3 --region $STATE_REGION cp --quiet s3://$BUCKET/state/analytics/ca.pem $ca && chmod 644 $ca}
 imds=\$(curl -sf -X PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 60')
 instance=\$(curl -sf -H "X-aws-ec2-metadata-token: \$imds" http://169.254.169.254/latest/meta-data/instance-id)
-sed -i -e '/^FORKRAIL_CLICKHOUSE_URL=/d' -e '/^FORKRAIL_CLICKHOUSE_CA=/d' -e '/^FORKRAIL_ROUTER_ID=/d' /etc/forkrail/router.env
-echo "FORKRAIL_ROUTER_ID=\$instance" >> /etc/forkrail/router.env
-echo 'FORKRAIL_CLICKHOUSE_URL=$url' >> /etc/forkrail/router.env
-${ca:+echo 'FORKRAIL_CLICKHOUSE_CA=$ca' >> /etc/forkrail/router.env}
+sed -i -e '/^ORBIT_CLICKHOUSE_URL=/d' -e '/^ORBIT_CLICKHOUSE_CA=/d' -e '/^ORBIT_ROUTER_ID=/d' /etc/orbit/router.env
+echo "ORBIT_ROUTER_ID=\$instance" >> /etc/orbit/router.env
+echo 'ORBIT_CLICKHOUSE_URL=$url' >> /etc/orbit/router.env
+${ca:+echo 'ORBIT_CLICKHOUSE_CA=$ca' >> /etc/orbit/router.env}
 SINK
 }
 
@@ -761,13 +761,13 @@ SINK
 # reopens the new ones within the hour.
 install_geoip() {
   cat <<'GEOIP'
-mkdir -p /var/lib/forkrail/geoip && chmod 755 /var/lib/forkrail /var/lib/forkrail/geoip
-cat > /usr/local/bin/forkrail-geoip-update <<'SCRIPT'
+mkdir -p /var/lib/orbit/geoip && chmod 755 /var/lib/orbit /var/lib/orbit/geoip
+cat > /usr/local/bin/orbit-geoip-update <<'SCRIPT'
 #!/bin/bash
-# This month's DB-IP City and ASN Lite databases into /var/lib/forkrail/geoip, or last month's
+# This month's DB-IP City and ASN Lite databases into /var/lib/orbit/geoip, or last month's
 # early in a month, before DB-IP publishes. Does nothing when the newest is already there.
 set -euo pipefail
-dir=/var/lib/forkrail/geoip
+dir=/var/lib/orbit/geoip
 this=$(date -u +%Y-%m)
 last=$(date -u -d "$(date -u +%Y-%m-01) -1 day" +%Y-%m)
 have=$(cat "$dir/.month" 2>/dev/null || true)
@@ -794,22 +794,22 @@ done
 echo "GeoIP: no databases for $this or $last could be fetched" >&2
 exit 1
 SCRIPT
-chmod 755 /usr/local/bin/forkrail-geoip-update
-cat > /etc/systemd/system/forkrail-geoip.service <<'UNITFILE'
+chmod 755 /usr/local/bin/orbit-geoip-update
+cat > /etc/systemd/system/orbit-geoip.service <<'UNITFILE'
 [Unit]
-Description=forkrail: this month's GeoIP databases (DB-IP Lite)
+Description=orbit: this month's GeoIP databases (DB-IP Lite)
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/bin/forkrail-geoip-update
+ExecStart=/usr/local/bin/orbit-geoip-update
 OOMScoreAdjust=1000
 Nice=10
 UNITFILE
-cat > /etc/systemd/system/forkrail-geoip.timer <<'UNITFILE'
+cat > /etc/systemd/system/orbit-geoip.timer <<'UNITFILE'
 [Unit]
-Description=forkrail: check for new GeoIP databases daily
+Description=orbit: check for new GeoIP databases daily
 
 [Timer]
 OnCalendar=*-*-* 04:00:00
@@ -820,13 +820,13 @@ Persistent=true
 WantedBy=timers.target
 UNITFILE
 systemctl daemon-reload
-systemctl enable --quiet --now forkrail-geoip.timer
-/usr/local/bin/forkrail-geoip-update
-ls -la /var/lib/forkrail/geoip | grep mmdb
+systemctl enable --quiet --now orbit-geoip.timer
+/usr/local/bin/orbit-geoip-update
+ls -la /var/lib/orbit/geoip | grep mmdb
 GEOIP
 }
 
-ALERTS_TOPIC=forkrail-alerts
+ALERTS_TOPIC=orbit-alerts
 # 5xx on the public listener in one 10-minute export that raise the alarm.
 ALARM_5XX=20
 ALARM_ATTACK=10000
@@ -834,7 +834,7 @@ ALARM_ATTACK=10000
 # alerts_topic_policy ARN: the alerts topic's policy, in place of SNS's default one (which lets any
 # principal in the account publish, subscribe and change it). The account's CloudWatch alarms
 # publish; administrators manage it and its subscriptions by their own IAM policies; the roles that
-# run code forkrail didn't write (apps, builds, page previews) are refused everything.
+# run code orbit didn't write (apps, builds, page previews) are refused everything.
 alerts_topic_policy() {
   local account partition
   account="$(cut -d: -f5 <<<"$1")"; partition="$(cut -d: -f2 <<<"$1")"
@@ -844,15 +844,15 @@ alerts_topic_policy() {
       {Sid: "AlarmsPublish", Effect: "Allow", Principal: {Service: "cloudwatch.amazonaws.com"}, Action: "sns:Publish",
        Resource: $topic, Condition: {StringEquals: {"aws:SourceAccount": $account},
          ArnLike: {"aws:SourceArn": ("arn:" + $p + ":cloudwatch:*:" + $account + ":alarm:*")}}},
-      {Sid: "NeverCodeForkrailDidntWrite", Effect: "Deny", Principal: "*", Resource: $topic,
+      {Sid: "NeverCodeOrbitDidntWrite", Effect: "Deny", Principal: "*", Resource: $topic,
        # SNS refuses the `sns:*` wildcard in a topic policy: every topic action is named.
        Action: ["sns:Publish", "sns:Subscribe", "sns:GetTopicAttributes", "sns:SetTopicAttributes", "sns:AddPermission",
          "sns:RemovePermission", "sns:DeleteTopic", "sns:ListSubscriptionsByTopic", "sns:GetDataProtectionPolicy",
          "sns:PutDataProtectionPolicy", "sns:TagResource", "sns:UntagResource", "sns:ListTagsForResource"],
        Condition: {ArnLike: {"aws:PrincipalArn": [
-         ("arn:" + $p + ":iam::" + $account + ":role/forkrail-worker"),
-         ("arn:" + $p + ":iam::" + $account + ":role/forkrail-builder"),
-         ("arn:" + $p + ":iam::" + $account + ":role/forkrail-screenshot")]}}}
+         ("arn:" + $p + ":iam::" + $account + ":role/orbit-worker"),
+         ("arn:" + $p + ":iam::" + $account + ":role/orbit-builder"),
+         ("arn:" + $p + ":iam::" + $account + ":role/orbit-screenshot")]}}}
     ]}'
 }
 
@@ -882,21 +882,21 @@ ensure_alerts_topic() {
   echo "$arn"
 }
 
-# ensure_health_check HOST: a Route 53 HTTPS health check of HOST's /_forkrail/health, which the
+# ensure_health_check HOST: a Route 53 HTTPS health check of HOST's /_orbit/health, which the
 # router answers itself; prints its id. From all of Route 53's regions, every 30 s, unhealthy after
 # 3 failures, with connect and first-byte times recorded.
 ensure_health_check() {
   local host="$1" id
   id="$(aws route53 list-health-checks --query "HealthChecks[?HealthCheckConfig.FullyQualifiedDomainName=='$host' \
-    && HealthCheckConfig.ResourcePath=='/_forkrail/health'].Id | [0]" --output text)"
+    && HealthCheckConfig.ResourcePath=='/_orbit/health'].Id | [0]" --output text)"
   if [ "$id" = None ]; then
-    id="$(aws route53 create-health-check --caller-reference "forkrail-$host-$(date +%s)" --health-check-config "$(jq -nc \
-      --arg host "$host" '{Type: "HTTPS", FullyQualifiedDomainName: $host, Port: 443, ResourcePath: "/_forkrail/health",
+    id="$(aws route53 create-health-check --caller-reference "orbit-$host-$(date +%s)" --health-check-config "$(jq -nc \
+      --arg host "$host" '{Type: "HTTPS", FullyQualifiedDomainName: $host, Port: 443, ResourcePath: "/_orbit/health",
         RequestInterval: 30, FailureThreshold: 3, MeasureLatency: true, EnableSNI: true}')" \
       --query HealthCheck.Id --output text)"
     aws route53 change-tags-for-resource --resource-type healthcheck --resource-id "$id" \
-      --add-tags "Key=$TAG_KEY,Value=$TAG_VALUE" "Key=Name,Value=forkrail-$host"
-    log "health check $id: https://$host/_forkrail/health"
+      --add-tags "Key=$TAG_KEY,Value=$TAG_VALUE" "Key=Name,Value=orbit-$host"
+    log "health check $id: https://$host/_orbit/health"
   fi
   has_tag "$(aws route53 list-tags-for-resource --resource-type healthcheck --resource-id "$id" \
     --query "ResourceTagSet.Tags[?Key=='$TAG_KEY'].Value | [0]" --output text)" ||
@@ -910,7 +910,7 @@ env_edits() {
   for pair in "$@"; do
     [[ "$pair" =~ ^[A-Z_]+=[A-Za-z0-9_./:=,-]+$ ]] || { echo "bad KEY=VALUE: $pair" >&2; return 2; }
     key="${pair%%=*}"
-    echo "sed -i '/^$key=/d' /etc/forkrail/router.env && echo '$pair' >> /etc/forkrail/router.env"
+    echo "sed -i '/^$key=/d' /etc/orbit/router.env && echo '$pair' >> /etc/orbit/router.env"
   done
 }
 
@@ -935,7 +935,7 @@ cloudflare_wildcard() {
     return
   fi
   body="$(jq -nc --arg name "$name" --arg ip "$ip" \
-    '{type: "A", name: $name, content: $ip, ttl: 60, proxied: false, comment: "forkrail router (test-env.sh domain)"}')"
+    '{type: "A", name: $name, content: $ip, ttl: 60, proxied: false, comment: "orbit router (test-env.sh domain)"}')"
   out="$(cloudflare POST "/zones/$zone/dns_records" "$body")"
   unset CF_TOKEN
   jq -e .success <<<"$out" >/dev/null || { echo "Cloudflare: $(jq -c .errors <<<"$out")" >&2; return 1; }
@@ -954,7 +954,7 @@ cloudflare_a_set() {
   for ip in "$@"; do
     jq -e --arg ip "$ip" 'any(.result[]; .content == $ip)' <<<"$out" >/dev/null && continue
     body="$(jq -nc --arg name "$name" --arg ip "$ip" \
-      '{type: "A", name: $name, content: $ip, ttl: 60, proxied: false, comment: "forkrail (test-env.sh)"}')"
+      '{type: "A", name: $name, content: $ip, ttl: 60, proxied: false, comment: "orbit (test-env.sh)"}')"
     jq -e .success <<<"$(cloudflare POST "/zones/$zone/dns_records" "$body")" >/dev/null ||
       { unset CF_TOKEN; echo "Cloudflare: adding $ip failed" >&2; return 1; }
   done
@@ -976,7 +976,7 @@ run_to_file() {
   local key
   key="results/$(date -u +%Y%m%dT%H%M%S)-$RANDOM.out.gz"
   # A file of its own on the instance, so runs from several shells at once don't mix their output.
-  local tmp="/tmp/forkrail-out-${key##*/}"
+  local tmp="/tmp/orbit-out-${key##*/}"
   run "set -e
 ($1) | gzip > $tmp
 aws s3 --region $STATE_REGION cp --quiet $tmp s3://$BUCKET/$key
@@ -1075,26 +1075,26 @@ has_tag() { [ "$1" = "$TAG_VALUE" ]; }
 # bash -e, and print MESSAGE if it fails, without failing the command around them.
 apart() {
   cat <<APART
-apart=\$(mktemp /tmp/forkrail-$1.XXXXXX)
-cat > "\$apart" <<'FORKRAIL_APART_END'
+apart=\$(mktemp /tmp/orbit-$1.XXXXXX)
+cat > "\$apart" <<'ORBIT_APART_END'
 $3
-FORKRAIL_APART_END
+ORBIT_APART_END
 bash -e "\$apart" || echo '$2' >&2
 rm -f "\$apart"
 APART
 }
 
-# tagged_function NAME: forkrail-NAME, if it carries the project tag.
+# tagged_function NAME: orbit-NAME, if it carries the project tag.
 tagged_function() {
-  local fn="forkrail-$1"
+  local fn="orbit-$1"
   has_tag "$(function_tag "$fn")" || { echo "no function $fn tagged $TAG_KEY=$TAG_VALUE" >&2; return 2; }
   echo "$fn"
 }
 
-# Copy a local file to the router instance through the artifact bucket, as /opt/forkrail/NAME.
+# Copy a local file to the router instance through the artifact bucket, as /opt/orbit/NAME.
 to_router() {
   aws s3 --region $STATE_REGION cp --quiet "$1" "s3://$BUCKET/tools/$(basename "$1")"
-  echo "aws s3 --region $STATE_REGION cp --quiet s3://$BUCKET/tools/$(basename "$1") /opt/forkrail/$(basename "$1")"
+  echo "aws s3 --region $STATE_REGION cp --quiet s3://$BUCKET/tools/$(basename "$1") /opt/orbit/$(basename "$1")"
 }
 
 # A router outside STATE_REGION: HTTPS for the base domain with the certificates the state
@@ -1104,18 +1104,18 @@ regional_router() {
   local base edits
   base="$(aws s3 --region $STATE_REGION cp --quiet "s3://$BUCKET/state/settings.json" - | jq -r '.base_domain // empty')"
   [ -n "$base" ] || { echo "no base domain in state/settings.json: run domain in $STATE_REGION first" >&2; return 2; }
-  edits="$(env_edits "FORKRAIL_BASE_DOMAIN=$base" FORKRAIL_TLS_LISTEN=0.0.0.0:443 FORKRAIL_REDIRECT_LISTEN=0.0.0.0:80 \
-    "FORKRAIL_TLS_CERTS=s3://$BUCKET/state/certs" FORKRAIL_DEFAULT_POOL=0 \
-    "FORKRAIL_STATE_REGION=$STATE_REGION" "FORKRAIL_HOME_REGION=$STATE_REGION")"
+  edits="$(env_edits "ORBIT_BASE_DOMAIN=$base" ORBIT_TLS_LISTEN=0.0.0.0:443 ORBIT_REDIRECT_LISTEN=0.0.0.0:80 \
+    "ORBIT_TLS_CERTS=s3://$BUCKET/state/certs" ORBIT_DEFAULT_POOL=0 \
+    "ORBIT_STATE_REGION=$STATE_REGION" "ORBIT_HOME_REGION=$STATE_REGION")"
   log "the router in $AWS_REGION: https://<project>.$base with the certificates from $STATE_REGION"
   run "set -e
 $INSTALL_UNIT
 $edits
-sed -i '/^FORKRAIL_CLOUDFLARE_ZONE=/d' /etc/forkrail/router.env
+sed -i '/^ORBIT_CLOUDFLARE_ZONE=/d' /etc/orbit/router.env
 $(install_export)
-cp /opt/forkrail/forkrail-router /opt/forkrail/forkrail-router.new
+cp /opt/orbit/orbit-router /opt/orbit/orbit-router.new
 $ROUTER_RESTART
-grep -E '^(AWS_REGION|FORKRAIL_)' /etc/forkrail/router.env"
+grep -E '^(AWS_REGION|ORBIT_)' /etc/orbit/router.env"
 }
 
 # The install key its secrets are made under (deploy/install/install-secrets.yaml): applied once if
@@ -1169,7 +1169,7 @@ router_ip() {
   [ "$ip" != None ] && echo "$ip"
 }
 
-# FORKRAIL_PEERS for the routers in ROUTER_REGIONS that have an address: region=ip:port, comma-separated.
+# ORBIT_PEERS for the routers in ROUTER_REGIONS that have an address: region=ip:port, comma-separated.
 peers_spec() {
   local region ip spec=""
   for region in $ROUTER_REGIONS; do
@@ -1182,9 +1182,9 @@ peers_spec() {
 # Requests and connections the routers' system mitigations refused (`MitigatedRequests`, from
 # log-export.sh every 10 minutes): ALARM_ATTACK or more in 10 minutes is an attack worth a look.
 attack_alarm() {
-  aws cloudwatch --region "$STATE_REGION" put-metric-alarm --alarm-name forkrail-attack \
-    --alarm-description "The routers' system mitigations refused $ALARM_ATTACK or more requests and connections in 10 minutes: see the mitigation lines in the router's log (blocked addresses) and forkrail firewall mitigations --install" \
-    --namespace forkrail --metric-name MitigatedRequests --statistic Sum --period 600 --evaluation-periods 1 \
+  aws cloudwatch --region "$STATE_REGION" put-metric-alarm --alarm-name orbit-attack \
+    --alarm-description "The routers' system mitigations refused $ALARM_ATTACK or more requests and connections in 10 minutes: see the mitigation lines in the router's log (blocked addresses) and orbit firewall mitigations --install" \
+    --namespace orbit --metric-name MitigatedRequests --statistic Sum --period 600 --evaluation-periods 1 \
     --threshold "$ALARM_ATTACK" --comparison-operator GreaterThanOrEqualToThreshold --treat-missing-data notBreaching \
     --alarm-actions "$1" --ok-actions "$1" --tags "Key=$TAG_KEY,Value=$TAG_VALUE"
 }
@@ -1193,9 +1193,9 @@ attack_alarm() {
 # log-export.sh sends it (`CertificateDaysLeft`): an alarm under 14 days, or after 6 hours without a
 # word from the issuer.
 expiry_alarm() {
-  aws cloudwatch --region "$STATE_REGION" put-metric-alarm --alarm-name forkrail-cert-expiry \
-    --alarm-description "A certificate has under 14 days left, or the issuing router hasn't said for 6 hours: see forkrail domains ls and the router's log" \
-    --namespace forkrail --metric-name CertificateDaysLeft --statistic Minimum --period 21600 --evaluation-periods 1 \
+  aws cloudwatch --region "$STATE_REGION" put-metric-alarm --alarm-name orbit-cert-expiry \
+    --alarm-description "A certificate has under 14 days left, or the issuing router hasn't said for 6 hours: see orbit domains ls and the router's log" \
+    --namespace orbit --metric-name CertificateDaysLeft --statistic Minimum --period 21600 --evaluation-periods 1 \
     --threshold 14 --comparison-operator LessThanThreshold --treat-missing-data breaching \
     --alarm-actions "$1" --ok-actions "$1" --tags "Key=$TAG_KEY,Value=$TAG_VALUE"
 }
@@ -1211,7 +1211,7 @@ accelerator_arn() {
 # HTTP on port 80 every 10 s (unhealthy after 3 failures, when clients go to the next nearest region).
 accelerator() {
   local arn listener region instance group config hc=(--health-check-protocol HTTP --health-check-port 80
-    --health-check-path /_forkrail/health --health-check-interval-seconds 10 --threshold-count 3)
+    --health-check-path /_orbit/health --health-check-interval-seconds 10 --threshold-count 3)
   arn="$(accelerator_arn)"
   if [ "$arn" = None ]; then
     log "creating accelerator $GA_NAME"
@@ -1242,7 +1242,7 @@ accelerator() {
   until [ "$(ga describe-accelerator --accelerator-arn "$arn" --query Accelerator.Status --output text)" = DEPLOYED ]; do sleep 10; done
   settings_addresses "$arn"
   accelerator_status
-  log "routers add the accelerator's fee to visitors' bytes only with FORKRAIL_ACCELERATOR=1: $0 router-env FORKRAIL_ACCELERATOR=1 (each router region)"
+  log "routers add the accelerator's fee to visitors' bytes only with ORBIT_ACCELERATOR=1: $0 router-env ORBIT_ACCELERATOR=1 (each router region)"
 }
 
 # The accelerator's addresses in state/settings.json (`addresses`), which custom domains' A
@@ -1275,14 +1275,14 @@ down() {
     down_region
     return
   fi
-  for alarm in $(aws cloudwatch --region "$STATE_REGION" describe-alarms --alarm-name-prefix forkrail- --query 'MetricAlarms[].AlarmArn' --output text); do
+  for alarm in $(aws cloudwatch --region "$STATE_REGION" describe-alarms --alarm-name-prefix orbit- --query 'MetricAlarms[].AlarmArn' --output text); do
     if has_tag "$(aws cloudwatch --region "$STATE_REGION" list-tags-for-resource --resource-arn "$alarm" \
       --query "Tags[?Key=='$TAG_KEY'].Value | [0]" --output text)"; then
       log "deleting alarm ${alarm##*:}"
       aws cloudwatch --region "$STATE_REGION" delete-alarms --alarm-names "${alarm##*:}"
     fi
   done
-  for check in $(aws route53 list-health-checks --query "HealthChecks[?HealthCheckConfig.ResourcePath=='/_forkrail/health'].Id" \
+  for check in $(aws route53 list-health-checks --query "HealthChecks[?HealthCheckConfig.ResourcePath=='/_orbit/health'].Id" \
     --output text); do
     if has_tag "$(aws route53 list-tags-for-resource --resource-type healthcheck --resource-id "$check" \
       --query "ResourceTagSet.Tags[?Key=='$TAG_KEY'].Value | [0]" --output text)"; then
@@ -1315,7 +1315,7 @@ down() {
     aws ec2 delete-security-group --group-id "$sg"
   fi
   local fn
-  for fn in $(aws lambda list-functions --query "Functions[?starts_with(FunctionName, 'forkrail-')].FunctionName" \
+  for fn in $(aws lambda list-functions --query "Functions[?starts_with(FunctionName, 'orbit-')].FunctionName" \
     --output text); do
     if has_tag "$(function_tag "$fn")"; then
       log "deleting $fn"
@@ -1349,7 +1349,7 @@ down() {
 }
 
 # Outside the state region: that region's router, Elastic IP, security group and functions. The
-# routing table still names versions there until `forkrail regions rm` runs.
+# routing table still names versions there until `orbit regions rm` runs.
 down_region() {
   local instance alloc sg fn
   instance="$(instance_id)"
@@ -1363,7 +1363,7 @@ down_region() {
   sg="$(aws ec2 describe-security-groups --filters "Name=group-name,Values=$NAME" "Name=tag:$TAG_KEY,Values=$TAG_VALUE" \
     --query 'SecurityGroups[0].GroupId' --output text)"
   [ "$sg" = None ] || { log "deleting security group $sg"; aws ec2 delete-security-group --group-id "$sg"; }
-  for fn in $(aws lambda list-functions --query "Functions[?starts_with(FunctionName, 'forkrail-')].FunctionName" --output text); do
+  for fn in $(aws lambda list-functions --query "Functions[?starts_with(FunctionName, 'orbit-')].FunctionName" --output text); do
     if has_tag "$(function_tag "$fn")"; then
       log "deleting $fn in $AWS_REGION"
       aws lambda delete-function --function-name "$fn"
@@ -1404,26 +1404,26 @@ $ROUTER_RESTART"
     fi
     ;;
   push)
-    if [ "${FORKRAIL_PREBUILT:-0}" = 1 ]; then
-      [ -x "$ROUTER_BIN" ] || { echo "FORKRAIL_PREBUILT=1, but there's no $ROUTER_BIN" >&2; exit 1; }
-      if [ "$AWS_REGION" = "$STATE_REGION" ] && [ "${FORKRAIL_TEST_FUNCTIONS:-1}" != 0 ]; then
+    if [ "${ORBIT_PREBUILT:-0}" = 1 ]; then
+      [ -x "$ROUTER_BIN" ] || { echo "ORBIT_PREBUILT=1, but there's no $ROUTER_BIN" >&2; exit 1; }
+      if [ "$AWS_REGION" = "$STATE_REGION" ] && [ "${ORBIT_TEST_FUNCTIONS:-1}" != 0 ]; then
         mkdir -p "$PACKAGES"
         stage="$(mktemp -d)"
-        cp "$RELEASE/forkrail-runtime" "$stage/bootstrap"
+        cp "$RELEASE/orbit-runtime" "$stage/bootstrap"
         mkdir "$stage/app" && cp "$ROOT/test-apps/node-http/server.mjs" "$stage/app/"
         rm -f "$ZIP" && (cd "$stage" && zip -q -X -r "$ZIP" bootstrap app) && rm -rf "$stage"
         package_python "$ROOT/test-apps/python-fastapi" "$PYTHON_ZIP"
       fi
     else
-      if [ "$AWS_REGION" = "$STATE_REGION" ] && [ "${FORKRAIL_TEST_FUNCTIONS:-1}" != 0 ]; then build; else build_binaries; fi
+      if [ "$AWS_REGION" = "$STATE_REGION" ] && [ "${ORBIT_TEST_FUNCTIONS:-1}" != 0 ]; then build; else build_binaries; fi
       build_cli
     fi
-    [ "${FORKRAIL_ROLES:-1}" = 0 ] || ensure_roles
+    [ "${ORBIT_ROLES:-1}" = 0 ] || ensure_roles
     ensure_challenge_key
     ensure_peer_key
     ensure_files_token_key
     upload_router
-    [ "$AWS_REGION" != "$STATE_REGION" ] || [ "${FORKRAIL_TEST_FUNCTIONS:-1}" = 0 ] || deploy_functions
+    [ "$AWS_REGION" != "$STATE_REGION" ] || [ "${ORBIT_TEST_FUNCTIONS:-1}" = 0 ] || deploy_functions
     # The binary is downloaded while the old router still serves, so the restart only drains and starts.
     ensure_security_group
     vector_lines="$(install_vector)"
@@ -1440,8 +1440,8 @@ $(peers_env)
 $INSTALL_UNIT
 $(install_export)
 $(install_sink)
-aws s3 --region $STATE_REGION cp --quiet s3://$BUCKET/forkrail-router /opt/forkrail/forkrail-router.new
-chmod 755 /opt/forkrail/forkrail-router.new
+aws s3 --region $STATE_REGION cp --quiet s3://$BUCKET/orbit-router /opt/orbit/orbit-router.new
+chmod 755 /opt/orbit/orbit-router.new
 $ROUTER_RESTART
 ${vector_lines:+$(apart vector 'Vector: the update failed' "$vector_lines")}")"
     printf '%s\n' "$out"
@@ -1482,14 +1482,14 @@ $vector_lines"
       aws s3 --region $STATE_REGION cp --quiet --content-type application/json - "s3://$BUCKET/state/settings.json"
     cloudflare_wildcard "$zone" "$base" "$ip"
     log "the router's TLS settings, then a restart"
-    edits="$(env_edits "FORKRAIL_BASE_DOMAIN=$base" FORKRAIL_TLS_LISTEN=0.0.0.0:443 FORKRAIL_REDIRECT_LISTEN=0.0.0.0:80 \
-      "FORKRAIL_TLS_CERTS=s3://$BUCKET/state/certs" "FORKRAIL_CLOUDFLARE_ZONE=$zone" "FORKRAIL_ACME_STAGING=$staging")"
+    edits="$(env_edits "ORBIT_BASE_DOMAIN=$base" ORBIT_TLS_LISTEN=0.0.0.0:443 ORBIT_REDIRECT_LISTEN=0.0.0.0:80 \
+      "ORBIT_TLS_CERTS=s3://$BUCKET/state/certs" "ORBIT_CLOUDFLARE_ZONE=$zone" "ORBIT_ACME_STAGING=$staging")"
     run "set -e
 $INSTALL_UNIT
 $edits
-cp /opt/forkrail/forkrail-router /opt/forkrail/forkrail-router.new
+cp /opt/orbit/orbit-router /opt/orbit/orbit-router.new
 $ROUTER_RESTART
-grep -E '^FORKRAIL_(BASE|TLS|REDIRECT|ACME|CLOUDFLARE)' /etc/forkrail/router.env"
+grep -E '^ORBIT_(BASE|TLS|REDIRECT|ACME|CLOUDFLARE)' /etc/orbit/router.env"
     log "https://<project>.$base on $ip; the first certificate takes about a minute"
     ;;
   point)
@@ -1512,7 +1512,7 @@ grep -E '^FORKRAIL_(BASE|TLS|REDIRECT|ACME|CLOUDFLARE)' /etc/forkrail/router.env
     record="$(jq -r '.result[0].id' <<<"$out")"
     log "$host was: CNAME $(jq -r '.result[0] | "\(.content), TTL \(.ttl), proxied \(.proxied)"' <<<"$out")"
     body="$(jq -nc --arg name "$host" --arg target "$target" --arg was "$(jq -r '.result[0].content' <<<"$out")" \
-      '{type: "CNAME", name: $name, content: $target, ttl: 60, proxied: false, comment: ("forkrail test-env.sh point; was " + $was)}')"
+      '{type: "CNAME", name: $name, content: $target, ttl: 60, proxied: false, comment: ("orbit test-env.sh point; was " + $was)}')"
     out="$(cloudflare PUT "/zones/$zone/dns_records/$record" "$body")"
     unset CF_TOKEN
     jq -e .success <<<"$out" >/dev/null || { echo "Cloudflare: $(jq -c .errors <<<"$out")" >&2; exit 1; }
@@ -1527,23 +1527,23 @@ grep -E '^FORKRAIL_(BASE|TLS|REDIRECT|ACME|CLOUDFLARE)' /etc/forkrail/router.env
     log "installing the log export on the router"
     run "set -e
 $(install_export)
-systemctl is-active forkrail-log-export.timer"
+systemctl is-active orbit-log-export.timer"
     topic="$(ensure_alerts_topic "$email")"
     check="$(ensure_health_check "$host")"
-    aws cloudwatch --region "$STATE_REGION" put-metric-alarm --alarm-name "forkrail-health-$host" \
-      --alarm-description "https://$host/_forkrail/health is failing from Route 53's health checkers: the router, its certificate or DNS" \
+    aws cloudwatch --region "$STATE_REGION" put-metric-alarm --alarm-name "orbit-health-$host" \
+      --alarm-description "https://$host/_orbit/health is failing from Route 53's health checkers: the router, its certificate or DNS" \
       --namespace AWS/Route53 --metric-name HealthCheckStatus --dimensions "Name=HealthCheckId,Value=$check" \
       --statistic Minimum --period 60 --evaluation-periods 2 --threshold 1 --comparison-operator LessThanThreshold \
       --treat-missing-data missing --alarm-actions "$topic" --ok-actions "$topic" \
       --tags "Key=$TAG_KEY,Value=$TAG_VALUE"
-    aws cloudwatch --region "$STATE_REGION" put-metric-alarm --alarm-name forkrail-5xx \
+    aws cloudwatch --region "$STATE_REGION" put-metric-alarm --alarm-name orbit-5xx \
       --alarm-description "$ALARM_5XX or more 5xx responses on the router's public listener in 10 minutes; see test-env.sh report" \
-      --namespace forkrail --metric-name Errors5xx --statistic Sum --period 600 --evaluation-periods 1 \
+      --namespace orbit --metric-name Errors5xx --statistic Sum --period 600 --evaluation-periods 1 \
       --threshold "$ALARM_5XX" --comparison-operator GreaterThanOrEqualToThreshold --treat-missing-data notBreaching \
       --alarm-actions "$topic" --ok-actions "$topic" --tags "Key=$TAG_KEY,Value=$TAG_VALUE"
     expiry_alarm "$topic"
     attack_alarm "$topic"
-    log "alarms forkrail-health-$host, forkrail-5xx, forkrail-cert-expiry and forkrail-attack mail $email through $ALERTS_TOPIC"
+    log "alarms orbit-health-$host, orbit-5xx, orbit-cert-expiry and orbit-attack mail $email through $ALERTS_TOPIC"
     ;;
   roles) ensure_roles; log "$NAME: roles applied" ;;
   attack-alarm)
@@ -1552,7 +1552,7 @@ systemctl is-active forkrail-log-export.timer"
     aws sns --region "$STATE_REGION" get-topic-attributes --topic-arn "$topic" >/dev/null ||
       { echo "no topic $ALERTS_TOPIC: run monitor first" >&2; exit 2; }
     attack_alarm "$topic"
-    log "alarm forkrail-attack mails through $ALERTS_TOPIC"
+    log "alarm orbit-attack mails through $ALERTS_TOPIC"
     ;;
   alerts-policy)
     # The alerts topic's policy alone, on the existing topic; `default` puts SNS's own back.
@@ -1565,7 +1565,7 @@ systemctl is-active forkrail-log-export.timer"
       *) echo "usage: $0 alerts-policy [default]" >&2; exit 2 ;;
     esac
     aws sns --region "$STATE_REGION" set-topic-attributes --topic-arn "$topic" --attribute-name Policy --attribute-value "$policy"
-    if [ -n "${2:-}" ]; then log "$ALERTS_TOPIC has SNS's default policy again"; else log "$ALERTS_TOPIC has forkrail's policy"; fi
+    if [ -n "${2:-}" ]; then log "$ALERTS_TOPIC has SNS's default policy again"; else log "$ALERTS_TOPIC has orbit's policy"; fi
     ;;
   expiry-alarm)
     # The certificate expiry alarm alone, on the existing alerts topic.
@@ -1573,7 +1573,7 @@ systemctl is-active forkrail-log-export.timer"
     aws sns --region "$STATE_REGION" get-topic-attributes --topic-arn "$topic" >/dev/null ||
       { echo "no topic $ALERTS_TOPIC: run monitor first" >&2; exit 2; }
     expiry_alarm "$topic"
-    log "alarm forkrail-cert-expiry mails through $ALERTS_TOPIC"
+    log "alarm orbit-cert-expiry mails through $ALERTS_TOPIC"
     ;;
   logs)
     [[ $# -ge 2 && $# -le 3 ]] || { echo "usage: $0 logs PROJECT|DEPLOYMENT|default [SINCE]" >&2; exit 2; }
@@ -1589,8 +1589,8 @@ systemctl is-active forkrail-log-export.timer"
     fi
     out="$(mktemp)"
     run_to_file "$(to_router "$ROOT/deploy/aws/app-logs.py")
-$(to_router "$ROOT/deploy/aws/forkrail_log.py")
-python3 /opt/forkrail/app-logs.py '$since' $ids" "$out"
+$(to_router "$ROOT/deploy/aws/orbit_log.py")
+python3 /opt/orbit/app-logs.py '$since' $ids" "$out"
     cat "$out"
     rm -f "$out"
     ;;
@@ -1601,8 +1601,8 @@ python3 /opt/forkrail/app-logs.py '$since' $ids" "$out"
     projects="$(jq -c '.deployments // {} | map_values({project, memory_mb})' <<<"$routes" | base64 | tr -d '\n')"
     out="$(mktemp)"
     run_to_file "$(to_router "$ROOT/deploy/aws/report.py")
-$(to_router "$ROOT/deploy/aws/forkrail_log.py")
-python3 /opt/forkrail/report.py '$projects' '$2' ${3:+'$3'}" "$out"
+$(to_router "$ROOT/deploy/aws/orbit_log.py")
+python3 /opt/orbit/report.py '$projects' '$2' ${3:+'$3'}" "$out"
     cat "$out"
     rm -f "$out"
     ;;
@@ -1611,11 +1611,11 @@ python3 /opt/forkrail/report.py '$projects' '$2' ${3:+'$3'}" "$out"
 $(cat "$ROOT/deploy/aws/tcp-tuning.sh")" ;;
   app)
     [[ $# -ge 4 ]] || { echo "usage: $0 app NAME DIR ENTRY [KEY=VALUE...]" >&2; exit 2; }
-    fn="forkrail-$2" dir="$3" entry="$4"
+    fn="orbit-$2" dir="$3" entry="$4"
     shift 4
     [[ "${entry%%:*}" == *.py ]] || { echo "only Python apps so far: ENTRY is a .py file" >&2; exit 2; }
     [ "$AWS_REGION" = "$STATE_REGION" ] || { echo "app deploys in $STATE_REGION only; use the CLI elsewhere" >&2; exit 2; }
-    environment="$PYTHON_ENV,FORKRAIL_APP_ENTRY=$entry"
+    environment="$PYTHON_ENV,ORBIT_APP_ENTRY=$entry"
     for variable in "$@"; do environment+=",$variable"; done
     build_binaries
     ensure_bucket
@@ -1626,10 +1626,10 @@ $(cat "$ROOT/deploy/aws/tcp-tuning.sh")" ;;
     [[ $# -eq 2 ]] || { echo "usage: $0 use NAME" >&2; exit 2; }
     fn="$(tagged_function "$2")"
     run "set -e
-sed -i 's/^FORKRAIL_FUNCTION=.*/FORKRAIL_FUNCTION=$fn/' /etc/forkrail/router.env
-cp /opt/forkrail/forkrail-router /opt/forkrail/forkrail-router.new
+sed -i 's/^ORBIT_FUNCTION=.*/ORBIT_FUNCTION=$fn/' /etc/orbit/router.env
+cp /opt/orbit/orbit-router /opt/orbit/orbit-router.new
 $ROUTER_RESTART
-grep FORKRAIL_FUNCTION /etc/forkrail/router.env"
+grep ORBIT_FUNCTION /etc/orbit/router.env"
     ;;
   load)
     [[ $# -ge 4 ]] || { echo "usage: $0 load DURATION CONNECTIONS PATH [HOST...]" >&2; exit 2; }
@@ -1654,11 +1654,11 @@ if ! command -v oha >/dev/null; then
   echo '$OHA_SHA256  /tmp/oha' | sha256sum -c - >/dev/null
   install -m 755 /tmp/oha /usr/local/bin/oha
 fi
-echo $summary | base64 -d > /opt/forkrail/load-summary.py
-$(to_router "$ROOT/deploy/aws/forkrail_log.py")
+echo $summary | base64 -d > /opt/orbit/load-summary.py
+$(to_router "$ROOT/deploy/aws/orbit_log.py")
 since=\"\$(date -u '+%Y-%m-%d %H:%M:%S')\"
 $oha
-python3 /opt/forkrail/load-summary.py \"\$since\""
+python3 /opt/orbit/load-summary.py \"\$since\""
     ;;
   memory)
     [[ $# -eq 3 ]] || { echo "usage: $0 memory NAME MB" >&2; exit 2; }
@@ -1674,9 +1674,9 @@ python3 /opt/forkrail/load-summary.py \"\$since\""
     # The binary in place, staged again, so the restart doesn't wait for the S3 download.
     run "set -e
 $edits
-cp /opt/forkrail/forkrail-router /opt/forkrail/forkrail-router.new
+cp /opt/orbit/orbit-router /opt/orbit/orbit-router.new
 $ROUTER_RESTART
-cat /etc/forkrail/router.env"
+cat /etc/orbit/router.env"
     ;;
   replay)
     [[ $# -ge 3 ]] || { echo "usage: $0 replay PATHS_FILE MODE [ARGS...]" >&2; exit 2; }
@@ -1686,7 +1686,7 @@ cat /etc/forkrail/router.env"
 $(to_router "$ROOT/deploy/aws/replay.py")
 $(to_router "$paths")
 echo \"start: \$(date -u '+%Y-%m-%d %H:%M:%S')\"
-python3 /opt/forkrail/replay.py /opt/forkrail/$(basename "$paths") $*
+python3 /opt/orbit/replay.py /opt/orbit/$(basename "$paths") $*
 echo \"end: \$(date -u '+%Y-%m-%d %H:%M:%S')\""
     ;;
   fetch)
@@ -1694,8 +1694,8 @@ echo \"end: \$(date -u '+%Y-%m-%d %H:%M:%S')\""
     key="results/$(date -u +%Y%m%dT%H%M%S)-$RANDOM.jsonl.gz"
     run "set -e
 $(to_router "$ROOT/deploy/aws/journal-json.py")
-$(to_router "$ROOT/deploy/aws/forkrail_log.py")
-python3 /opt/forkrail/journal-json.py '$2' | gzip > /tmp/journal.jsonl.gz
+$(to_router "$ROOT/deploy/aws/orbit_log.py")
+python3 /opt/orbit/journal-json.py '$2' | gzip > /tmp/journal.jsonl.gz
 aws s3 --region $STATE_REGION cp --quiet /tmp/journal.jsonl.gz s3://$BUCKET/$key" >/dev/null
     aws s3 --region $STATE_REGION cp --quiet "s3://$BUCKET/$key" - | gunzip > "$3"
     log "$(wc -l < "$3" | tr -d ' ') events in $3"

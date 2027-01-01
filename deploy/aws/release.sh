@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A release of forkrail's own parts from this checkout's commit, in the order that keeps old and new
+# A release of orbit's own parts from this checkout's commit, in the order that keeps old and new
 # working together: the routers (each extra region, then the home region, one at a time, blue/green),
 # then control and the builder together, then the dashboard (web/'s main: a push is a production
 # deploy). Every step is checked before the next one starts: each host answers through each router
@@ -14,11 +14,11 @@
 #             Vector) isn't seen: name `routers` for it.
 #       --web-preview   stop the dashboard at its preview, to look at, without pushing web/
 #       --no-smoke      no test builds (nodeapp's and pyapp's previews) after the backend
-#       --allow-dirty   release uncommitted or unpushed forkrail changes (rollback then has no commit)
-#       --allow-alarms  release while a forkrail alarm is firing
+#       --allow-dirty   release uncommitted or unpushed orbit changes (rollback then has no commit)
+#       --allow-alarms  release while a orbit alarm is firing
 #   deploy/aws/release.sh check [--save]         each host's status through each router and accelerator
 #                                                address, against the last saved; --save keeps this one
-#   deploy/aws/release.sh routers-back SHA16     the router binary releases/router/forkrail-router-SHA16
+#   deploy/aws/release.sh routers-back SHA16     the router binary releases/router/orbit-router-SHA16
 #                                                (the one a release replaced) back on every router
 #
 # Hosts are every custom domain and every project's production host in state/routes.json. Each run
@@ -30,10 +30,10 @@
 # while the routers restart, this machine's CLI compiles and the builder image and control's zip are
 # made and uploaded; control's and the builder's stacks apply together; test builds and the
 # dashboard's preview build together. Needs cargo-zigbuild, crane, jq, and an AWS session with 25
-# minutes left (`aws login --profile forkrail`).
+# minutes left (`aws login --profile orbit`).
 set -euo pipefail
 
-export AWS_PROFILE="${AWS_PROFILE:-forkrail}"
+export AWS_PROFILE="${AWS_PROFILE:-orbit}"
 export AWS_REGION="${AWS_REGION:-us-east-1}"
 export AWS_PAGER=""
 
@@ -41,12 +41,12 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 AWS_DIR="$ROOT/deploy/aws"
 STATE_REGION=us-east-1
 GA_REGION=us-west-2
-GA_NAME=forkrail
+GA_NAME=orbit
 TARGET=aarch64-unknown-linux-gnu
 BIN="$ROOT/target/$TARGET/release"
-CLI="$ROOT/target/release/forkrail"
+CLI="$ROOT/target/release/orbit"
 SAVED_HOSTS="$ROOT/target/releases/hosts.txt"
-DASHBOARD=forkrail-web
+DASHBOARD=orbit-web
 SMOKE="nodeapp:test-apps/node-http pyapp:test-apps/python-fastapi"
 SESSION_MIN=25
 
@@ -60,7 +60,7 @@ BUCKET=""
 aws_init() {
   ACCOUNT="$(aws sts get-caller-identity --query Account --output text 2>/dev/null)" ||
     die "no AWS session for profile $AWS_PROFILE: aws login --profile $AWS_PROFILE"
-  BUCKET="forkrail-artifacts-$ACCOUNT"
+  BUCKET="orbit-artifacts-$ACCOUNT"
 }
 
 # Minutes the session has left, or nothing when the profile doesn't say (long-lived keys). Only the
@@ -96,7 +96,7 @@ router_regions() {
 
 eip_of() {
   aws ec2 describe-addresses --region "$1" \
-    --filters Name=tag:Name,Values=forkrail-router-eip Name=tag:project,Values=forkrail \
+    --filters Name=tag:Name,Values=orbit-router-eip Name=tag:project,Values=orbit \
     --query 'Addresses[0].PublicIp' --output text
 }
 
@@ -122,7 +122,7 @@ probe() {
     done
   } | xargs -P 32 -L 1 sh -c '
     if [ "$0" = health ]; then
-      code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "http://$1/_forkrail/health")
+      code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "http://$1/_orbit/health")
     else
       code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 --resolve "$0:443:$1" "https://$0/")
     fi
@@ -147,7 +147,7 @@ check_hosts() {
     again="$(mktemp)"
     while read -r addr host _; do
       if [ "$host" = health ]; then
-        printf '%s health %s\n' "$addr" "$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://$addr/_forkrail/health")"
+        printf '%s health %s\n' "$addr" "$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://$addr/_orbit/health")"
       else
         printf '%s %s %s\n' "$addr" "$host" "$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 --resolve "$host:443:$addr" "https://$host/")"
       fi
@@ -173,18 +173,18 @@ check_hosts() {
 # warnings and errors since SINCE (a time journalctl reads), scanners' bad SNI aside.
 router_report() {
   AWS_REGION="$1" "$AWS_DIR/test-env.sh" run "for c in blue green; do
-  if systemctl is-active --quiet forkrail-router@\$c; then
-    echo \"running \$c \$(sha256sum /proc/\$(systemctl show -p MainPID --value forkrail-router@\$c)/exe | cut -d' ' -f1)\"
+  if systemctl is-active --quiet orbit-router@\$c; then
+    echo \"running \$c \$(sha256sum /proc/\$(systemctl show -p MainPID --value orbit-router@\$c)/exe | cut -d' ' -f1)\"
   fi
 done
-journalctl -u 'forkrail-router@*' --since '$2' --no-pager -o cat | grep -E 'WARN|ERROR' | grep -v 'Illegal SNI' | tail -20 | sed 's/^/journal: /'" 2>&1
+journalctl -u 'orbit-router@*' --since '$2' --no-pager -o cat | grep -E 'WARN|ERROR' | grep -v 'Illegal SNI' | tail -20 | sed 's/^/journal: /'" 2>&1
 }
 
 # (No awk `exit` in a pipe: the writer's SIGPIPE would fail the pipeline under pipefail.)
 running_sha() { router_report "$1" "1 minute ago" | awk '$1 == "running" && !sha { sha = $3 } END { print sha }'; }
 
 stack_param() {
-  aws cloudformation describe-stacks --region "$STATE_REGION" --stack-name "forkrail-$1" \
+  aws cloudformation describe-stacks --region "$STATE_REGION" --stack-name "orbit-$1" \
     --query "Stacks[0].Parameters[?ParameterKey=='$2'].ParameterValue | [0]" --output text
 }
 
@@ -257,13 +257,13 @@ finished() {
 
 compile() {
   step "compile: router, control, builder (arm64)"
-  (cd "$ROOT" && cargo zigbuild --release --target "$TARGET.2.34" -p forkrail-router -p forkrail-control -p forkrail-builder)
+  (cd "$ROOT" && cargo zigbuild --release --target "$TARGET.2.34" -p orbit-router -p orbit-control -p orbit-builder)
   step "compile: runtime (arm64)"
-  (cd "$ROOT" && cargo zigbuild --release --target "$TARGET.2.34" -p forkrail-runtime)
+  (cd "$ROOT" && cargo zigbuild --release --target "$TARGET.2.34" -p orbit-runtime)
   # Everything released runs on arm64 (Lambda, the routers' t4g): a binary for this machine's own
   # architecture (a release from an x86 server) would start nowhere.
   local binary
-  for binary in forkrail-router forkrail-control forkrail-builder forkrail-runtime; do
+  for binary in orbit-router orbit-control orbit-builder orbit-runtime; do
     file -b "$BIN/$binary" | grep -q 'ARM aarch64' || die "$BIN/$binary isn't an arm64 binary: $(file -b "$BIN/$binary")"
   done
   step_done
@@ -281,10 +281,10 @@ CHANGED=""
 
 # What changed, from the binaries just compiled against what runs.
 detect() {
-  NEW_ROUTER="$(shasum -a 256 "$BIN/forkrail-router" | cut -d' ' -f1)"
-  NEW_BUILDER="$(shasum -a 256 "$BIN/forkrail-builder" | cut -d' ' -f1)"
-  NEW_RUNTIME="$(shasum -a 256 "$BIN/forkrail-runtime" | cut -d' ' -f1)"
-  NEW_CONTROL_KEY="$(FORKRAIL_PREBUILT=1 "$AWS_DIR/control.sh" key)"
+  NEW_ROUTER="$(shasum -a 256 "$BIN/orbit-router" | cut -d' ' -f1)"
+  NEW_BUILDER="$(shasum -a 256 "$BIN/orbit-builder" | cut -d' ' -f1)"
+  NEW_RUNTIME="$(shasum -a 256 "$BIN/orbit-runtime" | cut -d' ' -f1)"
+  NEW_CONTROL_KEY="$(ORBIT_PREBUILT=1 "$AWS_DIR/control.sh" key)"
   local region sha routers_changed=0 backend_changed=0 old_builder old_runtime
   for region in $(router_regions); do
     sha="$(running_sha "$region")"
@@ -297,8 +297,8 @@ detect() {
   if [ "$OLD_CONTROL_KEY" = "$NEW_CONTROL_KEY" ]; then log "control: runs this build already ($NEW_CONTROL_KEY)"
   else log "control: $OLD_CONTROL_KEY -> $NEW_CONTROL_KEY"; backend_changed=1; fi
   OLD_IMAGE="$(stack_param builder ImageUri)"
-  old_builder="$(image_label "$OLD_IMAGE" dev.forkrail.builder-sha256)"
-  old_runtime="$(image_label "$OLD_IMAGE" dev.forkrail.runtime-sha256)"
+  old_builder="$(image_label "$OLD_IMAGE" dev.orbit.builder-sha256)"
+  old_runtime="$(image_label "$OLD_IMAGE" dev.orbit.runtime-sha256)"
   if [ "$old_builder" = "$NEW_BUILDER" ] && [ "$old_runtime" = "$NEW_RUNTIME" ]; then
     log "builder: its image has these binaries already"
   else
@@ -336,12 +336,12 @@ preflight() {
   git -C "$ROOT" fetch -q origin
   if [ "$ALLOW_DIRTY" = 0 ]; then
     [ -z "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ] ||
-      die "forkrail has uncommitted changes: commit them (or --allow-dirty)"
+      die "orbit has uncommitted changes: commit them (or --allow-dirty)"
     git -C "$ROOT" merge-base --is-ancestor HEAD origin/main ||
-      die "forkrail's $(git -C "$ROOT" rev-parse --short HEAD) isn't on origin/main: push it first (or --allow-dirty)"
+      die "orbit's $(git -C "$ROOT" rev-parse --short HEAD) isn't on origin/main: push it first (or --allow-dirty)"
   fi
   local alarms
-  alarms="$(aws cloudwatch describe-alarms --region "$STATE_REGION" --state-value ALARM --alarm-name-prefix forkrail \
+  alarms="$(aws cloudwatch describe-alarms --region "$STATE_REGION" --state-value ALARM --alarm-name-prefix orbit \
     --query 'MetricAlarms[].AlarmName' --output text)"
   if [ -n "$alarms" ] && [ "$alarms" != None ]; then
     [ "$ALLOW_ALARMS" = 1 ] || die "alarms firing: $alarms (look first, or --allow-alarms)"
@@ -372,7 +372,7 @@ routers() {
   for region in $(router_regions); do
     step "router $region"
     since="$(date -u '+%Y-%m-%d %H:%M:%S')"
-    FORKRAIL_PREBUILT=1 FORKRAIL_TEST_FUNCTIONS=0 FORKRAIL_ROLES=$first AWS_REGION="$region" "$AWS_DIR/test-env.sh" push
+    ORBIT_PREBUILT=1 ORBIT_TEST_FUNCTIONS=0 ORBIT_ROLES=$first AWS_REGION="$region" "$AWS_DIR/test-env.sh" push
     first=0
     step "check router $region"
     report="$(router_report "$region" "$since UTC")"
@@ -386,8 +386,8 @@ routers() {
 }
 
 start_backend_artifacts() {
-  bg builder-image env FORKRAIL_PREBUILT=1 "$AWS_DIR/builder.sh" image
-  bg control-zip env FORKRAIL_PREBUILT=1 "$AWS_DIR/control.sh" upload
+  bg builder-image env ORBIT_PREBUILT=1 "$AWS_DIR/builder.sh" image
+  bg control-zip env ORBIT_PREBUILT=1 "$AWS_DIR/control.sh" upload
 }
 
 backend() {
@@ -438,7 +438,7 @@ smoke() {
 # The dashboard's preview from web/ as committed; prints its URL.
 web_preview() {
   local url code
-  url="$(FORKRAIL_PREBUILT=1 "$AWS_DIR/dashboard.sh" deploy)"
+  url="$(ORBIT_PREBUILT=1 "$AWS_DIR/dashboard.sh" deploy)"
   url="${url%%$'\n'*}"
   [[ "$url" == https://* ]] || { echo "no URL from the dashboard's deploy" >&2; return 1; }
   code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$url/sign-in")"
@@ -493,7 +493,7 @@ rollback_lines() {
     echo "- control: deploy/aws/stack.sh apply control CodeKey=$OLD_CONTROL_KEY"
     echo "- builder: deploy/aws/stack.sh apply builder ImageUri=$OLD_IMAGE" ;;
   esac
-  case " $DONE_PARTS " in *" web "*) echo "- dashboard: target/release/forkrail --aws rollback $DASHBOARD (to $OLD_WEB)" ;; esac
+  case " $DONE_PARTS " in *" web "*) echo "- dashboard: target/release/orbit --aws rollback $DASHBOARD (to $OLD_WEB)" ;; esac
 }
 
 summary() {
@@ -511,7 +511,7 @@ summary() {
   {
     echo "# Release $(basename "$RUN_DIR"): $RESULT"
     echo
-    echo "forkrail $commit, web $web_commit; parts: ${PARTS:-none}; done: ${DONE_PARTS# }; $((took / 60))m$((took % 60))s"
+    echo "orbit $commit, web $web_commit; parts: ${PARTS:-none}; done: ${DONE_PARTS# }; $((took / 60))m$((took % 60))s"
     echo
     [ -z "$NEW_ROUTER" ] || echo "- routers: ${NEW_ROUTER:0:16} (before: $OLD_ROUTER)"
     [ -z "$NEW_IMAGE" ] || echo "- builder: $NEW_IMAGE"
@@ -616,12 +616,12 @@ case "$cmd" in
     step_done
     if [ "$YES" = 0 ]; then
       { true </dev/tty; } 2>/dev/null || die "no terminal to ask on: pass --yes"
-      read -r -p "Release $PARTS from forkrail $(git -C "$ROOT" rev-parse --short HEAD) to production? [y/N] " answer </dev/tty
+      read -r -p "Release $PARTS from orbit $(git -C "$ROOT" rev-parse --short HEAD) to production? [y/N] " answer </dev/tty
       [[ "$answer" =~ ^[Yy]$ ]] || die "nothing changed"
     fi
     # While the routers restart: this machine's CLI (the smoke builds and the dashboard use it), and
     # the backend's image and zip.
-    bg cli sh -c "cd '$ROOT' && cargo build --release -p forkrail-cli"
+    bg cli sh -c "cd '$ROOT' && cargo build --release -p orbit-cli"
     case " $PARTS " in *" backend "*) start_backend_artifacts ;; esac
     case " $PARTS " in *" routers "*) routers ;; esac
     case " $PARTS " in *" backend "*) backend ;; esac
@@ -652,7 +652,7 @@ case "$cmd" in
       if [ -n "$warnings" ]; then warn "router $region logged:"; sed 's/^journal: /    /' <<<"$warnings" >&2
       else log "router $region: no warnings since the release began"; fi
     done
-    alarms="$(aws cloudwatch describe-alarms --region "$STATE_REGION" --state-value ALARM --alarm-name-prefix forkrail \
+    alarms="$(aws cloudwatch describe-alarms --region "$STATE_REGION" --state-value ALARM --alarm-name-prefix orbit \
       --query 'MetricAlarms[].AlarmName' --output text)"
     [ -z "$alarms" ] || [ "$alarms" = None ] || warn "alarms firing: $alarms"
     cp "$RUN_DIR/hosts-after.txt" "$SAVED_HOSTS"
@@ -664,9 +664,9 @@ case "$cmd" in
     aws_init
     RUN_DIR="$ROOT/target/releases/$(date -u +%Y%m%dT%H%M%SZ)-routers-back"
     mkdir -p "$RUN_DIR"
-    binary="$RUN_DIR/forkrail-router"
-    aws s3 --region "$STATE_REGION" cp --quiet "s3://$BUCKET/releases/router/forkrail-router-$1" "$binary" ||
-      die "no s3://$BUCKET/releases/router/forkrail-router-$1"
+    binary="$RUN_DIR/orbit-router"
+    aws s3 --region "$STATE_REGION" cp --quiet "s3://$BUCKET/releases/router/orbit-router-$1" "$binary" ||
+      die "no s3://$BUCKET/releases/router/orbit-router-$1"
     chmod 755 "$binary"
     NEW_ROUTER="$(shasum -a 256 "$binary" | cut -d' ' -f1)"
     [ "${NEW_ROUTER:0:16}" = "$1" ] || die "the copy's SHA-256 is $NEW_ROUTER, not $1…"
@@ -678,7 +678,7 @@ case "$cmd" in
     first=1
     for region in $(router_regions); do
       log "router $region back to ${NEW_ROUTER:0:16}"
-      FORKRAIL_PREBUILT=1 FORKRAIL_TEST_FUNCTIONS=0 FORKRAIL_ROLES=$first FORKRAIL_ROUTER_BIN="$binary" \
+      ORBIT_PREBUILT=1 ORBIT_TEST_FUNCTIONS=0 ORBIT_ROLES=$first ORBIT_ROUTER_BIN="$binary" \
         AWS_REGION="$region" "$AWS_DIR/test-env.sh" push
       first=0
       sha="$(running_sha "$region")"

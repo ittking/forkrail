@@ -25,6 +25,7 @@ import { keepWarmView, type CacheStore, type KeepWarm, type KeepWarmSetting, typ
 import { buildOf, readManifest } from './next-manifest.ts'
 import { busyAnswer, busyOf } from '../lib/busy.ts'
 import { onServer, serverSize } from './place.ts'
+import { appsDomain } from './site.ts'
 import { reached } from '../lib/ports.ts'
 
 /* ── raw shapes, as the CLI writes them ──────────────────────── */
@@ -90,7 +91,7 @@ export type Routes = {
   protection?: { keys?: string[]; login?: string; default?: ProtectionScope }
   /** The install's monthly budget, in nano-dollars (crates/common/src/routes.rs `InstallSpend`): `auto` while it's the default that grows. */
   spend?: { budget_n: number; auto?: boolean; stepped?: number }
-  /** On a server that's connected to Forkrail Cloud: which one it is there, and Cloud's keys (cloud-command.ts). */
+  /** On a server that's connected to Orbit Cloud: which one it is there, and Cloud's keys (cloud-command.ts). */
   connected?: { server: string; command_keys?: string[] }
 }
 
@@ -255,7 +256,7 @@ export type DeploymentRecord = {
   git?: { repo: string; branch: string; sha: string; message: string; full_sha?: string }
   /** The deployment whose build this one published again (a redeploy). */
   redeploy_of?: string
-  /** The function a remote build ran in (`forkrail-builder`). */
+  /** The function a remote build ran in (`orbit-builder`). */
   builder?: string
   /** A remote build's source, which a redeploy builds again. */
   upload?: { sha256: string; files: number; bytes: number }
@@ -308,7 +309,7 @@ function runtimeOf(d?: { function?: string; runtime?: string; static?: string })
 /** `addresses`: the install's public IPv4 addresses (its accelerator's), which a registered domain's A records name. */
 /**
  * The install's settings (crates/cli/src/state.rs). `memory_limits`: regions where the AWS account
- * lets a function have less memory than forkrail asked for, with that limit in MB (new accounts
+ * lets a function have less memory than orbit asked for, with that limit in MB (new accounts
  * start at 512); taken off once AWS allows more.
  */
 type Settings = { base_domain: string; regions?: string[]; addresses?: string[]; memory_limits?: Record<string, number> }
@@ -319,7 +320,7 @@ const HOME = HOME_REGION
 /* ── loaders, cached ─────────────────────────────────────────── */
 
 /** Development only, never read on Lambda: a routing table from a file (a local router's), for trying pages against it. */
-const ROUTES_FILE = process.env.AWS_LAMBDA_FUNCTION_NAME ? undefined : process.env.FORKRAIL_ROUTES_FILE
+const ROUTES_FILE = process.env.AWS_LAMBDA_FUNCTION_NAME ? undefined : process.env.ORBIT_ROUTES_FILE
 const loadRoutes = async (): Promise<Routes> => {
   if (ROUTES_FILE) return JSON.parse(await (await import('node:fs/promises')).readFile(ROUTES_FILE, 'utf8')) as Routes
   return (await getJson<Routes>('state/routes.json')) ?? { deployments: {}, hosts: {} }
@@ -332,7 +333,8 @@ export const routes = cached(5_000, loadRoutes, 5_000)
  * the next look already has it. One small read a second at most.
  */
 export const routesNow = cached(1_000, loadRoutes, 1_000)
-export const settings = cached(5 * 60_000, async () => (await getJson<Settings>('state/settings.json')) ?? { base_domain: 'forkrail.com' })
+
+export const settings = cached(5 * 60_000, async () => (await getJson<Settings>('state/settings.json')) ?? { base_domain: appsDomain })
 
 /** Project files by key, with the ETag they were read at: a refresh re-reads only what changed. */
 const fileCache = new Map<string, { etag: string; file: ProjectFile | null }>()
@@ -448,7 +450,7 @@ export function deploymentRecord(id: string): Promise<DeploymentRecord | null> {
 }
 
 /**
- * Each project as `forkrail ls` lists it: what's production, and its
+ * Each project as `orbit ls` lists it: what's production, and its
  * deployments, newest first, each with its status as it reads now and the host
  * it answers on (one made before the base domain changed keeps its old host).
  */
@@ -842,8 +844,8 @@ const resolver = new dns.Resolver({ timeout: 2_500, tries: 2 })
 const addresses = cached(10 * 60_000, async () => {
   const s = await settings()
   if (s.addresses?.length) return s.addresses
-  const found = await resolver.resolve4(`forkrail-addresses.${s.base_domain}`).catch(() => [] as string[])
-  if (!found.length) throw new Error(`forkrail-addresses.${s.base_domain} resolves to nothing`)
+  const found = await resolver.resolve4(`orbit-addresses.${s.base_domain}`).catch(() => [] as string[])
+  if (!found.length) throw new Error(`orbit-addresses.${s.base_domain} resolves to nothing`)
   return [...new Set(found)].sort()
 })
 
@@ -1006,7 +1008,7 @@ async function look(domain: string): Promise<DnsSeen> {
   const base = s.base_domain
   const under = (n: string) => n === base || n.endsWith(`.${base}`)
   const bare = domain.replace(/^\*\./, '')
-  let name = domain.startsWith('*.') ? `forkrail-check.${bare}` : domain
+  let name = domain.startsWith('*.') ? `orbit-check.${bare}` : domain
   const chain: string[] = []
   let a: string[] = []
   let aaaa: string[] = []
@@ -1080,7 +1082,7 @@ const KICK_MS = 30_000
  */
 async function kick(domain: string, requested: number | null) {
   // A laptop's dev server reading the live state asks nothing of the install's own function by itself.
-  if (!process.env.AWS_LAMBDA_FUNCTION_NAME && !process.env.FORKRAIL_CONTROL_CMD) return
+  if (!process.env.AWS_LAMBDA_FUNCTION_NAME && !process.env.ORBIT_CONTROL_CMD) return
   const now = Date.now()
   if ((kicked.get(domain) ?? 0) > now - KICK_MS || (requested ?? 0) > now - KICK_MS) return
   kicked.set(domain, now)
@@ -1105,7 +1107,7 @@ async function customDomain(name: string, entry: RouteDomain, r: Routes, base: s
     },
     () => null,
   )
-  // A name one label under the install's base (`dashboard.forkrail.com`) is served with the base's
+  // A name one label under the install's base (`dashboard.apps.oopc.cc`) is served with the base's
   // wildcard certificate: the router gets it no certificate of its own and writes no status for it.
   const underBase = !wildcard && name.endsWith(`.${base}`) && !name.slice(0, -base.length - 1).includes('.')
   const [status, answered] = await Promise.all([
@@ -1181,7 +1183,7 @@ export async function domainsOf(project?: string): Promise<Domain[]> {
       const builtIn: Domain = {
         name: reached(r, `${p}.${base}`),
         project: p,
-        kind: 'forkrail',
+        kind: 'orbit',
         mode: PRODUCTION,
         wildcard: false,
         config: 'valid',
@@ -1243,13 +1245,13 @@ function branchNames(f: ProjectFile): [string, string[]][] {
   return Object.entries(f.env_names?.branches ?? {}).filter(([, names]) => Array.isArray(names) && names.length > 0)
 }
 
-/** A project's names per environment, and per branch its previews' own, for `forkrail env ls`; null without such a project. */
+/** A project's names per environment, and per branch its previews' own, for `orbit env ls`; null without such a project. */
 export async function envNamesOf(project: string) {
   const f = (await projectFiles()).find((x) => x.name === project)
   return f ? { ...Object.fromEntries(ENV_TARGETS.map((t) => [t, envNames(f, t)])), branches: Object.fromEntries(branchNames(f)) } : null
 }
 
-/** A project's settings, for `forkrail project NAME`; null without such a project. */
+/** A project's settings, for `orbit project NAME`; null without such a project. */
 export async function projectSettings(project: string) {
   const [files, r] = await Promise.all([projectFiles(), routes()])
   const f = files.find((x) => x.name === project)
@@ -1321,7 +1323,7 @@ export async function deploymentTargets(): Promise<Map<string, string>> {
 
 /**
  * A Next deployment's manifest (`next.json`, crates/cli/src/next.rs), as JSON.
- * `forkrail build` leaves it in the build folder and publishing doesn't yet
+ * `orbit build` leaves it in the build folder and publishing doesn't yet
  * put it anywhere this server's role reads, so there is none to return: the
  * deployment's page then shows what its record's `outline` lists. When it's
  * published, this is the one place that reads it.

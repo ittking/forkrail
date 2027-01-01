@@ -1,4 +1,4 @@
-//! AWS's request signature, version 4, checked: that a request comes from a part of forkrail that
+//! AWS's request signature, version 4, checked: that a request comes from a part of orbit that
 //! holds a key, is as it was sent, and is recent. In its headers, or in its address for the ones a
 //! browser or the CLI is handed (a presigned URL).
 

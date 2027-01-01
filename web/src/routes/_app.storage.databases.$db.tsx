@@ -13,7 +13,7 @@ export const Route = createFileRoute('/_app/storage/databases/$db')({
     void context.queryClient.prefetchQuery(q.database(params.db))
   },
   pendingComponent: StoragePending,
-  head: () => ({ meta: [{ title: 'Database – forkrail' }] }),
+  head: () => ({ meta: [{ title: 'Database – orbit' }] }),
   component: DbPage,
 })
 

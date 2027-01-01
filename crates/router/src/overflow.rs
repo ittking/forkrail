@@ -1,5 +1,5 @@
 //! What a server of one's own does with visitors an app has no time for, beyond its line
-//! (`forkrail_common::busy`): their requests go to another address where the same app runs, when its
+//! (`orbit_common::busy`): their requests go to another address where the same app runs, when its
 //! project names one. The app's pool (`pool.rs`) says which requests go, `proxy/elsewhere.rs` sends
 //! them, and this file knows how that address does. What runs there, and what it reaches, is its
 //! owner's matter.
@@ -24,7 +24,7 @@ const TELL_EVERY: u64 = 6 * 3600;
 
 /// Says that the page a visitor is on is from the other address (its `Address::mark`), so what the page
 /// asks for goes there as well: its files and its actions are that build's.
-pub const COOKIE: &str = "_forkrail_overflow";
+pub const COOKIE: &str = "_orbit_overflow";
 
 const APP_BUSY: &str = "server.app.busy";
 const ADDRESS_FAILED: &str = "server.overflow.failed";
@@ -65,7 +65,7 @@ impl Address {
     /// What `COOKIE` says for it: another address of the project's isn't the one the page is from.
     pub fn mark(&self) -> String {
         use sha2::Digest;
-        forkrail_common::hex(&sha2::Sha256::digest(&self.origin))[..12].to_owned()
+        orbit_common::hex(&sha2::Sha256::digest(&self.origin))[..12].to_owned()
     }
 
     /// The page there that `uri` is here.

@@ -4,7 +4,7 @@
 //! - One for every two processors: a build has work for two, and more of them would only be slower
 //!   together.
 //! - Together they hold no more than half of the memory, by what each project's last builds held. The
-//!   helper sees to that half too (`forkrail-builds.slice`), for a build that turns out larger.
+//!   helper sees to that half too (`orbit-builds.slice`), for a build that turns out larger.
 //! - Another one starts only while the apps leave the memory for it, with a tenth of the server's to
 //!   spare.
 //!
@@ -13,7 +13,7 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use forkrail_common::boxes::BUILD_SLOTS;
+use orbit_common::boxes::BUILD_SLOTS;
 use serde::{Deserialize, Serialize};
 
 /// What the owner asked for (`Wish`), and what the projects' builds held (`Sizes`).

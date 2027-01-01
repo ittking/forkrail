@@ -1,5 +1,5 @@
 //! Databases on the Storage page: Postgres, Redis and SQLite that the install makes at a provider,
-//! in its own account there, and connects to its projects. The provider runs and bills it; forkrail
+//! in its own account there, and connects to its projects. The provider runs and bills it; orbit
 //! makes it through the provider's API with the key linked once (Settings, Integrations), and
 //! writes its connection into the project's env vars, by the names Vercel's integrations use, so
 //! code moved from Vercel runs unchanged. Nothing runs in the install's AWS account, so there's
@@ -13,25 +13,25 @@
 //!   who linked it) and the databases (name, kind, provider, the provider's own id, region,
 //!   connected projects and the env var names each got). No secret is ever in it.
 //! - SSM SecureStrings under the install's env key: a link's key at
-//!   `/forkrail/databases/install/links/<partner>`, and what a database needs that its provider
+//!   `/orbit/databases/install/links/<partner>`, and what a database needs that its provider
 //!   can't give again (Supabase's and the server's own database passwords, Prisma's and Turso's
-//!   connection, another provider's URL) at `/forkrail/databases/install/db/<id>`. Only control reads them (and anyone
-//!   with the AWS account's own credentials, as `forkrail db --aws`); the dashboard's role can't
+//!   connection, another provider's URL) at `/orbit/databases/install/db/<id>`. Only control reads them (and anyone
+//!   with the AWS account's own credentials, as `orbit db --aws`); the dashboard's role can't
 //!   decrypt them, and they never go back to a browser. A connection string is asked of the provider
 //!   each time it's needed, and lives on only in the env vars of the projects it's connected to.
 //!
 //! `team` in what follows is `None` here: the install's own. An install shared by several teams
 //! names the asker's, which names its own file and parameters (`state/databases/team-<n>.json`,
-//! `/forkrail/databases/<n>/...`), so one team's databases and keys can't reach another's.
+//! `/orbit/databases/<n>/...`), so one team's databases and keys can't reach another's.
 
 use std::collections::BTreeMap;
 use std::fmt;
 
 use anyhow::{Context, Result, bail};
 use base64::Engine;
-use forkrail_common::boxes::{HOST_ADDRESS, POSTGRES_PORT_IN_BOX};
-use forkrail_common::install::ENV_KEY_ALIAS;
-use forkrail_common::regions::{FUNCTION_REGIONS, function_region, nearest};
+use orbit_common::boxes::{HOST_ADDRESS, POSTGRES_PORT_IN_BOX};
+use orbit_common::install::ENV_KEY_ALIAS;
+use orbit_common::regions::{FUNCTION_REGIONS, function_region, nearest};
 use hyper::Method;
 use hyper::body::Bytes;
 use serde::{Deserialize, Serialize};
@@ -47,7 +47,7 @@ const ALL_TARGETS: [EnvTarget; 3] = [EnvTarget::Production, EnvTarget::Preview, 
 /// meet (each provider has its own).
 pub const MAX_DATABASES: usize = 1000;
 /// Where links' keys and databases' own secrets are kept in SSM.
-pub const SECRET_PREFIX: &str = "/forkrail/databases/";
+pub const SECRET_PREFIX: &str = "/orbit/databases/";
 
 const NEON_API: &str = "https://console.neon.tech/api/v2";
 const SUPABASE_API: &str = "https://api.supabase.com/v1";
@@ -380,7 +380,7 @@ pub enum DbOp {
         setup: Setup,
     },
     Rename { id: String, name: String },
-    /// Take it off forkrail, with its projects' env vars; with `partner`, delete it at the partner too.
+    /// Take it off orbit, with its projects' env vars; with `partner`, delete it at the partner too.
     /// One on this server is always deleted.
     Delete {
         id: String,
@@ -541,7 +541,7 @@ pub fn valid_id(id: &str) -> bool {
 }
 
 fn new_id() -> String {
-    format!("d{}", &forkrail_common::random_hex(8)[..15])
+    format!("d{}", &orbit_common::random_hex(8)[..15])
 }
 
 fn check_name(name: &str) -> Result<()> {
@@ -1095,7 +1095,7 @@ async fn make(partner: Partner, creds: &Creds, name: &str, region: &str, setup: 
         Partner::Supabase => {
             let org = creds.org.as_deref().context("link Supabase again: its organization isn't known")?;
             // Its database password: Supabase's API never gives it back, so it's kept in SSM.
-            let password = forkrail_common::random_hex(16);
+            let password = orbit_common::random_hex(16);
             let body = json!({"name": name, "organization_slug": org, "db_pass": password, "region": place});
             let made = api.call(Method::POST, "/projects", Some(body)).await?;
             let id = made["ref"].as_str().or_else(|| made["id"].as_str()).context("Supabase made no project ref")?.to_owned();
@@ -1151,7 +1151,7 @@ async fn make(partner: Partner, creds: &Creds, name: &str, region: &str, setup: 
                     tokio::time::sleep(std::time::Duration::from_secs(2)).await;
                     ready = api.call(Method::GET, &format!("/databases/{database}"), None).await.is_ok_and(|d| d["data"]["status"].as_str() == Some("ready"));
                 }
-                let made = api.call(Method::POST, &format!("/databases/{database}/connections"), Some(json!({"name": "forkrail"}))).await;
+                let made = api.call(Method::POST, &format!("/databases/{database}/connections"), Some(json!({"name": "orbit"}))).await;
                 strings = made.ok().and_then(|c| given(&c["data"]));
             }
             let (direct, pooled) = strings.context("Prisma made the database but gave no connection string: delete it in Prisma Console and try again")?;
@@ -1171,7 +1171,7 @@ async fn make(partner: Partner, creds: &Creds, name: &str, region: &str, setup: 
             let group = match here {
                 Some(g) => g["name"].as_str().context("Turso gave a group no name")?.to_owned(),
                 None => {
-                    let named = if groups.is_empty() { "default".to_owned() } else { format!("forkrail-{}", place.trim_start_matches("aws-")) };
+                    let named = if groups.is_empty() { "default".to_owned() } else { format!("orbit-{}", place.trim_start_matches("aws-")) };
                     let (status, answer) = api.exchange(Method::POST, &format!("/organizations/{org}/groups"), Some(json!({"name": named, "location": place}))).await?;
                     if !(200..300).contains(&status) {
                         let elsewhere = groups.iter().filter_map(|g| g["primary"].as_str()).collect::<Vec<_>>().join(", ");
@@ -1198,7 +1198,7 @@ async fn make_here(ctx: &Ctx, name: &str) -> Result<Made> {
     if !place::on_server() {
         bail!("a database of the install's own is for one on a server: pick a provider");
     }
-    let password = forkrail_common::random_hex(24);
+    let password = orbit_common::random_hex(24);
     let made = server_care::ask(ctx, json!({"op": "postgres_make", "name": name, "password": password})).await?;
     let external = made["name"].as_str().context("the server gave the database no name")?.to_owned();
     Ok(Made { external, extra: BTreeMap::new(), secret: Some(password), warning: None })
@@ -1679,7 +1679,7 @@ mod tests {
         let op: DbOp = serde_json::from_value(json!({"op": "delete", "id": "d0123456789abcde"})).unwrap();
         assert!(matches!(op, DbOp::Delete { partner: false, .. }), "kept at the partner unless asked");
         assert!(serde_json::from_value::<DbOp>(json!({"op": "create", "kind": "mysql", "partner": "neon", "name": "x"})).is_err());
-        assert!(serde_json::from_value::<DbOp>(json!({"op": "link", "partner": "forkrail", "key": "x"})).is_err());
+        assert!(serde_json::from_value::<DbOp>(json!({"op": "link", "partner": "orbit", "key": "x"})).is_err());
     }
 
     #[test]
@@ -1945,12 +1945,12 @@ mod tests {
     #[test]
     fn the_file_and_secrets_are_the_installs_or_a_teams() {
         assert_eq!(team_key(None), "state/databases/install.json");
-        assert_eq!(link_param(None, Partner::Upstash), "/forkrail/databases/install/links/upstash");
-        assert_eq!(db_param(None, "d0123456789abcde"), "/forkrail/databases/install/db/d0123456789abcde");
-        // A team's, on an install shared by several: as Forkrail Cloud names them.
+        assert_eq!(link_param(None, Partner::Upstash), "/orbit/databases/install/links/upstash");
+        assert_eq!(db_param(None, "d0123456789abcde"), "/orbit/databases/install/db/d0123456789abcde");
+        // A team's, on an install shared by several: as Orbit Cloud names them.
         assert_eq!(team_key(Some(7)), "state/databases/team-7.json");
-        assert_eq!(link_param(Some(7), Partner::Upstash), "/forkrail/databases/7/links/upstash");
-        assert_eq!(db_param(Some(7), "d0123456789abcde"), "/forkrail/databases/7/db/d0123456789abcde");
+        assert_eq!(link_param(Some(7), Partner::Upstash), "/orbit/databases/7/links/upstash");
+        assert_eq!(db_param(Some(7), "d0123456789abcde"), "/orbit/databases/7/db/d0123456789abcde");
         assert!(team_key(None).starts_with(FILES_PREFIX) && team_key(Some(7)).starts_with(FILES_PREFIX), "a deleted project is looked for in both");
         let db = Database {
             id: "d0123456789abcde".into(),

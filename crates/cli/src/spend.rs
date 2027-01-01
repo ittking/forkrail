@@ -11,7 +11,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Result, bail};
-use forkrail_common::routes::{BuildSpend, InstallSpend, ProjectSpend, Routes, SpendPause};
+use orbit_common::routes::{BuildSpend, InstallSpend, ProjectSpend, Routes, SpendPause};
 use serde::{Deserialize, Serialize};
 
 use crate::deploy::Ctx;
@@ -64,7 +64,7 @@ pub enum SpendOp {
     /// A build ended (control, `remote::finished`): what it cost counts toward the project's
     /// month. `build`: the deployment and builder, counted once however often it's said.
     Build { project: String, build: String, month: u32, cost_n: i64 },
-    /// A new install's start (`forkrail install`, once the dashboard is up): the default budget
+    /// A new install's start (`orbit install`, once the dashboard is up): the default budget
     /// ([`default_install`]) unless one is set, and the dashboard kept running at it, so the
     /// team can always reach it to raise the budget.
     Start,
@@ -133,7 +133,7 @@ fn is_zero(n: &f64) -> bool {
 const COUNTED_BUILDS: usize = 20;
 
 pub fn view(routes: &Routes) -> View {
-    let month = forkrail_common::prices::month_of(crate::state::now_secs());
+    let month = orbit_common::prices::month_of(crate::state::now_secs());
     View {
         install_dollars: routes.spend.as_ref().map(|s| s.budget_n as f64 / NANO),
         install_auto: routes.spend.as_ref().is_some_and(|s| s.auto),
@@ -188,7 +188,7 @@ pub fn apply(routes: &mut Routes, op: &SpendOp, now: &str, reserved: &BTreeMap<S
             if routes.spend.is_none() {
                 routes.spend = Some(default_install());
             }
-            entry(routes, forkrail_common::install::DASHBOARD_PROJECT, &mut |s| s.exempt = true);
+            entry(routes, orbit_common::install::DASHBOARD_PROJECT, &mut |s| s.exempt = true);
         }
         SpendOp::MonthEnd { month, spent_n } => {
             if let Some(s) = routes.spend.as_mut()
@@ -334,7 +334,7 @@ pub async fn run(ctx: &Ctx, op: SpendOp) -> Result<View> {
     if matches!(op, SpendOp::Pause { .. } | SpendOp::Paused { .. }) {
         let home = &ctx.lambda_in(&ctx.install.home_region).client;
         for project in paused.iter().filter(|p| !reserved.contains_key(*p)) {
-            let function = forkrail_common::install::function_name(project);
+            let function = orbit_common::install::function_name(project);
             if let Ok(out) = home.get_function_concurrency().function_name(&function).send().await
                 && let Some(n) = out.reserved_concurrent_executions().filter(|n| *n > 0)
             {
@@ -391,7 +391,7 @@ async fn regions(ctx: &Ctx) -> Result<BTreeSet<String>> {
 /// Set (`Some(0)`) or clear the function's reserved concurrency in each region it's in. A region
 /// without it is skipped; a failure is said and left (the routers refuse the project anyway).
 async fn concurrency(ctx: &Ctx, regions: &BTreeSet<String>, project: &str, reserved: Option<i32>) {
-    let function = forkrail_common::install::function_name(project);
+    let function = orbit_common::install::function_name(project);
     for region in regions {
         let client = &ctx.lambda_in(region).client;
         let done = match reserved {
@@ -433,7 +433,7 @@ mod tests {
         apply(&mut routes, &SpendOp::Start, "t", &none()).unwrap();
         let v = view(&routes);
         assert_eq!((v.install_dollars, v.install_auto), (Some(DEFAULT_INSTALL_DOLLARS), true));
-        assert!(v.projects.iter().any(|p| p.project == forkrail_common::install::DASHBOARD_PROJECT && p.exempt));
+        assert!(v.projects.iter().any(|p| p.project == orbit_common::install::DASHBOARD_PROJECT && p.exempt));
         // A budget someone set stays as it is.
         apply(&mut routes, &SpendOp::SetInstall { dollars: 50.0 }, "t", &none()).unwrap();
         apply(&mut routes, &SpendOp::Start, "t", &none()).unwrap();
@@ -520,16 +520,16 @@ mod tests {
     fn builds_count_once_each_in_their_month() {
         let mut routes = Routes::default();
         let build = |id: &str, month, n| SpendOp::Build { project: "shop".into(), build: id.into(), month, cost_n: n };
-        apply(&mut routes, &build("a1:forkrail-builder", 202611, 30_000_000), "t", &none()).unwrap();
-        apply(&mut routes, &build("a1:forkrail-builder", 202611, 30_000_000), "t", &none()).unwrap();
-        apply(&mut routes, &build("a1:forkrail-builder-large", 202611, 60_000_000), "t", &none()).unwrap();
+        apply(&mut routes, &build("a1:orbit-builder", 202611, 30_000_000), "t", &none()).unwrap();
+        apply(&mut routes, &build("a1:orbit-builder", 202611, 30_000_000), "t", &none()).unwrap();
+        apply(&mut routes, &build("a1:orbit-builder-large", 202611, 60_000_000), "t", &none()).unwrap();
         let s = routes.projects["shop"].spend.clone().unwrap();
         assert_eq!((s.builds_n(202611), s.builds_n(202612)), (90_000_000, 0), "the same notice twice counts once; the large builder's run is its own");
         // A new month starts again.
-        apply(&mut routes, &build("b2:forkrail-builder", 202612, 10_000_000), "t", &none()).unwrap();
+        apply(&mut routes, &build("b2:orbit-builder", 202612, 10_000_000), "t", &none()).unwrap();
         assert_eq!(routes.projects["shop"].spend.as_ref().unwrap().builds_n(202612), 10_000_000);
         for i in 0..30 {
-            apply(&mut routes, &build(&format!("c{i}:forkrail-builder"), 202612, 1), "t", &none()).unwrap();
+            apply(&mut routes, &build(&format!("c{i}:orbit-builder"), 202612, 1), "t", &none()).unwrap();
         }
         assert_eq!(routes.projects["shop"].spend.as_ref().unwrap().builds.as_ref().unwrap().counted.len(), COUNTED_BUILDS);
     }

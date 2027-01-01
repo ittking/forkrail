@@ -1,5 +1,5 @@
 /*
- * The Live traffic tab with FORKRAIL_DATA=sample: five minutes of requests
+ * The Live traffic tab with ORBIT_DATA=sample: five minutes of requests
  * made up ten seconds at a time from a seed, so a reload shows the same
  * window and each refresh moves it on, as the live one does.
  */
@@ -38,7 +38,7 @@ const PROJECTS = [
   { name: 'bookings', share: 0.1, ms: 590 },
   { name: 'docs-site', share: 0.09, ms: 24 },
   { name: 'rentals', share: 0.07, ms: 520 },
-  { name: 'forkrail-web', share: 0.05, ms: 60 },
+  { name: 'orbit-web', share: 0.05, ms: 60 },
   { name: 'reviews', share: 0.03, ms: 470 },
 ]
 

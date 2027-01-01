@@ -1,6 +1,6 @@
 //! A project's firewall, and the install's: changed from the dashboard, the CLI or the API (all
 //! through here), as Vercel's firewall configuration is. The configuration's shape and how the
-//! routers judge requests by it are in `forkrail_common::firewall`.
+//! routers judge requests by it are in `orbit_common::firewall`.
 //!
 //! Every change makes a new version, staged as a draft: it does nothing until it's published.
 //! `diff` shows what publishing would change; publishing (or restoring an older version) copies the
@@ -20,11 +20,11 @@ use std::collections::BTreeMap;
 use std::net::IpAddr;
 
 use anyhow::{Context, Result, bail};
-use forkrail_common::firewall::{Config, Decision, Firewall, Hit, IpRule, Limiter, RateSpec, Request, Rule, Verdict};
-use forkrail_common::install::project_key;
-use forkrail_common::firewall::Cidr;
-use forkrail_common::routes::{MAX_SYSTEM_BYPASS, Routes, SHIELD_DEFAULTS, ShieldLimits, SystemBypass, normalize_host};
-use forkrail_common::statics::firewall_key;
+use orbit_common::firewall::{Config, Decision, Firewall, Hit, IpRule, Limiter, RateSpec, Request, Rule, Verdict};
+use orbit_common::install::project_key;
+use orbit_common::firewall::Cidr;
+use orbit_common::routes::{MAX_SYSTEM_BYPASS, Routes, SHIELD_DEFAULTS, ShieldLimits, SystemBypass, normalize_host};
+use orbit_common::statics::firewall_key;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -208,15 +208,15 @@ async fn read_config(ctx: &Ctx, version: Option<&Version>) -> Result<Config> {
 
 /// Store `config` as a new staged version; `base` is the version the change started from.
 async fn stage(ctx: &Ctx, scope: Option<&str>, mut config: Config, base: Option<String>, actor: Option<&str>, note: String) -> Result<Value> {
-    forkrail_common::rule_groups::tidy(&mut config); // a group's rules side by side
+    orbit_common::rule_groups::tidy(&mut config); // a group's rules side by side
     config.assign_ids();
     config.validate().map_err(anyhow::Error::msg)?;
     let bytes = serde_json::to_vec(&config)?;
-    let sha = forkrail_common::hex(&Sha256::digest(&bytes));
+    let sha = orbit_common::hex(&Sha256::digest(&bytes));
     ctx.store.put_bytes(&firewall_key(&sha), bytes, "application/json").await?;
     let count = config.rules.len() + config.ips.len();
     let version = Version {
-        id: format!("v_{}", forkrail_common::random_hex(6)),
+        id: format!("v_{}", orbit_common::random_hex(6)),
         object: sha,
         program: None,
         count,
@@ -679,7 +679,7 @@ fn change_mitigations(routes: &mut Routes, scope: Option<&str>, op: &FirewallOp,
                 bail!("{} has {MAX_SYSTEM_BYPASS} system bypasses already: remove one first", describe_scope(scope));
             }
             m.system_bypass.push(SystemBypass {
-                id: format!("sb_{}", forkrail_common::random_hex(6)),
+                id: format!("sb_{}", orbit_common::random_hex(6)),
                 source_ip: source,
                 domain,
                 note: note.clone(),
@@ -814,7 +814,7 @@ mod tests {
     fn attack_mode_bypasses_and_the_pause_change_the_table_at_once() {
         let mut routes: Routes = serde_json::from_value(json!({
             "deployments": {"d1": {"project": "api", "function": "f", "qualifier": "1", "target": "production"}},
-            "hosts": {"api.forkrail.com": "d1"},
+            "hosts": {"api.apps.oopc.cc": "d1"},
             "domains": {"api.example.com": {"project": "api"}}
         }))
         .unwrap();

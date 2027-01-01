@@ -184,9 +184,9 @@ impl From<rusqlite::Error> for Refusal {
 }
 
 /// A part asked for what it may not have (`access.rs`): AWS's word for it, and a line in the journal,
-/// since nothing of forkrail's asks for that.
+/// since nothing of orbit's asks for that.
 pub(crate) fn denied(part: Part, what: &str) -> Refusal {
-    warn!(?part, what, "refused: this part of forkrail may not do that");
+    warn!(?part, what, "refused: this part of orbit may not do that");
     Refusal::new("AccessDeniedException", format!("this key may not do {what}"))
 }
 
@@ -214,7 +214,7 @@ pub async fn serve(listener: TcpListener, store: Arc<Store>, access: Arc<Access>
         tokio::spawn(async move {
             let service = hyper::service::service_fn(move |request| {
                 let (store, access) = (store.clone(), access.clone());
-                let waits = request.headers().contains_key(forkrail_common::STORE_WAIT_HEADER);
+                let waits = request.headers().contains_key(orbit_common::STORE_WAIT_HEADER);
                 let counted = (for_s3(&request) && !waits).then(|| underway.subscribe());
                 async move { Ok::<_, std::convert::Infallible>(answer(request, store, access).await.map(|answer| Underway { answer, _counted: counted })) }
             });

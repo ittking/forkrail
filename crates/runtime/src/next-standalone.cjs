@@ -1,16 +1,16 @@
 'use strict'
-// forkrail's part of running Next.js's own server (a build with `output: 'standalone'`, Next 13.5
+// orbit's part of running Next.js's own server (a build with `output: 'standalone'`, Next 13.5
 // to 16). The build puts this file beside Next's generated `server.js`, which stays as built, and
 // starts the app through an entry of its own:
 //
-//   // forkrail-server.mjs
+//   // orbit-server.mjs
 //   import { createRequire } from 'node:module'
 //   import { fileURLToPath } from 'node:url'
-//   const forkrail = createRequire(import.meta.url)('./forkrail-next.cjs')
-//   forkrail.prime()
-//   forkrail.routerFiles()
+//   const orbit = createRequire(import.meta.url)('./orbit-next.cjs')
+//   orbit.prime()
+//   orbit.routerFiles()
 //   await import('./server.js')
-//   forkrail.install(fileURLToPath(new URL('./server.js', import.meta.url)))
+//   orbit.install(fileURLToPath(new URL('./server.js', import.meta.url)))
 //
 // The order matters: `server.js` sets NODE_ENV and loads `next` as it's evaluated, and none of
 // Next's modules may be loaded before it has (15.5's Pages Router breaks otherwise), so `install`
@@ -39,7 +39,7 @@
 //    request, which on Lambda runs at the function's share of a core where the start runs at a
 //    whole one: more than half of the first request's CPU, measured. The shim calls the function
 //    left here once the server listens and holds "ready" until it settles or its deadline comes
-//    (shim.mjs, `forkrail.prime`). In order:
+//    (shim.mjs, `orbit.prime`). In order:
 //    a. One request that runs none of the app's request code. Where the build prerendered Next's
 //       `/_global-error` page (16.x: its own `<html>`, no layout of the app's), that page, asked
 //       for as an on-demand revalidation (`x-prerender-revalidate` with the build's own id), so
@@ -48,7 +48,7 @@
 //       has started up to answer, and the app's middleware isn't run: Next skips it for a
 //       revalidation, and `runMiddleware` here for the secret this request carries.
 //    b. Pages the project named to be rendered at start, where a first visitor would otherwise
-//       wait for the page's first render: `FORKRAIL_PRIME_PATHS=/,/pricing` in its env vars (at
+//       wait for the page's first render: `ORBIT_PRIME_PATHS=/,/pricing` in its env vars (at
 //       most 8). Asked for as a visitor would on the deployment's own URL, middleware included:
 //       only for pages that are safe to render with no visitor.
 //    c. The pages' modules, as Next's own start does (`experimental.preloadEntriesOnStart`), one at
@@ -68,7 +68,7 @@
 //    of them: when it finds none of its own for a path, a listed file is a match, found as Next
 //    finds its own (the base path, the default locale's prefix, a trailing slash, the path as
 //    written or decoded). Next then serves the match, and that answer is the word to the router
-//    to answer with the file (`x-forkrail-static`, `forkrail_common::next::STATIC_HEADER`) with
+//    to answer with the file (`x-orbit-static`, `orbit_common::next::STATIC_HEADER`) with
 //    whatever routing set on the way, and nothing else. Next's `setupFsCheck` and `serveStatic`
 //    are reached as `router-server.js` requires them (their exports can't be changed after
 //    loading), by a hook on `require` that is let go of once it has seen both, before the server
@@ -85,9 +85,9 @@ const HOST = /^(?:[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?(?:\.[a-z0-9_](?:[a-z0-9_-]*
 const LOOPBACK = /^(?:127(?:\.\d{1,3}){3}|\[::1\]|localhost)$/i
 const first = (v) => (Array.isArray(v) ? v[0] : typeof v === 'string' ? v.split(',')[0].trim() : undefined)
 
-const PRIME_HEADER = 'x-forkrail-prime'
+const PRIME_HEADER = 'x-orbit-prime'
 const PRIME_SECRET = randomBytes(16).toString('hex')
-const PRIME_PATH = '/_next/static/forkrail-prime'
+const PRIME_PATH = '/_next/static/orbit-prime'
 const MAX_PRIME_PATHS = 8
 /** The loop over the pages' modules stops once the process holds this share of the function's memory. */
 const PRELOAD_MEMORY_PCT = 40
@@ -162,7 +162,7 @@ function install(serverJs, options = {}) {
   const meta = load('next/dist/server/request-meta')
   const proto = NextNodeServer && NextNodeServer.prototype
   if (!proto || typeof proto.attachRequestMeta !== 'function' || typeof proto.runMiddleware !== 'function') {
-    console.warn('forkrail: this Next.js version has no attachRequestMeta/runMiddleware; request.url will be the local address')
+    console.warn('orbit: this Next.js version has no attachRequestMeta/runMiddleware; request.url will be the local address')
     return false
   }
 
@@ -249,8 +249,8 @@ function ask(host, port, path, headers, deadline) {
   })
 }
 
-/** The pages a project asked to have rendered at start (`FORKRAIL_PRIME_PATHS`). */
-function primePaths(value = process.env.FORKRAIL_PRIME_PATHS) {
+/** The pages a project asked to have rendered at start (`ORBIT_PRIME_PATHS`). */
+function primePaths(value = process.env.ORBIT_PRIME_PATHS) {
   return String(value || '')
     .split(/[\s,]+/)
     .filter((path) => path.startsWith('/') && !path.startsWith('//') && !/[\r\n]/.test(path))
@@ -293,11 +293,11 @@ async function preloadEntries(dist, deadline) {
 // --- 3. Files the router serves ----------------------------------------------------------------
 
 /** Beside `server.js`: the static files the router serves and the package doesn't hold. */
-const ROUTER_FILES = 'forkrail-router-files.txt'
-const STATIC_HEADER = 'x-forkrail-static'
+const ROUTER_FILES = 'orbit-router-files.txt'
+const STATIC_HEADER = 'x-orbit-static'
 /** The root a router's file is "served" from in Next's terms: a folder that never exists, so a
  *  `serveStatic` this hook missed answers 404 as before. */
-const ROUTER_ROOT = '/forkrail-router-files'
+const ROUTER_ROOT = '/orbit-router-files'
 const ROUTER_SERVER = /[\\/]next[\\/]dist[\\/]server[\\/]lib[\\/]router-server\.js$/
 
 let listed = null
@@ -422,7 +422,7 @@ let primes = false
 /** Leave the shim the work to do before the app is called ready. Call before `server.js` is loaded. */
 function prime() {
   primes = true
-  globalThis[Symbol.for('forkrail.prime')] = async ({ host, port, deadline }) => {
+  globalThis[Symbol.for('orbit.prime')] = async ({ host, port, deadline }) => {
     const config = standaloneConfig() || {}
     const base = typeof config.basePath === 'string' ? config.basePath : ''
     const dist = path.resolve(appDir, typeof config.distDir === 'string' ? config.distDir : '.next')
@@ -434,7 +434,7 @@ function prime() {
     const done = { request: `${page} ${await ask(host, port, base + page, own, deadline)}` }
     // b. What the project asked for, as a visitor of the deployment's own URL would.
     const site = HOST.test(process.env.VERCEL_URL || '') ? process.env.VERCEL_URL : 'localhost'
-    const visitor = { host: site, 'x-forwarded-host': site, 'x-forwarded-proto': 'https', 'x-forwarded-port': '443', 'x-forwarded-for': '127.0.0.1', 'user-agent': 'forkrail-prime' }
+    const visitor = { host: site, 'x-forwarded-host': site, 'x-forwarded-proto': 'https', 'x-forwarded-port': '443', 'x-forwarded-for': '127.0.0.1', 'user-agent': 'orbit-prime' }
     for (const asked of primePaths()) {
       if (Date.now() >= deadline) break
       done[asked] = await ask(host, port, asked, visitor, deadline)

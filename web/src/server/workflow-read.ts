@@ -2,7 +2,7 @@
  * What `live.ts` reads for a project's workflow runs, and how it makes runs of
  * the rows: no I/O here, so the tests run it (test/workflows.test.ts).
  *
- * The rows are `forkrail.workflow_events` (forkrail `deploy/aws/clickhouse/
+ * The rows are `orbit.workflow_events` (orbit `deploy/aws/clickhouse/
  * schema.sql`): one per event of a run, as the app's workflow backend reported
  * each write to the router, with the event's place in the run (`slot`). What a
  * run was given and returned stays in the run's own storage, so it isn't here.
@@ -50,12 +50,12 @@ export const workflowSql = {
             toUnixTimestamp64Milli(min(time)) AS started, toUnixTimestamp64Milli(max(time)) AS last,
             argMax(deployment, slot) AS deployment, argMax(environment, slot) AS environment,
             groupArray(${MARK_EVENTS})((slot, event, correlation)) AS events
-     FROM forkrail.workflow_events WHERE project = {project:String} AND ${since}
+     FROM orbit.workflow_events WHERE project = {project:String} AND ${since}
      GROUP BY run ORDER BY started DESC LIMIT ${LIST_MAX}`,
-  counts: `SELECT s, count() AS n FROM (SELECT run, ${STATUS} AS s FROM forkrail.workflow_events WHERE project = {project:String} AND ${since} GROUP BY run) GROUP BY s`,
-  workflows: `SELECT DISTINCT workflow FROM forkrail.workflow_events WHERE project = {project:String} AND ${since} AND workflow != '' ORDER BY workflow LIMIT 200`,
+  counts: `SELECT s, count() AS n FROM (SELECT run, ${STATUS} AS s FROM orbit.workflow_events WHERE project = {project:String} AND ${since} GROUP BY run) GROUP BY s`,
+  workflows: `SELECT DISTINCT workflow FROM orbit.workflow_events WHERE project = {project:String} AND ${since} AND workflow != '' ORDER BY workflow LIMIT 200`,
   run: `SELECT toUnixTimestamp64Milli(time) AS at, slot, event, step, correlation, status, workflow, deployment, environment, until, bytes
-     FROM forkrail.workflow_events WHERE project = {project:String} AND run = {run:String} AND ${since}
+     FROM orbit.workflow_events WHERE project = {project:String} AND run = {run:String} AND ${since}
      ORDER BY slot, time LIMIT ${EVENTS_MAX}`,
 }
 

@@ -14,7 +14,7 @@ import { dirname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const SHIM = process.env.FORKRAIL_TEST_SHIM ?? fileURLToPath(new URL('./shim.mjs', import.meta.url));
+const SHIM = process.env.ORBIT_TEST_SHIM ?? fileURLToPath(new URL('./shim.mjs', import.meta.url));
 const READER = fileURLToPath(new URL('./module-pack.cjs', import.meta.url));
 const MAKER = fileURLToPath(new URL('../../cli/src/modulepack.mjs', import.meta.url));
 const NODE = process.versions.node.split('.')[0];
@@ -62,7 +62,7 @@ say('a syntax error', () => require('./broken'));
 say('a shebang', () => require('./tool').name);
 say('not ascii', () => require('./words').word);
 say('an es module', () => require('./esm.mjs').name);
-say('its options', () => [process.env.NODE_OPTIONS || null, process.env.FORKRAIL_MODULE_PACK_FILE, Object.getOwnPropertySymbols(globalThis).filter((s) => String(s).includes('Pack')).length]);
+say('its options', () => [process.env.NODE_OPTIONS || null, process.env.ORBIT_MODULE_PACK_FILE, Object.getOwnPropertySymbols(globalThis).filter((s) => String(s).includes('Pack')).length]);
 say('an es module by its syntax', () => require('./syntax').name);
 module.exports = http.createServer(async (req, res) => {
   if (req.url === '/late') return res.end(require('./late').name);
@@ -107,7 +107,7 @@ let app;
 let pack;
 
 before(() => {
-  task = realpathSync(mkdtempSync(join(tmpdir(), 'forkrail-module-pack-')));
+  task = realpathSync(mkdtempSync(join(tmpdir(), 'orbit-module-pack-')));
   app = join(task, 'app');
   pack = join(task, 'modules.pack');
   for (const [name, text] of Object.entries(FILES)) {
@@ -132,9 +132,9 @@ async function start(env = {}) {
     env: {
       ...process.env,
       ...others,
-      NODE_OPTIONS: env.FORKRAIL_MODULE_PACK_FILE ? `--require=${READER} ${NODE_OPTIONS}` : NODE_OPTIONS,
+      NODE_OPTIONS: env.ORBIT_MODULE_PACK_FILE ? `--require=${READER} ${NODE_OPTIONS}` : NODE_OPTIONS,
       PORT: '0',
-      FORKRAIL_CONTROL_FD: '3',
+      ORBIT_CONTROL_FD: '3',
     },
     stdio: ['ignore', 'pipe', 'pipe', 'pipe'],
   });
@@ -157,7 +157,7 @@ async function start(env = {}) {
     get: (path) =>
       new Promise((resolve, reject) => {
         http
-          .get({ host: '127.0.0.1', port: listening.port, path, headers: { 'x-forkrail-request-id': 'abc' } }, (res) => {
+          .get({ host: '127.0.0.1', port: listening.port, path, headers: { 'x-orbit-request-id': 'abc' } }, (res) => {
             let text = '';
             res.setEncoding('utf8').on('data', (d) => (text += d)).on('end', () => resolve(text));
           })
@@ -176,14 +176,14 @@ async function answers(env) {
   }
 }
 
-const WITH = () => ({ FORKRAIL_MODULE_PACK_FILE: pack });
+const WITH = () => ({ ORBIT_MODULE_PACK_FILE: pack });
 const read = (said) => Number(/(\d+) modules read from the module pack/.exec(said ?? '')?.[1] ?? 0);
 
 test('an app is the same with its module pack as without', async () => {
   const made = make();
   assert.ok(made.files >= 20, JSON.stringify(made));
   assert.deepEqual(readFileSync(pack), (make({}, `${pack}.again`), readFileSync(`${pack}.again`)), 'the same app makes the same pack');
-  const secret = { FORKRAIL_CODE_CACHE_SECRET: 'a'.repeat(32) };
+  const secret = { ORBIT_CODE_CACHE_SECRET: 'a'.repeat(32) };
   const [plain, packed, both] = await Promise.all([answers(), answers(WITH()), answers({ ...WITH(), ...secret })]);
   assert.equal(read(plain.said), 0);
   assert.ok(read(packed.said) >= 18, packed.said);
@@ -250,12 +250,12 @@ test('a pack that is broken, or for another Node, is as none', async () => {
     Object.entries(broken).map(async ([what, bytes], i) => {
       const file = join(task, `broken-${i}.pack`);
       writeFileSync(file, bytes);
-      const got = await answers({ FORKRAIL_MODULE_PACK_FILE: file });
+      const got = await answers({ ORBIT_MODULE_PACK_FILE: file });
       assert.equal(read(got.said), 0, what);
       assert.deepEqual({ ...got, said: undefined }, { ...plain, said: undefined }, what);
     }),
   );
-  const gone = await answers({ FORKRAIL_MODULE_PACK_FILE: join(task, 'gone.pack') });
+  const gone = await answers({ ORBIT_MODULE_PACK_FILE: join(task, 'gone.pack') });
   assert.deepEqual(gone, plain);
 });
 

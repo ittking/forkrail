@@ -62,7 +62,7 @@ mod tests {
 
     #[test]
     fn a_secret_opens_only_where_it_was_sealed_and_with_its_key() {
-        let dir = std::env::temp_dir().join(format!("forkrail-seal-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbit-seal-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let _ = std::fs::remove_file(dir.join(FILE));
         assert!(Seal::open(&dir, false).is_err());

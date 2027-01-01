@@ -10,7 +10,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import forkrail_log  # noqa: E402 - beside this file on the instance
+import orbit_log  # noqa: E402 - beside this file on the instance
 
 
 EVENTS = ["spawning worker", "worker connected", "retiring worker", "spawn failed", "worker died",
@@ -28,7 +28,7 @@ events, requests = collections.Counter(), []
 # Invocations open per pool, from spawn to end, and the most at once.
 live, peak = collections.Counter(), collections.Counter()
 spawns = []
-for line in forkrail_log.lines(sys.argv[1]):
+for line in orbit_log.lines(sys.argv[1]):
     spawns += [int(v) for v in re.findall(r"spawn_ms=(\d+)", line)]
     events.update(e for e in EVENTS if e in line)
     kv = {k: v.strip('"') for k, v in fields.findall(line)}

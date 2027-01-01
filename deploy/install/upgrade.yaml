@@ -1,21 +1,21 @@
 AWSTemplateFormatVersion: "2010-09-09"
-# The install's upgrader, forkrail-upgrade: what the dashboard's Upgrade and Go back buttons start,
-# through forkrail-control, so an owner can move the install to a newer release (or back to the one
+# The install's upgrader, orbit-upgrade: what the dashboard's Upgrade and Go back buttons start,
+# through orbit-control, so an owner can move the install to a newer release (or back to the one
 # before) with no computer left running. It runs control's own code (crates/control) in its
-# upgrader mode, which runs the same steps as `forkrail upgrade` in a terminal
+# upgrader mode, which runs the same steps as `orbit upgrade` in a terminal
 # (crates/cli/src/install/upgrade.rs): copy the release into the account, update the stacks, the
 # log server, the router (blue/green, behind a health check), the functions and the dashboard, and
 # go back by itself where a part doesn't come up. It stops before Lambda's 15 minutes and goes on in
 # a new invocation of itself.
 #
-# What it takes: only a release whose .sha256 is signed with forkrail's release key, built into its
+# What it takes: only a release whose .sha256 is signed with orbit's release key, built into its
 # code (crates/cli/src/install/sign.rs), and only one newer than the install. Who can start it: the
 # control function, for an owner (crates/control `upgrade`), Scheduler once a day to look for a
 # newer release (op `check`, which changes nothing but state/latest.json), itself, and the account's
 # administrators through IAM. The routers' role is refused it (install-roles.yaml).
 #
-# What it can do: what `forkrail install` does to forkrail's own stacks, roles, functions, queues,
-# tables, keys and machines, all named forkrail-*. Since that includes giving a forkrail-* role any
+# What it can do: what `orbit install` does to orbit's own stacks, roles, functions, queues,
+# tables, keys and machines, all named orbit-*. Since that includes giving a orbit-* role any
 # policy, it is as strong as an administrator of the account, as the installer is: treat starting
 # it as an administrator's act. So nothing else may run as its role: control's IAM refuses passing
 # it to a function (control.yaml NeverPassOwnRoles), the CLI refuses it as a project's role
@@ -24,8 +24,8 @@ AWSTemplateFormatVersion: "2010-09-09"
 # A release whose stacks need a right this role lacks lists it below: an upgrade applies this stack
 # first (upgrade.rs `access`), so the rest runs with the new release's rights.
 #
-#   Made by `forkrail install` and `forkrail upgrade`; not applied by hand.
-Description: forkrail's upgrader, which moves the install to a newer signed release when an owner asks in the dashboard.
+#   Made by `orbit install` and `orbit upgrade`; not applied by hand.
+Description: orbit's upgrader, which moves the install to a newer signed release when an owner asks in the dashboard.
 Metadata:
   AWSToolsMetrics:
     AWSAgentToolkit: aws-cloudformation@3
@@ -33,21 +33,21 @@ Metadata:
 Parameters:
   CodeKey:
     Type: String
-    AllowedPattern: "control/forkrail-control-[0-9a-f]{16}\\.zip"
+    AllowedPattern: "control/orbit-control-[0-9a-f]{16}\\.zip"
     Description: "Control's zip in the install's bucket (the upgrader is control's code in upgrader mode)."
   ControlRole:
     Type: String
-    Default: forkrail-control
+    Default: orbit-control
     AllowedPattern: "[A-Za-z0-9+=,.@_-]{1,64}"
     Description: The role that may start an upgrade, for an owner.
   ReleasesUrl:
     Type: String
-    Default: https://github.com/forkrail/forkrail/releases
-    AllowedPattern: "(https://[A-Za-z0-9./_-]+|s3://forkrail-artifacts-[0-9]{12}/[A-Za-z0-9./_-]+)"
+    Default: https://github.com/ittking/orbit/releases
+    AllowedPattern: "(https://[A-Za-z0-9./_-]+|s3://orbit-artifacts-[0-9]{12}/[A-Za-z0-9./_-]+)"
     Description: >-
-      Where releases are published: <url>/latest/download/forkrail-latest.json says the newest,
+      Where releases are published: <url>/latest/download/orbit-latest.json says the newest,
       <url>/download/v<version>/ holds each. An s3:// place must be in the install's own bucket
-      (a test release). Every release is checked against forkrail's signature wherever it's from.
+      (a test release). Every release is checked against orbit's signature wherever it's from.
   MemorySize:
     Type: Number
     Default: 1024
@@ -67,14 +67,14 @@ Resources:
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
-      LogGroupName: /aws/lambda/forkrail-upgrade
+      LogGroupName: /aws/lambda/orbit-upgrade
       RetentionInDays: 365
 
   Role:
     Type: AWS::IAM::Role
     Properties:
-      RoleName: forkrail-upgrade
-      Description: "forkrail upgrader: forkrail's own stacks, roles, functions, tables, keys and machines, as the installer changes them."
+      RoleName: orbit-upgrade
+      Description: "orbit upgrader: orbit's own stacks, roles, functions, tables, keys and machines, as the installer changes them."
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -85,7 +85,7 @@ Resources:
               StringEquals:
                 aws:SourceAccount: !Ref AWS::AccountId
       Policies:
-        - PolicyName: forkrail-upgrade
+        - PolicyName: orbit-upgrade
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
@@ -99,53 +99,53 @@ Resources:
                 Effect: Allow
                 Action: s3:*
                 Resource:
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/*
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}-*
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}-*/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}-*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}-*/*
                   # The audit trail's bucket (state.yaml).
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-audit-${AWS::AccountId}*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-audit-${AWS::AccountId}*
                   # Queues' bucket (queues.yaml): made, and its rules kept, by its stack.
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-queue-${AWS::AccountId}-*
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-queue-${AWS::AccountId}-*/*
-              # forkrail's stacks, in the home region and (spending limit, cost tag) us-east-1.
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-queue-${AWS::AccountId}-*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-queue-${AWS::AccountId}-*/*
+              # orbit's stacks, in the home region and (spending limit, cost tag) us-east-1.
               - Sid: Stacks
                 Effect: Allow
                 Action: cloudformation:*
                 Resource:
-                  - !Sub arn:${AWS::Partition}:cloudformation:*:${AWS::AccountId}:stack/forkrail-*/*
-                  - !Sub arn:${AWS::Partition}:cloudformation:*:${AWS::AccountId}:changeSet/forkrail-*/*
+                  - !Sub arn:${AWS::Partition}:cloudformation:*:${AWS::AccountId}:stack/orbit-*/*
+                  - !Sub arn:${AWS::Partition}:cloudformation:*:${AWS::AccountId}:changeSet/orbit-*/*
               # What the stacks are made of, by name.
               - Sid: OwnRoles
                 Effect: Allow
                 Action: iam:*
                 Resource:
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-*
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:instance-profile/forkrail-*
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/forkrail-*
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-*
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:instance-profile/orbit-*
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/orbit-*
               - Sid: OwnFunctions
                 Effect: Allow
                 Action: lambda:*
                 Resource:
-                  - !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:forkrail-*
-                  - !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:layer:forkrail-*
+                  - !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:orbit-*
+                  - !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:layer:orbit-*
                   - !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:event-source-mapping:*
               - Sid: OwnQueuesTopicsTablesSchedules
                 Effect: Allow
                 Action: [sqs:*, sns:*, dynamodb:*, scheduler:*, events:*, cloudwatch:*, logs:*, ecr:*, cloudtrail:*]
                 Resource:
-                  - !Sub arn:${AWS::Partition}:sqs:*:${AWS::AccountId}:forkrail-*
-                  - !Sub arn:${AWS::Partition}:sns:*:${AWS::AccountId}:forkrail-*
-                  - !Sub arn:${AWS::Partition}:dynamodb:*:${AWS::AccountId}:table/forkrail-*
-                  - !Sub arn:${AWS::Partition}:scheduler:*:${AWS::AccountId}:schedule-group/forkrail*
-                  - !Sub arn:${AWS::Partition}:scheduler:*:${AWS::AccountId}:schedule/forkrail*
-                  - !Sub arn:${AWS::Partition}:events:*:${AWS::AccountId}:rule/forkrail-*
-                  - !Sub arn:${AWS::Partition}:cloudwatch:*:${AWS::AccountId}:alarm:forkrail-*
-                  - !Sub arn:${AWS::Partition}:logs:*:${AWS::AccountId}:log-group:/aws/lambda/forkrail-*
-                  - !Sub arn:${AWS::Partition}:logs:*:${AWS::AccountId}:log-group:/forkrail/*
-                  - !Sub arn:${AWS::Partition}:ecr:*:${AWS::AccountId}:repository/forkrail-*
-                  - !Sub arn:${AWS::Partition}:cloudtrail:*:${AWS::AccountId}:trail/forkrail-*
-              # forkrail's keys (env vars, state, the install's secrets, notifications, the
+                  - !Sub arn:${AWS::Partition}:sqs:*:${AWS::AccountId}:orbit-*
+                  - !Sub arn:${AWS::Partition}:sns:*:${AWS::AccountId}:orbit-*
+                  - !Sub arn:${AWS::Partition}:dynamodb:*:${AWS::AccountId}:table/orbit-*
+                  - !Sub arn:${AWS::Partition}:scheduler:*:${AWS::AccountId}:schedule-group/orbit*
+                  - !Sub arn:${AWS::Partition}:scheduler:*:${AWS::AccountId}:schedule/orbit*
+                  - !Sub arn:${AWS::Partition}:events:*:${AWS::AccountId}:rule/orbit-*
+                  - !Sub arn:${AWS::Partition}:cloudwatch:*:${AWS::AccountId}:alarm:orbit-*
+                  - !Sub arn:${AWS::Partition}:logs:*:${AWS::AccountId}:log-group:/aws/lambda/orbit-*
+                  - !Sub arn:${AWS::Partition}:logs:*:${AWS::AccountId}:log-group:/orbit/*
+                  - !Sub arn:${AWS::Partition}:ecr:*:${AWS::AccountId}:repository/orbit-*
+                  - !Sub arn:${AWS::Partition}:cloudtrail:*:${AWS::AccountId}:trail/orbit-*
+              # orbit's keys (env vars, state, the install's secrets, notifications, the
               # dashboard's tables), by their aliases.
               - Sid: OwnKeys
                 Effect: Allow
@@ -153,11 +153,11 @@ Resources:
                 Resource: "*"
                 Condition:
                   ForAnyValue:StringLike:
-                    kms:ResourceAliases: alias/forkrail-*
+                    kms:ResourceAliases: alias/orbit-*
               - Sid: OwnAliases
                 Effect: Allow
                 Action: [kms:CreateAlias, kms:UpdateAlias, kms:DeleteAlias]
-                Resource: !Sub arn:${AWS::Partition}:kms:*:${AWS::AccountId}:alias/forkrail-*
+                Resource: !Sub arn:${AWS::Partition}:kms:*:${AWS::AccountId}:alias/orbit-*
               # Setting the machines up again (deploy/install/box/*.sh), as the installer does.
               - Sid: Machines
                 Effect: Allow
@@ -165,7 +165,7 @@ Resources:
                 Resource: !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*
                 Condition:
                   StringEquals:
-                    aws:ResourceTag/project: forkrail
+                    aws:ResourceTag/project: orbit
               - Sid: MachinesScript
                 Effect: Allow
                 Action: ssm:SendCommand
@@ -175,7 +175,7 @@ Resources:
                 # By path: a project's env vars, read when the dashboard is published.
                 Action: [ssm:GetParameter, ssm:GetParameters, ssm:GetParametersByPath, ssm:PutParameter, ssm:AddTagsToResource, ssm:DeleteParameter, ssm:DescribeParameters]
                 Resource:
-                  - !Sub arn:${AWS::Partition}:ssm:*:${AWS::AccountId}:parameter/forkrail/*
+                  - !Sub arn:${AWS::Partition}:ssm:*:${AWS::AccountId}:parameter/orbit/*
                   - !Sub arn:${AWS::Partition}:ssm:*::parameter/aws/service/*
               # Looking, which AWS allows only on everything; and what has no name to scope by
               # (a new key, the spending limit's budget and its cost anomaly monitor).
@@ -214,17 +214,17 @@ Resources:
                 Resource: "*"
       Tags:
         - Key: project
-          Value: forkrail
+          Value: orbit
     Metadata:
       com.aws.cloudformation.Context:
-        why: The rights `forkrail install` uses on forkrail's own resources, held by a function only control (for an owner), Scheduler and the account's administrators can start, and which takes only releases signed with forkrail's key.
-        must: Nothing outside forkrail-* names but what AWS allows only on everything. Never callable by the routers, the builder, the workers or the dashboard directly.
+        why: The rights `orbit install` uses on orbit's own resources, held by a function only control (for an owner), Scheduler and the account's administrators can start, and which takes only releases signed with orbit's key.
+        must: Nothing outside orbit-* names but what AWS allows only on everything. Never callable by the routers, the builder, the workers or the dashboard directly.
 
   Function:
     Type: AWS::Lambda::Function
     Properties:
-      FunctionName: forkrail-upgrade
-      Description: forkrail's upgrader (crates/control in upgrader mode). forkrail-control starts it for an owner.
+      FunctionName: orbit-upgrade
+      Description: orbit's upgrader (crates/control in upgrader mode). orbit-control starts it for an owner.
       Runtime: provided.al2023
       Architectures: [arm64]
       Handler: bootstrap
@@ -236,18 +236,18 @@ Resources:
         Size: 2048
       Role: !GetAtt Role.Arn
       Code:
-        S3Bucket: !Sub forkrail-artifacts-${AWS::AccountId}
+        S3Bucket: !Sub orbit-artifacts-${AWS::AccountId}
         S3Key: !Ref CodeKey
       LoggingConfig:
         LogGroup: !Ref LogGroup
         LogFormat: Text
       Environment:
         Variables:
-          FORKRAIL_UPGRADER: "1"
-          FORKRAIL_RELEASES: !Ref ReleasesUrl
+          ORBIT_UPGRADER: "1"
+          ORBIT_RELEASES: !Ref ReleasesUrl
       Tags:
         - Key: project
-          Value: forkrail
+          Value: orbit
 
   # An upgrade that failed isn't tried again by Lambda: the dashboard shows where it stopped, and an
   # owner continues it or goes back.
@@ -269,8 +269,8 @@ Resources:
   CheckRole:
     Type: AWS::IAM::Role
     Properties:
-      RoleName: forkrail-upgrade-check
-      Description: EventBridge Scheduler asks forkrail-upgrade as this role, once a day, whether a newer release is out.
+      RoleName: orbit-upgrade-check
+      Description: EventBridge Scheduler asks orbit-upgrade as this role, once a day, whether a newer release is out.
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -282,9 +282,9 @@ Resources:
               StringEquals:
                 aws:SourceAccount: !Ref AWS::AccountId
               ArnEquals:
-                aws:SourceArn: !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule-group/forkrail
+                aws:SourceArn: !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule-group/orbit
       Policies:
-        - PolicyName: forkrail-upgrade-check
+        - PolicyName: orbit-upgrade-check
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
@@ -293,15 +293,15 @@ Resources:
                 Resource: !GetAtt Function.Arn
       Tags:
         - Key: project
-          Value: forkrail
+          Value: orbit
 
-  # In retention.yaml's group (`forkrail`), made before this stack.
+  # In retention.yaml's group (`orbit`), made before this stack.
   Daily:
     Type: AWS::Scheduler::Schedule
     Properties:
       Name: upgrade-check
-      GroupName: forkrail
-      Description: Looks for a newer forkrail release (changes nothing but state/latest.json).
+      GroupName: orbit
+      Description: Looks for a newer orbit release (changes nothing but state/latest.json).
       ScheduleExpression: cron(41 5 * * ? *)
       ScheduleExpressionTimezone: UTC
       FlexibleTimeWindow:

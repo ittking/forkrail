@@ -21,7 +21,7 @@ async function get(from: URL, host: string, accept: string, deadline: AbortSigna
   for (let hop = 0; hop < 4; hop++) {
     if (url.protocol !== 'https:' || url.hostname !== host) return null
     const signal = AbortSignal.any([deadline, AbortSignal.timeout(6_000)])
-    const res = await fetch(url, { headers: { 'user-agent': 'forkrail-dashboard', accept, 'accept-encoding': 'identity' }, redirect: 'manual', signal })
+    const res = await fetch(url, { headers: { 'user-agent': 'orbit-dashboard', accept, 'accept-encoding': 'identity' }, redirect: 'manual', signal })
     const to = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null
     if (!to) return { res, url }
     await res.body?.cancel().catch(() => {})

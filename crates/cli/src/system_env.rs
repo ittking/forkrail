@@ -1,10 +1,10 @@
 //! System variables: what a deployment's build and its app are told about it, as Vercel tells
 //! them (`VERCEL_ENV`, `VERCEL_URL`, `VERCEL_GIT_*` …, its docs' list read 2026-11-15), so code
-//! moved from Vercel reads what it expects, with forkrail's values; and forkrail's own names for the
-//! main ones (`FORKRAIL_ENV`, `FORKRAIL_URL` …). A project's own variables of the same name win.
+//! moved from Vercel reads what it expects, with orbit's values; and orbit's own names for the
+//! main ones (`ORBIT_ENV`, `ORBIT_URL` …). A project's own variables of the same name win.
 //!
 //! Builds get `build` (build.rs); the app gets `runtime` (publish.rs), and the runtime adds
-//! `VERCEL_REGION` and `FORKRAIL_REGION` itself, since a deployment runs in more than one region.
+//! `VERCEL_REGION` and `ORBIT_REGION` itself, since a deployment runs in more than one region.
 
 use std::collections::BTreeMap;
 
@@ -43,25 +43,25 @@ pub fn runtime(d: &Deployment) -> BTreeMap<String, String> {
     let own_host = reached(&hosts_for(d.project, d.id, d.base_domain, false).remove(0));
     let production = reached(&format!("{}.{}", d.project, d.base_domain));
     let mut env = BTreeMap::new();
-    let mut both = |vercel: &str, forkrail: Option<&str>, value: String| {
-        if let Some(name) = forkrail {
+    let mut both = |vercel: &str, orbit: Option<&str>, value: String| {
+        if let Some(name) = orbit {
             env.insert(name.to_owned(), value.clone());
         }
         env.insert(vercel.to_owned(), value);
     };
     both("VERCEL", None, "1".to_owned());
-    both("VERCEL_ENV", Some("FORKRAIL_ENV"), target.to_owned());
+    both("VERCEL_ENV", Some("ORBIT_ENV"), target.to_owned());
     both("VERCEL_TARGET_ENV", None, target.to_owned());
-    both("VERCEL_URL", Some("FORKRAIL_URL"), own_host);
-    both("VERCEL_PROJECT_PRODUCTION_URL", Some("FORKRAIL_PROJECT_PRODUCTION_URL"), production);
-    both("VERCEL_DEPLOYMENT_ID", Some("FORKRAIL_DEPLOYMENT_ID"), d.id.to_owned());
+    both("VERCEL_URL", Some("ORBIT_URL"), own_host);
+    both("VERCEL_PROJECT_PRODUCTION_URL", Some("ORBIT_PROJECT_PRODUCTION_URL"), production);
+    both("VERCEL_DEPLOYMENT_ID", Some("ORBIT_DEPLOYMENT_ID"), d.id.to_owned());
     both("VERCEL_PROJECT_ID", None, d.project.to_owned());
-    both("VERCEL_PROJECT_NAME", Some("FORKRAIL_PROJECT_NAME"), d.name.to_owned());
+    both("VERCEL_PROJECT_NAME", Some("ORBIT_PROJECT_NAME"), d.name.to_owned());
     if let Some(branch_url) = d.branch_url {
-        both("VERCEL_BRANCH_URL", Some("FORKRAIL_BRANCH_URL"), reached(branch_url));
+        both("VERCEL_BRANCH_URL", Some("ORBIT_BRANCH_URL"), reached(branch_url));
     }
     if d.skew {
-        both(crate::skew::ENV, Some(crate::skew::FORKRAIL_ENV), "1".to_owned());
+        both(crate::skew::ENV, Some(crate::skew::ORBIT_ENV), "1".to_owned());
     }
     if let Some(secret) = d.user.get(BYPASS_SECRET_ENV) {
         both("VERCEL_AUTOMATION_BYPASS_SECRET", None, secret.clone());
@@ -71,8 +71,8 @@ pub fn runtime(d: &Deployment) -> BTreeMap<String, String> {
         both("VERCEL_GIT_PROVIDER", None, "github".to_owned());
         both("VERCEL_GIT_REPO_OWNER", None, owner.to_owned());
         both("VERCEL_GIT_REPO_SLUG", None, slug.to_owned());
-        both("VERCEL_GIT_COMMIT_REF", Some("FORKRAIL_GIT_COMMIT_REF"), git.branch.clone());
-        both("VERCEL_GIT_COMMIT_SHA", Some("FORKRAIL_GIT_COMMIT_SHA"), git.full_sha.clone().unwrap_or_else(|| git.sha.clone()));
+        both("VERCEL_GIT_COMMIT_REF", Some("ORBIT_GIT_COMMIT_REF"), git.branch.clone());
+        both("VERCEL_GIT_COMMIT_SHA", Some("ORBIT_GIT_COMMIT_SHA"), git.full_sha.clone().unwrap_or_else(|| git.sha.clone()));
         both("VERCEL_GIT_COMMIT_MESSAGE", None, cut(&git.message, MAX_MESSAGE_BYTES));
         both("VERCEL_GIT_COMMIT_AUTHOR_NAME", None, git.author.clone().unwrap_or_default());
         both("VERCEL_GIT_PULL_REQUEST_ID", None, String::new());
@@ -114,7 +114,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn as_vercel_names_them_with_forkrail_values() {
+    fn as_vercel_names_them_with_orbit_values() {
         let git = GitCommit {
             repo: "ada/shop".into(),
             branch: "feature/cart".into(),
@@ -126,9 +126,9 @@ mod tests {
         let user: BTreeMap<String, String> = [(BYPASS_SECRET_ENV.to_owned(), "s3cret".to_owned())].into();
         let d = Deployment { project: "shop", name: "shop", id: "a1b2c3d4", target: Target::Preview, base_domain: "example.dev", ports: None, git: Some(&git), branch_url: Some("shop-git-feature-cart.example.dev"), user: &user, skew: true };
         let env = runtime(&d);
-        assert_eq!((env["VERCEL"].as_str(), env["VERCEL_ENV"].as_str(), env["FORKRAIL_ENV"].as_str()), ("1", "preview", "preview"));
+        assert_eq!((env["VERCEL"].as_str(), env["VERCEL_ENV"].as_str(), env["ORBIT_ENV"].as_str()), ("1", "preview", "preview"));
         assert_eq!(env["VERCEL_URL"], "shop-a1b2c3d4.example.dev");
-        assert_eq!(env["FORKRAIL_URL"], env["VERCEL_URL"]);
+        assert_eq!(env["ORBIT_URL"], env["VERCEL_URL"]);
         assert_eq!(env["VERCEL_PROJECT_PRODUCTION_URL"], "shop.example.dev");
         assert_eq!(env["VERCEL_BRANCH_URL"], "shop-git-feature-cart.example.dev");
         assert_eq!((env["VERCEL_DEPLOYMENT_ID"].as_str(), env["VERCEL_PROJECT_NAME"].as_str()), ("a1b2c3d4", "shop"));
@@ -136,7 +136,7 @@ mod tests {
         assert_eq!(env["VERCEL_GIT_COMMIT_SHA"].len(), 40);
         assert_eq!(env["VERCEL_GIT_COMMIT_MESSAGE"].len(), 2048, "cut between characters at 2048 bytes");
         assert_eq!(env["VERCEL_AUTOMATION_BYPASS_SECRET"], "s3cret");
-        assert_eq!((env["VERCEL_SKEW_PROTECTION_ENABLED"].as_str(), env["FORKRAIL_SKEW_PROTECTION_ENABLED"].as_str()), ("1", "1"));
+        assert_eq!((env["VERCEL_SKEW_PROTECTION_ENABLED"].as_str(), env["ORBIT_SKEW_PROTECTION_ENABLED"].as_str()), ("1", "1"));
         // Build-only ones stay out of the app's.
         assert!(!env.contains_key("CI") && !env.contains_key("VERCEL_GIT_PREVIOUS_SHA"));
         let built = build(&d, Some("prev"));
@@ -149,12 +149,12 @@ mod tests {
         assert_eq!(plain["VERCEL_ENV"], "production");
         // Renamed: the app is told its new name; its id and addresses stay the first name's.
         // On a server without a domain: where a visitor really gets to it.
-        let ports = crate::state::Ports { address: "203.0.113.7".into(), of: [("shop-a1b2c3d4.forkrail.internal".to_owned(), 20_000), ("shop.forkrail.internal".to_owned(), 5001)].into() };
-        let env = runtime(&Deployment { ports: Some(&ports), base_domain: "forkrail.internal", ..d });
+        let ports = crate::state::Ports { address: "203.0.113.7".into(), of: [("shop-a1b2c3d4.orbit.internal".to_owned(), 20_000), ("shop.orbit.internal".to_owned(), 5001)].into() };
+        let env = runtime(&Deployment { ports: Some(&ports), base_domain: "orbit.internal", ..d });
         assert_eq!((env["VERCEL_URL"].as_str(), env["VERCEL_PROJECT_PRODUCTION_URL"].as_str()), ("203.0.113.7:20000", "203.0.113.7:5001"));
         assert_eq!(env["VERCEL_BRANCH_URL"], "shop-git-feature-cart.example.dev", "no port, no address");
         let renamed = runtime(&Deployment { name: "store", ..d });
-        assert_eq!((renamed["VERCEL_PROJECT_NAME"].as_str(), renamed["FORKRAIL_PROJECT_NAME"].as_str(), renamed["VERCEL_PROJECT_ID"].as_str()), ("store", "store", "shop"));
+        assert_eq!((renamed["VERCEL_PROJECT_NAME"].as_str(), renamed["ORBIT_PROJECT_NAME"].as_str(), renamed["VERCEL_PROJECT_ID"].as_str()), ("store", "store", "shop"));
         assert_eq!((renamed["VERCEL_URL"].as_str(), renamed["VERCEL_PROJECT_PRODUCTION_URL"].as_str()), ("shop-a1b2c3d4.example.dev", "shop.example.dev"));
         assert_eq!(build_branch_url("shop", "example.dev", Target::Preview, true, Some(&git)).as_deref(), Some("shop-git-feature-cart.example.dev"));
         assert_eq!(build_branch_url("shop", "example.dev", Target::Production, true, Some(&git)), None);

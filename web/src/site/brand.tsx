@@ -1,36 +1,19 @@
 import type { CSSProperties } from 'react'
 import { Globe } from 'lucide-react'
+import { OrbitMark } from '#/components/orbit-mark'
 import { cn } from '#/lib/utils'
 import { useSiteText } from '#/site/localize'
 
-/**
- * Official forkrail mark: 11 rounded squares arranged on a 4x4 grid.
- * Inherits the color of the text around it via currentColor.
- */
-export function ForkrailLogo({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 40 40" fill="currentColor" className={cn('size-5 shrink-0', className)} aria-hidden="true">
-      <rect x="0" y="0" width="8.5" height="8.5" rx="2.1" />
-      <rect x="10.5" y="0" width="8.5" height="8.5" rx="2.1" />
-      <rect x="21" y="0" width="8.5" height="8.5" rx="2.1" />
-      <rect x="31.5" y="0" width="8.5" height="8.5" rx="2.1" />
-      <rect x="0" y="10.5" width="8.5" height="8.5" rx="2.1" />
-      <rect x="10.5" y="10.5" width="8.5" height="8.5" rx="2.1" />
-      <rect x="31.5" y="10.5" width="8.5" height="8.5" rx="2.1" />
-      <rect x="0" y="21" width="8.5" height="8.5" rx="2.1" />
-      <rect x="21" y="21" width="8.5" height="8.5" rx="2.1" />
-      <rect x="0" y="31.5" width="8.5" height="8.5" rx="2.1" />
-      <rect x="31.5" y="31.5" width="8.5" height="8.5" rx="2.1" />
-    </svg>
-  )
+export function OrbitLogo({ className }: { className?: string }) {
+  return <OrbitMark className={cn('size-5', className)} />
 }
 
 export function Wordmark({ className, showBeta = false }: { className?: string; showBeta?: boolean }) {
   const tx = useSiteText()
   return (
     <span className={cn('inline-flex h-6 items-center gap-2.5 text-foreground', className)}>
-      <ForkrailLogo className="size-[18px] text-foreground" />
-      <span className="font-display text-[1.125rem] leading-none font-semibold tracking-[-0.02em]">forkrail</span>
+      <OrbitLogo className="size-[18px] text-foreground" />
+      <span className="font-display text-[1.125rem] leading-none font-semibold tracking-[-0.02em]">orbit</span>
       {showBeta && (
         <span className="rounded-full border border-signal-line bg-signal-soft px-2 py-0.5 font-mono text-[10px] font-medium text-signal-ink">
           {tx('Beta')}

@@ -1,4 +1,4 @@
-//! The changes to a project's groups of custom firewall rules (forkrail-common `rule_groups`),
+//! The changes to a project's groups of custom firewall rules (orbit-common `rule_groups`),
 //! staged and published like any other change to its firewall:
 //!
 //! - `groups.insert` {name, description}: a new group, empty;
@@ -11,8 +11,8 @@
 //! `rules.update` leaves a rule's group as it is (`firewall.rs`). A child of `firewall`.
 
 use anyhow::{Context, Result, bail};
-use forkrail_common::rule_groups::{self, RuleGroup};
-use forkrail_common::firewall::Config;
+use orbit_common::rule_groups::{self, RuleGroup};
+use orbit_common::firewall::Config;
 use serde::Deserialize;
 use serde_json::Value;
 

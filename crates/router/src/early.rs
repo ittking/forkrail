@@ -21,7 +21,7 @@
 //! `HOLD`. A start nobody used then retires by the usual idle rule, and its `invocation` line says
 //! `early="unused"`; its environment stays frozen for the next request, which thaws it.
 //!
-//! Off unless `FORKRAIL_HANDSHAKE_START=1`: a start nobody uses is a cold start (by the rule
+//! Off unless `ORBIT_HANDSHAKE_START=1`: a start nobody uses is a cold start (by the rule
 //! above), billed for its init and its hold, so the default is the author's to set from what it
 //! saves (measured in docs/data/n4).
 

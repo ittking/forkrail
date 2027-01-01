@@ -13,7 +13,7 @@ export const Route = createFileRoute('/_app/projects/$project/schedules/$schedul
     void context.queryClient.prefetchQuery(q.scheduleDetail(params.project, params.schedule))
     void context.queryClient.prefetchQuery(q.scheduleLast(params.project))
   },
-  head: ({ matches, params }) => ({ meta: [{ title: `${params.schedule} – ${initialWorkflowTitle(matches, 'nav.schedules')} – ${projectTitle(matches, params.project)} – forkrail` }] }),
+  head: ({ matches, params }) => ({ meta: [{ title: `${params.schedule} – ${initialWorkflowTitle(matches, 'nav.schedules')} – ${projectTitle(matches, params.project)} – orbit` }] }),
   pendingComponent: SchedulePending,
   component: ProjectSchedule,
 })
@@ -22,7 +22,7 @@ function ProjectSchedule() {
   const { t } = useTranslation()
   const { project, schedule } = Route.useParams()
   const projectName = projectTitle(useMatches(), project)
-  useWorkflowPageTitle(`${schedule} – ${t('nav.schedules')} – ${projectName} – forkrail`)
+  useWorkflowPageTitle(`${schedule} – ${t('nav.schedules')} – ${projectName} – orbit`)
   return (
     <Page>
       <ScheduleDetail key={schedule} project={project} schedule={schedule} />

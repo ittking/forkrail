@@ -1,14 +1,14 @@
-//! `forkrail-control`: the install's control function. The dashboard asks it to change things
+//! `orbit-control`: the install's control function. The dashboard asks it to change things
 //! (promote, roll back, redeploy, a project's function settings, its env vars) and to read a
-//! deployment's files, and it does them with the same code as the CLI (the `forkrail_cli` library),
+//! deployment's files, and it does them with the same code as the CLI (the `orbit_cli` library),
 //! under its own narrow role (deploy/install/control.yaml).
 //!
 //! Nothing reaches it but an IAM-signed Lambda Invoke: it has no URL, and its resource policy lets
 //! in only the dashboard's role (and the account's administrators, through IAM). It does a fixed
 //! list of things, so a dashboard that went wrong can press the dashboard's buttons and nothing
 //! else: it can't name a role for a function, read a production or preview value back, or reach
-//! outside forkrail's own projects. Env var values come in, go to SSM, and are never logged; only
-//! Development's, which no deployment uses, are returned (`env_pull`, for `forkrail env pull`).
+//! outside orbit's own projects. Env var values come in, go to SSM, and are never logged; only
+//! Development's, which no deployment uses, are returned (`env_pull`, for `orbit env pull`).
 //!
 //! An invocation is one JSON object, `{"action": "...", "actor": "who asked", ...}`, answered with
 //! `{"ok": true, "result": ...}` or `{"ok": false, "error": "...", "code": ...}`.
@@ -20,15 +20,15 @@
 //! same goes for a branch deleted there (its previews are removed) and a pull request opened
 //! (it gets the project's comment).
 //!
-//! People signed in from a terminal (`forkrail login`) reach it the same way, through the dashboard's
+//! People signed in from a terminal (`orbit login`) reach it the same way, through the dashboard's
 //! API: it signs the address their source is uploaded to (`upload_url`) and starts the build
 //! (`deploy`), so a deploy needs no AWS credentials. Such a request says `"via": "cli"`.
 //!
-//! It also listens on the builds topic (`forkrail-builds`), where Lambda reports how each of the
+//! It also listens on the builds topic (`orbit-builds`), where Lambda reports how each of the
 //! builder's invocations ended: it publishes what was built, or records why not
-//! (forkrail_cli::remote::finished). Those notices are checked against the deployment's record, since
+//! (orbit_cli::remote::finished). Those notices are checked against the deployment's record, since
 //! the code a build runs can publish to the topic too. One that never comes is made up for: it
-//! looks at every build under way once a minute (forkrail_cli::buildcheck).
+//! looks at every build under way once a minute (orbit_cli::buildcheck).
 //!
 //! The dashboard says who is asking and with what role, and checks the role itself. A request that
 //! names a role is checked against it here too (`permitted`): a developer's stays within previews
@@ -43,32 +43,32 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Result, anyhow};
 use aws_sdk_lambda::types::InvocationType;
-use forkrail_cli::deploy::{self, Ctx, PreviewEnv, PreviewEnvDiffers, Redeploy, Redeployed};
-use forkrail_cli::project::{self, Change};
-use forkrail_cli::connect::{self, Api, Connect, Create, PullRequest, Push, Pushed};
-use forkrail_cli::remote::{PublishOptions, Start};
-use forkrail_cli::source::Archive;
-use forkrail_cli::github::AppOp;
-use forkrail_cli::domains::{self, DomainsOp};
-use forkrail_cli::purge::{self, CacheOp};
-use forkrail_cli::schedules::{self, SchedulesOp};
-use forkrail_cli::protection::{self, ProtectionOp};
-use forkrail_cli::spend::{self, SpendOp};
-use forkrail_cli::skew;
-use forkrail_cli::firewall::{self, FirewallOp};
-use forkrail_cli::retention::{self, RetentionOp};
-use forkrail_cli::project_routing::{self, RedirectsOp, RoutesOp};
-use forkrail_cli::deploy_hooks::{self, DeployHooksOp};
-use forkrail_cli::databases::{self, DbOp};
-use forkrail_cli::queues::{self, QueuesOp};
-use forkrail_cli::workflows::{self, WorkflowsOp};
-use forkrail_cli::drains::{self, DrainsOp};
-use forkrail_cli::edge_config::{self, EdgeConfigOp};
-use forkrail_cli::files::{self, FilesOp};
-use forkrail_cli::{buildcheck, remote, source, templates};
-use forkrail_common::install::BUILDS_TOPIC;
-use forkrail_cli::state::{EnvTarget, GitCommit, Target, Via};
-use forkrail_cli::env as env_vars;
+use orbit_cli::deploy::{self, Ctx, PreviewEnv, PreviewEnvDiffers, Redeploy, Redeployed};
+use orbit_cli::project::{self, Change};
+use orbit_cli::connect::{self, Api, Connect, Create, PullRequest, Push, Pushed};
+use orbit_cli::remote::{PublishOptions, Start};
+use orbit_cli::source::Archive;
+use orbit_cli::github::AppOp;
+use orbit_cli::domains::{self, DomainsOp};
+use orbit_cli::purge::{self, CacheOp};
+use orbit_cli::schedules::{self, SchedulesOp};
+use orbit_cli::protection::{self, ProtectionOp};
+use orbit_cli::spend::{self, SpendOp};
+use orbit_cli::skew;
+use orbit_cli::firewall::{self, FirewallOp};
+use orbit_cli::retention::{self, RetentionOp};
+use orbit_cli::project_routing::{self, RedirectsOp, RoutesOp};
+use orbit_cli::deploy_hooks::{self, DeployHooksOp};
+use orbit_cli::databases::{self, DbOp};
+use orbit_cli::queues::{self, QueuesOp};
+use orbit_cli::workflows::{self, WorkflowsOp};
+use orbit_cli::drains::{self, DrainsOp};
+use orbit_cli::edge_config::{self, EdgeConfigOp};
+use orbit_cli::files::{self, FilesOp};
+use orbit_cli::{buildcheck, remote, source, templates};
+use orbit_common::install::BUILDS_TOPIC;
+use orbit_cli::state::{EnvTarget, GitCommit, Target, Via};
+use orbit_cli::env as env_vars;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
 
@@ -119,7 +119,7 @@ enum Request {
     /// A signed address for a project's source, zipped: `bytes` long, with that SHA-256. S3 takes
     /// that zip there and nothing else.
     UploadUrl { project: String, sha256: String, bytes: u64 },
-    /// Build an uploaded source in the builder and publish it: `forkrail deploy` from someone
+    /// Build an uploaded source in the builder and publish it: `orbit deploy` from someone
     /// signed in. The actor is recorded as the deployer.
     Deploy {
         project: String,
@@ -170,7 +170,7 @@ enum Request {
         /// seconds a visitor waits in line for a busy app (0-60); and another address where the app
         /// runs, for visitors it has no time for. Applied at once; null is the default (no address).
         #[serde(default, deserialize_with = "present")]
-        priority: Option<Option<forkrail_common::busy::Priority>>,
+        priority: Option<Option<orbit_common::busy::Priority>>,
         #[serde(default, deserialize_with = "present")]
         wait_s: Option<Option<u32>>,
         #[serde(default, deserialize_with = "present")]
@@ -207,7 +207,7 @@ enum Request {
         /// ready per region for its production deployment; 0 none, "auto" as many as its busiest
         /// moment of the last day needed (at least 1), null the routers' default.
         #[serde(default, deserialize_with = "present")]
-        keep_warm: Option<Option<forkrail_common::routes::KeepWarm>>,
+        keep_warm: Option<Option<orbit_common::routes::KeepWarm>>,
         /// Web Analytics (the CLI's web_analytics.rs), applied within seconds: on or off.
         #[serde(default)]
         analytics: Option<bool>,
@@ -218,7 +218,7 @@ enum Request {
         regions: Option<Option<Vec<String>>>,
     },
     /// Set env vars (name → value) for each target, or with `branch` (and no targets), for that
-    /// Git branch's previews, over preview's own. A forkrail-control from before branches finds no
+    /// Git branch's previews, over preview's own. A orbit-control from before branches finds no
     /// targets in such a request and refuses it, rather than change preview's values.
     EnvSet {
         project: String,
@@ -236,7 +236,7 @@ enum Request {
         #[serde(default)]
         branch: Option<String>,
     },
-    /// A project's variables for one target, for `forkrail env pull`: Development's values, and
+    /// A project's variables for one target, for `orbit env pull`: Development's values, and
     /// only the names of production's and previews' (env.rs, `pull`); with `branch` (and no
     /// target), the names that branch's previews get.
     EnvPull {
@@ -277,7 +277,7 @@ enum Request {
         workspace: bool,
     },
     GitDisconnect { project: String },
-    /// Make the install's GitHub App, on a server of one's own (elsewhere `forkrail git setup`
+    /// Make the install's GitHub App, on a server of one's own (elsewhere `orbit git setup`
     /// does, on its user's machine).
     GitApp {
         #[serde(flatten)]
@@ -321,7 +321,7 @@ enum Request {
     /// Call a project something else: only the name shown changes, its id and everything under it
     /// stay (the CLI's project.rs `rename`). Its id as `name` puts the first name back.
     ProjectRename { project: String, name: String },
-    /// Remove one deployment that isn't production (`forkrail rm`).
+    /// Remove one deployment that isn't production (`orbit rm`).
     Remove { id: String },
     /// A push to a project's connected repository, as GitHub's webhook told the dashboard: build
     /// that commit. Refused unless the project is connected to that repository.
@@ -518,8 +518,8 @@ async fn spend_paused(ctx: &Ctx, records: &[Value], started: Instant) -> Value {
         // what CloudFront stored of the project goes too. Nothing of the table's changes.
         if let (Some("edge.purge"), Some(project)) = (event["type"].as_str(), payload["project"].as_str()) {
             let about = json!({"project": project});
-            let dropped = match forkrail_cli::deploy::check_project(project) {
-                Ok(()) => forkrail_cli::edge::drop_projects(ctx, &[project.to_owned()].into()).await,
+            let dropped = match orbit_cli::deploy::check_project(project) {
+                Ok(()) => orbit_cli::edge::drop_projects(ctx, &[project.to_owned()].into()).await,
                 Err(e) => Err(e),
             };
             match dropped {
@@ -578,7 +578,7 @@ async fn sent_for_later(ctx: &Ctx, records: &[Value], request: &str, started: In
             continue;
         }
         let about = serde_json::from_str::<Value>(message).unwrap_or_default();
-        match forkrail_cli::codecache::take(ctx, message).await {
+        match orbit_cli::codecache::take(ctx, message).await {
             Ok(None) => {}
             Ok(Some(said)) => {
                 println!("{said}");
@@ -594,11 +594,11 @@ async fn sent_for_later(ctx: &Ctx, records: &[Value], request: &str, started: In
 pub async fn handle(ctx: &Ctx, payload: Value, request: &str) -> Value {
     let started = Instant::now();
     if let Some(records) = payload.get("Records").and_then(Value::as_array) {
-        // SQS: the routers' spend pauses (FORKRAIL_SPEND_QUEUE), what control sent itself for
+        // SQS: the routers' spend pauses (ORBIT_SPEND_QUEUE), what control sent itself for
         // later; SNS: builds' ends.
         let first = |key: &str| records.first().and_then(|r| r.get(key)).and_then(Value::as_str);
         if first("eventSource") == Some("aws:sqs") {
-            if first("eventSourceARN").and_then(|arn| arn.rsplit(':').next()) == Some(forkrail_common::codecache::QUEUE) {
+            if first("eventSourceARN").and_then(|arn| arn.rsplit(':').next()) == Some(orbit_common::codecache::QUEUE) {
                 return sent_for_later(ctx, records, request, started).await;
             }
             return spend_paused(ctx, records, started).await;
@@ -679,12 +679,12 @@ async fn run(ctx: &Ctx, request: Request, actor: Option<&str>, via: Via) -> Resu
         Request::Settings { project, memory_mb, max_duration_s, concurrent, max_inflight, copies, disk_gb, priority, wait_s, overflow, framework, build_command, install_command, output_directory, builds_on_github, auto_assign_domains, skew_protection, skew_max_age_s, skew_threshold, skew_allowed_domains, keep_warm, analytics, regions } => {
             // The function settings, the preset and build settings, auto-assign, skew protection and keep-warm: a project's role and egress stay the CLI's to change.
             let skew = skew::Change { enabled: skew_protection, max_age_s: skew_max_age_s, threshold: skew_threshold, allowed_domains: skew_allowed_domains };
-            let change = Change { memory_mb, max_duration_s, concurrent, max_inflight, copies, disk_gb, framework, build_command, install_command, output_directory, auto_assign_domains, skew, keep_warm, analytics, regions, builds_on_github, busy: forkrail_cli::busy::Change { priority, wait_s, overflow }, ..Default::default() };
+            let change = Change { memory_mb, max_duration_s, concurrent, max_inflight, copies, disk_gb, framework, build_command, install_command, output_directory, auto_assign_domains, skew, keep_warm, analytics, regions, builds_on_github, busy: orbit_cli::busy::Change { priority, wait_s, overflow }, ..Default::default() };
             let p = project::update(ctx, &project, &change, false).await?;
             let skew = skew::get(ctx, &project).await?;
-            let keep = forkrail_cli::warm::keep_view(forkrail_cli::warm::keep_get(ctx, &project).await?);
-            let analytics = forkrail_cli::web_analytics::get(ctx, &project).await?;
-            let busy = if forkrail_cli::place::on_server() { Some(forkrail_cli::busy::get(ctx, &project).await?) } else { None };
+            let keep = orbit_cli::warm::keep_view(orbit_cli::warm::keep_get(ctx, &project).await?);
+            let analytics = orbit_cli::web_analytics::get(ctx, &project).await?;
+            let busy = if orbit_cli::place::on_server() { Some(orbit_cli::busy::get(ctx, &project).await?) } else { None };
             json!({
                 "project": p.name, "memory_mb": p.memory_mb, "max_duration_s": p.max_duration_s, "concurrent": p.concurrent, "max_inflight": p.max_inflight, "copies": p.max_workers, "disk_gb": p.disk_gb, "busy": busy, "framework": p.framework,
                 "build_command": p.build_command, "install_command": p.install_command, "output_directory": p.output_directory,
@@ -741,7 +741,7 @@ async fn run(ctx: &Ctx, request: Request, actor: Option<&str>, via: Via) -> Resu
             json!({"project": project, "was": was.map(|link| link.repo)})
         }
         Request::GitApp { op } => {
-            let said = forkrail_cli::github::from_dashboard(ctx, op).await?;
+            let said = orbit_cli::github::from_dashboard(ctx, op).await?;
             *GITHUB.lock().await = None;
             said
         }
@@ -750,7 +750,7 @@ async fn run(ctx: &Ctx, request: Request, actor: Option<&str>, via: Via) -> Resu
                 Change { framework: Some(Some(slug.clone())), ..Default::default() }.check()?;
             }
             let api = github(ctx).await?;
-            let build = forkrail_cli::build_settings::BuildSettings { build_command, install_command, output_directory };
+            let build = orbit_cli::build_settings::BuildSettings { build_command, install_command, output_directory };
             json!(connect::create(ctx, &api, Create { project, repo, branch, root, workspace, env, actor: actor.map(str::to_owned), framework, build }).await?)
         }
         Request::ProjectDelete { project } => json!(project::delete(ctx, &project).await?),
@@ -789,7 +789,7 @@ async fn run(ctx: &Ctx, request: Request, actor: Option<&str>, via: Via) -> Resu
         Request::Ping => json!({"account": ctx.install.account, "home_region": ctx.install.home_region, "version": env!("CARGO_PKG_VERSION")}),
         // `sets_up`: picking a region that isn't set up sets it up (regions::check_ready), so the
         // dashboard lets it be saved; an older control refused it.
-        Request::Regions => json!({"home_region": ctx.install.home_region, "regions": forkrail_cli::regions::views(ctx).await?, "sets_up": true}),
+        Request::Regions => json!({"home_region": ctx.install.home_region, "regions": orbit_cli::regions::views(ctx).await?, "sets_up": true}),
         Request::Upgrade { op, to, run } => upgrade(ctx, op, to, run, actor).await?,
     })
 }
@@ -802,7 +802,7 @@ async fn daily_stores(ctx: &Ctx) {
         Ok((deleted, failed)) => json!({"deleted": deleted, "failed": failed}),
         Err(e) => json!({"error": format!("{e:#}")}),
     };
-    let gone = match forkrail_cli::connections::forget_gone(ctx).await {
+    let gone = match orbit_cli::connections::forget_gone(ctx).await {
         Ok(gone) => json!(gone),
         Err(e) => json!({"error": format!("{e:#}")}),
     };
@@ -821,16 +821,16 @@ async fn permitted(ctx: &Ctx, role: Option<&str>, request: &Request) -> Result<(
     };
     let target = record.as_ref().filter(|_| role == "developer").map(|r| r.target);
     allowed(role, request, target)?;
-    // A project running as one of forkrail's own roles (the dashboard) acts as the install's
+    // A project running as one of orbit's own roles (the dashboard) acts as the install's
     // owners: how it's reached is theirs too (a routing rule sending its sign-in elsewhere would
     // receive owners' tokens, as its domain would).
     if role != "owner"
         && let Some(project) = configures(request)
     {
-        let record: Option<forkrail_cli::state::Project> =
-            ctx.store.get_value(&forkrail_cli::state::project_key(project)).await.map_err(|e| format!("{e:#}"))?;
-        if record.is_some_and(|p| runs_as_forkrail(p.role.as_deref())) {
-            return Err(format!("{project} runs as one of forkrail's own roles: its routing rules, redirects, firewall, protection and settings are an owner's to change"));
+        let record: Option<orbit_cli::state::Project> =
+            ctx.store.get_value(&orbit_cli::state::project_key(project)).await.map_err(|e| format!("{e:#}"))?;
+        if record.is_some_and(|p| runs_as_orbit(p.role.as_deref())) {
+            return Err(format!("{project} runs as one of orbit's own roles: its routing rules, redirects, firewall, protection and settings are an owner's to change"));
         }
     }
     if role != "owner"
@@ -851,10 +851,10 @@ async fn permitted(ctx: &Ctx, role: Option<&str>, request: &Request) -> Result<(
             _ => None,
         };
         if let Some(project) = project {
-            let record: Option<forkrail_cli::state::Project> =
-                ctx.store.get_value(&forkrail_cli::state::project_key(&project)).await.map_err(|e| format!("{e:#}"))?;
-            if record.is_some_and(|p| runs_as_forkrail(p.role.as_deref())) {
-                return Err(format!("{project} runs as one of forkrail's own roles: which deployment it serves, and the project itself, are an owner's to change"));
+            let record: Option<orbit_cli::state::Project> =
+                ctx.store.get_value(&orbit_cli::state::project_key(&project)).await.map_err(|e| format!("{e:#}"))?;
+            if record.is_some_and(|p| runs_as_orbit(p.role.as_deref())) {
+                return Err(format!("{project} runs as one of orbit's own roles: which deployment it serves, and the project itself, are an owner's to change"));
             }
         }
     }
@@ -864,8 +864,8 @@ async fn permitted(ctx: &Ctx, role: Option<&str>, request: &Request) -> Result<(
     if let Some(project) = changes_code(request).or(redeployed)
         && matches!(role, "developer" | "member")
     {
-        let record: Option<forkrail_cli::state::Project> =
-            ctx.store.get_value(&forkrail_cli::state::project_key(project)).await.map_err(|e| format!("{e:#}"))?;
+        let record: Option<orbit_cli::state::Project> =
+            ctx.store.get_value(&orbit_cli::state::project_key(project)).await.map_err(|e| format!("{e:#}"))?;
         if let Some(p) = record {
             allowed_for_project(role, p.role.as_deref(), !p.egress.is_empty())?;
         }
@@ -882,8 +882,8 @@ async fn permitted(ctx: &Ctx, role: Option<&str>, request: &Request) -> Result<(
         && matches!(role, "developer" | "member")
     {
         for project in connected.map_err(|e| format!("{e:#}"))? {
-            let record: Option<forkrail_cli::state::Project> =
-                ctx.store.get_value(&forkrail_cli::state::project_key(&project)).await.map_err(|e| format!("{e:#}"))?;
+            let record: Option<orbit_cli::state::Project> =
+                ctx.store.get_value(&orbit_cli::state::project_key(&project)).await.map_err(|e| format!("{e:#}"))?;
             if let Some(p) = record {
                 allowed_for_project(role, p.role.as_deref(), !p.egress.is_empty()).map_err(|why| format!("{project} is connected to it: {why}"))?;
             }
@@ -892,10 +892,10 @@ async fn permitted(ctx: &Ctx, role: Option<&str>, request: &Request) -> Result<(
     Ok(())
 }
 
-/// Whether a change to a domain is an owner's: one that a project running as one of forkrail's
+/// Whether a change to a domain is an owner's: one that a project running as one of orbit's
 /// own roles has or would get (the dashboard's address receives owners' CLI tokens, every build's
 /// log key and deploy hooks' secrets, so whoever serves it acts as the owners), or one of the
-/// names kept under the base domain for forkrail's own site (`dashboard.<base>`, `www.<base>`).
+/// names kept under the base domain for orbit's own site (`dashboard.<base>`, `www.<base>`).
 async fn owners_domain(ctx: &Ctx, op: &DomainsOp) -> Result<(), String> {
     let (domain, to) = match op {
         DomainsOp::Add { domain, project, .. } => (domain, Some(project.as_str())),
@@ -903,30 +903,30 @@ async fn owners_domain(ctx: &Ctx, op: &DomainsOp) -> Result<(), String> {
         _ => return Ok(()),
     };
     let fail = |e: anyhow::Error| format!("{e:#}");
-    let domain = forkrail_common::routes::normalize_host(domain);
+    let domain = orbit_common::routes::normalize_host(domain);
     let settings = ctx.store.settings().await.map_err(fail)?;
     let kept = domain
         .strip_suffix(&format!(".{}", settings.base_domain))
-        .is_some_and(|label| forkrail_cli::deploy::RESERVED_NAMES.contains(&label.trim_start_matches("*.")));
+        .is_some_and(|label| orbit_cli::deploy::RESERVED_NAMES.contains(&label.trim_start_matches("*.")));
     if kept {
-        return Err(format!("{domain} is one of the names kept for forkrail's own site: an owner's to change"));
+        return Err(format!("{domain} is one of the names kept for orbit's own site: an owner's to change"));
     }
-    let routes: forkrail_common::routes::Routes = ctx.store.get_value(forkrail_cli::state::ROUTES_KEY).await.map_err(fail)?.unwrap_or_default();
+    let routes: orbit_common::routes::Routes = ctx.store.get_value(orbit_cli::state::ROUTES_KEY).await.map_err(fail)?.unwrap_or_default();
     let holder = routes.domains.get(&domain).map(|d| d.project.as_str());
     for project in holder.into_iter().chain(to) {
-        let record: Option<forkrail_cli::state::Project> = ctx.store.get_value(&forkrail_cli::state::project_key(project)).await.map_err(fail)?;
-        if record.is_some_and(|p| runs_as_forkrail(p.role.as_deref())) {
-            return Err(format!("{project} runs as one of forkrail's own roles: its domains are an owner's to change, since whoever serves them acts as the install's owners"));
+        let record: Option<orbit_cli::state::Project> = ctx.store.get_value(&orbit_cli::state::project_key(project)).await.map_err(fail)?;
+        if record.is_some_and(|p| runs_as_orbit(p.role.as_deref())) {
+            return Err(format!("{project} runs as one of orbit's own roles: its domains are an owner's to change, since whoever serves them acts as the install's owners"));
         }
     }
     Ok(())
 }
 
-/// Whether a project's functions run as one of forkrail's own roles (not the shared worker role,
+/// Whether a project's functions run as one of orbit's own roles (not the shared worker role,
 /// which has no rights).
-fn runs_as_forkrail(project_role: Option<&str>) -> bool {
+fn runs_as_orbit(project_role: Option<&str>) -> bool {
     let name = |r: &str| r.rsplit('/').next().unwrap_or(r).to_owned();
-    project_role.is_some_and(|r| name(r) != "forkrail-worker" && name(r).starts_with("forkrail-"))
+    project_role.is_some_and(|r| name(r) != "orbit-worker" && name(r).starts_with("orbit-"))
 }
 
 /// The project whose routing, firewall, protection or settings a request changes.
@@ -964,17 +964,17 @@ fn changes_code(request: &Request) -> Option<&str> {
 /// `allowed`, for a request `changes_code` names a project for, once its role and egress are
 /// known. Its functions run as its role and reach its egress targets in every deployment,
 /// previews included: a developer's preview there would act with them, so a project that has
-/// either is a member's to deploy. One that runs as one of forkrail's own roles (the dashboard's
-/// `forkrail-dashboard` asks forkrail-control for anything, as any role) acts as the install's
+/// either is a member's to deploy. One that runs as one of orbit's own roles (the dashboard's
+/// `orbit-dashboard` asks orbit-control for anything, as any role) acts as the install's
 /// owners do: an owner's.
 fn allowed_for_project(role: &str, project_role: Option<&str>, egress: bool) -> Result<(), String> {
     let name = |r: &str| r.rsplit('/').next().unwrap_or(r).to_owned();
     // The shared worker role has no rights: as good as none.
-    let project_role = project_role.filter(|r| name(r) != "forkrail-worker");
-    let forkrails = project_role.is_some_and(|r| name(r).starts_with("forkrail-"));
+    let project_role = project_role.filter(|r| name(r) != "orbit-worker");
+    let orbits = project_role.is_some_and(|r| name(r).starts_with("orbit-"));
     match role {
         "owner" => Ok(()),
-        _ if forkrails => Err("this project's functions run as one of forkrail's own roles: new code or env vars there act as the install's owners, so they're an owner's to deploy".to_owned()),
+        _ if orbits => Err("this project's functions run as one of orbit's own roles: new code or env vars there act as the install's owners, so they're an owner's to deploy".to_owned()),
         "member" => Ok(()),
         _ if project_role.is_some() || egress => Err(
             "this project's functions run with an AWS role or private egress of its own, previews too: new code or env vars there are a member's to deploy".to_owned(),
@@ -994,7 +994,7 @@ fn allowed(role: &str, request: &Request, target: Option<Target>) -> Result<(), 
     }
     // It changes the install itself, as its administrators do.
     if matches!(request, Upgrade { .. }) && role != "owner" {
-        return Err("upgrading forkrail, or going back, is an owner's to do".to_owned());
+        return Err("upgrading orbit, or going back, is an owner's to do".to_owned());
     }
     // Everyone signs in with it, and its owner may sign in as the install's.
     if matches!(request, GitApp { .. }) && role != "owner" {
@@ -1087,11 +1087,11 @@ fn allowed(role: &str, request: &Request, target: Option<Target>) -> Result<(), 
                 // A hook deploys production from its URL, whoever calls it: a member's to make.
                 DeployHooks { .. } => Err("a developer deploys previews: a deploy hook can build production for anyone with its URL, so hooks are a member's to make or remove".to_owned()),
                 SourceList { .. } | SourceFile { .. } | Ping | Regions => Ok(()),
-                Upgrade { .. } => Err("upgrading forkrail is an owner's to do".to_owned()),
+                Upgrade { .. } => Err("upgrading orbit is an owner's to do".to_owned()),
                 GitApp { .. } => Err("connecting GitHub is an owner's to do".to_owned()),
             }
         }
-        other => Err(format!("{other:?} isn't a role this forkrail-control knows, so it changes nothing for it: release a newer one")),
+        other => Err(format!("{other:?} isn't a role this orbit-control knows, so it changes nothing for it: release a newer one")),
     }
 }
 
@@ -1171,8 +1171,8 @@ fn about(request: &Request) -> Value {
 /// version string, a run's id. On a server that's the helper, asked by what runs this
 /// (crates/server/src/functions.rs).
 async fn upgrade(ctx: &Ctx, op: UpgradeOp, to: Option<String>, run: Option<String>, actor: Option<&str>) -> Result<Value> {
-    use forkrail_cli::install::upgrade::{check_server, is_version};
-    if forkrail_cli::place::on_server() && op == UpgradeOp::Check {
+    use orbit_cli::install::upgrade::{check_server, is_version};
+    if orbit_cli::place::on_server() && op == UpgradeOp::Check {
         return check_server(ctx).await;
     }
     let to = match op {
@@ -1192,10 +1192,10 @@ async fn upgrade(ctx: &Ctx, op: UpgradeOp, to: Option<String>, run: Option<Strin
     let event = json!({"op": op, "to": to, "run": run, "by": actor.unwrap_or("an owner")});
     let lambda = aws_sdk_lambda::Client::new(&ctx.config);
     // On a server it answers once the upgrade runs, or says why it doesn't.
-    let how = if forkrail_cli::place::on_server() { InvocationType::RequestResponse } else { InvocationType::Event };
+    let how = if orbit_cli::place::on_server() { InvocationType::RequestResponse } else { InvocationType::Event };
     let answer = lambda
         .invoke()
-        .function_name(forkrail_common::install::UPGRADER_FUNCTION)
+        .function_name(orbit_common::install::UPGRADER_FUNCTION)
         .invocation_type(how)
         .payload(aws_sdk_lambda::primitives::Blob::new(serde_json::to_vec(&event)?))
         .send()
@@ -1285,14 +1285,14 @@ mod tests {
         assert_eq!(changes_code(&parse(json!({"action": "env_set", "project": "p", "values": {"A": "1"}, "targets": ["preview"]}))), Some("p"));
         assert_eq!(changes_code(&parse(json!({"action": "promote", "id": "a1b2c3d4"}))), None);
         let may = |role: &str, project_role: Option<&str>, egress: bool| allowed_for_project(role, project_role, egress).is_ok();
-        for project_role in [Some("forkrail-dashboard"), Some("arn:aws:iam::123456789012:role/forkrail-dashboard")] {
+        for project_role in [Some("orbit-dashboard"), Some("arn:aws:iam::123456789012:role/orbit-dashboard")] {
             assert!(may("owner", project_role, false));
             assert!(!may("member", project_role, false) && !may("developer", project_role, false), "{project_role:?}");
         }
         assert!(may("member", Some("orders-app"), false) && !may("developer", Some("orders-app"), false));
         assert!(may("member", None, true) && !may("developer", None, true));
-        assert!(may("developer", None, false) && may("developer", Some("forkrail-worker"), false), "the shared worker role has no rights");
-        assert!(may("member", Some("arn:aws:iam::123456789012:role/forkrail-worker"), false));
+        assert!(may("developer", None, false) && may("developer", Some("orbit-worker"), false), "the shared worker role has no rights");
+        assert!(may("member", Some("arn:aws:iam::123456789012:role/orbit-worker"), false));
     }
 
     fn parse(v: Value) -> Request {
@@ -1325,7 +1325,7 @@ mod tests {
             Request::Settings { keep_warm, .. } => keep_warm,
             _ => panic!("not settings"),
         };
-        use forkrail_common::routes::KeepWarm;
+        use orbit_common::routes::KeepWarm;
         assert_eq!(keep(json!({"action": "settings", "project": "p", "keep_warm": 0})), Some(Some(KeepWarm::Count(0))));
         assert_eq!(keep(json!({"action": "settings", "project": "p", "keep_warm": 3})), Some(Some(KeepWarm::Count(3))));
         assert_eq!(keep(json!({"action": "settings", "project": "p", "keep_warm": "auto"})), Some(Some(KeepWarm::Auto)));
@@ -1416,14 +1416,14 @@ mod tests {
         assert!(allowed("member", &link, None).is_ok() && allowed("owner", &made, None).is_ok());
         assert!(allowed("developer", &link, None).is_err() && allowed("viewer", &made, None).is_err());
         // Connecting writes env vars on the project, and disconnecting takes them off: the
-        // project's own checks apply (one running as forkrail's own role is an owner's).
+        // project's own checks apply (one running as orbit's own role is an owner's).
         let connect = parse(json!({"action": "databases", "op": "connect", "id": "d0123456789abcde", "project": "shop"}));
         assert_eq!(changes_code(&connect), Some("shop"));
         assert_eq!(about(&connect)["project"], "shop");
         let disconnect = parse(json!({"action": "databases", "op": "disconnect", "id": "d0123456789abcde", "project": "shop"}));
         assert_eq!(changes_code(&disconnect), Some("shop"));
         assert_eq!(changes_code(&link), None);
-        assert!(allowed_for_project("member", Some("arn:aws:iam::1:role/forkrail-dashboard"), false).is_err());
+        assert!(allowed_for_project("member", Some("arn:aws:iam::1:role/orbit-dashboard"), false).is_err());
     }
 
     #[test]
@@ -1474,7 +1474,7 @@ mod tests {
             for (role, ok) in [("owner", true), ("member", true), ("developer", false), ("viewer", false)] {
                 assert_eq!(may(role, v.clone()), ok, "{role} {v}");
             }
-            // Projects that run as forkrail's own roles (the dashboard) are their owners' to drain.
+            // Projects that run as orbit's own roles (the dashboard) are their owners' to drain.
             assert_eq!(configures(&parse(v.clone())), Some("p"), "{v}");
         }
         assert_eq!(configures(&parse(list)), None);

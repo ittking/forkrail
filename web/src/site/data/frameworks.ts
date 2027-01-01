@@ -39,9 +39,9 @@ export const FRAMEWORK_GUIDES: FrameworkGuide[] = [
     name: 'SvelteKit',
     category: 'Websites & full-stack',
     shortNote: '@sveltejs/adapter-vercel · ssr + isr + images',
-    headline: 'Deploy SvelteKit on forkrail',
+    headline: 'Deploy SvelteKit on orbit',
     summary:
-      'Keep `@sveltejs/adapter-vercel` or `adapter-auto` unchanged. forkrail imports the Build Output directly for SSR, streaming, ISR, image optimization, and skew protection inside your AWS account.',
+      'Keep `@sveltejs/adapter-vercel` or `adapter-auto` unchanged. orbit imports the Build Output directly for SSR, streaming, ISR, image optimization, and skew protection inside your AWS account.',
     status: 'Production ready',
     specs: {
       adapter: '@sveltejs/adapter-vercel or adapter-auto',
@@ -62,7 +62,7 @@ export const FRAMEWORK_GUIDES: FrameworkGuide[] = [
         blocks: [
           {
             type: 'p',
-            text: 'If your project already uses `@sveltejs/adapter-vercel` or `@sveltejs/adapter-auto`, nothing needs to change — forkrail sets `VERCEL=1` during builds so `adapter-auto` automatically selects Vercel’s adapter. Projects using `@sveltejs/adapter-static` deploy as zero-Lambda static sites served straight from S3.',
+            text: 'If your project already uses `@sveltejs/adapter-vercel` or `@sveltejs/adapter-auto`, nothing needs to change — orbit sets `VERCEL=1` during builds so `adapter-auto` automatically selects Vercel’s adapter. Projects using `@sveltejs/adapter-static` deploy as zero-Lambda static sites served straight from S3.',
           },
           {
             type: 'code',
@@ -98,13 +98,13 @@ export default {
             title: 'Deploy SvelteKit with the CLI',
             language: 'bash',
             code: `# Set recommended memory once for the project
-forkrail project my-svelte-app --memory 1024
+orbit project my-svelte-app --memory 1024
 
 # Deploy a preview URL
-forkrail deploy
+orbit deploy
 
 # Ship to production
-forkrail deploy --prod`,
+orbit deploy --prod`,
           },
         ],
       },
@@ -114,7 +114,7 @@ forkrail deploy --prod`,
         blocks: [
           {
             type: 'p',
-            text: 'Per-route `export const config` works as written for ISR (`expiration`, `bypassToken`, `allowQuery`), `memory`, and `maxDuration`. `event.getClientAddress()` always returns the visitor’s real IP (forkrail strips spoofed `x-forwarded-for` headers at the router).',
+            text: 'Per-route `export const config` works as written for ISR (`expiration`, `bypassToken`, `allowQuery`), `memory`, and `maxDuration`. `event.getClientAddress()` always returns the visitor’s real IP (orbit strips spoofed `x-forwarded-for` headers at the router).',
           },
           {
             type: 'code',
@@ -134,7 +134,7 @@ export async function load({ params }) {
             type: 'callout',
             tone: 'note',
             title: 'Shared function memory for split routes',
-            body: 'With `split: true`, forkrail packs all route functions into one shared Lambda function sized to the largest `memory` requested while enforcing each route’s own `maxDuration` at the router. Files read with SvelteKit’s `read()` are bundled automatically.',
+            body: 'With `split: true`, orbit packs all route functions into one shared Lambda function sized to the largest `memory` requested while enforcing each route’s own `maxDuration` at the router. Files read with SvelteKit’s `read()` are bundled automatically.',
           },
         ],
       },
@@ -144,7 +144,7 @@ export async function load({ params }) {
         blocks: [
           {
             type: 'p',
-            text: 'Add runtime secrets (`$env/dynamic/private`) and build-time variables (`$env/static/public`) through **Settings → Environment Variables** or `forkrail env add`. To reach S3, DynamoDB, or Bedrock without static IAM keys, attach an IAM role to the project (`forkrail project my-svelte-app --role my-app-role`).',
+            text: 'Add runtime secrets (`$env/dynamic/private`) and build-time variables (`$env/static/public`) through **Settings → Environment Variables** or `orbit env add`. To reach S3, DynamoDB, or Bedrock without static IAM keys, attach an IAM role to the project (`orbit project my-svelte-app --role my-app-role`).',
           },
         ],
       },
@@ -161,7 +161,7 @@ export async function load({ params }) {
     name: 'Astro',
     category: 'Websites & full-stack',
     shortNote: '@astrojs/vercel · islands + edge middleware',
-    headline: 'Deploy Astro on forkrail',
+    headline: 'Deploy Astro on orbit',
     summary:
       'Deploy static Astro sites to S3 with zero Lambda cost, or add `@astrojs/vercel` for SSR, server islands, ISR caching, image optimization, and middleware.',
     status: 'Production ready',
@@ -184,7 +184,7 @@ export async function load({ params }) {
         blocks: [
           {
             type: 'p',
-            text: 'For a purely static Astro site (`output: \'static\'` with no server routes), no adapter is required — forkrail builds `dist/` and serves `/assets/` and `/_astro/` with immutable cache headers straight from S3. For SSR, Server Islands, or Actions, install `@astrojs/vercel`:',
+            text: 'For a purely static Astro site (`output: \'static\'` with no server routes), no adapter is required — orbit builds `dist/` and serves `/assets/` and `/_astro/` with immutable cache headers straight from S3. For SSR, Server Islands, or Actions, install `@astrojs/vercel`:',
           },
           {
             type: 'code',
@@ -215,17 +215,17 @@ export default defineConfig({
       },
       {
         id: 'deploy',
-        title: '2. Deploy to forkrail',
+        title: '2. Deploy to orbit',
         blocks: [
           {
             type: 'code',
             title: 'Deploy preview and production',
             language: 'bash',
             code: `# Preview deployment
-forkrail deploy --memory 1024
+orbit deploy --memory 1024
 
 # Production deployment
-forkrail deploy --memory 1024 --prod`,
+orbit deploy --memory 1024 --prod`,
           },
         ],
       },
@@ -246,7 +246,7 @@ forkrail deploy --memory 1024 --prod`,
             type: 'callout',
             tone: 'warning',
             title: 'Use @astrojs/vercel rather than @astrojs/node',
-            body: 'forkrail imports Vercel’s Build Output API (`.vercel/output/`). Projects configured with `@astrojs/node`, Netlify, or Cloudflare adapters are refused at build time so nothing silently deploys with broken routing.',
+            body: 'orbit imports Vercel’s Build Output API (`.vercel/output/`). Projects configured with `@astrojs/node`, Netlify, or Cloudflare adapters are refused at build time so nothing silently deploys with broken routing.',
           },
         ],
       },
@@ -263,7 +263,7 @@ forkrail deploy --memory 1024 --prod`,
     name: 'Nuxt',
     category: 'Websites & full-stack',
     shortNote: 'nitro vercel preset · routeRules + crons',
-    headline: 'Deploy Nuxt on forkrail',
+    headline: 'Deploy Nuxt on orbit',
     summary:
       'Zero adapter setup: Nitro detects `VERCEL=1` at build time and emits its native Vercel preset, powering SSR, `routeRules` ISR/SWR, Nuxt Image, and static `/_nuxt/` delivery.',
     status: 'Production ready',
@@ -286,7 +286,7 @@ forkrail deploy --memory 1024 --prod`,
         blocks: [
           {
             type: 'p',
-            text: 'Nuxt needs no extra adapter package on forkrail. During the build, forkrail exports `VERCEL=1`, which tells Nitro to emit `.vercel/output/` automatically. Your `routeRules` (`isr`, `swr`, `redirect`, `headers`, `proxy`) execute at the regional router before Lambda wakes.',
+            text: 'Nuxt needs no extra adapter package on orbit. During the build, orbit exports `VERCEL=1`, which tells Nitro to emit `.vercel/output/` automatically. Your `routeRules` (`isr`, `swr`, `redirect`, `headers`, `proxy`) execute at the regional router before Lambda wakes.',
           },
           {
             type: 'code',
@@ -306,7 +306,7 @@ forkrail deploy --memory 1024 --prod`,
             type: 'callout',
             tone: 'tip',
             title: 'Do not pin NITRO_PRESET=node-server',
-            body: 'Leave `nitro.preset` and `NITRO_PRESET` unset so Nitro selects its `vercel` preset. If a project explicitly pins `node-server`, forkrail runs `.output/server/index.mjs` as a single server, but router-level `isr`, `routeRules`, and `/_vercel/image` will not run at the router.',
+            body: 'Leave `nitro.preset` and `NITRO_PRESET` unset so Nitro selects its `vercel` preset. If a project explicitly pins `node-server`, orbit runs `.output/server/index.mjs` as a single server, but router-level `isr`, `routeRules`, and `/_vercel/image` will not run at the router.',
           },
         ],
       },
@@ -322,9 +322,9 @@ forkrail deploy --memory 1024 --prod`,
             type: 'code',
             title: 'Add secrets and deploy',
             language: 'bash',
-            code: `printf 'postgres://...' | forkrail env add my-nuxt-app NUXT_DATABASE_URL --target production
-forkrail project my-nuxt-app --memory 1024
-forkrail deploy --prod`,
+            code: `printf 'postgres://...' | orbit env add my-nuxt-app NUXT_DATABASE_URL --target production
+orbit project my-nuxt-app --memory 1024
+orbit deploy --prod`,
           },
         ],
       },
@@ -350,10 +350,10 @@ forkrail deploy --prod`,
     slug: 'tanstack-start',
     name: 'TanStack Start',
     category: 'Websites & full-stack',
-    shortNote: 'streaming ssr · powers forkrail’s own dashboard',
-    headline: 'Deploy TanStack Start on forkrail',
+    shortNote: 'streaming ssr · powers orbit’s own dashboard',
+    headline: 'Deploy TanStack Start on orbit',
     summary:
-      'First-class streaming SSR, Nitro v3 `scheduledTasks` crons, ISR route rules, and skew protection — forkrail’s own dashboard and website run on TanStack Start on forkrail.',
+      'First-class streaming SSR, Nitro v3 `scheduledTasks` crons, ISR route rules, and skew protection — orbit’s own dashboard and website run on TanStack Start on orbit.',
     status: 'Production ready',
     specs: {
       adapter: 'nitro() Vite plugin (Nitro v3 vercel preset)',
@@ -374,7 +374,7 @@ forkrail deploy --prod`,
         blocks: [
           {
             type: 'p',
-            text: 'Include the `nitro()` plugin from `nitro/vite` alongside `tanstackStart()`. When forkrail builds your project with `VERCEL=1`, Nitro v3 outputs a Web `fetch` Build Output with immutable Vite asset caching and `context.waitUntil` support.',
+            text: 'Include the `nitro()` plugin from `nitro/vite` alongside `tanstackStart()`. When orbit builds your project with `VERCEL=1`, Nitro v3 outputs a Web `fetch` Build Output with immutable Vite asset caching and `context.waitUntil` support.',
           },
           {
             type: 'code',
@@ -403,13 +403,13 @@ export default defineConfig({
             type: 'code',
             title: 'Deploy TanStack Start',
             language: 'bash',
-            code: `forkrail project my-start-app --memory 1024
-forkrail deploy
-forkrail deploy --prod`,
+            code: `orbit project my-start-app --memory 1024
+orbit deploy
+orbit deploy --prod`,
           },
           {
             type: 'p',
-            text: 'If your server functions talk to AWS services (DynamoDB, S3, KMS, RDS) inside the same AWS account, assign a project IAM role with `forkrail project my-start-app --role my-app-role` instead of storing long-lived AWS keys in env vars.',
+            text: 'If your server functions talk to AWS services (DynamoDB, S3, KMS, RDS) inside the same AWS account, assign a project IAM role with `orbit project my-start-app --role my-app-role` instead of storing long-lived AWS keys in env vars.',
           },
         ],
       },
@@ -420,8 +420,8 @@ forkrail deploy --prod`,
           {
             type: 'list',
             items: [
-              '**Cron tasks:** Nitro v3 `scheduledTasks` automatically translate into forkrail schedules calling `/_vercel/cron` (authenticated with `CRON_SECRET` when configured), alongside any `crons` in `vercel.json`.',
-              '**Prebuilt deploys:** Already ran `npm run build` in CI? Ship `.vercel/output/` directly with `forkrail deploy --prebuilt`.',
+              '**Cron tasks:** Nitro v3 `scheduledTasks` automatically translate into orbit schedules calling `/_vercel/cron` (authenticated with `CRON_SECRET` when configured), alongside any `crons` in `vercel.json`.',
+              '**Prebuilt deploys:** Already ran `npm run build` in CI? Ship `.vercel/output/` directly with `orbit deploy --prebuilt`.',
               '**Concurrent compute:** Up to 10 simultaneous SSR and server-function requests share one warm Lambda worker over reverse HTTP/2.',
             ],
           },
@@ -440,7 +440,7 @@ forkrail deploy --prod`,
     name: 'React Router',
     category: 'Websites & full-stack',
     shortNote: 'react router 7 · vercelPreset() verbatim',
-    headline: 'Deploy React Router 7 on forkrail',
+    headline: 'Deploy React Router 7 on orbit',
     summary:
       'Deploy React Router 7 Vite apps with SSR, streaming loaders and actions, SPA mode, and `@vercel/react-router` `vercelPreset()` per-route configuration unchanged.',
     status: 'Production ready',
@@ -479,7 +479,7 @@ export default {
           },
           {
             type: 'p',
-            text: 'If `ssr: false` is set, forkrail detects SPA mode and deploys the built client bundle as a zero-Lambda static site served directly from S3.',
+            text: 'If `ssr: false` is set, orbit detects SPA mode and deploys the built client bundle as a zero-Lambda static site served directly from S3.',
           },
         ],
       },
@@ -491,8 +491,8 @@ export default {
             type: 'code',
             title: 'Deploy React Router 7',
             language: 'bash',
-            code: `forkrail project my-rr-app --memory 1024
-forkrail deploy --prod`,
+            code: `orbit project my-rr-app --memory 1024
+orbit deploy --prod`,
           },
           {
             type: 'p',
@@ -519,7 +519,7 @@ forkrail deploy --prod`,
     name: 'Remix',
     category: 'Websites & full-stack',
     shortNote: 'remix 2 · streaming loaders & actions',
-    headline: 'Deploy Remix 2 on forkrail',
+    headline: 'Deploy Remix 2 on orbit',
     summary:
       'Deploy Remix 2 Vite projects with streaming loaders and actions, `vercelPreset()` route bundles, `vercel.json` routing, and CDN response caching in your AWS account.',
     status: 'Production ready',
@@ -542,7 +542,7 @@ forkrail deploy --prod`,
         blocks: [
           {
             type: 'p',
-            text: 'forkrail packages Remix 2 Vite builds directly without modifying your app code. Add `vercelPreset()` from `@vercel/remix` if you split routes by `maxDuration` or `memory`:',
+            text: 'orbit packages Remix 2 Vite builds directly without modifying your app code. Add `vercelPreset()` from `@vercel/remix` if you split routes by `maxDuration` or `memory`:',
           },
           {
             type: 'code',
@@ -568,11 +568,11 @@ export default defineConfig({
         blocks: [
           {
             type: 'code',
-            title: 'Deploy with forkrail CLI',
+            title: 'Deploy with orbit CLI',
             language: 'bash',
-            code: `forkrail project my-remix-app --memory 1024
-forkrail deploy
-forkrail deploy --prod`,
+            code: `orbit project my-remix-app --memory 1024
+orbit deploy
+orbit deploy --prod`,
           },
           {
             type: 'callout',
@@ -595,9 +595,9 @@ forkrail deploy --prod`,
     name: 'Vite',
     category: 'Websites & full-stack',
     shortNote: 'zero-lambda content-hashed s3 delivery',
-    headline: 'Deploy Vite & static SPAs on forkrail',
+    headline: 'Deploy Vite & static SPAs on orbit',
     summary:
-      'Zero Lambda functions, zero cold starts. forkrail builds `dist/`, stores assets by content hash in S3 across your active regions, and serves them directly from the regional Rust routers.',
+      'Zero Lambda functions, zero cold starts. orbit builds `dist/`, stores assets by content hash in S3 across your active regions, and serves them directly from the regional Rust routers.',
     status: 'Production ready',
     specs: {
       adapter: 'None (auto-detects dist/)',
@@ -618,7 +618,7 @@ forkrail deploy --prod`,
         blocks: [
           {
             type: 'p',
-            text: 'forkrail runs your `build` script and deploys `dist/` automatically (or any custom `outputDirectory` in `vercel.json`). For client-side routed single-page apps (React, Vue, Solid, Preact), add a catch-all rewrite to `/index.html`, just like on Vercel:',
+            text: 'orbit runs your `build` script and deploys `dist/` automatically (or any custom `outputDirectory` in `vercel.json`). For client-side routed single-page apps (React, Vue, Solid, Preact), add a catch-all rewrite to `/index.html`, just like on Vercel:',
           },
           {
             type: 'code',
@@ -652,8 +652,8 @@ forkrail deploy --prod`,
             type: 'code',
             title: 'Set build env vars and deploy',
             language: 'bash',
-            code: `printf 'https://api.acme.dev' | forkrail env add web-spa VITE_API_URL --target production
-forkrail deploy --prod`,
+            code: `printf 'https://api.acme.dev' | orbit env add web-spa VITE_API_URL --target production
+orbit deploy --prod`,
           },
         ],
       },
@@ -663,7 +663,7 @@ forkrail deploy --prod`,
         blocks: [
           {
             type: 'p',
-            text: 'Need a few backend endpoints without standing up a separate service? Drop files in `api/` (for example `api/contact.ts` or `api/checkout.ts`) and forkrail serves `/api/*` alongside your Vite static files. See [Functions in api/](/docs/functions).',
+            text: 'Need a few backend endpoints without standing up a separate service? Drop files in `api/` (for example `api/contact.ts` or `api/checkout.ts`) and orbit serves `/api/*` alongside your Vite static files. See [Functions in api/](/docs/functions).',
           },
         ],
       },
@@ -680,12 +680,12 @@ forkrail deploy --prod`,
     name: 'Next.js',
     category: 'Websites & full-stack',
     shortNote: 'shared router cache & tag revalidation',
-    headline: 'Deploy Next.js on forkrail',
+    headline: 'Deploy Next.js on orbit',
     summary:
       'Next.js 13.5 through 16 (App Router and Pages Router) builds without changing `next.config`, sharing one router-backed cache for ISR, RSC, and `revalidateTag`, plus router-served `/_next/image`.',
     status: 'Production ready',
     specs: {
-      adapter: 'Automatic standalone + forkrail adapter (Next 15.5+)',
+      adapter: 'Automatic standalone + orbit adapter (Next 15.5+)',
       runtime: 'Node.js 24 or 22 (arm64) · Static S3 for output: export',
       detection: 'package.json (next)',
       memory: '1,024–2,048 MB recommended',
@@ -703,7 +703,7 @@ forkrail deploy --prod`,
         blocks: [
           {
             type: 'p',
-            text: 'forkrail runs Next.js’s own deployment test suite, the one Next.js runs against Vercel, on every release line it calls directly (16.4 and 16.5). Other versions run Next.js’s own standalone server, as `next start` does. Apps over 250 MB unzipped aren’t supported yet.',
+            text: 'orbit runs Next.js’s own deployment test suite, the one Next.js runs against Vercel, on every release line it calls directly (16.4 and 16.5). Other versions run Next.js’s own standalone server, as `next start` does. Apps over 250 MB unzipped aren’t supported yet.',
           },
         ],
       },
@@ -713,11 +713,11 @@ forkrail deploy --prod`,
         blocks: [
           {
             type: 'p',
-            text: 'You do not need to edit `next.config` or add custom cache handlers. During the build, forkrail enables standalone output automatically (via `NEXT_ADAPTER_PATH` on Next 15.5+ or `NEXT_PRIVATE_STANDALONE=1`), seeds prerendered pages and RSC payloads directly into the router’s shared cache, and preserves `.next/cache` (including Turbopack/webpack caches and Server Actions encryption keys) for fast rebuilds.',
+            text: 'You do not need to edit `next.config` or add custom cache handlers. During the build, orbit enables standalone output automatically (via `NEXT_ADAPTER_PATH` on Next 15.5+ or `NEXT_PRIVATE_STANDALONE=1`), seeds prerendered pages and RSC payloads directly into the router’s shared cache, and preserves `.next/cache` (including Turbopack/webpack caches and Server Actions encryption keys) for fast rebuilds.',
           },
           {
             type: 'p',
-            text: 'If your config sets `output: \'export\'`, forkrail leaves it alone and deploys the exported `out/` directory as a zero-Lambda static site while honoring `redirects()`, `rewrites()`, `headers()`, and `basePath`.',
+            text: 'If your config sets `output: \'export\'`, orbit leaves it alone and deploys the exported `out/` directory as a zero-Lambda static site while honoring `redirects()`, `rewrites()`, `headers()`, and `basePath`.',
           },
         ],
       },
@@ -730,13 +730,13 @@ forkrail deploy --prod`,
             title: 'Deploy and verify your Next.js app',
             language: 'bash',
             code: `# Allocate generous memory for fast Next.js cold starts and SSR
-forkrail project my-next-app --memory 1536
+orbit project my-next-app --memory 1536
 
 # Deploy a preview URL and test side by side
-forkrail deploy
+orbit deploy
 
 # Check logs and cache hits (x-vercel-cache: HIT / STALE / MISS)
-forkrail logs my-next-app --app --follow`,
+orbit logs my-next-app --app --follow`,
           },
         ],
       },
@@ -769,7 +769,7 @@ forkrail logs my-next-app --app --follow`,
     name: 'FastAPI',
     category: 'APIs & backends',
     shortNote: 'python 3.13 arm64 · 10× concurrent asgi',
-    headline: 'Deploy FastAPI on forkrail',
+    headline: 'Deploy FastAPI on orbit',
     summary:
       'Run ASGI FastAPI services on Python 3.12–3.14 arm64 with up to 10 concurrent requests per warm worker, zero Lambda adapter wrappers, and automatic dependency caching.',
     status: 'Production ready',
@@ -792,7 +792,7 @@ forkrail logs my-next-app --app --follow`,
         blocks: [
           {
             type: 'p',
-            text: 'forkrail automatically locates `app` in `app.py`, `index.py`, `server.py`, `main.py`, or `asgi.py` at the project root or under `src/`, `app/`, or `api/` — or specify an explicit module in `pyproject.toml`:',
+            text: 'orbit automatically locates `app` in `app.py`, `index.py`, `server.py`, `main.py`, or `asgi.py` at the project root or under `src/`, `app/`, or `api/` — or specify an explicit module in `pyproject.toml`:',
           },
           {
             type: 'code',
@@ -842,13 +842,13 @@ entrypoint = "api.main:app"`,
             title: 'Deploy FastAPI and inspect live traffic',
             language: 'bash',
             code: `# Deploy a preview
-forkrail deploy
+orbit deploy
 
 # Ship to production
-forkrail deploy --prod
+orbit deploy --prod
 
 # Stream requests, Python print/logging output, and outgoing HTTP calls
-forkrail logs billing-api --app --follow`,
+orbit logs billing-api --app --follow`,
           },
         ],
       },
@@ -860,7 +860,7 @@ forkrail logs billing-api --app --follow`,
             type: 'list',
             items: [
               '**Async I/O shines:** Because uvicorn serves up to 10 concurrent streams per Lambda worker, FastAPI endpoints waiting on Postgres, Redis, or external APIs pay for one warm worker instead of ten.',
-              '**Need strict isolation?** Set `"fluid": false` in `vercel.json` (or `forkrail project billing-api --concurrent false`) for one request per worker.',
+              '**Need strict isolation?** Set `"fluid": false` in `vercel.json` (or `orbit project billing-api --concurrent false`) for one request per worker.',
               '**Keep startup fast:** Run slow warm-up work in FastAPI lifespan background tasks rather than blocking import time.',
               '**Private AWS services:** Assign an IAM role (`--role`) for boto3 without keys, or expose internal RDS/Postgres targets via `--egress`.',
             ],
@@ -880,7 +880,7 @@ forkrail logs billing-api --app --follow`,
     name: 'Django',
     category: 'APIs & backends',
     shortNote: 'python 3.13 · same-vpc rds + kms secrets',
-    headline: 'Deploy Django on forkrail',
+    headline: 'Deploy Django on orbit',
     summary:
       'Automatic `ASGI_APPLICATION` / `WSGI_APPLICATION` detection from `manage.py`, build-time `collectstatic` served by the router, KMS secrets, and same-account RDS access.',
     status: 'Production ready',
@@ -903,7 +903,7 @@ forkrail logs billing-api --app --follow`,
         blocks: [
           {
             type: 'p',
-            text: 'forkrail inspects `manage.py` to find your settings module and boots `ASGI_APPLICATION` (or falls back to `WSGI_APPLICATION` running 10 concurrent threads under `a2wsgi`). Make sure `ALLOWED_HOSTS` allows your `.forkrail.com` preview hostnames and custom domains:',
+            text: 'orbit inspects `manage.py` to find your settings module and boots `ASGI_APPLICATION` (or falls back to `WSGI_APPLICATION` running 10 concurrent threads under `a2wsgi`). Make sure `ALLOWED_HOSTS` allows your `.apps.oopc.cc` preview hostnames and custom domains:',
           },
           {
             type: 'code',
@@ -917,7 +917,7 @@ SECRET_KEY = os.environ['DJANGO_SECRET_KEY']
 DEBUG = False
 
 ALLOWED_HOSTS = [
-    '.forkrail.com',
+    '.apps.oopc.cc',
     'app.acme.dev',
 ]
 
@@ -926,7 +926,7 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'`,
           },
           {
             type: 'p',
-            text: 'Whenever `STATIC_ROOT` is configured, forkrail runs `collectstatic` during the build and uploads the static files to S3 so the regional router serves `STATIC_URL` without invoking Python (including `staticfiles.json` for manifest storage).',
+            text: 'Whenever `STATIC_ROOT` is configured, orbit runs `collectstatic` during the build and uploads the static files to S3 so the regional router serves `STATIC_URL` without invoking Python (including `staticfiles.json` for manifest storage).',
           },
         ],
       },
@@ -938,10 +938,10 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'`,
             type: 'code',
             title: 'Add Django environment variables and deploy',
             language: 'bash',
-            code: `printf 'django-insecure-replace-me' | forkrail env add portal DJANGO_SECRET_KEY --target production
-printf 'postgres://user:pass@db.internal:5432/portal' | forkrail env add portal DATABASE_URL --target production
+            code: `printf 'django-insecure-replace-me' | orbit env add portal DJANGO_SECRET_KEY --target production
+printf 'postgres://user:pass@db.internal:5432/portal' | orbit env add portal DATABASE_URL --target production
 
-forkrail deploy --prod`,
+orbit deploy --prod`,
           },
           {
             type: 'callout',
@@ -964,9 +964,9 @@ forkrail deploy --prod`,
     name: 'Flask',
     category: 'APIs & backends',
     shortNote: 'python 3.13 wsgi · zero wrapper needed',
-    headline: 'Deploy Flask on forkrail',
+    headline: 'Deploy Flask on orbit',
     summary:
-      'Drop in any Flask WSGI app — no Lambda adapters or custom handlers required. forkrail serves up to 10 concurrent requests per worker via `a2wsgi` and serves `public/` statics from S3.',
+      'Drop in any Flask WSGI app — no Lambda adapters or custom handlers required. orbit serves up to 10 concurrent requests per worker via `a2wsgi` and serves `public/` statics from S3.',
     status: 'Production ready',
     specs: {
       adapter: 'None (built-in a2wsgi + uvicorn shim)',
@@ -1016,14 +1016,14 @@ requests==2.32.3`,
       },
       {
         id: 'deploy',
-        title: '2. Deploy to forkrail',
+        title: '2. Deploy to orbit',
         blocks: [
           {
             type: 'code',
             title: 'Deploy Flask preview and production',
             language: 'bash',
-            code: `forkrail deploy
-forkrail deploy --prod`,
+            code: `orbit deploy
+orbit deploy --prod`,
           },
           {
             type: 'p',
@@ -1044,7 +1044,7 @@ forkrail deploy --prod`,
     name: 'Express',
     category: 'APIs & backends',
     shortNote: 'node 24 arm64 · loopback http/1.1',
-    headline: 'Deploy Express on forkrail',
+    headline: 'Deploy Express on orbit',
     summary:
       'Run existing Express apps on Node 24 arm64 with zero code changes — both `export default app` and `app.listen(process.env.PORT)` work, with TypeScript bundled automatically.',
     status: 'Production ready',
@@ -1067,7 +1067,7 @@ forkrail deploy --prod`,
         blocks: [
           {
             type: 'p',
-            text: 'forkrail detects Express from `package.json` and locates `app`, `index`, or `server` (at the root or in `src/`, in `.ts`, `.js`, `.mjs`, `.cjs`, `.mts`, `.cts`). Export the app directly or bind `process.env.PORT` — both styles work identically:',
+            text: 'orbit detects Express from `package.json` and locates `app`, `index`, or `server` (at the root or in `src/`, in `.ts`, `.js`, `.mjs`, `.cjs`, `.mts`, `.cts`). Export the app directly or bind `process.env.PORT` — both styles work identically:',
           },
           {
             type: 'code',
@@ -1098,11 +1098,11 @@ export default app`,
             type: 'code',
             title: 'Deploy Express and configure memory or timeouts',
             language: 'bash',
-            code: `forkrail deploy
-forkrail deploy --prod
+            code: `orbit deploy
+orbit deploy --prod
 
 # Adjust memory or maxDuration for future deployments
-forkrail project orders-api --memory 1024 --max-duration 60`,
+orbit project orders-api --memory 1024 --max-duration 60`,
           },
         ],
       },
@@ -1119,7 +1119,7 @@ forkrail project orders-api --memory 1024 --max-duration 60`,
     name: 'Hono',
     category: 'APIs & backends',
     shortNote: 'web fetch standard · native typescript',
-    headline: 'Deploy Hono on forkrail',
+    headline: 'Deploy Hono on orbit',
     summary:
       'Export your Hono app directly with native TypeScript bundling, Web Fetch streaming, and up to 10 concurrent requests per warm Node 24 arm64 worker.',
     status: 'Production ready',
@@ -1142,7 +1142,7 @@ forkrail project orders-api --memory 1024 --max-duration 60`,
         blocks: [
           {
             type: 'p',
-            text: 'forkrail detects Hono from `package.json` and runs any exported `{ fetch }` object through Web `Request` and `Response` automatically — no `@hono/node-server` wrapper required.',
+            text: 'orbit detects Hono from `package.json` and runs any exported `{ fetch }` object through Web `Request` and `Response` automatically — no `@hono/node-server` wrapper required.',
           },
           {
             type: 'code',
@@ -1165,14 +1165,14 @@ export default app`,
       },
       {
         id: 'deploy',
-        title: '2. Deploy to forkrail',
+        title: '2. Deploy to orbit',
         blocks: [
           {
             type: 'code',
             title: 'Deploy Hono',
             language: 'bash',
-            code: `forkrail deploy
-forkrail deploy --prod`,
+            code: `orbit deploy
+orbit deploy --prod`,
           },
           {
             type: 'p',
@@ -1193,7 +1193,7 @@ forkrail deploy --prod`,
     name: 'Go',
     category: 'APIs & backends',
     shortNote: 'compiled arm64 binary · low-memory cold starts',
-    headline: 'Deploy Go on forkrail',
+    headline: 'Deploy Go on orbit',
     summary:
       'Compile Go services and Vercel-style `api/*.go` handlers into static Linux arm64 binaries on Lambda `provided.al2023` with cached modules and tiny cold starts.',
     status: 'Production ready',
@@ -1216,7 +1216,7 @@ forkrail deploy --prod`,
         blocks: [
           {
             type: 'p',
-            text: 'forkrail supports both standard Go HTTP servers (at `main.go`, `cmd/api/main.go`, or `cmd/server/main.go`) and Vercel’s per-file `api/*.go` layout (where each file exports one `func(http.ResponseWriter, *http.Request)`):',
+            text: 'orbit supports both standard Go HTTP servers (at `main.go`, `cmd/api/main.go`, or `cmd/server/main.go`) and Vercel’s per-file `api/*.go` layout (where each file exports one `func(http.ResponseWriter, *http.Request)`):',
           },
           {
             type: 'code',
@@ -1277,8 +1277,8 @@ func Handler(w http.ResponseWriter, r *http.Request) {
             type: 'code',
             title: 'Deploy Go service',
             language: 'bash',
-            code: `forkrail deploy
-forkrail deploy --prod`,
+            code: `orbit deploy
+orbit deploy --prod`,
           },
           {
             type: 'callout',
@@ -1301,7 +1301,7 @@ forkrail deploy --prod`,
     name: 'Rust',
     category: 'APIs & backends',
     shortNote: 'cargo [[bin]] · native aarch64 release',
-    headline: 'Deploy Rust on forkrail',
+    headline: 'Deploy Rust on orbit',
     summary:
       'Cross-compile Axum, Actix-web, or Vercel `vercel_runtime` `[[bin]]` targets to native Linux arm64 with `cargo zigbuild --release`, cached Cargo registries, and sub-50 ms cold starts.',
     status: 'Production ready',
@@ -1324,7 +1324,7 @@ forkrail deploy --prod`,
         blocks: [
           {
             type: 'p',
-            text: 'Deploy a standard Rust HTTP server (such as Axum or Actix-web) listening on `PORT`, or keep Vercel’s `api/*.rs` `[[bin]]` layout using the `vercel_runtime` crate (forkrail passes `VERCEL_DEV_PORT` automatically):',
+            text: 'Deploy a standard Rust HTTP server (such as Axum or Actix-web) listening on `PORT`, or keep Vercel’s `api/*.rs` `[[bin]]` layout using the `vercel_runtime` crate (orbit passes `VERCEL_DEV_PORT` automatically):',
           },
           {
             type: 'code',
@@ -1372,14 +1372,14 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread"] }`,
         blocks: [
           {
             type: 'p',
-            text: 'forkrail compiles releases with `cargo zigbuild --release` targeting Amazon Linux 2023’s glibc 2.34 (`aarch64-unknown-linux-gnu.2.34`) and caches both the Cargo registry and `target/` directory so incremental deploys stay fast.',
+            text: 'orbit compiles releases with `cargo zigbuild --release` targeting Amazon Linux 2023’s glibc 2.34 (`aarch64-unknown-linux-gnu.2.34`) and caches both the Cargo registry and `target/` directory so incremental deploys stay fast.',
           },
           {
             type: 'code',
             title: 'Deploy Rust service',
             language: 'bash',
-            code: `forkrail deploy
-forkrail deploy --prod`,
+            code: `orbit deploy
+orbit deploy --prod`,
           },
         ],
       },

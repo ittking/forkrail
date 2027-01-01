@@ -125,7 +125,7 @@ pub fn source_hash(files: &[SourceFile]) -> Result<String> {
         hasher.update([0]);
         hasher.update(file_sha256(&file.abs)?);
     }
-    Ok(forkrail_common::hex(&hasher.finalize()))
+    Ok(orbit_common::hex(&hasher.finalize()))
 }
 
 #[derive(Clone)]
@@ -150,7 +150,7 @@ pub struct Package {
     /// Whether the Python requirements came from the cache.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deps_cached: Option<bool>,
-    /// Whether its runtime opens sealed env files (forkrail_common::envfile): only then may its
+    /// Whether its runtime opens sealed env files (orbit_common::envfile): only then may its
     /// env vars go past Lambda's 4 KB.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub reads_sealed_env: bool,
@@ -211,8 +211,8 @@ pub fn build_with(
 ) -> Result<Package> {
     check_bootstrap(&opts.bootstrap)?;
     let runtime = std::fs::read(&opts.bootstrap)?;
-    let reads_sealed_env = forkrail_common::envfile::runtime_opens(&runtime);
-    let app_aws_keys = forkrail_common::envfile::runtime_has(&runtime, forkrail_common::envfile::RUNTIME_AWS_KEYS_MARKER);
+    let reads_sealed_env = orbit_common::envfile::runtime_opens(&runtime);
+    let app_aws_keys = orbit_common::envfile::runtime_has(&runtime, orbit_common::envfile::RUNTIME_AWS_KEYS_MARKER);
     drop(runtime);
     let stage = TempDir::new("stage")?;
     let app = stage.path().join("app");
@@ -256,7 +256,7 @@ pub fn build_with(
     let (unzipped, count) = write_package(path, &entries, wanted.as_ref().map(|wanted| (modulepack::App::Folder(&app), wanted)), log)?;
     Ok(Package {
         zipped: std::fs::metadata(path)?.len(),
-        sha256: forkrail_common::hex(&file_sha256(path)?),
+        sha256: orbit_common::hex(&file_sha256(path)?),
         unzipped,
         entries: count,
         deps_cached,
@@ -269,7 +269,7 @@ pub fn build_with(
 fn check_bootstrap(path: &Path) -> Result<()> {
     let processor = processor();
     let runs = processor.runs(path).with_context(|| {
-        format!("build the runtime with `cargo zigbuild --release --target {}-unknown-linux-gnu.2.34 -p forkrail-runtime`, or set FORKRAIL_BOOTSTRAP", processor.machine)
+        format!("build the runtime with `cargo zigbuild --release --target {}-unknown-linux-gnu.2.34 -p orbit-runtime`, or set ORBIT_BOOTSTRAP", processor.machine)
     })?;
     if !runs {
         bail!("{} isn't a Linux {} executable", path.display(), processor.name);
@@ -279,7 +279,7 @@ fn check_bootstrap(path: &Path) -> Result<()> {
 
 /// Set to 1 in the builder, which is Lambda's own Amazon Linux 2023 and Python:
 /// pip installs for the machine it runs on.
-pub const NATIVE_PYTHON_ENV: &str = "FORKRAIL_NATIVE_PYTHON";
+pub const NATIVE_PYTHON_ENV: &str = "ORBIT_NATIVE_PYTHON";
 
 fn native_python() -> bool {
     std::env::var(NATIVE_PYTHON_ENV).is_ok_and(|v| v == "1")
@@ -306,7 +306,7 @@ fn deps_key(version: &str, requirements: &Requirements, native: bool) -> String 
         h.update(part.as_bytes());
         h.update([0]);
     }
-    forkrail_common::hex(&h.finalize())[..16].to_owned()
+    orbit_common::hex(&h.finalize())[..16].to_owned()
 }
 
 /// The Python version a spec runs (runtimes.rs), or the one builds used before versions were read.
@@ -490,7 +490,7 @@ fn python_deps(dir: &Path, spec: &Spec, opts: &Options, env: &BTreeMap<String, S
     if !venv.join("bin/python").is_file() {
         buildlog::run(Command::new(&python).args(["-m", "venv"]).arg(&venv), "creating the build venv", env, log)?;
     }
-    let building = cache.with_extension(format!("tmp-{}", forkrail_common::random_hex(4)));
+    let building = cache.with_extension(format!("tmp-{}", orbit_common::random_hex(4)));
     std::fs::create_dir_all(&building)?;
     let target = building.join("python");
     let mut pip = Command::new(venv.join("bin/python"));
@@ -791,8 +791,8 @@ fn zip_time(time: std::time::SystemTime) -> Option<(DateTime, u32)> {
 pub fn build_entries(app: &BTreeMap<String, Entry>, pack: Option<&modulepack::Wanted>, opts: &Options, path: &Path, log: &dyn BuildLog) -> Result<Package> {
     check_bootstrap(&opts.bootstrap)?;
     let runtime = std::fs::read(&opts.bootstrap)?;
-    let reads_sealed_env = forkrail_common::envfile::runtime_opens(&runtime);
-    let app_aws_keys = forkrail_common::envfile::runtime_has(&runtime, forkrail_common::envfile::RUNTIME_AWS_KEYS_MARKER);
+    let reads_sealed_env = orbit_common::envfile::runtime_opens(&runtime);
+    let app_aws_keys = orbit_common::envfile::runtime_has(&runtime, orbit_common::envfile::RUNTIME_AWS_KEYS_MARKER);
     drop(runtime);
     let mut entries: BTreeMap<String, Entry> = app.iter().map(|(name, entry)| (format!("app/{name}"), entry.clone())).collect();
     entries.insert("bootstrap".to_owned(), Entry::file(&opts.bootstrap));
@@ -800,7 +800,7 @@ pub fn build_entries(app: &BTreeMap<String, Entry>, pack: Option<&modulepack::Wa
     let (unzipped, count) = write_package(path, &entries, pack.map(|wanted| (modulepack::App::Entries(app), wanted)), log)?;
     Ok(Package {
         zipped: std::fs::metadata(path)?.len(),
-        sha256: forkrail_common::hex(&file_sha256(path)?),
+        sha256: orbit_common::hex(&file_sha256(path)?),
         unzipped,
         entries: count,
         deps_cached: None,
@@ -822,7 +822,7 @@ fn is_executable(_: &Path) -> bool {
 
 /// One hash of several.
 pub fn hash_of(parts: &[&str]) -> String {
-    forkrail_common::hex(&Sha256::digest(parts.join("\n").as_bytes()))
+    orbit_common::hex(&Sha256::digest(parts.join("\n").as_bytes()))
 }
 
 pub fn file_sha256(path: &Path) -> Result<[u8; 32]> {
@@ -844,7 +844,7 @@ pub fn native_cache() -> Result<PathBuf> {
     Ok(cache_dir()?.join("native"))
 }
 
-/// `$XDG_CACHE_HOME/forkrail`, or `~/.cache/forkrail`; on Windows `%LOCALAPPDATA%\forkrail`.
+/// `$XDG_CACHE_HOME/orbit`, or `~/.cache/orbit`; on Windows `%LOCALAPPDATA%\orbit`.
 pub(crate) fn cache_dir() -> Result<PathBuf> {
     let var = |name| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
     let base = match var("XDG_CACHE_HOME") {
@@ -852,7 +852,7 @@ pub(crate) fn cache_dir() -> Result<PathBuf> {
         None if cfg!(windows) => var("LOCALAPPDATA").context("LOCALAPPDATA isn't set")?,
         None => var("HOME").context("HOME isn't set")?.join(".cache"),
     };
-    let dir = base.join("forkrail");
+    let dir = base.join("orbit");
     std::fs::create_dir_all(&dir)?;
     Ok(dir)
 }
@@ -862,7 +862,7 @@ pub struct TempDir(PathBuf);
 
 impl TempDir {
     pub fn new(what: &str) -> Result<Self> {
-        let path = std::env::temp_dir().join(format!("forkrail-{what}-{}", forkrail_common::random_hex(6)));
+        let path = std::env::temp_dir().join(format!("orbit-{what}-{}", orbit_common::random_hex(6)));
         std::fs::create_dir_all(&path)?;
         Ok(Self(path))
     }

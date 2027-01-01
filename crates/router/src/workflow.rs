@@ -1,14 +1,14 @@
 //! Workflows' store: what the `workflow` SDK keeps of a run (its events, steps, hooks, waits and
 //! streams) for our World, `crates/runtime/src/workflow-world.mjs`. The World runs in the app's
 //! function and calls here through the runtime as its deployment, on the queue's pipe
-//! (`FORKRAIL-QUEUE/1`, `queue::dialed`) under [`API_PREFIX`].
+//! (`ORBIT-QUEUE/1`, `queue::dialed`) under [`API_PREFIX`].
 //!
 //! The store itself knows nothing of workflows: items under a partition and a sort key, each with
 //! a version. A write changes several at once and holds only if each is still at the version the
 //! World read, or still missing; else it answers 409 and the World reads again. What the SDK's
 //! rules make of the items is the World's. The items are kept in DynamoDB
-//! (`FORKRAIL_WORKFLOW_TABLE`, a transaction a write), or in this process with
-//! `FORKRAIL_QUEUE=memory`, for tests.
+//! (`ORBIT_WORKFLOW_TABLE`, a transaction a write), or in this process with
+//! `ORBIT_QUEUE=memory`, for tests.
 //!
 //! Every partition is put under the caller's project and environment here: a call reaches only its
 //! own project's runs, and production's apart from previews'.
@@ -24,7 +24,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use bytes::Bytes;
-use forkrail_common::prices::Meter;
+use orbit_common::prices::Meter;
 use crate::spend::Owner;
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::body::Incoming;
@@ -35,8 +35,8 @@ use tracing::{debug, info, warn};
 use crate::queue::Scope;
 use crate::BoxError;
 
-/// Where the World's calls go on the pipe (`https://<region>.vercel-queue.com/forkrail/v1/workflow/<call>`).
-pub const API_PREFIX: &str = "/forkrail/v1/workflow/";
+/// Where the World's calls go on the pipe (`https://<region>.vercel-queue.com/orbit/v1/workflow/<call>`).
+pub const API_PREFIX: &str = "/orbit/v1/workflow/";
 /// A value's size at most: DynamoDB keeps an item of 400 KB, names and numbers included.
 pub const MAX_VALUE: usize = 350 * 1024;
 /// A partition's or sort key's length at most, before the project's prefix.
@@ -237,17 +237,17 @@ impl Workflows {
         Arc::new(Self { store, region: region.to_owned(), ledger })
     }
 
-    /// The store the environment names: `FORKRAIL_QUEUE=memory` keeps it in this process, else
-    /// `FORKRAIL_WORKFLOW_TABLE` (in `region`, Queues' home); none when neither is set.
+    /// The store the environment names: `ORBIT_QUEUE=memory` keeps it in this process, else
+    /// `ORBIT_WORKFLOW_TABLE` (in `region`, Queues' home); none when neither is set.
     pub async fn from_env(region: &str) -> Option<Store> {
         let var = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
-        if var("FORKRAIL_QUEUE").as_deref() == Some("memory") {
+        if var("ORBIT_QUEUE").as_deref() == Some("memory") {
             return Some(Store::Memory(MemoryStore::default()));
         }
-        let table = var("FORKRAIL_WORKFLOW_TABLE")?;
+        let table = var("ORBIT_WORKFLOW_TABLE")?;
         use aws_config::{BehaviorVersion, Region};
         // A server of one's own is in no region (`region` is empty): the SDK then takes AWS_REGION.
-        let region = var("FORKRAIL_WORKFLOW_REGION").or_else(|| Some(region.to_owned()).filter(|r| !r.is_empty()));
+        let region = var("ORBIT_WORKFLOW_REGION").or_else(|| Some(region.to_owned()).filter(|r| !r.is_empty()));
         let mut loader = aws_config::defaults(BehaviorVersion::latest())
             .timeout_config(aws_config::timeout::TimeoutConfig::builder().connect_timeout(Duration::from_secs(5)).operation_timeout(Duration::from_secs(20)).build());
         if let Some(region) = region {
@@ -344,7 +344,7 @@ impl Workflows {
                     }
                     match (&op.v, op.del) {
                         (Some(v), false) if v.len() > MAX_VALUE => {
-                            return Err(ApiError { status: StatusCode::PAYLOAD_TOO_LARGE, message: format!("A workflow's step input, result or event is {} KB at most on Forkrail for now.", MAX_VALUE / 1024) });
+                            return Err(ApiError { status: StatusCode::PAYLOAD_TOO_LARGE, message: format!("A workflow's step input, result or event is {} KB at most on Orbit for now.", MAX_VALUE / 1024) });
                         }
                         (Some(_), false) | (None, true) => {}
                         _ => return Err(ApiError::bad("an op puts `v` or has `del`")),
@@ -370,8 +370,8 @@ impl Workflows {
                 if let Some(run) = started {
                     // Listed under the project while it goes, with its deployment (the World's
                     // word, which reaches only this project's list), else the caller.
-                    let deployment = if forkrail_common::routes::valid_id(&write.info.deployment) { write.info.deployment.clone() } else { scope.deployment.clone() };
-                    let put = Op { pk: forkrail_common::queue::waiting_runs(&scope.project), sk: run, v: Some(deployment), del: false, cond: None };
+                    let deployment = if orbit_common::routes::valid_id(&write.info.deployment) { write.info.deployment.clone() } else { scope.deployment.clone() };
+                    let put = Op { pk: orbit_common::queue::waiting_runs(&scope.project), sk: run, v: Some(deployment), del: false, cond: None };
                     let listed = self.store.write(std::slice::from_ref(&put), unix_s()).await;
                     self.spend(scope, Meter::TableWrites, 2);
                     if let Err(e) = listed {
@@ -381,7 +381,7 @@ impl Workflows {
                 if events > 0
                     && let Some(sink) = crate::sink::get()
                 {
-                    let deployment = if forkrail_common::routes::valid_id(&write.info.deployment) { write.info.deployment.as_str() } else { scope.deployment.as_str() };
+                    let deployment = if orbit_common::routes::valid_id(&write.info.deployment) { write.info.deployment.as_str() } else { scope.deployment.as_str() };
                     for (i, e) in write.info.events.iter().take(MAX_ITEMS).enumerate() {
                         sink.workflow_event(&crate::sink::WorkflowEvent {
                             project: &scope.project,
@@ -428,7 +428,7 @@ impl Workflows {
                     _ => now + KEPT_S,
                 };
                 let mut extra: Vec<(String, String)> = run.keys.iter().map(|k| (format!("{prefix}{}", k.pk), k.sk.clone())).collect();
-                let waiting = (forkrail_common::queue::waiting_runs(&scope.project), run.run.clone());
+                let waiting = (orbit_common::queue::waiting_runs(&scope.project), run.run.clone());
                 if call == "finish" {
                     // It's no longer waiting on its deployment. The list is the project's, so only a
                     // run of this environment's, one with its head here, takes itself off it.

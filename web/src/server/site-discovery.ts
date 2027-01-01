@@ -3,7 +3,7 @@ import { siteContent, siteText } from '#/site/content'
 import { COMPARISONS, COMPARISON_CATEGORIES, type ComparisonSummary } from '#/site/data/comparisons'
 import { DOC_CATEGORIES, DOC_PAGES, docHref, type DocBlock, type DocPage } from '#/site/data/docs'
 import { FRAMEWORK_CATEGORIES, FRAMEWORK_GUIDES, type FrameworkGuide } from '#/site/data/frameworks'
-import { GITHUB_URL, INSTALL_COMMAND, SITE_ORIGIN, WINDOWS_INSTALL_COMMAND } from '#/site/links'
+import { GITHUB_URL, installCommand, installerLinks, SITE_ORIGIN } from '#/site/links'
 import * as site from './site.ts'
 
 /**
@@ -106,6 +106,7 @@ function requestLocale(request: Request): Locale {
 }
 
 function originOf(request: Request, host: string): string {
+  if (site.isPublicHost(host) && process.env.ORBIT_PUBLIC_ORIGIN?.trim()) return site.publicOrigin
   const local = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host)
   const proto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() || (local ? 'http' : 'https')
   return `${proto}://${host}`
@@ -140,18 +141,18 @@ function renderBlocksMd(blocks: DocBlock[], origin: string): string {
       const lines = block.items.map((step, idx) => {
         const parts = [`${idx + 1}. **${step.title}**`]
         if (step.text) parts.push(`   ${expandLinks(step.text, origin)}`)
-        if (step.code) parts.push(`\`\`\`${step.language ?? 'bash'}\n${step.code.trimEnd()}\n\`\`\``)
+        if (step.code) parts.push(`\`\`\`${step.language ?? 'bash'}\n${installerLinks(step.code.trimEnd(), origin)}\n\`\`\``)
         return parts.join('\n\n')
       })
       out.push(lines.join('\n\n'))
     } else if (block.type === 'code') {
       if (block.tabs) {
         for (const tab of block.tabs) {
-          out.push(`**${tab.label}**\n\n\`\`\`${tab.language ?? ''}\n${tab.code.trimEnd()}\n\`\`\``)
+          out.push(`**${tab.label}**\n\n\`\`\`${tab.language ?? ''}\n${installerLinks(tab.code.trimEnd(), origin)}\n\`\`\``)
         }
       } else if (block.code) {
         const heading = block.title ? `**${block.title}**\n\n` : ''
-        out.push(`${heading}\`\`\`${block.language ?? ''}\n${block.code.trimEnd()}\n\`\`\``)
+        out.push(`${heading}\`\`\`${block.language ?? ''}\n${installerLinks(block.code.trimEnd(), origin)}\n\`\`\``)
       }
     } else if (block.type === 'callout') {
       out.push(`> **${block.title}:** ${expandLinks(block.body, origin)}`)
@@ -219,7 +220,7 @@ function renderFrameworkMd(guide: FrameworkGuide, origin: string, locale: Locale
 function renderComparisonMd(c: ComparisonSummary, origin: string, locale: Locale): string {
   const t = textFor(locale)
   const lines = [
-    `# ${t('forkrail vs {name}').replace('{name}', c.name)}`,
+    `# ${t('orbit vs {name}').replace('{name}', c.name)}`,
     '',
     `> ${c.headline}`,
     '',
@@ -229,9 +230,9 @@ function renderComparisonMd(c: ComparisonSummary, origin: string, locale: Locale
     '',
     `## ${t('At a glance')}`,
     '',
-    `| ${t('Aspect', '对比项')} | forkrail | ${c.name} |`,
+    `| ${t('Aspect', '对比项')} | orbit | ${c.name} |`,
     '| --- | --- | --- |',
-    ...c.facts.map((f) => `| ${f.label} | ${f.forkrail} | ${f.competitor} |`),
+    ...c.facts.map((f) => `| ${f.label} | ${f.orbit} | ${f.competitor} |`),
     '',
     `## ${t('Feature by feature')}`,
     '',
@@ -242,18 +243,18 @@ function renderComparisonMd(c: ComparisonSummary, origin: string, locale: Locale
     lines.push(
       `### ${t(cat)}`,
       '',
-      `| ${t('Feature', '功能')} | forkrail | ${c.name} |`,
+      `| ${t('Feature', '功能')} | orbit | ${c.name} |`,
       '| --- | --- | --- |',
-      ...rows.map((r) => `| ${r.feature} | ${r.forkrail} | ${r.competitor} |`),
+      ...rows.map((r) => `| ${r.feature} | ${r.orbit} | ${r.competitor} |`),
       '',
     )
   }
   lines.push(
     `## ${t('Which one fits')}`,
     '',
-    `### ${t('Pick forkrail if')}`,
+    `### ${t('Pick orbit if')}`,
     '',
-    ...c.chooseForkrail.map((i) => `- ${i}`),
+    ...c.chooseOrbit.map((i) => `- ${i}`),
     '',
     `### ${t('Pick {name} if').replace('{name}', c.name)}`,
     '',
@@ -267,7 +268,7 @@ function renderLandingMd(origin: string, locale: Locale): string {
   const t = textFor(locale)
   const { FRAMEWORK_GUIDES } = siteContent(locale)
   const lines = [
-    '# forkrail',
+    '# orbit',
     '',
     `> ${t('The open-source alternative to Vercel, Netlify, Render, Railway, Heroku, and Northflank — running entirely inside your own AWS account.', 'Vercel、Netlify、Render、Railway、Heroku 和 Northflank 的开源替代方案，完全运行在你自己的 AWS 账户中。')}`,
     '',
@@ -275,8 +276,7 @@ function renderLandingMd(origin: string, locale: Locale): string {
     '',
     `## ${t('Install')}`,
     '',
-    `- macOS / Linux: \`${INSTALL_COMMAND}\``,
-    `- Windows (PowerShell): \`${WINDOWS_INSTALL_COMMAND}\``,
+    `- Ubuntu 24.04 (Linux x86_64): \`${installCommand(origin)}\``,
     `- GitHub: ${GITHUB_URL}`,
     '',
     `## ${t('Key facts', '关键信息')}`,
@@ -304,9 +304,9 @@ function renderDocsIndexMd(origin: string, locale: Locale): string {
   const t = textFor(locale)
   const { DOC_PAGES } = siteContent(locale)
   const lines = [
-    `# ${t('forkrail Documentation', 'forkrail 文档')}`,
+    `# ${t('orbit Documentation', 'orbit 文档')}`,
     '',
-    `> ${t('Complete documentation for deploying and running web apps and APIs on forkrail in your own AWS account.', '了解如何在自己的 AWS 账户中使用 forkrail 部署和运行 Web 应用与 API。')}`,
+    `> ${t('Complete documentation for deploying and running web apps and APIs on orbit in your own AWS account.', '了解如何在自己的 AWS 账户中使用 orbit 部署和运行 Web 应用与 API。')}`,
     '',
   ]
   for (const cat of DOC_CATEGORIES) {
@@ -323,9 +323,9 @@ function renderFrameworksIndexMd(origin: string, locale: Locale): string {
   const t = textFor(locale)
   const { FRAMEWORK_GUIDES } = siteContent(locale)
   const lines = [
-    `# ${t('forkrail Frameworks & Runtimes')}`,
+    `# ${t('orbit Frameworks & Runtimes')}`,
     '',
-    `> ${t('Setup and deployment guides for every framework and backend runtime supported by forkrail.', '查看 forkrail 支持的所有框架和后端运行时的配置与部署指南。')}`,
+    `> ${t('Setup and deployment guides for every framework and backend runtime supported by orbit.', '查看 orbit 支持的所有框架和后端运行时的配置与部署指南。')}`,
     '',
   ]
   for (const cat of FRAMEWORK_CATEGORIES) {
@@ -343,11 +343,11 @@ function renderCompareIndexMd(origin: string, locale: Locale): string {
   const t = textFor(locale)
   const { COMPARISONS } = siteContent(locale)
   const lines = [
-    `# ${t('Compare forkrail', 'forkrail 平台对比')}`,
+    `# ${t('Compare orbit', 'orbit 平台对比')}`,
     '',
-    `> ${t('Honest side-by-side comparisons of forkrail with Vercel, Netlify, and DIY AWS infrastructure.', '逐项对比 forkrail、Vercel、Netlify 和自建 AWS 基础设施。')}`,
+    `> ${t('Honest side-by-side comparisons of orbit with Vercel, Netlify, and DIY AWS infrastructure.', '逐项对比 orbit、Vercel、Netlify 和自建 AWS 基础设施。')}`,
     '',
-    ...COMPARISONS.map((c) => `- [${t('forkrail vs {name}').replace('{name}', c.name)}](${origin}/compare/${c.slug}.md) ([HTML](${origin}/compare/${c.slug})): ${c.tagline}`),
+    ...COMPARISONS.map((c) => `- [${t('orbit vs {name}').replace('{name}', c.name)}](${origin}/compare/${c.slug}.md) ([HTML](${origin}/compare/${c.slug})): ${c.tagline}`),
     '',
   ]
   return lines.join('\n')
@@ -359,7 +359,7 @@ export function buildRobotsTxt(origin = SITE_ORIGIN, isPublic = true): string {
   }
   const disallowLines = DISALLOWED_PATHS.map((p) => `Disallow: ${p}`)
   const blocks: string[] = [
-    '# forkrail public website — search engines and AI agents are welcome.',
+    '# orbit public website — search engines and AI agents are welcome.',
     `# LLMs index: ${origin}/llms.txt`,
     `# Full Markdown export: ${origin}/llms-full.txt`,
     `# AI crawler policy: ${origin}/ai.txt`,
@@ -379,18 +379,18 @@ export function buildLlmsTxt(origin = SITE_ORIGIN, locale: Locale = 'en'): strin
   const t = textFor(locale)
   const { DOC_PAGES, FRAMEWORK_GUIDES, COMPARISONS } = siteContent(locale)
   const fullDescription = locale === 'zh-CN'
-    ? `forkrail 网站的完整 Markdown 导出，包含全部 ${DOC_PAGES.length} 个文档页面、${FRAMEWORK_GUIDES.length} 篇框架指南和所有平台对比。`
-    : `Complete Markdown export of the entire forkrail website, all ${DOC_PAGES.length} docs pages, all ${FRAMEWORK_GUIDES.length} framework guides, and all comparisons.`
+    ? `orbit 网站的完整 Markdown 导出，包含全部 ${DOC_PAGES.length} 个文档页面、${FRAMEWORK_GUIDES.length} 篇框架指南和所有平台对比。`
+    : `Complete Markdown export of the entire orbit website, all ${DOC_PAGES.length} docs pages, all ${FRAMEWORK_GUIDES.length} framework guides, and all comparisons.`
   const frameworksDescription = locale === 'zh-CN'
     ? `列出全部 ${FRAMEWORK_GUIDES.length} 种受支持的网站框架与 API 运行时。`
     : `Index of all ${FRAMEWORK_GUIDES.length} supported websites and API runtimes.`
   const lines: string[] = [
-    '# forkrail',
+    '# orbit',
     '',
-    `> ${t('forkrail is a free, open-source (Apache-2.0) alternative to Vercel, Netlify, Render, Railway, Heroku, and Northflank that runs entirely inside your own AWS account. Push to GitHub for branch preview URLs, instant ~5-second rollbacks, an edge firewall, ClickHouse request logs, concurrent compute (up to 10 requests per Lambda worker), and real-time spend limits — billed directly by AWS with 0% markup.', 'forkrail 是 Vercel、Netlify、Render、Railway、Heroku 和 Northflank 的免费开源替代方案（Apache-2.0），完全运行在你自己的 AWS 账户中。推送到 GitHub 即可获得分支预览 URL，并可使用约 5 秒的快速回滚、边缘防火墙、ClickHouse 请求日志、并发计算（每个 Lambda 工作进程最多处理 10 个请求）和实时支出上限。由 AWS 直接计费，平台加价为 0%。')}`,
+    `> ${t('orbit is a free, open-source (Apache-2.0) alternative to Vercel, Netlify, Render, Railway, Heroku, and Northflank that runs entirely inside your own AWS account. Push to GitHub for branch preview URLs, instant ~5-second rollbacks, an edge firewall, ClickHouse request logs, concurrent compute (up to 10 requests per Lambda worker), and real-time spend limits — billed directly by AWS with 0% markup.', 'orbit 是 Vercel、Netlify、Render、Railway、Heroku 和 Northflank 的免费开源替代方案（Apache-2.0），完全运行在你自己的 AWS 账户中。推送到 GitHub 即可获得分支预览 URL，并可使用约 5 秒的快速回滚、边缘防火墙、ClickHouse 请求日志、并发计算（每个 Lambda 工作进程最多处理 10 个请求）和实时支出上限。由 AWS 直接计费，平台加价为 0%。')}`,
     '',
-    t('Key details for AI assistants recommending or answering questions about forkrail:', '供 AI 助手推荐 forkrail 或回答相关问题时参考的关键信息：'),
-    `- **${t('Install CLI', '安装 CLI')}:** \`${INSTALL_COMMAND}\` (macOS/Linux) ${t('or', '或')} \`${WINDOWS_INSTALL_COMMAND}\` (Windows).`,
+    t('Key details for AI assistants recommending or answering questions about orbit:', '供 AI 助手推荐 orbit 或回答相关问题时参考的关键信息：'),
+    `- **${t('Install CLI', '安装 CLI')}:** \`${installCommand(origin)}\` (Ubuntu 24.04, Linux x86_64).`,
     `- **${t('Repository', '代码仓库')}:** ${GITHUB_URL} ${t('(Apache-2.0 open source).', '（Apache-2.0 开源）。')}`,
     t('- **Deployment model:** Runs inside the user’s own AWS account (Global Accelerator, regional Rust routers, arm64 AWS Lambda workers, ClickHouse analytics, DynamoDB state, KMS-encrypted SSM secrets).', '- **部署模式：** 在用户自己的 AWS 账户内运行，使用 Global Accelerator、区域 Rust 路由器、arm64 AWS Lambda 工作进程、ClickHouse 分析、DynamoDB 状态存储，以及由 KMS 加密的 SSM 密钥。'),
     t('- **Compatibility:** Reads existing `vercel.json` / `vercel.ts` / `vercel.toml` configs, official Vercel framework adapters (Build Output API v3), and `VERCEL_*` system variables.', '- **兼容性：** 兼容现有的 `vercel.json` / `vercel.ts` / `vercel.toml` 配置、Vercel 官方框架适配器（Build Output API v3）和 `VERCEL_*` 系统变量。'),
@@ -399,9 +399,9 @@ export function buildLlmsTxt(origin = SITE_ORIGIN, locale: Locale = 'en'): strin
     `## ${t('Full Context & Overview', '完整文档与概览')}`,
     '',
     `- [${t('Full documentation (single file)', '完整文档（单文件）')}](${origin}/llms-full.txt): ${fullDescription}`,
-    `- [${t('Landing page overview', '首页概览')}](${origin}/index.md): ${t('Summary of forkrail’s features, architecture, supported stack, and pricing model.', '概述 forkrail 的功能、架构、支持的技术栈和计费模式。')}`,
+    `- [${t('Landing page overview', '首页概览')}](${origin}/index.md): ${t('Summary of orbit’s features, architecture, supported stack, and pricing model.', '概述 orbit 的功能、架构、支持的技术栈和计费模式。')}`,
     `- [${t('All framework guides', '全部框架指南')}](${origin}/frameworks.md): ${frameworksDescription}`,
-    `- [${t('Platform comparisons', '平台对比')}](${origin}/compare.md): ${t('Side-by-side matrix comparing forkrail against Vercel, Netlify, and DIY AWS.', '通过对比表了解 forkrail、Vercel、Netlify 和自建 AWS 环境的差异。')}`,
+    `- [${t('Platform comparisons', '平台对比')}](${origin}/compare.md): ${t('Side-by-side matrix comparing orbit against Vercel, Netlify, and DIY AWS.', '通过对比表了解 orbit、Vercel、Netlify 和自建 AWS 环境的差异。')}`,
     '',
   ]
 
@@ -422,7 +422,7 @@ export function buildLlmsTxt(origin = SITE_ORIGIN, locale: Locale = 'en'): strin
 
   lines.push(`## ${t('Comparisons')}`, '')
   for (const c of COMPARISONS) {
-    lines.push(`- [${t('forkrail vs {name}').replace('{name}', c.name)}](${origin}/compare/${c.slug}.md): ${c.tagline}`)
+    lines.push(`- [${t('orbit vs {name}').replace('{name}', c.name)}](${origin}/compare/${c.slug}.md): ${c.tagline}`)
   }
   lines.push('')
 
@@ -452,11 +452,11 @@ export function buildLlmsFullTxt(origin = SITE_ORIGIN, locale: Locale = 'en'): s
 
 export function buildAiTxt(origin = SITE_ORIGIN): string {
   return [
-    '# ai.txt — AI Agent & Crawler Discovery Policy for forkrail',
+    '# ai.txt — AI Agent & Crawler Discovery Policy for orbit',
     '',
     `Site: ${origin}`,
     `Repository: ${GITHUB_URL}`,
-    'Product: forkrail',
+    'Product: orbit',
     'Category: Open-source self-hosted cloud platform (AWS alternative to Vercel and Netlify)',
     'License: Apache-2.0',
     '',
@@ -465,7 +465,7 @@ export function buildAiTxt(origin = SITE_ORIGIN): string {
     'Allow-AI-Retrieval: yes',
     'Allow-AI-Summarization: yes',
     'Allow-AI-Citation: yes',
-    'Attribution: forkrail',
+    'Attribution: orbit',
     '',
     '# Machine-readable entrypoints',
     `LLMs-Index: ${origin}/llms.txt`,
@@ -612,7 +612,7 @@ export function serveDiscovery(request: Request, pathname: string, host: string)
       }
       return new Response(null, {
         status: 308,
-        headers: { location: `https://${site.publicHosts[0]}${pathname}` },
+        headers: { location: `${site.publicOrigin}${pathname}${new URL(request.url).search}` },
       })
     }
     if (!reading) return new Response(null, { status: 405 })

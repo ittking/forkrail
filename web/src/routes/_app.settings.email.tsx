@@ -23,7 +23,7 @@ import { cn } from '#/lib/utils'
 /** Team Settings → Email: how the install sends its email, if at all. An owner's. */
 export const Route = createFileRoute('/_app/settings/email')({
   pendingComponent: () => <SettingsSkeleton />,
-  head: () => ({ meta: [{ title: 'Email – forkrail' }] }),
+  head: () => ({ meta: [{ title: 'Email – orbit' }] }),
   component: EmailPage,
 })
 
@@ -226,7 +226,7 @@ function FromFields({ fromEmail, fromName, onEmail, onName }: { fromEmail: strin
       </Field>
       <Field>
         <FieldLabel htmlFor="from-name">{tr('settings.fromName')}</FieldLabel>
-        <Input id="from-name" value={fromName} onChange={(e) => onName(e.target.value)} placeholder="forkrail" />
+        <Input id="from-name" value={fromName} onChange={(e) => onName(e.target.value)} placeholder="orbit" />
       </Field>
     </div>
   )

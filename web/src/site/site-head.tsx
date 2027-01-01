@@ -6,10 +6,10 @@ import { siteText } from './content'
 function label(text: string): string {
   const exact = siteText(text)
   if (exact !== text) return exact
-  for (const [suffix, localized] of [[' | forkrail docs', ' | forkrail 文档'], [' | forkrail', ' | forkrail'], [' (Markdown)', ' (Markdown)']]) {
+  for (const [suffix, localized] of [[' | orbit docs', ' | orbit 文档'], [' | orbit', ' | orbit'], [' (Markdown)', ' (Markdown)']]) {
     if (text.endsWith(suffix)) return label(text.slice(0, -suffix.length)) + localized
   }
-  if (text.startsWith('forkrail vs ')) return siteText('forkrail vs {name}').replace('{name}', siteText(text.slice(12)))
+  if (text.startsWith('orbit vs ')) return siteText('orbit vs {name}').replace('{name}', siteText(text.slice(12)))
   return text
 }
 

@@ -8,14 +8,15 @@ use aws_sdk_dynamodb::types::{AttributeDefinition, BillingMode, GlobalSecondaryI
 use aws_sdk_lambda::types::{Environment, FunctionCode, Runtime};
 use aws_sdk_sqs::types::QueueAttributeName;
 use aws_sdk_ssm::types::ParameterType;
-use forkrail_cli::deploy::Ctx;
-use forkrail_cli::state::{DeploymentRecord, ROUTES_KEY, Settings};
-use forkrail_cli::table::{Mode, StoreConfig};
-use forkrail_common::files::TOKEN_KEY_PARAM;
-use forkrail_common::install::{BY_KIND_INDEX, BY_PROJECT_INDEX, CHALLENGE_KEY_PARAM, DEPLOYMENTS_PREFIX, EVENTS_QUEUE, PEER_KEY_PARAM, SETTINGS_KEY, SPEND_QUEUE, STATE_TABLE, STORE_KEY, WEB_TABLE};
-use forkrail_common::routes::Routes;
-use forkrail_common::{codecache, queue, schedules};
-use forkrail_local::Expiry;
+use orbit_cli::deploy::Ctx;
+use orbit_cli::state::{DeploymentRecord, ROUTES_KEY, Settings};
+use orbit_cli::table::{Mode, StoreConfig};
+use orbit_common::files::TOKEN_KEY_PARAM;
+use orbit_common::install::{BY_KIND_INDEX, BY_PROJECT_INDEX, CHALLENGE_KEY_PARAM, DEPLOYMENTS_PREFIX, EVENTS_QUEUE, PEER_KEY_PARAM, SETTINGS_KEY, SPEND_QUEUE, STATE_TABLE, STORE_KEY, WEB_TABLE};
+use orbit_common::routes::Routes;
+use orbit_common::install::{DASHBOARD_PROJECT, ServerDomains};
+use orbit_common::{codecache, queue, schedules};
+use orbit_local::Expiry;
 
 
 /// An index: its name, its two keys, and whether it has whole items or only their version (`v`).
@@ -48,12 +49,13 @@ const QUEUES: [(&str, u32, u32, Option<u32>); 5] = [
 ];
 
 /// Where setup.sh puts the image optimizer's package.
-const IMAGE_ZIP: &str = "/usr/local/lib/forkrail/image.zip";
-pub const IMAGE_FUNCTION: &str = "forkrail-image";
+const IMAGE_ZIP: &str = "/usr/local/lib/orbit/image.zip";
+pub const IMAGE_FUNCTION: &str = "orbit-image";
 /// The most it may hold: a large picture decoded, and AVIF's encoder at work.
 const IMAGE_MEMORY_MB: i32 = 1024;
 
 pub async fn ensure(ctx: &Ctx, base_domain: &str, address: Option<IpAddr>) -> Result<()> {
+    let domains = ServerDomains::configured(base_domain, |key| std::env::var(key).ok()).map_err(anyhow::Error::msg)?;
     let tables = aws_sdk_dynamodb::Client::new(&ctx.config);
     for table in &TABLES {
         make(&tables, table).await.with_context(|| format!("the table {}", table.name))?;
@@ -90,12 +92,12 @@ pub async fn ensure(ctx: &Ctx, base_domain: &str, address: Option<IpAddr>) -> Re
         secret(&secrets, name).await?;
     }
     image_optimizer(ctx).await.context("the image optimizer")?;
-    name(ctx, base_domain, address).await.context("the deployments' names")
+    name(ctx, base_domain, address, domains).await.context("the deployments' names")
 }
 
 /// The key `name`, made if there's none yet.
 pub async fn secret(secrets: &aws_sdk_ssm::Client, name: &str) -> Result<String> {
-    let new = forkrail_common::random_hex(32);
+    let new = orbit_common::random_hex(32);
     let made = secrets.put_parameter().name(name).value(&new).r#type(ParameterType::SecureString).overwrite(false).send().await;
     match made {
         Ok(_) => return Ok(new),
@@ -108,8 +110,8 @@ pub async fn secret(secrets: &aws_sdk_ssm::Client, name: &str) -> Result<String>
 
 /// Have every deployment under `base_domain`, also those made under the one before: a server gets
 /// its domain when its owner has one. With a private one, apps are at ports of `address`; the
-/// dashboard always is (`forkrail_common::ports`).
-async fn name(ctx: &Ctx, base_domain: &str, address: Option<IpAddr>) -> Result<()> {
+/// dashboard always is (`orbit_common::ports`).
+async fn name(ctx: &Ctx, base_domain: &str, address: Option<IpAddr>, domains: Option<ServerDomains>) -> Result<()> {
     let address = address.map(|a| a.to_string());
     let settings = ctx.store.get_value::<Settings>(SETTINGS_KEY).await?;
     let before = settings.as_ref().map(|s| s.base_domain.clone()).filter(|before| before != base_domain);
@@ -131,20 +133,59 @@ async fn name(ctx: &Ctx, base_domain: &str, address: Option<IpAddr>) -> Result<(
     }
     let routes = ctx.store.get_value::<Routes>(ROUTES_KEY).await?.unwrap_or_default();
     let storage = routes.storage_host.as_ref().filter(|host| !host.is_empty());
-    if before.is_some() || routes.address != address || address.is_some() && storage.is_some_and(|host| !routes.ports.contains_key(host)) {
-        forkrail_cli::edge::update_routes(ctx, |routes| {
+    let was_explicit = routes.server_domains.is_some();
+    let console = domains.as_ref().map(ServerDomains::console_origin);
+    if before.is_some() || routes.address != address || routes.server_domains != domains
+        || address.is_some() && storage.is_some_and(|host| !routes.ports.contains_key(host))
+    {
+        orbit_cli::edge::update_routes(ctx, |routes| {
             let mut routes = routes.unwrap_or_default();
             if let Some(before) = &before {
                 routes.storage_host = routes.storage_host.take().map(|host| moved(&host, before, base_domain).unwrap_or(host));
                 routes.hosts = std::mem::take(&mut routes.hosts).into_iter().map(|(host, id)| (moved(&host, before, base_domain).unwrap_or(host), id)).collect();
+            }
+            if let Some(old) = routes.server_domains.take() {
+                for host in [&old.public_host, &old.console_host] {
+                    if domains.as_ref().is_none_or(|new| !new.platform_host(host))
+                        && routes.domains.get(host).is_some_and(|d| d.project == DASHBOARD_PROJECT)
+                    {
+                        routes.domains.remove(host);
+                        routes.hosts.remove(host);
+                    }
+                }
+            }
+            if let Some(domains) = &domains {
+                // Older native configurations may have attached the apps apex to the dashboard.
+                if routes.domains.get(base_domain).is_some_and(|d| d.project == DASHBOARD_PROJECT) {
+                    routes.domains.remove(base_domain);
+                    routes.hosts.remove(base_domain);
+                }
+                if let Some((host, _)) = routes.domains.iter()
+                    .find(|(host, d)| domains.reserves(host) && !(d.project == DASHBOARD_PROJECT && domains.platform_host(host)))
+                {
+                    anyhow::bail!("{host} conflicts with the configured server domains; remove its custom binding first");
+                }
+            }
+            routes.server_domains.clone_from(&domains);
+            let production = format!("{DASHBOARD_PROJECT}.{base_domain}");
+            if routes.lookup(&production).is_some_and(|(_, d)| d.project == DASHBOARD_PROJECT) {
+                routes.bind_server_hosts(&production).map_err(anyhow::Error::msg)?;
+            }
+            if let (Some(protection), Some(console)) = (&mut routes.protection, &console) {
+                protection.login = Some(console.clone());
             }
             routes.address.clone_from(&address);
             Ok(routes)
         })
         .await?;
     }
-    if settings.is_none() || before.is_some() {
-        let settings = Settings { base_domain: base_domain.to_owned(), ..settings.unwrap_or_default() };
+    if settings.is_none() || before.is_some()
+        || (console.is_some() || was_explicit) && settings.as_ref().and_then(|s| s.dashboard.as_ref()) != console.as_ref()
+    {
+        let mut settings = Settings { base_domain: base_domain.to_owned(), ..settings.unwrap_or_default() };
+        if console.is_some() || was_explicit {
+            settings.dashboard = console;
+        }
         ctx.store.put_bytes(SETTINGS_KEY, serde_json::to_vec_pretty(&settings)?, "application/json").await?;
     }
     Ok(())
@@ -157,9 +198,9 @@ fn moved(host: &str, from: &str, to: &str) -> Option<String> {
 }
 
 /// The image optimizer (deploy/image), which the router runs in a box like an app's: the package
-/// this version of forkrail came with.
+/// this version of orbit came with.
 async fn image_optimizer(ctx: &Ctx) -> Result<()> {
-    let zip = std::env::var_os("FORKRAIL_IMAGE_ZIP").map_or_else(|| IMAGE_ZIP.into(), std::path::PathBuf::from);
+    let zip = std::env::var_os("ORBIT_IMAGE_ZIP").map_or_else(|| IMAGE_ZIP.into(), std::path::PathBuf::from);
     let zip = match tokio::fs::read(&zip).await {
         Ok(zip) => zip,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -181,7 +222,7 @@ async fn image_optimizer(ctx: &Ctx) -> Result<()> {
     }
     let code = FunctionCode::builder().s3_bucket(&ctx.install.bucket).s3_key(&key).build();
     // It has no key to the store: what it reads and makes goes through the router.
-    let env = Environment::builder().variables("FORKRAIL_APP_ENTRY", "serve.mjs").build();
+    let env = Environment::builder().variables("ORBIT_APP_ENTRY", "serve.mjs").build();
     let role = format!("arn:aws:iam::{}:role/{IMAGE_FUNCTION}", ctx.install.account);
     let made = functions.create_function().function_name(IMAGE_FUNCTION).role(role).runtime(Runtime::from("nodejs24.x")).handler("serve.mjs").memory_size(IMAGE_MEMORY_MB).timeout(30).environment(env).code(code);
     made.send().await.map(drop).map_err(|e| said(&e))
@@ -239,7 +280,7 @@ async fn make(tables: &aws_sdk_dynamodb::Client, table: &Table) -> Result<()> {
 
 /// What the buckets' lifecycle rules delete on AWS (the installer's `with_own_rules`, queues.yaml).
 pub fn expiries(ctx: &Ctx) -> Vec<Expiry> {
-    let own = forkrail_cli::install::steps::EXPIRING.iter().map(|(_, prefix, days)| Expiry { bucket: ctx.install.bucket.clone(), prefix: (*prefix).to_owned(), days: *days as u32 });
+    let own = orbit_cli::install::steps::EXPIRING.iter().map(|(_, prefix, days)| Expiry { bucket: ctx.install.bucket.clone(), prefix: (*prefix).to_owned(), days: *days as u32 });
     own.chain([Expiry { bucket: ctx.install.queue_bucket(), prefix: String::new(), days: 8 }]).collect()
 }
 
@@ -249,9 +290,9 @@ mod tests {
 
     #[test]
     fn a_new_domain_takes_the_deployments_along() {
-        let to = |host| moved(host, "forkrail.internal", "apps.example.com");
-        assert_eq!(to("shop-a1b2c3d4.forkrail.internal").as_deref(), Some("shop-a1b2c3d4.apps.example.com"));
-        for other in ["shop.example.com", "forkrail.internal", "a.b.forkrail.internal", "shopforkrail.internal"] {
+        let to = |host| moved(host, "orbit.internal", "apps.example.com");
+        assert_eq!(to("shop-a1b2c3d4.orbit.internal").as_deref(), Some("shop-a1b2c3d4.apps.example.com"));
+        for other in ["shop.example.com", "orbit.internal", "a.b.orbit.internal", "shoporbit.internal"] {
             assert_eq!(to(other), None, "{other}");
         }
     }

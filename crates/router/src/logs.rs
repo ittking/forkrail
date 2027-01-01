@@ -1,7 +1,7 @@
 //! The app's output, from each worker into the router's log.
 //!
 //! When a worker that announced `logs` connects, the router opens one long-lived request to it,
-//! `GET /_forkrail/logs`, and writes every line that comes back as an `app log` event with the
+//! `GET /_orbit/logs`, and writes every line that comes back as an `app log` event with the
 //! deployment and worker. The stream isn't a lease: it doesn't count as in flight, so packing,
 //! the idle clock and retiring ignore it. It is tied to the `Worker` instead: dropping the
 //! worker's last handle ends the stream (`Follow`), so a retired worker's tunnel still closes once
@@ -32,7 +32,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use bytes::{Buf, BytesMut};
-use forkrail_common::{LOGS_PATH, LOGS_TOKEN_HEADER, LogLine};
+use orbit_common::{LOGS_PATH, LOGS_TOKEN_HEADER, LogLine};
 use serde::Deserialize;
 use http_body_util::{BodyExt, Empty};
 use hyper::client::conn::http2::SendRequest;
@@ -83,7 +83,7 @@ pub fn follow(
     net: Option<(crate::spend::Owner, std::sync::Arc<std::sync::atomic::AtomicU64>)>,
 ) -> Follow {
     let (stop_tx, mut stop) = oneshot::channel::<()>();
-    let request = Request::get(format!("http://forkrail-worker{LOGS_PATH}"))
+    let request = Request::get(format!("http://orbit-worker{LOGS_PATH}"))
         .version(Version::HTTP_2)
         .header(LOGS_TOKEN_HEADER, token)
         .body(Empty::new().map_err(|never| match never {}).boxed())
@@ -193,7 +193,7 @@ fn write_line(
         // the invocation's report adds only what the stream didn't carry.
         Ok(LogLine::Net { net_out }) => {
             if let Some((owner, streamed)) = net {
-                crate::spend::ledger().add(owner, forkrail_common::prices::Meter::FnEgressBytes, None, net_out);
+                crate::spend::ledger().add(owner, orbit_common::prices::Meter::FnEgressBytes, None, net_out);
                 streamed.fetch_add(net_out, std::sync::atomic::Ordering::Relaxed);
             }
         }
@@ -238,7 +238,7 @@ pub fn app_failed(project: &str, deployment: &str, worker: &str, request: Option
     }
 }
 
-/// A line of forkrail's own in a deployment's log, about `worker`.
+/// A line of orbit's own in a deployment's log, about `worker`.
 pub fn note(project: &str, deployment: &str, worker: &str, stream: &str, line: &str) {
     match sink::get() {
         Some(sink) => sink.app_line(&sink.prefix(project, deployment, worker), 0.0, None, stream, line),

@@ -1,4 +1,4 @@
-//! Drains (Project Settings → Drains, `forkrail drains`), as Vercel's.
+//! Drains (Project Settings → Drains, `orbit drains`), as Vercel's.
 //!
 //! A drain sends a project's data to an HTTPS endpoint of its owners', within seconds. As on
 //! Vercel, each drain is of one type:
@@ -11,7 +11,7 @@
 //! so a service that reads Vercel's drains reads ours.
 //!
 //! **Where a drain is kept.** On its project's routing entry (`ProjectRouting::drains`,
-//! forkrail-common `drains`), set by control from the dashboard's page or `forkrail drains` (the
+//! orbit-common `drains`), set by control from the dashboard's page or `orbit drains` (the
 //! CLI's `drains.rs`), so every router has it with the table. Its signing secret and its custom
 //! headers' values are KMS ciphertext under the install's key (`drains::KEY_ALIAS`), bound to the
 //! drain (`drains::context`): only the routers' role may decrypt under that binding
@@ -27,7 +27,7 @@
 //! sample, decided by the request's id, so its lines go with it, or by the visitor) and queued per
 //! drain (`QUEUE_BYTES` at most; past it, records are dropped and counted). Every `FLUSH_EVERY`, or
 //! once a drain has `BATCH_BYTES` waiting, it's posted: a JSON array or NDJSON, gzip if the drain
-//! asks, signed like Vercel's (`x-vercel-signature`, and the same as `x-forkrail-signature`:
+//! asks, signed like Vercel's (`x-vercel-signature`, and the same as `x-orbit-signature`:
 //! HMAC-SHA1 of the body before compression, hex), to public addresses only
 //! (`proxy::PublicResolver`). One request at a time per drain; a failure that may pass is tried
 //! twice more, then the batch is dropped.
@@ -51,9 +51,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use arc_swap::ArcSwap;
 use bytes::Bytes;
-use forkrail_common::drains::{self as common, Drain, Format, Kind, TestResult};
-use forkrail_common::prices::Meter;
-use forkrail_common::routes::Routes;
+use orbit_common::drains::{self as common, Drain, Format, Kind, TestResult};
+use orbit_common::prices::Meter;
+use orbit_common::routes::Routes;
 use http_body_util::{BodyExt, Full};
 use hyper::header::{HeaderName, HeaderValue};
 use hyper::{Request as HttpRequest, Uri};
@@ -87,7 +87,7 @@ const WARN_EVERY: Duration = Duration::from_secs(600);
 /// What a test of a paused project answers.
 const PAUSED: &str = "the project is paused by its spend budget: nothing is sent until it's resumed";
 /// Who the requests say they are.
-pub const USER_AGENT: &str = "ForkrailDrain/1.0 (+https://forkrail.com/docs/drains)";
+pub const USER_AGENT: &str = "OrbitDrain/1.0 (+https://orbit.oopc.cc/docs/drains)";
 
 // ── what a drain is ────────────────────────────────────────────────────────────────────────────
 
@@ -486,7 +486,7 @@ fn sample_of(key: &str) -> u32 {
 
 /// Vercel's region code for AWS's `region` (`iad1` for `us-east-1`); the name as it is otherwise.
 fn region_code(region: &str) -> &str {
-    forkrail_common::regions::function_region(region).map_or(region, |r| r.vercel)
+    orbit_common::regions::function_region(region).map_or(region, |r| r.vercel)
 }
 
 /// A level for an app's line, as the Logs page reads one (ClickHouse `app_logs.level`).
@@ -739,7 +739,7 @@ fn body(format: Format, records: &[(Arc<str>, Arc<[u8]>)]) -> Vec<u8> {
 /// The signature Vercel's drains carry: HMAC-SHA1 of the body with the drain's secret, hex.
 pub fn signature(secret: &[u8], body: &[u8]) -> String {
     let key = ring::hmac::Key::new(ring::hmac::HMAC_SHA1_FOR_LEGACY_USE_ONLY, secret);
-    forkrail_common::hex(ring::hmac::sign(&key, body).as_ref())
+    orbit_common::hex(ring::hmac::sign(&key, body).as_ref())
 }
 
 fn gzip(body: &[u8]) -> Vec<u8> {
@@ -786,8 +786,8 @@ async fn post(client: &Http, s: &Settings, plain: &[u8], wire: &Bytes) -> Answer
         .header(hyper::header::CONTENT_TYPE, if s.format == Format::Ndjson { "application/x-ndjson" } else { "application/json" })
         .header(hyper::header::USER_AGENT, USER_AGENT)
         .header("x-vercel-signature", &sig)
-        .header("x-forkrail-signature", &sig)
-        .header("x-forkrail-drain", &s.id);
+        .header("x-orbit-signature", &sig)
+        .header("x-orbit-drain", &s.id);
     if s.gzip {
         req = req.header(hyper::header::CONTENT_ENCODING, "gzip");
     }
@@ -1112,12 +1112,12 @@ pub fn test_record(kind: Kind, drain: &str, project: &str, router_region: &str, 
     let mut o = Obj::new(&mut out);
     if kind == Kind::Analytics {
         o.str("schema", "vercel.analytics.v2").str("eventType", "pageview").num("timestamp", now_ms).str("projectId", project).num("deviceId", 1);
-        o.str("origin", "https://example.com").str("path", "/forkrail-drain-test").str("vercelEnvironment", "production");
+        o.str("origin", "https://example.com").str("path", "/orbit-drain-test").str("vercelEnvironment", "production");
         o.end();
         return out;
     }
     o.str("id", &format!("test-{drain}-{now_ms}")).str("deploymentId", "dpl_test").str("source", "lambda").str("host", "example.com").num("timestamp", now_ms);
-    o.str("projectId", project).str("projectName", project).str("level", "info").str("message", "This is a test from your Forkrail drain.").str("type", "stdout");
+    o.str("projectId", project).str("projectName", project).str("level", "info").str("message", "This is a test from your Orbit drain.").str("type", "stdout");
     o.str("environment", "production").str("executionRegion", region_code(router_region));
     o.end();
     out
@@ -1222,7 +1222,7 @@ pub fn builds_sql(projects: &BTreeSet<String>, from_ms: u64, to_ms: u64) -> Stri
     let names: Vec<String> = projects.iter().map(|p| format!("'{}'", p.replace('\\', "\\\\").replace('\'', "\\'"))).collect();
     format!(
         "SELECT deployment, project, seq, toUnixTimestamp64Milli(time) AS t, stream, text, toUnixTimestamp64Milli(received) AS r, environment \
-         FROM forkrail.build_logs WHERE project IN ({}) AND received > fromUnixTimestamp64Milli({from_ms}) AND received <= fromUnixTimestamp64Milli({to_ms}) \
+         FROM orbit.build_logs WHERE project IN ({}) AND received > fromUnixTimestamp64Milli({from_ms}) AND received <= fromUnixTimestamp64Milli({to_ms}) \
          ORDER BY received, deployment, seq LIMIT 1 BY deployment, seq LIMIT {BUILDS_ROWS} FORMAT JSONEachRow",
         names.join(",")
     )
@@ -1724,7 +1724,7 @@ mod tests {
         assert!(lease.open_to("usw1/b", 100 + BUILDS_LEASE_S, false));
         assert!(BUILDS_RENEW_S < BUILDS_LEASE_S && BUILDS_RENEW_S > BUILDS_EVERY.as_secs() * 3, "renewed well before it lapses");
         assert_eq!(read_from(0, 500_000), 500_000, "a first holder starts now");
-        assert!(sql.contains(", environment FROM forkrail.build_logs"), "{sql}");
+        assert!(sql.contains(", environment FROM orbit.build_logs"), "{sql}");
         assert_eq!(read_from(450_000, 500_000), 450_000, "a lease that lapsed a moment ago goes on from where it was");
         assert_eq!(read_from(10_000, 500_000), 500_000 - BUILDS_CATCH_UP_MS, "an old one reads no further back than the catch-up");
     }

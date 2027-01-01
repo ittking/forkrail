@@ -1,6 +1,6 @@
-//! `forkrail logs`, `stats` and `usage`: the analytics store, read from this machine.
+//! `orbit logs`, `stats` and `usage`: the analytics store, read from this machine.
 //!
-//! `logs` also works for someone signed in without AWS credentials (`forkrail login`): the
+//! `logs` also works for someone signed in without AWS credentials (`orbit login`): the
 //! install's API runs the same queries, by name, as that person (`Source::Api`; the dashboard's
 //! copy of them is web/src/server/log-queries.ts, and a query changed here must change there).
 //!
@@ -12,8 +12,8 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result, bail};
-use forkrail_common::busy::ELSEWHERE;
-use forkrail_common::daemons::{SEPARATOR, split};
+use orbit_common::busy::ELSEWHERE;
+use orbit_common::daemons::{SEPARATOR, split};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
@@ -149,7 +149,7 @@ pub async fn logs(db: &Source<'_>, args: LogsArgs) -> Result<()> {
     };
     const LIST: &str = "SELECT toUnixTimestamp64Micro(time) AS us, request, status, method, path, query, host,
             total_ms, queue_ms, attempts, outcome, router_region, region, worker
-        FROM forkrail.requests
+        FROM orbit.requests
         WHERE project = {project:String}
           AND time > fromUnixTimestamp64Micro({since:Int64}, 'UTC') AND time < fromUnixTimestamp64Micro({until:Int64}, 'UTC')
           AND status BETWEEN {lo:UInt16} AND {hi:UInt16}
@@ -202,7 +202,7 @@ async fn line_counts(db: &Source<'_>, project: &str, rows: &[RequestRow]) -> Res
         .rows(
             project,
             "line_counts",
-            "SELECT request, count() AS lines, countIf(level = 'error') AS errors FROM forkrail.app_logs
+            "SELECT request, count() AS lines, countIf(level = 'error') AS errors FROM orbit.app_logs
              WHERE project = {project:String}
                AND time >= fromUnixTimestamp64Micro({lo:Int64}, 'UTC') AND time <= fromUnixTimestamp64Micro({hi:Int64}, 'UTC')
                AND request IN {ids:Array(String)}
@@ -257,7 +257,7 @@ pub fn of_program(name: &str) -> String {
 
 async fn app_lines(db: &Source<'_>, args: &LogsArgs, since: i64, until: i64) -> Result<()> {
     const LINES: &str = "SELECT toUnixTimestamp64Micro(time) AS us, stream, level, request, worker, line
-        FROM forkrail.app_logs
+        FROM orbit.app_logs
         WHERE project = {project:String}
           AND time > fromUnixTimestamp64Micro({since:Int64}, 'UTC') AND time < fromUnixTimestamp64Micro({until:Int64}, 'UTC')
           AND ({search:String} = '' OR positionCaseInsensitive(line, {search:String}) > 0)
@@ -320,7 +320,7 @@ async fn request_detail(db: &Source<'_>, project: &str, id: &str, since: i64) ->
         .rows(
             project,
             "request",
-            "SELECT toUnixTimestamp64Micro(time) AS us, * EXCEPT (time) FROM forkrail.requests
+            "SELECT toUnixTimestamp64Micro(time) AS us, * EXCEPT (time) FROM orbit.requests
              WHERE project = {project:String} AND time > fromUnixTimestamp64Micro({since:Int64}, 'UTC') AND request = {id:String}
              LIMIT 1",
             vec![("since", one(since)), ("id", one(id))],
@@ -373,7 +373,7 @@ async fn request_detail(db: &Source<'_>, project: &str, id: &str, since: i64) ->
             "invocation",
             "SELECT toUnixTimestamp64Micro(time) AS us, memory_mb, duration_ms, result, hedge, connect_ms, env,
                     env_invocations, requests, app_start_ms, rss_peak_kb, retired
-             FROM forkrail.invocations
+             FROM orbit.invocations
              WHERE project = {project:String} AND time >= fromUnixTimestamp64Micro({at:Int64}, 'UTC')
                AND time < fromUnixTimestamp64Micro({until:Int64}, 'UTC') AND worker = {worker:String}
              LIMIT 1",
@@ -451,7 +451,7 @@ async fn request_detail(db: &Source<'_>, project: &str, id: &str, since: i64) ->
             project,
             "outgoing",
             "SELECT toUnixTimestamp64Micro(time) AS us, method, host, path, query, status, duration_ms, bytes, error
-             FROM forkrail.outgoing
+             FROM orbit.outgoing
              WHERE project = {project:String}
                AND time >= fromUnixTimestamp64Micro({lo:Int64}, 'UTC') AND time <= fromUnixTimestamp64Micro({hi:Int64}, 'UTC')
                AND request = {id:String}
@@ -486,7 +486,7 @@ async fn request_detail(db: &Source<'_>, project: &str, id: &str, since: i64) ->
         .rows(
             project,
             "request_lines",
-            "SELECT toUnixTimestamp64Micro(time) AS us, stream, level, request, worker, line FROM forkrail.app_logs
+            "SELECT toUnixTimestamp64Micro(time) AS us, stream, level, request, worker, line FROM orbit.app_logs
              WHERE project = {project:String}
                AND time >= fromUnixTimestamp64Micro({lo:Int64}, 'UTC') AND time <= fromUnixTimestamp64Micro({hi:Int64}, 'UTC')
                AND (request = {id:String}
@@ -556,7 +556,7 @@ pub async fn stats(ctx: &Ctx, project: &str, since: &str) -> Result<()> {
                     sum(r.waited_cold) AS waited_cold, sum(r.client_gone) AS client_gone,
                     arrayMap(x -> if(isNaN(x), 0, x), quantilesTDigestMerge(0.5, 0.75, 0.95, 0.99)(r.duration)) AS q,
                     toUnixTimestamp(min(r.minute)) * 1000000 AS first
-             FROM forkrail.requests_1m AS r
+             FROM orbit.requests_1m AS r
              WHERE r.project = {project:String} AND r.minute >= toStartOfMinute(fromUnixTimestamp64Micro({since:Int64}, 'UTC'))
                AND r.entry = 'https'",
             &params(),
@@ -611,7 +611,7 @@ pub async fn stats(ctx: &Ctx, project: &str, since: &str) -> Result<()> {
                     sum(i.served_nothing) AS served_nothing, sum(i.failed) AS failed, sum(i.throttled) AS throttled,
                     sum(i.duration_ms * i.memory_mb) / 1024 / 1000 AS gb_s, sum(i.duration_ms) / 1000 AS open_s,
                     sum(i.requests) AS requests, arrayMap(x -> if(isNaN(x), 0, x), quantilesTDigestMerge(0.5, 0.95)(i.connect_ms)) AS connect
-             FROM forkrail.invocations_1h AS i
+             FROM orbit.invocations_1h AS i
              WHERE i.project = {project:String} AND i.hour >= toStartOfHour(fromUnixTimestamp64Micro({since:Int64}, 'UTC'))",
             &params(),
         )
@@ -656,7 +656,7 @@ pub async fn stats(ctx: &Ctx, project: &str, since: &str) -> Result<()> {
         .query(
             "SELECT r.router_region AS router_region, sum(r.requests) AS requests,
                     arrayMap(x -> if(isNaN(x), 0, x), quantilesTDigestMerge(0.5, 0.95)(r.duration)) AS q
-             FROM forkrail.requests_1m AS r
+             FROM orbit.requests_1m AS r
              WHERE r.project = {project:String} AND r.minute >= toStartOfMinute(fromUnixTimestamp64Micro({since:Int64}, 'UTC'))
                AND r.entry = 'https'
              GROUP BY router_region ORDER BY requests DESC",
@@ -689,7 +689,7 @@ pub async fn stats(ctx: &Ctx, project: &str, since: &str) -> Result<()> {
                 "SELECT toUnixTimestamp({bucket}) * 1000000 AS at, sum(r.requests) AS requests,
                         sumIf(r.requests, r.status >= 500) AS errors, sum(r.bytes_out) AS bytes_out,
                         arrayMap(x -> if(isNaN(x), 0, x), quantilesTDigestMerge(0.5, 0.95)(r.duration)) AS q
-                 FROM forkrail.requests_1m AS r
+                 FROM orbit.requests_1m AS r
                  WHERE r.project = {{project:String}} AND r.minute >= toStartOfMinute(fromUnixTimestamp64Micro({{since:Int64}}, 'UTC'))
                    AND r.entry = 'https'
                  GROUP BY at ORDER BY at"
@@ -724,7 +724,7 @@ pub async fn stats(ctx: &Ctx, project: &str, since: &str) -> Result<()> {
             "SELECT p.path AS path, sum(p.requests) AS requests, sumIf(p.requests, p.status >= 500) AS errors,
                     arrayMap(x -> if(isNaN(x), 0, x), quantilesTDigestMerge(0.5, 0.95)(p.duration)) AS q,
                     sum(p.cpu_us) / greatest(sum(p.cpu_measured), 1) / 1000 AS cpu_ms
-             FROM forkrail.requests_paths_1h AS p
+             FROM orbit.requests_paths_1h AS p
              WHERE p.project = {project:String} AND p.hour >= toStartOfHour(fromUnixTimestamp64Micro({since:Int64}, 'UTC'))
              GROUP BY path ORDER BY requests DESC LIMIT 12",
             &params(),
@@ -757,7 +757,7 @@ pub async fn stats(ctx: &Ctx, project: &str, since: &str) -> Result<()> {
             "SELECT {by} AS key, sum(g.requests) AS requests, sum(g.errors) AS errors,
                     sum(g.requests) * 100 / sum(sum(g.requests)) OVER () AS share,
                     arrayMap(x -> if(isNaN(x), 0, x), quantilesTDigestMerge(0.5, 0.95)(g.duration)) AS q
-             FROM forkrail.requests_geo_1h AS g
+             FROM orbit.requests_geo_1h AS g
              WHERE g.project = {{project:String}} AND g.hour >= toStartOfHour(fromUnixTimestamp64Micro({{since:Int64}}, 'UTC'))
              GROUP BY key ORDER BY requests DESC LIMIT 10"
         )
@@ -800,7 +800,7 @@ pub async fn stats(ctx: &Ctx, project: &str, since: &str) -> Result<()> {
             "SELECT o.host AS host, sum(o.calls) AS calls, sum(o.failed) AS failed,
                     sumIf(o.calls, o.status >= 400) AS http_errors,
                     arrayMap(x -> if(isNaN(x), 0, x), quantilesTDigestMerge(0.5, 0.95)(o.duration)) AS q
-             FROM forkrail.outgoing_1h AS o
+             FROM orbit.outgoing_1h AS o
              WHERE o.project = {project:String} AND o.hour >= toStartOfHour(fromUnixTimestamp64Micro({since:Int64}, 'UTC'))
              GROUP BY host ORDER BY calls DESC LIMIT 10",
             &params(),
@@ -854,7 +854,7 @@ pub async fn routers(ctx: &Ctx, since: &str) -> Result<()> {
         latest: i64,
     }
     // What runs beside the router: a server's store, deploys and builds are one program.
-    let (other, other_name) = if on_server() { ("forkrail-server", "Server program") } else { ("forkrail-vector", "Vector") };
+    let (other, other_name) = if on_server() { ("orbit-server", "Server program") } else { ("orbit-vector", "Vector") };
     // Counters are cumulative: a window's use is the last sample less the first.
     let hosts: Vec<Host> = db
         .query(
@@ -872,8 +872,8 @@ pub async fn routers(ctx: &Ctx, since: &str) -> Result<()> {
                         sumIf(c.used, c.name = 'network_receive_bytes_total') / greatest(max(c.seconds), 1) AS rx,
                         sumIf(c.used, c.name = 'network_transmit_bytes_total') / greatest(max(c.seconds), 1) AS tx,
                         maxIf(c.last, c.name = 'tcp_connections_total' AND c.state = 'established') AS tcp_established,
-                        sumIf(c.last, c.name = 'cgroup_memory_current_bytes' AND c.cgroup LIKE '%forkrail-router%') AS router_mem,
-                        sumIf(c.used, c.name = 'cgroup_cpu_usage_seconds_total' AND c.cgroup LIKE '%forkrail-router%') / greatest(max(c.seconds), 1) AS router_cpu,
+                        sumIf(c.last, c.name = 'cgroup_memory_current_bytes' AND c.cgroup LIKE '%orbit-router%') AS router_mem,
+                        sumIf(c.used, c.name = 'cgroup_cpu_usage_seconds_total' AND c.cgroup LIKE '%orbit-router%') / greatest(max(c.seconds), 1) AS router_cpu,
                         sumIf(c.last, c.name = 'cgroup_memory_current_bytes' AND c.cgroup LIKE '%{other}%') AS other_mem,
                         sumIf(c.used, c.name = 'cgroup_cpu_usage_seconds_total' AND c.cgroup LIKE '%{other}%') / greatest(max(c.seconds), 1) AS other_cpu,
                         max(c.latest) AS latest
@@ -885,7 +885,7 @@ pub async fn routers(ctx: &Ctx, since: &str) -> Result<()> {
                             argMax(h.value, h.time) AS last,
                             dateDiff('millisecond', min(h.time), max(h.time)) / 1000 AS seconds,
                             toUnixTimestamp64Micro(max(h.time)) AS latest
-                     FROM forkrail.host_metrics AS h
+                     FROM orbit.host_metrics AS h
                      WHERE {window} AND (h.tags['mountpoint'] = '/' OR h.name NOT LIKE 'filesystem%')
                      GROUP BY router_region, router, name, cpu, mode, state, cgroup, device
                  ) AS c
@@ -904,7 +904,7 @@ pub async fn routers(ctx: &Ctx, since: &str) -> Result<()> {
         .query(
             "SELECT t.router_region AS router_region, sum(t.n) AS requests, max(t.n) AS peak_minute
              FROM (SELECT r.router_region AS router_region, r.minute AS minute, sum(r.requests) AS n
-                   FROM forkrail.requests_1m AS r
+                   FROM orbit.requests_1m AS r
                    WHERE r.minute >= toStartOfMinute(fromUnixTimestamp64Micro({since:Int64}, 'UTC'))
                    GROUP BY router_region, minute) AS t
              GROUP BY router_region",
@@ -974,20 +974,20 @@ pub async fn usage(ctx: &Ctx, project: Option<&str>, since: &str, daily: bool) -
     let sql = format!(
         "WITH
            req AS (SELECT {key} AS k, sum(requests) AS requests, sum(bytes_out) AS bytes_out, sum(bytes_in) AS bytes_in
-                   FROM (SELECT minute AS t, * FROM forkrail.requests_1m)
+                   FROM (SELECT minute AS t, * FROM orbit.requests_1m)
                    WHERE minute >= toStartOfMinute(fromUnixTimestamp64Micro({{since:Int64}}, 'UTC')) AND entry = 'https'
                      AND ({{project:String}} = '' OR project = {{project:String}})
                    GROUP BY k),
            inv AS (SELECT {key} AS k, sum(invocations) AS invocations, sum(cold) AS cold,
                           sum(duration_ms * memory_mb) / 1024 / 1000 AS gb_s, sum(duration_ms) / 1000 AS open_s
-                   FROM (SELECT hour AS t, * FROM forkrail.invocations_1h)
+                   FROM (SELECT hour AS t, * FROM orbit.invocations_1h)
                    WHERE hour >= toStartOfHour(fromUnixTimestamp64Micro({{since:Int64}}, 'UTC'))
                      AND ({{project:String}} = '' OR project = {{project:String}})
                    GROUP BY k),
            cpu AS (SELECT k, sum(requests * cpu_ms) / 1000 AS cpu_s FROM (
                      SELECT {key} AS k, path, sum(requests) AS requests,
                             sum(cpu_us) / greatest(sum(cpu_measured), 1) / 1000 AS cpu_ms
-                     FROM (SELECT hour AS t, * FROM forkrail.requests_paths_1h)
+                     FROM (SELECT hour AS t, * FROM orbit.requests_paths_1h)
                      WHERE hour >= toStartOfHour(fromUnixTimestamp64Micro({{since:Int64}}, 'UTC'))
                        AND ({{project:String}} = '' OR project = {{project:String}})
                      GROUP BY k, path)
@@ -1042,7 +1042,7 @@ pub async fn usage(ctx: &Ctx, project: Option<&str>, since: &str, daily: bool) -
         "LAMBDA",
         "EGRESS",
         "HOP",
-        "FORKRAIL",
+        "ORBIT",
         "VERCEL"
     );
     let mut sum = UsageRow::default();
@@ -1139,7 +1139,7 @@ fn print_servers_usage(key: &str, row: &UsageRow) {
 }
 
 fn print_usage(key: &str, row: &UsageRow) {
-    let forkrail = row.lambda() + row.egress() + row.hop();
+    let orbit = row.lambda() + row.egress() + row.hop();
     println!(
         "{:<16}  {:>9}  {:>9}  {:>9.0}  {:>9}  {:>8}  {:>8}  {:>8}  {:>9}  {:>9}",
         clip(key, 16),
@@ -1150,7 +1150,7 @@ fn print_usage(key: &str, row: &UsageRow) {
         dollars(row.lambda()),
         dollars(row.egress()),
         dollars(row.hop()),
-        dollars(forkrail),
+        dollars(orbit),
         dollars(row.vercel())
     );
 }
@@ -1205,7 +1205,7 @@ struct RequestRow {
     middleware: String,
     middleware_ms: Option<u32>,
     skew: String,
-    /// Only from Forkrail Cloud, of a request on a team's own server: the way from the place that took
+    /// Only from Orbit Cloud, of a request on a team's own server: the way from the place that took
     /// it to the server and back, which is in `total_ms`. `worker_ms` is what the server took.
     travel_ms: Option<u32>,
 }

@@ -9,7 +9,7 @@
 `one` is changed by the checks; `two` never is, so that what `one` gets is seen to be its own.
 --old NAME is a project deployed before default rules came, which must keep them off. --domain is
 the install's apps domain (`example.com` for `my-app.example.com`), --prefix what the test
-projects' names start with, --cli the forkrail command (`forkrail --aws`). Roles are asked of the
+projects' names start with, --cli the orbit command (`orbit --aws`). Roles are asked of the
 control function itself, with the AWS credentials the `aws` command finds. Only projects with the
 prefix are ever changed or deleted. Needs Python 3.9, the aws CLI and no packages.
 """
@@ -76,7 +76,7 @@ class Live:
     def cli(self, *words, check=True, timeout=900):
         run = subprocess.run([*self.words, *words], capture_output=True, text=True, timeout=timeout)
         if check and run.returncode != 0:
-            raise RuntimeError(f"forkrail {' '.join(words)}: {run.stdout[-600:]}{run.stderr[-600:]}")
+            raise RuntimeError(f"orbit {' '.join(words)}: {run.stdout[-600:]}{run.stderr[-600:]}")
         return run
 
     def raw(self, *words):
@@ -90,7 +90,7 @@ class Live:
             json.dump(ask, given)
             given.flush()
             run = subprocess.run(
-                [*self.aws_words, "lambda", "invoke", "--function-name", "forkrail-control", "--cli-binary-format", "raw-in-base64-out", "--payload", f"file://{given.name}", out.name],
+                [*self.aws_words, "lambda", "invoke", "--function-name", "orbit-control", "--cli-binary-format", "raw-in-base64-out", "--payload", f"file://{given.name}", out.name],
                 capture_output=True, text=True, timeout=120,
             )
             if run.returncode != 0:
@@ -98,7 +98,7 @@ class Live:
             return json.loads(open(out.name).read())
 
     def get(self, project, path, conn=None):
-        """Status, what the firewall did (`x-forkrail-mitigated`) and the response cache's answer."""
+        """Status, what the firewall did (`x-orbit-mitigated`) and the response cache's answer."""
         own = conn is None
         conn = conn or http.client.HTTPSConnection(f"{project}.{self.domain}", timeout=30, context=TLS)
         try:
@@ -107,7 +107,7 @@ class Live:
             conn.endheaders()
             r = conn.getresponse()
             r.read()
-            return r.status, r.getheader("x-forkrail-mitigated"), r.getheader("x-vercel-cache")
+            return r.status, r.getheader("x-orbit-mitigated"), r.getheader("x-vercel-cache")
         finally:
             if own:
                 conn.close()
@@ -299,7 +299,7 @@ def main():
     parser.add_argument("--domain", default="example.com")
     parser.add_argument("--prefix", default="fwtest-")
     parser.add_argument("--old", default="")
-    parser.add_argument("--cli", default="forkrail")
+    parser.add_argument("--cli", default="orbit")
     parser.add_argument("--aws", default="aws")
     parser.add_argument("--only", default="", help="comma-separated: " + ", ".join(CHECKS))
     args = parser.parse_args()

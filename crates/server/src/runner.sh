@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Build a push to this repository for the Forkrail server at $1, on this machine of GitHub's. The
-# repository's workflow runs it (`forkrail project NAME --build-on github` shows that); the server
+# Build a push to this repository for the Orbit server at $1, on this machine of GitHub's. The
+# repository's workflow runs it (`orbit project NAME --build-on github` shows that); the server
 # sends it. The builds' logs are in the server's dashboard: nothing of them is said here, where a
 # public repository's would be everyone's to read.
 set -euo pipefail
 umask 022
 server="${1%/}"
-work="${RUNNER_TEMP:-/tmp}/forkrail"
+work="${RUNNER_TEMP:-/tmp}/orbit"
 files="$work/files"
 mkdir -p "$files"
 die() { echo "::error::$*"; exit 1; }
@@ -20,15 +20,15 @@ statement() {
 }
 next() {
   curl -sS --connect-timeout 10 --max-time 60 -o "$work/build" -w '%{http_code}' -X POST \
-    -H "Authorization: Bearer $(statement)" "$server/_forkrail/build/next?arch=$(uname -m)" || true
+    -H "Authorization: Bearer $(statement)" "$server/_orbit/build/next?arch=$(uname -m)" || true
 }
 said() { sed -n "s/^$1 //p" "$work/build"; }
 # What the build runs on, which must be this server's own version.
-right() { [ "$(sha256sum "$files/forkrail-server" 2>/dev/null | cut -d' ' -f1)" = "$(said program)" ]; }
+right() { [ "$(sha256sum "$files/orbit-server" 2>/dev/null | cut -d' ' -f1)" = "$(said program)" ]; }
 fetch() {
   ! right || return 0
   if curl -fsSL --retry 3 --connect-timeout 10 "$(said release)" 2>/dev/null |
-    tar -xz -C "$files" ./forkrail-server ./forkrail-builder ./forkrail-runtime ./tools.json ./base.tgz 2>/dev/null && right; then
+    tar -xz -C "$files" ./orbit-server ./orbit-builder ./orbit-runtime ./tools.json ./base.tgz 2>/dev/null && right; then
     tar -xzf "$files/base.tgz" -C "$files" base/os base/build
     rm "$files/base.tgz"
     return 0
@@ -36,7 +36,7 @@ fetch() {
   echo "This server's version isn't published: taking it from the server."
   for _ in 1 2 3; do
     rm -rf "$files" && mkdir -p "$files"
-    curl -fsS --connect-timeout 10 -H "x-forkrail-build: $(said key)" "$server/_forkrail/build/$(said slot)/pack" |
+    curl -fsS --connect-timeout 10 -H "x-orbit-build: $(said key)" "$server/_orbit/build/$(said slot)/pack" |
       tar -x -C "$files" && right && return 0
     sleep 3
   done
@@ -52,7 +52,7 @@ while :; do
     200)
       echo "Building $(said deployment). Its log is in the dashboard: $server"
       fetch
-      if root "$files/forkrail-server" on-github "$server" "$work/build" "$files"; then echo "Built."; else bad=1; fi
+      if root "$files/orbit-server" on-github "$server" "$work/build" "$files"; then echo "Built."; else bad=1; fi
       made=$((made + 1))
       ;;
     204 | 000 | 5??)

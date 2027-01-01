@@ -1,5 +1,5 @@
 {
- "note": "Nitro's Build Output for test-apps/fw-nuxt as forkrail's build left it (2026-11-16, skew protection on, deployment id f8test), in short: config.json, every function (a link, or its .vc-config.json) and prerender config, the static files' paths; and the project's vercel.json. The import of it is checked against fw-nuxt.golden.json.",
+ "note": "Nitro's Build Output for test-apps/fw-nuxt as orbit's build left it (2026-11-16, skew protection on, deployment id f8test), in short: config.json, every function (a link, or its .vc-config.json) and prerender config, the static files' paths; and the project's vercel.json. The import of it is checked against fw-nuxt.golden.json.",
  "framework": "Nuxt",
  "vercel_json": {
   "crons": [

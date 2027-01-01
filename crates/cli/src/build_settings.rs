@@ -23,7 +23,7 @@ pub const MAX_LEN: usize = 256;
 /// The key `merge` lists the keys it put in under: a check of the file's keys passes over them.
 /// It stays in the build's copy of the configuration, never in what the deployment records
 /// (`file_only`).
-pub const FROM_SETTINGS: &str = "$forkrail:fromSettings";
+pub const FROM_SETTINGS: &str = "$orbit:fromSettings";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BuildSettings {
@@ -56,7 +56,7 @@ impl BuildSettings {
         }
     }
 
-    /// The settings as `forkrail project` prints them, each beside its label.
+    /// The settings as `orbit project` prints them, each beside its label.
     pub fn shown(&self) -> [(&'static str, String); 3] {
         let words = |v: &Option<String>, empty: &str| match v.as_deref() {
             None => "the framework's own".to_owned(),

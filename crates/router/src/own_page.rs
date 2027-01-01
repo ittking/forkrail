@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use bytes::Bytes;
-use forkrail_common::routes::normalize_host;
+use orbit_common::routes::normalize_host;
 use http_body_util::{BodyExt, Empty, Limited};
 use hyper::body::Incoming;
 use hyper::header::{ACCEPT, HOST, HeaderMap, LOCATION, USER_AGENT};
@@ -118,7 +118,7 @@ async fn ask(proxy: Arc<Proxy>, url: &Uri, place: Place, mark: Option<&str>, mos
     let mut request = Request::get(url.path_and_query().map_or("/", |p| p.as_str()))
         .header(HOST, host)
         .header(ACCEPT, "image/avif,image/webp,image/png,image/jpeg,*/*;q=0.8")
-        .header(USER_AGENT, "forkrail-image");
+        .header(USER_AGENT, "orbit-image");
     if let Some(mark) = mark {
         request = request.header(crate::loops::HEADER, mark);
     }
@@ -158,7 +158,7 @@ mod tests {
         let (spawner, _) = crate::pool::tests::hanging_spawner();
         let registry = Registry::new(None, Backend::Local("/nonexistent".into()), crate::pool::tests::single(), Some(Pool::new(crate::pool::tests::single(), spawner)), Some("home.example".into()));
         let table = serde_json::json!({
-            "deployments": { "aaaa1111": { "project": "shop", "function": "forkrail-fn-shop", "qualifier": "1", "created_at": "2026-12-28T00:00:00Z" } },
+            "deployments": { "aaaa1111": { "project": "shop", "function": "orbit-fn-shop", "qualifier": "1", "created_at": "2026-12-28T00:00:00Z" } },
             "hosts": { "shop.home.example": "aaaa1111" },
             "ports": { "shop.home.example": 5001 },
             "projects": { "shop": { "paused": { "at": "2026-12-28T00:00:00Z" } } },

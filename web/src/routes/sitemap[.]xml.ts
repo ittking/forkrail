@@ -1,13 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { buildSitemapXml } from '#/server/site-discovery'
-import { SITE_ORIGIN } from '#/site/links'
+import { publicOrigin } from '#/server/site'
 
 /**
  * `/sitemap.xml`: every public page of the site (landing, docs, frameworks, comparisons, and
  * llms.txt exports) for search engines and AI crawlers.
  */
 export function sitemap(): string {
-  return buildSitemapXml(SITE_ORIGIN)
+  return buildSitemapXml(publicOrigin)
 }
 
 const handle = () =>

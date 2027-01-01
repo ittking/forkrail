@@ -4,7 +4,7 @@
 //! the matcher compiler, and the headers of the protocol.
 //!
 //! The protocol, as `@vercel/functions` (3.11.3, `middleware.js`) and Next.js's `NextResponse`
-//! speak it and Vercel's proxy answers it (seen on forkrail-check-fw-vite-middleware, 2026-11-16;
+//! speak it and Vercel's proxy answers it (seen on orbit-check-fw-vite-middleware, 2026-11-16;
 //! docs/data/c16/fw-vite-middleware/notes.md):
 //! - `x-middleware-next: 1`: routing goes on from the route after the middleware's.
 //! - `x-middleware-rewrite: <url>`: routing goes on with that URL's path and query in place of the
@@ -64,7 +64,7 @@ pub fn matcher_source(matchers: Option<&[String]>) -> Result<String, String> {
         return Err("the middleware's matcher is an empty list".to_owned());
     }
     if matchers.len() > MAX_MATCHERS {
-        return Err(format!("the middleware has {} matchers; forkrail takes up to {MAX_MATCHERS}", matchers.len()));
+        return Err(format!("the middleware has {} matchers; orbit takes up to {MAX_MATCHERS}", matchers.len()));
     }
     let mut sources = Vec::new();
     for matcher in matchers {
@@ -194,8 +194,8 @@ pub fn read(status: u16, headers: &HeaderMap, host: &str) -> Reading {
     if matches!(verdict, Verdict::Next | Verdict::Rewrite(_)) {
         for (name, value) in headers {
             let name = name.as_str();
-            // The runtime's own (`x-forkrail-worker`, ...) describe the middleware's call.
-            if name.starts_with(PREFIX) || name.starts_with("x-forkrail-") || OWN_HEADERS.contains(&name) {
+            // The runtime's own (`x-orbit-worker`, ...) describe the middleware's call.
+            if name.starts_with(PREFIX) || name.starts_with("x-orbit-") || OWN_HEADERS.contains(&name) {
                 continue;
             }
             response_headers.push((name.to_owned(), String::from_utf8_lossy(value.as_bytes()).into_owned()));
@@ -245,7 +245,7 @@ fn here(path_and_query: &str) -> Destination {
 pub fn keeps(name: &str) -> bool {
     const CONNECTION: [&str; 8] = ["host", "connection", "content-length", "transfer-encoding", "keep-alive", "te", "upgrade", "trailer"];
     const ROUTER: [&str; 4] = ["x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "x-real-ip"];
-    CONNECTION.contains(&name) || ROUTER.contains(&name) || name.starts_with("x-forkrail-") || name.starts_with("x-vercel-")
+    CONNECTION.contains(&name) || ROUTER.contains(&name) || name.starts_with("x-orbit-") || name.starts_with("x-vercel-")
 }
 
 /// The request's headers as the middleware said to go on with them (`Reading::request_headers`):
@@ -340,7 +340,7 @@ mod tests {
             ("x-middleware-request-x-mw-request", "hello"),
             ("content-length", "0"),
             ("date", "now"),
-            ("x-forkrail-worker", "w1"),
+            ("x-orbit-worker", "w1"),
             ("set-cookie", "a=1"),
         ]);
         let r = read(200, &h, "app.test");
@@ -390,7 +390,7 @@ mod tests {
             ("x-forwarded-for", "1.2.3.4"),
             ("x-real-ip", "1.2.3.4"),
             ("x-vercel-ip-country", "BD"),
-            ("x-forkrail-request-id", "abc"),
+            ("x-orbit-request-id", "abc"),
             ("content-length", "5"),
         ]);
         // `new Headers(request.headers)`, one set, one deleted, then a stranger's attempt to change
@@ -409,7 +409,7 @@ mod tests {
         assert_eq!(req["x-forwarded-for"], "1.2.3.4");
         assert_eq!(req["x-real-ip"], "1.2.3.4");
         assert_eq!(req["x-vercel-ip-country"], "BD");
-        assert_eq!(req["x-forkrail-request-id"], "abc");
+        assert_eq!(req["x-orbit-request-id"], "abc");
         assert_eq!(req["content-length"], "5");
     }
 

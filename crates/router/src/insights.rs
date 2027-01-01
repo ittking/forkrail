@@ -4,14 +4,14 @@
 //! `@vercel/analytics` is a loader: it puts `/_vercel/insights/script.js` on the page and queues
 //! calls in `window.va`; the script that sends anything is the platform's, not the package's (read
 //! from 2.0.1). So the router serves its own (`insights.js`), which answers that queue, at that
-//! path and at `/_forkrail/insights/script.js` (`@forkrail/analytics`, or a plain script tag). It
+//! path and at `/_orbit/insights/script.js` (`@orbit/analytics`, or a plain script tag). It
 //! posts a beacon to `view` for each page view and to `event` for each custom event; the
 //! package's server `track` posts the same `event` from functions, to the deployment's own URL
 //! (`VERCEL_URL`), with the visitor's address and agent in its headers.
 //!
 //! A project has it off until someone switches it on (`ProjectRouting::analytics`), as on Vercel:
 //! until then the script is an empty one and beacons are answered and dropped. A beacon kept is
-//! one `web event` line in the log, which Vector takes to `forkrail.web_events`
+//! one `web event` line in the log, which Vector takes to `orbit.web_events`
 //! (deploy/aws/clickhouse/schema.sql), in place of the request's own line: the line carries the
 //! beacon's bytes, which a view adds to `requests_1m`, so usage still counts them.
 //!
@@ -45,7 +45,7 @@ pub fn script_gzipped() -> bytes::Bytes {
 }
 
 /// What a project with analytics off gets instead, and what Speed Insights gets (not collected).
-pub const EMPTY_SCRIPT: &str = "/* forkrail: Web Analytics is off for this project. */\n";
+pub const EMPTY_SCRIPT: &str = "/* orbit: Web Analytics is off for this project. */\n";
 /// A beacon's largest body: a page's URL and a referrer, or an event's name and properties.
 pub const MAX_BODY: usize = 16 * 1024;
 /// What of an event is kept: its name's length, how many properties and flags, their names' and
@@ -61,7 +61,7 @@ const MAX_UTM: usize = 128;
 pub const SERVER_HEADER: &str = "x-va-server";
 pub const SERVER_ADDRESS_HEADER: &str = "x-vercel-ip";
 
-const PREFIXES: [&str; 2] = ["/_vercel/insights/", "/_forkrail/insights/"];
+const PREFIXES: [&str; 2] = ["/_vercel/insights/", "/_orbit/insights/"];
 const SPEED_PREFIX: &str = "/_vercel/speed-insights/";
 
 /// What a request under one of the paths asks for.
@@ -446,7 +446,7 @@ impl Store {
             .key(self.key(day))
             .if_none_match("*")
             .content_type("text/plain")
-            .body(forkrail_common::hex(&salt).into_bytes().into())
+            .body(orbit_common::hex(&salt).into_bytes().into())
             .send()
             .await;
         match made {
@@ -560,9 +560,9 @@ mod tests {
     #[test]
     fn paths_as_the_packages_ask_them() {
         assert_eq!(ask(&Method::GET, "/_vercel/insights/script.js"), Some(Ask::Script));
-        assert_eq!(ask(&Method::GET, "/_forkrail/insights/script.js"), Some(Ask::Script));
+        assert_eq!(ask(&Method::GET, "/_orbit/insights/script.js"), Some(Ask::Script));
         assert_eq!(ask(&Method::POST, "/_vercel/insights/view"), Some(Ask::View));
-        assert_eq!(ask(&Method::POST, "/_forkrail/insights/event"), Some(Ask::Event));
+        assert_eq!(ask(&Method::POST, "/_orbit/insights/event"), Some(Ask::Event));
         assert_eq!(ask(&Method::POST, "/_vercel/insights/session"), Some(Ask::Other));
         assert_eq!(ask(&Method::OPTIONS, "/_vercel/insights/view"), Some(Ask::Other));
         assert_eq!(ask(&Method::GET, "/_vercel/insights/view"), Some(Ask::NotFound));

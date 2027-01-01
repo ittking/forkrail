@@ -36,13 +36,13 @@ import { changesProjects, useRole } from '#/lib/roles'
 import { TEMPLATES, type Template } from '#/lib/template-list'
 import { deployTemplate, deployUpload, startUpload } from '#/lib/uploads-api'
 
-import { AgentLogo as Logo, CopyChip, INSTALL, Line, StepText, copyFor, useDashboard, useOs, type Os } from './agents-ui'
+import { AgentLogo as Logo, CopyChip, INSTALL, Line, StepText, copyFor, useDashboard } from './agents-ui'
 
 /** The domain the install's projects answer under: this dashboard is `dashboard.<domain>`. */
 function useAppDomain(): string {
   const host = new URL(useDashboard()).hostname
   // On this computer (development, sample data) there's none: the sample projects' own.
-  return /^[^.]+\.[^.]+\..+$/.test(host) && !/^[\d.]+$/.test(host) ? host.slice(host.indexOf('.') + 1) : 'forkrail.com'
+  return /^[^.]+\.[^.]+\..+$/.test(host) && !/^[\d.]+$/.test(host) ? host.slice(host.indexOf('.') + 1) : 'apps.oopc.cc'
 }
 
 /** Every project's name: its id, and what it was renamed to. Undefined until they're read. */
@@ -105,13 +105,11 @@ const SHORT_LIST = 3
  */
 function TerminalCard({ wide }: { wide: boolean }) {
   const { t } = useTranslation()
-  const [os, setOs] = useOs()
   const [more, setMore] = useState(false)
   const [empty, setEmpty] = useState(false)
   const mayCreate = changesProjects(useRole())
   const dashboard = useDashboard()
   const agents = agentsFor(dashboard)
-  const other: Os = os === 'windows' ? 'unix' : 'windows'
   return (
     <section id="new-terminal" className={cn(CARD, '@container', wide && 'xl:col-span-2')}>
       <div className="px-5 pt-4">
@@ -126,15 +124,13 @@ function TerminalCard({ wide }: { wide: boolean }) {
         <div className="grid content-start gap-2">
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-sm font-medium">{t('create.installCli')}</span>
-            <button type="button" className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline" onClick={() => setOs(other)}>
-              {t(other === 'windows' ? 'create.switchToWindows' : 'create.switchToUnix')}
-            </button>
+            <span className="text-xs text-muted-foreground">Linux x86_64</span>
           </div>
-          <Line text={INSTALL[os].line} />
+          <Line text={INSTALL} />
           <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             {t('create.terminalCommands')}
             <CopyChip text={loginLine(dashboard)} />
-            <CopyChip text="forkrail --prod" />
+            <CopyChip text="orbit --prod" />
           </p>
           {mayCreate && (
             <p className="text-xs text-muted-foreground">
@@ -706,7 +702,7 @@ function EmptyDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
         if (!made.ok) throw new Error(made.error)
         void client.invalidateQueries()
         onClose()
-        toast.success(t('create.projectCreated', { name: made.project }), { description: t('create.projectDeployCommand', { command: `forkrail deploy --project ${made.project}` }) })
+        toast.success(t('create.projectCreated', { name: made.project }), { description: t('create.projectDeployCommand', { command: `orbit deploy --project ${made.project}` }) })
         await navigate({ to: '/projects/$project', params: { project: made.project } })
       }}
     />

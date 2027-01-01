@@ -9,19 +9,19 @@
 //!
 //! It's a copy of files the package has, so an app can always start without it, and one that ends
 //! before it listens is started again that way at once: whatever ended it, the pack isn't the
-//! reason a second time. `FORKRAIL_MODULE_PACK=0` in the project's env vars leaves it unread.
+//! reason a second time. `ORBIT_MODULE_PACK=0` in the project's env vars leaves it unread.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use forkrail_common::MODULE_PACK_FILE;
+use orbit_common::MODULE_PACK_FILE;
 
 /// What answers `require` from it.
 const READER_JS: &str = include_str!("module-pack.cjs");
 /// Where that finds it.
-const FILE_ENV: &str = "FORKRAIL_MODULE_PACK_FILE";
+const FILE_ENV: &str = "ORBIT_MODULE_PACK_FILE";
 /// An app that took longer than this to fail isn't started again at once: two such starts don't
 /// fit in the time Lambda gives a new environment.
 const SOON: Duration = Duration::from_secs(4);
@@ -36,7 +36,7 @@ static AGAIN: AtomicBool = AtomicBool::new(false);
 /// The env vars the app in `app` (the package's `app/`) starts with when its package has a pack.
 /// `scratch` is the runtime's own folder.
 pub fn node_env(app: &Path, scratch: &Path) -> std::io::Result<Vec<(&'static str, String)>> {
-    let setting = crate::userenv::var("FORKRAIL_MODULE_PACK");
+    let setting = crate::userenv::var("ORBIT_MODULE_PACK");
     let pack = pack_of(app, setting.as_deref()).filter(|_| !WITHOUT.load(Ordering::Relaxed));
     GIVEN.store(pack.is_some(), Ordering::Relaxed);
     let Some(pack) = pack else { return Ok(Vec::new()) };
@@ -88,7 +88,7 @@ mod tests {
 
     #[test]
     fn given_when_the_package_has_one() {
-        let task = std::env::temp_dir().join(format!("forkrail-pack-{}", forkrail_common::random_hex(6)));
+        let task = std::env::temp_dir().join(format!("orbit-pack-{}", orbit_common::random_hex(6)));
         let app = task.join("app");
         std::fs::create_dir_all(&app).unwrap();
         assert_eq!(pack_of(&app, None), None);
@@ -102,9 +102,9 @@ mod tests {
 
     #[test]
     fn its_reader_is_loaded_before_the_project_s_preloads() {
-        let reader = Path::new("/tmp/forkrail-1/module-pack.cjs");
-        assert_eq!(options_with(reader, None), "--require=/tmp/forkrail-1/module-pack.cjs");
-        assert_eq!(options_with(reader, Some("--require dd-trace/init")), "--require=/tmp/forkrail-1/module-pack.cjs --require dd-trace/init");
+        let reader = Path::new("/tmp/orbit-1/module-pack.cjs");
+        assert_eq!(options_with(reader, None), "--require=/tmp/orbit-1/module-pack.cjs");
+        assert_eq!(options_with(reader, Some("--require dd-trace/init")), "--require=/tmp/orbit-1/module-pack.cjs --require dd-trace/init");
     }
 
     #[test]

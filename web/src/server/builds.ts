@@ -22,7 +22,7 @@ import { type DeploymentRecord, freshRecord, statusNow } from './state.ts'
 
 const ID = /^[0-9a-f]{8}$/
 const KEY = /^Bearer ([0-9a-f]{64})$/
-const STREAMS = new Set(['forkrail', 'stdout', 'stderr', 'step'])
+const STREAMS = new Set(['orbit', 'stdout', 'stderr', 'step'])
 /** Lines a build may still send after it ends: those it wrote while finishing. */
 const GRACE_MS = 2 * 60_000
 export const MAX_BODY_BYTES = 1024 * 1024
@@ -111,7 +111,7 @@ export async function acceptLines(id: string, authorization: string | null, read
     const { seq, t, stream, text } = l ?? {}
     if (typeof seq !== 'number' || !Number.isInteger(seq) || seq < 1 || seq > MAX_SEQ) return { status: 400, message: 'seq: a whole number from 1' }
     if (typeof t !== 'number' || !Number.isFinite(t) || t < 0) return { status: 400, message: 't: Unix milliseconds' }
-    if (typeof stream !== 'string' || !STREAMS.has(stream)) return { status: 400, message: 'stream: forkrail, stdout, stderr or step' }
+    if (typeof stream !== 'string' || !STREAMS.has(stream)) return { status: 400, message: 'stream: orbit, stdout, stderr or step' }
     if (typeof text !== 'string' || text.length > MAX_TEXT) return { status: 400, message: 'text: a string of at most 64 KB' }
     // Its deployment's environment, for drains: a building deployment isn't in the routing table
     // yet. A log server without the column skips it (users.xml's buildlog profile).

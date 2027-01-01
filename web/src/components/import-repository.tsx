@@ -140,7 +140,7 @@ function Configure({ repo, onBack }: { repo: GitRepo; onBack: () => void }) {
     const keyError = keyProblem(r.key)
     if (keyError) {
       if (keyError === 'Letters, digits and underscores, not starting with a digit.') return t('create.envKeyFormat')
-      if (keyError === 'Kept for the platform: AWS_LAMBDA_*, FORKRAIL_*, PATH, HOME, TZ and the like.') return t('create.envKeyReserved')
+      if (keyError === 'Kept for the platform: AWS_LAMBDA_*, ORBIT_*, PATH, HOME, TZ and the like.') return t('create.envKeyReserved')
       return localizeError(keyError, i18n.language)
     }
     if (!r.value) return t('create.envValueRequired', { key: r.key })

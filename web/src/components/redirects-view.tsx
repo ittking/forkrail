@@ -529,7 +529,7 @@ function ImportDialog({ project, hasAny, onClose, onSaved }: { project: string; 
         {file && !kind && <p className="text-xs text-error">{t('routing.invalidImportType')}</p>}
         {tooBig && (
           <p className="text-xs text-error">
-            <Trans i18nKey="routing.importLarge" components={{ command: <span className="font-mono" /> }} values={{ command: `forkrail redirects import ${file?.name}` }} />
+            <Trans i18nKey="routing.importLarge" components={{ command: <span className="font-mono" /> }} values={{ command: `orbit redirects import ${file?.name}` }} />
           </p>
         )}
         <div className="rounded-xl border bg-card p-3 text-xs text-muted-foreground">

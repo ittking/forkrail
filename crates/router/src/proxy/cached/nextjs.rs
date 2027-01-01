@@ -30,9 +30,9 @@ use std::collections::HashMap;
 use std::io::Write;
 use std::sync::Mutex;
 
-use forkrail_common::next::{Lookup, Part, Site};
-use forkrail_common::routes::NextShape;
-use forkrail_common::nextcache::{self as wire};
+use orbit_common::next::{Lookup, Part, Site};
+use orbit_common::routes::NextShape;
+use orbit_common::nextcache::{self as wire};
 
 use super::*;
 use crate::proxy::nextjs::Ctx;
@@ -65,12 +65,12 @@ pub(super) async fn before(
     match site.revalidation(&head.headers) {
         Some(true) => return pass(effects, log, Status::Revalidated, get),
         Some(false) => {
-            head.headers.remove(forkrail_common::next::REVALIDATE_HEADER);
+            head.headers.remove(orbit_common::next::REVALIDATE_HEADER);
         }
         None => {}
     }
     let found = {
-        let req = forkrail_common::rules::Request { method: head.method.as_str(), path: head.uri.path(), query: head.uri.query(), host: &log.host, headers: &head.headers };
+        let req = orbit_common::rules::Request { method: head.method.as_str(), path: head.uri.path(), query: head.uri.query(), host: &log.host, headers: &head.headers };
         if site.middleware_runs(&req) {
             return pass(effects, log, Status::Miss, get);
         }
@@ -103,7 +103,7 @@ pub(super) async fn before(
     }
     // A path nothing of Next's takes: the build's not-found page, as Vercel serves it.
     let not_found = {
-        let req = forkrail_common::rules::Request { method: head.method.as_str(), path: head.uri.path(), query: head.uri.query(), host: &log.host, headers: &head.headers };
+        let req = orbit_common::rules::Request { method: head.method.as_str(), path: head.uri.path(), query: head.uri.query(), host: &log.host, headers: &head.headers };
         site.not_found(&req).and_then(|lookup| site.config_headers(&req).map(|own| (lookup, own)))
     };
     if let Some((lookup, own)) = not_found
@@ -141,7 +141,7 @@ fn pass(effects: &mut Effects, log: &mut AccessLog, label: Status, cacheable: bo
 async fn entry_for(cache: &ResponseCache, deployment: &str, lookup: &Lookup) -> Option<(String, Arc<Entry>, bool)> {
     let next = crate::cache::next::get();
     for key in &lookup.keys {
-        let key_hash = forkrail_common::next::key_hash(key);
+        let key_hash = orbit_common::next::key_hash(key);
         let hash = cache::hash(&wire::hash_input(deployment, &key_hash));
         if let Some(entry) = cache.get(deployment, &hash, true).await {
             return Some((hash, entry, false));
@@ -246,7 +246,7 @@ async fn from_store(
         }
         headers.insert(HeaderName::from_static("access-control-allow-origin"), HeaderValue::from_static("*"));
         if seeded && !lookup.status_page() {
-            headers.insert(hyper::header::VARY, HeaderValue::from_static(forkrail_common::next::APP_VARY));
+            headers.insert(hyper::header::VARY, HeaderValue::from_static(orbit_common::next::APP_VARY));
         }
     }
     let part = lookup.part.name();
@@ -302,7 +302,7 @@ struct Shell {
 
 /// Whether a kept PPR page's shell goes out from the store and a worker resumes the rest
 /// (`resumed`): the document of an App Router page the build prerendered as a shell
-/// (`Site::resumable`), asked for with a GET, on forkrail's own server (`NextShape::Handlers`),
+/// (`Site::resumable`), asked for with a GET, on orbit's own server (`NextShape::Handlers`),
 /// the only one that turns the router's resume (`next::RESUME_HEADER`) into Next's. Next's own
 /// standalone server (any version `verified.json` doesn't list) would take that POST for a
 /// request of its own and answer it whole or refuse it, so its PPR pages are Next's to send.
@@ -376,7 +376,7 @@ fn resume_head(head: &UpstreamHead, len: usize, proof: HeaderValue) -> UpstreamH
     }
     resume.headers.insert(ACCEPT_ENCODING, HeaderValue::from_static("identity"));
     resume.headers.insert(CONTENT_LENGTH, HeaderValue::from(len));
-    resume.headers.insert(HeaderName::from_static(forkrail_common::next::RESUME_HEADER), proof);
+    resume.headers.insert(HeaderName::from_static(orbit_common::next::RESUME_HEADER), proof);
     resume
 }
 
@@ -471,7 +471,7 @@ async fn fallback_shell(
 ) -> Option<Response<ResponseBody>> {
     let shell = site.fallback_shell(lookup)?;
     let agent = head.headers.get(hyper::header::USER_AGENT).and_then(|v| v.to_str().ok()).unwrap_or_default();
-    if forkrail_common::next::next_bot(agent) {
+    if orbit_common::next::next_bot(agent) {
         return None;
     }
     let deployment = log.deployment.clone()?;
@@ -598,7 +598,7 @@ pub(super) async fn answer_regenerate(proxy: &Arc<Proxy>, ask: &crate::cache::pe
     let ctx = crate::proxy::nextjs::ctx(proxy, next, target.static_files.clone()).await;
     let (Some(_), Ok(uri), Some(cache)) = (ctx.site.as_ref(), ask.uri.parse::<Uri>(), proxy.cache.clone()) else { return Answer::Unknown };
     // A page of the deployment's, asked for with nothing of a visitor's that's theirs alone.
-    if ask.headers.contains_key(COOKIE) || ask.headers.contains_key(AUTHORIZATION) || ask.headers.contains_key(forkrail_common::next::REVALIDATE_HEADER) {
+    if ask.headers.contains_key(COOKIE) || ask.headers.contains_key(AUTHORIZATION) || ask.headers.contains_key(orbit_common::next::REVALIDATE_HEADER) {
         return Answer::Unknown;
     }
     // Someone (a request here, a worker's reader, another edge) is making it already.
@@ -630,7 +630,7 @@ fn answer_headers(kept: &HeaderMap, lookup: &Lookup, deployment_id: Option<&str>
             || name == SET_COOKIE
             || name == hyper::header::TRANSFER_ENCODING
             || name.as_str() == "x-next-cache-tags"
-            || name.as_str() == forkrail_common::next::CACHE_HEADER
+            || name.as_str() == orbit_common::next::CACHE_HEADER
             // Next writes its own (`s-maxage`) for its server; Vercel's browser one goes out.
             || (name == hyper::header::CACHE_CONTROL && lookup.part != Part::Body);
         if !skip {
@@ -641,7 +641,7 @@ fn answer_headers(kept: &HeaderMap, lookup: &Lookup, deployment_id: Option<&str>
         headers.insert(CONTENT_TYPE, HeaderValue::from_static(kind));
     }
     if lookup.app && lookup.part != Part::Body {
-        headers.insert(hyper::header::VARY, HeaderValue::from_static(forkrail_common::next::APP_VARY));
+        headers.insert(hyper::header::VARY, HeaderValue::from_static(orbit_common::next::APP_VARY));
         headers.entry("x-nextjs-prerender").or_insert(HeaderValue::from_static("1"));
     }
     // Next sends its deployment id with RSC payloads and Pages Router data, for skew protection.
@@ -662,7 +662,7 @@ fn answer_headers(kept: &HeaderMap, lookup: &Lookup, deployment_id: Option<&str>
     // for a runtime prefetch. Set after the config's headers, as Next's handler sets it after
     // routing's.
     if matches!(lookup.part, Part::Segment(_)) {
-        headers.insert(HeaderName::from_static(forkrail_common::next::DID_POSTPONE_HEADER), HeaderValue::from_static("2"));
+        headers.insert(HeaderName::from_static(orbit_common::next::DID_POSTPONE_HEADER), HeaderValue::from_static("2"));
     }
     headers
 }
@@ -716,7 +716,7 @@ mod tests {
     fn a_store_answers_headers_are_vercels() {
         let mut kept = HeaderMap::new();
         for (k, v) in [
-            ("x-forkrail-next", "1"),
+            ("x-orbit-next", "1"),
             ("vercel-cache-tag", "_N_T_/blog/a,posts"),
             ("x-next-cache-tags", "_N_T_/blog/a,posts"),
             ("cache-control", "s-maxage=60, stale-while-revalidate=31535940"),
@@ -733,7 +733,7 @@ mod tests {
         names.sort();
         assert_eq!(names, ["content-type", "vary", "x-from-config", "x-nextjs-prerender", "x-nextjs-stale-time", "x-powered-by"]);
         assert_eq!(html["content-type"], "text/html; charset=utf-8");
-        assert_eq!(html["vary"], forkrail_common::next::APP_VARY);
+        assert_eq!(html["vary"], orbit_common::next::APP_VARY);
         let rsc = answer_headers(&kept, &lookup(Part::Rsc, true), Some("dpl_1"), Vec::new());
         assert_eq!((rsc["content-type"].to_str().unwrap(), rsc["x-nextjs-deployment-id"].to_str().unwrap()), ("text/x-component", "dpl_1"));
         let data = answer_headers(&kept, &lookup(Part::Data, false), None, Vec::new());
@@ -765,15 +765,15 @@ mod tests {
         }
     }
 
-    /// Only forkrail's own server takes the router's resume: on Next's own standalone server a
+    /// Only orbit's own server takes the router's resume: on Next's own standalone server a
     /// kept PPR page is Next's to send whole, as is anything but a GET of a shell's document.
     #[test]
     fn only_our_server_resumes_a_shell_from_the_store() {
-        use forkrail_common::next::{NextConfig, Prerender, Route, RouteKind};
+        use orbit_common::next::{NextConfig, Prerender, Route, RouteKind};
         let route = |path: &str, page: &str, regex: Option<&str>| Route { path: path.into(), page: page.into(), kind: RouteKind::AppPage, regex: regex.map(Into::into), max_duration_s: None };
         let shell = |path: &str| Prerender { path: path.into(), route: "/blog/[slug]".into(), revalidate: None, expire: None, allow_query: None, shell: true };
         let site = Site::compile(NextConfig {
-            format: forkrail_common::next::FORMAT,
+            format: orbit_common::next::FORMAT,
             version: "16.5.3".into(),
             build_id: "b1".into(),
             deployment_id: None,
@@ -815,16 +815,16 @@ mod tests {
     #[test]
     fn a_resume_is_the_visitors_request_with_the_shells_state() {
         let mut headers = HeaderMap::new();
-        for (k, v) in [("cookie", "who=alice"), ("accept-encoding", "br, gzip"), ("if-none-match", "W/\"a\""), ("range", "bytes=0-9"), ("x-forkrail-request-id", "r1")] {
+        for (k, v) in [("cookie", "who=alice"), ("accept-encoding", "br, gzip"), ("if-none-match", "W/\"a\""), ("range", "bytes=0-9"), ("x-orbit-request-id", "r1")] {
             headers.insert(HeaderName::from_static(k), HeaderValue::from_static(v));
         }
         let head = UpstreamHead { host: "shop.example".into(), method: Method::GET, uri: "/products/a?x=1".parse().unwrap(), headers, payload: 7 };
         let resume = resume_head(&head, 1234, HeaderValue::from_static("0123456789abcdef"));
         assert_eq!((resume.method, resume.uri.to_string(), resume.host.as_str(), resume.payload), (Method::POST, "/products/a?x=1".to_owned(), "shop.example", 7));
         let h = &resume.headers;
-        assert_eq!((h["cookie"].to_str().unwrap(), h["x-forkrail-request-id"].to_str().unwrap()), ("who=alice", "r1"));
+        assert_eq!((h["cookie"].to_str().unwrap(), h["x-orbit-request-id"].to_str().unwrap()), ("who=alice", "r1"));
         assert_eq!((h["accept-encoding"].to_str().unwrap(), h["content-length"].to_str().unwrap()), ("identity", "1234"));
-        assert_eq!(h[forkrail_common::next::RESUME_HEADER], "0123456789abcdef");
+        assert_eq!(h[orbit_common::next::RESUME_HEADER], "0123456789abcdef");
         assert!(!h.contains_key("if-none-match") && !h.contains_key("range"));
     }
 
@@ -887,11 +887,11 @@ mod tests {
     }
 
     /// What N3 adds to a request, on this machine:
-    /// `cargo test --release -p forkrail-router next_cost_per_request -- --ignored --nocapture`.
+    /// `cargo test --release -p orbit-router next_cost_per_request -- --ignored --nocapture`.
     #[test]
     #[ignore]
     fn next_cost_per_request() {
-        use forkrail_common::next::{Matcher, Middleware, NextConfig, Route, RouteKind, Site};
+        use orbit_common::next::{Matcher, Middleware, NextConfig, Route, RouteKind, Site};
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
         rt.block_on(async {
             let n = 200_000u32;
@@ -916,7 +916,7 @@ mod tests {
             };
             let route = |path: &str, page: &str, regex: Option<&str>| Route { path: path.into(), page: page.into(), kind: RouteKind::AppPage, regex: regex.map(Into::into), max_duration_s: None };
             let config = NextConfig {
-                format: forkrail_common::next::FORMAT,
+                format: orbit_common::next::FORMAT,
                 version: "16.4.6".into(),
                 build_id: "b1".into(),
                 deployment_id: Some("dpl_1".into()),
@@ -930,7 +930,7 @@ mod tests {
                 prerenders: vec![],
                 before: vec!["^(?!/_next)/old-blog(?:/([^/]+?))(?:/)?$".into(), "^/hi(?:/)?$".into()],
                 after: vec!["^/docs(?:/((?:[^/]+?)(?:/(?:[^/]+?))*))?(?:/)?$".into()],
-                headers: vec![forkrail_common::next::HeaderRule { source: "/ssr".into(), regex: "^/ssr(?:/)?$".into(), has: vec![], missing: vec![], headers: vec![("x-from-config".into(), "yes".into())] }],
+                headers: vec![orbit_common::next::HeaderRule { source: "/ssr".into(), regex: "^/ssr(?:/)?$".into(), has: vec![], missing: vec![], headers: vec![("x-from-config".into(), "yes".into())] }],
                 next_url_rsc: false,
                 images: true,
                 fallback: vec![],
@@ -944,7 +944,7 @@ mod tests {
                 html_limited_bots: None,
             };
             let site = Site::compile(config).unwrap();
-            let view = |path: &'static str| forkrail_common::rules::Request { method: "GET", path, query: None, host: "next.test", headers: &visitor };
+            let view = |path: &'static str| orbit_common::rules::Request { method: "GET", path, query: None, host: "next.test", headers: &visitor };
 
             // A request the middleware takes: to the worker, after these checks.
             let started = std::time::Instant::now();
@@ -952,7 +952,7 @@ mod tests {
             for _ in 0..n {
                 let mut headers = visitor.clone();
                 crate::proxy::nextjs::request_headers(&mut headers, None);
-                let req = forkrail_common::rules::Request { method: "GET", path: "/ssr", query: None, host: "next.test", headers: &headers };
+                let req = orbit_common::rules::Request { method: "GET", path: "/ssr", query: None, host: "next.test", headers: &headers };
                 if !site.draft_mode(&headers) && site.revalidation(&headers).is_none() && site.middleware_runs(&req) {
                     taken += 1;
                 }
@@ -964,7 +964,7 @@ mod tests {
             let meta = wire::Meta { kind: "APP_PAGE".into(), key_hash: "k".into(), parts: vec![("html".into(), 20_000), ("rsc".into(), 8_000)], rev: Some(60.0), ..wire::Meta::default() };
             let body = Bytes::from(meta.body(&[&vec![b'h'; 20_000], &vec![b'r'; 8_000]]));
             let lookup = site.lookup(&view("/blog/first")).unwrap();
-            let hash = cache::hash(&wire::hash_input("dep-1", &forkrail_common::next::key_hash(&lookup.keys[0])));
+            let hash = cache::hash(&wire::hash_input("dep-1", &orbit_common::next::key_hash(&lookup.keys[0])));
             let mut kept = HeaderMap::new();
             kept.insert(HeaderName::from_static(wire::MARK_HEADER), HeaderValue::from_static("1"));
             kept.insert(cache::CACHE_TAG, HeaderValue::from_static("_N_T_/layout,_N_T_/blog/layout,_N_T_/blog/[slug]/page,_N_T_/blog/first"));
@@ -978,7 +978,7 @@ mod tests {
             for _ in 0..n {
                 let mut headers = visitor.clone();
                 crate::proxy::nextjs::request_headers(&mut headers, None);
-                let req = forkrail_common::rules::Request { method: "GET", path: "/blog/first", query: None, host: "next.test", headers: &headers };
+                let req = orbit_common::rules::Request { method: "GET", path: "/blog/first", query: None, host: "next.test", headers: &headers };
                 assert!(!site.draft_mode(&headers) && site.revalidation(&headers).is_none() && !site.middleware_runs(&req));
                 let lookup = site.lookup(&req).unwrap();
                 let own = site.config_headers(&req).unwrap();

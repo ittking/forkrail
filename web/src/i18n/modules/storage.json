@@ -576,12 +576,12 @@
     "<projects/> 已获得令牌。连接后请重新部署项目。"
   ],
   "filesQuickstartLocal": [
-    "Works with <sdk>@vercel/blob</sdk>. For local development, run <cmd>forkrail env pull</cmd>.",
-    "兼容 <sdk>@vercel/blob</sdk>。要在本地开发，请运行 <cmd>forkrail env pull</cmd>。"
+    "Works with <sdk>@vercel/blob</sdk>. For local development, run <cmd>orbit env pull</cmd>.",
+    "兼容 <sdk>@vercel/blob</sdk>。要在本地开发，请运行 <cmd>orbit env pull</cmd>。"
   ],
   "filesQuickstartToken": [
-    "Works with <sdk>@vercel/blob</sdk>. For local development, run <cmd>forkrail env pull</cmd> or <token>{{action}}</token>.",
-    "兼容 <sdk>@vercel/blob</sdk>。要在本地开发，请运行 <cmd>forkrail env pull</cmd> 或<token>{{action}}</token>。"
+    "Works with <sdk>@vercel/blob</sdk>. For local development, run <cmd>orbit env pull</cmd> or <token>{{action}}</token>.",
+    "兼容 <sdk>@vercel/blob</sdk>。要在本地开发，请运行 <cmd>orbit env pull</cmd> 或<token>{{action}}</token>。"
   ],
   "filesCreatingInline": [
     "creating…",
@@ -1296,12 +1296,12 @@
     "已为{{targets}}设置 {{count}} 个环境变量。重新部署项目后即可使用数据库。"
   ],
   "dbEnvDevelopment": [
-    "<cmd>forkrail env pull</cmd> downloads Development values to your machine. Developers can read Preview and Development values, so leave those environments unchecked to restrict access to members.",
-    "<cmd>forkrail env pull</cmd> 会将开发环境的变量下载到本机。开发者可读取预览和开发环境中的值。如果只想让成员使用此连接，请取消选择这两个环境。"
+    "<cmd>orbit env pull</cmd> downloads Development values to your machine. Developers can read Preview and Development values, so leave those environments unchecked to restrict access to members.",
+    "<cmd>orbit env pull</cmd> 会将开发环境的变量下载到本机。开发者可读取预览和开发环境中的值。如果只想让成员使用此连接，请取消选择这两个环境。"
   ],
   "dbEnvDevelopmentServer": [
-    "<cmd>forkrail env pull</cmd> downloads Development values to your machine, which needs an SSH tunnel to reach this database. Developers can read Preview and Development values, so leave those environments unchecked to restrict access to members.",
-    "<cmd>forkrail env pull</cmd> 会将开发环境的变量下载到本机。本机需要通过 SSH 隧道连接此数据库。开发者可读取预览和开发环境中的值。如果只想让成员使用此连接，请取消选择这两个环境。"
+    "<cmd>orbit env pull</cmd> downloads Development values to your machine, which needs an SSH tunnel to reach this database. Developers can read Preview and Development values, so leave those environments unchecked to restrict access to members.",
+    "<cmd>orbit env pull</cmd> 会将开发环境的变量下载到本机。本机需要通过 SSH 隧道连接此数据库。开发者可读取预览和开发环境中的值。如果只想让成员使用此连接，请取消选择这两个环境。"
   ],
   "dbPrefixPublic": [
     "Don’t use a prefix exposed to browsers ({{prefix}}).",
@@ -1571,17 +1571,17 @@
     "Connection",
     "连接"
   ],
-  "removeFromForkrail": [
-    "Remove from Forkrail",
-    "从 Forkrail 移除"
+  "removeFromOrbit": [
+    "Remove from Orbit",
+    "从 Orbit 移除"
   ],
   "deleteDb": [
     "Delete database",
     "删除数据库"
   ],
   "dbRemoveExternalHint": [
-    "Forkrail forgets it and connected projects lose its env vars. The database itself isn’t touched.",
-    "Forkrail 会移除该连接以及已连接项目的环境变量。数据库本身会保留。"
+    "Orbit forgets it and connected projects lose its env vars. The database itself isn’t touched.",
+    "Orbit 会移除该连接以及已连接项目的环境变量。数据库本身会保留。"
   ],
   "unlinkProviderHint": [
     "New databases can’t be made there until it’s linked again. Its databases and the env vars already set stay as they are.",

@@ -35,7 +35,7 @@
     "recent": "Recent",
     "aws": "Your AWS account",
     "server": "Your server",
-    "cloud": "forkrail Cloud",
+    "cloud": "Orbit Cloud",
     "teams": "Teams",
     "createTeam": "Create team",
     "noProduction": "No production yet",
@@ -70,7 +70,7 @@
     "variable": "Environment variable",
     "team": "Team",
     "sample": "Sample data",
-    "sampleHint": "FORKRAIL_DATA=sample: seeded numbers shaped like forkrail's real tables.",
+    "sampleHint": "ORBIT_DATA=sample: seeded numbers shaped like orbit's real tables.",
     "toggle": "Toggle Sidebar"
   },
   "command": {
@@ -171,11 +171,11 @@
     "canceled": "Canceled"
   },
   "auth": {
-    "title": "Sign in to forkrail",
+    "title": "Sign in to Orbit",
     "signing": "Signing you in…",
     "passwordHint": "With the name and password you chose here.",
-    "githubHint": "Use the GitHub account you set forkrail up with, or the one an owner added to this team.",
-    "serverHint": "Forkrail runs on this server. Whoever holds the server signs in with a link made on it.",
+    "githubHint": "Use the GitHub account you set Orbit up with, or the one an owner added to this team.",
+    "serverHint": "Orbit runs on this server. Whoever holds the server signs in with a link made on it.",
     "password": "Password",
     "signIn": "Sign in",
     "github": "Continue with GitHub",
@@ -199,7 +199,7 @@
     "agentHint": "Set up the CLI, coding agents and chat apps",
     "update": "Update",
     "updateTo": "Update to {{version}}",
-    "updateHint": "forkrail {{version}} is out. You run {{current}}.",
+    "updateHint": "Orbit {{version}} is out. You run {{current}}.",
     "updating": "Updating…",
     "back": "Going back…",
     "unread": "{{count}} unread",

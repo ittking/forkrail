@@ -3,7 +3,7 @@
 //! it exactly as large as its project asked for: an app that writes without end fills that, and
 //! the server's disk keeps its room.
 //!
-//! The files belong to a user made for the disk (`forkrail-disk-1`…), which the boxes that have it
+//! The files belong to a user made for the disk (`orbit-disk-1`…), which the boxes that have it
 //! run as: the same one tomorrow, unlike the dynamic users of the others. The image's owner is the
 //! record of which.
 
@@ -13,19 +13,19 @@ use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::process::Command;
 use std::sync::Mutex;
 
-use forkrail_common::boxes::{DISK_FOR_BACKUPS, Disk, DiskUse, MAX_DISK_GB, valid_disk};
+use orbit_common::boxes::{DISK_FOR_BACKUPS, Disk, DiskUse, MAX_DISK_GB, valid_disk};
 
 use crate::pipe;
 use crate::run::run;
 use crate::scratch;
 
-const IMAGES: &str = "/var/lib/forkrail/disks";
-const MOUNTS: &str = "/run/forkrail/disks";
+const IMAGES: &str = "/var/lib/orbit/disks";
+const MOUNTS: &str = "/run/orbit/disks";
 /// Before the name of a disk that a restore filled, until it takes the place of the one there. No
 /// disk's own name begins so (`valid_disk`).
 const FILLED: &str = ".filled-";
 /// Reads a disk for a backup and fills one from it, as the disk's own user (`crates/server`).
-pub const PROGRAM: &str = "/usr/local/lib/forkrail/forkrail-server";
+pub const PROGRAM: &str = "/usr/local/lib/orbit/orbit-server";
 /// Their users': above every account a server's own tools give out, below those of containers.
 pub const USERS: std::ops::RangeInclusive<u32> = 66_001..=69_999;
 
@@ -41,7 +41,7 @@ fn image(name: &str) -> String {
 }
 
 pub fn user_name(user: u32) -> String {
-    format!("forkrail-disk-{}", user - USERS.start() + 1)
+    format!("orbit-disk-{}", user - USERS.start() + 1)
 }
 
 pub fn prepare() -> Result<(), String> {
@@ -256,7 +256,7 @@ pub fn fill(disk: &Disk, from: &mut impl Read) -> Result<(), String> {
     filled
 }
 
-/// `forkrail-server disk-out` or `disk-in`, as the disk's user, with that disk and nothing else to
+/// `orbit-server disk-out` or `disk-in`, as the disk's user, with that disk and nothing else to
 /// write to but a `/tmp`: it reads what an app wrote.
 fn program(what: &str, file: &str, user: &str) -> Command {
     let mut command = pipe::locked(&format!("{user}-{what}"), user, &[format!("BindPaths={}:{DISK_FOR_BACKUPS}", folder(file))]);
@@ -304,8 +304,8 @@ mod tests {
 
     #[test]
     fn a_disk_has_a_user_of_its_own() {
-        assert_eq!(user_name(*USERS.start()), "forkrail-disk-1");
-        assert_eq!(user_name(66_042), "forkrail-disk-42");
+        assert_eq!(user_name(*USERS.start()), "orbit-disk-1");
+        assert_eq!(user_name(66_042), "orbit-disk-42");
     }
 
     #[test]

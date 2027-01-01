@@ -19,7 +19,7 @@ export const SECURITY_PAGES: DocPage[] = [
     summary:
       'Block, challenge, redirect or rate-limit requests before they reach your app, with custom rules, IP blocks, attack mode and always-on DDoS mitigations. Changes apply in about a second, without a redeploy.',
     description:
-      'Configure the forkrail firewall: custom rules, rate limiting, IP blocking, bot challenges, attack mode and DDoS mitigations, with Vercel config import.',
+      'Configure the orbit firewall: custom rules, rate limiting, IP blocking, bot challenges, attack mode and DDoS mitigations, with Vercel config import.',
     sections: [
       {
         id: 'overview',
@@ -57,14 +57,14 @@ export const SECURITY_PAGES: DocPage[] = [
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail firewall rule add my-api --name "Block .env probes" --if 'path suf .env' --then deny --for 1h
-forkrail firewall rule add my-api --name "Admin from outside the US" \\
+            code: `orbit firewall rule add my-api --name "Block .env probes" --if 'path suf .env' --then deny --for 1h
+orbit firewall rule add my-api --name "Admin from outside the US" \\
   --if 'path pre /admin' --and 'not country eq US' --then deny
-forkrail firewall rule add my-api --name "Old page" --if 'path eq /old' --then redirect --location /new --permanent
-forkrail firewall rule add my-api --name "Scrapers" --if 'ua sub python-requests' --or 'asn inc 14061,16276' --then log
-forkrail firewall rule add my-app --name "Login page" --if 'path eq /login' --then challenge
-forkrail firewall diff my-api       # what publishing would change
-forkrail firewall publish my-api    # or: discard, versions, rollback VERSION`,
+orbit firewall rule add my-api --name "Old page" --if 'path eq /old' --then redirect --location /new --permanent
+orbit firewall rule add my-api --name "Scrapers" --if 'ua sub python-requests' --or 'asn inc 14061,16276' --then log
+orbit firewall rule add my-app --name "Login page" --if 'path eq /login' --then challenge
+orbit firewall diff my-api       # what publishing would change
+orbit firewall publish my-api    # or: discard, versions, rollback VERSION`,
           },
           { type: 'h3', id: 'conditions', text: 'What a rule can match' },
           {
@@ -92,7 +92,7 @@ forkrail firewall publish my-api    # or: discard, versions, rollback VERSION`,
             type: 'table',
             headers: ['Action', 'What the visitor gets'],
             rows: [
-              ['`deny`', '403, with `x-forkrail-mitigated: deny`.'],
+              ['`deny`', '403, with `x-orbit-mitigated: deny`.'],
               ['`challenge`', 'A page that runs a moment of JavaScript, then reloads with a pass good for an hour. For browsers only: API clients and `curl` stay at the page.'],
               ['`redirect`', '307, or 301 with `--permanent`, to `--location`.'],
               ['`rate_limit`', 'See [rate limits](#rate-limits).'],
@@ -112,9 +112,9 @@ forkrail firewall publish my-api    # or: discard, versions, rollback VERSION`,
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail firewall group add my-api "Admin area" --description "Only the office"
-forkrail firewall group put my-api RULE_ID GROUP_ID     # --none takes it out
-forkrail firewall group ls my-api`,
+            code: `orbit firewall group add my-api "Admin area" --description "Only the office"
+orbit firewall group put my-api RULE_ID GROUP_ID     # --none takes it out
+orbit firewall group ls my-api`,
           },
         ],
       },
@@ -130,11 +130,11 @@ forkrail firewall group ls my-api`,
             type: 'code',
             language: 'bash',
             code: `# 10 login attempts a minute per IP; over that, denied for 15 minutes
-forkrail firewall rule add my-api --name "Login" --if 'path eq /api/login' \\
+orbit firewall rule add my-api --name "Login" --if 'path eq /api/login' \\
   --then rate_limit --requests 10 --window 60 --over deny --for 15m
 
 # 1,000 requests a minute per API key, with bursts
-forkrail firewall rule add my-api --name "API keys" --if 'path pre /api' \\
+orbit firewall rule add my-api --name "API keys" --if 'path pre /api' \\
   --then rate_limit --requests 1000 --window 60 --key header:x-api-key --algo token_bucket`,
           },
           {
@@ -154,7 +154,7 @@ forkrail firewall rule add my-api --name "API keys" --if 'path pre /api' \\
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail firewall rule add my-api --name "Updates per user" --if 'rate_limit_api_id eq update-object' \\
+            code: `orbit firewall rule add my-api --name "Updates per user" --if 'rate_limit_api_id eq update-object' \\
   --then rate_limit --requests 20 --window 60`,
           },
           {
@@ -181,8 +181,8 @@ export async function POST(request: Request) {
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail firewall ip add my-api 192.0.2.0/24 --host api.example.com --note "abuse report 42"
-forkrail firewall show my-api    # rules, IP blocks and their ids`,
+            code: `orbit firewall ip add my-api 192.0.2.0/24 --host api.example.com --note "abuse report 42"
+orbit firewall show my-api    # rules, IP blocks and their ids`,
           },
         ],
       },
@@ -210,10 +210,10 @@ forkrail firewall show my-api    # rules, IP blocks and their ids`,
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail firewall defaults ls my-app
-forkrail firewall defaults on my-app                # all of them, for a project from before them
-forkrail firewall defaults off my-app env_files     # one rule; without one, all of them
-forkrail firewall defaults on my-app script_files   # one that's off by default`,
+            code: `orbit firewall defaults ls my-app
+orbit firewall defaults on my-app                # all of them, for a project from before them
+orbit firewall defaults off my-app env_files     # one rule; without one, all of them
+orbit firewall defaults on my-app script_files   # one that's off by default`,
           },
         ],
       },
@@ -228,7 +228,7 @@ forkrail firewall defaults on my-app script_files   # one that's off by default`
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail firewall attack-mode my-app --for 6h    # --off to stop`,
+            code: `orbit firewall attack-mode my-app --for 6h    # --off to stop`,
           },
           {
             type: 'p',
@@ -258,10 +258,10 @@ forkrail firewall defaults on my-app script_files   # one that's off by default`
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail firewall system-bypass add my-api 203.0.113.0/24 --note "partner's servers"
-forkrail firewall limits --project my-api --requests 50000    # this project's own; --reset for the install's
-forkrail firewall limits --connections 1024 --requests 20000 --block 5m   # the install's (owners); --reset for the defaults
-forkrail firewall mitigations my-api`,
+            code: `orbit firewall system-bypass add my-api 203.0.113.0/24 --note "partner's servers"
+orbit firewall limits --project my-api --requests 50000    # this project's own; --reset for the install's
+orbit firewall limits --connections 1024 --requests 20000 --block 5m   # the install's (owners); --reset for the defaults
+orbit firewall mitigations my-api`,
           },
         ],
       },
@@ -276,12 +276,12 @@ forkrail firewall mitigations my-api`,
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail firewall test my-api https://api.example.com/admin --ip 192.0.2.7 --country DE
-forkrail firewall import my-api vercel-firewall.json    # a configuration exported from Vercel`,
+            code: `orbit firewall test my-api https://api.example.com/admin --ip 192.0.2.7 --country DE
+orbit firewall import my-api vercel-firewall.json    # a configuration exported from Vercel`,
           },
           {
             type: 'table',
-            headers: ['What', 'forkrail'],
+            headers: ['What', 'orbit'],
             rows: [
               ['Rules per configuration', '1,000, of which 100 can be rate limits'],
               ['Values in one `inc` condition', '75'],
@@ -307,7 +307,7 @@ forkrail firewall import my-api vercel-firewall.json    # a configuration export
     summary:
       'Keep previews, or every deployment, private: require a team sign-in, a password or a trusted IP, and let automation in with bypass secrets.',
     description:
-      'Protect forkrail deployments with team sign-in, password protection, trusted IPs, share links and bypass secrets for automation, included at no extra cost.',
+      'Protect orbit deployments with team sign-in, password protection, trusted IPs, share links and bypass secrets for automation, included at no extra cost.',
     sections: [
       {
         id: 'scope',
@@ -329,9 +329,9 @@ forkrail firewall import my-api vercel-firewall.json    # a configuration export
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail protection show my-app
-forkrail protection set my-app --scope standard --members on
-forkrail protection default standard     # owners: every project without its own setting`,
+            code: `orbit protection show my-app
+orbit protection set my-app --scope standard --members on
+orbit protection default standard     # owners: every project without its own setting`,
           },
           {
             type: 'p',
@@ -347,11 +347,11 @@ forkrail protection default standard     # owners: every project without its own
             type: 'table',
             headers: ['Method', 'For', 'Set up'],
             rows: [
-              ['Team sign-in', 'Members of your team, signed in with GitHub.', '`--members on`, or **forkrail Authentication** in settings.'],
+              ['Team sign-in', 'Members of your team, signed in with GitHub.', '`--members on`, or **orbit Authentication** in settings.'],
               ['Password', 'Anyone you give it to, without an account.', '**Password Protection** in settings. Only its hash is kept.'],
               ['Trusted IPs', 'Only these addresses may open it, signed in or not. Anyone else gets 404.', '`--trusted-ips 203.0.113.0/24` and `--trusted-scope standard|all|production`.'],
               ['Share links', 'Anyone holding the link.', '**Share** on a deployment’s page; take links back under **Shareable Links**.'],
-              ['Bypass secrets', 'Tests, monitors and scripts.', '`forkrail protection bypass add`.'],
+              ['Bypass secrets', 'Tests, monitors and scripts.', '`orbit protection bypass add`.'],
               ['Exceptions', 'Hosts that stay public, such as a branch URL for a client.', '`--exceptions staging.example.com`.'],
               ['OPTIONS allowlist', 'CORS preflights on paths you name.', '`--options-paths /api`.'],
             ],
@@ -360,7 +360,7 @@ forkrail protection default standard     # owners: every project without its own
             type: 'callout',
             tone: 'tip',
             title: 'Sign everyone out',
-            body: '`forkrail protection set my-app --sign-out` (or **Sign everyone out** in settings) ends every access given so far: team sign-ins and the password’s and share links’ cookies. Bypass secrets keep working.',
+            body: '`orbit protection set my-app --sign-out` (or **Sign everyone out** in settings) ends every access given so far: team sign-ins and the password’s and share links’ cookies. Bypass secrets keep working.',
           },
         ],
       },
@@ -375,15 +375,15 @@ forkrail protection default standard     # owners: every project without its own
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail protection bypass add my-app --env
-# --env also makes it the project's FORKRAIL_AUTOMATION_BYPASS_SECRET (and VERCEL_AUTOMATION_BYPASS_SECRET)
+            code: `orbit protection bypass add my-app --env
+# --env also makes it the project's ORBIT_AUTOMATION_BYPASS_SECRET (and VERCEL_AUTOMATION_BYPASS_SECRET)
 
-curl -H "x-forkrail-protection-bypass: $SECRET" https://my-app-git-feature.example.com/
-forkrail curl https://my-app-git-feature.example.com/ -- -i   # the CLI adds access for you`,
+curl -H "x-orbit-protection-bypass: $SECRET" https://my-app-git-feature.example.com/
+orbit curl https://my-app-git-feature.example.com/ -- -i   # the CLI adds access for you`,
           },
           {
             type: 'p',
-            text: 'The header can also be a query parameter, and `x-vercel-protection-bypass` works too, so Playwright or Cypress setups written for Vercel keep working. Add `x-forkrail-set-bypass-cookie: true` to get a cookie for the rest of a browser session.',
+            text: 'The header can also be a query parameter, and `x-vercel-protection-bypass` works too, so Playwright or Cypress setups written for Vercel keep working. Add `x-orbit-set-bypass-cookie: true` to get a cookie for the rest of a browser session.',
           },
         ],
       },
@@ -412,7 +412,7 @@ forkrail curl https://my-app-git-feature.example.com/ -- -i   # the CLI adds acc
     summary:
       'Add people by GitHub username, give each a role, and let them deploy from their own terminal without AWS credentials.',
     description:
-      'Manage your forkrail team: GitHub sign-in, Owner, Member, Developer and Viewer roles, install owners, CLI login without AWS credentials, and tokens for CI.',
+      'Manage your orbit team: GitHub sign-in, Owner, Member, Developer and Viewer roles, install owners, CLI login without AWS credentials, and tokens for CI.',
     sections: [
       {
         id: 'add-people',
@@ -463,9 +463,9 @@ forkrail curl https://my-app-git-feature.example.com/ -- -i   # the CLI adds acc
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail owners ls
-forkrail owners add ada-lovelace     # can sign in as an owner within a minute
-forkrail owners rm ada-lovelace      # the last one can't be removed`,
+            code: `orbit owners ls
+orbit owners add ada-lovelace     # can sign in as an owner within a minute
+orbit owners rm ada-lovelace      # the last one can't be removed`,
           },
         ],
       },
@@ -483,15 +483,15 @@ forkrail owners rm ada-lovelace      # the last one can't be removed`,
               {
                 title: 'Sign the terminal in',
                 text: 'The CLI prints an address and a short code and opens the browser. Check the code matches and choose **Yes, sign it in**. On a machine without a browser, add `--no-browser` and open the address anywhere.',
-                code: 'forkrail login https://dashboard.example.com',
+                code: 'orbit login https://dashboard.example.com',
                 language: 'bash',
               },
               {
                 title: 'Work as yourself',
                 text: 'From then on the terminal acts as you, with your role.',
-                code: `forkrail deploy
-forkrail deploy --prod
-forkrail whoami`,
+                code: `orbit deploy
+orbit deploy --prod
+orbit whoami`,
                 language: 'bash',
               },
             ],
@@ -500,7 +500,7 @@ forkrail whoami`,
             type: 'list',
             items: [
               'Your source goes straight to S3, to an address signed for that one upload.',
-              'The login lasts 90 days after its last use. **Account** in the dashboard’s user menu lists your terminals and signs any of them out; so does `forkrail logout`.',
+              'The login lasts 90 days after its last use. **Account** in the dashboard’s user menu lists your terminals and signs any of them out; so does `orbit logout`.',
               'A browser stays signed in for 30 days after its last use.',
               'Some commands still need the install’s AWS credentials: `stats`, `usage`, `limits`, `env migrate`, and building on your own machine (`--local`, `--prebuilt`).',
             ],
@@ -508,17 +508,17 @@ forkrail whoami`,
           { type: 'h3', id: 'ci-tokens', text: 'In CI' },
           {
             type: 'p',
-            text: 'For a machine nobody sits at, set `FORKRAIL_TOKEN` (the token from a login) and `FORKRAIL_API` (the dashboard’s address) as environment variables instead of signing in. For most projects, [deploying from GitHub](/docs/deploy-from-github) needs no token at all.',
+            text: 'For a machine nobody sits at, set `ORBIT_TOKEN` (the token from a login) and `ORBIT_API` (the dashboard’s address) as environment variables instead of signing in. For most projects, [deploying from GitHub](/docs/deploy-from-github) needs no token at all.',
           },
           {
             type: 'code',
             title: '.github/workflows/deploy.yml',
             language: 'text',
-            code: `- run: curl -fsSL https://forkrail.com/install | sh
-- run: forkrail deploy --prod
+            code: `- run: curl -fsSL https://orbit.oopc.cc/install | sh
+- run: orbit deploy --prod
   env:
-    FORKRAIL_TOKEN: \${{ secrets.FORKRAIL_TOKEN }}
-    FORKRAIL_API: https://dashboard.example.com`,
+    ORBIT_TOKEN: \${{ secrets.ORBIT_TOKEN }}
+    ORBIT_API: https://dashboard.example.com`,
           },
         ],
       },

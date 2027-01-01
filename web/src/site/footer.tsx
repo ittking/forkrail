@@ -2,29 +2,30 @@ import { useSiteText } from '#/site/localize'
 import { Link } from '#/site/router'
 import { Moon, Sun } from 'lucide-react'
 import { GithubMark, Wordmark } from '#/site/brand'
-import { GITHUB_URL, MAC_DOWNLOAD } from '#/site/links'
+import { GITHUB_URL } from '#/site/links'
+import { useMatches } from '@tanstack/react-router'
 import { useTheme } from '#/site/theme'
 
-/** `href` links leave the site's router: a download, or another site. `macOnly` shows only on a Mac (site/platform.ts). */
+/** `href` links leave the site's router: for another site. */
 
 export function Footer() {
   const tx = useSiteText()
-  const COLUMNS: { title: string; links: { label: string; to?: string; href?: string; macOnly?: boolean }[] }[] = [
+  const consoleOrigin = (useMatches()[0]?.loaderData as { consoleOrigin?: string } | undefined)?.consoleOrigin
+  const COLUMNS: { title: string; links: { label: string; to?: string; href?: string; sameTab?: boolean }[] }[] = [
     {
       title: tx('Product'),
       links: [
         { label: tx('How it works'), to: '/#features' },
         { label: tx('Frameworks'), to: '/frameworks' },
         { label: tx('Spend budgets'), to: '/docs/spend-budgets' },
-        { label: tx('Download for Mac'), href: MAC_DOWNLOAD, macOnly: true },
-        { label: tx('Sign in'), to: '/sign-in' },
+        { label: tx('Sign in'), href: `${consoleOrigin ?? ''}/sign-in`, sameTab: true },
       ],
     },
     {
       title: tx('Docs'),
       links: [
         { label: tx('Quickstart'), to: '/docs/quickstart' },
-        { label: tx('How forkrail works'), to: '/docs/how-forkrail-works' },
+        { label: tx('How orbit works'), to: '/docs/how-orbit-works' },
         { label: tx('Moving from Vercel'), to: '/docs/moving-from-vercel' },
         { label: tx('CLI'), to: '/docs/cli' },
       ],
@@ -57,11 +58,11 @@ export function Footer() {
               <div className="font-mono text-[11px] tracking-wide text-subtle uppercase">{col.title}</div>
               <ul className="mt-4 space-y-2.5">
                 {col.links.map((l) => (
-                  <li key={l.label} className={l.macOnly ? 'hidden os-mac:list-item' : undefined}>
+                  <li key={l.label}>
                     {l.href ? (
                       <a
                         href={l.href}
-                        {...(l.href.startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}
+                        {...(!l.sameTab && l.href.startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}
                         className="text-sm text-muted-foreground transition-colors hover:text-foreground"
                       >
                         {l.label}
@@ -79,7 +80,7 @@ export function Footer() {
         </div>
 
         <div className="mt-14 flex flex-col gap-4 border-t border-border pt-6 text-xs text-subtle sm:flex-row sm:items-center sm:justify-between">
-          <span>{tx("© 2026 forkrail. Vercel, Netlify, Render, Railway, Heroku and Northflank are trademarks of their owners.")}</span>
+          <span>{tx("© 2026 orbit. Vercel, Netlify, Render, Railway, Heroku and Northflank are trademarks of their owners.")}</span>
           <div className="flex items-center gap-5">
             <a
               href="/llms.txt"
@@ -91,7 +92,7 @@ export function Footer() {
               href={GITHUB_URL}
               target="_blank"
               rel="noreferrer"
-              aria-label={tx("forkrail on GitHub")}
+              aria-label={tx("orbit on GitHub")}
               className="inline-flex items-center text-muted-foreground transition-colors hover:text-foreground"
             >
               <GithubMark className="size-3.5" />

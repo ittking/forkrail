@@ -12,7 +12,7 @@ export const Route = createFileRoute('/_app/projects/$project/workflows/queues/$
   loader: ({ context, params }) => {
     void context.queryClient.prefetchQuery(jobsQ.topic(params.project, params.topic))
   },
-  head: ({ matches, params }) => ({ meta: [{ title: `${params.topic} – ${initialWorkflowTitle(matches, 'workflow.queues')} – forkrail` }] }),
+  head: ({ matches, params }) => ({ meta: [{ title: `${params.topic} – ${initialWorkflowTitle(matches, 'workflow.queues')} – orbit` }] }),
   pendingComponent: TopicRoutePending,
   component: TopicRoute,
 })
@@ -20,7 +20,7 @@ export const Route = createFileRoute('/_app/projects/$project/workflows/queues/$
 function TopicRoute() {
   const { t } = useTranslation()
   const { project, topic } = Route.useParams()
-  useWorkflowPageTitle(`${topic} – ${t('workflow.queues')} – forkrail`)
+  useWorkflowPageTitle(`${topic} – ${t('workflow.queues')} – orbit`)
   return (
     <Page>
       <TopicPage project={project} topic={topic} />

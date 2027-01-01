@@ -1,5 +1,5 @@
 {
-  "name": "forkrail-files-check",
+  "name": "orbit-files-check",
   "private": true,
   "type": "module",
   "description": "@vercel/blob and @vercel/edge-config, unchanged, against a router's Files and Edge Config (run.sh).",

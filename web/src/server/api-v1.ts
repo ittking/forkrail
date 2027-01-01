@@ -1,5 +1,5 @@
 /*
- * The install's API, for the forkrail CLI of someone signed in with `forkrail
+ * The install's API, for the orbit CLI of someone signed in with `orbit
  * login` (crates/cli/src/api.rs). It's how a person deploys without AWS
  * credentials: they hold a token (`tokens.ts`), and everything they ask is
  * checked against their role here, exactly as the dashboard's buttons are, and
@@ -16,50 +16,50 @@
  * build in the install's builder, and the CLI follows the build's log
  * (`GET deployments/<id>/log`) as the dashboard's page does.
  *
- * `forkrail domains …` sends its op to `POST domains`: the same request for a
+ * `orbit domains …` sends its op to `POST domains`: the same request for a
  * look (asked again if the dashboard couldn't be reached) and for a change
- * (asked once). `forkrail schedules …` does the same with `POST schedules`.
+ * (asked once). `orbit schedules …` does the same with `POST schedules`.
  *
- * `forkrail env …` lists names (`GET projects/<name>/env`), sets and removes
+ * `orbit env …` lists names (`GET projects/<name>/env`), sets and removes
  * values (`POST projects/<name>/env`) and pulls them (`POST
  * projects/<name>/env/pull`): Development's values come back, production's and
  * previews' never do, only their names. A Git branch's previews' own values
  * (`--git-branch`) come as `branch` with no target, which a dashboard from
- * before branches refuses for want of one. `forkrail project NAME` reads and
+ * before branches refuses for want of one. `orbit project NAME` reads and
  * changes the function settings (`projects/<name>/settings`); a project's IAM
  * role and egress stay the administrator's, with AWS credentials.
  *
- * `forkrail deploy-hooks …` lists a project's deploy hooks (`GET
+ * `orbit deploy-hooks …` lists a project's deploy hooks (`GET
  * projects/<name>/deploy-hooks`) and makes or removes one (`POST`, with `op`):
  * a new hook's secret comes back this once, with its address on this dashboard.
  *
- * `forkrail retention …` and `forkrail restore ID` send their op to `POST
+ * `orbit retention …` and `orbit restore ID` send their op to `POST
  * retention`: anyone looks and sees a dry run; a project's policy is a
  * member's, the install's default and a sweep of every project an owner's, a
- * deleted preview back a developer's too. `forkrail project NAME
+ * deleted preview back a developer's too. `orbit project NAME
  * --auto-assign-domains` and `--skew-protection` (and its max age, threshold and
  * allowed domains) go with the settings, which `skew` answers with.
  *
- * `forkrail queues …` and `forkrail workflows …` send their op to `POST jobs`
+ * `orbit queues …` and `orbit workflows …` send their op to `POST jobs`
  * (crates/cli/src/jobs.rs `JobsOp`), answered as the Workflows page is
  * (`jobs.ts`): anyone looks; sending messages given up on again, cancelling a
  * run and running it again are a member's.
  *
- * `forkrail spend …` sends its op to `POST spend` (crates/cli/src/spend.rs):
+ * `orbit spend …` sends its op to `POST spend` (crates/cli/src/spend.rs):
  * anyone looks; a budget, a project kept running at the install's budget, a
  * pause or a resume is an owner's. The answer is the settings after it.
  *
- * `forkrail db …` sends its op to `POST databases/op` (crates/cli/src/databases.rs):
+ * `orbit db …` sends its op to `POST databases/op` (crates/cli/src/databases.rs):
  * anyone looks; a database made, renamed, deleted, connected or disconnected,
  * its connection string, or a provider account linked is a member's.
  *
- * `forkrail edge-config …` sends its op to `POST edge-config/op`; Vercel's own
+ * `orbit edge-config …` sends its op to `POST edge-config/op`; Vercel's own
  * Edge Config REST API is answered under `edge-config` too (`edgeConfigRoute`).
- * `forkrail files …` sends its op to `POST files/op` (crates/cli/src/files.rs).
+ * `orbit files …` sends its op to `POST files/op` (crates/cli/src/files.rs).
  * Anyone looks; a change, a token, a connection, an upload or a delete is a
  * member's.
  *
- * `forkrail drains …` sends its op to `POST projects/<name>/drains`
+ * `orbit drains …` sends its op to `POST projects/<name>/drains`
  * (crates/cli/src/drains.rs): anyone lists them, with each one's last day of
  * deliveries, and follows a test; making, changing, testing or deleting one is
  * a member's. A new drain's signing secret comes back this once.
@@ -70,11 +70,11 @@
  * the name gives the original back) renames one: a member's, as the settings
  * are. Listings and settings carry `display_name` for a renamed one.
  *
- * `forkrail logs` reads a project's requests and its app's output through
+ * `orbit logs` reads a project's requests and its app's output through
  * `POST projects/<name>/logs/query`: one of the CLI's own queries, by name
  * (`log-queries.ts`). A POST only because its parameters don't fit an address.
  *
- * `POST projects/<name>/logs` is Forkrail Cloud's: what a project it put on
+ * `POST projects/<name>/logs` is Orbit Cloud's: what a project it put on
  * this server printed and called, for its own Logs (cloud-logs.ts).
  *
  * Answers are JSON. A refusal is `{ error, code? }` with a status that says
@@ -224,20 +224,20 @@ async function asker(request: Request, min: Role): Promise<Asker> {
     console.error(`api: tokens: ${(e as Error).message}`)
     throw new Refusal(503, "the dashboard can't reach its database right now; try again in a moment")
   }
-  if (!found) throw new Refusal(401, 'not signed in, or this login has ended: run `forkrail login`', 'sign_in')
+  if (!found) throw new Refusal(401, 'not signed in, or this login has ended: run `orbit login`', 'sign_in')
   if (!allows(found.account.role, min)) throw new Refusal(403, tooLittle(found.account.role, min), 'role')
   if (found.token.startsWith('cloud_')) await onlyClouds(request, found.account.role === 'owner' ? 'command' : 'logs')
   return { account: found.account, token: found.token }
 }
 
-/** The projects that Forkrail Cloud put on this server. */
+/** The projects that Orbit Cloud put on this server. */
 const cloudsProjects = async () => (await askServer<{ projects: Record<string, unknown> }>({ op: 'cloud_look' })).projects
 
-/** Forkrail Cloud, on a server that's connected to it, asks for its own projects alone (cloud-command.ts). */
+/** Orbit Cloud, on a server that's connected to it, asks for its own projects alone (cloud-command.ts). */
 async function onlyClouds(request: Request, word: Word) {
   const may = cloudMayAsk(request.method, new URL(request.url).pathname, word)
   const here = may?.project ? await cloudsProjects() : {}
-  if (!may || (may.project && !Object.hasOwn(here, may.project))) throw new Refusal(403, "that isn't Forkrail Cloud's to ask of this server", 'role')
+  if (!may || (may.project && !Object.hasOwn(here, may.project))) throw new Refusal(403, "that isn't Orbit Cloud's to ask of this server", 'role')
 }
 
 /**
@@ -287,7 +287,7 @@ async function claimLogin(request: Request) {
     case 'denied':
       throw new Refusal(403, 'the login was refused in the dashboard', 'denied')
     case 'expired':
-      throw new Refusal(410, 'the login took too long, or was used already: run `forkrail login` again', 'expired')
+      throw new Refusal(410, 'the login took too long, or was used already: run `orbit login` again', 'expired')
     case 'approved':
       forgetToken(claim.token)
       return answer(200, { token: claim.token, user: { login: claim.account.login, name: claim.account.name ?? claim.account.login, role: claim.account.role }, team: claim.team })
@@ -300,7 +300,7 @@ async function claimLogin(request: Request) {
 const url = (host: string) => `${host === 'test' || host.endsWith('.test') ? 'http' : 'https'}://${host}`
 
 async function listProjects() {
-  // In the order S3 lists their files, which is the order `forkrail ls` has always printed.
+  // In the order S3 lists their files, which is the order `orbit ls` has always printed.
   const key = (name: string) => Buffer.from(`${name}.json`)
   const projects = (await st.projectListings()).sort((a, b) => Buffer.compare(key(a.name), key(b.name)))
   return answer(200, {
@@ -341,7 +341,7 @@ async function buildLog(id: string, request: Request) {
   })
 }
 
-/** One of `forkrail logs`' queries, by name (log-queries.ts): the project's requests and its app's output. */
+/** One of `orbit logs`' queries, by name (log-queries.ts): the project's requests and its app's output. */
 async function logQuery(project: string, request: Request) {
   const b = await body(request, MAX_QUERY_BODY)
   const logs = await import('./log-queries.ts')
@@ -360,7 +360,7 @@ async function logQuery(project: string, request: Request) {
   }
 }
 
-/** For Forkrail Cloud, which shows them to the project's team there. */
+/** For Orbit Cloud, which shows them to the project's team there. */
 async function cloudLogs(project: string, request: Request) {
   const b = await body(request, MAX_QUERY_BODY)
   const logs = await import('./cloud-logs.ts')
@@ -431,7 +431,7 @@ const SET_OPS = {
 /** An import's file at most: what one call to the control function carries. */
 const MAX_SET_BODY = 5 * 1024 * 1024
 
-/** `forkrail redirects …` and `forkrail routes …`: one op on a project's own set. */
+/** `orbit redirects …` and `orbit routes …`: one op on a project's own set. */
 async function projectSet(project: string, set: 'redirects' | 'routes', request: Request, who: Asker) {
   const b = await body(request, MAX_SET_BODY)
   if (typeof b.op !== 'string' || !SET_OPS[set].includes(b.op)) throw new Refusal(400, `op: one of ${SET_OPS[set].join(', ')}`)
@@ -439,7 +439,7 @@ async function projectSet(project: string, set: 'redirects' | 'routes', request:
 }
 
 /**
- * `forkrail domains …`: one op on the install's custom domains. A viewer looks;
+ * `orbit domains …`: one op on the install's custom domains. A viewer looks;
  * a developer may also ask for a domain to be checked again (`ask` holds them
  * to that), and the rest is a member's. The control function checks again.
  */
@@ -456,7 +456,7 @@ async function domains(request: Request, who: Asker) {
 }
 
 /**
- * `forkrail protection …`: one op on a project's deployment protection. Anyone
+ * `orbit protection …`: one op on a project's deployment protection. Anyone
  * looks; a developer may take a share link back; the rest is a member's
  * (`ask` holds a developer to that, and the control function checks again).
  */
@@ -472,7 +472,7 @@ async function protectionOp(request: Request, who: Asker) {
 }
 
 /**
- * `forkrail schedules …`: one op on a project's schedules. Anyone looks; running
+ * `orbit schedules …`: one op on a project's schedules. Anyone looks; running
  * one, turning them on or off and writing them again act on production, so
  * they're a member's (`ask` holds a developer to looking too, and the control
  * function checks again).
@@ -485,13 +485,13 @@ async function schedules(request: Request, who: Asker) {
     if (e instanceof Refusal) throw e
     throw new Refusal(400, (e as Error).message)
   }
-  if (who.token.startsWith('cloud_') && !cloudMayRun(op, await cloudsProjects())) throw new Refusal(403, "that isn't Forkrail Cloud's to ask of this server", 'role')
+  if (who.token.startsWith('cloud_') && !cloudMayRun(op, await cloudsProjects())) throw new Refusal(403, "that isn't Orbit Cloud's to ask of this server", 'role')
   if (!SCHEDULE_LOOKS.includes(op.op) && !allows(who.account.role, 'member')) throw new Refusal(403, tooLittle(who.account.role, 'member'), 'role')
   return answer(200, await ask({ ...op, action: 'schedules' }, who))
 }
 
 /**
- * `forkrail cache …`: one op on a project's response cache (crates/cli/src/purge.rs
+ * `orbit cache …`: one op on a project's response cache (crates/cli/src/purge.rs
  * `CacheOp`). Anyone sees the latest purges; a purge is a member's, as from the
  * dashboard (`cacheOp` in lib/api.ts).
  */
@@ -508,7 +508,7 @@ async function cache(request: Request, who: Asker) {
 }
 
 /**
- * `forkrail firewall …`: one op on a project's firewall, or the install's
+ * `orbit firewall …`: one op on a project's firewall, or the install's
  * without `project`. Anyone looks and tests; changes are a member's (`ask`
  * holds a developer to looking), and the install's an owner's. The control
  * function checks both again.
@@ -543,13 +543,13 @@ async function firewallOp(request: Request, who: Asker) {
 
 /* ── deploy hooks ────────────────────────────────────────────── */
 
-/** `forkrail deploy-hooks ls`: anyone sees a project's hooks (never their secrets). */
+/** `orbit deploy-hooks ls`: anyone sees a project's hooks (never their secrets). */
 async function deployHooksList(project: string, who: Asker) {
   return answer(200, await ask<DeployHookList>({ action: 'deploy_hooks', op: 'list', project }, who))
 }
 
 /**
- * `forkrail deploy-hooks add|rm`: a member's (`ask` holds a developer back, and
+ * `orbit deploy-hooks add|rm`: a member's (`ask` holds a developer back, and
  * the control function checks again). A new hook's address is on this dashboard.
  */
 async function deployHooksChange(project: string, request: Request, who: Asker) {
@@ -569,7 +569,7 @@ async function deployHooksChange(project: string, request: Request, who: Asker) 
 /* ── drains ──────────────────────────────────────────────────── */
 
 /**
- * `forkrail drains …`: one op on a project's drains (crates/cli/src/drains.rs). Anyone looks, the
+ * `orbit drains …`: one op on a project's drains (crates/cli/src/drains.rs). Anyone looks, the
  * list with each drain's last day of deliveries; the rest is a member's (`ask` holds a developer
  * back, and the control function checks again). A new drain's secret is in the answer, once.
  */
@@ -621,7 +621,7 @@ function envBranch(b: Record<string, unknown>, field: 'targets' | 'target'): str
   return b.branch
 }
 
-/** `forkrail env ls`: anyone sees the names. */
+/** `orbit env ls`: anyone sees the names. */
 async function envList(project: string) {
   const env = await st.envNamesOf(project)
   if (!env) throw new Refusal(404, `no project ${project}`)
@@ -629,7 +629,7 @@ async function envList(project: string) {
 }
 
 /**
- * `forkrail env add|rm`: values go to the control function and are never sent
+ * `orbit env add|rm`: values go to the control function and are never sent
  * back or logged. A developer's stay off production (`ask`, then the control
  * function again).
  */
@@ -651,7 +651,7 @@ async function envChange(project: string, request: Request, who: Asker) {
   throw new Refusal(400, 'op: set or remove')
 }
 
-/** `forkrail env pull|run`: a developer's or a member's (a viewer sees names only). */
+/** `orbit env pull|run`: a developer's or a member's (a viewer sees names only). */
 async function envPull(project: string, request: Request, who: Asker) {
   const b = await body(request)
   const branch = envBranch(b, 'target')
@@ -691,7 +691,7 @@ function busySettings(b: Record<string, unknown>) {
   return { priority, wait_s: setting(b, 'wait_s', 0, MAX_WAIT_S), overflow: 'overflow' in b ? overflow : undefined }
 }
 
-/** `forkrail project NAME --memory …`: a member's; answered with the settings as they are now. */
+/** `orbit project NAME --memory …`: a member's; answered with the settings as they are now. */
 async function saveSettings(project: string, request: Request, who: Asker) {
   const b = await body(request)
   const concurrent = concurrentOf(b)
@@ -763,16 +763,16 @@ async function saveSettings(project: string, request: Request, who: Asker) {
   const answer = await ask<Record<string, unknown> | null>({ action: 'settings', project, ...change }, who)
   // A control function from before requests per instance ignores them, and answers without them.
   if (change.max_inflight !== undefined && !(answer && typeof answer === 'object' && 'max_inflight' in answer)) {
-    throw new Refusal(422, "this install's control function is older than requests per worker, so they didn't change: release forkrail's backend first")
+    throw new Refusal(422, "this install's control function is older than requests per worker, so they didn't change: release orbit's backend first")
   }
   if (Object.keys(build).length && !(answer && typeof answer === 'object' && 'build_command' in answer)) {
-    throw new Refusal(422, "this install's control function is older than build settings, so they didn't change: release forkrail's backend first")
+    throw new Refusal(422, "this install's control function is older than build settings, so they didn't change: release orbit's backend first")
   }
   return settingsOf(project)
 }
 
 /**
- * `forkrail retention …` and `forkrail restore ID`: one op. Looking and dry
+ * `orbit retention …` and `orbit restore ID`: one op. Looking and dry
  * runs are anyone's; changes a member's (`ask` holds a developer to restoring
  * previews), the install's an owner's. The control function checks again.
  */
@@ -792,7 +792,7 @@ async function retention(request: Request, who: Asker) {
 }
 
 /**
- * `forkrail spend …`: one op. Looking is anyone's; every change an owner's (the
+ * `orbit spend …`: one op. Looking is anyone's; every change an owner's (the
  * control function checks again). The routers' own ops (`paused`, `month_end`)
  * never come from a person.
  */
@@ -808,7 +808,7 @@ async function spend(request: Request, who: Asker) {
 }
 
 /**
- * `forkrail db …`: one op on the databases and linked provider accounts. Looking
+ * `orbit db …`: one op on the databases and linked provider accounts. Looking
  * is anyone's; the rest a member's (the control function checks again). A
  * renamed project may be named either way.
  */
@@ -830,7 +830,7 @@ async function databases(request: Request, who: Asker) {
 }
 
 /**
- * `forkrail queues …` and `forkrail workflows …`: one op on a project's queue
+ * `orbit queues …` and `orbit workflows …`: one op on a project's queue
  * topics or workflow runs. Anyone looks; the rest reach production's
  * deployments too, so they're a member's (the control function checks again).
  */
@@ -854,7 +854,7 @@ async function jobs(request: Request, who: Asker) {
   return answer(200, result)
 }
 
-/** `forkrail curl`: a team member's token for one host, for an hour (protection.ts). */
+/** `orbit curl`: a team member's token for one host, for an hour (protection.ts). */
 async function protectionToken(request: Request, who: Asker) {
   const host = matching((await body(request)).host, /^[A-Za-z0-9.-]{1,253}(:\d+)?$/, 'host')
   const { curlToken } = await import('./protection.ts')
@@ -871,7 +871,7 @@ async function rollback(project: string, request: Request, who: Asker) {
   return answer(200, await ask({ action: 'rollback', project, to }, who))
 }
 
-/** `forkrail rm --project NAME`: the name again in `confirm`, as the dashboard asks for it: its id, or the name it was `given` by. */
+/** `orbit rm --project NAME`: the name again in `confirm`, as the dashboard asks for it: its id, or the name it was `given` by. */
 async function deleteProject(project: string, request: Request, who: Asker, given = project) {
   const b = await body(request)
   if (b.confirm !== project && b.confirm !== given) throw new Refusal(400, `confirm: ${given}, to delete it`)
@@ -898,7 +898,7 @@ async function rename(project: string, request: Request, who: Asker) {
 
 /*
  * Vercel's Edge Config REST API (https://vercel.com/docs/edge-config/vercel-api),
- * on this dashboard's /api/v1 with a forkrail token: a script written for
+ * on this dashboard's /api/v1 with a orbit token: a script written for
  * api.vercel.com/v1/edge-config works here with the address and the token
  * changed. `slug` is a store's name. Anyone reads; a change, a token or a
  * connection is a member's (the control function checks again). Apps read a
@@ -928,7 +928,7 @@ async function edgeConfigAsk<T>(op: EdgeConfigOp, who: Asker): Promise<T> {
   }
 }
 
-/** `forkrail files …`: one op on the install's Files stores (lib/files.ts), as `edgeConfigAsk`. */
+/** `orbit files …`: one op on the install's Files stores (lib/files.ts), as `edgeConfigAsk`. */
 async function filesAsk<T>(op: FilesOp, who: Asker): Promise<T> {
   let checked: FilesOp
   try {
@@ -955,7 +955,7 @@ const ecView = (s: EdgeConfigStore) => ({ id: s.id, slug: s.slug, digest: s.dige
 async function edgeConfigRoute(request: Request, parts: string[]): Promise<Response | null> {
   const method = request.method
   if (parts[0] !== 'edge-config') return null
-  // `forkrail edge-config …`: one op, as the control function reads it.
+  // `orbit edge-config …`: one op, as the control function reads it.
   if (parts[1] === 'op' && parts.length === 2 && method === 'POST') {
     const who = await asker(request, 'viewer')
     return answer(200, await edgeConfigAsk((await body(request, MAX_EC_BODY)) as EdgeConfigOp, who))
@@ -1139,13 +1139,13 @@ async function route(request: Request, path: string): Promise<Response> {
 }
 
 /**
- * What Forkrail Cloud asks of a server that's connected to it: that production of
+ * What Orbit Cloud asks of a server that's connected to it: that production of
  * a project of its team's is so, how those stand, that one is elsewhere again
- * (forkrail `crates/server/src/cloud_projects.rs`). Nobody else asks for these,
+ * (orbit `crates/server/src/cloud_projects.rs`). Nobody else asks for these,
  * whatever their role: `bearer` knows Cloud by its signature.
  */
 async function fromCloud(what: string, request: Request, who: Asker) {
-  if (!who.token.startsWith('cloud_')) throw new Refusal(403, 'only Forkrail Cloud asks for this, of a server that is connected to it', 'role')
+  if (!who.token.startsWith('cloud_')) throw new Refusal(403, 'only Orbit Cloud asks for this, of a server that is connected to it', 'role')
   if (what !== 'put' && what !== 'look' && what !== 'leave') throw new Refusal(404, `the API has no POST /cloud/${what}`)
   try {
     return answer(200, await askServer({ ...(await body(request, MAX_ENV_BODY)), op: `cloud_${what}` }))
@@ -1158,7 +1158,7 @@ async function fromCloud(what: string, request: Request, who: Asker) {
 
 /** Answer one request to `/api/v1/<path>`. */
 export async function handle(request: Request, path: string): Promise<Response> {
-  if (process.env.FORKRAIL_DATA === 'sample') return answer(404, { error: 'sample data has no API' })
+  if (process.env.ORBIT_DATA === 'sample') return answer(404, { error: 'sample data has no API' })
   try {
     return await route(request, path)
   } catch (e) {

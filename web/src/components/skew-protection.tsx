@@ -29,7 +29,7 @@ const NONE = 'none'
  * breaks it halfway. The routers pin a request that names one of the
  * project's deployments to it, while it's younger than the maximum age. One
  * Save sends what changed through the control function, as the CLI's
- * `forkrail project NAME --skew-protection …` does; it applies at once.
+ * `orbit project NAME --skew-protection …` does; it applies at once.
  */
 export function SkewProtectionCard({ project, s }: { project: string; s: SkewSettings }) {
   const { t, i18n } = useTranslation()

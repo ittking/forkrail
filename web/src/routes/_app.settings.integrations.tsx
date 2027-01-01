@@ -10,6 +10,6 @@ export const Route = createFileRoute('/_app/settings/integrations')({
     void context.queryClient.prefetchQuery(q.databases())
   },
   pendingComponent: () => <SettingsSkeleton />,
-  head: () => ({ meta: [{ title: 'Integrations – forkrail' }] }),
+  head: () => ({ meta: [{ title: 'Integrations – orbit' }] }),
   component: IntegrationsSettings,
 })

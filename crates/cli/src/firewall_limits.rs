@@ -1,4 +1,4 @@
-//! A project's own limits on each address (the dashboard's Firewall → DDoS, `forkrail firewall
+//! A project's own limits on each address (the dashboard's Firewall → DDoS, `orbit firewall
 //! limits --project`), in place of the install's for its hosts (`projects.<name>.shield`). The
 //! routers count each address's requests to such a project apart from every other project's (the
 //! router's `project_shield.rs`).
@@ -9,7 +9,7 @@
 //!
 //! A child of `firewall`.
 
-use forkrail_common::routes::{PROJECT_SHIELD_MAX, Routes, SHIELD_DEFAULTS, ShieldLimits};
+use orbit_common::routes::{PROJECT_SHIELD_MAX, Routes, SHIELD_DEFAULTS, ShieldLimits};
 use serde_json::{Value, json};
 
 /// The install's limits in force: each one it sets, else the routers' own.

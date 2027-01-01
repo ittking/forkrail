@@ -257,7 +257,7 @@ function Quickstart({ store, may, onConnect }: { store: FilesDetail; may: boolea
             tabs={[
               { id: 'ts', label: 'TypeScript', code: tsSnippet(store.access) },
               { id: 'env', label: '.env.local', code: `BLOB_READ_WRITE_TOKEN=${token}\nVERCEL_BLOB_API_URL=${api}` },
-              { id: 'cli', label: 'CLI', code: `forkrail files put ${store.name} ./photo.png --pathname avatars/photo.png\nforkrail files ls ${store.name}` },
+              { id: 'cli', label: 'CLI', code: `orbit files put ${store.name} ./photo.png --pathname avatars/photo.png\norbit files ls ${store.name}` },
               {
                 id: 'curl',
                 label: 'cURL',

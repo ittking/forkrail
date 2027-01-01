@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The smaller features of a running install, through a signed-in `forkrail` and as a visitor:
+"""The smaller features of a running install, through a signed-in `orbit` and as a visitor:
 redirects, routing rules, the cache, deleting and restoring a deployment, going back to an earlier
 one, and private deployments with every way in.
 
@@ -9,8 +9,8 @@ one, and private deployments with every way in.
                                               one still answers, however little memory there is.
     python3 tools/features-live.py forget     deletes the test project
 
---project is the test project's name, --cli the forkrail command (`forkrail`). The addresses are the
-ones `forkrail deploy --json` gives, so it runs with and without a domain. Certificates aren't
+--project is the test project's name, --cli the orbit command (`orbit`). The addresses are the
+ones `orbit deploy --json` gives, so it runs with and without a domain. Certificates aren't
 checked: a test install may have none that anybody trusts. Needs Python 3.9 and nothing else.
 """
 
@@ -85,12 +85,12 @@ def answers(url):
 class Live:
     def __init__(self, args):
         self.words, self.project = shlex.split(args.cli), args.project
-        self.dir = tempfile.mkdtemp(prefix="forkrail-features-")
+        self.dir = tempfile.mkdtemp(prefix="orbit-features-")
 
     def cli(self, *words, given=None, check=True):
         run = subprocess.run([*self.words, *words], capture_output=True, text=True, input=given, timeout=900)
         if check and run.returncode != 0:
-            raise RuntimeError(f"forkrail {' '.join(words)}: {(run.stdout + run.stderr)[-600:]}")
+            raise RuntimeError(f"orbit {' '.join(words)}: {(run.stdout + run.stderr)[-600:]}")
         return run.stdout + run.stderr
 
     def write(self, source):
@@ -103,7 +103,7 @@ class Live:
         self.write(source)
         run = subprocess.run([*self.words, "deploy", self.dir, "--project", self.project, "--json", *flags], capture_output=True, text=True, timeout=1800)
         if run.returncode != 0:
-            raise RuntimeError(f"forkrail deploy: {(run.stdout + run.stderr)[-600:]}")
+            raise RuntimeError(f"orbit deploy: {(run.stdout + run.stderr)[-600:]}")
         made = json.loads(run.stdout)
         return made["id"], made["urls"][0]
 
@@ -168,15 +168,15 @@ def protection(live, checks, app, preview):
         live.cli("protection", "set", project, "--scope", "all")
         checks.ok("production does too, once it's protected", eventually(lambda: closed(app)))
         for name, url in (("production", app), ("a preview", preview)):
-            checks.ok(f"`forkrail curl` gets in to {name}", " 200" in live.cli("curl", url, "--", "-ski").splitlines()[0])
+            checks.ok(f"`orbit curl` gets in to {name}", " 200" in live.cli("curl", url, "--", "-ski").splitlines()[0])
 
         secret = re.search(r"\b[A-Za-z0-9_-]{24,}\b", live.cli("protection", "bypass", "add", project)).group(0)
-        by = {"x-forkrail-protection-bypass": secret}
+        by = {"x-orbit-protection-bypass": secret}
         checks.ok("a bypass secret gets in", eventually(lambda: get(app, by)[0] == 200))
-        checks.ok("another doesn't", closed(app, headers={"x-forkrail-protection-bypass": secret[:-2] + "xx"}))
+        checks.ok("another doesn't", closed(app, headers={"x-orbit-protection-bypass": secret[:-2] + "xx"}))
         checks.ok("nor none", closed(app))
         checks.ok("it does under Vercel's own name", get(app, {"x-vercel-protection-bypass": secret})[0] == 200)
-        status, headers, _ = get(app, {**by, "x-forkrail-set-bypass-cookie": "true"})
+        status, headers, _ = get(app, {**by, "x-orbit-set-bypass-cookie": "true"})
         cookie = headers.get("set-cookie", "").split(";")[0]
         checks.ok("and gives a cookie that gets in by itself", bool(cookie) and get(app, {"cookie": cookie})[0] == 200, status)
         kept = re.search(r"\b[0-9a-f]{8,}\b", live.cli("protection", "show", project)).group(0)
@@ -223,7 +223,7 @@ def main():
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("what", nargs="?", choices=("check", "asleep", "forget"), default="check")
     ask.add_argument("--project", default="features-live")
-    ask.add_argument("--cli", default="forkrail")
+    ask.add_argument("--cli", default="orbit")
     ask.add_argument("--only", help=f"some of {','.join(ALL)}")
     ask.add_argument("--count", type=int, default=30, help="previews for `asleep`")
     ask.add_argument("--at-once", type=int, default=6, help="visits at the same time for `asleep`")

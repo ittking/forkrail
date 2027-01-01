@@ -15,8 +15,8 @@
 // file of it is first asked for, and let go a while after the last one.
 'use strict';
 
-const file = process.env.FORKRAIL_MODULE_PACK_FILE;
-delete process.env.FORKRAIL_MODULE_PACK_FILE;
+const file = process.env.ORBIT_MODULE_PACK_FILE;
+delete process.env.ORBIT_MODULE_PACK_FILE;
 // How this was loaded isn't the app's to see, nor its child processes' to load again.
 const loaded = `--require=${__filename}`;
 if (process.env.NODE_OPTIONS?.startsWith(loaded)) {
@@ -88,7 +88,7 @@ function readModulePack(file) {
 
   // For the shim: the modules read, and the last one's text with the name of its code cache.
   const said = { read: 0, text: undefined, name: undefined };
-  globalThis[Symbol.for('forkrail.modulePack')] = said;
+  globalThis[Symbol.for('orbit.modulePack')] = said;
 
   const unpacked = new Map();
   const later = setTimeout;

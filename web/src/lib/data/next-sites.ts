@@ -245,7 +245,7 @@ export const NEXT_SITES: Record<string, NextSite> = {
     next: {
       manifest: MARKETPLACE,
       server: 'handlers',
-      warnings: ["warning: .env.production isn't packaged (forkrail never packages .env files): the build read it, but the running app won't; set what the app reads at run time with `forkrail env add`"],
+      warnings: ["warning: .env.production isn't packaged (orbit never packages .env files): the build read it, but the running app won't; set what the app reads at run time with `orbit env add`"],
     },
   },
   handbook: {

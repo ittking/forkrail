@@ -1,4 +1,4 @@
-// What Forkrail Cloud asks of a project's logs on a server that's connected to it (server/cloud-logs.ts).
+// What Orbit Cloud asks of a project's logs on a server that's connected to it (server/cloud-logs.ts).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 

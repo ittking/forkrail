@@ -9,11 +9,11 @@ AWSTemplateFormatVersion: "2010-09-09"
 #
 # then give the routers its outputs (deploy/aws/test-env.sh router-env ...):
 #
-#   FORKRAIL_QUEUE_URL=<QueueUrl> FORKRAIL_QUEUE_BUCKET=<Bucket>
-#   FORKRAIL_QUEUE_TABLE=<Table> FORKRAIL_QUEUE_SCHEDULER_ROLE=<SchedulerRoleArn>
-#   FORKRAIL_WORKFLOW_TABLE=<WorkflowTable> (and FORKRAIL_WORKFLOW_REGION=<this region> outside it)
+#   ORBIT_QUEUE_URL=<QueueUrl> ORBIT_QUEUE_BUCKET=<Bucket>
+#   ORBIT_QUEUE_TABLE=<Table> ORBIT_QUEUE_SCHEDULER_ROLE=<SchedulerRoleArn>
+#   ORBIT_WORKFLOW_TABLE=<WorkflowTable> (and ORBIT_WORKFLOW_REGION=<this region> outside it)
 #
-# and on routers outside the home region FORKRAIL_QUEUE_POLL=0 too: they take apps' calls but
+# and on routers outside the home region ORBIT_QUEUE_POLL=0 too: they take apps' calls but
 # deliver nothing, so a consumer's maxConcurrency is counted in one place.
 #
 # How a message goes: the router that takes an app's send puts one copy per consumer on the queue
@@ -24,7 +24,7 @@ AWSTemplateFormatVersion: "2010-09-09"
 #
 # Who can use what: the routers' role sends, receives, deletes and hides messages, reads and writes
 # bodies, writes idempotency keys and makes schedules in the group; Scheduler, as
-# forkrail-queue-scheduler, only sends to the queue. The queue's and the bucket's policies refuse
+# orbit-queue-scheduler, only sends to the queue. The queue's and the bucket's policies refuse
 # everyone else, whatever their own IAM policies say (the worker role apps run as above all: an
 # app reaches its messages only through the router, as itself).
 #
@@ -33,7 +33,7 @@ AWSTemplateFormatVersion: "2010-09-09"
 # $1 a million past 14 million free. With no messages: the routers' long polls, about 260,000
 # requests a month each, within SQS's free million. All of it is counted in the sending project's
 # spend by the router.
-Description: forkrail queues - the SQS queue apps' messages wait on, their big bodies' bucket, the idempotency table, Scheduler's group and role, and the routers' permissions.
+Description: orbit queues - the SQS queue apps' messages wait on, their big bodies' bucket, the idempotency table, Scheduler's group and role, and the routers' permissions.
 Metadata:
   AWSToolsMetrics:
     AWSAgentToolkit: aws-cloudformation@3
@@ -44,18 +44,18 @@ Parameters:
     Description: The IAM principals (ARNs) that administer the install with the CLI's AWS credentials. The root user is arn:aws:iam::<account>:root; a role's ARN (with its path) for administrators who sign in through one.
   RouterRole:
     Type: String
-    Default: forkrail-router
+    Default: orbit-router
     AllowedPattern: "[A-Za-z0-9+=,.@_-]{1,64}"
   ControlRole:
     Type: String
-    Default: forkrail-control
+    Default: orbit-control
     AllowedPattern: "[A-Za-z0-9+=,.@_-]{1,64}"
 
 Resources:
   Queue:
     Type: AWS::SQS::Queue
     Properties:
-      QueueName: forkrail-queue
+      QueueName: orbit-queue
       # A message lives 7 days at most (its retention); a delivery of one sent near the end may
       # still be under way, and retries go on until the retention ends: twice that is plenty.
       MessageRetentionPeriod: 1209600
@@ -66,7 +66,7 @@ Resources:
       SqsManagedSseEnabled: true
       Tags:
         - Key: project
-          Value: forkrail
+          Value: orbit
 
   QueuePolicy:
     Type: AWS::SQS::QueuePolicy
@@ -102,7 +102,7 @@ Resources:
   Bucket:
     Type: AWS::S3::Bucket
     Properties:
-      BucketName: !Sub forkrail-queue-${AWS::AccountId}-${AWS::Region}
+      BucketName: !Sub orbit-queue-${AWS::AccountId}-${AWS::Region}
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true
@@ -127,7 +127,7 @@ Resources:
               DaysAfterInitiation: 1
       Tags:
         - Key: project
-          Value: forkrail
+          Value: orbit
 
   BucketPolicy:
     Type: AWS::S3::BucketPolicy
@@ -164,7 +164,7 @@ Resources:
   Table:
     Type: AWS::DynamoDB::Table
     Properties:
-      TableName: forkrail-queue
+      TableName: orbit-queue
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
         - AttributeName: pk
@@ -181,7 +181,7 @@ Resources:
         SSEEnabled: true
       Tags:
         - Key: project
-          Value: forkrail
+          Value: orbit
 
   # Workflows' runs: items under a partition (`<project>/<environment>/run/<id>` and a few
   # indexes) and a sort key, written in transactions that hold only if nothing changed since the
@@ -189,7 +189,7 @@ Resources:
   WorkflowTable:
     Type: AWS::DynamoDB::Table
     Properties:
-      TableName: forkrail-workflows
+      TableName: orbit-workflows
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
         - AttributeName: pk
@@ -208,18 +208,18 @@ Resources:
         SSEEnabled: true
       Tags:
         - Key: project
-          Value: forkrail
+          Value: orbit
 
   ScheduleGroup:
     Type: AWS::Scheduler::ScheduleGroup
     Properties:
-      Name: forkrail-queue
+      Name: orbit-queue
 
   SchedulerRole:
     Type: AWS::IAM::Role
     Properties:
-      RoleName: forkrail-queue-scheduler
-      Description: EventBridge Scheduler puts forkrail queue messages that were due later on the forkrail-queue queue as this role.
+      RoleName: orbit-queue-scheduler
+      Description: EventBridge Scheduler puts orbit queue messages that were due later on the orbit-queue queue as this role.
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -231,9 +231,9 @@ Resources:
               StringEquals:
                 aws:SourceAccount: !Ref AWS::AccountId
               ArnLike:
-                aws:SourceArn: !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule-group/forkrail-queue
+                aws:SourceArn: !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule-group/orbit-queue
       Policies:
-        - PolicyName: forkrail-queue-scheduler
+        - PolicyName: orbit-queue-scheduler
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
@@ -242,12 +242,12 @@ Resources:
                 Resource: !GetAtt Queue.Arn
       Tags:
         - Key: project
-          Value: forkrail
+          Value: orbit
 
   RouterPolicy:
     Type: AWS::IAM::Policy
     Properties:
-      PolicyName: forkrail-router-queues
+      PolicyName: orbit-router-queues
       Roles: [!Ref RouterRole]
       PolicyDocument:
         Version: "2012-10-17"
@@ -266,7 +266,7 @@ Resources:
             Resource: !GetAtt WorkflowTable.Arn
           - Effect: Allow
             Action: scheduler:CreateSchedule
-            Resource: !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/forkrail-queue/*
+            Resource: !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/orbit-queue/*
           - Effect: Allow
             Action: iam:PassRole
             Resource: !GetAtt SchedulerRole.Arn
@@ -277,12 +277,12 @@ Resources:
   # The dashboard's "Send again" (control's `queues`, crates/cli/src/queues.rs): it lists and reads
   # the messages given up on, and puts them back on the line. Retention reads which deployments
   # workflow runs still wait on (crates/cli/src/workflows.rs `waiting_on`), and keeps those.
-  # Attached, not written into the role: the policies written into forkrail-control already use
+  # Attached, not written into the role: the policies written into orbit-control already use
   # nearly all of the 10,240 bytes a role allows them (control.yaml attaches its own the same way).
   ControlPolicy:
     Type: AWS::IAM::ManagedPolicy
     Properties:
-      ManagedPolicyName: forkrail-control-queues
+      ManagedPolicyName: orbit-control-queues
       Roles: [!Ref ControlRole]
       PolicyDocument:
         Version: "2012-10-17"
@@ -310,17 +310,17 @@ Resources:
 
 Outputs:
   QueueUrl:
-    Description: The routers' FORKRAIL_QUEUE_URL.
+    Description: The routers' ORBIT_QUEUE_URL.
     Value: !Ref Queue
   Bucket:
-    Description: The routers' FORKRAIL_QUEUE_BUCKET.
+    Description: The routers' ORBIT_QUEUE_BUCKET.
     Value: !Ref Bucket
   Table:
-    Description: The routers' FORKRAIL_QUEUE_TABLE.
+    Description: The routers' ORBIT_QUEUE_TABLE.
     Value: !Ref Table
   WorkflowTable:
-    Description: The routers' FORKRAIL_WORKFLOW_TABLE.
+    Description: The routers' ORBIT_WORKFLOW_TABLE.
     Value: !Ref WorkflowTable
   SchedulerRoleArn:
-    Description: The routers' FORKRAIL_QUEUE_SCHEDULER_ROLE.
+    Description: The routers' ORBIT_QUEUE_SCHEDULER_ROLE.
     Value: !GetAtt SchedulerRole.Arn

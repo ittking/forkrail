@@ -1,4 +1,4 @@
-//! `forkrail drains …`: a project's drains (drains.rs), which send its logs or its Web Analytics
+//! `orbit drains …`: a project's drains (drains.rs), which send its logs or its Web Analytics
 //! events to an HTTPS endpoint of yours within seconds, in Vercel's shapes and with its signature.
 //! Signed in, each op goes through the dashboard's API as you (`POST /api/v1/projects/<p>/drains`);
 //! with `--aws`, straight to the install. A drain is named by its id or its name. Header values,
@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 use clap::Subcommand;
-use forkrail_common::drains::{Format, Kind};
+use orbit_common::drains::{Format, Kind};
 use serde_json::Value;
 
 use crate::drains::{self as d, DrainsOp, Header};
@@ -74,7 +74,7 @@ pub async fn run(via: Via<'_>, command: DrainsCommand) -> Result<()> {
             let list = send(&via, DrainsOp::List { project: project.clone() }).await?;
             let drains = list["drains"].as_array().cloned().unwrap_or_default();
             if drains.is_empty() {
-                println!("{project} has no drains: forkrail drains add {project} NAME https://…");
+                println!("{project} has no drains: orbit drains add {project} NAME https://…");
                 return Ok(());
             }
             println!("{:<22} {:<22} {:<10} {:<12} {:<9}  URL", "ID", "NAME", "TYPE", "STATE", "LAST DAY");
@@ -107,7 +107,7 @@ pub async fn run(via: Via<'_>, command: DrainsCommand) -> Result<()> {
         DrainsCommand::Pause { project, drain } => {
             let id = resolve(&via, &project, &drain).await?;
             send(&via, paused(&project, &id, true)).await?;
-            eprintln!("==> paused {drain}: nothing is sent to it until `forkrail drains resume {project} {drain}`");
+            eprintln!("==> paused {drain}: nothing is sent to it until `orbit drains resume {project} {drain}`");
         }
         DrainsCommand::Resume { project, drain } => {
             let id = resolve(&via, &project, &drain).await?;
@@ -177,13 +177,13 @@ fn add_op(command: DrainsCommand) -> Result<DrainsOp> {
     if let Some(s) = sources.iter().find(|s| !LOG_SOURCES.contains(&s.to_ascii_lowercase().as_str())) {
         bail!("--source {s:?}: lambda, static, external, firewall, redirect or build");
     }
-    if let Some(e) = environments.iter().find(|e| !forkrail_common::drains::ENVIRONMENTS.contains(&e.to_ascii_lowercase().as_str())) {
+    if let Some(e) = environments.iter().find(|e| !orbit_common::drains::ENVIRONMENTS.contains(&e.to_ascii_lowercase().as_str())) {
         bail!("--env {e:?}: production or preview");
     }
     if sample.is_some_and(|p| !(1..=100).contains(&p)) {
         bail!("--sample: 1 to 100 percent");
     }
-    if let Some(why) = forkrail_common::drains::url_problem(url.trim()) {
+    if let Some(why) = orbit_common::drains::url_problem(url.trim()) {
         bail!("{url}: {why}");
     }
     let mut parsed = headers.iter().map(|h| header_of(h)).collect::<Result<Vec<_>>>()?;
@@ -211,7 +211,7 @@ fn add_op(command: DrainsCommand) -> Result<DrainsOp> {
 /// `Name: value`, checked as control checks it again.
 fn header_of(text: &str) -> Result<Header> {
     let (name, value) = text.split_once(':').with_context(|| format!("{:?}: write a header as `Name: value`", text.chars().take(40).collect::<String>()))?;
-    if let Some(why) = forkrail_common::drains::header_problem(name, value.trim()) {
+    if let Some(why) = orbit_common::drains::header_problem(name, value.trim()) {
         bail!("{why}");
     }
     Ok(Header { name: name.trim().to_owned(), value: value.trim().to_owned() })
@@ -246,7 +246,7 @@ async fn tested(via: &Via<'_>, project: &str, id: &str, test: &str) -> Result<Va
 
 fn report(t: &Value) {
     if t["pending"] == true {
-        eprintln!("    The test record hasn't gone yet: `forkrail drains ls` shows how deliveries go.");
+        eprintln!("    The test record hasn't gone yet: `orbit drains ls` shows how deliveries go.");
     } else if t["ok"] == true {
         eprintln!("    Test record delivered: the endpoint answered {} in {} ms.", t["status"].as_u64().unwrap_or(200), t["ms"].as_u64().unwrap_or(0));
     } else if let Some(status) = t["status"].as_u64() {
@@ -294,7 +294,7 @@ async fn resolve(via: &Via<'_>, project: &str, drain: &str) -> Result<String> {
     let list = send(via, DrainsOp::List { project: project.to_owned() }).await?;
     let drains = list["drains"].as_array().cloned().unwrap_or_default();
     let found = drains.iter().find(|s| s["id"].as_str() == Some(drain)).or_else(|| drains.iter().find(|s| s["name"].as_str() == Some(drain))).and_then(|s| s["id"].as_str());
-    found.map(str::to_owned).with_context(|| format!("{project} has no drain named {drain}: forkrail drains ls {project}"))
+    found.map(str::to_owned).with_context(|| format!("{project} has no drain named {drain}: orbit drains ls {project}"))
 }
 
 async fn send(via: &Via<'_>, op: DrainsOp) -> Result<Value> {

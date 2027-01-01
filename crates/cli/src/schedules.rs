@@ -1,10 +1,10 @@
 //! Schedules (`vercel.json`'s `crons` and `schedules`): keeping EventBridge Scheduler in step with
 //! each project's production deployment, turning them off and on, running one now, and listing them
-//! with their next runs. The router runs them (see `forkrail_common::schedules`).
+//! with their next runs. The router runs them (see `orbit_common::schedules`).
 //!
 //! - `sync` after every change of production (publish, promote, rollback) and of a state: one
-//!   Scheduler schedule per entry, in the group `forkrail-<project>`, each sending a message to the
-//!   queue `forkrail-schedules`. It writes only what changed since the last sync (the project file
+//!   Scheduler schedule per entry, in the group `orbit-<project>`, each sending a message to the
+//!   queue `orbit-schedules`. It writes only what changed since the last sync (the project file
 //!   keeps what it wrote, `ScheduleStates::synced`) and deletes what production no longer has.
 //! - States live in the project file, apart from deployments, so they survive rollbacks: "Disable
 //!   all" (`disabled`) and keys turned off one by one (`inactive`). Off is Scheduler's `DISABLED`.
@@ -14,7 +14,7 @@ use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, bail};
 use chrono::{DateTime, Datelike, NaiveDate, TimeZone, Utc};
-use forkrail_common::schedules::{self as sched, Cron, Message, Schedule};
+use orbit_common::schedules::{self as sched, Cron, Message, Schedule};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -288,7 +288,7 @@ pub async fn after_production_change(ctx: &Ctx, project: &str) {
     match sync(ctx, project).await {
         Ok(s) if s.written.is_empty() && s.deleted.is_empty() => {}
         Ok(s) => crate::deploy::log(&format!("schedules: {} written, {} removed", s.written.len(), s.deleted.len())),
-        Err(e) => crate::deploy::warn(&format!("schedules weren't updated: {e:#}. `forkrail schedules sync {project}` tries again")),
+        Err(e) => crate::deploy::warn(&format!("schedules weren't updated: {e:#}. `orbit schedules sync {project}` tries again")),
     }
 }
 
@@ -345,11 +345,11 @@ async fn list_names(client: &aws_sdk_scheduler::Client, group: &str) -> Result<O
 async fn create_group(ctx: &Ctx, client: &aws_sdk_scheduler::Client, group: &str, project: &str) -> Result<()> {
     use aws_sdk_scheduler::types::Tag;
     let tag = |k: &str, v: &str| Tag::builder().key(k).value(v).build().expect("key and value set");
-    let tags = vec![tag(forkrail_common::install::TAG_KEY, forkrail_common::install::TAG_VALUE), tag(forkrail_common::install::PROJECT_TAG, project)];
+    let tags = vec![tag(orbit_common::install::TAG_KEY, orbit_common::install::TAG_VALUE), tag(orbit_common::install::PROJECT_TAG, project)];
     match client.create_schedule_group().name(group).set_tags(Some(tags)).send().await {
         Ok(_) => Ok(()),
         Err(e) if e.as_service_error().is_some_and(|e| e.is_conflict_exception()) => Ok(()),
-        Err(e) => Err(scheduler_error(e, "creating the schedule group")).with_context(|| format!("is the forkrail-schedules stack installed in {}?", ctx.install.home_region)),
+        Err(e) => Err(scheduler_error(e, "creating the schedule group")).with_context(|| format!("is the orbit-schedules stack installed in {}?", ctx.install.home_region)),
     }
 }
 
@@ -364,7 +364,7 @@ async fn put(ctx: &Ctx, client: &aws_sdk_scheduler::Client, group: &str, d: &Des
     let retry = RetryPolicy::builder().maximum_retry_attempts(0).maximum_event_age_in_seconds(60).build();
     let target = Target::builder().arn(ctx.install.schedule_queue_arn()).role_arn(ctx.install.scheduler_role_arn()).input(&d.input).retry_policy(retry).build()?;
     let state = if d.enabled { ScheduleState::Enabled } else { ScheduleState::Disabled };
-    let description = "forkrail schedule (written by forkrail; changes here are overwritten)";
+    let description = "orbit schedule (written by orbit; changes here are overwritten)";
     macro_rules! send {
         ($call:expr) => {
             $call
@@ -415,7 +415,7 @@ pub async fn set_state(ctx: &Ctx, project: &str, key: Option<&str>, on: bool) ->
     if let Some(key) = key {
         let (_, _, schedules) = production(ctx, project).await?;
         if !schedules.iter().any(|s| s.key == key) {
-            bail!("{project}'s production deployment has no schedule {key:?} (`forkrail schedules ls {project}` lists them)");
+            bail!("{project}'s production deployment has no schedule {key:?} (`orbit schedules ls {project}` lists them)");
         }
     }
     ctx.store
@@ -458,9 +458,9 @@ pub async fn run_now(ctx: &Ctx, project: &str, key: &str, actor: Option<&str>) -
         bail!("{project} has no production deployment to run a schedule on");
     }
     let Some(s) = schedules.iter().find(|s| s.key == key || s.name.as_deref() == Some(key)) else {
-        bail!("{project}'s production deployment has no schedule {key:?} (`forkrail schedules ls {project}` lists them)");
+        bail!("{project}'s production deployment has no schedule {key:?} (`orbit schedules ls {project}` lists them)");
     };
-    let run = format!("manual-{}", forkrail_common::random_hex(8));
+    let run = format!("manual-{}", orbit_common::random_hex(8));
     let message = Message { v: 1, project: project.to_owned(), key: s.key.clone(), scheduled: now_rfc3339(), run: run.clone(), late_s: 0, manual: true };
     sqs(ctx)
         .send_message()
@@ -469,7 +469,7 @@ pub async fn run_now(ctx: &Ctx, project: &str, key: &str, actor: Option<&str>) -
         .send()
         .await
         .map_err(|e| anyhow::anyhow!("sending the run: {}", aws_sdk_sqs::error::DisplayErrorContext(&e)))
-        .with_context(|| format!("is the forkrail-schedules stack installed in {}?", ctx.install.home_region))?;
+        .with_context(|| format!("is the orbit-schedules stack installed in {}?", ctx.install.home_region))?;
     if let Some(actor) = actor {
         eprintln!("schedule {key} of {project} run by {actor} ({run})");
     }

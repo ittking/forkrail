@@ -10,19 +10,19 @@ use std::os::unix::fs::DirBuilderExt;
 use std::process::Command;
 use std::sync::Mutex;
 
-use forkrail_common::boxes::{DISK_FOR_BACKUPS, HOST_ADDRESS, POSTGRES_DATA, POSTGRES_PACK, POSTGRES_PORT, POSTGRES_SOCKETS, TOOLS};
+use orbit_common::boxes::{DISK_FOR_BACKUPS, HOST_ADDRESS, POSTGRES_DATA, POSTGRES_PACK, POSTGRES_PORT, POSTGRES_SOCKETS, TOOLS};
 
 use crate::disk::PROGRAM;
 use crate::run::run;
 use crate::unit::write;
 use crate::{CONTROL_USER, account, network, own, pipe, scratch};
 
-const USER: &str = "forkrail-postgres";
-const UNIT: &str = "forkrail-postgres.service";
+const USER: &str = "orbit-postgres";
+const UNIT: &str = "orbit-postgres.service";
 /// Its settings, written anew at each start.
-const SETTINGS: &str = "/run/forkrail/postgres.d";
+const SETTINGS: &str = "/run/orbit/postgres.d";
 /// The server's owner's own, which come after ours.
-const MORE: &str = "/etc/forkrail/postgres-more.conf";
+const MORE: &str = "/etc/orbit/postgres-more.conf";
 /// Where its box has its data, as the program that fills a restore's has.
 const DATA: &str = DISK_FOR_BACKUPS;
 
@@ -40,7 +40,7 @@ pub fn prepare() -> Result<(), String> {
     if there() {
         std::thread::spawn(|| {
             if let Err(e) = start() {
-                eprintln!("forkrail-helper: Postgres: {e}");
+                eprintln!("orbit-helper: Postgres: {e}");
             }
         });
     }
@@ -54,7 +54,7 @@ pub fn start() -> Result<(), String> {
         run("useradd", &["--system", "--no-create-home", "--home-dir", "/", "--shell", "/usr/sbin/nologin", "--user-group", USER], "")?;
     }
     let (user, group) = account(USER)?;
-    // In its folder everyone may look for the socket, and the folder above lets in forkrail's own.
+    // In its folder everyone may look for the socket, and the folder above lets in orbit's own.
     folder(POSTGRES_SOCKETS, user, group, 0o755)?;
     folder(SETTINGS, 0, group, 0o750)?;
     if !there() {
@@ -76,7 +76,7 @@ pub fn start() -> Result<(), String> {
     }
     stop();
     let program = format!("/usr/lib/postgresql/{version}/bin/postgres");
-    let args = ["--quiet".to_owned(), "--collect".to_owned(), "--service-type=notify".to_owned(), "--slice=forkrail-data.slice".to_owned(), format!("--unit={UNIT}")];
+    let args = ["--quiet".to_owned(), "--collect".to_owned(), "--service-type=notify".to_owned(), "--slice=orbit-data.slice".to_owned(), format!("--unit={UNIT}")];
     let properties = properties(&pack).into_iter().map(|p| format!("--property={p}"));
     let args: Vec<String> = args.into_iter().chain(properties).chain(["--".to_owned(), program, format!("--config-file={IN_BOX}/postgresql.conf")]).collect();
     run("systemd-run", &args.iter().map(String::as_str).collect::<Vec<_>>(), "").map(drop)
@@ -109,7 +109,7 @@ fn make(user: u32, group: u32) -> Result<(), String> {
     remove(&new)?;
     folder(&new, user, group, 0o700)?;
     let version = POSTGRES_PACK.trim_start_matches("postgres");
-    let mut initdb = inside(&pack, "forkrail-postgres-new", &[format!("BindPaths={new}:{DATA}")]);
+    let mut initdb = inside(&pack, "orbit-postgres-new", &[format!("BindPaths={new}:{DATA}")]);
     initdb.arg(format!("/usr/lib/postgresql/{version}/bin/initdb"));
     initdb.args(["--username=postgres", "--auth-local=peer", "--auth-host=scram-sha-256", "--encoding=UTF8", "--locale-provider=builtin", "--builtin-locale=C.UTF-8", "--locale=C.UTF-8", DATA]);
     let out = initdb.output().map_err(|e| format!("systemd-run: {e}"))?;
@@ -117,7 +117,7 @@ fn make(user: u32, group: u32) -> Result<(), String> {
         let said = String::from_utf8_lossy(&out.stderr);
         return Err(format!("making Postgres's data: {}", said.trim().chars().take(500).collect::<String>()));
     }
-    let mut certificate = pipe::locked("forkrail-postgres-new", USER, &[format!("BindPaths={new}:{DATA}")]);
+    let mut certificate = pipe::locked("orbit-postgres-new", USER, &[format!("BindPaths={new}:{DATA}")]);
     let made = certificate.args([PROGRAM, "postgres-certificate"]).output().map_err(|e| format!("systemd-run: {e}"))?;
     if !made.status.success() {
         return Err(format!("making Postgres's certificate: {}", String::from_utf8_lossy(&made.stderr).trim()));
@@ -136,7 +136,7 @@ fn inside(pack: &str, unit: &str, more: &[String]) -> Command {
 pub fn send(out: &mut impl std::io::Write) -> Result<(), String> {
     let program = std::fs::read_to_string(format!("{POSTGRES_DATA}/PG_VERSION")).map_err(|e| format!("{POSTGRES_DATA}: {e}")).and_then(|version| {
         let version = version.trim();
-        let mut copy = inside(&pack(&format!("postgres{version}"))?, "forkrail-postgres-out", &[format!("BindReadOnlyPaths={POSTGRES_SOCKETS}:/run/postgresql")]);
+        let mut copy = inside(&pack(&format!("postgres{version}"))?, "orbit-postgres-out", &[format!("BindReadOnlyPaths={POSTGRES_SOCKETS}:/run/postgresql")]);
         copy.arg(format!("/usr/lib/postgresql/{version}/bin/pg_basebackup"));
         copy.args(["--host=/run/postgresql", &format!("--port={POSTGRES_PORT}"), "--username=postgres", "--no-password", "--pgdata=-", "--format=tar", "--wal-method=fetch", "--checkpoint=fast"]);
         Ok(copy)
@@ -155,7 +155,7 @@ pub fn fill(from: &mut impl std::io::Read) -> Result<(), String> {
         let (user, group) = account(USER)?;
         remove(&filled)?;
         folder(&filled, user, group, 0o700)?;
-        let mut program = pipe::locked("forkrail-postgres-in", USER, &[format!("BindPaths={filled}:{DATA}")]);
+        let mut program = pipe::locked("orbit-postgres-in", USER, &[format!("BindPaths={filled}:{DATA}")]);
         program.args([PROGRAM, "disk-in"]);
         Ok(program)
     })();
@@ -208,14 +208,14 @@ pub fn memory_mb() -> Result<u64, String> {
 
 /// Who may come in and how: control as the owner of all, by the kernel's word for who it is, and an
 /// app with its own database's name and password.
-const WHO: &str = "local all postgres peer map=forkrail
-local replication postgres peer map=forkrail
+const WHO: &str = "local all postgres peer map=orbit
+local replication postgres peer map=orbit
 host all postgres all reject
 host all all 198.18.0.0/16 scram-sha-256
 ";
 
 fn names() -> String {
-    [CONTROL_USER, USER, "root"].map(|user| format!("forkrail {user} postgres\n")).concat()
+    [CONTROL_USER, USER, "root"].map(|user| format!("orbit {user} postgres\n")).concat()
 }
 
 /// For a server with `mb` of memory, most of it the apps'.
@@ -345,16 +345,16 @@ mod tests {
         let lines: Vec<&str> = WHO.lines().collect();
         let first = |start: &str| lines.iter().position(|l| l.starts_with(start)).unwrap();
         assert!(first("host all postgres all reject") < first("host all all"));
-        assert!(!WHO.contains("trust") && lines.iter().filter(|l| l.starts_with("local")).all(|l| l.ends_with("peer map=forkrail")));
-        assert!(!names().contains("forkrail forkrail postgres"), "the router faces the internet");
+        assert!(!WHO.contains("trust") && lines.iter().filter(|l| l.starts_with("local")).all(|l| l.ends_with("peer map=orbit")));
+        assert!(!names().contains("orbit orbit postgres"), "the router faces the internet");
     }
 
     #[test]
     fn it_writes_to_its_data_and_socket_alone() {
         let p = properties("/packs/1");
         let writes: Vec<&String> = p.iter().filter(|p| p.starts_with("BindPaths=") || p.starts_with("ReadWritePaths=")).collect();
-        assert_eq!(writes, ["BindPaths=/var/lib/forkrail/postgres:/mnt /run/forkrail/postgres:/run/postgresql"]);
-        for needed in ["RootDirectory=/packs/1", "ProtectSystem=strict", "IPAddressDeny=any", "CapabilityBoundingSet=", "User=forkrail-postgres"] {
+        assert_eq!(writes, ["BindPaths=/var/lib/orbit/postgres:/mnt /run/orbit/postgres:/run/postgresql"]);
+        for needed in ["RootDirectory=/packs/1", "ProtectSystem=strict", "IPAddressDeny=any", "CapabilityBoundingSet=", "User=orbit-postgres"] {
             assert!(p.iter().any(|p| p == needed), "{needed}");
         }
     }

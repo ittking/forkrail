@@ -5,15 +5,15 @@ const props = JSON.stringify(Astro.props)
 const params = JSON.stringify(Astro.params)
 ---
 
-<forkrail-analytics data-props={props} data-params={params} data-path={Astro.url.pathname}></forkrail-analytics>
+<orbit-analytics data-props={props} data-params={params} data-path={Astro.url.pathname}></orbit-analytics>
 
 <script>
   import { computeRoute, inject, pageview } from '../index.js'
 
   // Each page's element counts its page: a page load, or a view transition, which draws a new one.
-  if (!customElements.get('forkrail-analytics')) {
+  if (!customElements.get('orbit-analytics')) {
     customElements.define(
-      'forkrail-analytics',
+      'orbit-analytics',
       class extends HTMLElement {
         connectedCallback() {
           try {
@@ -23,7 +23,7 @@ const params = JSON.stringify(Astro.params)
             inject({ ...props, framework: 'astro', disableAutoTrack: true })
             pageview({ route: computeRoute(path, params), path })
           } catch (e) {
-            console.log('[forkrail analytics]', e)
+            console.log('[orbit analytics]', e)
           }
         }
       },

@@ -1,4 +1,4 @@
-//! The Workflow SDK (`workflow` 4 and later) on forkrail: the queue consumer of its flow route.
+//! The Workflow SDK (`workflow` 4 and later) on orbit: the queue consumer of its flow route.
 //!
 //! The SDK runs a workflow by queue messages on topics under `__wkf_workflow_` (or
 //! `__<namespace>_wkf_workflow_` with `WORKFLOW_QUEUE_NAMESPACE`), each posted to one route of the
@@ -14,7 +14,7 @@
 //! - **Anything else** (one server, such as Nitro's `node-server` output): nothing, so a project
 //!   that uses the SDK and has no consumer for its topics gets one at the route ([`fallback`]).
 //!
-//! The runtime gives the SDK forkrail's backend (`WORKFLOW_TARGET_WORLD`, the runtime's
+//! The runtime gives the SDK orbit's backend (`WORKFLOW_TARGET_WORLD`, the runtime's
 //! workflow-world.mjs), so nothing here changes the app.
 //!
 //! The dashboard's Cancel run and Run again ([`WorkflowsOp`]) are asks put on the line to the
@@ -28,8 +28,8 @@ use std::path::Path;
 use anyhow::{Context, Result, bail};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use forkrail_common::queue::{self, Consumer};
-use forkrail_common::routes::{self, Routes};
+use orbit_common::queue::{self, Consumer};
+use orbit_common::routes::{self, Routes};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -49,11 +49,11 @@ const TOPIC_PREFIX: &str = "__wkf_workflow_";
 /// What `WORKFLOW_QUEUE_NAMESPACE` sets.
 const NAMESPACE_ENV: &str = "WORKFLOW_QUEUE_NAMESPACE";
 /// The topic of the dashboard's asks, after the flow route's prefix (workflow-world.mjs `ASKS`).
-const ASKS: &str = "forkrail-dashboard";
+const ASKS: &str = "orbit-dashboard";
 /// How long an ask waits on the line for its deployment, at most.
 const ASK_KEPT_MS: u64 = 3600 * 1000;
 /// The content type of the backend's messages (workflow-world.mjs `MESSAGE_TYPE`).
-const MESSAGE_TYPE: &str = "application/vnd.forkrail.workflow+json";
+const MESSAGE_TYPE: &str = "application/vnd.orbit.workflow+json";
 
 /// What the dashboard asks of a project's workflow run, on the deployment it ran on.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -138,7 +138,7 @@ fn envelope(table: &Routes, op: &WorkflowsOp, now: u64) -> Result<queue::Envelop
         WorkflowsOp::Rerun { .. } => "rerun",
     };
     // The backend's own message: `{ payload, queueName, deploymentId }` (workflow-world.mjs `queue`).
-    let body = json!({ "payload": { "forkrail": ask, "runId": op.run() }, "queueName": topic, "deploymentId": op.deployment() }).to_string();
+    let body = json!({ "payload": { "orbit": ask, "runId": op.run() }, "queueName": topic, "deploymentId": op.deployment() }).to_string();
     Ok(queue::Envelope {
         v: 1,
         p: op.project().to_owned(),
@@ -362,7 +362,7 @@ fn outside_items(prefix: &str, run: &str, items: &[(String, String)]) -> Outside
                 out.keys.push((format!("{prefix}hook/{hook}"), "o".to_owned()));
             }
             if let Some(token) = text("token") {
-                out.keys.push((format!("{prefix}tok/{}", forkrail_common::hex(&sha2::Sha256::digest(token.as_bytes()))), "o".to_owned()));
+                out.keys.push((format!("{prefix}tok/{}", orbit_common::hex(&sha2::Sha256::digest(token.as_bytes()))), "o".to_owned()));
             }
         } else if sk.starts_with("t/")
             && let Some(name) = text("name")
@@ -469,12 +469,12 @@ mod tests {
     ///
     ///   moto_server -p 5055
     ///   AWS_ENDPOINT_URL=http://localhost:5055 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test \
-    ///   AWS_REGION=us-east-1 cargo test -p forkrail-cli --lib workflows_e2e -- --ignored --nocapture
+    ///   AWS_REGION=us-east-1 cargo test -p orbit-cli --lib workflows_e2e -- --ignored --nocapture
     #[tokio::test]
     #[ignore = "needs a stand-in AWS: moto_server on localhost:5055 (see its comment)"]
     async fn workflows_e2e_a_deleted_projects_runs_go_and_nothing_else() {
         use aws_sdk_dynamodb::types::{AttributeDefinition, AttributeValue, KeySchemaElement, KeyType, ScalarAttributeType, BillingMode};
-        const BUCKET: &str = "forkrail-e2e";
+        const BUCKET: &str = "orbit-e2e";
         let aws = aws_config::defaults(aws_config::BehaviorVersion::latest()).load().await;
         let _ = aws_sdk_s3::Client::new(&aws).create_bucket().bucket(BUCKET).send().await;
         let ctx = &Ctx::connect(aws.clone(), "us-east-1", Some(BUCKET)).await.unwrap();
@@ -577,10 +577,10 @@ mod tests {
         .unwrap();
         let op = |d: &str| WorkflowsOp::Cancel { project: "shop".into(), run: "wrun_01KCZ8D2XQ0000000000000000".into(), deployment: d.into() };
         let env = envelope(&table, &op("dpl1"), 1_798_000_000_000).unwrap();
-        assert_eq!((env.p.as_str(), env.d.as_str(), env.t.as_str(), env.g.as_str()), ("shop", "dpl1", "__wkf_workflow_forkrail-dashboard", "default"));
+        assert_eq!((env.p.as_str(), env.d.as_str(), env.t.as_str(), env.g.as_str()), ("shop", "dpl1", "__wkf_workflow_orbit-dashboard", "default"));
         assert_eq!((env.group().as_str(), env.exp - env.at, env.n), ("p-shop", ASK_KEPT_MS, 0));
         let body: Value = serde_json::from_slice(&STANDARD.decode(env.b.unwrap()).unwrap()).unwrap();
-        assert_eq!(body, serde_json::json!({ "payload": { "forkrail": "cancel", "runId": "wrun_01KCZ8D2XQ0000000000000000" }, "queueName": "__wkf_workflow_forkrail-dashboard", "deploymentId": "dpl1" }));
+        assert_eq!(body, serde_json::json!({ "payload": { "orbit": "cancel", "runId": "wrun_01KCZ8D2XQ0000000000000000" }, "queueName": "__wkf_workflow_orbit-dashboard", "deploymentId": "dpl1" }));
         assert_eq!(env.len, serde_json::to_string(&body).unwrap().len() as u64);
         // Another project's deployment, one that's gone, one with no workflows.
         assert!(envelope(&table, &op("dpl2"), 0).is_err());

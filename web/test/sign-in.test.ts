@@ -1,6 +1,6 @@
 // npm test
 //
-// Signing in with a link made on a server of one's own (`forkrail sign-in`; src/server/accounts.ts):
+// Signing in with a link made on a server of one's own (`orbit sign-in`; src/server/accounts.ts):
 // it works once and for as long as it says, always signs in the same person as an owner of the
 // team, and needs no GitHub account. Signing in with GitHub goes on as before. The table is one in memory.
 

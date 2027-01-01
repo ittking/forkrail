@@ -1,8 +1,8 @@
-//! A build for a server on a machine of GitHub's: `forkrail-server on-github SERVER BUILD FILES`,
+//! A build for a server on a machine of GitHub's: `orbit-server on-github SERVER BUILD FILES`,
 //! run as root by `runner.sh`, with the lines that the server gave (`github.rs`).
 //!
 //! The build has here what its box on the server has (the helper's `Kind::Build`), at the same
-//! places and addresses: the same files, a user of its own, and forkrail-builder, which asks
+//! places and addresses: the same files, a user of its own, and orbit-builder, which asks
 //! `HOST_ADDRESS` for its job and for the objects its job's addresses name. Here this program
 //! answers there, and asks the server in its turn, with the build's key, which the build never
 //! sees. A server that restarts meanwhile is asked again until it's back.
@@ -17,9 +17,9 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use bytes::Bytes;
-use forkrail_cli::fetch::Http;
-use forkrail_cli::on_github::PATH;
-use forkrail_common::boxes::{BUILD_API_PORT, BUILD_FOLDER, HOST_ADDRESS, RUNTIME_FOR_PACKAGES, STORE_PORT, TOOLS_IN_BUILD, TOOLS_PATH};
+use orbit_cli::fetch::Http;
+use orbit_cli::on_github::PATH;
+use orbit_common::boxes::{BUILD_API_PORT, BUILD_FOLDER, HOST_ADDRESS, RUNTIME_FOR_PACKAGES, STORE_PORT, TOOLS_IN_BUILD, TOOLS_PATH};
 use http_body_util::BodyExt;
 use hyper::body::Incoming;
 use hyper::header::{CONTENT_LENGTH, HOST, USER_AGENT};
@@ -50,7 +50,7 @@ pub fn run(server: &str, build: &Path, files: &Path) -> Result<()> {
     let root = files.join("root");
     // Before there are other threads, which would keep this one's old view of the files.
     prepare(files, &root)?;
-    let tools = Tools::open(&files.join("tools"), &files.join("tools.json"), std::env::var("FORKRAIL_TOOLS_FROM").ok())?;
+    let tools = Tools::open(&files.join("tools"), &files.join("tools.json"), std::env::var("ORBIT_TOOLS_FROM").ok())?;
     let forward = Arc::new(Forward { address, key: line("key")?, http: Http::new()?, tools, asked: AtomicBool::new(false), over: watch::Sender::new(None), gone: Notify::new() });
     let built = tokio::runtime::Builder::new_multi_thread().enable_all().build()?.block_on(forward.serve(&root))?;
     match built {
@@ -85,8 +85,8 @@ fn prepare(files: &Path, root: &Path) -> Result<()> {
         (base.join("build/lang"), within("/var/lang")),
         (base.join("build/opt"), within("/opt")),
         (tools, within(TOOLS_IN_BUILD)),
-        (files.join("forkrail-builder"), within(BUILDER)),
-        (files.join("forkrail-runtime"), within(RUNTIME_FOR_PACKAGES)),
+        (files.join("orbit-builder"), within(BUILDER)),
+        (files.join("orbit-runtime"), within(RUNTIME_FOR_PACKAGES)),
         (std::fs::canonicalize("/etc/resolv.conf").context("/etc/resolv.conf")?, within("/etc/resolv.conf")),
         ("/etc/hosts".into(), within("/etc/hosts")),
     ] {
@@ -217,7 +217,7 @@ impl Forward {
 
     async fn canceled(&self) -> bool {
         // GitHub waits ten seconds at most.
-        let _ = tokio::time::timeout(Duration::from_secs(5), self.tell("Forkrail.Canceled", "its run was canceled at GitHub")).await;
+        let _ = tokio::time::timeout(Duration::from_secs(5), self.tell("Orbit.Canceled", "its run was canceled at GitHub")).await;
         false
     }
 
@@ -268,7 +268,7 @@ impl Forward {
                     let _ = self.over.send_replace(Some(built));
                 }
                 let mut response = response.map(|body| body.map_err(Into::into).boxed_unsync());
-                forkrail_common::strip_hop_by_hop(response.headers_mut());
+                orbit_common::strip_hop_by_hop(response.headers_mut());
                 response
             }
             Err(e) => said(StatusCode::BAD_GATEWAY, format!("{e:#}")),

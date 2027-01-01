@@ -52,7 +52,7 @@ const runOf = (r: RawRun): ScheduleRun => ({
 export async function lastRuns(project: string, now: number): Promise<Record<string, ScheduleRun[]>> {
   if (!(await hasScheduleColumns())) return {}
   const rows = await query<RawRun>(
-    `SELECT ${RUN_COLS} FROM forkrail.requests AS q
+    `SELECT ${RUN_COLS} FROM orbit.requests AS q
      WHERE ${IN_WINDOW} AND q.schedule != ''
      ORDER BY q.time DESC LIMIT {per:UInt32} BY q.schedule`,
     { project, from: now - LAST_RUNS_DAYS * DAY, to: now + MIN, per: LAST_RUNS },
@@ -79,14 +79,14 @@ export async function scheduleDetail(project: string, key: string, now: number) 
               ifNotFinite(avgIf(q.total_ms, ${STARTED}), -1) AS avg_ms,
               ifNotFinite(quantileIf(0.95)(q.total_ms, ${STARTED}), -1) AS p95_ms,
               ifNull(ifNotFinite(avg(q.schedule_delay_ms), -1), -1) AS avg_delay_ms
-       FROM forkrail.requests AS q WHERE ${where}`,
+       FROM orbit.requests AS q WHERE ${where}`,
       params,
     ),
     query<{ t: number; ok: number; client: number; server: number }>(
       `SELECT toUnixTimestamp(toStartOfInterval(q.time, INTERVAL ${sec} SECOND)) * 1000 AS t,
               countIf(q.status < 400 AND q.status != 0) AS ok, countIf(q.status BETWEEN 400 AND 499) AS client,
               countIf(q.status >= 500 OR q.status = 0) AS server
-       FROM forkrail.requests AS q WHERE ${where} GROUP BY t ORDER BY t`,
+       FROM orbit.requests AS q WHERE ${where} GROUP BY t ORDER BY t`,
       params,
     ),
   ])
@@ -112,6 +112,6 @@ export async function runsPage(o: RunsQuery): Promise<ScheduleRun[]> {
   if (o.kind === 'scheduled') where.push(`NOT ${MANUAL}`)
   if (o.result === 'failed') where.push(FAILED)
   if (o.result === 'succeeded') where.push(`NOT ${FAILED}`)
-  const rows = await query<RawRun>(`SELECT ${RUN_COLS} FROM forkrail.requests AS q WHERE ${where.join(' AND ')} ORDER BY q.time DESC LIMIT {limit:UInt32}`, params)
+  const rows = await query<RawRun>(`SELECT ${RUN_COLS} FROM orbit.requests AS q WHERE ${where.join(' AND ')} ORDER BY q.time DESC LIMIT {limit:UInt32}`, params)
   return rows.map(runOf)
 }

@@ -12,7 +12,7 @@
 @custom-variant install-windows (&:where([data-install='windows'] *));
 
 /*
- * forkrail's look is a shadcn/ui preset: style maia (soft corners, pill
+ * orbit's look is a shadcn/ui preset: style maia (soft corners, pill
  * controls), base colour mist, theme and charts cyan, Figtree for text and
  * Oxanium for headings (`npx shadcn preset decode b5pYdi1Eau`). The first two
  * blocks below are the preset's tokens as `shadcn apply` writes them; change
@@ -21,7 +21,7 @@
  * Ours come after, and derive from the preset where they can: the signal
  * (what's live: production, the current place, focus; iris, a blue-violet,
  * chosen over the preset's cyan on 2026-11-10), the series colour for
- * forkrail's own charts, tints for project tiles, status colours (the usual
+ * orbit's own charts, tints for project tiles, status colours (the usual
  * vocabulary: green ready, amber building, red error, grey queued), and a few
  * surfaces for code, grids and the frame around the page.
  *
@@ -144,7 +144,7 @@
   --signal-soft: color-mix(in oklch, var(--signal-ink) 10%, transparent);
   --signal-line: color-mix(in oklch, var(--signal-ink) 32%, transparent);
 
-  /* forkrail's own series in charts; a comparison price is the grey baseline. */
+  /* orbit's own series in charts; a comparison price is the grey baseline. */
   --series: oklch(0.6 0.17 278);
   --series-soft: color-mix(in oklch, var(--series) 14%, transparent);
   --baseline: oklch(0.86 0.008 214);

@@ -7,7 +7,7 @@ PATHS_FILE holds one request path with its query per line; blank lines and # com
 Modes:
   sequential --rounds N --gap-ms G
       each path in turn, one at a time, N rounds. Every request has a worker to itself, so the
-      worker reports its CPU, memory and (with FORKRAIL_PROFILE_PCT on the router) its CPU timeline.
+      worker reports its CPU, memory and (with ORBIT_PROFILE_PCT on the router) its CPU timeline.
   poisson --rate R --duration S
       random arrivals averaging R a second for S seconds, each a path picked at random, the way
       independent clients arrive.

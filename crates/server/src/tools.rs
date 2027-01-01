@@ -17,9 +17,9 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::{Context, Result, anyhow, bail};
-use forkrail_cli::fetch::Http;
-use forkrail_common::boxes::{Job, Language, SOCKET, ask};
-use forkrail_common::hex;
+use orbit_cli::fetch::Http;
+use orbit_common::boxes::{Job, Language, SOCKET, ask};
+use orbit_common::hex;
 use serde::Deserialize;
 use tokio::sync::Mutex;
 use tracing::{info, warn};
@@ -100,7 +100,7 @@ impl Tools {
     /// Have tool `name` on this server: at once when it is, else once it's fetched. Or why not, for
     /// who asked.
     pub async fn need(&self, name: &str) -> Result<(), String> {
-        let pack = self.release.packs.get(name).ok_or_else(|| format!("this server's forkrail has no {name}"))?;
+        let pack = self.release.packs.get(name).ok_or_else(|| format!("this server's orbit has no {name}"))?;
         if self.has(name, pack) {
             return Ok(());
         }
@@ -254,7 +254,7 @@ mod tests {
     }
 
     fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("forkrail-tools-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbit-tools-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -305,7 +305,7 @@ mod tests {
         let tools = Tools::open(&dir.join("tools"), &dir.join("tools.json"), None).unwrap();
         assert!(tools.need("go").await.unwrap_err().starts_with("Go 1 couldn't be fetched: it isn't what this release was made with"));
         assert!(std::fs::read_dir(dir.join("tools")).unwrap().next().is_none(), "nothing of it stays");
-        assert_eq!(tools.need("../../etc").await, Err("this server's forkrail has no ../../etc".into()));
+        assert_eq!(tools.need("../../etc").await, Err("this server's orbit has no ../../etc".into()));
         // A server from before there was a list.
         let none = Tools::open(&dir.join("tools"), &dir.join("no.json"), None).unwrap();
         assert!(none.need("go").await.is_err());

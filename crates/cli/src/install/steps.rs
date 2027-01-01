@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use aws_sdk_s3::types::{BucketLocationConstraint, CreateBucketConfiguration, PublicAccessBlockConfiguration, Tag as S3Tag, Tagging};
 use aws_sdk_ssm::types::{ParameterTier, ParameterType, Tag as SsmTag};
-use forkrail_common::install::{CHALLENGE_KEY_PARAM, CLOUDFLARE_TOKEN_PARAM, PEER_KEY_PARAM, TAG_KEY, TAG_VALUE};
+use orbit_common::install::{CHALLENGE_KEY_PARAM, CLOUDFLARE_TOKEN_PARAM, PEER_KEY_PARAM, TAG_KEY, TAG_VALUE};
 
 use super::boxes;
 use super::cloudflare::Cloudflare;
@@ -23,7 +23,7 @@ pub const ALL: &[(&str, &str)] = &[
     ("keys", "Encryption keys"),
     ("roles", "Access rules"),
     ("secrets", "Your Cloudflare token, stored safely"),
-    ("release", "Copying forkrail into your account"),
+    ("release", "Copying orbit into your account"),
     ("services", "Builds, deploys and alerts"),
     ("analytics", "The log server"),
     ("router", "The router, your apps' front door"),
@@ -37,10 +37,10 @@ pub const ALL: &[(&str, &str)] = &[
 pub fn about(id: &str) -> &'static str {
     match id {
         "bucket" => "A private place in your account for your apps' files, builds and logs.",
-        "keys" => "Keys that lock your secrets and environment variables, so only forkrail can read them.",
-        "roles" => "Each part of forkrail gets its own access rules, limited to what that part needs.",
+        "keys" => "Keys that lock your secrets and environment variables, so only orbit can read them.",
+        "roles" => "Each part of orbit gets its own access rules, limited to what that part needs.",
         "secrets" => "Your Cloudflare token is saved encrypted. Only the router can read it.",
-        "release" => "Your account downloads forkrail's programs and app-building tools (about 1 GB) straight from its public release, so none of it goes through your internet connection.",
+        "release" => "Your account downloads orbit's programs and app-building tools (about 1 GB) straight from its public release, so none of it goes through your internet connection.",
         "services" => "Sets up the services that build and deploy your apps, run scheduled jobs and send you alerts.",
         "analytics" => "Starts a small server that keeps your apps' logs and visitor stats.",
         "router" => "Starts the server that receives every visit to your apps and passes it to the right one.",
@@ -86,9 +86,9 @@ pub fn needs(id: &str) -> &'static [&'static str] {
     }
 }
 
-pub const INSTALL_KEY_ALIAS: &str = "alias/forkrail-install";
+pub const INSTALL_KEY_ALIAS: &str = "alias/orbit-install";
 /// The ClickHouse passwords (deploy/aws/analytics.sh): the routers' Vector, the dashboard, build logs.
-pub const CLICKHOUSE_PARAMS: [&str; 3] = ["/forkrail/clickhouse/ingest", "/forkrail/clickhouse/reader", "/forkrail/clickhouse/buildlog"];
+pub const CLICKHOUSE_PARAMS: [&str; 3] = ["/orbit/clickhouse/ingest", "/orbit/clickhouse/reader", "/orbit/clickhouse/buildlog"];
 
 type Outputs = BTreeMap<String, String>;
 
@@ -107,11 +107,11 @@ impl Cx {
         twice(title(step), action, self.region(), call).await
     }
 
-    /// Applies stack forkrail-`name` for `step`, its functions' memory fitted to what the account
+    /// Applies stack orbit-`name` for `step`, its functions' memory fitted to what the account
     /// allows. A refusal that names a lower limit is remembered, so the second try fits it.
     pub(super) async fn stack(&self, step: &str, name: &str, parameters: &[(&str, String)]) -> Result<stacks::Outputs, Problem> {
         let config = self.config.clone();
-        let action = format!("setting up {} (stack forkrail-{name})", stacks::purpose(name));
+        let action = format!("setting up {} (stack orbit-{name})", stacks::purpose(name));
         self.call(step, &action, || {
             let fitted = fit_memory(name, parameters, self.memory_cap.get());
             let config = config.clone();
@@ -122,7 +122,7 @@ impl Cx {
                     && let Some(cap) = super::checks::memory_limit(said)
                 {
                     self.memory_cap.set(Some(cap));
-                    self.report.note(format!("     This new AWS account lets each function use up to {cap} MB for now, so forkrail's functions are made to fit."));
+                    self.report.note(format!("     This new AWS account lets each function use up to {cap} MB for now, so orbit's functions are made to fit."));
                 }
                 result
             }
@@ -160,7 +160,7 @@ pub async fn run(cx: &mut Cx) -> Result<(), Problem> {
             Some(dir) => Release::open(dir).ok().filter(|r| release_again(&cx.record, &r.manifest.commit)).map(|r| format!("This release ({})", short(&r.manifest.commit))),
             // Offline, the copied one does.
             None => match super::download::published().await {
-                Ok((_, sha256)) if published_again(&cx.record, &sha256) => Some(format!("forkrail {}'s published release", super::download::version())),
+                Ok((_, sha256)) if published_again(&cx.record, &sha256) => Some(format!("orbit {}'s published release", super::download::version())),
                 _ => None,
             },
         };
@@ -219,13 +219,13 @@ pub async fn run(cx: &mut Cx) -> Result<(), Problem> {
     }
     if let Some(&(id, _)) = ALL.iter().find(|(id, _)| !cx.record.done(id)) {
         // Only a list of needs that goes round in a circle leaves a step waiting.
-        let problem = problem(id, "waiting for the steps before it", "a step never became ready", "The installer's own order of steps is broken.", "Open an issue: this is a bug in forkrail.");
+        let problem = problem(id, "waiting for the steps before it", "a step never became ready", "The installer's own order of steps is broken.", "Open an issue: this is a bug in orbit.");
         cx.report.send(Event::Failed(problem.clone()));
         return Err(problem);
     }
     cx.record.finished_ms = Some(now_ms());
     cx.save().await.inspect_err(|problem| cx.report.send(Event::Failed(problem.clone())))?;
-    // Which release runs, for `forkrail upgrade` and the dashboard's Updates page.
+    // Which release runs, for `orbit upgrade` and the dashboard's Updates page.
     super::upgrade::record_install(cx).await.inspect_err(|problem| cx.report.send(Event::Failed(problem.clone())))
 }
 
@@ -261,15 +261,15 @@ async fn one(cx: &Cx, id: &str) -> Result<Outputs, Problem> {
 const COPIED_FOR: [&str; 3] = ["services", "analytics", "router"];
 
 /// The router's binary, as routers take it at every start (deploy/install/box/router.sh).
-pub const ROUTER_KEY: &str = "forkrail-router";
+pub const ROUTER_KEY: &str = "orbit-router";
 
 /// Where a router binary is kept by its SHA-256, to start or go back to (as deploy/aws/release.sh
 /// keeps them).
 pub fn router_key(sha256: &str) -> String {
-    format!("releases/router/forkrail-router-{}", &sha256[..16.min(sha256.len())])
+    format!("releases/router/orbit-router-{}", &sha256[..16.min(sha256.len())])
 }
 
-/// The install's bucket, `forkrail-artifacts-<account>`, in the home region: state, packages,
+/// The install's bucket, `orbit-artifacts-<account>`, in the home region: state, packages,
 /// static files and logs. Public access blocked explicitly, encrypted at rest (S3's
 /// default), tagged.
 async fn bucket(cx: &Cx) -> Result<Outputs, Problem> {
@@ -341,11 +341,11 @@ async fn secrets(cx: &Cx) -> Result<Outputs, Problem> {
     if let Some(token) = &cx.token {
         put_secret(cx, &ssm, CLOUDFLARE_TOKEN_PARAM, token.trim(), true).await?;
     }
-    for name in [CHALLENGE_KEY_PARAM, PEER_KEY_PARAM, forkrail_common::files::TOKEN_KEY_PARAM] {
-        put_secret(cx, &ssm, name, &forkrail_common::random_hex(32), false).await?;
+    for name in [CHALLENGE_KEY_PARAM, PEER_KEY_PARAM, orbit_common::files::TOKEN_KEY_PARAM] {
+        put_secret(cx, &ssm, name, &orbit_common::random_hex(32), false).await?;
     }
     for name in CLICKHOUSE_PARAMS {
-        put_secret(cx, &ssm, name, &forkrail_common::random_hex(24), false).await?;
+        put_secret(cx, &ssm, name, &orbit_common::random_hex(24), false).await?;
     }
     Ok(Outputs::new())
 }
@@ -405,19 +405,19 @@ pub(super) fn problem(step: &str, action: &str, said: impl Into<String>, cause: 
 
 pub(super) fn open_release(cx: &Cx, step: &str) -> Result<Release, Problem> {
     let Some(dir) = &cx.release else {
-        return Err(problem(step, "finding forkrail's release", "no release folder", "forkrail's release wasn't downloaded.", "Run `forkrail install` again."));
+        return Err(problem(step, "finding orbit's release", "no release folder", "orbit's release wasn't downloaded.", "Run `orbit install` again."));
     };
     Release::open(dir).map_err(|e| problem(step, "reading the release folder", format!("{e:#}"), "The release folder is incomplete.", "Make it again with deploy/aws/bundle.sh DIR."))
 }
 
-/// The registry, then the release's files: the router's binary (as `forkrail-router`, which a
+/// The registry, then the release's files: the router's binary (as `orbit-router`, which a
 /// router downloads at every start), the functions' zips under their content's keys, Vector, and
-/// the builder's image. A release folder (`--release`, FORKRAIL_RELEASE) is uploaded from here;
+/// the builder's image. A release folder (`--release`, ORBIT_RELEASE) is uploaded from here;
 /// otherwise the account copies this version's published release itself ([`super::copier`]), and
 /// only when it can't is the release downloaded here and uploaded.
 async fn release(cx: &Cx) -> Result<Outputs, Problem> {
     let registry = cx.stack("release", "registry", &[]).await?;
-    let repository_uri = registry.get("RepositoryUri").cloned().unwrap_or_else(|| format!("{}.dkr.ecr.{}.amazonaws.com/forkrail-builder", cx.account(), cx.region()));
+    let repository_uri = registry.get("RepositoryUri").cloned().unwrap_or_else(|| format!("{}.dkr.ecr.{}.amazonaws.com/orbit-builder", cx.account(), cx.region()));
     if cx.release.is_some() {
         return upload_folder(cx, &open_release(cx, "release")?, &repository_uri, false).await;
     }
@@ -425,26 +425,26 @@ async fn release(cx: &Cx) -> Result<Outputs, Problem> {
     let (url, sha256) = super::download::published().await.map_err(|e| {
         problem(
             "release",
-            &format!("finding forkrail {version}'s release"),
+            &format!("finding orbit {version}'s release"),
             format!("{e:#}"),
-            "forkrail's release couldn't be found.",
-            "Check this computer's internet connection, then run `forkrail install` again. It carries on from here.",
+            "orbit's release couldn't be found.",
+            "Check this computer's internet connection, then run `orbit install` again. It carries on from here.",
         )
     })?;
     let mut outputs = match super::copier::copy(cx, &url, version, &sha256).await {
         Ok(copied) => from_copy(cx, &copied, &repository_uri, false).await?,
         Err(why) => {
-            cx.report.note(format!("     Your account couldn't download forkrail itself ({why}), so this computer downloads it and copies it up instead."));
+            cx.report.note(format!("     Your account couldn't download orbit itself ({why}), so this computer downloads it and copies it up instead."));
             let dir = super::download::fetch(&cx.report, &url, &sha256).await.map_err(|e| {
                 problem(
                     "release",
-                    &format!("downloading forkrail {version}"),
+                    &format!("downloading orbit {version}"),
                     format!("{e:#}"),
-                    "forkrail's release couldn't be downloaded.",
-                    "Check this computer's internet connection, then run `forkrail install` again. It carries on from here.",
+                    "orbit's release couldn't be downloaded.",
+                    "Check this computer's internet connection, then run `orbit install` again. It carries on from here.",
                 )
             })?;
-            let release = Release::open(&dir).map_err(|e| problem("release", "reading the downloaded release", format!("{e:#}"), "The download is incomplete.", "Run `forkrail install` again."))?;
+            let release = Release::open(&dir).map_err(|e| problem("release", "reading the downloaded release", format!("{e:#}"), "The download is incomplete.", "Run `orbit install` again."))?;
             upload_folder(cx, &release, &repository_uri, false).await?
         }
     };
@@ -455,11 +455,11 @@ async fn release(cx: &Cx) -> Result<Outputs, Problem> {
 /// What the account copied, where the steps after take it from: the files go from where the copy
 /// put them to their keys (named by content, as an upload names them), in the bucket itself.
 /// An upgrade (`upgrading`) leaves the router's binary at [`router_key`]: the routers take
-/// `forkrail-router` at every start, and the upgrade swaps them over itself (upgrade.rs).
+/// `orbit-router` at every start, and the upgrade swaps them over itself (upgrade.rs).
 pub(super) async fn from_copy(cx: &Cx, copied: &super::copier::Copied, repository_uri: &str, upgrading: bool) -> Result<Outputs, Problem> {
     let s3 = aws_sdk_s3::Client::new(&cx.config);
     let bucket = cx.bucket();
-    let broken = |what: String| problem("release", "reading the copied release", what, "forkrail's published release is incomplete.", "Open an issue: this is a bug in forkrail's release.");
+    let broken = |what: String| problem("release", "reading the copied release", what, "orbit's published release is incomplete.", "Open an issue: this is a bug in orbit's release.");
     let manifest_key = copied.key(rel::MANIFEST);
     let body = cx
         .call("release", "reading the release's manifest", || {
@@ -584,7 +584,7 @@ pub(super) async fn upload_folder(cx: &Cx, release: &Release, repository_uri: &s
     let tag = format!("install-{}", release.manifest.version);
     let report = cx.report.clone();
     let progress = move |line: String| report.note(format!("     {line}"));
-    let image_up = cx.call("release", "copying the builder's image", || rel::push_image(&ecr, "forkrail-builder", &layout, &tag, &progress));
+    let image_up = cx.call("release", "copying the builder's image", || rel::push_image(&ecr, "orbit-builder", &layout, &tag, &progress));
 
     let (_, _, _, digest) = tokio::try_join!(router_up, zips_up, vector_up, image_up)?;
     outputs.insert("router_sha256".into(), router_sha);
@@ -618,7 +618,7 @@ async fn admins(cx: &Cx) -> String {
     }
 }
 
-pub const ALERTS_TOPIC: &str = "forkrail-alerts";
+pub const ALERTS_TOPIC: &str = "orbit-alerts";
 
 /// Optimized images are deleted this many days after they're made (deploy/aws/image.sh).
 const IMAGE_DAYS: i32 = 31;
@@ -656,11 +656,11 @@ pub(super) async fn bucket_rules(cx: &Cx, bucket: &str) -> Result<(), Problem> {
     Ok(())
 }
 
-const FILES_UPLOADS_RULE: &str = "forkrail-files-unfinished-uploads";
+const FILES_UPLOADS_RULE: &str = "orbit-files-unfinished-uploads";
 /// What the bucket keeps for a time only: the rule's name, the keys' beginning, and the days.
-pub const EXPIRING: [(&str, &str, i32); 3] = [("forkrail-optimized-images", "images/", IMAGE_DAYS), ("forkrail-build-caches", "cache/", CACHE_DAYS), ("forkrail-drain-tests", "state/spend/drain-tests/", DRAIN_TEST_DAYS)];
+pub const EXPIRING: [(&str, &str, i32); 3] = [("orbit-optimized-images", "images/", IMAGE_DAYS), ("orbit-build-caches", "cache/", CACHE_DAYS), ("orbit-drain-tests", "state/spend/drain-tests/", DRAIN_TEST_DAYS)];
 
-/// The bucket's lifecycle rules with forkrail's own in place: any other rule is kept as it is.
+/// The bucket's lifecycle rules with orbit's own in place: any other rule is kept as it is.
 fn with_own_rules(current: Vec<aws_sdk_s3::types::LifecycleRule>) -> Vec<aws_sdk_s3::types::LifecycleRule> {
     use aws_sdk_s3::types::{AbortIncompleteMultipartUpload, ExpirationStatus, LifecycleExpiration, LifecycleRule, LifecycleRuleFilter};
     let mut rules: Vec<LifecycleRule> = current.into_iter().filter(|r| !EXPIRING.iter().any(|(id, ..)| r.id() == Some(*id)) && r.id() != Some(FILES_UPLOADS_RULE)).collect();
@@ -681,7 +681,7 @@ fn with_own_rules(current: Vec<aws_sdk_s3::types::LifecycleRule>) -> Vec<aws_sdk
         LifecycleRule::builder()
             .id(FILES_UPLOADS_RULE)
             .status(ExpirationStatus::Enabled)
-            .filter(LifecycleRuleFilter::builder().prefix(forkrail_common::files::OBJECT_PREFIX).build())
+            .filter(LifecycleRuleFilter::builder().prefix(orbit_common::files::OBJECT_PREFIX).build())
             .abort_incomplete_multipart_upload(AbortIncompleteMultipartUpload::builder().days_after_initiation(1).build())
             .build()
             .expect("a rule"),
@@ -736,7 +736,7 @@ fn with_upload_rule(current: Vec<aws_sdk_s3::types::CorsRule>, dashboard: &str) 
     rules
 }
 
-/// forkrail's own functions and their tables, queues and schedules, as stacks, in the order they
+/// orbit's own functions and their tables, queues and schedules, as stacks, in the order they
 /// name each other: control and the notifier make roles the tables' policies name.
 async fn services(cx: &Cx) -> Result<Outputs, Problem> {
     let key = |name: &str| cx.record.output("release", &format!("{name}_key")).unwrap_or_default().to_owned();
@@ -824,12 +824,12 @@ async fn services(cx: &Cx) -> Result<Outputs, Problem> {
     }
 
     // Project files and deployment records in the state table from the start, with a copy in the
-    // bucket (`forkrail state mode dynamodb`), as an install moved there by hand has them.
-    let store = crate::table::StoreConfig { mode: crate::table::Mode::Dynamodb, table: forkrail_common::install::STATE_TABLE.to_owned(), s3_copy: true };
+    // bucket (`orbit state mode dynamodb`), as an install moved there by hand has them.
+    let store = crate::table::StoreConfig { mode: crate::table::Mode::Dynamodb, table: orbit_common::install::STATE_TABLE.to_owned(), s3_copy: true };
     let body = serde_json::to_vec_pretty(&store).expect("serializes");
     let s3 = aws_sdk_s3::Client::new(&cx.config);
     cx.call("services", "keeping state in the table", || {
-        s3.put_object().bucket(&bucket).key(forkrail_common::install::STORE_KEY).content_type("application/json").body(body.clone().into()).send().map_err_text()
+        s3.put_object().bucket(&bucket).key(orbit_common::install::STORE_KEY).content_type("application/json").body(body.clone().into()).send().map_err_text()
     })
     .await?;
     Ok(outputs)
@@ -893,12 +893,12 @@ pub(super) fn need(cx: &Cx, step: &str, from: &str, key: &str) -> Result<String,
             "reading what earlier steps made",
             format!("the record has no {from}.{key}"),
             "The installer's record is missing something an earlier step should have left.",
-            "Run `forkrail install` again; if it stops here again, open an issue.",
+            "Run `orbit install` again; if it stops here again, open an issue.",
         )
     })
 }
 
-/// Stack forkrail-`name` for a machine: made with the newest image, then kept on the image it
+/// Stack orbit-`name` for a machine: made with the newest image, then kept on the image it
 /// has, since a newer one would replace the machine.
 async fn machine(cx: &Cx, step: &str, name: &str, mut parameters: Vec<(&str, String)>) -> Result<stacks::Outputs, Problem> {
     let config = cx.config.clone();
@@ -945,7 +945,7 @@ async fn analytics(cx: &Cx) -> Result<Outputs, Problem> {
         "analytics",
         "install-analytics",
         vec![
-            ("Name", "forkrail-analytics".into()),
+            ("Name", "orbit-analytics".into()),
             ("InstanceType", boxes::ANALYTICS_TYPE.into()),
             ("DiskGb", "50".into()),
             ("SubnetId", place.subnet.clone()),
@@ -964,7 +964,7 @@ async fn analytics(cx: &Cx) -> Result<Outputs, Problem> {
     // Where the box is, for the routers' Vector, the dashboard and the CLI (as analytics.sh writes it).
     let endpoint = serde_json::json!({
         "region": cx.region(), "private_ip": private, "public_ip": public, "http_port": 8123, "https_port": 8443,
-        "database": "forkrail", "ingest_user": "ingest", "reader_user": "reader",
+        "database": "orbit", "ingest_user": "ingest", "reader_user": "reader",
     });
     let s3 = aws_sdk_s3::Client::new(&cx.config);
     let bucket = cx.bucket();
@@ -989,23 +989,23 @@ pub(super) fn router_env(cx: &Cx) -> Result<String, Problem> {
     let schedules = need(cx, "router", "services", "schedules.QueueUrl")?;
     let lines = [
         format!("AWS_REGION={region}"),
-        format!("FORKRAIL_STATE_REGION={region}"),
-        format!("FORKRAIL_HOME_REGION={region}"),
-        format!("FORKRAIL_ROUTES=s3://{bucket}/state/routes.json"),
+        format!("ORBIT_STATE_REGION={region}"),
+        format!("ORBIT_HOME_REGION={region}"),
+        format!("ORBIT_ROUTES=s3://{bucket}/state/routes.json"),
         // No catch-all function: hosts no project has get a 404.
-        "FORKRAIL_DEFAULT_POOL=0".to_owned(),
+        "ORBIT_DEFAULT_POOL=0".to_owned(),
         "RUST_LOG=info".to_owned(),
-        format!("FORKRAIL_BASE_DOMAIN={}", cx.record.domain),
-        "FORKRAIL_TLS_LISTEN=0.0.0.0:443".to_owned(),
-        "FORKRAIL_REDIRECT_LISTEN=0.0.0.0:80".to_owned(),
-        format!("FORKRAIL_TLS_CERTS=s3://{bucket}/state/certs"),
-        format!("FORKRAIL_CLOUDFLARE_ZONE={}", cx.record.zone_id),
-        "FORKRAIL_ACME_STAGING=0".to_owned(),
-        format!("FORKRAIL_EVENTS_QUEUE={events}"),
-        format!("FORKRAIL_SPEND_QUEUE={spend}"),
-        format!("FORKRAIL_SCHEDULE_QUEUE={schedules}"),
-        format!("FORKRAIL_EGRESS_TARGETS=analytics={analytics}:8443"),
-        format!("FORKRAIL_CLICKHOUSE_URL=http://{analytics}:8123"),
+        format!("ORBIT_BASE_DOMAIN={}", cx.record.domain),
+        "ORBIT_TLS_LISTEN=0.0.0.0:443".to_owned(),
+        "ORBIT_REDIRECT_LISTEN=0.0.0.0:80".to_owned(),
+        format!("ORBIT_TLS_CERTS=s3://{bucket}/state/certs"),
+        format!("ORBIT_CLOUDFLARE_ZONE={}", cx.record.zone_id),
+        "ORBIT_ACME_STAGING=0".to_owned(),
+        format!("ORBIT_EVENTS_QUEUE={events}"),
+        format!("ORBIT_SPEND_QUEUE={spend}"),
+        format!("ORBIT_SCHEDULE_QUEUE={schedules}"),
+        format!("ORBIT_EGRESS_TARGETS=analytics={analytics}:8443"),
+        format!("ORBIT_CLICKHOUSE_URL=http://{analytics}:8123"),
     ];
     let mut lines = lines.to_vec();
     lines.extend(queue_env(cx));
@@ -1017,18 +1017,18 @@ pub(super) fn router_env(cx: &Cx) -> Result<String, Problem> {
 pub(super) fn queue_env(cx: &Cx) -> Vec<String> {
     let (region, account, partition) = (cx.region(), cx.account(), &cx.caller.partition);
     let domain = if partition == "aws-cn" { "amazonaws.com.cn" } else { "amazonaws.com" };
-    let line = forkrail_common::queue::LINE;
+    let line = orbit_common::queue::LINE;
     vec![
-        format!("FORKRAIL_QUEUE_URL=https://sqs.{region}.{domain}/{account}/{line}"),
-        format!("FORKRAIL_QUEUE_BUCKET={line}-{account}-{region}"),
-        format!("FORKRAIL_QUEUE_TABLE={line}"),
-        format!("FORKRAIL_QUEUE_SCHEDULER_ROLE=arn:{partition}:iam::{account}:role/{QUEUE_SCHEDULER_ROLE}"),
-        format!("FORKRAIL_WORKFLOW_TABLE={}", forkrail_common::queue::WORKFLOW_TABLE),
+        format!("ORBIT_QUEUE_URL=https://sqs.{region}.{domain}/{account}/{line}"),
+        format!("ORBIT_QUEUE_BUCKET={line}-{account}-{region}"),
+        format!("ORBIT_QUEUE_TABLE={line}"),
+        format!("ORBIT_QUEUE_SCHEDULER_ROLE=arn:{partition}:iam::{account}:role/{QUEUE_SCHEDULER_ROLE}"),
+        format!("ORBIT_WORKFLOW_TABLE={}", orbit_common::queue::WORKFLOW_TABLE),
     ]
 }
 
 /// The role Scheduler puts queue messages due later on the queue as (queues.yaml).
-const QUEUE_SCHEDULER_ROLE: &str = "forkrail-queue-scheduler";
+const QUEUE_SCHEDULER_ROLE: &str = "orbit-queue-scheduler";
 
 /// The queues stack's parameters: its administrators, as the other stacks have them. Its own as
 /// they are; else, on an install upgraded from before it had the stack, the state stack's, which
@@ -1054,7 +1054,7 @@ async fn router(cx: &Cx) -> Result<Outputs, Problem> {
         "router",
         "install-router",
         vec![
-            ("Name", "forkrail-router".into()),
+            ("Name", "orbit-router".into()),
             ("InstanceType", boxes::ROUTER_TYPE.into()),
             ("DiskGb", "20".into()),
             ("SubnetId", need(cx, "router", "analytics", "subnet")?),
@@ -1097,7 +1097,7 @@ async fn domain(cx: &Cx) -> Result<Outputs, Problem> {
     let router_ip = need(cx, "domain", "router", "public_ip")?;
 
     // The settings, kept as they are but for these two.
-    let current = s3.get_object().bucket(&bucket).key(forkrail_common::install::SETTINGS_KEY).send().await;
+    let current = s3.get_object().bucket(&bucket).key(orbit_common::install::SETTINGS_KEY).send().await;
     let mut settings: crate::state::Settings = match current {
         Ok(out) => match out.body.collect().await {
             Ok(bytes) => serde_json::from_slice(&bytes.into_bytes()).unwrap_or_default(),
@@ -1113,7 +1113,7 @@ async fn domain(cx: &Cx) -> Result<Outputs, Problem> {
     }
     let body = serde_json::to_vec_pretty(&settings).expect("json");
     cx.call("domain", "saving the domain in the install's settings", || {
-        s3.put_object().bucket(&bucket).key(forkrail_common::install::SETTINGS_KEY).content_type("application/json").body(body.clone().into()).send().map_err_text()
+        s3.put_object().bucket(&bucket).key(orbit_common::install::SETTINGS_KEY).content_type("application/json").body(body.clone().into()).send().map_err_text()
     })
     .await?;
 
@@ -1153,26 +1153,26 @@ async fn domain(cx: &Cx) -> Result<Outputs, Problem> {
     Ok(outputs)
 }
 
-/// This program again, as the install's administrator would run it: `forkrail --aws ARGS`.
-async fn forkrail(cx: &Cx, step: &str, action: &str, args: &[&str]) -> Result<(), Problem> {
+/// This program again, as the install's administrator would run it: `orbit --aws ARGS`.
+async fn orbit(cx: &Cx, step: &str, action: &str, args: &[&str]) -> Result<(), Problem> {
     let exe = std::env::current_exe().map_err(|e| problem(step, action, e.to_string(), "The installer couldn't find its own program.", "Run it again from its full path."))?;
     let mut command = tokio::process::Command::new(exe);
     command.arg("--aws").arg("--region").arg(cx.region());
     if let Some(profile) = &cx.profile {
         command.arg("--profile").arg(profile);
     }
-    // This install's account and bucket, never the profile or bucket `forkrail link` saved for another.
-    command.args(args).env("FORKRAIL_AWS", "1").env("FORKRAIL_BUCKET", cx.bucket()).env(crate::config::IGNORE_SAVED_ENV, "1").stdin(std::process::Stdio::inherit());
-    let status = command.status().await.map_err(|e| problem(step, action, e.to_string(), "The installer couldn't run itself.", "Run `forkrail install` again."))?;
+    // This install's account and bucket, never the profile or bucket `orbit link` saved for another.
+    command.args(args).env("ORBIT_AWS", "1").env("ORBIT_BUCKET", cx.bucket()).env(crate::config::IGNORE_SAVED_ENV, "1").stdin(std::process::Stdio::inherit());
+    let status = command.status().await.map_err(|e| problem(step, action, e.to_string(), "The installer couldn't run itself.", "Run `orbit install` again."))?;
     if status.success() {
         Ok(())
     } else {
         Err(problem(
             step,
             action,
-            format!("`forkrail {}` ended with {status}", args.join(" ")),
+            format!("`orbit {}` ended with {status}", args.join(" ")),
             "The command's own output above says what went wrong.",
-            "Fix what it names, then run `forkrail install` again.",
+            "Fix what it names, then run `orbit install` again.",
         ))
     }
 }
@@ -1180,16 +1180,16 @@ async fn forkrail(cx: &Cx, step: &str, action: &str, args: &[&str]) -> Result<()
 /// The dashboard's memory: what it asks for, or less where the account allows less.
 pub(super) const DASHBOARD_MEMORY_MB: u32 = 1024;
 
-/// The dashboard, deployed like any site: the forkrail-web project with its role and the
+/// The dashboard, deployed like any site: the orbit-web project with its role and the
 /// analytics egress, served at `dashboard.<domain>`. A release built it already (`web_built`):
 /// that build is published as it is, so nothing is built in the account, whose builder may be
 /// too small for it at first (a new account's functions get 512 MB, and the build needs about
 /// 1.5 GB). An older release has only the source, which the install's builder builds.
 async fn dashboard(cx: &Cx) -> Result<Outputs, Problem> {
-    let project = forkrail_common::install::DASHBOARD_PROJECT;
+    let project = orbit_common::install::DASHBOARD_PROJECT;
     let host = format!("dashboard.{}", cx.record.domain);
     let memory = cx.memory_cap.get().map_or(DASHBOARD_MEMORY_MB, |cap| cap.min(DASHBOARD_MEMORY_MB)).to_string();
-    let scratch = std::env::temp_dir().join(format!("forkrail-web-{}", forkrail_common::random_hex(6)));
+    let scratch = std::env::temp_dir().join(format!("orbit-web-{}", orbit_common::random_hex(6)));
     let copied = cx.record.output("release", "web_built_key").filter(|_| cx.release.is_none()).map(str::to_owned);
     let (tarball, built, what) = match &copied {
         // The account copied the release: its built dashboard (a few MB) comes down from the bucket.
@@ -1206,13 +1206,13 @@ async fn dashboard(cx: &Cx) -> Result<Outputs, Problem> {
                     let dir = super::download::release(&cx.report).await.map_err(|e| {
                         problem(
                             "dashboard",
-                            &format!("downloading forkrail {}", super::download::version()),
+                            &format!("downloading orbit {}", super::download::version()),
                             format!("{e:#}"),
-                            "forkrail's release couldn't be downloaded.",
-                            "Check this computer's internet connection, then run `forkrail install` again. It carries on from here.",
+                            "orbit's release couldn't be downloaded.",
+                            "Check this computer's internet connection, then run `orbit install` again. It carries on from here.",
                         )
                     })?;
-                    Release::open(&dir).map_err(|e| problem("dashboard", "reading the downloaded release", format!("{e:#}"), "The download is incomplete.", "Run `forkrail install` again."))?
+                    Release::open(&dir).map_err(|e| problem("dashboard", "reading the downloaded release", format!("{e:#}"), "The download is incomplete.", "Run `orbit install` again."))?
                 }
             };
             if let Some(built) = &release.manifest.web_built {
@@ -1234,24 +1234,24 @@ async fn dashboard(cx: &Cx) -> Result<Outputs, Problem> {
     let unpacked = unpacked?;
     let dir = unpacked.to_string_lossy().into_owned();
 
-    forkrail(cx, "dashboard", "giving the dashboard its role and the analytics box", &["project", project, "--role", "forkrail-dashboard", "--egress", "analytics"]).await?;
+    orbit(cx, "dashboard", "giving the dashboard its role and the analytics box", &["project", project, "--role", "orbit-dashboard", "--egress", "analytics"]).await?;
     let deployed = if built {
-        match fresh_build(&unpacked, "forkrail install") {
-            Ok(()) => forkrail(cx, "dashboard", "putting the dashboard online", &["publish", &dir, "--memory", &memory]).await,
-            Err(e) => Err(problem("dashboard", "reading the dashboard's build", e.to_string(), "The release's built dashboard isn't a forkrail build.", "Make the release folder again.")),
+        match fresh_build(&unpacked, "orbit install") {
+            Ok(()) => orbit(cx, "dashboard", "putting the dashboard online", &["publish", &dir, "--memory", &memory]).await,
+            Err(e) => Err(problem("dashboard", "reading the dashboard's build", e.to_string(), "The release's built dashboard isn't a orbit build.", "Make the release folder again.")),
         }
     } else {
-        forkrail(cx, "dashboard", "building and deploying the dashboard", &["deploy", &dir, "--project", project, "--memory", &memory, "--prod"]).await
+        orbit(cx, "dashboard", "building and deploying the dashboard", &["deploy", &dir, "--project", project, "--memory", &memory, "--prod"]).await
     };
     let _ = std::fs::remove_dir_all(&scratch);
     deployed?;
-    forkrail(cx, "dashboard", &format!("serving the dashboard at {host}"), &["domains", "add", &host, project]).await?;
+    orbit(cx, "dashboard", &format!("serving the dashboard at {host}"), &["domains", "add", &host, project]).await?;
     // Builds send their log lines to it from now on, live.
-    forkrail(cx, "dashboard", "saving the dashboard's address", &["dashboard", &cx.record.dashboard_url()]).await?;
-    forkrail(cx, "dashboard", "giving the install its deployment-protection key", &["protection", "setup", "--login", &cx.record.dashboard_url()]).await?;
+    orbit(cx, "dashboard", "saving the dashboard's address", &["dashboard", &cx.record.dashboard_url()]).await?;
+    orbit(cx, "dashboard", "giving the install its deployment-protection key", &["protection", "setup", "--login", &cx.record.dashboard_url()]).await?;
     // The team budget the dashboard shows and the routers keep to: $20 a month to start, growing
     // as it's used until someone sets one; the dashboard itself keeps running at it.
-    forkrail(cx, "dashboard", "setting the team's monthly budget", &["spend", "start"]).await?;
+    orbit(cx, "dashboard", "setting the team's monthly budget", &["spend", "start"]).await?;
     // What the account copied isn't needed any more.
     if let Some(key) = &copied
         && let Some((prefix, _)) = key.rsplit_once('/')
@@ -1303,13 +1303,13 @@ pub(crate) fn fresh_build(dir: &std::path::Path, deployer: &str) -> anyhow::Resu
     let path = dir.join("build.json");
     let mut build: serde_json::Value = serde_json::from_slice(&std::fs::read(&path)?)?;
     let object = build.as_object_mut().ok_or_else(|| anyhow::anyhow!("{} isn't an object", path.display()))?;
-    object.insert("id".into(), forkrail_common::random_hex(4).into());
+    object.insert("id".into(), orbit_common::random_hex(4).into());
     object.insert("deployer".into(), deployer.into());
     std::fs::write(&path, serde_json::to_vec_pretty(&build)?)?;
     Ok(())
 }
 
-/// Spend protection: AWS's own budget on everything forkrail runs, which stops forkrail's functions
+/// Spend protection: AWS's own budget on everything orbit runs, which stops orbit's functions
 /// at its limit, and the cost allocation tag it counts by. Both live in us-east-1, where AWS keeps
 /// budgets and billing, whatever the install's region.
 async fn protection(cx: &Cx) -> Result<Outputs, Problem> {
@@ -1322,9 +1322,9 @@ async fn protection(cx: &Cx) -> Result<Outputs, Problem> {
         Err(said) => {
             let _ = stacks::delete(&billing, "cost-tags").await;
             if said.contains("Linked account") || said.contains("AccessDenied") {
-                cx.report.note("     This account belongs to an AWS organization, where only the organization's main account can turn on the tag forkrail's costs are counted by. So the spending limit counts everything this account spends.");
+                cx.report.note("     This account belongs to an AWS organization, where only the organization's main account can turn on the tag orbit's costs are counted by. So the spending limit counts everything this account spends.");
             } else {
-                cx.report.note(format!("     forkrail's cost tag couldn't be turned on ({}), so the spending limit counts everything this account spends.", super::problem::brief(&said)));
+                cx.report.note(format!("     orbit's cost tag couldn't be turned on ({}), so the spending limit counts everything this account spends.", super::problem::brief(&said)));
             }
             "account"
         }
@@ -1343,19 +1343,19 @@ async fn protection(cx: &Cx) -> Result<Outputs, Problem> {
     } else {
         String::new()
     };
-    let dollars = std::env::var("FORKRAIL_INSTALL_BUDGET").ok().filter(|d| d.parse::<u32>().is_ok()).unwrap_or_else(|| BUDGET_DOLLARS.to_owned());
+    let dollars = std::env::var("ORBIT_INSTALL_BUDGET").ok().filter(|d| d.parse::<u32>().is_ok()).unwrap_or_else(|| BUDGET_DOLLARS.to_owned());
     let config = billing.clone();
     let params = [("Dollars", dollars.clone()), ("AlertEmail", email), ("AlertTopic", topic), ("Scope", scope.to_owned())];
-    cx.call("protection", "applying the CloudFormation stack forkrail-spend-backstop (us-east-1)", || stacks::apply(&config, "spend-backstop", &params)).await?;
+    cx.call("protection", "applying the CloudFormation stack orbit-spend-backstop (us-east-1)", || stacks::apply(&config, "spend-backstop", &params)).await?;
     outputs.insert("budget_dollars".into(), dollars);
     outputs.insert("budget_region".into(), "us-east-1".into());
     outputs.insert("budget_scope".into(), scope.into());
     Ok(outputs)
 }
 
-/// The roles that run code forkrail didn't write (apps, builds, page previews): the alerts topic
+/// The roles that run code orbit didn't write (apps, builds, page previews): the alerts topic
 /// refuses them everything.
-const NEVER_ON_ALERTS: [&str; 3] = [forkrail_common::install::WORKER_ROLE, "forkrail-builder", "forkrail-screenshot"];
+const NEVER_ON_ALERTS: [&str; 3] = [orbit_common::install::WORKER_ROLE, "orbit-builder", "orbit-screenshot"];
 /// Every action on a topic: SNS refuses the `sns:*` wildcard in a topic policy.
 const TOPIC_ACTIONS: [&str; 13] = [
     "sns:Publish",
@@ -1372,11 +1372,11 @@ const TOPIC_ACTIONS: [&str; 13] = [
     "sns:UntagResource",
     "sns:ListTagsForResource",
 ];
-const BUDGETS_SID: &str = "ForkrailBudgetsPublish";
+const BUDGETS_SID: &str = "OrbitBudgetsPublish";
 
 /// The alerts topic's policy, in place of SNS's own (which lets every principal in the account
 /// publish, subscribe and change it): the account's CloudWatch alarms and AWS Budgets publish;
-/// administrators manage it by their own IAM policies; the roles that run code forkrail didn't
+/// administrators manage it by their own IAM policies; the roles that run code orbit didn't
 /// write are refused everything. As deploy/aws/test-env.sh `alerts_topic_policy` gives it, with
 /// Budgets (`let_budgets_publish`) already in. An install made before this has SNS's own policy
 /// on its topic: an upgrade puts this one there in its place.
@@ -1398,7 +1398,7 @@ pub(crate) fn alerts_topic_policy(topic: &str, account: &str, partition: &str) -
             },
             budgets_publish(topic, account, partition),
             {
-                "Sid": "NeverCodeForkrailDidntWrite",
+                "Sid": "NeverCodeOrbitDidntWrite",
                 "Effect": "Deny",
                 "Principal": "*",
                 "Action": TOPIC_ACTIONS,
@@ -1435,7 +1435,7 @@ async fn let_budgets_publish(cx: &Cx, topic: &str) -> Result<(), Problem> {
     let mut policy: serde_json::Value = serde_json::from_str(&current).unwrap_or_else(|_| serde_json::json!({"Version": "2012-10-17", "Statement": []}));
     let statement = budgets_publish(topic, cx.account(), &cx.caller.partition);
     let Some(statements) = policy.get_mut("Statement").and_then(|s| s.as_array_mut()) else {
-        return Err(problem("protection", "reading the alerts topic's policy", current, "The alerts topic's policy isn't one forkrail can read.", "Run `forkrail install` again; if it stops here again, open an issue."));
+        return Err(problem("protection", "reading the alerts topic's policy", current, "The alerts topic's policy isn't one orbit can read.", "Run `orbit install` again; if it stops here again, open an issue."));
     };
     statements.retain(|s| s.get("Sid").and_then(|v| v.as_str()) != Some(SID));
     statements.push(statement);
@@ -1444,27 +1444,27 @@ async fn let_budgets_publish(cx: &Cx, topic: &str) -> Result<(), Problem> {
     Ok(())
 }
 
-/// The monthly budget for everything tagged project=forkrail: the install's fixed cost (about $55)
-/// with room for traffic. `FORKRAIL_INSTALL_BUDGET` changes it.
+/// The monthly budget for everything tagged project=orbit: the install's fixed cost (about $55)
+/// with room for traffic. `ORBIT_INSTALL_BUDGET` changes it.
 pub const BUDGET_DOLLARS: &str = "150";
 
 /// The install's GitHub App, which people sign in to the dashboard with. Made before the steps
 /// (`make_github_app` in mod.rs) and kept in a file until now, when its keys go into SSM.
 /// Without that file (a run with --yes, or one continued on another computer) it's made now:
-/// `forkrail git setup` opens GitHub with the app filled in and waits for the click on Create.
+/// `orbit git setup` opens GitHub with the app filled in and waits for the click on Create.
 async fn github(cx: &Cx) -> Result<Outputs, Problem> {
     let made = super::github_file(cx.account());
     if let Some(file) = made.as_ref().filter(|f| f.is_file()) {
         let path = file.to_string_lossy().into_owned();
-        forkrail(cx, "github", "storing the GitHub App's keys", &["git", "setup", "--from", &path]).await?;
+        orbit(cx, "github", "storing the GitHub App's keys", &["git", "setup", "--from", &path]).await?;
         let _ = std::fs::remove_file(file);
         return Ok(Outputs::new());
     }
     cx.report.send(Event::Open {
         url: String::new(),
-        why: "Last step: a tab opens on GitHub with forkrail's app filled in. Click \"Create GitHub App\"; you'll sign in to the dashboard with it. If no tab opened, the terminal shows the address.".into(),
+        why: "Last step: a tab opens on GitHub with orbit's app filled in. Click \"Create GitHub App\"; you'll sign in to the dashboard with it. If no tab opened, the terminal shows the address.".into(),
     });
-    forkrail(cx, "github", "making the install's GitHub App", &["git", "setup"]).await?;
+    orbit(cx, "github", "making the install's GitHub App", &["git", "setup"]).await?;
     Ok(Outputs::new())
 }
 
@@ -1474,7 +1474,7 @@ mod tests {
 
     #[test]
     fn the_alerts_topic_lets_in_its_alarms_alone() {
-        let topic = "arn:aws:sns:us-east-1:123456789012:forkrail-alerts";
+        let topic = "arn:aws:sns:us-east-1:123456789012:orbit-alerts";
         let policy = alerts_topic_policy(topic, "123456789012", "aws");
         let statements = policy["Statement"].as_array().unwrap();
         // No statement lets in every principal of the account, as SNS's own does.
@@ -1489,7 +1489,7 @@ mod tests {
         assert_eq!(deny["Action"].as_array().unwrap().len(), 13);
         assert_eq!(
             deny["Condition"]["ArnLike"]["aws:PrincipalArn"],
-            serde_json::json!(["arn:aws:iam::123456789012:role/forkrail-worker", "arn:aws:iam::123456789012:role/forkrail-builder", "arn:aws:iam::123456789012:role/forkrail-screenshot"])
+            serde_json::json!(["arn:aws:iam::123456789012:role/orbit-worker", "arn:aws:iam::123456789012:role/orbit-builder", "arn:aws:iam::123456789012:role/orbit-screenshot"])
         );
         // `let_budgets_publish` finds its statement there by its Sid, and puts it back once.
         assert_eq!(statements.iter().filter(|s| s["Sid"] == BUDGETS_SID).count(), 1);
@@ -1516,15 +1516,15 @@ mod tests {
                 .unwrap()
         };
         // analytics.sh's backups rule stays; an older image rule is replaced, not doubled.
-        let rules = with_own_rules(vec![rule("forkrail-box-backups", "backups/", 14), rule("forkrail-optimized-images", "images/", 90)]);
+        let rules = with_own_rules(vec![rule("orbit-box-backups", "backups/", 14), rule("orbit-optimized-images", "images/", 90)]);
         let seen: Vec<(Option<&str>, Option<&str>, Option<i32>)> = rules.iter().map(|r| (r.id(), r.filter().and_then(|f| f.prefix()), r.expiration().and_then(|e| e.days()))).collect();
         assert_eq!(
             seen,
             [
-                (Some("forkrail-box-backups"), Some("backups/"), Some(14)),
-                (Some("forkrail-optimized-images"), Some("images/"), Some(IMAGE_DAYS)),
-                (Some("forkrail-build-caches"), Some("cache/"), Some(CACHE_DAYS)),
-                (Some("forkrail-drain-tests"), Some("state/spend/drain-tests/"), Some(DRAIN_TEST_DAYS)),
+                (Some("orbit-box-backups"), Some("backups/"), Some(14)),
+                (Some("orbit-optimized-images"), Some("images/"), Some(IMAGE_DAYS)),
+                (Some("orbit-build-caches"), Some("cache/"), Some(CACHE_DAYS)),
+                (Some("orbit-drain-tests"), Some("state/spend/drain-tests/"), Some(DRAIN_TEST_DAYS)),
                 (Some(FILES_UPLOADS_RULE), Some("files/"), None),
             ]
         );
@@ -1611,23 +1611,23 @@ mod tests {
     #[test]
     fn a_released_dashboard_is_published_as_a_new_deployment() {
         let dir = crate::package::TempDir::new("web-built-test").unwrap();
-        let built = dir.path().join("forkrail-web-built");
+        let built = dir.path().join("orbit-web-built");
         std::fs::create_dir_all(&built).unwrap();
-        std::fs::write(built.join("build.json"), r#"{"format": 1, "id": "00000000", "project": "forkrail-web", "deployer": "forkrail release"}"#).unwrap();
+        std::fs::write(built.join("build.json"), r#"{"format": 1, "id": "00000000", "project": "orbit-web", "deployer": "orbit release"}"#).unwrap();
         let tarball = dir.path().join("web-built.tar.gz");
         {
             let file = std::fs::File::create(&tarball).unwrap();
             let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(file, flate2::Compression::fast()));
-            tar.append_dir_all("forkrail-web-built", &built).unwrap();
+            tar.append_dir_all("orbit-web-built", &built).unwrap();
             tar.into_inner().unwrap().finish().unwrap();
         }
         let into = dir.path().join("unpacked");
         let top = unpack(&tarball, &into).unwrap();
-        assert_eq!(top, into.join("forkrail-web-built"));
-        fresh_build(&top, "forkrail install").unwrap();
+        assert_eq!(top, into.join("orbit-web-built"));
+        fresh_build(&top, "orbit install").unwrap();
         let build: serde_json::Value = serde_json::from_slice(&std::fs::read(top.join("build.json")).unwrap()).unwrap();
         assert_ne!(build["id"], "00000000");
         assert_eq!(build["id"].as_str().map(str::len), Some(8));
-        assert_eq!((build["project"].as_str(), build["deployer"].as_str()), (Some("forkrail-web"), Some("forkrail install")));
+        assert_eq!((build["project"].as_str(), build["deployer"].as_str()), (Some("orbit-web"), Some("orbit install")));
     }
 }

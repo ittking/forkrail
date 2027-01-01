@@ -44,7 +44,7 @@ export type DocPage = {
   title: string
   /** Its name in the sidebar, when shorter than the title. */
   nav?: string
-  /** The browser tab and search result title, when it should say more than the heading (under ~60 characters with " | forkrail docs"). */
+  /** The browser tab and search result title, when it should say more than the heading (under ~60 characters with " | orbit docs"). */
   seoTitle?: string
   /** The lead under the heading. */
   summary: string

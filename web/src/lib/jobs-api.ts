@@ -13,7 +13,7 @@ import { queryOptions } from '@tanstack/react-query'
 import type { ControlResult } from '../server/control.ts'
 import { JOBS_LOOKS, type JobsOp, type RunDetail, type RunList, type Topic, type TopicDetail, checkJobsOp } from './jobs.ts'
 
-const SAMPLE = process.env.FORKRAIL_DATA === 'sample'
+const SAMPLE = process.env.ORBIT_DATA === 'sample'
 
 type Json = string | number | boolean | null | Json[] | { [k: string]: Json }
 

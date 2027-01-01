@@ -1,4 +1,4 @@
-//! On a server of one's own that's connected to Forkrail Cloud (`forkrail_common::connected`): the
+//! On a server of one's own that's connected to Orbit Cloud (`orbit_common::connected`): the
 //! visitors that Cloud sends here. Off, and everything it says taken off, unless the routing table
 //! names the server's place there.
 //!
@@ -28,9 +28,9 @@ use std::time::{Duration, Instant};
 
 use arc_swap::{ArcSwap, ArcSwapOption};
 use bytes::Bytes;
-use forkrail_common::connected::{APP, CACHING, CLIENT, Connected, ENCODING, HOST, LATE, LateHead, MAY_LEAVE, NEW, PASS, PREFIX, REFUSED, REQUEST, SHARE, TOOK};
-use forkrail_common::firewall::{Cidr, IpSet};
-use forkrail_common::install::DASHBOARD_PROJECT;
+use orbit_common::connected::{APP, CACHING, CLIENT, Connected, ENCODING, HOST, LATE, LateHead, MAY_LEAVE, NEW, PASS, PREFIX, REFUSED, REQUEST, SHARE, TOOK};
+use orbit_common::firewall::{Cidr, IpSet};
+use orbit_common::install::DASHBOARD_PROJECT;
 use http_body_util::BodyExt;
 use hyper::body::{Body, Frame};
 use hyper::header::{ACCEPT_ENCODING, CACHE_CONTROL, HeaderMap, HeaderName, HeaderValue, PRAGMA};
@@ -232,7 +232,7 @@ fn request_id(id: &str) -> bool {
     (8..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
 }
 
-/// The host's first label for `app` (`forkrail_common::connected::APP`): `shop`, or `shop-abc123` for
+/// The host's first label for `app` (`orbit_common::connected::APP`): `shop`, or `shop-abc123` for
 /// `shop/abc123`.
 fn label(app: &str) -> Option<String> {
     let part = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
@@ -300,7 +300,7 @@ impl Visit {
 
 type Answer = Pin<Box<dyn Future<Output = Response<ResponseBody>> + Send>>;
 
-/// An answer that began before the app's (`forkrail_common::connected::LATE`).
+/// An answer that began before the app's (`orbit_common::connected::LATE`).
 struct Late {
     visit: Visit,
     /// Behind a lock that's never waited for: only so that whoever holds the answer may share it.
@@ -413,7 +413,7 @@ fn next_share(share: f64, load: f64, known: f64, new: f64, refused: f64) -> f64 
 
 #[cfg(test)]
 mod tests {
-    use forkrail_common::connected::{command_pass, load_pass, logs_pass, new_key, pass, read_key};
+    use orbit_common::connected::{command_pass, load_pass, logs_pass, new_key, pass, read_key};
 
     use super::*;
 
@@ -426,7 +426,7 @@ mod tests {
     }
 
     fn request(headers: &[(&str, &str)]) -> Request<()> {
-        let mut b = Request::get("/api/x?y=1").header("host", "s-srv1.forkrail.test");
+        let mut b = Request::get("/api/x?y=1").header("host", "s-srv1.orbit.test");
         for (name, value) in headers {
             b = b.header(*name, *value);
         }
@@ -437,9 +437,9 @@ mod tests {
     fn clouds_request_is_the_visitors() {
         let (cloud, pass) = cloud();
         let from_cloud = |pass: &str, app: &str| request(&[(PASS, pass), (APP, app), (HOST, "shop.example.com"), (CLIENT, "203.0.113.9"), (MAY_LEAVE, "1"), (NEW, "1"), ("accept", "*/*"), ("cf-worker", "cloud.example"), ("cache-control", "no-cache"), ("pragma", "no-cache"), (CACHING, "max-age=0"), ("accept-encoding", "br, gzip"), (ENCODING, "gzip"), (REQUEST, "a721cb3d5bb22091")]);
-        for (app, host) in [("shop", "shop.forkrail.internal"), ("shop/abc123", "shop-abc123.forkrail.internal"), ("a.b", "-.forkrail.internal"), ("", "-.forkrail.internal")] {
+        for (app, host) in [("shop", "shop.orbit.internal"), ("shop/abc123", "shop-abc123.orbit.internal"), ("a.b", "-.orbit.internal"), ("", "-.orbit.internal")] {
             let mut req = from_cloud(&pass("srv1"), app);
-            let visit = cloud.take(&mut req, Some("forkrail.internal")).unwrap();
+            let visit = cloud.take(&mut req, Some("orbit.internal")).unwrap();
             assert_eq!(req.headers()["host"], host, "{app}");
             assert_eq!((visit.client.unwrap().ip().to_string().as_str(), &*visit.host, visit.may_leave, visit.new), ("203.0.113.9", "shop.example.com", true, true));
             assert_eq!(visit.request.as_deref(), Some("a721cb3d5bb22091"));
@@ -450,8 +450,8 @@ mod tests {
         // Anybody else's word is only taken off.
         for made_up in ["1", &pass("srv2")] {
             let mut req = from_cloud(made_up, "shop");
-            assert!(cloud.take(&mut req, Some("forkrail.internal")).is_none());
-            assert_eq!(req.headers()["host"], "s-srv1.forkrail.test");
+            assert!(cloud.take(&mut req, Some("orbit.internal")).is_none());
+            assert_eq!(req.headers()["host"], "s-srv1.orbit.test");
             assert_eq!(req.headers().len(), 6);
             assert!(req.extensions().get::<Visit>().is_none());
         }
@@ -459,7 +459,7 @@ mod tests {
         let good = pass("srv1");
         assert!(cloud.is_edge("172.68.1.1".parse().unwrap()) && !cloud.is_edge("203.0.113.9".parse().unwrap()));
         cloud.set(None);
-        assert!(cloud.take(&mut from_cloud(&good, "shop"), Some("forkrail.internal")).is_none());
+        assert!(cloud.take(&mut from_cloud(&good, "shop"), Some("orbit.internal")).is_none());
         assert!(!cloud.is_edge("172.68.1.1".parse().unwrap()));
     }
 
@@ -499,11 +499,11 @@ mod tests {
     #[test]
     fn its_front_is_its_own_name_at_cloud() {
         let cloud = Cloud::default();
-        assert!(!cloud.is_front(None) && !cloud.is_front(Some("s-srv1.forkrail.test")));
+        assert!(!cloud.is_front(None) && !cloud.is_front(Some("s-srv1.orbit.test")));
         cloud.set(Some(&Connected { server: "srv1".into(), ..Default::default() }));
         assert!(!cloud.is_front(None), "a server without a name there, and a connection without one");
-        cloud.set(Some(&Connected { server: "srv1".into(), host: Some("s-srv1.forkrail.test".into()), ..Default::default() }));
-        assert!(cloud.is_front(Some("s-srv1.forkrail.test")) && !cloud.is_front(Some("shop.example.com")) && !cloud.is_front(None));
+        cloud.set(Some(&Connected { server: "srv1".into(), host: Some("s-srv1.orbit.test".into()), ..Default::default() }));
+        assert!(cloud.is_front(Some("s-srv1.orbit.test")) && !cloud.is_front(Some("shop.example.com")) && !cloud.is_front(None));
     }
 
     #[test]

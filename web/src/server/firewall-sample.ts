@@ -1,5 +1,5 @@
 /*
- * The firewall with FORKRAIL_DATA=sample: a configuration per project kept in
+ * The firewall with ORBIT_DATA=sample: a configuration per project kept in
  * this server's memory, changed the way the control function changes the real
  * one (crates/cli/src/firewall.rs: every change a staged version, published,
  * discarded or restored), with its main checks, so the editor can be tried
@@ -424,7 +424,7 @@ function publish(s: State, project: string, which?: string) {
 function test(config: FwConfig, o: Extract<FirewallOp, { op: 'test' }>) {
   let url: URL
   try {
-    url = new URL(o.url, 'https://sample.forkrail.com')
+    url = new URL(o.url, 'https://sample.apps.oopc.cc')
   } catch {
     throw new Error(`${o.url} isn't a URL or a path`)
   }
@@ -595,7 +595,7 @@ function run(project: string, op: FirewallOp, actor: string): unknown {
       checkCidr(op.source_ip)
       const domain = (op.domain ?? '*').trim().toLowerCase() || '*'
       checkHost(domain)
-      if (domain !== '*' && !domain.endsWith(`${project}.acme.dev`) && !domain.endsWith(`${project}.forkrail.com`)) throw new Error(`${domain} isn't one of ${project}'s hosts`)
+      if (domain !== '*' && !domain.endsWith(`${project}.acme.dev`) && !domain.endsWith(`${project}.apps.oopc.cc`)) throw new Error(`${domain} isn't one of ${project}'s hosts`)
       const source = op.source_ip.trim().replace(/\/(32|128)$/, '')
       if (m.system_bypass.some((b) => b.source_ip === source && b.domain === domain)) throw new Error(`${source} is already left alone on ${domain}`)
       if (m.system_bypass.length >= 100) throw new Error(`project ${project} has 100 system bypasses already: remove one first`)
@@ -755,7 +755,7 @@ function minuteRows(project: string, m: number): Row[] {
   if (kept) return kept
   const r = rng(`fw:${project}:${m}`)
   const pop = population(project)
-  const hosts = [`${project}.acme.dev`, `${project}.forkrail.com`]
+  const hosts = [`${project}.acme.dev`, `${project}.apps.oopc.cc`]
   const rows: Row[] = []
   const hour = Math.floor(m / HOUR)
   const add = (c: Client, action: TrafficAction, rule: string, path: string, w = 1, method = 'GET') => {

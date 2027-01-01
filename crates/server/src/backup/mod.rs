@@ -29,12 +29,12 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, bail};
-use forkrail_cli::deploy::Ctx;
-use forkrail_cli::secrets::Secrets;
-use forkrail_cli::state::{now_secs, parse_rfc3339, rfc3339};
-use forkrail_common::boxes::{self, Job};
-use forkrail_common::random_hex;
-use forkrail_local::{Contents, Store};
+use orbit_cli::deploy::Ctx;
+use orbit_cli::secrets::Secrets;
+use orbit_cli::state::{now_secs, parse_rfc3339, rfc3339};
+use orbit_common::boxes::{self, Job};
+use orbit_common::random_hex;
+use orbit_local::{Contents, Store};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
@@ -45,7 +45,7 @@ use seal::Recovery;
 
 const STATE_KEY: &str = "state/server/backups.json";
 /// The access key and the recovery key, sealed as every secret here.
-const SECRET: &str = "/forkrail/server/backups";
+const SECRET: &str = "/orbit/server/backups";
 const FILES: &str = "files/";
 const SETS: &str = "sets/";
 /// A set's list of files, beside it.
@@ -63,9 +63,9 @@ const AT_ONCE: usize = 4;
 const READ: usize = 5;
 const READ_MAX: u64 = 64 << 20;
 /// The settings that the server's owner added, which an install would not bring back.
-const OWN_SETTINGS: [&str; 2] = ["/etc/forkrail/server-more.env", "/etc/forkrail/router-more.env"];
+const OWN_SETTINGS: [&str; 2] = ["/etc/orbit/server-more.env", "/etc/orbit/router-more.env"];
 
-/// What there is to say of the backups, which the dashboard and `forkrail server` show.
+/// What there is to say of the backups, which the dashboard and `orbit server` show.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct State {
@@ -149,7 +149,7 @@ pub struct About {
 }
 
 /// A copy that isn't this server's own backup: of all there is, for the server it moves to
-/// (`forkrail server move`).
+/// (`orbit server move`).
 #[derive(Default)]
 enum Copying {
     #[default]
@@ -188,7 +188,7 @@ impl Backups {
         let mut state = self.state().await?;
         let folder = state.place.as_ref().map(|place| place.folder.clone());
         if let Some(place) = &mut state.place {
-            let above = place.folder.rsplit_once('/').map_or("forkrail", |(above, _)| above);
+            let above = place.folder.rsplit_once('/').map_or("orbit", |(above, _)| above);
             place.folder = format!("{above}/{}-{}", self.name, random_hex(8));
         }
         let brought = Origin { name: from.name.clone(), server: from.about.name.clone(), made: from.about.at, at: now_secs(), folder };
@@ -215,7 +215,7 @@ impl Backups {
         Ok(Some((Bucket::new(place, &secret.access), recovery)))
     }
 
-    /// What the dashboard and `forkrail server` ask (`functions.rs`).
+    /// What the dashboard and `orbit server` ask (`functions.rs`).
     pub async fn answer(self: &Arc<Self>, request: &Value) -> Result<Value> {
         match request["op"].as_str().unwrap_or_default() {
             "backups" => {
@@ -285,7 +285,7 @@ impl Backups {
     async fn set(&self, request: &Value) -> Result<Value> {
         let text = |name: &str| request[name].as_str().map(str::trim).filter(|v| !v.is_empty()).map(str::to_owned);
         let endpoint = text("endpoint").map(|e| if e.contains("://") { e } else { format!("https://{e}") });
-        let above = text("folder").map_or("forkrail".to_owned(), |f| f.trim_matches('/').to_owned());
+        let above = text("folder").map_or("orbit".to_owned(), |f| f.trim_matches('/').to_owned());
         let place = Place {
             region: text("region").unwrap_or_else(|| if endpoint.is_some() { "auto".into() } else { "us-east-1".into() }),
             endpoint,
@@ -352,7 +352,7 @@ impl Backups {
 
     /// Tell the owners, once a day however often it's tried.
     async fn tell(&self, why: &str) {
-        forkrail_cli::events::emit_as(self.ctx, Some(format!("backup-failed-{}", now_secs() / DAY)), crate::notify::BACKUP_FAILED, json!({"error": why})).await;
+        orbit_cli::events::emit_as(self.ctx, Some(format!("backup-failed-{}", now_secs() / DAY)), crate::notify::BACKUP_FAILED, json!({"error": why})).await;
     }
 
     /// Write down how one went, in what's there now: backups may have been turned off meanwhile.
@@ -394,7 +394,7 @@ impl Backups {
         let at = now_secs();
         let name = rfc3339(at).replace(':', "-");
         let copy = Temporary::new(&self.dir, "copy")?;
-        let database = copy.0.join(forkrail_local::FILE);
+        let database = copy.0.join(orbit_local::FILE);
         let (store, to, without) = (self.store.clone(), database.clone(), again(self.ctx));
         let files: BTreeMap<String, u64> = tokio::task::spawn_blocking(move || store.copy(&to, &without)).await?.context("copying the database")?.into_iter().collect();
 
@@ -426,7 +426,7 @@ impl Backups {
 
         let (mut folders, mut without) = (disk::Folders::default(), Vec::new());
         // The one that previews share has a name that no project has.
-        let disks = forkrail_cli::disks::all().await?.into_iter().filter(|d| boxes::valid_id(&d.name)).map(|d| (d.name, d.gb, false));
+        let disks = orbit_cli::disks::all().await?.into_iter().filter(|d| boxes::valid_id(&d.name)).map(|d| (d.name, d.gb, false));
         let postgres = Path::new(boxes::POSTGRES_DATA).exists().then(|| ("Postgres".to_owned(), 0, true));
         for (name, gb, postgres) in disks.chain(postgres) {
             let job = if postgres { Job::ReadPostgres {} } else { Job::ReadDisk { name: name.clone() } };
@@ -445,7 +445,7 @@ impl Backups {
         }
 
         let list = |of: &BTreeMap<String, u64>| of.iter().map(|(file, size)| format!("{file} {size}\n")).collect::<String>();
-        let about = About { version: forkrail_common::connected::release().into(), name: self.name.clone(), base_domain: self.base_domain.clone(), address: self.address.clone(), at, settings: own_settings() };
+        let about = About { version: orbit_common::connected::release().into(), name: self.name.clone(), base_domain: self.base_domain.clone(), address: self.address.clone(), at, settings: own_settings() };
         let mut all = files.clone();
         all.extend(folders.pieces());
         let all = list(&all);
@@ -488,7 +488,7 @@ impl Backups {
         let to = folder.0.clone();
         let (_, mut files, folders) = bucket.get(&format!("{SETS}{name}"), recovery, move |from| unpack(from, &to)).await?;
         files.extend(folders.pieces());
-        let (database, key) = (folder.0.join(forkrail_local::FILE), folder.0.join("store.key"));
+        let (database, key) = (folder.0.join(orbit_local::FILE), folder.0.join("store.key"));
         let has = tokio::task::spawn_blocking(move || Store::check(&database, &key)).await?.map_err(anyhow::Error::msg)?;
         let there = bucket.list(FILES).await?;
         for (file, size) in &files {
@@ -552,7 +552,7 @@ fn listed(list: &str) -> Result<BTreeMap<String, u64>> {
 
 /// The objects a backup leaves out, since they're made again.
 fn again(ctx: &Ctx) -> Vec<(String, &'static str)> {
-    forkrail_cli::install::steps::EXPIRING.iter().map(|(_, prefix, _)| (ctx.install.bucket.clone(), *prefix)).collect()
+    orbit_cli::install::steps::EXPIRING.iter().map(|(_, prefix, _)| (ctx.install.bucket.clone(), *prefix)).collect()
 }
 
 fn own_settings() -> BTreeMap<String, String> {
@@ -615,7 +615,7 @@ fn pack(out: &mut dyn Write, about: &About, key: &Path, list: &str, folders: &di
     add(LIST_FILE, list.as_bytes())?;
     add(FOLDERS_FILE, &serde_json::to_vec(folders)?)?;
     add("store.key", &std::fs::read(key).with_context(|| key.display().to_string())?)?;
-    tar.append_path_with_name(database, forkrail_local::FILE)?;
+    tar.append_path_with_name(database, orbit_local::FILE)?;
     tar.into_inner()?.finish()?;
     Ok(())
 }
@@ -636,7 +636,7 @@ fn unpack(from: &mut dyn Read, to: &Path) -> Result<(About, BTreeMap<String, u64
                 files = Some(listed(&list)?);
             }
             FOLDERS_FILE => folders = serde_json::from_reader(&mut entry)?,
-            "store.key" | forkrail_local::FILE => {
+            "store.key" | orbit_local::FILE => {
                 use std::os::unix::fs::OpenOptionsExt;
                 let mut file = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(to.join(&name))?;
                 std::io::copy(&mut entry, &mut file)?;

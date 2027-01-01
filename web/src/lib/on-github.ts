@@ -1,18 +1,18 @@
 /*
  * A server's builds on GitHub's machines: the workflow a repository needs for it, as
- * `forkrail project NAME --build-on github` prints it (forkrail's crates/cli/src/on_github.rs).
+ * `orbit project NAME --build-on github` prints it (orbit's crates/cli/src/on_github.rs).
  * It holds no secret: GitHub vouches for the run, and the server gives it the push's build.
  */
 
-export const WORKFLOW_PATH = '.github/workflows/forkrail.yml'
+export const WORKFLOW_PATH = '.github/workflows/orbit.yml'
 
 /** The workflow for the dashboard at `origin`, whose server has a processor of Node's type `arch`. */
 export function workflowFile(origin: string, arch: string) {
   const at = origin.replace(/\/+$/, '')
-  return `# Builds each push on GitHub's machines, for the Forkrail server at the
+  return `# Builds each push on GitHub's machines, for the Orbit server at the
 # address below. It has no secrets and can't change the repository: GitHub
 # tells the server whose push this is, and the server gives it that build.
-name: Forkrail
+name: Orbit
 on:
   push:
     branches: ['**']
@@ -25,7 +25,7 @@ jobs:
     runs-on: ${arch === 'arm64' ? 'ubuntu-24.04-arm' : 'ubuntu-latest'}
     timeout-minutes: 60
     steps:
-      - run: curl -fsSL --retry 5 ${at}/_forkrail/build/run.sh | bash -s -- ${at}
+      - run: curl -fsSL --retry 5 ${at}/_orbit/build/run.sh | bash -s -- ${at}
 `
 }
 

@@ -1,6 +1,6 @@
 //! How the server itself is doing, every 15 seconds, as rows of the log store's `host_metrics`: what
 //! Vector's `host_metrics` source writes on AWS's routers (deploy/aws/vector/vector.yaml), by the
-//! same names, read from the kernel's files. Of forkrail's cgroups there's each service and, one row
+//! same names, read from the kernel's files. Of orbit's cgroups there's each service and, one row
 //! together, all the apps' boxes and all the builds'.
 
 use std::fmt::Write as _;
@@ -8,15 +8,15 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use forkrail_logs::Logs;
+use orbit_logs::Logs;
 use serde_json::json;
 use tracing::warn;
 
 const EVERY: Duration = Duration::from_secs(15);
 const CGROUPS: &str = "/sys/fs/cgroup";
-/// The cgroups worth a row: forkrail's own services, one by one, and the slices with the rest.
-const SERVICES: &str = "forkrail.slice/forkrail-core.slice";
-const TOGETHER: [&str; 2] = ["forkrail.slice/forkrail-apps.slice", "forkrail.slice/forkrail-builds.slice"];
+/// The cgroups worth a row: orbit's own services, one by one, and the slices with the rest.
+const SERVICES: &str = "orbit.slice/orbit-core.slice";
+const TOGETHER: [&str; 2] = ["orbit.slice/orbit-apps.slice", "orbit.slice/orbit-builds.slice"];
 /// What `/proc/stat` counts for each processor, in its order.
 const MODES: [&str; 8] = ["user", "nice", "system", "idle", "iowait", "irq", "softirq", "steal"];
 /// The states of `/proc/net/tcp`, by number.
@@ -201,11 +201,11 @@ mod tests {
 
     #[test]
     fn files_kept_in_memory_arent_a_programs() {
-        let dir = std::env::temp_dir().join(format!("forkrail-metrics-{}", forkrail_common::random_hex(6)));
+        let dir = std::env::temp_dir().join(format!("orbit-metrics-{}", orbit_common::random_hex(6)));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("memory.current"), "327000000\n").unwrap();
         std::fs::write(dir.join("memory.stat"), "anon 20000000\nfile 272000000\ninactive_anon 5\ninactive_file 200000000\nactive_file 72000000\n").unwrap();
-        let got = rows(|r| cgroup(r, "forkrail-server", &dir));
+        let got = rows(|r| cgroup(r, "orbit-server", &dir));
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(got.iter().find(|r| r["name"] == "cgroup_memory_current_bytes").unwrap()["value"], 55_000_000.0);
     }

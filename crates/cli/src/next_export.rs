@@ -6,7 +6,7 @@
 //!
 //! - **Pages by their names.** The builder drops `.html` from every page's name, so `/about` is
 //!   `about.html` (`about/index.html` with `trailingSlash`), `/` is `index.html`, and
-//!   `/about.html` is found nowhere. forkrail keeps the names and serves them with `cleanUrls`'
+//!   `/about.html` is found nowhere. orbit keeps the names and serves them with `cleanUrls`'
 //!   lookup, without its redirects, which does the same.
 //! - **Next's own routes.** Its routes manifest's headers, redirects (the trailing slash's among
 //!   them) and rewrites go around the files as the builder converts them, each matched by Next's
@@ -22,12 +22,12 @@
 //! Middleware and API routes don't run in an export, on Vercel either (Next's build says so in its
 //! log). Images: Next refuses an export whose pages use `next/image`'s default loader unless
 //! `images.unoptimized` is set, so its pages never ask for `/_next/image`; Vercel's build passes
-//! there because Next sees it builds on Vercel (`NOW_BUILDER`), which a forkrail build never sets.
+//! there because Next sees it builds on Vercel (`NOW_BUILDER`), which a orbit build never sets.
 
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
-use forkrail_common::rules::{Condition, SourceRoute, convert};
+use orbit_common::rules::{Condition, SourceRoute, convert};
 use serde_json::{Map, Value, json};
 
 use crate::next::{self, NAME};
@@ -212,7 +212,7 @@ fn list(value: Option<&Value>) -> Vec<Value> {
 
 /// A path as a regex matches it literally.
 fn regex_text(path: &str) -> String {
-    forkrail_common::rules::p2r::escape(path).replace("\\/", "/")
+    orbit_common::rules::p2r::escape(path).replace("\\/", "/")
 }
 
 fn text<'a>(item: &'a Value, key: &str, what: &str) -> Result<&'a str> {

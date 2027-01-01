@@ -8,9 +8,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use anyhow::Result;
-use forkrail_common::boxes::POSTGRES_DATA;
-use forkrail_common::install::FUNCTION_PREFIX;
-use forkrail_local::Store;
+use orbit_common::boxes::POSTGRES_DATA;
+use orbit_common::install::FUNCTION_PREFIX;
+use orbit_local::Store;
 use serde_json::{Value, json};
 
 use crate::postgres::Postgres;
@@ -29,9 +29,9 @@ impl Rooms {
     }
 
     /// `{projects: {name: {versions, disk}}, files, logs, databases, shared}`, in bytes. What the
-    /// disk holds beside these is Forkrail and the system.
+    /// disk holds beside these is Orbit and the system.
     pub async fn answer(self: &Arc<Self>) -> Result<Value> {
-        let (this, disks, databases) = (self.clone(), forkrail_cli::disks::all().await.unwrap_or_default(), self.databases().await);
+        let (this, disks, databases) = (self.clone(), orbit_cli::disks::all().await.unwrap_or_default(), self.databases().await);
         let mut room = tokio::task::spawn_blocking(move || this.look()).await??;
         for disk in disks {
             // The one that previews share is the project's too.
@@ -123,7 +123,7 @@ mod tests {
 
     #[test]
     fn a_folder_is_as_large_as_whats_in_it() {
-        let folder = std::env::temp_dir().join(format!("forkrail-room-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("orbit-room-{}", std::process::id()));
         std::fs::create_dir_all(folder.join("a/b")).unwrap();
         std::fs::write(folder.join("a/b/c"), vec![1; 10_000]).unwrap();
         std::os::unix::fs::symlink("/", folder.join("a/root")).unwrap();

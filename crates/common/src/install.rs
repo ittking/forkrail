@@ -1,39 +1,105 @@
-//! One forkrail install: the names everything in it is found by. An install lives in one AWS
+//! One orbit install: the names everything in it is found by. An install lives in one AWS
 //! account, with its state in a bucket in its home region; every other name follows from those, so
 //! the CLI, the router and the setup scripts agree by using these instead of their own literals.
 
-/// Every resource forkrail creates carries this tag, and nothing without it is ever changed: the
+pub const PUBLIC_ORIGIN_ENV: &str = "ORBIT_PUBLIC_ORIGIN";
+pub const CONSOLE_ORIGIN_ENV: &str = "ORBIT_CONSOLE_ORIGIN";
+pub const APPS_DOMAIN_ENV: &str = "ORBIT_APPS_DOMAIN";
+
+/// Explicit public and administrative hosts for a native installation.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ServerDomains {
+    pub public_host: String,
+    pub console_host: String,
+    pub apps_domain: String,
+}
+
+impl ServerDomains {
+    pub fn configured(base: &str, get: impl Fn(&str) -> Option<String>) -> Result<Option<Self>, String> {
+        let get = |key| get(key).filter(|value| !value.is_empty());
+        let apps = get(APPS_DOMAIN_ENV);
+        if apps.as_deref().is_some_and(|apps| apps != base) {
+            return Err("ORBIT_BASE_DOMAIN must equal ORBIT_APPS_DOMAIN".into());
+        }
+        let (public, console) = match (get(PUBLIC_ORIGIN_ENV), get(CONSOLE_ORIGIN_ENV)) {
+            (None, None) => return Ok(None),
+            (Some(public), Some(console)) => (public, console),
+            _ => return Err("set both ORBIT_PUBLIC_ORIGIN and ORBIT_CONSOLE_ORIGIN".into()),
+        };
+        let origin_host = |value: &str, key| {
+            value.strip_prefix("https://")
+                .map(|host| host.strip_suffix('/').unwrap_or(host))
+                .filter(|host| crate::routes::valid_domain(host) && !crate::routes::private_base(host))
+                .map(str::to_owned)
+                .ok_or_else(|| format!("{key} must be an HTTPS origin with a DNS name and no port or path"))
+        };
+        let public_host = origin_host(&public, PUBLIC_ORIGIN_ENV)?;
+        let console_host = origin_host(&console, CONSOLE_ORIGIN_ENV)?;
+        if apps.is_none() || !crate::routes::valid_domain(base) || crate::routes::private_base(base) {
+            return Err("set ORBIT_APPS_DOMAIN and ORBIT_BASE_DOMAIN to the same public DNS name".into());
+        }
+        if public_host == console_host || [public_host.as_str(), console_host.as_str()].into_iter()
+            .any(|host| at_or_below(host, base) || at_or_below(base, host))
+        {
+            return Err("the public and console hosts must be distinct and outside the applications domain".into());
+        }
+        Ok(Some(Self { public_host, console_host, apps_domain: base.to_owned() }))
+    }
+
+    pub fn console_origin(&self) -> String {
+        format!("https://{}", self.console_host)
+    }
+
+    pub fn platform_host(&self, host: &str) -> bool {
+        host == self.public_host || host == self.console_host
+    }
+
+    /// Reserve platform hosts and their namespace, and prevent claims on enclosing domains.
+    /// Exact unrelated names such as vpn.oopc.cc remain assignable.
+    pub fn reserves(&self, name: &str) -> bool {
+        let bare = name.strip_prefix("*.").unwrap_or(name);
+        [self.public_host.as_str(), self.console_host.as_str()].into_iter()
+            .any(|host| at_or_below(host, bare) || at_or_below(bare, host))
+            || at_or_below(&self.apps_domain, bare)
+    }
+}
+
+fn at_or_below(host: &str, parent: &str) -> bool {
+    host == parent || host.strip_suffix(parent).is_some_and(|label| label.ends_with('.'))
+}
+
+/// Every resource orbit creates carries this tag, and nothing without it is ever changed: the
 /// account may run other workloads.
 pub const TAG_KEY: &str = "project";
-pub const TAG_VALUE: &str = "forkrail";
+pub const TAG_VALUE: &str = "orbit";
 /// A project's function also carries its project's name.
-pub const PROJECT_TAG: &str = "forkrail-project";
-/// The role a project's functions run as unless it names its own (`forkrail project --role`).
-pub const WORKER_ROLE: &str = "forkrail-worker";
+pub const PROJECT_TAG: &str = "orbit-project";
+/// The role a project's functions run as unless it names its own (`orbit project --role`).
+pub const WORKER_ROLE: &str = "orbit-worker";
 /// In a function's environment when it runs as [`WORKER_ROLE`]: its runtime then hands the app
 /// none of the role's keys. The role's one right is to read its function's own code caches
 /// (`crate::codecache`), which the runtime does, and anything in the account that
 /// lets every principal in it in (an SNS topic with AWS's default policy) would let the app in too.
-pub const SHARED_ROLE_ENV: &str = "FORKRAIL_SHARED_ROLE";
+pub const SHARED_ROLE_ENV: &str = "ORBIT_SHARED_ROLE";
 /// The names Lambda gives the function role's keys by (a container's credential addresses too):
-/// what a process that runs code forkrail didn't write keeps from it.
+/// what a process that runs code orbit didn't write keeps from it.
 pub const ROLE_KEY_VARS: [&str; 6] = ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_SECURITY_TOKEN", "AWS_CONTAINER_CREDENTIALS_FULL_URI", "AWS_CONTAINER_AUTHORIZATION_TOKEN"];
 
 /// Whether functions given `role` (a name or an ARN; none for the default) run as [`WORKER_ROLE`].
-/// IAM tells role names apart without their case, so neither does this: `Forkrail-Worker` is the same
+/// IAM tells role names apart without their case, so neither does this: `Orbit-Worker` is the same
 /// role, and its keys must stay from the app all the same.
 pub fn shared_role(role: Option<&str>) -> bool {
     role.is_none_or(|r| r.rsplit('/').next().is_some_and(|name| name.eq_ignore_ascii_case(WORKER_ROLE)))
 }
 pub const DEFAULT_HOME_REGION: &str = "us-east-1";
 /// Every function's environment names the install's home region, where its state is.
-pub const HOME_REGION_ENV: &str = "FORKRAIL_HOME_REGION";
+pub const HOME_REGION_ENV: &str = "ORBIT_HOME_REGION";
 
 /// State, in the install's bucket.
 pub const ROUTES_KEY: &str = "state/routes.json";
 pub const SETTINGS_KEY: &str = "state/settings.json";
 /// The release the install runs, the one it ran before, and the oldest CLI that may change it
-/// (crates/cli/src/install/upgrade.rs `Installed`): written by `forkrail install` and `forkrail
+/// (crates/cli/src/install/upgrade.rs `Installed`): written by `orbit install` and `orbit
 /// upgrade` alone, read by the CLI and the dashboard.
 pub const RELEASE_KEY: &str = "state/release.json";
 /// The latest upgrade's progress (upgrade.rs `Run`), which the dashboard shows.
@@ -42,54 +108,54 @@ pub const UPGRADE_KEY: &str = "state/upgrade.json";
 pub const REFUSED_KEY: &str = "state/upgrade-refused.json";
 /// The install's upgrader (deploy/install/upgrade.yaml): control's code, run with the rights an
 /// upgrade needs, started by control when an owner presses Upgrade in the dashboard.
-pub const UPGRADER_FUNCTION: &str = "forkrail-upgrade";
+pub const UPGRADER_FUNCTION: &str = "orbit-upgrade";
 pub const PROJECTS_PREFIX: &str = "state/projects/";
 pub const CERTS_PREFIX: &str = "state/certs/";
 pub const ANALYTICS_ENDPOINT_KEY: &str = "state/analytics/endpoint.json";
 pub const ANALYTICS_CERT_KEY: &str = "state/analytics/ca.pem";
 
 /// Secrets, as SSM SecureStrings in the home region.
-pub const CLICKHOUSE_READER_PARAM: &str = "/forkrail/clickhouse/reader";
-pub const CLICKHOUSE_BUILDLOG_PARAM: &str = "/forkrail/clickhouse/buildlog";
-pub const CLOUDFLARE_TOKEN_PARAM: &str = "/forkrail/cloudflare-api-token";
+pub const CLICKHOUSE_READER_PARAM: &str = "/orbit/clickhouse/reader";
+pub const CLICKHOUSE_BUILDLOG_PARAM: &str = "/orbit/clickhouse/buildlog";
+pub const CLOUDFLARE_TOKEN_PARAM: &str = "/orbit/cloudflare-api-token";
 /// The routers' shared key for the firewall's challenge passes: 32 random bytes as hex
 /// (SecureString), made by `test-env.sh push` if missing.
-pub const CHALLENGE_KEY_PARAM: &str = "/forkrail/router/challenge-key";
+pub const CHALLENGE_KEY_PARAM: &str = "/orbit/router/challenge-key";
 /// The secret a CloudFront distribution in front of the routers sends them (the router's
-/// `front.rs`): made by `deploy/aws/cloudfront.sh`, read only where `FORKRAIL_CLOUDFRONT_SECRET_PARAM`
+/// `front.rs`): made by `deploy/aws/cloudfront.sh`, read only where `ORBIT_CLOUDFRONT_SECRET_PARAM`
 /// names it.
-pub const CLOUDFRONT_SECRET_PARAM: &str = "/forkrail/router/cloudfront-secret";
-/// A server's own private key at Forkrail Cloud (`connected`), which it opens its live link with.
-pub const CLOUD_KEY_PARAM: &str = "/forkrail/router/cloud-key";
+pub const CLOUDFRONT_SECRET_PARAM: &str = "/orbit/router/cloudfront-secret";
+/// A server's own private key at Orbit Cloud (`connected`), which it opens its live link with.
+pub const CLOUD_KEY_PARAM: &str = "/orbit/router/cloud-key";
 /// The routers' shared key for their link, over which pages go between them (the router's
 /// `cache/peers.rs`): 32 random bytes as hex (SecureString), made by `test-env.sh push` if missing.
-pub const PEER_KEY_PARAM: &str = "/forkrail/router/peer-key";
+pub const PEER_KEY_PARAM: &str = "/orbit/router/peer-key";
 /// Projects' env var values, one SecureString each under `<prefix><project>/<target>/<KEY>`, and
 /// previews' values for one Git branch under `<prefix><project>/branches/<branch>/<KEY>`
 /// ([`env_branch_dir`]).
-pub const ENV_PARAM_PREFIX: &str = "/forkrail/env/";
+pub const ENV_PARAM_PREFIX: &str = "/orbit/env/";
 /// The KMS key that encrypts env var values, in every region with functions
 /// (deploy/install/secrets.yaml): the parameters, and the functions' environments.
-pub const ENV_KEY_ALIAS: &str = "alias/forkrail-env";
+pub const ENV_KEY_ALIAS: &str = "alias/orbit-env";
 
 /// The dashboard's own parameters. Its secrets among them are SecureStrings under
 /// [`ENV_KEY_ALIAS`], and the dashboard's role may decrypt what's under this prefix and nothing
 /// else (deploy/aws/dashboard.sh), so a project's env var values stay out of its reach.
-pub const WEB_PARAM_PREFIX: &str = "/forkrail/web/";
+pub const WEB_PARAM_PREFIX: &str = "/orbit/web/";
 /// The password of the dashboard's Postgres user (deploy/aws/analytics.sh postgres makes it).
-pub const POSTGRES_PASSWORD_PARAM: &str = "/forkrail/web/postgres";
+pub const POSTGRES_PASSWORD_PARAM: &str = "/orbit/web/postgres";
 /// The install's GitHub App, for signing in: its OAuth client secret, and the secret GitHub signs
 /// webhooks with.
-pub const GITHUB_CLIENT_SECRET_PARAM: &str = "/forkrail/web/github-client-secret";
-pub const GITHUB_WEBHOOK_SECRET_PARAM: &str = "/forkrail/web/github-webhook-secret";
+pub const GITHUB_CLIENT_SECRET_PARAM: &str = "/orbit/web/github-client-secret";
+pub const GITHUB_WEBHOOK_SECRET_PARAM: &str = "/orbit/web/github-webhook-secret";
 /// Who owns the install, as GitHub accounts (plain JSON, not a secret): they can always sign in,
-/// and only someone with the AWS account can change the list (`forkrail owners`).
-pub const OWNERS_PARAM: &str = "/forkrail/web/owners";
+/// and only someone with the AWS account can change the list (`orbit owners`).
+pub const OWNERS_PARAM: &str = "/orbit/web/owners";
 /// The GitHub App itself (plain JSON: id, slug, client id, addresses), which the dashboard reads.
-pub const GITHUB_APP_PARAM: &str = "/forkrail/github/app";
+pub const GITHUB_APP_PARAM: &str = "/orbit/github/app";
 /// The app's private key, which signs requests for repository tokens. Outside the dashboard's
 /// prefix on purpose: the dashboard can't read it.
-pub const GITHUB_PRIVATE_KEY_PARAM: &str = "/forkrail/github/private-key";
+pub const GITHUB_PRIVATE_KEY_PARAM: &str = "/orbit/github/private-key";
 
 /// The SSM parameter holding one env var's value. `target` is a target's name, or a branch's
 /// [`env_branch_dir`].
@@ -135,14 +201,14 @@ pub fn cancel_key(id: &str) -> String {
 }
 
 /// Where the install says where its project files and deployment records are kept
-/// (`forkrail state mode`): in the bucket, or in its table (deploy/install/state.yaml). Missing,
+/// (`orbit state mode`): in the bucket, or in its table (deploy/install/state.yaml). Missing,
 /// the bucket.
 pub const STORE_KEY: &str = "state/store.json";
 /// The table that holds project files and deployment records, one item each, and the KMS key it's
 /// encrypted with: only the control function, the dashboard and the install's administrators may
 /// read or write it (its resource policy).
-pub const STATE_TABLE: &str = "forkrail-state";
-pub const STATE_KEY_ALIAS: &str = "alias/forkrail-state";
+pub const STATE_TABLE: &str = "orbit-state";
+pub const STATE_KEY_ALIAS: &str = "alias/orbit-state";
 /// The table's indexes: every item of a kind (`project`, `deployment`) by key, carrying only its
 /// version; and a project's deployments by when they were made, in full.
 pub const BY_KIND_INDEX: &str = "by-kind";
@@ -187,18 +253,18 @@ pub fn cert_status_key(domain: &str) -> String {
 }
 
 /// What every project function's name starts with.
-pub const FUNCTION_PREFIX: &str = "forkrail-app-";
+pub const FUNCTION_PREFIX: &str = "orbit-app-";
 
-/// Written while `forkrail sweep --yes` deletes static files, `{"until": <unix seconds>}`: a deploy
+/// Written while `orbit sweep --yes` deletes static files, `{"until": <unix seconds>}`: a deploy
 /// that sees it uploads every static file of its build instead of skipping those already there.
 pub const SWEEP_KEY: &str = "state/sweep.json";
 
 /// The dashboard's own table (deploy/install/web.yaml): its sign-ins, and what it keeps per project
 /// (a protection password, bypass names, share links under `protection#<project>`).
-pub const WEB_TABLE: &str = "forkrail-web";
+pub const WEB_TABLE: &str = "orbit-web";
 
 /// The dashboard's own project (deploy/aws/dashboard.sh): never deleted from the dashboard or the CLI.
-pub const DASHBOARD_PROJECT: &str = "forkrail-web";
+pub const DASHBOARD_PROJECT: &str = "orbit-web";
 
 /// Where the dashboard keeps a deployment's page preview: `previews/<project>/<id>.json` and `.jpg`.
 pub fn previews_prefix(project: &str) -> String {
@@ -212,31 +278,31 @@ pub fn function_name(project: &str) -> String {
 
 /// The builder (deploy/install/builder.yaml): the Lambda function remote builds run in, and the
 /// SNS topic Lambda reports each build's end to, which the control function listens on.
-pub const BUILDER_FUNCTION: &str = "forkrail-builder";
+pub const BUILDER_FUNCTION: &str = "orbit-builder";
 /// On a server of one's own, what only it has is asked of this one: its backups (crates/server).
-pub const SERVER_FUNCTION: &str = "forkrail-server";
+pub const SERVER_FUNCTION: &str = "orbit-server";
 /// The builder with more memory (builder.yaml `LargeMemorySize`): a build that ran out of the
 /// builder's memory is sent to it once, and its project's builds start there from then on.
-pub const BUILDER_LARGE_FUNCTION: &str = "forkrail-builder-large";
+pub const BUILDER_LARGE_FUNCTION: &str = "orbit-builder-large";
 /// The queue events go to (what happens to deployments, attacks, certificates), and the function
 /// that takes them from it: to the team's webhooks, its members' notifications and their email
 /// (deploy/install/notify.yaml, deploy/notify).
-pub const EVENTS_QUEUE: &str = "forkrail-events";
+pub const EVENTS_QUEUE: &str = "orbit-events";
 /// The queue of projects to pause for their spending (deploy/install/control.yaml).
-pub const SPEND_QUEUE: &str = "forkrail-spend";
-pub const NOTIFY_FUNCTION: &str = "forkrail-notify";
-pub const BUILDS_TOPIC: &str = "forkrail-builds";
+pub const SPEND_QUEUE: &str = "orbit-spend";
+pub const NOTIFY_FUNCTION: &str = "orbit-notify";
+pub const BUILDS_TOPIC: &str = "orbit-builds";
 
-/// forkrail's own functions besides the builders, which run for the team but outside any router:
+/// orbit's own functions besides the builders, which run for the team but outside any router:
 /// control (deploys, promotes, the dashboard's actions), the notifier, the spend guard, and the
 /// one that activates the cost allocation tag. The guard counts their time toward the team budget.
-pub const CONTROL_FUNCTION: &str = "forkrail-control";
-pub const GUARD_FUNCTION: &str = "forkrail-guard";
-pub const COST_TAGS_FUNCTION: &str = "forkrail-cost-tags";
+pub const CONTROL_FUNCTION: &str = "orbit-control";
+pub const GUARD_FUNCTION: &str = "orbit-guard";
+pub const COST_TAGS_FUNCTION: &str = "orbit-cost-tags";
 pub const OWN_FUNCTIONS: [&str; 4] = [CONTROL_FUNCTION, NOTIFY_FUNCTION, GUARD_FUNCTION, COST_TAGS_FUNCTION];
 /// The registry the builder's images are kept in (deploy/aws/builder.sh).
-pub const BUILDER_REPOSITORY: &str = "forkrail-builder";
-/// What the guard counted of forkrail's own costs this month, from AWS's numbers (storage, the
+pub const BUILDER_REPOSITORY: &str = "orbit-builder";
+/// What the guard counted of orbit's own costs this month, from AWS's numbers (storage, the
 /// tables, its own functions): the routers and the dashboard add it to the team's spend.
 pub const OWN_SPEND_KEY: &str = "state/spend/own.json";
 
@@ -266,7 +332,7 @@ pub fn next_cache_key(project: &str, target: &str) -> String {
 
 /// The state bucket, unless the install names its own.
 pub fn default_bucket(account: &str) -> String {
-    format!("forkrail-artifacts-{account}")
+    format!("orbit-artifacts-{account}")
 }
 
 /// The bucket Lambda in `region` reads packages from, and the router there reads static files from:
@@ -362,39 +428,39 @@ mod tests {
     #[test]
     fn names_are_unchanged() {
         let install = Install::new("123456789012", "aws", "us-east-1", None);
-        assert_eq!(install.bucket, "forkrail-artifacts-123456789012");
-        assert_eq!(install.code_bucket("us-east-1"), "forkrail-artifacts-123456789012");
-        assert_eq!(install.code_bucket("us-west-1"), "forkrail-artifacts-123456789012-us-west-1");
-        assert_eq!(install.role_arn(None), "arn:aws:iam::123456789012:role/forkrail-worker");
-        assert_eq!(install.role_arn(Some("forkrail-dashboard")), "arn:aws:iam::123456789012:role/forkrail-dashboard");
+        assert_eq!(install.bucket, "orbit-artifacts-123456789012");
+        assert_eq!(install.code_bucket("us-east-1"), "orbit-artifacts-123456789012");
+        assert_eq!(install.code_bucket("us-west-1"), "orbit-artifacts-123456789012-us-west-1");
+        assert_eq!(install.role_arn(None), "arn:aws:iam::123456789012:role/orbit-worker");
+        assert_eq!(install.role_arn(Some("orbit-dashboard")), "arn:aws:iam::123456789012:role/orbit-dashboard");
         assert_eq!(install.role_arn(Some("arn:aws:iam::2:role/x")), "arn:aws:iam::2:role/x");
-        assert_eq!(function_name("pyapp"), "forkrail-app-pyapp");
+        assert_eq!(function_name("pyapp"), "orbit-app-pyapp");
         assert_eq!(project_key("pyapp"), "state/projects/pyapp.json");
         assert_eq!(deployment_key("a1b2c3d4"), "state/deployments/a1b2c3d4.json");
         assert_eq!(cert_key("api.example.com"), "state/certs/api.example.com/cert.pem");
         assert_eq!(lock_key("pyapp"), "state/locks/pyapp.json");
-        assert_eq!(env_param("pyapp", "preview", "GREETING"), "/forkrail/env/pyapp/preview/GREETING");
-        assert_eq!(env_param("pyapp", &env_branch_dir("feature/logs"), "GREETING"), "/forkrail/env/pyapp/branches/feature_2Flogs/GREETING");
+        assert_eq!(env_param("pyapp", "preview", "GREETING"), "/orbit/env/pyapp/preview/GREETING");
+        assert_eq!(env_param("pyapp", &env_branch_dir("feature/logs"), "GREETING"), "/orbit/env/pyapp/branches/feature_2Flogs/GREETING");
         assert_eq!(env_branch_dir("Fix-1.2"), "branches/Fix-1.2");
         // `_` is escaped too, so `a_2Fb` and `a/b` stay apart; bytes beyond ASCII one by one.
         assert_eq!(env_branch_dir("a_2Fb"), "branches/a_5F2Fb");
         assert_eq!(env_branch_dir("dependabot/npm_and_yarn/é"), "branches/dependabot_2Fnpm_5Fand_5Fyarn_2F_C3_A9");
-        assert_eq!((TAG_KEY, TAG_VALUE, PROJECT_TAG), ("project", "forkrail", "forkrail-project"));
-        assert_eq!((BUILDER_FUNCTION, BUILDS_TOPIC), ("forkrail-builder", "forkrail-builds"));
+        assert_eq!((TAG_KEY, TAG_VALUE, PROJECT_TAG), ("project", "orbit", "orbit-project"));
+        assert_eq!((BUILDER_FUNCTION, BUILDS_TOPIC), ("orbit-builder", "orbit-builds"));
         assert_eq!(upload_key("pyapp", "ab"), "uploads/pyapp/ab.zip");
         assert_eq!(build_key("pyapp", "a1b2c3d4", "order.json"), "builds/pyapp/a1b2c3d4/order.json");
         assert_eq!(cache_key("pyapp", "preview"), "cache/pyapp/preview.tar.zst");
         assert_eq!(next_cache_key("shop", "production"), "cache/shop/production.next.tar.zst");
         assert_eq!(
             (POSTGRES_PASSWORD_PARAM, GITHUB_CLIENT_SECRET_PARAM, GITHUB_WEBHOOK_SECRET_PARAM, OWNERS_PARAM),
-            ("/forkrail/web/postgres", "/forkrail/web/github-client-secret", "/forkrail/web/github-webhook-secret", "/forkrail/web/owners")
+            ("/orbit/web/postgres", "/orbit/web/github-client-secret", "/orbit/web/github-webhook-secret", "/orbit/web/owners")
         );
         for name in [POSTGRES_PASSWORD_PARAM, GITHUB_CLIENT_SECRET_PARAM, GITHUB_WEBHOOK_SECRET_PARAM, OWNERS_PARAM] {
             assert!(name.starts_with(WEB_PARAM_PREFIX), "{name} must be under the dashboard's prefix");
         }
-        assert_eq!((GITHUB_APP_PARAM, GITHUB_PRIVATE_KEY_PARAM), ("/forkrail/github/app", "/forkrail/github/private-key"));
+        assert_eq!((GITHUB_APP_PARAM, GITHUB_PRIVATE_KEY_PARAM), ("/orbit/github/app", "/orbit/github/private-key"));
         assert!(!GITHUB_PRIVATE_KEY_PARAM.starts_with(WEB_PARAM_PREFIX), "the dashboard must not read the app's private key");
-        assert_eq!((STORE_KEY, STATE_TABLE, STATE_KEY_ALIAS), ("state/store.json", "forkrail-state", "alias/forkrail-state"));
+        assert_eq!((STORE_KEY, STATE_TABLE, STATE_KEY_ALIAS), ("state/store.json", "orbit-state", "alias/orbit-state"));
         assert_eq!((BY_KIND_INDEX, BY_PROJECT_INDEX), ("by-kind", "by-project"));
         assert_eq!(cancel_key("a1b2c3d4"), "state/deployments/a1b2c3d4.cancel");
     }
@@ -430,7 +496,7 @@ mod tests {
     fn other_buckets_and_partitions() {
         let install = Install::new("1", "aws-cn", "cn-north-1", Some("mine"));
         assert_eq!(install.code_bucket("cn-northwest-1"), "mine-cn-northwest-1");
-        assert_eq!(install.role_arn(None), "arn:aws-cn:iam::1:role/forkrail-worker");
+        assert_eq!(install.role_arn(None), "arn:aws-cn:iam::1:role/orbit-worker");
         assert_eq!(partition_of("arn:aws:sts::1:assumed-role/r/s"), Some("aws"));
         assert_eq!(partition_of("arn:aws-us-gov:iam::1:user/u"), Some("aws-us-gov"));
         assert_eq!(partition_of("not an arn"), None);
@@ -438,11 +504,50 @@ mod tests {
 
     #[test]
     fn which_roles_are_the_shared_one() {
-        for shared in [None, Some("forkrail-worker"), Some("arn:aws:iam::1:role/forkrail-worker"), Some("arn:aws:iam::1:role/a/path/forkrail-worker"), Some("Forkrail-Worker"), Some("arn:aws:iam::1:role/FORKRAIL-WORKER")] {
+        for shared in [None, Some("orbit-worker"), Some("arn:aws:iam::1:role/orbit-worker"), Some("arn:aws:iam::1:role/a/path/orbit-worker"), Some("Orbit-Worker"), Some("arn:aws:iam::1:role/ORBIT-WORKER")] {
             assert!(shared_role(shared), "{shared:?}");
         }
-        for own in [Some("forkrail-dashboard"), Some("arn:aws:iam::1:role/forkrail-worker-2"), Some("arn:aws:iam::1:role/my-forkrail-worker"), Some("")] {
+        for own in [Some("orbit-dashboard"), Some("arn:aws:iam::1:role/orbit-worker-2"), Some("arn:aws:iam::1:role/my-orbit-worker"), Some("")] {
             assert!(!shared_role(own), "{own:?}");
         }
+    }
+}
+
+#[cfg(test)]
+mod server_domain_tests {
+    use super::*;
+
+    #[test]
+    fn native_domains_reserve_platform_hosts_and_enclosing_zones() {
+        let domains = ServerDomains::configured("apps.oopc.cc", |key| Some(match key {
+            PUBLIC_ORIGIN_ENV => "https://orbit.oopc.cc",
+            CONSOLE_ORIGIN_ENV => "https://console.orbit.oopc.cc/",
+            APPS_DOMAIN_ENV => "apps.oopc.cc",
+            _ => return None,
+        }.to_owned())).unwrap().unwrap();
+        assert_eq!(domains.console_origin(), "https://console.orbit.oopc.cc");
+        for reserved in ["oopc.cc", "*.oopc.cc", "*.orbit.oopc.cc", "orbit.oopc.cc", "console.orbit.oopc.cc", "apps.oopc.cc", "*.apps.oopc.cc"] {
+            assert!(domains.reserves(reserved), "{reserved}");
+        }
+        for allowed in ["vpn.oopc.cc", "shop.apps.oopc.cc", "*.shop.net", "fake-orbit.oopc.cc"] {
+            assert!(!domains.reserves(allowed), "{allowed}");
+        }
+    }
+
+    #[test]
+    fn native_domains_require_separate_https_origins_and_a_matching_apps_base() {
+        let config = |console: &str, apps: &str| ServerDomains::configured("apps.oopc.cc", |key| Some(match key {
+            PUBLIC_ORIGIN_ENV => "https://orbit.oopc.cc",
+            CONSOLE_ORIGIN_ENV => console,
+            APPS_DOMAIN_ENV => apps,
+            _ => return None,
+        }.to_owned()));
+        for invalid in ["https://orbit.oopc.cc", "https://console.apps.oopc.cc", "http://console.orbit.oopc.cc",
+            "https://console.orbit.oopc.cc:4747", "https://console.orbit.oopc.cc/sign-in",
+            "https://someone@console.orbit.oopc.cc", "https://console.orbit.oopc.cc?query",
+        ] {
+            assert!(config(invalid, "apps.oopc.cc").is_err(), "{invalid}");
+        }
+        assert!(config("https://console.orbit.oopc.cc", "other.oopc.cc").is_err());
     }
 }

@@ -1,7 +1,7 @@
-# forkrail shim for Python apps. The runtime runs `python3 shim.py ENTRY`, where ENTRY is an ASGI
+# orbit shim for Python apps. The runtime runs `python3 shim.py ENTRY`, where ENTRY is an ASGI
 # or WSGI app's file and attribute the way Vercel finds it: `api/main.py` for its `app`, or
 # `mysite/wsgi.py:application`. The app's code is never changed. Like the Node shim, it talks to
-# the runtime with JSON lines on the fd in FORKRAIL_CONTROL_FD.
+# the runtime with JSON lines on the fd in ORBIT_CONTROL_FD.
 #
 # - Serves the app with uvicorn on 127.0.0.1:$PORT, imported the way `uvicorn api.main:app` would,
 #   with the app directory (the working directory) first on the import path. It reports where it
@@ -26,19 +26,19 @@
 #   lines written outside any request (a plain thread's `print` writes its text, then "\n"): a
 #   line's start is held back until its end comes (or a second passes), so no request's line lands
 #   in the middle of it and is lost to it.
-# - Stamps each answer with the id of the request it answers (`x-forkrail-reply-to`), which the
+# - Stamps each answer with the id of the request it answers (`x-orbit-reply-to`), which the
 #   runtime checks and takes off, and answers a request whose app failed before answering with its
 #   own 500 (uvicorn's would have no stamp).
 # - Reports each outgoing HTTP call the app makes (curl_cffi, requests, httpx, aiohttp, urllib),
 #   with the request it was made for: method, URL, status or error, start, duration and size, as
 #   a `fetch` message on the control fd. The router masks the URL's secrets before it logs it.
 #   The clients are patched as they're imported, so an app that never imports one pays nothing.
-# - Carries the loop guard's mark (`x-forkrail-loop`, from the request being served) on each such
+# - Carries the loop guard's mark (`x-orbit-loop`, from the request being served) on each such
 #   call to one of the install's own hosts, and on no other call, so the router can stop a chain
 #   of calls back to the install (crates/router/src/loops.rs). The hosts are in the file
-#   FORKRAIL_OWN_HOSTS_FILE names, which the runtime rewrites when the router's list changes.
+#   ORBIT_OWN_HOSTS_FILE names, which the runtime rewrites when the router's list changes.
 # - Adds the matched route's template (`/items/{item_id}`, from Starlette's scope) to each
-#   response as `x-forkrail-route`, which the router logs and takes off.
+#   response as `x-orbit-route`, which the router logs and takes off.
 #
 # An exception in a request doesn't kill a Python app (uvicorn answers 500), so unlike the Node
 # shim it has no uncaught errors to report. If the process dies anyway (out of memory, a crash in
@@ -60,12 +60,12 @@ import time
 import uvicorn
 from uvicorn.importer import import_from_string
 
-control = int(os.environ.get("FORKRAIL_CONTROL_FD") or 0) or None
+control = int(os.environ.get("ORBIT_CONTROL_FD") or 0) or None
 runtime = os.getppid()
-request_id = contextvars.ContextVar("forkrail_request_id", default=None)
+request_id = contextvars.ContextVar("orbit_request_id", default=None)
 # The loop guard's mark of the request being served, set beside its id.
-loop_mark = contextvars.ContextVar("forkrail_loop_mark", default=None)
-LOOP_HEADER = "x-forkrail-loop"
+loop_mark = contextvars.ContextVar("orbit_loop_mark", default=None)
+LOOP_HEADER = "x-orbit-loop"
 TAG_START, TAG_END = "\x1e", "\x1f"
 
 
@@ -202,7 +202,7 @@ def body_size(response, streamed):
     return len(content) if isinstance(content, (bytes, bytearray)) else None
 
 
-OWN_HOSTS_FILE = os.environ.get("FORKRAIL_OWN_HOSTS_FILE")
+OWN_HOSTS_FILE = os.environ.get("ORBIT_OWN_HOSTS_FILE")
 _own = {"checked": 0.0, "mtime": None, "names": frozenset(), "domains": ()}
 
 
@@ -325,7 +325,7 @@ def timed(fn, describe, outcome, inject=None):
             after(response, method, url, streamed, started, t0)
             return response
 
-    wrapper.__forkrail__ = True
+    wrapper.__orbit__ = True
     return wrapper
 
 
@@ -335,7 +335,7 @@ def arg(args, kwargs, index, name, default=None):
 
 def patch(cls, name, describe, outcome, inject=None):
     fn = getattr(cls, name, None)
-    if fn is not None and not getattr(fn, "__forkrail__", False):
+    if fn is not None and not getattr(fn, "__orbit__", False):
         setattr(cls, name, timed(fn, describe, outcome, inject))
 
 
@@ -467,7 +467,7 @@ def apply_patch(module):
     try:
         PATCHES[module.__name__](module)
     except Exception as e:  # A client's internals changed: leave it be, and say so.
-        print(f"forkrail: not timing {module.__name__}'s calls: {type(e).__name__}: {e}", file=sys.stderr)
+        print(f"orbit: not timing {module.__name__}'s calls: {type(e).__name__}: {e}", file=sys.stderr)
 
 
 class PatchingLoader(importlib.abc.Loader):
@@ -513,7 +513,7 @@ def route_header(scope):
     if not isinstance(path, str) or not path:
         return None
     value = path.replace("\r", "").replace("\n", "")[:256]
-    return (b"x-forkrail-route", value.encode("latin-1", "replace"))
+    return (b"x-orbit-route", value.encode("latin-1", "replace"))
 
 
 class Server(uvicorn.Server):
@@ -532,7 +532,7 @@ def watch_runtime():
 
 
 # On every answer: the id of the request it answers (see the top).
-REPLY_HEADER = b"x-forkrail-reply-to"
+REPLY_HEADER = b"x-orbit-reply-to"
 
 
 class KeepConnection:
@@ -547,8 +547,8 @@ class KeepConnection:
     async def __call__(self, scope, receive, send):
         if scope["type"] not in ("http", "websocket"):
             return await self.app(scope, receive, send)
-        rid = next((v.decode("latin-1") for k, v in scope.get("headers", ()) if k == b"x-forkrail-request-id"), None)
-        mark = next((v.decode("latin-1") for k, v in scope.get("headers", ()) if k == b"x-forkrail-loop"), None)
+        rid = next((v.decode("latin-1") for k, v in scope.get("headers", ()) if k == b"x-orbit-request-id"), None)
+        mark = next((v.decode("latin-1") for k, v in scope.get("headers", ()) if k == b"x-orbit-loop"), None)
         token, marked = request_id.set(rid), loop_mark.set(mark)
         try:
             if scope["type"] == "websocket":
@@ -619,7 +619,7 @@ def tagged_wsgi(app):
     context. The response is iterated in the request's context too, for apps that stream."""
 
     def call(environ, start_response):
-        rid, mark = environ.get("HTTP_X_FORKRAIL_REQUEST_ID"), environ.get("HTTP_X_FORKRAIL_LOOP")
+        rid, mark = environ.get("HTTP_X_ORBIT_REQUEST_ID"), environ.get("HTTP_X_ORBIT_LOOP")
         token, marked = request_id.set(rid), loop_mark.set(mark)
         try:
             body = app(environ, start_response)
@@ -699,15 +699,15 @@ def asgi3(app):
 #
 # A deployment of them is one Python app: the build writes FUNCTIONS_ENTRY (crates/cli/src/
 # pyfns.rs), whose FUNCTIONS lists them, each with its file and URL paths. One ASGI app takes every
-# request and runs the function the router's routes reached (`x-forkrail-function`), else the one
+# request and runs the function the router's routes reached (`x-orbit-function`), else the one
 # the path is. A function's file is imported on its first request, so one that fails to import
 # fails only its own requests. As Vercel's Python runtime finds it, a file serves:
 # - a `handler` (or `Handler`) class, a subclass of http.server.BaseHTTPRequestHandler: run in an
 #   HTTP server of its own on a loopback port, which each request is passed to and answered from;
 # - an `app` (or `application`): ASGI (its lifespan started when it's loaded), else WSGI.
 
-FUNCTIONS_ENTRY = ".forkrail/functions.py"
-FUNCTION_HEADER = b"x-forkrail-function"
+FUNCTIONS_ENTRY = ".orbit/functions.py"
+FUNCTION_HEADER = b"x-orbit-function"
 NOT_FOUND = b"The page could not be found.\n\nNOT_FOUND\n"
 FAILED = b"A server error has occurred\n\nFUNCTION_INVOCATION_FAILED\n"
 # Headers about one connection, never passed from one to another.
@@ -736,7 +736,7 @@ def dynamic_name(segment):
 
 
 async def plain(send, status, body, error):
-    await send({"type": "http.response.start", "status": status, "headers": [(b"content-type", b"text/plain; charset=utf-8"), (b"x-forkrail-error", error)]})
+    await send({"type": "http.response.start", "status": status, "headers": [(b"content-type", b"text/plain; charset=utf-8"), (b"x-orbit-error", error)]})
     await send({"type": "http.response.body", "body": body})
 
 
@@ -845,7 +845,7 @@ class Loaded:
     @staticmethod
     async def of(fn):
         file = fn["file"]
-        name = "__forkrail_function__" + "".join(c if c.isalnum() else "_" for c in file)
+        name = "__orbit_function__" + "".join(c if c.isalnum() else "_" for c in file)
         spec = importlib.util.spec_from_file_location(name, os.path.join(os.getcwd(), file))
         module = importlib.util.module_from_spec(spec)
         sys.modules[name] = module
@@ -963,8 +963,8 @@ class HandlerClass:
             def parse_request(self):
                 ok = super().parse_request()
                 if ok:
-                    request_id.set(self.headers.get("x-forkrail-request-id"))
-                    loop_mark.set(self.headers.get("x-forkrail-loop"))
+                    request_id.set(self.headers.get("x-orbit-request-id"))
+                    loop_mark.set(self.headers.get("x-orbit-loop"))
                 return ok
 
             def finish(self):
@@ -1039,7 +1039,7 @@ class HandlerClass:
 
 def load_functions(path):
     """FUNCTIONS from the build's FUNCTIONS_ENTRY."""
-    spec = importlib.util.spec_from_file_location("__forkrail_functions__", os.path.join(os.getcwd(), path))
+    spec = importlib.util.spec_from_file_location("__orbit_functions__", os.path.join(os.getcwd(), path))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.FUNCTIONS
@@ -1072,7 +1072,7 @@ def main():
         timeout_keep_alive=24 * 3600,
         # h11's own limit is 16 KiB of headers, under what the router lets through (about 128 KB,
         # as on Vercel): past it uvicorn would answer 400 itself, outside the app.
-        h11_max_incomplete_event_size=int(os.environ.get("FORKRAIL_MAX_HEADER_BYTES") or 0) or None,
+        h11_max_incomplete_event_size=int(os.environ.get("ORBIT_MAX_HEADER_BYTES") or 0) or None,
         # The packager adds websockets to every Python app; one packaged before that may have neither.
         ws=websocket_protocol if any(map(importlib.util.find_spec, ("websockets", "wsproto"))) else "none",
         # The router writes the access log.

@@ -1,3 +1,3 @@
-module github.com/forkrail/forkrail/test-apps/go-http
+module github.com/ittking/orbit/test-apps/go-http
 
 go 1.25

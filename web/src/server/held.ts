@@ -18,7 +18,7 @@ const KINDS: [prefix: string, kind: string][] = [
   ['backups/', 'Database backups, kept 30 days'],
   ['state/', 'Projects, deployments and certificates'],
 ]
-const OWN = "forkrail's own files"
+const OWN = "orbit's own files"
 /** The Files stores' folder: as many files as the apps make, so only its first pages are listed (storage.ts). */
 export const FILES = 'files/'
 

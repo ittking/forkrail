@@ -2,7 +2,7 @@
  * A server of one's own, as the dashboard shows it: how busy its processor, memory and disk are, and
  * what each project used of it. The numbers are the log store's: the host's from the server
  * program (crates/server/src/metrics.rs), the projects' from the router's rows, asked for the way
- * `forkrail usage` does (crates/cli/src/observe.rs). A server costs the same however much it's
+ * `orbit usage` does (crates/cli/src/observe.rs). A server costs the same however much it's
  * used, so nothing here has a price.
  */
 
@@ -36,12 +36,12 @@ export const serverNow = cached(10_000, async (): Promise<ServerNow | null> => {
 const USED_SQL = `
 WITH
   req AS (SELECT if(startsWith(r.project, 'files:'), 'files:', r.project) AS k, sum(r.requests) AS requests, sum(r.bytes_out) AS bytes_out, sum(r.bytes_in) AS bytes_in
-          FROM forkrail.requests_1m AS r
+          FROM orbit.requests_1m AS r
           WHERE r.minute >= toStartOfMinute(fromUnixTimestamp64Milli({from:Int64}, 'UTC')) AND r.entry = 'https'
           GROUP BY k),
   used AS (SELECT u.project AS k, sumIf(u.quantity, u.meter = 'app_cpu_us') / 1000000 AS cpu_s, sumIf(u.quantity, u.meter = 'app_awake_ms') / 1000 AS open_s,
                   sumIf(u.quantity, u.meter = 'app_held_mb_ms') / 1000 AS held
-           FROM forkrail.usage_1h AS u
+           FROM orbit.usage_1h AS u
            WHERE u.hour >= toStartOfHour(fromUnixTimestamp64Milli({from:Int64}, 'UTC')) AND u.meter IN ('app_cpu_us', 'app_awake_ms', 'app_held_mb_ms')
            GROUP BY k)
 SELECT if(req.k != '', req.k, used.k) AS project, req.requests AS requests, req.bytes_out AS bytesOut,
@@ -62,7 +62,7 @@ export const serverRoom = cached(300_000, () => askServer<ServerRoom>({ op: 'roo
 
 let looked: { at: number; found: Promise<CheckUp> } | undefined
 
-/** How the server is, as `forkrail server doctor` says: the last look, or a new one. An owner's, since it says what's weak. */
+/** How the server is, as `orbit server doctor` says: the last look, or a new one. An owner's, since it says what's weak. */
 export async function checkUp(again: boolean): Promise<CheckUp> {
   await need('owner')
   if (again || !looked || Date.now() - looked.at > 600_000) {

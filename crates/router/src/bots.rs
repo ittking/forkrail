@@ -2,11 +2,11 @@
 //! mode can let them by without a challenge they couldn't solve. A crawler is known by where it
 //! connects from, never by its user agent (anyone can claim to be Googlebot).
 //!
-//! The lists (`SOURCES`) are fetched once a day and kept in `FORKRAIL_BOTS_DIR` (default
-//! `/var/lib/forkrail/bots`): a restart uses the saved copy at once, and fetches only when it's a
+//! The lists (`SOURCES`) are fetched once a day and kept in `ORBIT_BOTS_DIR` (default
+//! `/var/lib/orbit/bots`): a restart uses the saved copy at once, and fetches only when it's a
 //! day old (a router restarts with every release; GitHub allows 60 unauthenticated requests an
 //! hour). A list that can't be fetched keeps its last copy, and is tried again in an hour; one
-//! never fetched is simply missing (its crawlers get the challenge). `FORKRAIL_BOTS=0` fetches
+//! never fetched is simply missing (its crawlers get the challenge). `ORBIT_BOTS=0` fetches
 //! nothing (local runs).
 
 use std::collections::BTreeMap;
@@ -16,13 +16,13 @@ use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
 use bytes::Bytes;
-use forkrail_common::firewall::{Cidr, IpSet};
+use orbit_common::firewall::{Cidr, IpSet};
 use http_body_util::{BodyExt, Empty};
 use hyper_util::client::legacy::Client;
 use hyper_util::rt::TokioExecutor;
 use tracing::{info, warn};
 
-pub const DEFAULT_DIR: &str = "/var/lib/forkrail/bots";
+pub const DEFAULT_DIR: &str = "/var/lib/orbit/bots";
 const FILE: &str = "bots.json";
 const EVERY: Duration = Duration::from_secs(24 * 3600);
 const RETRY: Duration = Duration::from_secs(3600);
@@ -122,7 +122,7 @@ pub(crate) async fn fetch(client: &Https, url: &str, max_bytes: usize) -> Result
     let mut url = url.to_owned();
     for _ in 0..4 {
         let request = hyper::Request::get(&url)
-            .header(hyper::header::USER_AGENT, "forkrail-router (published address ranges)")
+            .header(hyper::header::USER_AGENT, "orbit-router (published address ranges)")
             .header(hyper::header::ACCEPT, "application/json")
             .body(Empty::new())
             .map_err(|e| e.to_string())?;
@@ -201,7 +201,7 @@ mod tests {
         assert_eq!(bots.install(&lists), 1);
         assert!(bots.verified("66.249.64.5".parse().unwrap()));
         assert!(!bots.verified("66.249.65.5".parse().unwrap()));
-        let dir = std::env::temp_dir().join(format!("forkrail-bots-{}", forkrail_common::random_hex(4)));
+        let dir = std::env::temp_dir().join(format!("orbit-bots-{}", orbit_common::random_hex(4)));
         save(&dir.join(FILE), &lists);
         let back: BTreeMap<String, Vec<String>> = serde_json::from_slice(&std::fs::read(dir.join(FILE)).unwrap()).unwrap();
         assert_eq!(back, lists);

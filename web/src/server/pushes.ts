@@ -75,7 +75,7 @@ export async function pushed(event: PushEvent): Promise<string> {
   const pusher = event.sender?.login ?? event.pusher?.name
   const before = event.before && SHA.test(event.before) && !/^0+$/.test(event.before) ? event.before : undefined
   // Who pushed, as the team knows them: write access to the repository is anyone's GitHub gives
-  // it to, and a project whose code acts with an AWS role, private egress or forkrail's own role
+  // it to, and a project whose code acts with an AWS role, private egress or orbit's own role
   // builds only a member's or an owner's push (crates/cli/src/connect.rs `push_refused`).
   const pusher_role = await pusherRole(event.sender?.id)
   await Promise.all(projects.map((project) => controlLater({ action: 'git_push', project, repo_id: repoId, branch, sha, before, pusher, pusher_role }, pusher ?? 'github')))

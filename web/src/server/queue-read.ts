@@ -29,16 +29,16 @@ export function queueSql(one: boolean) {
   const since = (days: number) => `time > fromUnixTimestamp64Milli({now:Int64}, 'UTC') - INTERVAL ${days} DAY`
   return {
     counts: `SELECT topic, countIf(event = 'sent' AND ${since(1)}) AS sent
-       FROM forkrail.queue_events WHERE project = {project:String} AND ${since(7)} ${topic} AND event IN ('sent', 'gave_up', 'expired', 'deployment_gone')
+       FROM orbit.queue_events WHERE project = {project:String} AND ${since(7)} ${topic} AND event IN ('sent', 'gave_up', 'expired', 'deployment_gone')
        GROUP BY topic`,
     consumers: `SELECT topic, c AS consumer, countIf(event = 'sent') AS copies, countIf(event != 'sent') AS finished
-       FROM forkrail.queue_events ARRAY JOIN splitByChar('\\n', consumer) AS c
+       FROM orbit.queue_events ARRAY JOIN splitByChar('\\n', consumer) AS c
        WHERE project = {project:String} AND ${since(7)} ${topic} AND (event = 'sent' OR event IN ${FINISHED}) AND consumer != ''
        GROUP BY topic, c`,
     gaveUp: `SELECT topic, consumer, countIf(last IN ${GAVE_UP}) AS gave_up, sum(n) - count() AS again FROM (
          SELECT topic, consumer, message, count() AS n, argMax(event, time) AS last
-         FROM forkrail.queue_events WHERE project = {project:String} AND ${since(7)} ${topic} AND event IN ${FINISHED}
-           AND message IN (SELECT message FROM forkrail.queue_events WHERE project = {project:String} AND ${since(7)} ${topic} AND event IN ${GAVE_UP})
+         FROM orbit.queue_events WHERE project = {project:String} AND ${since(7)} ${topic} AND event IN ${FINISHED}
+           AND message IN (SELECT message FROM orbit.queue_events WHERE project = {project:String} AND ${since(7)} ${topic} AND event IN ${GAVE_UP})
          GROUP BY topic, consumer, message)
        GROUP BY topic, consumer`,
     deliveries: `SELECT q.queue_topic AS topic, q.queue_consumer AS consumer,
@@ -48,11 +48,11 @@ export function queueSql(one: boolean) {
               toUnixTimestamp64Milli(maxIf(q.time, q.status = 0 OR q.status >= 400)) AS error_at,
               argMaxIf(q.status, q.time, q.status = 0 OR q.status >= 400) AS error_status,
               argMaxIf(q.outcome, q.time, q.status = 0 OR q.status >= 400) AS error_outcome
-       FROM forkrail.requests AS q
+       FROM orbit.requests AS q
        WHERE q.project = {project:String} AND q.entry = 'queue' AND q.time > fromUnixTimestamp64Milli({now:Int64}, 'UTC') - INTERVAL 1 DAY ${one ? 'AND q.queue_topic = {topic:String}' : ''}
        GROUP BY topic, consumer`,
     hourly: `SELECT topic, toUnixTimestamp(toStartOfHour(time)) * 1000 AS h, count() AS n
-       FROM forkrail.queue_events WHERE project = {project:String} AND event = 'sent' AND time >= fromUnixTimestamp64Milli({hour:Int64}, 'UTC') ${topic}
+       FROM orbit.queue_events WHERE project = {project:String} AND event = 'sent' AND time >= fromUnixTimestamp64Milli({hour:Int64}, 'UTC') ${topic}
        GROUP BY topic, h`,
   }
 }

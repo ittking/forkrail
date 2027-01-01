@@ -1,13 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { buildRobotsTxt } from '#/server/site-discovery'
-import { SITE_ORIGIN } from '#/site/links'
+import { publicOrigin } from '#/server/site'
 
 /**
  * `/robots.txt`: welcomes search engines and AI agents on the public site, lists the sitemap and
  * llms.txt, and disallows private dashboard paths. On the dashboard's own address, `server/auth.ts`
  * answers `Disallow: /` directly.
  */
-const ROBOTS = buildRobotsTxt(SITE_ORIGIN, true)
+const ROBOTS = buildRobotsTxt(publicOrigin, true)
 
 const handle = () =>
   new Response(ROBOTS, {

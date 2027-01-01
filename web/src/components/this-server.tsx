@@ -143,7 +143,7 @@ const LEVEL = {
   ok: { icon: CircleCheck, tone: 'text-success', word: 'metrics.checkFine' },
 } as const
 
-/** What `forkrail server doctor` finds: what's wrong first, and what's fine in one line. */
+/** What `orbit server doctor` finds: what's wrong first, and what's fine in one line. */
 function CheckUpPanel() {
   const { t, i18n } = useTranslation()
   const client = useQueryClient()

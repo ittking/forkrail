@@ -1,5 +1,5 @@
 //! Queues: Vercel Queues' push mode for apps that use `@vercel/queue`, unchanged (see
-//! `forkrail_common::queue` for consumers and the app's side).
+//! `orbit_common::queue` for consumers and the app's side).
 //!
 //! - **The app's calls.** A worker's runtime passes each call its app makes to
 //!   `https://<region>.vercel-queue.com/api/v3/topic/…` over the tunnel, as itself (`dialed`): the
@@ -37,9 +37,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use base64::Engine as _;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use bytes::Bytes;
-use forkrail_common::PurgeHello;
-use forkrail_common::prices::Meter;
-use forkrail_common::queue::{self as q, Consumer, Envelope};
+use orbit_common::PurgeHello;
+use orbit_common::prices::Meter;
+use orbit_common::queue::{self as q, Consumer, Envelope};
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::body::Incoming;
 use hyper::header::{CONTENT_LENGTH, CONTENT_TYPE, HOST, HeaderMap, HeaderValue, USER_AGENT};
@@ -57,7 +57,7 @@ use crate::registry::Registry;
 use crate::spend::Owner;
 
 /// On a delivery's request to the loopback listener: the token naming it.
-pub const DELIVERY_HEADER: &str = "x-forkrail-delivery";
+pub const DELIVERY_HEADER: &str = "x-orbit-delivery";
 /// The user agent of deliveries, as Vercel's.
 const USER_AGENT_VALUE: &str = "vercel-queue/1.0";
 /// Bodies up to this size travel on the line; bigger ones wait in the bucket.
@@ -82,7 +82,7 @@ const WARN_EVERY: Duration = Duration::from_secs(300);
 /// Deliveries after which retries back off whatever the consumer asks (Vercel's), to this at most.
 const BACKOFF_AFTER: u32 = 32;
 const MAX_BACKOFF_S: u64 = 3600;
-/// Deliveries this router runs at once, at most, unless `FORKRAIL_QUEUE_INFLIGHT` says.
+/// Deliveries this router runs at once, at most, unless `ORBIT_QUEUE_INFLIGHT` says.
 pub const DEFAULT_INFLIGHT: usize = 1000;
 /// A paused project's message is looked at again this much later.
 const PAUSED_WAIT_S: u64 = 900;
@@ -273,15 +273,15 @@ impl Queues {
 // ---------------------------------------------------------------------------------------------
 // The API, as a worker's app calls it.
 
-/// A queue call from a worker's app (`FORKRAIL-QUEUE/1`): one HTTP/1.1 request on the connection,
+/// A queue call from a worker's app (`ORBIT-QUEUE/1`): one HTTP/1.1 request on the connection,
 /// answered as the queue service would.
 pub async fn dialed(mut stream: impl tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static, hello: PurgeHello, registry: &Registry) -> Result<(), BoxError> {
     let PurgeHello { worker_id, token } = hello;
     let Some((project, environment)) = registry.worker_scope(&worker_id, &token) else {
         return Err(format!("queue call from {worker_id}: unknown worker or bad token").into());
     };
-    let deployment = worker_id.split_once('.').map(|(d, _)| forkrail_common::daemons::split(d).0.to_owned()).unwrap_or_default();
-    forkrail_common::ack_preface(&mut stream).await?;
+    let deployment = worker_id.split_once('.').map(|(d, _)| orbit_common::daemons::split(d).0.to_owned()).unwrap_or_default();
+    orbit_common::ack_preface(&mut stream).await?;
     let scope = Arc::new(Scope { project, environment, deployment, worker: worker_id });
     let service = hyper::service::service_fn(move |req: Request<Incoming>| {
         let scope = scope.clone();
@@ -429,7 +429,7 @@ impl Queues {
                 failure(
                     StatusCode::NOT_IMPLEMENTED,
                     "poll_mode_unavailable",
-                    "Receiving messages yourself (poll mode) isn't available on Forkrail yet. Give the topic a consumer route instead: an experimentalTriggers entry of type queue/v2beta in vercel.json.",
+                    "Receiving messages yourself (poll mode) isn't available on Orbit yet. Give the topic a consumer route instead: an experimentalTriggers entry of type queue/v2beta in vercel.json.",
                 ),
             ),
             _ => ("unknown", failure(StatusCode::NOT_FOUND, "not_found", "No such call.")),
@@ -709,7 +709,7 @@ fn stale(e: &BoxError) -> bool {
 /// most.
 fn schedule_name(id: &str, group: &str, n: u32) -> String {
     use sha2::Digest as _;
-    let hash = forkrail_common::hex(&sha2::Sha256::digest(group.as_bytes()));
+    let hash = orbit_common::hex(&sha2::Sha256::digest(group.as_bytes()));
     format!("q-{}-{}-{n}", id.trim_start_matches("msg_"), &hash[..16])
 }
 
@@ -1009,11 +1009,11 @@ impl Queues {
         };
         let ops = q::operations(body.len() as u64) * if consumer.max_concurrency.is_some() { 2 } else { 1 };
         self.spend(&env.p, &env.d, Meter::QueueOperations, ops);
-        let k = forkrail_common::random_hex(8);
+        let k = orbit_common::random_hex(8);
         let handle = self.seal(&Receipt { p: env.p.clone(), d: env.d.clone(), t: env.t.clone(), g: env.g.clone(), i: env.i.clone(), k: k.clone(), q: received.receipt.clone() });
         let active = Arc::new(Active::default());
         self.active.lock().unwrap().insert(k.clone(), active.clone());
-        let token = forkrail_common::random_hex(16);
+        let token = orbit_common::random_hex(16);
         let info = DeliveryInfo { topic: env.t.clone(), consumer: env.g.clone(), message: env.i.clone(), delivery };
         self.pending.lock().unwrap().insert(token.clone(), info);
         let deadline = SystemTime::now() + Duration::from_secs(LEASE_S);
@@ -1261,7 +1261,7 @@ mod tests {
     }
 
     pub(super) fn test_queues() -> Arc<Queues> {
-        let registry = crate::registry::Registry::new(None, crate::registry::Backend::Local(std::path::PathBuf::new()), crate::pool::tests::single(), None, Some("forkrail.test".into()));
+        let registry = crate::registry::Registry::new(None, crate::registry::Backend::Local(std::path::PathBuf::new()), crate::pool::tests::single(), None, Some("orbit.test".into()));
         Queues::new(registry, "127.0.0.1:9".parse().unwrap(), Line::Memory(Default::default()), hmac::Key::new(hmac::HMAC_SHA256, b"test"), "us-east-1", 4)
     }
 }

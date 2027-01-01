@@ -1,5 +1,5 @@
 /*
- * Jobs with sample data (FORKRAIL_DATA=sample): a booking app's four
+ * Jobs with sample data (ORBIT_DATA=sample): a booking app's four
  * workflows and three topics, the same for every project. Runs and messages
  * are made from a fixed seed, around the time asked, so the pages look alive.
  * Cancel, run again and send again answer as the live service will. The

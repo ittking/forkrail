@@ -11,7 +11,7 @@ export const Route = createFileRoute('/_app/observability/cache')({
     void context.queryClient.prefetchQuery(q.cacheSplit(undefined, deps.range))
     void context.queryClient.prefetchQuery(q.cachePaths(undefined, deps.range))
   },
-  head: () => ({ meta: [{ title: 'Cache – Observability – forkrail' }] }),
+  head: () => ({ meta: [{ title: 'Cache – Observability – orbit' }] }),
   component: TeamTab,
 })
 

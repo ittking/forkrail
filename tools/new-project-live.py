@@ -8,8 +8,8 @@ use the settings.
     python3 tools/new-project-live.py forget DIR    deletes the test projects
 
 --domain is the install's apps domain (`example.com` for `my-app.example.com`), --dashboard its
-dashboard's address, --prefix what the test projects' names start with, --cli the forkrail command
-(`forkrail --aws`), --repo a repository the install's GitHub App reaches (without it, `folders` is
+dashboard's address, --prefix what the test projects' names start with, --cli the orbit command
+(`orbit --aws`), --repo a repository the install's GitHub App reaches (without it, `folders` is
 left out). Uploads and roles are asked of the control function itself, with the AWS credentials the
 `aws` command finds. Only projects with the prefix are ever changed or deleted. Needs Python 3.9,
 the aws CLI and no packages.
@@ -92,7 +92,7 @@ def cors(live, checks):
     if live.server:
         return  # the dashboard sends to its own address there
     account = live.aws("sts", "get-caller-identity")["Account"]
-    rules = live.aws("s3api", "get-bucket-cors", "--bucket", f"forkrail-artifacts-{account}").get("CORSRules", [])
+    rules = live.aws("s3api", "get-bucket-cors", "--bucket", f"orbit-artifacts-{account}").get("CORSRules", [])
     own = [r for r in rules if r.get("ID") == "dashboard-uploads"]
     checks.ok("cors: the bucket has the dashboard's rule, once", len(own) == 1, f"{len(rules)} rules in all")
     if own:
@@ -208,7 +208,7 @@ def main():
     p.add_argument("--domain", default="")
     p.add_argument("--dashboard", default="")
     p.add_argument("--prefix", default="new-")
-    p.add_argument("--cli", default="forkrail --aws")
+    p.add_argument("--cli", default="orbit --aws")
     p.add_argument("--aws", default="aws")
     p.add_argument("--repo", default="")
     p.add_argument("--only", default="")

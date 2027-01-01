@@ -245,7 +245,7 @@ function RecentProjects() {
  * The sidebar draws before its data. Each piece that needs some suspends on its
  * own, so the server's HTML and the browser's first render always agree.
  */
-const HOSTED = { 'own-aws': 'nav.aws', server: 'nav.server', 'forkrail-cloud': 'nav.cloud' }
+const HOSTED = { 'own-aws': 'nav.aws', server: 'nav.server', 'orbit-cloud': 'nav.cloud' }
 
 function TeamName() {
   const { t } = useTranslation()
@@ -428,7 +428,7 @@ function UserMenu() {
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
-              <a href="https://github.com/forkrail/forkrail/blob/main/docs/deploying.md" target="_blank" rel="noreferrer">
+              <a href="https://orbit.oopc.cc/docs" target="_blank" rel="noreferrer">
                 <BookOpen />
                 {t('nav.docs')}
               </a>

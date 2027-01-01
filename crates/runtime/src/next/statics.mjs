@@ -1,4 +1,4 @@
-// Static files, for the requests this server answers with one: a local run (on forkrail the
+// Static files, for the requests this server answers with one: a local run (on orbit the
 // router serves a deployment's static files from its own store, before any worker), and a
 // rewrite or an error page that ends on a file (`/404.html`, a file in `public/`).
 

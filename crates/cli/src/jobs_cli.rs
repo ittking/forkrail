@@ -1,4 +1,4 @@
-//! `forkrail queues …` and `forkrail workflows …`: a project's queue topics and workflow runs, as
+//! `orbit queues …` and `orbit workflows …`: a project's queue topics and workflow runs, as
 //! the dashboard's Workflows page shows them, and its Send again, Cancel run and Run again
 //! (jobs.rs). Signed in, each op goes through the dashboard's API as you (`POST jobs`); with
 //! `--aws`, straight to the install.
@@ -75,7 +75,7 @@ pub enum WorkflowsCommand {
     Rerun { project: String, run: String },
 }
 
-/// What a `--json` answer of `forkrail queues …` is: the API's own.
+/// What a `--json` answer of `orbit queues …` is: the API's own.
 pub async fn queues_json(via: Via<'_>, command: QueuesCommand) -> Result<Value> {
     match command {
         QueuesCommand::Ls { project } => send(&via, JobsOp::Topics { project }).await,
@@ -84,7 +84,7 @@ pub async fn queues_json(via: Via<'_>, command: QueuesCommand) -> Result<Value> 
     }
 }
 
-/// What a `--json` answer of `forkrail workflows …` is: the API's own, a listing filtered.
+/// What a `--json` answer of `orbit workflows …` is: the API's own, a listing filtered.
 pub async fn workflows_json(via: Via<'_>, command: WorkflowsCommand) -> Result<Value> {
     match command {
         WorkflowsCommand::Ls { project, status, workflow } => {
@@ -131,11 +131,11 @@ pub async fn workflows(via: Via<'_>, command: WorkflowsCommand) -> Result<()> {
         }
         WorkflowsCommand::Cancel { project, run } => {
             send(&via, JobsOp::Cancel { project: project.clone(), id: run.clone() }).await?;
-            println!("asked {project}'s run {run} to cancel: a step already running finishes first; `forkrail workflows inspect {project} {run}` shows it");
+            println!("asked {project}'s run {run} to cancel: a step already running finishes first; `orbit workflows inspect {project} {run}` shows it");
         }
         WorkflowsCommand::Rerun { project, run } => {
             send(&via, JobsOp::Rerun { project: project.clone(), id: run.clone() }).await?;
-            println!("asked for a new run of {project}'s run {run}'s workflow: `forkrail workflows ls {project}` shows it within seconds");
+            println!("asked for a new run of {project}'s run {run}'s workflow: `orbit workflows ls {project}` shows it within seconds");
         }
     }
     Ok(())
@@ -257,7 +257,7 @@ fn print_topic(project: &str, t: &TopicDetail, now: DateTime<Utc>) {
         println!("no messages given up on in the last 7 days");
         return;
     }
-    println!("given up on ({}, newest first; `forkrail queues resend {project} {} REF…` or --all sends them again):", t.gave_up_list.len(), topic.name);
+    println!("given up on ({}, newest first; `orbit queues resend {project} {} REF…` or --all sends them again):", t.gave_up_list.len(), topic.name);
     for m in &t.gave_up_list {
         println!("  {}  {}  {} tries, {} ({} bytes), kept until {}", m.reference, ago(m.at, now), m.attempts, m.error, m.bytes, at(m.expires_at));
         let preview: String = m.preview.chars().take(120).map(|c| if c.is_control() { ' ' } else { c }).collect();
@@ -316,7 +316,7 @@ fn print_run(project: &str, r: &RunDetail, now: DateTime<Utc>) {
         println!("  wakes      {} ({})", at(wake), ago(wake, now));
     }
     if let Some(e) = &r.error {
-        println!("  failed{}; why is in its logs (`forkrail logs {project} --app`)", e.step.as_deref().map(|st| format!(" at step {st}")).unwrap_or_default());
+        println!("  failed{}; why is in its logs (`orbit logs {project} --app`)", e.step.as_deref().map(|st| format!(" at step {st}")).unwrap_or_default());
     }
     println!("  {} events, {} bytes stored{}", r.events, r.bytes, r.kept_until.map(|k| format!("; its data is kept until {}", at(k))).unwrap_or_else(|| format!("; its data is kept {} days once it ends", r.keep_days)));
     for (i, step) in r.steps.iter().enumerate() {

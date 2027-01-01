@@ -20,7 +20,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const SHIM = process.env.FORKRAIL_TEST_SHIM ?? fileURLToPath(new URL('./shim.mjs', import.meta.url));
+const SHIM = process.env.ORBIT_TEST_SHIM ?? fileURLToPath(new URL('./shim.mjs', import.meta.url));
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
 // The apps' side: a 101 for the request's key, then every text frame back with a prefix.
@@ -61,7 +61,7 @@ async function freePort() {
 
 // The app in `files` (name -> source), started as the runtime starts it.
 async function start(files, entry) {
-  const dir = mkdtempSync(join(tmpdir(), 'forkrail-ws-test-'));
+  const dir = mkdtempSync(join(tmpdir(), 'orbit-ws-test-'));
   for (const [name, source] of Object.entries({ 'ws-lite.mjs': WS_LITE, ...files })) {
     mkdirSync(dirname(join(dir, name)), { recursive: true });
     writeFileSync(join(dir, name), source);
@@ -69,7 +69,7 @@ async function start(files, entry) {
   const port = await freePort();
   const child = spawn(process.execPath, ['--import', SHIM, entry], {
     cwd: dir,
-    env: { ...process.env, PORT: String(port), FORKRAIL_CONTROL_FD: '3' },
+    env: { ...process.env, PORT: String(port), ORBIT_CONTROL_FD: '3' },
     stdio: ['ignore', 'pipe', 'pipe', 'pipe'],
   });
   const out = { stdout: '', stderr: '', exited: null };
@@ -114,7 +114,7 @@ function upgrade(port, path, headers = {}) {
       }
       while (waiting.length && frames.length) waiting.shift()(frames.shift());
     };
-    const lines = [`GET ${path} HTTP/1.1`, 'Host: app.test', 'Upgrade: websocket', 'Connection: Upgrade', `Sec-WebSocket-Key: ${key}`, 'Sec-WebSocket-Version: 13', 'x-forkrail-request-id: 0123456789abcdef'];
+    const lines = [`GET ${path} HTTP/1.1`, 'Host: app.test', 'Upgrade: websocket', 'Connection: Upgrade', `Sec-WebSocket-Key: ${key}`, 'Sec-WebSocket-Version: 13', 'x-orbit-request-id: 0123456789abcdef'];
     for (const [k, v] of Object.entries(headers)) lines.push(`${k}: ${v}`);
     socket.write(lines.join('\r\n') + '\r\n\r\n');
     const ended = new Promise((done) => socket.on('close', done));
@@ -329,7 +329,7 @@ test("a function's `export default server`, its own module's listening server, a
       `,
       'api/plain.mjs': `export default (req, res) => res.send('plain ' + req.headers.upgrade);`,
       'functions.mjs': `
-        globalThis[Symbol.for('forkrail.functions')]([
+        globalThis[Symbol.for('orbit.functions')]([
           { file: 'api/server.mjs', paths: ['/api/server'], load: () => import('./api/server.mjs') },
           { file: 'api/listens.mjs', paths: ['/api/listens'], load: () => import('./api/listens.mjs') },
           { file: 'api/handler.mjs', paths: ['/api/handler'], load: () => import('./api/handler.mjs') },

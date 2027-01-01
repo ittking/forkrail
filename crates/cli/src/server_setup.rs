@@ -1,4 +1,4 @@
-//! The setup page's way to a server of one's own: `forkrail install` with a browser, and the Mac app.
+//! The setup page's way to a server of one's own: `orbit install` with a browser, and the Mac app.
 //!
 //! It asks for the server's address and goes there over the person's own `ssh`, whose questions (a
 //! password, a passphrase, whether it's the right server) the page asks (askpass.rs). Then it shows
@@ -32,11 +32,14 @@ struct View {
     /// On this computer, not over SSH.
     here: bool,
     server: String,
+    /// The installer reported this server address independently of the console DNS.
+    #[serde(skip)]
+    public_address: Option<std::net::IpAddr>,
     /// Something is under way.
     busy: bool,
     problem: Option<Problem>,
     checks: Vec<Check>,
-    /// Forkrail is there already.
+    /// Orbit is there already.
     has: Option<Has>,
     steps: Vec<Step>,
     /// Everything the setup said, for whoever wants to read it.
@@ -94,7 +97,7 @@ struct Step {
 struct Ready {
     /// Signs in to the dashboard, once.
     link: String,
-    /// The dashboard at the server's domain, once its DNS is there.
+    /// The console origin, once its DNS is there.
     home: Option<String>,
     dns: Vec<[String; 3]>,
     /// Ports that don't answer from this computer.
@@ -104,12 +107,12 @@ struct Ready {
 }
 
 const STEPS: [(&str, &str, &str, u32); 7] = [
-    ("copy", "Copying forkrail to the server", "The release you gave, from this computer.", 60),
-    ("download", "Downloading forkrail", "The server downloads it itself (about 260 MB) and checks that it's the right file.", 40),
-    ("files", "Putting it in place", "Forkrail's programs, and the system that your apps run on.", 20),
+    ("copy", "Copying orbit to the server", "The release you gave, from this computer.", 60),
+    ("download", "Downloading orbit", "The server downloads it itself (about 260 MB) and checks that it's the right file.", 40),
+    ("files", "Putting it in place", "Orbit's programs, and the system that your apps run on.", 20),
     ("services", "Starting it", "The router that answers your visitors, the builds and the store.", 15),
     ("dashboard", "Your dashboard", "Puts the dashboard online and gets its certificate.", 25),
-    ("cloud", "Connecting it to Forkrail Cloud", "Cloud gives the server an address of its own and looks whether it answers there.", 20),
+    ("cloud", "Connecting it to Orbit Cloud", "Cloud gives the server an address of its own and looks whether it answers there.", 20),
     ("reach", "Can visitors get to it?", "Looks from this computer whether the server answers.", 5),
 ];
 
@@ -140,9 +143,10 @@ impl View {
         match (words.next(), words.next(), words.next(), words.next()) {
             (Some("step"), Some(id), ..) => self.begin(id),
             (Some("here"), Some(version), domain, _) => {
-                let domain = domain.filter(|d| !d.is_empty() && !forkrail_common::routes::private_base(d)).map(str::to_owned);
+                let domain = domain.filter(|d| !d.is_empty() && !orbit_common::routes::private_base(d)).map(str::to_owned);
                 self.has = Some(Has { version: version.to_owned(), domain });
             }
+            (Some("address"), Some(address), ..) => self.public_address = address.parse().ok(),
             (Some("dns"), Some(name), Some(kind), Some(value)) => ready(self, &|r| r.dns.push([name, kind, value].map(str::to_owned))),
             (Some("link"), Some(link), ..) if link.starts_with("https://") => ready(self, &|r| link.clone_into(&mut r.link)),
             (Some("home"), Some(home), ..) if home.starts_with("https://") => ready(self, &|r| {
@@ -252,7 +256,7 @@ enum Root {
     Asks,
 }
 
-/// The machine forkrail goes on, with the script on it.
+/// The machine orbit goes on, with the script on it.
 struct There<'a> {
     /// None: this computer.
     ssh: Option<Ssh<'a>>,
@@ -323,7 +327,7 @@ impl<'a> There<'a> {
         // Before anybody is asked for one more password there.
         if let Some(system) = said.get(at + 1).filter(|s| *s != "Linux") {
             let system = if system == "Darwin" { "is a Mac" } else { "doesn't run Linux" };
-            return Err(Problem { what: format!("{server} {system}."), fix: "Forkrail needs a server with Linux: Ubuntu 24.04 or Debian 12, or newer.".into(), said: String::new(), by_hand: false });
+            return Err(Problem { what: format!("{server} {system}."), fix: "Orbit needs a server with Linux: Ubuntu 24.04 or Debian 12, or newer.".into(), said: String::new(), by_hand: false });
         }
         there.root = match (said.get(at + 2).map(String::as_str), said.get(at + 3).map(String::as_str)) {
             (Some("0"), _) => Root::Is,
@@ -352,7 +356,7 @@ impl<'a> There<'a> {
 
     /// What `sudo` asks of who signed in, tried there.
     async fn password(&self, server: &str, page: &Page) -> Result<String, Problem> {
-        let refused = |what: &str| Problem { what: what.to_owned(), fix: "Forkrail is set up as root. Sign in as root, or as a user who may use sudo.".into(), said: String::new(), by_hand: true };
+        let refused = |what: &str| Problem { what: what.to_owned(), fix: "Orbit is set up as root. Sign in as root, or as a user who may use sudo.".into(), said: String::new(), by_hand: true };
         let mut asks = format!("sudo on {server} asks for that user's password:");
         for _ in 0..3 {
             let Some(password) = page.question(&asks).await else { return Err(refused("Without the password, sudo there doesn't work.")) };
@@ -410,14 +414,14 @@ pub struct Options {
     pub domain: Option<String>,
     /// A release's file, in place of the published one.
     pub release: Option<PathBuf>,
-    /// A code from Forkrail Cloud, which the server is connected to afterwards.
+    /// A code from Orbit Cloud, which the server is connected to afterwards.
     pub cloud: Option<String>,
 }
 
 /// The link stays good for 15 minutes; who still waits for a firewall to open by then makes another.
 const WAITS: Duration = Duration::from_secs(20 * 60);
 
-/// Show the server's side of the page until forkrail runs somewhere.
+/// Show the server's side of the page until orbit runs somewhere.
 pub async fn on_page(page: &Page, o: Options) -> Result<()> {
     let mut commands = page.commands();
     let mut view = View::default();
@@ -525,7 +529,7 @@ fn stopped(log: &[String], ended: Option<i32>) -> Problem {
         return Problem { what: "The connection to the server was lost.".into(), fix: "Try again in a minute: it carries on from what's there.".into(), said, by_hand: false };
     }
     // What the scripts end with when they know why.
-    let why = log.iter().rev().filter_map(|l| l.strip_prefix("forkrail: ")).find(|why| !why.starts_with("setup stopped at"));
+    let why = log.iter().rev().filter_map(|l| l.strip_prefix("orbit: ")).find(|why| !why.starts_with("setup stopped at"));
     let fix = match why {
         Some(why) => format!("{}{}. Once that's put right, try again: it carries on from what's there.", why[..1].to_uppercase(), why[1..].trim_end_matches('.')),
         None => "What it says is below. Once that's put right, try again: it carries on from what's there.".to_owned(),
@@ -546,6 +550,7 @@ async fn set_up(page: &Page, view: &mut View, there: &There<'_>, run: &terminal:
     view.busy = true;
     view.log.clear();
     view.ready = None;
+    view.public_address = None;
     view.steps = STEPS.iter().filter(|(id, ..)| wanted(id)).map(|&(id, title, about, est)| Step { id, title, about, est, state: "todo", started: None, secs: None }).collect();
     if let Some(release) = &run.release {
         let copied = match &there.ssh {
@@ -574,7 +579,10 @@ async fn set_up(page: &Page, view: &mut View, there: &There<'_>, run: &terminal:
     if there.ssh.is_some() {
         view.begin("reach");
         page.show(view);
-        let address = link.trim_start_matches("https://").split([':', '/']).next().unwrap_or_default().to_owned();
+        let address = view.public_address.map_or_else(
+            || link.trim_start_matches("https://").split([':', '/']).next().unwrap_or_default().to_owned(),
+            |address| address.to_string(),
+        );
         let until = Instant::now() + WAITS;
         let mut said = false;
         loop {
@@ -590,7 +598,7 @@ async fn set_up(page: &Page, view: &mut View, there: &There<'_>, run: &terminal:
             if !open && !said {
                 said = true;
                 page.over();
-                eprintln!("From this computer, {address} doesn't answer yet. If your provider has a firewall in front of the server, let in {}. The page notices when it's open; Ctrl+C ends this, and forkrail runs on.", view.ready.as_ref().map_or("", |r| r.open));
+                eprintln!("From this computer, {address} doesn't answer yet. If your provider has a firewall in front of the server, let in {}. The page notices when it's open; Ctrl+C ends this, and orbit runs on.", view.ready.as_ref().map_or("", |r| r.open));
             }
             if open || Instant::now() > until {
                 break;
@@ -639,7 +647,7 @@ mod tests {
     #[test]
     fn a_setup_that_stops_says_why() {
         let log = |lines: &[&str]| lines.iter().map(|l| (*l).to_owned()).collect::<Vec<_>>();
-        let why = stopped(&log(&["Downloading forkrail (about 260 MB)...", "forkrail: couldn't download https://example.com/x", "forkrail: setup stopped at its line 12"]), Some(1));
+        let why = stopped(&log(&["Downloading orbit (about 260 MB)...", "orbit: couldn't download https://example.com/x", "orbit: setup stopped at its line 12"]), Some(1));
         assert!(why.fix.starts_with("Couldn't download https://example.com/x. Once"), "{}", why.fix);
         assert!(stopped(&log(&["cp: no space left"]), Some(1)).fix.contains("is below"), "the page opens what it said then");
         assert!(stopped(&[], Some(terminal::LOST)).what.contains("lost"));
@@ -654,7 +662,7 @@ mod tests {
             "[note] Disk: 7 GB free",
             "       Builds and old versions like 10 GB.",
             "::step download",
-            "Downloading forkrail (about 260 MB)...",
+            "Downloading orbit (about 260 MB)...",
             "::step files",
             "::dns apps.example.com A 203.0.113.7",
             "::link https://203.0.113.7:4747/sign-in#abc",
@@ -673,7 +681,7 @@ mod tests {
         view.hear("[FAIL] Memory: 480 MB");
         assert!(view.failed());
         // A server without a domain has a name for itself alone.
-        view.hear("::here 0.5.0 forkrail.internal");
+        view.hear("::here 0.5.0 orbit.internal");
         assert_eq!(view.has.unwrap().domain, None);
     }
 

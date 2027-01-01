@@ -205,7 +205,7 @@ function TeamName() {
   return <>{useSuspenseQuery(q.shell()).data.team.name}</>
 }
 
-/** Says so when the pages show seeded sample data, not this forkrail's. */
+/** Says so when the pages show seeded sample data, not this orbit's. */
 function SamplePill() {
   const { t } = useTranslation()
   if (!useSuspenseQuery(q.shell()).data.sample) return null

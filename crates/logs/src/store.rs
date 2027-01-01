@@ -253,7 +253,7 @@ impl Store {
     /// Take rows, a JSON object each. Answers how many; none if the same came before.
     pub fn insert(&self, table: &str, body: &[u8]) -> Result<u64, Refused> {
         if !self.order.iter().any(|t| t.name == table) {
-            return Err(Refused::Rows(format!("Table forkrail.{table} does not exist")));
+            return Err(Refused::Rows(format!("Table orbit.{table} does not exist")));
         }
         let mut wal = self.wal.lock().unwrap();
         if self.remember(table, body) {
@@ -303,7 +303,7 @@ impl Store {
 
     /// Rows as they arrived, and what the rollups make of them, for each table.
     fn rows_of(&self, table: &str, body: &[u8]) -> R<Vec<(Arc<Table>, Chunk)>> {
-        let t = self.order.iter().find(|t| t.name == table).ok_or_else(|| format!("Table forkrail.{table} does not exist"))?;
+        let t = self.order.iter().find(|t| t.name == table).ok_or_else(|| format!("Table orbit.{table} does not exist"))?;
         let ctx = Ctx { tables: &Arrived(self, "", Arc::new(Chunk::new(t, Block { cols: t.cols.iter().map(|c| Arc::new(Build::new(&c.ty).done())).collect(), rows: 0 }))), params: &NO_PARAMS, now: now(), until: Instant::now() + Duration::from_secs(60) };
         let block = insert::read(&ctx, t, body)?;
         if block.rows == 0 {

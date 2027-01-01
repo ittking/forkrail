@@ -1,5 +1,5 @@
 /*
- * The public site (forkrail.com): the landing page, docs and comparisons, shown
+ * The public site (apps.oopc.cc): the landing page, docs and comparisons, shown
  * when DASHBOARD_PUBLIC_SITE is on (src/server/site.ts). Its colours (Terrain:
  * deep pine and lime in dark, pale sage and deep green in light) are scoped to
  * `.site`, so the dashboard keeps its own. Same token names as the dashboard,

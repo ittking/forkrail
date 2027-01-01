@@ -31,7 +31,7 @@ const MAX_NAME: usize = 100;
 /// Where the dashboard answers hooks, under its address.
 pub const PATH: &str = "/api/deploy-hooks";
 
-/// What's asked of a project's deploy hooks: the CLI's `forkrail deploy-hooks`, the control
+/// What's asked of a project's deploy hooks: the CLI's `orbit deploy-hooks`, the control
 /// function's `deploy_hooks` action and the dashboard's Git settings.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
@@ -74,7 +74,7 @@ pub fn url(dashboard: &str, project: &str, secret: &str) -> String {
 
 /// SHA-256 of a secret, in hex: what's kept.
 pub fn secret_sha256(secret: &str) -> String {
-    forkrail_common::hex(&Sha256::digest(secret.as_bytes()))
+    orbit_common::hex(&Sha256::digest(secret.as_bytes()))
 }
 
 /// The project's hook whose secret this is.
@@ -126,8 +126,8 @@ pub async fn run(ctx: &Ctx, op: DeployHooksOp, actor: Option<&str>) -> Result<Va
             if let Some(b) = &branch {
                 connect::check_branch(b)?;
             }
-            let secret = forkrail_common::random_hex(20);
-            let hook_id = forkrail_common::random_hex(6);
+            let secret = orbit_common::random_hex(20);
+            let hook_id = orbit_common::random_hex(6);
             let hash = secret_sha256(&secret);
             let mut made = None;
             ctx.store

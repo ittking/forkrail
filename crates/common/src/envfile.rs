@@ -19,23 +19,23 @@ use ring::aead::{AES_256_GCM, Aad, LessSafeKey, NONCE_LEN, Nonce, UnboundKey};
 use ring::rand::{SecureRandom, SystemRandom};
 
 /// The function's env var holding the file's key, as 64 hex digits.
-pub const KEY_VAR: &str = "FORKRAIL_ENV_KEY";
+pub const KEY_VAR: &str = "ORBIT_ENV_KEY";
 /// Where the runtime finds the file: Lambda unpacks a layer into /opt.
-pub const FILE: &str = "/opt/forkrail/env";
+pub const FILE: &str = "/opt/orbit/env";
 /// The file's path inside the layer's zip.
-pub const LAYER_ENTRY: &str = "forkrail/env";
+pub const LAYER_ENTRY: &str = "orbit/env";
 /// A project's variables may take this much in all, counting names and values: Vercel's limit.
 pub const MAX_BYTES: usize = 64 * 1024;
 /// What every file starts with; a newer format would change it.
 pub const MAGIC: &[u8; 8] = b"FRKENV1\n";
 /// Written into every runtime binary that opens these files: packaging looks for it, so a sealed
 /// file never goes to a runtime that would start the app without its variables.
-pub const RUNTIME_MARKER: &str = "forkrail-runtime opens sealed env files: FRKENV1";
+pub const RUNTIME_MARKER: &str = "orbit-runtime opens sealed env files: FRKENV1";
 
 /// Written into every runtime binary that gives the app the project's own AWS credentials apart
 /// from the function role's (dropping the role's session token when the project sets its own keys
 /// without one): only then may a sealed file carry `AWS_ACCESS_KEY_ID` and the like.
-pub const RUNTIME_AWS_KEYS_MARKER: &str = "forkrail-runtime hands the app its own AWS keys: 1";
+pub const RUNTIME_AWS_KEYS_MARKER: &str = "orbit-runtime hands the app its own AWS keys: 1";
 
 /// Whether a runtime binary's bytes say it opens sealed env files.
 pub fn runtime_opens(binary: &[u8]) -> bool {
@@ -50,7 +50,7 @@ pub fn runtime_has(binary: &[u8], marker: &str) -> bool {
 
 /// The layer a project's sealed files are published as, one version a deployment.
 pub fn layer_name(project: &str) -> String {
-    format!("forkrail-env-{project}")
+    format!("orbit-env-{project}")
 }
 
 /// How much `vars` take, as `MAX_BYTES` counts it.
@@ -78,7 +78,7 @@ pub fn seal(vars: &BTreeMap<String, String>) -> Result<(String, Vec<u8>), String
 /// The variables in `file`, opened with `key` (hex).
 pub fn open(key: &str, file: &[u8]) -> Result<BTreeMap<String, String>, String> {
     let key = unhex(key).filter(|k| k.len() == 32).ok_or_else(|| format!("{KEY_VAR} isn't a key"))?;
-    let rest = file.strip_prefix(MAGIC.as_slice()).ok_or("not a forkrail env file, or a newer one than this runtime reads")?;
+    let rest = file.strip_prefix(MAGIC.as_slice()).ok_or("not a orbit env file, or a newer one than this runtime reads")?;
     if rest.len() < NONCE_LEN {
         return Err("the env file is cut short".to_owned());
     }

@@ -5,7 +5,7 @@
  * invocation and a few milliseconds of function time, and no request reaches
  * the app. About every two hours an environment is replaced whatever is done,
  * and the keep-alive that finds it gone pays for the new one's start. The
- * figures are measured (2026-11-17, forkrail's docs/data/n4): 3 to 5 ms a
+ * figures are measured (2026-11-17, orbit's docs/data/n4): 3 to 5 ms a
  * keep-alive, one replacement in 2.4 hours, a start of about 1.3 s for a
  * framework's server.
  */

@@ -1,16 +1,16 @@
 AWSTemplateFormatVersion: "2010-09-09"
-# The builder, forkrail-builder: the Lambda function remote builds run in (crates/builder,
+# The builder, orbit-builder: the Lambda function remote builds run in (crates/builder,
 # crates/cli/src/builder.rs and remote.rs), from the image deploy/aws/builder.sh pushes to the
 # registry stack's repository. Apply it after the registry and the control function:
 #
 #   deploy/aws/builder.sh release
 #
 # A build is one asynchronous invocation, never retried by Lambda. Lambda reports how each ended,
-# success or failure, to the topic forkrail-builds, which the control function listens on to publish
+# success or failure, to the topic orbit-builds, which the control function listens on to publish
 # the build or record why there's none. The builder also leaves how its build ended in the install's
 # bucket, where the control function finds it should the report get lost
 # (crates/cli/src/buildcheck.rs). One that ran out of the builder's memory is sent once to the
-# large builder, forkrail-builder-large (the same image and role, `LargeMemorySize`), and its
+# large builder, orbit-builder-large (the same image and role, `LargeMemorySize`), and its
 # project's builds start there from then on (crates/cli/src/remote.rs `again_large`); one that runs
 # out there too fails.
 #
@@ -19,7 +19,7 @@ AWSTemplateFormatVersion: "2010-09-09"
 # build alone. Its one right is publishing to the builds topic, which Lambda needs to report the
 # end; the control function checks every notice against the deployment's record, so a build can
 # end only itself. It writes no CloudWatch logs: its lines go to the deployment's build log.
-Description: forkrail's builder, the Lambda function that runs remote builds, and the topic it reports their ends to.
+Description: orbit's builder, the Lambda function that runs remote builds, and the topic it reports their ends to.
 Metadata:
   AWSToolsMetrics:
     AWSAgentToolkit: aws-cloudformation@3
@@ -27,7 +27,7 @@ Metadata:
 Parameters:
   ImageUri:
     Type: String
-    AllowedPattern: "[0-9]{12}\\.dkr\\.ecr\\.[a-z0-9-]+\\.amazonaws\\.com/forkrail-builder@sha256:[0-9a-f]{64}"
+    AllowedPattern: "[0-9]{12}\\.dkr\\.ecr\\.[a-z0-9-]+\\.amazonaws\\.com/orbit-builder@sha256:[0-9a-f]{64}"
     Description: The builder's image by digest, as deploy/aws/builder.sh pushed it.
   MemorySize:
     Type: Number
@@ -57,7 +57,7 @@ Parameters:
       none and sets no limit.
   ControlFunction:
     Type: String
-    Default: forkrail-control
+    Default: orbit-control
     AllowedPattern: "[A-Za-z0-9_-]{1,64}"
     Description: The control function, which publishes what's built.
 
@@ -70,7 +70,7 @@ Resources:
   Topic:
     Type: AWS::SNS::Topic
     Properties:
-      TopicName: forkrail-builds
+      TopicName: orbit-builds
       KmsMasterKeyId: alias/aws/sns
     Metadata:
       com.aws.cloudformation.Context:
@@ -79,8 +79,8 @@ Resources:
   Role:
     Type: AWS::IAM::Role
     Properties:
-      RoleName: forkrail-builder
-      Description: forkrail's builder. No rights over the install; it only reports its invocations' ends.
+      RoleName: orbit-builder
+      Description: orbit's builder. No rights over the install; it only reports its invocations' ends.
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -109,8 +109,8 @@ Resources:
   Function:
     Type: AWS::Lambda::Function
     Properties:
-      FunctionName: forkrail-builder
-      Description: forkrail's builder (crates/builder). Builds one deployment per invocation.
+      FunctionName: orbit-builder
+      Description: orbit's builder (crates/builder). Builds one deployment per invocation.
       PackageType: Image
       Code:
         ImageUri: !Ref ImageUri
@@ -144,8 +144,8 @@ Resources:
     Type: AWS::Lambda::Function
     Condition: Large
     Properties:
-      FunctionName: forkrail-builder-large
-      Description: forkrail's large builder (crates/builder), for builds that ran out of forkrail-builder's memory.
+      FunctionName: orbit-builder-large
+      Description: orbit's large builder (crates/builder), for builds that ran out of orbit-builder's memory.
       PackageType: Image
       Code:
         ImageUri: !Ref ImageUri
@@ -176,7 +176,7 @@ Resources:
   # every build's presigned URLs). Within the account each role's own IAM policy grants what it
   # does: Lambda publishes the builder's ends as the builder's role (`ReportEnds`), SNS delivers to
   # the control function by its Lambda permission, and administrators have everything. So this only
-  # refuses the roles that run code forkrail didn't write anything else, whatever IAM says later.
+  # refuses the roles that run code orbit didn't write anything else, whatever IAM says later.
   TopicPolicy:
     Type: AWS::SNS::TopicPolicy
     Properties:
@@ -185,7 +185,7 @@ Resources:
       PolicyDocument:
         Version: "2012-10-17"
         Statement:
-          # Apps (forkrail-worker) and the dashboard's page previews (forkrail-screenshot): nothing.
+          # Apps (orbit-worker) and the dashboard's page previews (orbit-screenshot): nothing.
           # (SNS refuses the `sns:*` wildcard in a topic policy: every topic action is named.)
           - Sid: NeverAppsOrPreviews
             Effect: Deny
@@ -208,9 +208,9 @@ Resources:
             Condition:
               ArnLike:
                 aws:PrincipalArn:
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-worker
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-screenshot
-          # Builds (forkrail-builder): only Lambda's report of their end, never a subscription.
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-worker
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-screenshot
+          # Builds (orbit-builder): only Lambda's report of their end, never a subscription.
           # (SNS refuses `NotAction` here: "everything but Publish" names other services' actions.)
           - Sid: BuildsOnlyReport
             Effect: Deny
@@ -232,11 +232,11 @@ Resources:
             Condition:
               ArnLike:
                 aws:PrincipalArn: !GetAtt Role.Arn
-          # Every other forkrail-* role (projects' own roles are named so, and run their apps'
+          # Every other orbit-* role (projects' own roles are named so, and run their apps'
           # code with whatever rights they were given): no subscription, no change to the topic,
           # and no notice; only the builder's ends are published. Administrators, who make the
-          # control function's subscription with this stack, aren't forkrail-* roles.
-          - Sid: NoForkrailRoleListens
+          # control function's subscription with this stack, aren't orbit-* roles.
+          - Sid: NoOrbitRoleListens
             Effect: Deny
             Principal: "*"
             Action:
@@ -255,7 +255,7 @@ Resources:
             Resource: !Ref Topic
             Condition:
               ArnLike:
-                aws:PrincipalArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-*
+                aws:PrincipalArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-*
           - Sid: OnlyTheBuilderPublishes
             Effect: Deny
             Principal: "*"
@@ -263,13 +263,13 @@ Resources:
             Resource: !Ref Topic
             Condition:
               ArnLike:
-                aws:PrincipalArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-*
+                aws:PrincipalArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-*
               ArnNotEquals:
                 aws:PrincipalArn: !GetAtt Role.Arn
     Metadata:
       com.aws.cloudformation.Context:
         why: A notice carries a build's presigned URLs (its source, its order with env values, its cache to write); only the control function may read them.
-        must: Keep a policy on the topic (SNS's default lets the whole account subscribe), keep every forkrail-* role from subscribing or changing it (projects' own roles are forkrail-* and run apps' code), and let only the builder's role publish among them.
+        must: Keep a policy on the topic (SNS's default lets the whole account subscribe), keep every orbit-* role from subscribing or changing it (projects' own roles are orbit-* and run apps' code), and let only the builder's role publish among them.
 
   ControlListens:
     Type: AWS::SNS::Subscription

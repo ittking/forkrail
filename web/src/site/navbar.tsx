@@ -77,7 +77,7 @@ export function Navbar({ onOpenSearch }: { onOpenSearch?: () => void }) {
             <button
               type="button"
               onClick={onOpenSearch}
-              aria-label={tx("Search forkrail")}
+              aria-label={tx("Search orbit")}
               aria-haspopup="dialog"
               aria-keyshortcuts="Meta+K Control+K"
               className="inline-flex size-8 cursor-pointer items-center justify-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground sm:h-auto sm:w-auto"
@@ -93,13 +93,13 @@ export function Navbar({ onOpenSearch }: { onOpenSearch?: () => void }) {
                 href={GITHUB_URL}
                 target="_blank"
                 rel="noreferrer"
-                aria-label={tx("forkrail on GitHub")}
+                aria-label={tx("orbit on GitHub")}
                 className="hidden items-center text-muted-foreground transition-colors hover:text-foreground sm:inline-flex"
               >
                 <GithubMark className="size-[18px]" />
               </a>
             </TooltipTrigger>
-            <TooltipContent side="bottom">{tx("forkrail on GitHub")}</TooltipContent>
+            <TooltipContent side="bottom">{tx("orbit on GitHub")}</TooltipContent>
           </Tooltip>
 
           <Button asChild size="sm" className="group hidden h-9 px-4 text-[13px] lg:inline-flex">

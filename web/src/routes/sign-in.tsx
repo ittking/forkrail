@@ -21,7 +21,7 @@ type Search = { next?: string; error?: SignInError; login?: string }
  * and what went wrong last time. A plain link, so it works before the page's
  * script loads.
  *
- * On a server of one's own there may be no GitHub App: `forkrail sign-in` there prints a link to
+ * On a server of one's own there may be no GitHub App: `orbit sign-in` there prints a link to
  * this page with a secret after its `#`, which only this page's script sees. It posts it at once.
  * An owner's link for someone they added is the same. Once anyone there has a password, the page
  * asks for a name and a password too.
@@ -29,7 +29,7 @@ type Search = { next?: string; error?: SignInError; login?: string }
 export const Route = createFileRoute('/sign-in')({
   head: ({ matches }) => {
     const initial = matches[0]?.loaderData as { locale?: string } | undefined
-    return { meta: [{ title: (initial?.locale === 'zh-CN' ? '登录' : 'Sign in') + ' – forkrail' }] }
+    return { meta: [{ title: (initial?.locale === 'zh-CN' ? '登录' : 'Sign in') + ' – orbit' }] }
   },
   validateSearch: (search: Record<string, unknown>): Search => ({
     next: typeof search.next === 'string' ? search.next : undefined,
@@ -44,7 +44,7 @@ function SignIn() {
   const { t } = useTranslation()
   const { next, error, login } = Route.useSearch()
   const { server, github, passwords } = Route.useLoaderData()
-  useEffect(() => { document.title = t('auth.signIn') + ' – forkrail' }, [t])
+  useEffect(() => { document.title = t('auth.signIn') + ' – orbit' }, [t])
   const form = useRef<HTMLFormElement>(null)
   const [secret, setSecret] = useState('')
   useEffect(() => {
@@ -126,7 +126,7 @@ function SignIn() {
                     ? t('auth.orCommand')
                     : t('auth.command')}
               </p>
-              <Copyable text="forkrail sign-in" className="text-foreground" />
+              <Copyable text="orbit sign-in" className="text-foreground" />
             </div>
           )}
         </CardContent>

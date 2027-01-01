@@ -1,14 +1,14 @@
 //! What the dashboard asks for that root does at a terminal. Going to another release, or back:
-//! `forkrail upgrade` takes only a release that Forkrail's key signed, and runs as a service of its
-//! own, since the helper and the others are restarted by it. And `forkrail server doctor`, which only
+//! `orbit upgrade` takes only a release that Orbit's key signed, and runs as a service of its
+//! own, since the helper and the others are restarted by it. And `orbit server doctor`, which only
 //! looks.
 
-use forkrail_common::boxes::{valid_by, valid_version};
+use orbit_common::boxes::{valid_by, valid_version};
 
 use crate::run::run;
 
-const UNIT: &str = "forkrail-upgrade.service";
-const FORKRAIL: &str = "/usr/local/bin/forkrail";
+const UNIT: &str = "orbit-upgrade.service";
+const ORBIT: &str = "/usr/local/bin/orbit";
 
 pub fn start(back: bool, to: Option<&str>, by: &str) -> Result<(), String> {
     let args = args(back, to, by)?;
@@ -18,7 +18,7 @@ pub fn start(back: bool, to: Option<&str>, by: &str) -> Result<(), String> {
 
 /// What it finds, as JSON.
 pub fn doctor() -> Result<String, String> {
-    run("systemd-run", &["--quiet", "--collect", "--pipe", "--wait", "--property=RuntimeMaxSec=90", "--description", "Forkrail: a look at the server", "--setenv=HOME=/root", "--", FORKRAIL, "--json", "server", "doctor"], "")
+    run("systemd-run", &["--quiet", "--collect", "--pipe", "--wait", "--property=RuntimeMaxSec=90", "--description", "Orbit: a look at the server", "--setenv=HOME=/root", "--", ORBIT, "--json", "server", "doctor"], "")
 }
 
 fn args(back: bool, to: Option<&str>, by: &str) -> Result<Vec<String>, String> {
@@ -29,7 +29,7 @@ fn args(back: bool, to: Option<&str>, by: &str) -> Result<Vec<String>, String> {
         return Err("not a name".to_owned());
     }
     // --collect: one that failed doesn't stand in the next one's way.
-    let mut args = vec!["--quiet", "--collect", "--unit", UNIT, "--description", "Forkrail: another release", "--setenv=HOME=/root", "--", FORKRAIL, "upgrade", "--yes"];
+    let mut args = vec!["--quiet", "--collect", "--unit", UNIT, "--description", "Orbit: another release", "--setenv=HOME=/root", "--", ORBIT, "upgrade", "--yes"];
     if back {
         args.push("--back");
     }

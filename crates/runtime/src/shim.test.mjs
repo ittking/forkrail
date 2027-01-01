@@ -18,8 +18,8 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { zstdDecompressSync } from 'node:zlib';
 
-// FORKRAIL_TEST_SHIM: another shim to run under (to see these tests fail on a broken one).
-const SHIM = process.env.FORKRAIL_TEST_SHIM ?? fileURLToPath(new URL('./shim.mjs', import.meta.url));
+// ORBIT_TEST_SHIM: another shim to run under (to see these tests fail on a broken one).
+const SHIM = process.env.ORBIT_TEST_SHIM ?? fileURLToPath(new URL('./shim.mjs', import.meta.url));
 const IN_FLIGHT = 200;
 const ABORTED_EVERY = 10;
 
@@ -33,12 +33,12 @@ async function freePort() {
 
 // The app in `files` (name -> source), started as the runtime starts it.
 async function start(files, entry, env = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'forkrail-shim-test-'));
+  const dir = mkdtempSync(join(tmpdir(), 'orbit-shim-test-'));
   for (const [name, source] of Object.entries(files)) writeFileSync(join(dir, name), source);
   const port = await freePort();
   const child = spawn(process.execPath, ['--import', SHIM, entry], {
     cwd: dir,
-    env: { ...process.env, ...env, PORT: String(port), FORKRAIL_CONTROL_FD: '3' },
+    env: { ...process.env, ...env, PORT: String(port), ORBIT_CONTROL_FD: '3' },
     stdio: ['ignore', 'pipe', 'pipe', 'pipe'],
   });
   const out = { stdout: '', stderr: '', control: [] };
@@ -183,7 +183,7 @@ async function hammer(port, prefix = '') {
     Array.from({ length: IN_FLIGHT }, (_, i) =>
       ask(port, {
         path: `${prefix}/${tid(i)}?n=${i}`,
-        headers: { 'x-forkrail-request-id': rid(i), 'x-test-id': tid(i), cookie: `sid=${tid(i)}`, 'content-type': 'text/plain', ...(prefix ? { 'x-forkrail-function': prefix } : {}) },
+        headers: { 'x-orbit-request-id': rid(i), 'x-test-id': tid(i), cookie: `sid=${tid(i)}`, 'content-type': 'text/plain', ...(prefix ? { 'x-orbit-function': prefix } : {}) },
         body: `body-${tid(i)}`,
         abort: i % ABORTED_EVERY === 0,
       }),
@@ -270,7 +270,7 @@ test('a Build Output of two functions in one process: each request sees only its
         let status;
         const done = work(request.headers.get('x-test-id'), new URL(request.url).pathname + new URL(request.url).search, body,
           async (t) => { await writer.write(new TextEncoder().encode(t)); return true; },
-          async (t) => { await writer.write(new TextEncoder().encode(t.replace('{', '{"sawFunctionHeader":' + request.headers.has('x-forkrail-function') + ','))); await writer.close(); },
+          async (t) => { await writer.write(new TextEncoder().encode(t.replace('{', '{"sawFunctionHeader":' + request.headers.has('x-orbit-function') + ','))); await writer.close(); },
           () => status());
         await new Promise((r) => (status = r));
         done.catch(() => {});
@@ -283,7 +283,7 @@ test('a Build Output of two functions in one process: each request sees only its
     export default async function (req, res) {
       await work(req.headers['x-test-id'], req.url, req.body,
         (t) => new Promise((r) => res.write(t, () => r(!res.destroyed))),
-        (t) => new Promise((r) => res.end(t.replace('{', '{"sawFunctionHeader":' + ('x-forkrail-function' in req.headers) + ','), r)),
+        (t) => new Promise((r) => res.end(t.replace('{', '{"sawFunctionHeader":' + ('x-orbit-function' in req.headers) + ','), r)),
         () => res.writeHead(200, { 'content-type': 'application/json' }));
     }
   `;
@@ -293,7 +293,7 @@ test('a Build Output of two functions in one process: each request sees only its
       'web.mjs': web,
       'node.mjs': node,
       'functions.mjs': `
-        const serve = globalThis[Symbol.for('forkrail.buildOutput')];
+        const serve = globalThis[Symbol.for('orbit.buildOutput')];
         serve({
           cwd: process.cwd(),
           env: { FROM_BUILD: '1' },
@@ -341,12 +341,12 @@ test('one function of a Build Output, its lines and calls under load', async () 
         export default async function (req, res) {
           await work(req.headers['x-test-id'], req.url, req.body,
             (t) => new Promise((r) => res.write(t, () => r(!res.destroyed))),
-            (t) => new Promise((r) => res.end(t.replace('{', '{"sawFunctionHeader":' + ('x-forkrail-function' in req.headers) + ','), r)),
+            (t) => new Promise((r) => res.end(t.replace('{', '{"sawFunctionHeader":' + ('x-orbit-function' in req.headers) + ','), r)),
             () => res.writeHead(200, { 'content-type': 'application/json' }));
         }
       `,
       'functions.mjs': `
-        globalThis[Symbol.for('forkrail.buildOutput')]({
+        globalThis[Symbol.for('orbit.buildOutput')]({
           cwd: process.cwd(), env: {},
           functions: [{ name: '/node', paths: ['/node'], helpers: true, load: () => import('./node.mjs') }],
         });
@@ -365,7 +365,7 @@ test('one function of a Build Output, its lines and calls under load', async () 
   }
 });
 
-// Each answer says which request it answers (`x-forkrail-reply-to`, checked by the runtime), so
+// Each answer says which request it answers (`x-orbit-reply-to`, checked by the runtime), so
 // bytes an app writes outside an answer can never pass for another request's answer.
 test('every answer is stamped with the id of the request it answers', async () => {
   const app = await start(
@@ -375,7 +375,7 @@ test('every answer is stamped with the id of the request it answers', async () =
         http.createServer((req, res) => {
           if (req.url === '/object') { res.writeHead(201, { 'x-own': '1' }); return res.end('o'); }
           if (req.url === '/array') { res.writeHead(202, ['x-own', '1']); return res.end('a'); }
-          if (req.url === '/set') { res.setHeader('x-forkrail-reply-to', 'forged'); return res.end('s'); }
+          if (req.url === '/set') { res.setHeader('x-orbit-reply-to', 'forged'); return res.end('s'); }
           if (req.url === '/later') return setTimeout(() => res.end('l'), 20);
           res.end('plain');
         }).listen(Number(process.env.PORT), '127.0.0.1');
@@ -385,23 +385,23 @@ test('every answer is stamped with the id of the request it answers', async () =
   );
   try {
     assert.equal(app.out.replies, true, 'the shim tells the runtime it stamps its answers');
-    const answers = await Promise.all(['/plain', '/object', '/array', '/later', '/set'].map((path, i) => ask(app.port, { path, headers: { 'x-forkrail-request-id': rid(i) } })));
+    const answers = await Promise.all(['/plain', '/object', '/array', '/later', '/set'].map((path, i) => ask(app.port, { path, headers: { 'x-orbit-request-id': rid(i) } })));
     for (const [i, a] of answers.entries()) {
       const expected = i === 4 ? 'forged' : rid(i);
-      assert.equal(a.headers['x-forkrail-reply-to'], expected, `${i}: ${JSON.stringify(a.headers)}`);
+      assert.equal(a.headers['x-orbit-reply-to'], expected, `${i}: ${JSON.stringify(a.headers)}`);
     }
   } finally {
     app.stop();
   }
   // A Build Output's own answers too (its 404).
   const fns = await start(
-    { 'functions.mjs': `globalThis[Symbol.for('forkrail.buildOutput')]({ cwd: process.cwd(), env: {}, functions: [] });` },
+    { 'functions.mjs': `globalThis[Symbol.for('orbit.buildOutput')]({ cwd: process.cwd(), env: {}, functions: [] });` },
     'functions.mjs',
   );
   try {
-    const a = await ask(fns.port, { path: '/nowhere', headers: { 'x-forkrail-request-id': rid(9) } });
+    const a = await ask(fns.port, { path: '/nowhere', headers: { 'x-orbit-request-id': rid(9) } });
     assert.equal(a.status, 404);
-    assert.equal(a.headers['x-forkrail-reply-to'], rid(9));
+    assert.equal(a.headers['x-orbit-reply-to'], rid(9));
   } finally {
     fns.stop();
   }
@@ -433,7 +433,7 @@ test("a line started outside any request doesn't take in a request's line", asyn
     'server.mjs',
   );
   try {
-    const a = await ask(app.port, { path: '/', headers: { 'x-forkrail-request-id': rid(1) } });
+    const a = await ask(app.port, { path: '/', headers: { 'x-orbit-request-id': rid(1) } });
     assert.equal(a.text, 'ok');
     await sleep(50);
     const lines = app.out.stdout.split('\n').filter(Boolean);
@@ -453,7 +453,7 @@ test('two functions of one deployment share globalThis and process.env (unlike V
       'a.mjs': `export default function (req, res) { globalThis.lastUser = req.headers['x-test-id']; process.env.SET_BY_A = 'yes'; res.end('a'); }`,
       'b.mjs': `export default function (req, res) { res.end(JSON.stringify({ lastUser: globalThis.lastUser ?? null, env: process.env.SET_BY_A ?? null })); }`,
       'functions.mjs': `
-        globalThis[Symbol.for('forkrail.buildOutput')]({
+        globalThis[Symbol.for('orbit.buildOutput')]({
           cwd: process.cwd(), env: {},
           functions: [
             { name: '/a', paths: ['/a'], helpers: false, load: () => import('./a.mjs') },
@@ -465,8 +465,8 @@ test('two functions of one deployment share globalThis and process.env (unlike V
     'functions.mjs',
   );
   try {
-    await ask(app.port, { path: '/a', headers: { 'x-forkrail-function': '/a', 'x-test-id': 'alice' } });
-    const b = await ask(app.port, { path: '/b', headers: { 'x-forkrail-function': '/b', 'x-test-id': 'bob' } });
+    await ask(app.port, { path: '/a', headers: { 'x-orbit-function': '/a', 'x-test-id': 'alice' } });
+    const b = await ask(app.port, { path: '/b', headers: { 'x-orbit-function': '/b', 'x-test-id': 'bob' } });
     assert.deepEqual(JSON.parse(b.text), { lastUser: 'alice', env: 'yes' });
   } finally {
     app.stop();
@@ -475,7 +475,7 @@ test('two functions of one deployment share globalThis and process.env (unlike V
 
 // Next.js asks its platform for `waitUntil` through `@next/request-context` (`after()`, and what
 // its server does behind an answer); a server calling Next's handlers itself passes
-// `forkrail.waitUntil` as `ctx.waitUntil`. Both must be the tracked one: the runtime hears of the
+// `orbit.waitUntil` as `ctx.waitUntil`. Both must be the tracked one: the runtime hears of the
 // work as it starts and as it settles, and its lines stay its request's.
 test("Next's request context and the handlers' waitUntil are the tracked one", async () => {
   const app = await start(
@@ -484,7 +484,7 @@ test("Next's request context and the handlers' waitUntil are the tracked one", a
         import http from 'node:http';
         import { setTimeout as sleep } from 'node:timers/promises';
         const next = globalThis[Symbol.for('@next/request-context')];
-        const direct = globalThis[Symbol.for('forkrail.waitUntil')];
+        const direct = globalThis[Symbol.for('orbit.waitUntil')];
         http.createServer((req, res) => {
           const waitUntil = req.url === '/next' ? next.get().waitUntil : direct;
           waitUntil((async () => { await sleep(30); console.log('late ' + req.url); })());
@@ -496,7 +496,7 @@ test("Next's request context and the handlers' waitUntil are the tracked one", a
     'server.mjs',
   );
   try {
-    const answers = await Promise.all(['/next', '/direct'].map((path, i) => ask(app.port, { path, headers: { 'x-forkrail-request-id': rid(i) } })));
+    const answers = await Promise.all(['/next', '/direct'].map((path, i) => ask(app.port, { path, headers: { 'x-orbit-request-id': rid(i) } })));
     assert.deepEqual(answers.map((a) => a.text), ['function', 'function']);
     const waits = () => app.out.control.filter((m) => m.type === 'wait');
     // Told as the work starts, before it settles: that's what keeps the worker.
@@ -532,7 +532,7 @@ test("Vercel's request context is empty outside a request and the request's insi
     'server.mjs',
   );
   try {
-    const answer = await ask(app.port, { path: '/x', headers: { 'x-forkrail-request-id': rid(0), host: 'shop.example' } });
+    const answer = await ask(app.port, { path: '/x', headers: { 'x-orbit-request-id': rid(0), host: 'shop.example' } });
     const seen = JSON.parse(answer.text);
     assert.equal(seen.outside, true);
     assert.equal(seen.host, 'shop.example');
@@ -543,7 +543,7 @@ test("Vercel's request context is empty outside a request and the request's insi
 });
 
 test('Edge Config reads come from the files the runtime keeps, a new version at once', async () => {
-  const stores = mkdtempSync(join(tmpdir(), 'forkrail-edge-config-test-'));
+  const stores = mkdtempSync(join(tmpdir(), 'orbit-edge-config-test-'));
   const put = (id, value) => {
     writeFileSync(join(stores, `.${id}.partial`), JSON.stringify(value));
     renameSync(join(stores, `.${id}.partial`), join(stores, `${id}.json`));
@@ -559,15 +559,15 @@ test('Edge Config reads come from the files the runtime keeps, a new version at 
           const got = hook.get(id);
           let changed = false;
           try { got.items.list.push(3); changed = true; } catch {}
-          res.end(JSON.stringify({ got, changed, env: process.env.FORKRAIL_EDGE_CONFIG_DIR ?? null }));
+          res.end(JSON.stringify({ got, changed, env: process.env.ORBIT_EDGE_CONFIG_DIR ?? null }));
         }).listen(Number(process.env.PORT), '127.0.0.1');
       `,
     },
     'server.mjs',
-    { FORKRAIL_EDGE_CONFIG_DIR: stores },
+    { ORBIT_EDGE_CONFIG_DIR: stores },
   );
   try {
-    const read = async (id) => JSON.parse((await ask(app.port, { path: `/?id=${id}`, headers: { 'x-forkrail-request-id': rid(1) } })).text);
+    const read = async (id) => JSON.parse((await ask(app.port, { path: `/?id=${id}`, headers: { 'x-orbit-request-id': rid(1) } })).text);
     let seen = await read('ecfg_a1');
     assert.deepEqual(seen.got, { digest: 'aa', items: { flag: true, list: [1, 2] } });
     assert.equal(seen.changed, false, "one request can't change what the next reads");
@@ -592,7 +592,7 @@ test("Vercel Queues' calls go to the runtime's port with its secret, and no othe
     req.setEncoding('utf8');
     req.on('data', (d) => (body += d));
     req.on('end', () => {
-      calls.push({ method: req.method, url: req.url, secret: req.headers['x-forkrail-queue'], auth: req.headers.authorization, type: req.headers['content-type'], body });
+      calls.push({ method: req.method, url: req.url, secret: req.headers['x-orbit-queue'], auth: req.headers.authorization, type: req.headers['content-type'], body });
       res.setHeader('content-type', 'application/json');
       res.end(JSON.stringify({ messageId: `msg_${calls.length}` }));
     });
@@ -607,15 +607,15 @@ test("Vercel Queues' calls go to the runtime's port with its secret, and no othe
           const sent = await fetch('https://iad1.vercel-queue.com/api/v3/topic/orders%2Feu', { method: 'POST', headers: { authorization: 'Bearer x', 'content-type': 'application/json' }, body: new TextEncoder().encode('{"n":1}') });
           const asRequest = await fetch(new Request('https://sfo1.vercel-queue.com/api/v3/topic/t/consumer/g/lease/rh?x=1', { method: 'DELETE' }));
           const other = await fetch(process.env.ELSEWHERE + '/?id=plain');
-          res.end(JSON.stringify({ sent: await sent.json(), deleted: asRequest.status, other: await other.text(), env: process.env.FORKRAIL_QUEUE ?? null, token: process.env.VERCEL_OIDC_TOKEN ?? null }));
+          res.end(JSON.stringify({ sent: await sent.json(), deleted: asRequest.status, other: await other.text(), env: process.env.ORBIT_QUEUE ?? null, token: process.env.VERCEL_OIDC_TOKEN ?? null }));
         }).listen(Number(process.env.PORT), '127.0.0.1');
       `,
     },
     'server.mjs',
-    { FORKRAIL_QUEUE: `127.0.0.1:${runtime.address().port}:s3cret`, ELSEWHERE: elsewhere.url },
+    { ORBIT_QUEUE: `127.0.0.1:${runtime.address().port}:s3cret`, ELSEWHERE: elsewhere.url },
   );
   try {
-    const answer = await ask(app.port, { path: '/', headers: { 'x-forkrail-request-id': rid(1) } }).catch((e) => assert.fail(`${e.message}: ${app.out.stderr}`));
+    const answer = await ask(app.port, { path: '/', headers: { 'x-orbit-request-id': rid(1) } }).catch((e) => assert.fail(`${e.message}: ${app.out.stderr}`));
     const got = JSON.parse(answer.text);
     assert.deepEqual(got.sent, { messageId: 'msg_1' });
     assert.equal(got.deleted, 200);
@@ -641,12 +641,12 @@ test("the loop guard's mark goes on calls to the install's own hosts, and only t
   // Every call lands here; `localhost` is the install's own host, `127.0.0.1` a site elsewhere.
   const marks = {};
   const target = http.createServer((req, res) => {
-    marks[req.url] = req.headers['x-forkrail-loop'] ?? null;
+    marks[req.url] = req.headers['x-orbit-loop'] ?? null;
     res.end('ok');
   });
   await new Promise((resolve) => target.listen(0, '127.0.0.1', resolve));
   const { port: targetPort } = target.address();
-  const hostsDir = mkdtempSync(join(tmpdir(), 'forkrail-own-hosts-'));
+  const hostsDir = mkdtempSync(join(tmpdir(), 'orbit-own-hosts-'));
   const hostsFile = join(hostsDir, 'hosts');
   writeFileSync(hostsFile, 'localhost\n*.example.test\n');
   const app = await start(
@@ -666,13 +666,13 @@ test("the loop guard's mark goes on calls to the install's own hosts, and only t
       `,
     },
     'server.mjs',
-    { TARGET_PORT: String(targetPort), FORKRAIL_OWN_HOSTS_FILE: hostsFile },
+    { TARGET_PORT: String(targetPort), ORBIT_OWN_HOSTS_FILE: hostsFile },
   );
   try {
     const mark = 'ab12.1.' + 'c'.repeat(64);
-    const marked = await ask(app.port, { path: '/?tag=a', headers: { 'x-forkrail-request-id': 'r1', 'x-forkrail-loop': mark } });
+    const marked = await ask(app.port, { path: '/?tag=a', headers: { 'x-orbit-request-id': 'r1', 'x-orbit-loop': mark } });
     assert.equal(marked.text, 'done');
-    const plain = await ask(app.port, { path: '/?tag=b', headers: { 'x-forkrail-request-id': 'r2' } });
+    const plain = await ask(app.port, { path: '/?tag=b', headers: { 'x-orbit-request-id': 'r2' } });
     assert.equal(plain.text, 'done');
     assert.deepEqual(marks, {
       '/fetch-own-a': mark,
@@ -706,7 +706,7 @@ function askBytes(port, { path, headers }) {
 }
 
 test('the code cache: made after the app ran, then read by the deployment it ships with', async () => {
-  const work = mkdtempSync(join(tmpdir(), 'forkrail-code-cache-'));
+  const work = mkdtempSync(join(tmpdir(), 'orbit-code-cache-'));
   const secret = 'a'.repeat(32);
   const files = {
     'server.cjs': `#!/usr/bin/env node
@@ -725,23 +725,23 @@ exports.later = () => import('./esm.mjs').then((m) => m.value);
     'esm.mjs': `export const value = 'esm';`,
   };
   try {
-    const made = await start(files, 'server.cjs', { FORKRAIL_CODE_CACHE_SECRET: secret });
+    const made = await start(files, 'server.cjs', { ORBIT_CODE_CACHE_SECRET: secret });
     let pack;
     try {
       assert.equal(made.out.control.find((m) => m.type === 'listening').code_cache, '0 of 2 modules read compiled');
-      assert.equal((await ask(made.port, { path: '/', headers: { 'x-forkrail-request-id': rid(1) } })).text, '0,2,4 esm true true');
+      assert.equal((await ask(made.port, { path: '/', headers: { 'x-orbit-request-id': rid(1) } })).text, '0,2,4 esm true true');
       // Each module keeps its own lines: Node's wrapper is on a line of its own.
-      assert.match((await ask(made.port, { path: '/throw', headers: { 'x-forkrail-request-id': rid(2) } })).text, /lib\.cjs:3:/);
+      assert.match((await ask(made.port, { path: '/throw', headers: { 'x-orbit-request-id': rid(2) } })).text, /lib\.cjs:3:/);
       // Another secret is a request like any other, the app's.
-      const other = await askBytes(made.port, { path: '/', headers: { 'x-forkrail-code-cache': 'b'.repeat(32), 'x-forkrail-request-id': rid(3) } });
+      const other = await askBytes(made.port, { path: '/', headers: { 'x-orbit-code-cache': 'b'.repeat(32), 'x-orbit-request-id': rid(3) } });
       assert.equal(other.body.toString(), '0,2,4 esm true true');
-      const asked = await askBytes(made.port, { path: '/', headers: { 'x-forkrail-code-cache': secret } });
+      const asked = await askBytes(made.port, { path: '/', headers: { 'x-orbit-code-cache': secret } });
       assert.equal(asked.status, 200);
-      assert.equal(asked.headers['x-forkrail-code-cache-node'], process.version);
-      assert.equal(asked.headers['x-forkrail-code-cache-left'], '0');
-      assert.equal(asked.headers['x-forkrail-code-cache-files'], '2');
+      assert.equal(asked.headers['x-orbit-code-cache-node'], process.version);
+      assert.equal(asked.headers['x-orbit-code-cache-left'], '0');
+      assert.equal(asked.headers['x-orbit-code-cache-files'], '2');
       // The three with an id came through the router; the runtime's own request doesn't count.
-      assert.equal(asked.headers['x-forkrail-code-cache-requests'], '3');
+      assert.equal(asked.headers['x-orbit-code-cache-requests'], '3');
       // The magic, the index's length, the index, the caches.
       pack = zstdDecompressSync(asked.body);
       assert.equal(pack.toString('latin1', 0, 6), 'FRCC1\n');
@@ -759,12 +759,12 @@ exports.later = () => import('./esm.mjs').then((m) => m.value);
 
     // The next deployment, which a layer brings it.
     writeFileSync(join(work, 'cjs.pack'), pack);
-    const shipped = { FORKRAIL_CODE_CACHE_SECRET: secret, FORKRAIL_CJS_CACHE: join(work, 'cjs.pack') };
+    const shipped = { ORBIT_CODE_CACHE_SECRET: secret, ORBIT_CJS_CACHE: join(work, 'cjs.pack') };
     const used = await start(files, 'server.cjs', shipped);
     try {
       assert.equal(used.out.control.find((m) => m.type === 'listening').code_cache, '2 of 2 modules read compiled');
-      assert.equal((await ask(used.port, { path: '/', headers: { 'x-forkrail-request-id': rid(4) } })).text, '0,2,4 esm true true');
-      assert.match((await ask(used.port, { path: '/throw', headers: { 'x-forkrail-request-id': rid(5) } })).text, /lib\.cjs:3:/);
+      assert.equal((await ask(used.port, { path: '/', headers: { 'x-orbit-request-id': rid(4) } })).text, '0,2,4 esm true true');
+      assert.match((await ask(used.port, { path: '/throw', headers: { 'x-orbit-request-id': rid(5) } })).text, /lib\.cjs:3:/);
     } finally {
       used.stop();
     }
@@ -773,7 +773,7 @@ exports.later = () => import('./esm.mjs').then((m) => m.value);
     const changed = await start({ ...files, 'lib.cjs': files['lib.cjs'].replace('i * 2', 'i * 3') }, 'server.cjs', shipped);
     try {
       assert.equal(changed.out.control.find((m) => m.type === 'listening').code_cache, '1 of 2 modules read compiled');
-      assert.equal((await ask(changed.port, { path: '/', headers: { 'x-forkrail-request-id': rid(6) } })).text, '0,3,6 esm true true');
+      assert.equal((await ask(changed.port, { path: '/', headers: { 'x-orbit-request-id': rid(6) } })).text, '0,3,6 esm true true');
     } finally {
       changed.stop();
     }
@@ -782,7 +782,7 @@ exports.later = () => import('./esm.mjs').then((m) => m.value);
     const none = await start(files, 'server.cjs');
     try {
       assert.equal(none.out.control.find((m) => m.type === 'listening').code_cache, undefined);
-      const asked = await askBytes(none.port, { path: '/', headers: { 'x-forkrail-code-cache': secret, 'x-forkrail-request-id': rid(7) } });
+      const asked = await askBytes(none.port, { path: '/', headers: { 'x-orbit-code-cache': secret, 'x-orbit-request-id': rid(7) } });
       assert.equal(asked.body.toString(), '0,2,4 esm true true');
     } finally {
       none.stop();
@@ -794,7 +794,7 @@ exports.later = () => import('./esm.mjs').then((m) => m.value);
 
 test('the code cache a deployment has of its own: read once it has been downloaded, never waited for', async () => {
   const { renameSync } = await import('node:fs');
-  const work = mkdtempSync(join(tmpdir(), 'forkrail-live-cache-'));
+  const work = mkdtempSync(join(tmpdir(), 'orbit-live-cache-'));
   const secret = 'c'.repeat(32);
   const live = join(work, 'live.pack');
   const files = {
@@ -809,27 +809,27 @@ test('the code cache a deployment has of its own: read once it has been download
     'route.cjs': `${Array.from({ length: 200 }, (_, i) => `function f${i}(x) { return x + ${i}; }`).join('\n')}\nexports.say = (url) => 'route ' + url + f7(1);`,
   };
   const pull = async (port) => {
-    const asked = await askBytes(port, { path: '/', headers: { 'x-forkrail-code-cache': secret } });
+    const asked = await askBytes(port, { path: '/', headers: { 'x-orbit-code-cache': secret } });
     assert.equal(asked.status, 200);
     return { ...asked, pack: zstdDecompressSync(asked.body) };
   };
-  const route = async (app) => (await ask(app.port, { path: '/x', headers: { 'x-forkrail-request-id': rid(1) } })).text;
+  const route = async (app) => (await ask(app.port, { path: '/x', headers: { 'x-orbit-request-id': rid(1) } })).text;
   const started = (app) => app.out.control.find((m) => m.type === 'listening').code_cache;
   try {
     // No download yet: the app starts all the same, and what it is asked for later finds none either.
-    const made = await start(files, 'server.cjs', { FORKRAIL_CODE_CACHE_SECRET: secret, FORKRAIL_CJS_LIVE: live });
+    const made = await start(files, 'server.cjs', { ORBIT_CODE_CACHE_SECRET: secret, ORBIT_CJS_LIVE: live });
     let before;
     let after;
     try {
       assert.equal(started(made), '0 of 2 modules read compiled');
       before = await pull(made.port);
-      assert.equal(before.headers['x-forkrail-code-cache-requests'], '0');
-      assert.equal(before.headers['x-forkrail-code-cache-files'], '2');
+      assert.equal(before.headers['x-orbit-code-cache-requests'], '0');
+      assert.equal(before.headers['x-orbit-code-cache-files'], '2');
       assert.equal(await route(made), 'route /x8');
       after = await pull(made.port);
       // The route's module came with its first request.
-      assert.equal(after.headers['x-forkrail-code-cache-files'], '3');
-      assert.equal(after.headers['x-forkrail-code-cache-requests'], '1');
+      assert.equal(after.headers['x-orbit-code-cache-files'], '3');
+      assert.equal(after.headers['x-orbit-code-cache-requests'], '1');
     } finally {
       made.stop();
     }
@@ -838,7 +838,7 @@ test('the code cache a deployment has of its own: read once it has been download
     const shipped = join(work, 'cjs.pack');
     writeFileSync(shipped, before.pack);
     writeFileSync(live, after.pack);
-    const both = await start(files, 'server.cjs', { FORKRAIL_CODE_CACHE_SECRET: secret, FORKRAIL_CJS_CACHE: shipped, FORKRAIL_CJS_LIVE: live });
+    const both = await start(files, 'server.cjs', { ORBIT_CODE_CACHE_SECRET: secret, ORBIT_CJS_CACHE: shipped, ORBIT_CJS_LIVE: live });
     try {
       assert.equal(started(both), "2 of 2 modules read compiled (2 from the deployment's own cache)");
       assert.equal(await route(both), 'route /x8');
@@ -848,14 +848,14 @@ test('the code cache a deployment has of its own: read once it has been download
 
     // Arriving after the app started: the shipped one until then, and its own for what's loaded later.
     rmSync(live);
-    const late = await start(files, 'server.cjs', { FORKRAIL_CODE_CACHE_SECRET: secret, FORKRAIL_CJS_CACHE: shipped, FORKRAIL_CJS_LIVE: live });
+    const late = await start(files, 'server.cjs', { ORBIT_CODE_CACHE_SECRET: secret, ORBIT_CJS_CACHE: shipped, ORBIT_CJS_LIVE: live });
     try {
       assert.equal(started(late), '2 of 2 modules read compiled');
       writeFileSync(`${live}.part`, after.pack);
       renameSync(`${live}.part`, live);
       assert.equal(await route(late), 'route /x8');
       const pulled = await pull(late.port);
-      assert.equal(pulled.headers['x-forkrail-code-cache-files'], '3');
+      assert.equal(pulled.headers['x-orbit-code-cache-files'], '3');
     } finally {
       late.stop();
     }
@@ -863,7 +863,7 @@ test('the code cache a deployment has of its own: read once it has been download
     // None, or not one: the shipped one alone, and the app is none the wiser.
     for (const nothing of ['', 'not a pack at all']) {
       writeFileSync(live, nothing);
-      const none = await start(files, 'server.cjs', { FORKRAIL_CODE_CACHE_SECRET: secret, FORKRAIL_CJS_CACHE: shipped, FORKRAIL_CJS_LIVE: live });
+      const none = await start(files, 'server.cjs', { ORBIT_CODE_CACHE_SECRET: secret, ORBIT_CJS_CACHE: shipped, ORBIT_CJS_LIVE: live });
       try {
         assert.equal(started(none), '2 of 2 modules read compiled');
         assert.equal(await route(none), 'route /x8');
@@ -873,14 +873,14 @@ test('the code cache a deployment has of its own: read once it has been download
     }
 
     // More than an answer holds: the biggest that fit, and how many didn't.
-    const small = await start(files, 'server.cjs', { FORKRAIL_CODE_CACHE_SECRET: secret, FORKRAIL_CODE_CACHE_MAX_BYTES: '700' });
+    const small = await start(files, 'server.cjs', { ORBIT_CODE_CACHE_SECRET: secret, ORBIT_CODE_CACHE_MAX_BYTES: '700' });
     try {
       assert.equal(await route(small), 'route /x8');
       const pulled = await pull(small.port);
       assert.ok(pulled.body.length <= 700);
-      const kept = Number(pulled.headers['x-forkrail-code-cache-files']);
+      const kept = Number(pulled.headers['x-orbit-code-cache-files']);
       assert.ok(kept < 3);
-      assert.equal(Number(pulled.headers['x-forkrail-code-cache-left']), 3 - kept);
+      assert.equal(Number(pulled.headers['x-orbit-code-cache-left']), 3 - kept);
     } finally {
       small.stop();
     }
@@ -891,11 +891,11 @@ test('the code cache a deployment has of its own: read once it has been download
 
 // An entry that exports its app and never listens (`module.exports = app`, as an Express app is
 // written for Vercel's `@vercel/node`), started through the launcher the build writes for it
-// (crates/cli/src/nodeapp.rs launcher_source, here beside the entry instead of in .forkrail/).
+// (crates/cli/src/nodeapp.rs launcher_source, here beside the entry instead of in .orbit/).
 test('an app its entry only exports is served through the launcher', async () => {
   const launcher = (target) =>
     `const module = await import(new URL(${JSON.stringify(target)}, import.meta.url).href);\n` +
-    `const serve = globalThis[Symbol.for('forkrail.serve')];\n` +
+    `const serve = globalThis[Symbol.for('orbit.serve')];\n` +
     `if (typeof serve === 'function') serve(module, ${JSON.stringify(target)});\n`;
   // Express-like: a (req, res) function with its own `listen`.
   const express = `
@@ -910,7 +910,7 @@ test('an app its entry only exports is served through the launcher', async () =>
   ]) {
     const app = await start({ 'index.js': source, 'launch.mjs': launcher('./index.js') }, 'launch.mjs');
     try {
-      const answer = await ask(app.port, { path: '/hello', headers: { 'x-forkrail-request-id': 'r1' } });
+      const answer = await ask(app.port, { path: '/hello', headers: { 'x-orbit-request-id': 'r1' } });
       assert.equal(answer.status, 200, name);
       assert.equal(answer.text, 'exported /hello', name);
     } finally {

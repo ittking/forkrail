@@ -173,17 +173,17 @@ pub struct CodeCacheReport {
 }
 
 /// Where a code cache's file is in its layer's zip, and so under `/opt`: `cjs.pack`.
-pub const CODE_CACHE_ZIP_DIR: &str = "forkrail-cache/";
+pub const CODE_CACHE_ZIP_DIR: &str = "orbit-cache/";
 
 /// A Node app's module pack (the CLI's modulepack.rs), beside `app/` in its package.
 pub const MODULE_PACK_FILE: &str = "modules.pack";
 
 /// TLS server name of the router's self-signed tunnel certificate.
-pub const TUNNEL_SERVER_NAME: &str = "forkrail-router";
+pub const TUNNEL_SERVER_NAME: &str = "orbit-router";
 
 /// When set, the runtime runs one invocation from this JSON payload instead of
 /// polling the Lambda Runtime API. Used for local testing.
-pub const LOCAL_PAYLOAD_ENV: &str = "FORKRAIL_LOCAL_PAYLOAD";
+pub const LOCAL_PAYLOAD_ENV: &str = "ORBIT_LOCAL_PAYLOAD";
 
 /// The `errorType` of a worker's invocation whose app couldn't start (it exited, or wasn't
 /// listening in time): its `errorMessage` says why, with the app's last output. The router answers
@@ -192,7 +192,7 @@ pub const LOCAL_PAYLOAD_ENV: &str = "FORKRAIL_LOCAL_PAYLOAD";
 pub const APP_START_FAILED: &str = "AppStartFailed";
 
 /// How many seconds the app has until it's listening, where that isn't Lambda's to say.
-pub const START_SECS_ENV: &str = "FORKRAIL_START_SECS";
+pub const START_SECS_ENV: &str = "ORBIT_START_SECS";
 
 /// What the worker returns when its invocation ends.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -245,7 +245,7 @@ impl EndReason {
     }
 }
 
-const PREFACE_PREFIX: &str = "FORKRAIL/1";
+const PREFACE_PREFIX: &str = "ORBIT/1";
 const PREFACE_ACK: &[u8] = b"OK\n";
 const MAX_LINE: usize = 512;
 
@@ -296,12 +296,12 @@ const FEATURE_LEFT: &str = "left=";
 /// [`LOGS_TOKEN_HEADER`] set to the worker's single-use token, so a public request for the same path
 /// still goes to the app. The response is a stream of JSON lines (see [`LogLine`]). It isn't a
 /// request: neither side counts it as in flight.
-pub const LOGS_PATH: &str = "/_forkrail/logs";
-pub const LOGS_TOKEN_HEADER: &str = "x-forkrail-logs-token";
+pub const LOGS_PATH: &str = "/_orbit/logs";
+pub const LOGS_TOKEN_HEADER: &str = "x-orbit-logs-token";
 
 /// To a server's own store, beside `if-none-match`: hold the answer back this many seconds, or
 /// until there's another version.
-pub const STORE_WAIT_HEADER: &str = "x-forkrail-wait";
+pub const STORE_WAIT_HEADER: &str = "x-orbit-wait";
 
 /// One line of the app's output, or a note that lines were dropped, as the worker sends them.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -314,7 +314,7 @@ pub enum LogLine {
         stream: String,
         line: String,
         /// The router's id of the request the app was serving when it wrote the line, where the
-        /// shim can tell (`x-forkrail-request-id`). Older runtimes don't send it.
+        /// shim can tell (`x-orbit-request-id`). Older runtimes don't send it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         request: Option<String>,
     },
@@ -333,16 +333,16 @@ pub enum LogLine {
 
 /// Response headers in which the worker reports its resident memory in KiB, when the
 /// request arrived and when the response started. The router strips them.
-pub const RSS_START_HEADER: &str = "x-forkrail-rss-start-kb";
-pub const RSS_HEADER: &str = "x-forkrail-rss-kb";
+pub const RSS_START_HEADER: &str = "x-orbit-rss-start-kb";
+pub const RSS_HEADER: &str = "x-orbit-rss-kb";
 /// For a request that arrived with nothing else in flight: the peak since it arrived. Memory it
 /// used and freed before answering counts too, which matters for Node, whose garbage collector
 /// often frees a request's memory before the response starts.
-pub const RSS_PEAK_HEADER: &str = "x-forkrail-rss-peak-kb";
+pub const RSS_PEAK_HEADER: &str = "x-orbit-rss-peak-kb";
 
 /// The app's route template for the request (`/items/{item_id}`), where the shim can tell. The
 /// router logs it and strips it.
-pub const ROUTE_HEADER: &str = "x-forkrail-route";
+pub const ROUTE_HEADER: &str = "x-orbit-route";
 /// The largest header block (HTTP/2's `SETTINGS_MAX_HEADER_LIST_SIZE`) either end of a tunnel
 /// takes, the router's answers' and the worker's requests'. Far above what the router lets in from
 /// a client (`proxy.rs`, about 128 KB, as Vercel), so a request never meets it; and big enough that
@@ -361,7 +361,7 @@ pub const TUNNEL_CONNECTION_WINDOW: u32 = 16 << 20;
 /// Sent with a request to a deployment of several functions in one (Vercel's `api/*.go` and
 /// `api/*.rs` files): the function path its routes reached (`/api/users`, `/api/[id]`), which the
 /// app's dispatcher picks the function by. The router takes any a client sends off first.
-pub const FUNCTION_HEADER: &str = "x-forkrail-function";
+pub const FUNCTION_HEADER: &str = "x-orbit-function";
 
 /// On every answer a router sends out through CloudFront: tags that CloudFront keeps with a copy
 /// it stores (its distribution is told this header's name, `deploy/aws/cloudfront.sh tags`), so
@@ -369,7 +369,7 @@ pub const FUNCTION_HEADER: &str = "x-forkrail-function";
 /// many there are and whatever their URLs: [`project_tag`] and [`deployment_tag`], with a comma
 /// between. A pause, a resume and a deploy purge by them (`crates/cli/src/edge.rs`), so nothing
 /// at the edge has to know which projects are paused.
-pub const EDGE_TAG_HEADER: &str = "x-forkrail-edge-tag";
+pub const EDGE_TAG_HEADER: &str = "x-orbit-edge-tag";
 
 /// The tag on every stored copy of a project's answers. A project's name is lowercase letters,
 /// digits and dashes, all of which a tag may hold (CloudFront: visible ASCII, no comma, at most
@@ -410,29 +410,29 @@ pub fn vercel_region(aws: &str) -> Option<&'static str> {
 /// time the environment used meanwhile (the runtime and the app, since Lambda divides one CPU
 /// share among them), and the wall time it took, in microseconds. The router learns from them
 /// what each route costs in CPU.
-pub const CPU_HEADER: &str = "x-forkrail-cpu-us";
-pub const BUSY_HEADER: &str = "x-forkrail-busy-us";
+pub const CPU_HEADER: &str = "x-orbit-cpu-us";
+pub const BUSY_HEADER: &str = "x-orbit-busy-us";
 /// On a request: sample its CPU use over time if it runs alone. The runtime strips it.
-pub const PROFILE_REQUEST_HEADER: &str = "x-forkrail-profile";
+pub const PROFILE_REQUEST_HEADER: &str = "x-orbit-profile";
 /// On the response to such a request: comma-separated `elapsed_us:cpu_us` samples since it
 /// arrived, a few milliseconds apart, so a tuner can see when in a request its CPU work happens.
-pub const PROFILE_HEADER: &str = "x-forkrail-cpu-profile";
+pub const PROFILE_HEADER: &str = "x-orbit-cpu-profile";
 
 /// On a worker's response: the request didn't finish on this worker, through no fault of its own,
 /// so the router may retry it as it would after a failure before any response. The value says why:
 /// - `app-exited`: the app died of another request, and the worker goes with it.
 /// - `app-connection`: the connection to the app failed under it, with the app still running (it
 ///   closed a kept-alive connection the request had just been sent on). The worker is fine.
-pub const RETRY_HEADER: &str = "x-forkrail-retry";
+pub const RETRY_HEADER: &str = "x-orbit-retry";
 pub const RETRY_APP_EXITED: &str = "app-exited";
 pub const RETRY_APP_CONNECTION: &str = "app-connection";
 /// With `app-connection`: what failed, for the router's log.
-pub const APP_ERROR_HEADER: &str = "x-forkrail-app-error";
+pub const APP_ERROR_HEADER: &str = "x-orbit-app-error";
 /// On a worker's 500: the app died of an error this request threw (its shim named the request).
 /// The router answers it as Vercel answers a function that crashed, 500 `FUNCTION_INVOCATION_FAILED`,
 /// and never runs it again: the same request would only kill another worker. The worker goes with
 /// the app, as after any death.
-pub const CRASHED_HEADER: &str = "x-forkrail-crashed";
+pub const CRASHED_HEADER: &str = "x-orbit-crashed";
 
 /// Worker side: announce ourselves on a fresh tunnel connection and wait for the ack.
 pub async fn send_preface<S>(io: &mut S, preface: &Preface) -> std::io::Result<()>
@@ -510,8 +510,8 @@ pub struct PurgeHello {
     pub token: String,
 }
 
-const PURGE_PREFIX: &str = "FORKRAIL-PURGE/1";
-const CACHE_PREFIX: &str = "FORKRAIL-CACHE/1";
+const PURGE_PREFIX: &str = "ORBIT-PURGE/1";
+const CACHE_PREFIX: &str = "ORBIT-CACHE/1";
 
 /// A connection the app opened to a private address through its router: the runtime dials the
 /// router as the live worker `worker_id`, with its token, and names the target. After the ack the
@@ -520,11 +520,11 @@ const CACHE_PREFIX: &str = "FORKRAIL-CACHE/1";
 pub struct EgressHello {
     pub worker_id: String,
     pub token: String,
-    /// A name the router maps to an address (`FORKRAIL_EGRESS_TARGETS`), which the deployment must allow.
+    /// A name the router maps to an address (`ORBIT_EGRESS_TARGETS`), which the deployment must allow.
     pub target: String,
 }
 
-const EGRESS_PREFIX: &str = "FORKRAIL-EGRESS/1";
+const EGRESS_PREFIX: &str = "ORBIT-EGRESS/1";
 
 /// Router side: read the first line, whichever kind it is.
 pub async fn read_hello<S>(io: &mut S) -> std::io::Result<Hello>
@@ -934,7 +934,7 @@ mod tests {
         send_queue(&mut worker, &hello).await.unwrap();
         assert_eq!(task.await.unwrap(), Hello::Queue(hello));
         let (mut worker, mut router) = tokio::io::duplex(1024);
-        worker.write_all(b"FORKRAIL-QUEUE/1 w1\n").await.unwrap();
+        worker.write_all(b"ORBIT-QUEUE/1 w1\n").await.unwrap();
         assert!(read_hello(&mut router).await.is_err());
     }
 
@@ -951,17 +951,17 @@ mod tests {
         assert_eq!(task.await.unwrap(), Hello::Egress(hello));
         // A worker's preface reads as one.
         let (mut worker, mut router) = tokio::io::duplex(1024);
-        worker.write_all(b"FORKRAIL/1 w1 tok 1024 512 logs\n").await.unwrap();
+        worker.write_all(b"ORBIT/1 w1 tok 1024 512 logs\n").await.unwrap();
         assert!(matches!(read_hello(&mut router).await.unwrap(), Hello::Worker(p) if p.logs && p.worker_id == "w1"));
         let (mut worker, mut router) = tokio::io::duplex(1024);
-        worker.write_all(b"FORKRAIL-EGRESS/1 w1 tok\n").await.unwrap();
+        worker.write_all(b"ORBIT-EGRESS/1 w1 tok\n").await.unwrap();
         assert!(read_hello(&mut router).await.is_err());
     }
 
     #[tokio::test]
     async fn older_prefaces_have_no_logs() {
         let (mut worker, mut router) = tokio::io::duplex(1024);
-        worker.write_all(b"FORKRAIL/1 w1 tok 1024 512\n").await.unwrap();
+        worker.write_all(b"ORBIT/1 w1 tok 1024 512\n").await.unwrap();
         let got = read_preface(&mut router).await.unwrap();
         assert_eq!((got.limit_kb, got.rss_kb, got.logs, got.env_invocations), (1024, 512, false, None));
     }
@@ -969,7 +969,7 @@ mod tests {
     #[tokio::test]
     async fn prefaces_carry_the_invocation_count() {
         let (mut worker, mut router) = tokio::io::duplex(1024);
-        worker.write_all(b"FORKRAIL/1 w1 tok 1024 512 logs,env=1\n").await.unwrap();
+        worker.write_all(b"ORBIT/1 w1 tok 1024 512 logs,env=1\n").await.unwrap();
         let got = read_preface(&mut router).await.unwrap();
         assert_eq!((got.logs, got.env_invocations), (true, Some(1)));
         // A router before `env=` still finds `logs` among the features.

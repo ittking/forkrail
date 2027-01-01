@@ -31,7 +31,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import forkrail_log  # noqa: E402 - beside this file on the instance
+import orbit_log  # noqa: E402 - beside this file on the instance
 
 
 LINE = re.compile(r"^(\S+)\s+(\w+)\s+\S+: (.*)$")
@@ -115,7 +115,7 @@ def main():
     connected = {}
     warnings = collections.Counter()
     first = last = None
-    for line in forkrail_log.lines(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None):
+    for line in orbit_log.lines(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None):
         match = LINE.match(line)
         if not match:
             continue

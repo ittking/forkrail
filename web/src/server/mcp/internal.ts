@@ -44,7 +44,7 @@ const REMEMBER_MS = 30_000
 async function stillAllowed(who: Caller) {
   if (Date.now() - who.readAt < REMEMBER_MS) return
   const account = await grantAccount(who.account.grant, who.issuer)
-  if (!account) throw new ApiRefused(401, 'this app was disconnected from Forkrail, or its person left the team: connect it again', 'sign_in')
+  if (!account) throw new ApiRefused(401, 'this app was disconnected from Orbit, or its person left the team: connect it again', 'sign_in')
   who.account = account
   who.readAt = Date.now()
 }

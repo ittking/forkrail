@@ -1,0 +1,7 @@
+{
+  "viewBox": "0 0 64 64",
+  "orbit": "M53.34 29.85A26 16.5 -40 1 1 37.83 11.36",
+  "strokeWidth": 7.5,
+  "satellite": { "cx": 51.92, "cy": 15.29, "r": 5.8 },
+  "colors": { "tile": "#102530", "ring": "#F0FAFC", "satellite": "#84F5CD" }
+}

@@ -1,6 +1,6 @@
-//! `forkrail cache …`: purging a project's response cache by tag, as Vercel's `vercel cache` does
+//! `orbit cache …`: purging a project's response cache by tag, as Vercel's `vercel cache` does
 //! (vercel.com/docs/cli/cache and /docs/caching/cdn-cache/purge, read 2026-11-16; the rules are in
-//! `forkrail_common::purge`).
+//! `orbit_common::purge`).
 //!
 //! - `invalidate --tag a,b` (or `--srcimg`): what the routers kept with those tags is served once
 //!   more (`STALE`) while it's made again.
@@ -18,8 +18,8 @@
 
 use anyhow::{Result, bail};
 use clap::Subcommand;
-use forkrail_common::purge::{self, ALL, MAX_TABLE_PURGES, MAX_TAGS_PER_CALL, Purge, PurgeOp};
-use forkrail_common::routes::Routes;
+use orbit_common::purge::{self, ALL, MAX_TABLE_PURGES, MAX_TAGS_PER_CALL, Purge, PurgeOp};
+use orbit_common::routes::Routes;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -133,7 +133,7 @@ pub async fn run(ctx: &Ctx, op: CacheOp, actor: Option<&str>) -> Result<Value> {
     Ok(json!({"project": project, "purge": purge, "purges": purges}))
 }
 
-/// `forkrail cache …`, as Vercel's `vercel cache`.
+/// `orbit cache …`, as Vercel's `vercel cache`.
 #[derive(Debug, Subcommand)]
 pub enum CacheCommand {
     /// Mark what PROJECT's deployments kept with these tags (or source images) stale: served
@@ -189,7 +189,7 @@ pub enum CacheCommand {
         /// production or preview; both when not given.
         #[arg(long)]
         target: Option<String>,
-        /// Vercel's `--type`: `cdn` or `all` (forkrail has no separate data cache: both are this).
+        /// Vercel's `--type`: `cdn` or `all` (orbit has no separate data cache: both are this).
         #[arg(long = "type", default_value = "all")]
         kind: String,
         /// Don't ask first.
@@ -223,7 +223,7 @@ pub fn op_of(command: CacheCommand) -> Result<(CacheOp, bool)> {
                 bail!("Invalid cache type {kind:?}. Valid types are: cdn, data, all");
             }
             if kind == "data" {
-                bail!("forkrail has no data cache apart from the CDN's: `forkrail cache purge` (or --type cdn) purges what there is");
+                bail!("orbit has no data cache apart from the CDN's: `orbit cache purge` (or --type cdn) purges what there is");
             }
             (CacheOp::Purge { project, target }, yes)
         }
@@ -253,7 +253,7 @@ fn describe(op: &CacheOp) -> String {
     }
 }
 
-/// Run `forkrail cache …` through the install (AWS credentials) or its API (a login).
+/// Run `orbit cache …` through the install (AWS credentials) or its API (a login).
 pub async fn run_cli(via: crate::routing_cli::Via<'_>, command: CacheCommand) -> Result<()> {
     let (op, yes) = op_of(command)?;
     // Checked before asking, so a mistake isn't confirmed first.
@@ -308,7 +308,7 @@ async fn send(client: &api::Client, op: &CacheOp) -> Result<Value> {
     if op.changes() { client.post("cache", body).await } else { client.ask("cache", body).await }
 }
 
-/// One purge as `forkrail cache ls` prints it.
+/// One purge as `orbit cache ls` prints it.
 fn line(p: &Purge) -> String {
     let when = crate::state::rfc3339(p.at_ms / 1000);
     let op = match (p.op, p.deadline_s) {

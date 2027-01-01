@@ -47,7 +47,7 @@ export function BuildSettingsFields({
       case "N/A: the app serves its own files": return t('project.buildAppOutput')
       case "N/A: the server serves its own files": return t('project.buildServerOutput')
       case "npm run build, if the package has one": return t('project.buildIfDefined')
-      case "Compiled by forkrail": return t('project.buildCompiled')
+      case "Compiled by orbit": return t('project.buildCompiled')
       case "N/A": return t('project.buildNotApplicable')
       case "npm run build, or the framework's own": return t('project.buildAutoCommand')
       case "The framework's own (dist, build, public…)": return t('project.buildAutoOutput')

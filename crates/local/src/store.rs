@@ -92,7 +92,7 @@ pub struct Store {
     pub schedules: tokio::sync::Notify,
     /// How many times something under `state/` was written, for those who wait for it (`s3::wait`).
     pub(crate) state: tokio::sync::watch::Sender<u64>,
-    /// What runs when one of forkrail's own functions is called.
+    /// What runs when one of orbit's own functions is called.
     pub functions: OnceLock<Box<dyn Functions>>,
 }
 

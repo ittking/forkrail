@@ -15,7 +15,7 @@ export const QUEUES_PAGE: DocPage = {
   nav: 'Queues and workflows',
   seoTitle: 'Queues and workflows: @vercel/queue and the Workflow SDK',
   summary: 'Send messages from your app and have a route take them in the background, with retries, or run durable workflows. Apps that use @vercel/queue or the Workflow SDK run unchanged.',
-  description: 'How Queues and the Workflow SDK work on forkrail: sending with @vercel/queue, consumer routes in vercel.json, retries, limits, workflow runs and costs.',
+  description: 'How Queues and the Workflow SDK work on orbit: sending with @vercel/queue, consumer routes in vercel.json, retries, limits, workflow runs and costs.',
   sections: [
     {
       id: 'how-it-works',
@@ -92,7 +92,7 @@ export const QUEUES_PAGE: DocPage = {
         },
         {
           type: 'p',
-          text: 'A message given up on is kept for 7 days. Open **Workflows**, then **Queues**, then the topic, to see why each one failed and send it again once the problem is fixed. From a terminal: `forkrail queues inspect PROJECT TOPIC`, then `forkrail queues resend PROJECT TOPIC --all`.',
+          text: 'A message given up on is kept for 7 days. Open **Workflows**, then **Queues**, then the topic, to see why each one failed and send it again once the problem is fixed. From a terminal: `orbit queues inspect PROJECT TOPIC`, then `orbit queues resend PROJECT TOPIC --all`.',
         },
       ],
     },
@@ -102,7 +102,7 @@ export const QUEUES_PAGE: DocPage = {
       blocks: [
         {
           type: 'p',
-          text: 'Functions marked `\'use workflow\'` from the `workflow` package (4 and later) run as durable workflows: each step, sleep and hook is kept, so a run survives deploys and picks up where it was. There is nothing to set: forkrail gives the SDK its own backend, and the build adds the route the SDK needs. An app that sets `WORKFLOW_TARGET_WORLD` itself keeps the backend it names.',
+          text: 'Functions marked `\'use workflow\'` from the `workflow` package (4 and later) run as durable workflows: each step, sleep and hook is kept, so a run survives deploys and picks up where it was. There is nothing to set: orbit gives the SDK its own backend, and the build adds the route the SDK needs. An app that sets `WORKFLOW_TARGET_WORLD` itself keeps the backend it names.',
         },
         {
           type: 'code',
@@ -120,7 +120,7 @@ export const QUEUES_PAGE: DocPage = {
         {
           type: 'code',
           language: 'bash',
-          code: 'forkrail workflows ls my-app --status failed\nforkrail workflows inspect my-app wrun_01K…\nforkrail workflows cancel my-app wrun_01K…   # or rerun',
+          code: 'orbit workflows ls my-app --status failed\norbit workflows inspect my-app wrun_01K…\norbit workflows cancel my-app wrun_01K…   # or rerun',
         },
       ],
     },

@@ -158,15 +158,15 @@ https://old.example.com/blog,/blog,true`,
           { type: 'h3', id: 'bulk-per-project', text: 'Per project, without a redeploy' },
           {
             type: 'p',
-            text: 'Keep them on the project instead, under **Routing → Bulk redirects** or with `forkrail redirects`. Changes are staged as a new version and route nothing until you publish; publishing reaches every router within seconds, and older versions can be restored.',
+            text: 'Keep them on the project instead, under **Routing → Bulk redirects** or with `orbit redirects`. Changes are staged as a new version and route nothing until you publish; publishing reaches every router within seconds, and older versions can be restored.',
           },
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail redirects add my-site /old /new --permanent
-forkrail redirects import my-site redirects.csv    # adds to the current ones; --replace for all
-forkrail redirects test my-site https://my-site.example.com/old
-forkrail redirects publish my-site                 # or: discard, versions, restore VERSION, export`,
+            code: `orbit redirects add my-site /old /new --permanent
+orbit redirects import my-site redirects.csv    # adds to the current ones; --replace for all
+orbit redirects test my-site https://my-site.example.com/old
+orbit redirects publish my-site                 # or: discard, versions, restore VERSION, export`,
           },
           {
             type: 'p',
@@ -196,15 +196,15 @@ forkrail redirects publish my-site                 # or: discard, versions, rest
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail routes add my-site "API proxy" --src '/api/:path*' --src-syntax path-to-regexp \\
+            code: `orbit routes add my-site "API proxy" --src '/api/:path*' --src-syntax path-to-regexp \\
   --action rewrite --dest 'https://api.example.com/:path*'
-forkrail routes add my-site "Old blog" --src /blog --src-syntax equals \\
+orbit routes add my-site "Old blog" --src /blog --src-syntax equals \\
   --action redirect --dest /articles --status 301
-forkrail routes add my-site "Login" --src '/account/:path*' --src-syntax path-to-regexp \\
+orbit routes add my-site "Login" --src '/account/:path*' --src-syntax path-to-regexp \\
   --action redirect --dest /login --missing cookie:session
-forkrail routes add my-site "CORS" --src '^/api/.*$' --set-response-header 'access-control-allow-origin=*'
-forkrail routes test my-site /account/x -H 'cookie: session=1'
-forkrail routes publish my-site`,
+orbit routes add my-site "CORS" --src '^/api/.*$' --set-response-header 'access-control-allow-origin=*'
+orbit routes test my-site /account/x -H 'cookie: session=1'
+orbit routes publish my-site`,
           },
           {
             type: 'p',
@@ -245,7 +245,7 @@ forkrail routes publish my-site`,
     summary:
       'Run a function before routing to answer, rewrite or redirect a request, or change its headers, with the same `middleware.ts` you use on Vercel.',
     description:
-      'Use Routing Middleware on forkrail: middleware.ts with config.matcher, next(), rewrite() and geolocation(), timeouts, cost, and what isn’t supported yet.',
+      'Use Routing Middleware on orbit: middleware.ts with config.matcher, next(), rewrite() and geolocation(), timeouts, cost, and what isn’t supported yet.',
     sections: [
       {
         id: 'add',
@@ -329,7 +329,7 @@ export default function middleware(request: Request) {
     summary:
       'Serve pages and API answers again without running your function: Incremental Static Regeneration, `s-maxage` caching, and purging by tag.',
     description:
-      'How forkrail caches responses: ISR pages, CDN caching with s-maxage and CDN-Cache-Control, x-vercel-cache values, purging by cache tag, and what it costs on AWS.',
+      'How orbit caches responses: ISR pages, CDN caching with s-maxage and CDN-Cache-Control, x-vercel-cache values, purging by cache tag, and what it costs on AWS.',
     sections: [
       {
         id: 'two-caches',
@@ -442,10 +442,10 @@ await dangerouslyDeleteByTag(['products'], { revalidationDeadlineSeconds: 3600 }
               {
                 label: 'From the CLI',
                 language: 'bash',
-                code: `forkrail cache invalidate -p my-site --tag products,product-123   # --target production|preview
-forkrail cache dangerously-delete -p my-site --tag products --revalidation-deadline-seconds 3600
-forkrail cache purge -p my-site     # invalidate everything
-forkrail cache ls my-site           # the latest purges`,
+                code: `orbit cache invalidate -p my-site --tag products,product-123   # --target production|preview
+orbit cache dangerously-delete -p my-site --tag products --revalidation-deadline-seconds 3600
+orbit cache purge -p my-site     # invalidate everything
+orbit cache ls my-site           # the latest purges`,
               },
             ],
           },
@@ -475,7 +475,7 @@ forkrail cache ls my-site           # the latest purges`,
     summary:
       'Resize and convert images on request, with the same `images` settings and `/_vercel/image` URLs as Vercel. Next.js’s `<Image>` works as it is.',
     description:
-      'Turn on image optimization in forkrail with vercel.json images: sizes, remotePatterns, formats, caching, limits, and about $0.011 per 1,000 WebP resizes on AWS.',
+      'Turn on image optimization in orbit with vercel.json images: sizes, remotePatterns, formats, caching, limits, and about $0.011 per 1,000 WebP resizes on AWS.',
     sections: [
       {
         id: 'turn-on',
@@ -550,7 +550,7 @@ forkrail cache ls my-site           # the latest purges`,
     summary:
       'A page loaded before a deploy keeps talking to the deployment that served it, so its scripts, data requests and server actions don’t break.',
     description:
-      'Skew protection keeps open browser tabs on the deployment that served them. On by default for new forkrail projects, free, for Next.js, SvelteKit and Nuxt.',
+      'Skew protection keeps open browser tabs on the deployment that served them. On by default for new orbit projects, free, for Next.js, SvelteKit and Nuxt.',
     sections: [
       {
         id: 'what-it-does',
@@ -577,10 +577,10 @@ forkrail cache ls my-site           # the latest purges`,
           {
             type: 'code',
             language: 'bash',
-            code: `forkrail project my-site --skew-protection on        # or off; applies at once
-forkrail project my-site --skew-max-age 7d           # 30m, 12h, 7d...; 'default' is 12 hours
-forkrail project my-site --skew-threshold a1b2c3d4   # this deployment and older are never pinned again
-forkrail project my-site --skew-allowed-domains app.example.com   # other sites whose pages may pin`,
+            code: `orbit project my-site --skew-protection on        # or off; applies at once
+orbit project my-site --skew-max-age 7d           # 30m, 12h, 7d...; 'default' is 12 hours
+orbit project my-site --skew-threshold a1b2c3d4   # this deployment and older are never pinned again
+orbit project my-site --skew-allowed-domains app.example.com   # other sites whose pages may pin`,
           },
           {
             type: 'p',

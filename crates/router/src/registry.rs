@@ -1,12 +1,12 @@
 //! The routing table and a scheduler pool per deployment.
 //!
-//! The table (`routes.json`, see `forkrail_common::routes`) lives in S3, or in a local file for
+//! The table (`routes.json`, see `orbit_common::routes`) lives in S3, or in a local file for
 //! tests. The router keeps it in memory, so a request costs a hash-map lookup, and reads it again:
 //! - at start-up;
 //! - when a request names a host the table doesn't have, at most once a second, so a new
 //!   deployment answers its first request. With a base domain, only hosts one label under it
 //!   count, so a scanner sending random hosts costs nothing;
-//! - every `FORKRAIL_ROUTES_POLL_MS`, with a conditional GET that downloads nothing unless the
+//! - every `ORBIT_ROUTES_POLL_MS`, with a conditional GET that downloads nothing unless the
 //!   file changed. That catches promotions, rollbacks and removals, which a miss can't.
 //!
 //! A deployment's pool is created on its first request. When the deployment leaves the table its
@@ -20,7 +20,7 @@ use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
 use aws_sdk_s3::error::DisplayErrorContext;
-use forkrail_common::routes::{Deployment, DomainRedirect, KeepWarm, ProjectRouting, Routes, one_label_under};
+use orbit_common::routes::{Deployment, DomainRedirect, KeepWarm, ProjectRouting, Routes, one_label_under};
 use sha2::{Digest, Sha256};
 use tokio::sync::watch;
 use tracing::{info, warn};
@@ -57,7 +57,7 @@ impl Source {
                 Some((bucket, key)) if !bucket.is_empty() && !key.is_empty() => {
                     Ok(Source::S3 { client: s3(), bucket: bucket.to_owned(), key: key.to_owned() })
                 }
-                _ => Err(format!("FORKRAIL_ROUTES: expected s3://bucket/key, got {spec}").into()),
+                _ => Err(format!("ORBIT_ROUTES: expected s3://bucket/key, got {spec}").into()),
             },
             None => Ok(Source::File(PathBuf::from(spec))),
         }
@@ -68,7 +68,7 @@ impl Source {
         match self {
             Source::File(path) => match tokio::fs::read(path).await {
                 Ok(bytes) => {
-                    let tag = forkrail_common::hex(&Sha256::digest(&bytes));
+                    let tag = orbit_common::hex(&Sha256::digest(&bytes));
                     if etag == Some(tag.as_str()) {
                         return Ok(Fetched::NotModified);
                     }
@@ -78,7 +78,7 @@ impl Source {
                 Err(e) => Err(format!("{}: {e}", path.display())),
             },
             Source::S3 { client, bucket, key } => {
-                crate::spend::ledger().s3(forkrail_common::prices::Meter::S3Get);
+                crate::spend::ledger().s3(orbit_common::prices::Meter::S3Get);
                 let got = client.get_object().bucket(bucket).key(key).set_if_none_match(etag.map(str::to_owned)).send().await;
                 match got {
                     Ok(out) => {
@@ -102,7 +102,7 @@ impl Source {
     async fn changed(&self, etag: &str) -> Result<bool, String> {
         let Source::S3 { client, bucket, key } = self else { return Err("only the store tells".into()) };
         let asked = client.head_object().bucket(bucket).key(key).if_none_match(etag).customize();
-        match asked.mutate_request(|r| _ = r.headers_mut().insert(forkrail_common::STORE_WAIT_HEADER, WAIT_S.to_string())).send().await {
+        match asked.mutate_request(|r| _ = r.headers_mut().insert(orbit_common::STORE_WAIT_HEADER, WAIT_S.to_string())).send().await {
             Ok(_) => Ok(true),
             Err(e) if e.raw_response().is_some_and(|r| r.status().as_u16() == 304) => Ok(false),
             Err(e) => Err(DisplayErrorContext(&e).to_string()),
@@ -164,7 +164,7 @@ pub struct Target {
     /// The project's protection, when it covers this host.
     pub protection: Option<Guard>,
     /// A Next.js deployment's shape and config (N3, `proxy/nextjs.rs`).
-    pub next: Option<forkrail_common::routes::NextRef>,
+    pub next: Option<orbit_common::routes::NextRef>,
     /// Its queue consumers' routes (`queue.rs`): only deliveries reach them, as on Vercel.
     pub consumer_paths: Vec<String>,
 }
@@ -207,10 +207,10 @@ pub struct Registry {
     backend: Backend,
     /// Settings every deployment's pool starts from; a table entry may override some.
     template: PoolConfig,
-    /// For hosts the table doesn't know, when the router runs one (`FORKRAIL_FUNCTION`), on the
+    /// For hosts the table doesn't know, when the router runs one (`ORBIT_FUNCTION`), on the
     /// tester's port only.
     default_pool: Option<Arc<Pool>>,
-    /// Deployments' hosts are one label under it (`FORKRAIL_BASE_DOMAIN`).
+    /// Deployments' hosts are one label under it (`ORBIT_BASE_DOMAIN`).
     base_domain: Option<String>,
     inner: Mutex<Inner>,
     /// Held while the table is fetched, so there's one refresh at a time.
@@ -225,8 +225,8 @@ pub struct Registry {
     /// The table's system bypasses, pause and attack modes (`shield.rs`).
     shield: watch::Sender<Arc<crate::shield::Policy>>,
     /// The table's purges of the response cache, by project (`cache/tags.rs`).
-    purges: watch::Sender<Arc<BTreeMap<String, Vec<forkrail_common::purge::Purge>>>>,
-    /// Forkrail Cloud, where the table connects this server to it (`connected.rs`).
+    purges: watch::Sender<Arc<BTreeMap<String, Vec<orbit_common::purge::Purge>>>>,
+    /// Orbit Cloud, where the table connects this server to it (`connected.rs`).
     pub cloud: crate::connected::Cloud,
 }
 
@@ -236,8 +236,8 @@ struct Kept {
     project: String,
     function: String,
     qualifier: String,
-    daemon: forkrail_common::daemons::Daemon,
-    disk: Option<forkrail_common::boxes::Disk>,
+    daemon: orbit_common::daemons::Daemon,
+    disk: Option<orbit_common::boxes::Disk>,
 }
 
 struct Inner {
@@ -344,7 +344,7 @@ impl Registry {
     }
 
     /// The table's purges of the response cache by project, as the table changes.
-    pub fn table_purges(&self) -> watch::Receiver<Arc<BTreeMap<String, Vec<forkrail_common::purge::Purge>>>> {
+    pub fn table_purges(&self) -> watch::Receiver<Arc<BTreeMap<String, Vec<orbit_common::purge::Purge>>>> {
         self.purges.subscribe()
     }
 
@@ -374,7 +374,23 @@ impl Registry {
         inner.routes.domain(host).map(|(_, d)| (d.project.clone(), String::new()))
     }
 
-    /// Whether `project`'s production here is Forkrail Cloud's (`ProjectRouting::from_cloud`).
+    /// The platform bundle has just two public entry points on a configured native install.
+    pub fn public_host_allowed(&self, host: &str, project: Option<&str>) -> bool {
+        let inner = self.inner.lock().unwrap();
+        let Some(domains) = &inner.routes.server_domains else { return true };
+        if domains.platform_host(host) {
+            project == Some(orbit_common::install::DASHBOARD_PROJECT)
+        } else {
+            project != Some(orbit_common::install::DASHBOARD_PROJECT) && !domains.reserves(host)
+        }
+    }
+
+    /// Router-owned build and upload endpoints belong to the console, not the public site.
+    pub fn console_host_allowed(&self, host: &str) -> bool {
+        self.inner.lock().unwrap().routes.server_domains.as_ref().is_none_or(|domains| host == domains.console_host)
+    }
+
+    /// Whether `project`'s production here is Orbit Cloud's (`ProjectRouting::from_cloud`).
     pub fn from_cloud(&self, project: &str) -> bool {
         self.inner.lock().unwrap().routes.projects.get(project).is_some_and(|p| p.from_cloud)
     }
@@ -396,7 +412,10 @@ impl Registry {
 
     /// The dashboard's own port, if it has one.
     pub fn dashboard_port(&self) -> Option<u16> {
-        let host = format!("{}.{}", forkrail_common::install::DASHBOARD_PROJECT, self.base_domain.as_deref()?);
+        if self.inner.lock().unwrap().routes.server_domains.is_some() {
+            return None;
+        }
+        let host = format!("{}.{}", orbit_common::install::DASHBOARD_PROJECT, self.base_domain.as_deref()?);
         self.ports.borrow().iter().find(|(_, h)| ***h == *host).map(|(port, _)| *port)
     }
 
@@ -415,7 +434,7 @@ impl Registry {
         self.inner.lock().unwrap().routes.domain(host).is_some()
     }
 
-    /// The install's base domain (`FORKRAIL_BASE_DOMAIN`), where every project has its host.
+    /// The install's base domain (`ORBIT_BASE_DOMAIN`), where every project has its host.
     pub fn base_domain(&self) -> Option<&str> {
         self.base_domain.as_deref()
     }
@@ -533,7 +552,7 @@ impl Registry {
         }
     }
 
-    /// Have the programs of the table's production deployments run (`forkrail_common::daemons`), and
+    /// Have the programs of the table's production deployments run (`orbit_common::daemons`), and
     /// those of others end. On a server of one's own only.
     fn keep_daemons(&self, inner: &mut Inner, routes: &Routes) {
         let Backend::Boxes(boxes) = &self.backend else { return };
@@ -548,7 +567,7 @@ impl Registry {
             for daemons in deployment.daemons.iter() {
                 for daemon in daemons.run.iter().filter(|d| d.instances > 0) {
                     let kept = Kept { project: deployment.project.clone(), function: daemons.function.clone(), qualifier: daemons.qualifier.clone(), daemon: daemon.clone(), disk: deployment.disk() };
-                    wanted.insert(format!("{id}{}{}", forkrail_common::daemons::SEPARATOR, daemon.name), (id, kept));
+                    wanted.insert(format!("{id}{}{}", orbit_common::daemons::SEPARATOR, daemon.name), (id, kept));
                 }
             }
         }
@@ -830,7 +849,7 @@ impl Registry {
         if let Some(ms) = deployment.idle_ms {
             cfg.idle = Duration::from_millis(ms);
         } else if cfg.idle_auto {
-            cfg.idle = Duration::from_millis(forkrail_common::routes::economic_idle_ms(deployment.memory_mb));
+            cfg.idle = Duration::from_millis(orbit_common::routes::economic_idle_ms(deployment.memory_mb));
         }
         if let Some(pct) = deployment.headroom_pct {
             cfg.headroom_pct = pct;
@@ -1042,8 +1061,8 @@ impl Registry {
                 "routes loaded"
             );
         }
-        // Domains one label under the base (`app.forkrail.com`, kept for the site) have the wildcard.
-        let wildcard = |d: &str| self.base_domain.as_deref().is_some_and(|base| forkrail_common::routes::one_label_under(d, base));
+        // Domains one label under the base (`app.apps.oopc.cc`, kept for the site) have the wildcard.
+        let wildcard = |d: &str| self.base_domain.as_deref().is_some_and(|base| orbit_common::routes::one_label_under(d, base));
         let domains: BTreeMap<String, Option<String>> =
             routes.domains.iter().filter(|(d, _)| !wildcard(d)).map(|(d, entry)| (d.clone(), entry.checked_at.clone())).collect();
         self.domains.send_if_modified(|current| {
@@ -1071,7 +1090,7 @@ impl Registry {
         });
         self.shield.send_replace(Arc::new(crate::shield::Policy::from_routes(&routes)));
         self.cloud.set(routes.connected.as_ref());
-        let purges: BTreeMap<String, Vec<forkrail_common::purge::Purge>> =
+        let purges: BTreeMap<String, Vec<orbit_common::purge::Purge>> =
             routes.projects.iter().filter(|(_, r)| !r.purges.is_empty()).map(|(p, r)| (p.clone(), r.purges.clone())).collect();
         self.purges.send_if_modified(|current| {
             let changed = **current != purges;
@@ -1130,7 +1149,7 @@ impl Registry {
 mod tests {
     use std::collections::BTreeMap;
 
-    use forkrail_common::routes::{DEFAULT_MEMORY_MB, normalize_host};
+    use orbit_common::routes::{DEFAULT_MEMORY_MB, normalize_host};
 
     use super::*;
     use crate::pool::WorkerBudget;
@@ -1206,17 +1225,17 @@ mod tests {
     /// stand in line, from when its project says so.
     #[tokio::test]
     async fn production_knows_its_other_address() {
-        use forkrail_common::busy::Busy;
-        let path = std::env::temp_dir().join(format!("forkrail-registry-{}.json", forkrail_common::random_hex(4)));
-        let registry = Registry::new(Some(Source::File(path.clone())), Backend::Local(PathBuf::from("/nonexistent/forkrail-runtime")), PoolConfig { on_server: true, ..template() }, None, Some("forkrail.test".into()));
+        use orbit_common::busy::Busy;
+        let path = std::env::temp_dir().join(format!("orbit-registry-{}.json", orbit_common::random_hex(4)));
+        let registry = Registry::new(Some(Source::File(path.clone())), Backend::Local(PathBuf::from("/nonexistent/orbit-runtime")), PoolConfig { on_server: true, ..template() }, None, Some("orbit.test".into()));
         let mut routes = Routes::default();
-        for (id, host) in [("aaaa1111", "a.forkrail.test"), ("aaaa2222", "a-aaaa2222.forkrail.test")] {
+        for (id, host) in [("aaaa1111", "a.orbit.test"), ("aaaa2222", "a-aaaa2222.orbit.test")] {
             routes.deployments.insert(id.into(), deployment("a", 2));
             routes.hosts.insert(host.into(), id.into());
         }
         write(&path, &routes);
         registry.refresh().await;
-        let pool = registry.resolve("a.forkrail.test", false).await.unwrap().pool.unwrap();
+        let pool = registry.resolve("a.orbit.test", false).await.unwrap().pool.unwrap();
         assert!(pool.outlet().address.is_none());
 
         routes.projects.entry("a".into()).or_default().busy = Busy { overflow: Some("https://a.example.com".into()), wait_s: Some(20), ..Busy::default() };
@@ -1225,7 +1244,7 @@ mod tests {
         let outlet = pool.outlet();
         let address = outlet.address.expect("it has one now");
         assert_eq!((outlet.wait, address.origin()), (Duration::from_secs(20), "https://a.example.com"));
-        let older = registry.resolve("a-aaaa2222.forkrail.test", false).await.unwrap().pool.unwrap();
+        let older = registry.resolve("a-aaaa2222.orbit.test", false).await.unwrap().pool.unwrap();
         assert!(older.outlet().address.is_none() && older.outlet().wait == Duration::from_secs(20));
         // Read again and nothing changed: the same one, with what's known of it.
         registry.refresh().await;
@@ -1239,53 +1258,53 @@ mod tests {
 
     #[tokio::test]
     async fn reload_adds_removes_and_drops_pools() {
-        let dir = std::env::temp_dir().join(format!("forkrail-registry-{}", forkrail_common::random_hex(4)));
+        let dir = std::env::temp_dir().join(format!("orbit-registry-{}", orbit_common::random_hex(4)));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("routes.json");
         let registry = Registry::new(
             Some(Source::File(path.clone())),
-            Backend::Local(PathBuf::from("/nonexistent/forkrail-runtime")),
+            Backend::Local(PathBuf::from("/nonexistent/orbit-runtime")),
             template(),
             None,
-            Some("forkrail.test".into()),
+            Some("orbit.test".into()),
         );
 
         // No file yet: nothing is served, and that isn't an error.
         registry.refresh().await;
-        assert!(registry.resolve("a.forkrail.test", true).await.is_none());
+        assert!(registry.resolve("a.orbit.test", true).await.is_none());
 
         let mut routes = Routes::default();
         routes.deployments.insert("aaaa1111".into(), deployment("a", 2));
         routes.deployments.insert("bbbb2222".into(), deployment("b", 300));
-        routes.hosts.insert("a.forkrail.test".into(), "aaaa1111".into());
-        routes.hosts.insert("b-bbbb2222.forkrail.test".into(), "bbbb2222".into());
+        routes.hosts.insert("a.orbit.test".into(), "aaaa1111".into());
+        routes.hosts.insert("b-bbbb2222.orbit.test".into(), "bbbb2222".into());
         // A deployment of static files alone has no function, and so no pool.
         let mut site = deployment("site", 300);
         (site.function, site.qualifier, site.static_files, site.rules) = (String::new(), String::new(), Some("ab".repeat(32)), Some("cd".repeat(32)));
         routes.deployments.insert("cccc3333".into(), site);
-        routes.hosts.insert("site.forkrail.test".into(), "cccc3333".into());
+        routes.hosts.insert("site.orbit.test".into(), "cccc3333".into());
         write(&path, &routes);
 
         // A host that isn't in the table yet triggers a refresh, so it answers at once.
-        let a = registry.resolve(&normalize_host("A.Forkrail.Test:8080"), false).await.expect("refreshed on miss");
+        let a = registry.resolve(&normalize_host("A.Orbit.Test:8080"), false).await.expect("refreshed on miss");
         assert_eq!(a.deployment.as_deref(), Some("aaaa1111"));
         assert_eq!(a.pool.as_ref().unwrap().max_duration(), Duration::from_secs(2));
-        let b = registry.resolve("b-bbbb2222.forkrail.test", false).await.unwrap();
+        let b = registry.resolve("b-bbbb2222.orbit.test", false).await.unwrap();
         assert_eq!(b.pool.as_ref().unwrap().name(), "bbbb2222");
         // The same deployment gets the same pool.
-        assert!(Arc::ptr_eq(a.pool.as_ref().unwrap(), registry.resolve("a.forkrail.test", false).await.unwrap().pool.as_ref().unwrap()));
+        assert!(Arc::ptr_eq(a.pool.as_ref().unwrap(), registry.resolve("a.orbit.test", false).await.unwrap().pool.as_ref().unwrap()));
         assert_eq!(registry.pool_count(), (2, 0));
-        let site = registry.resolve("site.forkrail.test", false).await.unwrap();
+        let site = registry.resolve("site.orbit.test", false).await.unwrap();
         assert!(site.pool.is_none());
         assert_eq!((site.project.as_str(), site.rules.as_deref()), ("site", Some("cd".repeat(32).as_str())));
         assert_eq!(registry.pool_count(), (2, 0));
 
         // Repoint a's host at b, and remove a.
         routes.deployments.remove("aaaa1111");
-        routes.hosts.insert("a.forkrail.test".into(), "bbbb2222".into());
+        routes.hosts.insert("a.orbit.test".into(), "bbbb2222".into());
         write(&path, &routes);
         registry.refresh().await;
-        let repointed = registry.resolve("a.forkrail.test", false).await.unwrap();
+        let repointed = registry.resolve("a.orbit.test", false).await.unwrap();
         assert!(Arc::ptr_eq(repointed.pool.as_ref().unwrap(), b.pool.as_ref().unwrap()));
         assert_eq!(registry.pool_count(), (1, 1));
 
@@ -1304,20 +1323,20 @@ mod tests {
         // An invalid file keeps the current table.
         std::fs::write(&path, b"{\"hosts\": {\"x.test\": \"nope\"}}").unwrap();
         registry.refresh().await;
-        assert!(registry.resolve("b-bbbb2222.forkrail.test", false).await.is_some());
+        assert!(registry.resolve("b-bbbb2222.orbit.test", false).await.is_some());
 
         // Only hosts one label under the base domain may be new deployments.
-        assert!(registry.may_be_new("c.forkrail.test"));
-        assert!(!registry.may_be_new("c.d.forkrail.test"));
+        assert!(registry.may_be_new("c.orbit.test"));
+        assert!(!registry.may_be_new("c.d.orbit.test"));
         assert!(!registry.may_be_new("random.example.com"));
         assert!(!registry.may_be_new("10.0.0.1"));
 
         // One of the server's own apps isn't in the table; its workers find its pool.
-        assert!(registry.pools_of("forkrail-image").is_empty());
-        let own = registry.own_pool("forkrail-image", 2);
-        assert!(registry.pools_of("forkrail-image").iter().any(|p| Arc::ptr_eq(p, &own)));
+        assert!(registry.pools_of("orbit-image").is_empty());
+        let own = registry.own_pool("orbit-image", 2);
+        assert!(registry.pools_of("orbit-image").iter().any(|p| Arc::ptr_eq(p, &own)));
         registry.refresh().await;
-        assert_eq!(registry.pools_of("forkrail-image").len(), 1);
+        assert_eq!(registry.pools_of("orbit-image").len(), 1);
 
         // Worker ids name their pool; unknown deployments and bad tokens are refused.
         assert!(registry.claim("bbbb2222.00ff", "token").is_none());
@@ -1328,12 +1347,12 @@ mod tests {
 
     #[tokio::test]
     async fn skew_protection_pins_to_the_projects_own_deployments() {
-        use forkrail_common::routes::SkewProtection;
+        use orbit_common::routes::SkewProtection;
         use hyper::header::HeaderValue;
         use crate::skew::Outcome;
 
         let now = 1_794_800_000;
-        let registry = Registry::new(None, Backend::Local(PathBuf::from("/nonexistent/forkrail-runtime")), template(), None, Some("forkrail.test".into()));
+        let registry = Registry::new(None, Backend::Local(PathBuf::from("/nonexistent/orbit-runtime")), template(), None, Some("orbit.test".into()));
         let mut routes = Routes::default();
         let at = |project: &str, target: &str, age: u64| {
             let mut d = deployment(project, 300);
@@ -1344,9 +1363,9 @@ mod tests {
         routes.deployments.insert("old1".into(), at("shop", "production", 3_600));
         routes.deployments.insert("pre1".into(), at("shop", "preview", 600));
         routes.deployments.insert("oth1".into(), at("other", "production", 600));
-        routes.hosts.insert("shop.forkrail.test".into(), "new1".into());
-        routes.hosts.insert("shop-git-main.forkrail.test".into(), "new1".into());
-        routes.hosts.insert("other.forkrail.test".into(), "oth1".into());
+        routes.hosts.insert("shop.orbit.test".into(), "new1".into());
+        routes.hosts.insert("shop-git-main.orbit.test".into(), "new1".into());
+        routes.hosts.insert("other.orbit.test".into(), "oth1".into());
         routes.projects.entry("shop".into()).or_default().skew = Some(SkewProtection { enabled: true, ..Default::default() });
         registry.apply(routes.clone());
 
@@ -1356,47 +1375,47 @@ mod tests {
             (target.deployment.unwrap(), pin.map(|p| (p.outcome, p.strip_query)))
         };
         let none = hyper::HeaderMap::new();
-        assert_eq!(ask("shop.forkrail.test", Some("dpl=old1"), &none), ("old1".into(), Some((Outcome::Pinned, true))));
+        assert_eq!(ask("shop.orbit.test", Some("dpl=old1"), &none), ("old1".into(), Some((Outcome::Pinned, true))));
         let mut header = hyper::HeaderMap::new();
         header.insert("x-deployment-id", HeaderValue::from_static("old1"));
-        assert_eq!(ask("shop.forkrail.test", None, &header), ("old1".into(), Some((Outcome::Pinned, false))));
+        assert_eq!(ask("shop.orbit.test", None, &header), ("old1".into(), Some((Outcome::Pinned, false))));
         // Another project's deployment, or an id no deployment has: the current one, `dpl` kept.
-        assert_eq!(ask("shop.forkrail.test", Some("dpl=oth1"), &none), ("new1".into(), Some((Outcome::Unknown, false))));
-        assert_eq!(ask("shop.forkrail.test", Some("dpl=nope"), &none), ("new1".into(), Some((Outcome::Unknown, false))));
+        assert_eq!(ask("shop.orbit.test", Some("dpl=oth1"), &none), ("new1".into(), Some((Outcome::Unknown, false))));
+        assert_eq!(ask("shop.orbit.test", Some("dpl=nope"), &none), ("new1".into(), Some((Outcome::Unknown, false))));
         // The current one's id goes from the query too.
-        assert_eq!(ask("shop.forkrail.test", Some("dpl=new1"), &none), ("new1".into(), Some((Outcome::Current, true))));
+        assert_eq!(ask("shop.orbit.test", Some("dpl=new1"), &none), ("new1".into(), Some((Outcome::Current, true))));
         // A preview: not on the production name, but on the branch's host.
-        assert_eq!(ask("shop.forkrail.test", Some("dpl=pre1"), &none), ("new1".into(), Some((Outcome::Environment, true))));
-        assert_eq!(ask("shop-git-main.forkrail.test", Some("dpl=pre1"), &none), ("pre1".into(), Some((Outcome::Pinned, true))));
+        assert_eq!(ask("shop.orbit.test", Some("dpl=pre1"), &none), ("new1".into(), Some((Outcome::Environment, true))));
+        assert_eq!(ask("shop-git-main.orbit.test", Some("dpl=pre1"), &none), ("pre1".into(), Some((Outcome::Pinned, true))));
         // A framework's own name for a deployment (a Build Output's `deploymentId`): that one.
         let mut named = at("shop", "production", 1_200);
         named.skew_id = Some("build-2026-11-16".into());
         routes.deployments.insert("nam1".into(), named);
         registry.apply(routes.clone());
-        assert_eq!(ask("shop.forkrail.test", Some("dpl=build-2026-11-16"), &none), ("nam1".into(), Some((Outcome::Pinned, true))));
+        assert_eq!(ask("shop.orbit.test", Some("dpl=build-2026-11-16"), &none), ("nam1".into(), Some((Outcome::Pinned, true))));
         let mut by_header = hyper::HeaderMap::new();
         by_header.insert("x-deployment-id", HeaderValue::from_static("build-2026-11-16"));
-        assert_eq!(ask("shop.forkrail.test", None, &by_header), ("nam1".into(), Some((Outcome::Pinned, false))));
+        assert_eq!(ask("shop.orbit.test", None, &by_header), ("nam1".into(), Some((Outcome::Pinned, false))));
         // Not another project's.
         let mut theirs = at("other", "production", 60);
         theirs.skew_id = Some("theirs".into());
         routes.deployments.insert("oth2".into(), theirs);
         registry.apply(routes.clone());
-        assert_eq!(ask("shop.forkrail.test", Some("dpl=theirs"), &none), ("new1".into(), Some((Outcome::Unknown, false))));
+        assert_eq!(ask("shop.orbit.test", Some("dpl=theirs"), &none), ("new1".into(), Some((Outcome::Unknown, false))));
         // Protected previews: a branch's host opens with a sign-in or share link for that host
         // alone, so it pins nothing; production names pin as before.
-        routes.protection = Some(forkrail_common::protection::ProtectionConfig { keys: Vec::new(), login: None, default: forkrail_common::protection::ProtectionScope::Standard });
+        routes.protection = Some(orbit_common::protection::ProtectionConfig { keys: Vec::new(), login: None, default: orbit_common::protection::ProtectionScope::Standard });
         registry.apply(routes.clone());
-        assert_eq!(ask("shop-git-main.forkrail.test", Some("dpl=pre1"), &none), ("new1".into(), Some((Outcome::Protected, true))));
-        assert_eq!(ask("shop.forkrail.test", Some("dpl=old1"), &none), ("old1".into(), Some((Outcome::Pinned, true))));
+        assert_eq!(ask("shop-git-main.orbit.test", Some("dpl=pre1"), &none), ("new1".into(), Some((Outcome::Protected, true))));
+        assert_eq!(ask("shop.orbit.test", Some("dpl=old1"), &none), ("old1".into(), Some((Outcome::Pinned, true))));
         routes.protection = None;
         registry.apply(routes.clone());
         // A project without skew protection: nothing happens, `dpl` stays.
-        assert_eq!(ask("other.forkrail.test", Some("dpl=oth1"), &none), ("oth1".into(), None));
+        assert_eq!(ask("other.orbit.test", Some("dpl=oth1"), &none), ("oth1".into(), None));
         // Off but set: likewise.
         routes.projects.get_mut("shop").unwrap().skew.as_mut().unwrap().enabled = false;
         registry.apply(routes);
-        assert_eq!(ask("shop.forkrail.test", Some("dpl=old1"), &none), ("new1".into(), None));
+        assert_eq!(ask("shop.orbit.test", Some("dpl=old1"), &none), ("new1".into(), None));
     }
 
     #[test]
@@ -1499,7 +1518,7 @@ mod tests {
     #[tokio::test]
     async fn keeps_production_warm_where_it_is_this_routers_to_keep() {
         use aws_config::{BehaviorVersion, Region};
-        use forkrail_common::routes::{CustomDomain, ProjectRouting};
+        use orbit_common::routes::{CustomDomain, ProjectRouting};
         let lambdas = |here: &str| {
             let config = aws_config::SdkConfig::builder().region(Region::new(here.to_owned())).behavior_version(BehaviorVersion::latest()).build();
             Backend::Lambda(Lambdas::new(config, Some("us-east-1".into())))
@@ -1570,7 +1589,7 @@ mod tests {
     /// What a TLS handshake may start a worker for: a host in the table with a function.
     #[tokio::test]
     async fn the_handshake_finds_a_deployment_only_for_a_host_the_table_has() {
-        use forkrail_common::routes::CustomDomain;
+        use orbit_common::routes::CustomDomain;
         let mut routes = Routes::default();
         let mut docs = deployment("docs", 300);
         (docs.function, docs.qualifier, docs.static_files) = (String::new(), String::new(), Some("a".repeat(64)));

@@ -1,4 +1,4 @@
-# A FastAPI app, laid out the way forkrail (and Vercel) run Python: `api/main.py` exports an ASGI
+# A FastAPI app, laid out the way orbit (and Vercel) run Python: `api/main.py` exports an ASGI
 # `app`, with no server of its own. Add routes below, and packages to requirements.txt.
 
 import os
@@ -13,7 +13,7 @@ app = FastAPI(title="My API")
 @app.get("/")
 def home():
     return {
-        "message": "Hello from FastAPI on forkrail",
+        "message": "Hello from FastAPI on orbit",
         "python": platform.python_version(),
         "region": os.environ.get("AWS_REGION"),
         "time": datetime.now(timezone.utc).isoformat(),

@@ -10,7 +10,7 @@
 use std::path::Path;
 
 /// The certificate, as PEM. Taken out before the app starts.
-pub const ENV: &str = "FORKRAIL_SERVER_CERT";
+pub const ENV: &str = "ORBIT_SERVER_CERT";
 /// The system's certificate authorities: Lambda's own image, then Debian's place for them.
 pub const AUTHORITIES: [&str; 2] = ["/etc/pki/tls/certs/ca-bundle.crt", "/etc/ssl/certs/ca-certificates.crt"];
 
@@ -34,7 +34,7 @@ mod tests {
 
     #[test]
     fn beside_the_systems_own() {
-        let dir = std::env::temp_dir().join(format!("forkrail-own-cert-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbit-own-cert-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let vars = trust("CERT\n", &dir).unwrap();
         assert_eq!(vars.iter().map(|(name, _)| *name).collect::<Vec<_>>(), ["NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "REQUESTS_CA_BUNDLE"]);

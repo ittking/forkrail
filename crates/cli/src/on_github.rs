@@ -5,14 +5,14 @@
 use crate::state::GitLink;
 
 /// Where GitHub looks for it.
-pub const WORKFLOW_PATH: &str = ".github/workflows/forkrail.yml";
+pub const WORKFLOW_PATH: &str = ".github/workflows/orbit.yml";
 /// Where the server answers a run, at the dashboard's address (the router's `builds.rs`).
-pub const PATH: &str = "/_forkrail/build/";
+pub const PATH: &str = "/_orbit/build/";
 /// How long a push waits for GitHub to start its run before the server builds it itself.
 pub const PATIENCE_S: u64 = 180;
 
 pub fn words(on: bool) -> &'static str {
-    if on { "GitHub's machines (the Forkrail workflow)" } else { "this server" }
+    if on { "GitHub's machines (the Orbit workflow)" } else { "this server" }
 }
 
 /// The workflow, for the dashboard at `dashboard`, whose server has a processor of type `arch`.
@@ -20,10 +20,10 @@ pub fn workflow(dashboard: &str, arch: &str) -> String {
     let machine = if arch == "aarch64" { "ubuntu-24.04-arm" } else { "ubuntu-latest" };
     let at = dashboard.trim_end_matches('/');
     format!(
-        "# Builds each push on GitHub's machines, for the Forkrail server at the
+        "# Builds each push on GitHub's machines, for the Orbit server at the
 # address below. It has no secrets and can't change the repository: GitHub
 # tells the server whose push this is, and the server gives it that build.
-name: Forkrail
+name: Orbit
 on:
   push:
     branches: ['**']
@@ -62,7 +62,7 @@ mod tests {
     #[test]
     fn the_workflow_names_the_server_and_nothing_secret() {
         let file = workflow("https://203.0.113.7:4747/", "x86_64");
-        assert!(file.contains("curl -fsSL --retry 5 https://203.0.113.7:4747/_forkrail/build/run.sh | bash -s -- https://203.0.113.7:4747\n"), "{file}");
+        assert!(file.contains("curl -fsSL --retry 5 https://203.0.113.7:4747/_orbit/build/run.sh | bash -s -- https://203.0.113.7:4747\n"), "{file}");
         assert!(file.contains("runs-on: ubuntu-latest") && file.contains("if: ${{ !github.event.deleted }}"));
         // Nothing but the right to say who it is.
         assert!(file.contains("permissions:\n  id-token: write\njobs:") && !file.contains("secrets."));

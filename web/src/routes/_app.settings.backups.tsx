@@ -22,7 +22,7 @@ export const Route = createFileRoute('/_app/settings/backups')({
     if (!(await context.queryClient.ensureQueryData(q.shell())).server) throw redirect({ to: '/settings' })
   },
   pendingComponent: () => <SettingsSkeleton />,
-  head: () => ({ meta: [{ title: 'Backups – forkrail' }] }),
+  head: () => ({ meta: [{ title: 'Backups – orbit' }] }),
   component: BackupsPage,
 })
 
@@ -290,9 +290,9 @@ function StateCard({ backups, working, serverNow, onChange }: { backups: Backups
 function KeptCard({ backups }: { backups: Backups }) {
   const { t: tr, i18n } = useTranslation()
   const { place, kept } = backups
-  const command = `sudo forkrail server restore --from ${place?.bucket}/${place?.folder}${place?.endpoint ? ` --endpoint ${place.endpoint}` : ''}${place && place.region !== 'auto' ? ` --bucket-region ${place.region}` : ''}`
+  const command = `sudo orbit server restore --from ${place?.bucket}/${place?.folder}${place?.endpoint ? ` --endpoint ${place.endpoint}` : ''}${place && place.region !== 'auto' ? ` --bucket-region ${place.region}` : ''}`
   return (
-    <SettingCard title={tr('settings.bringOneBack')} description={tr('settings.onANewServerWithForkrail')}>
+    <SettingCard title={tr('settings.bringOneBack')} description={tr('settings.onANewServerWithOrbit')}>
       <div className="rounded-xl border bg-muted/40 px-4 py-2.5">
         <Copyable text={command} display={<span className="whitespace-normal [overflow-wrap:anywhere]">{command}</span>} className="w-full justify-between" />
       </div>

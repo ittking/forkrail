@@ -1,4 +1,4 @@
-//! `forkrail files …`: the install's Files stores (files.rs), and the files in them. Signed in, each
+//! `orbit files …`: the install's Files stores (files.rs), and the files in them. Signed in, each
 //! op goes through the dashboard's API as you (`POST /api/v1/files/op`); with `--aws`, straight to
 //! the install. A store is named by its id or its name. Uploads go straight to the store, with a
 //! token for that one file.
@@ -79,7 +79,7 @@ pub async fn run(via: Via<'_>, command: FilesCommand) -> Result<()> {
             let list = send(&via, FilesOp::List).await?;
             let stores = list["stores"].as_array().cloned().unwrap_or_default();
             if stores.is_empty() {
-                println!("no Files stores yet: forkrail files create NAME");
+                println!("no Files stores yet: orbit files create NAME");
                 return Ok(());
             }
             println!("{:<24} {:<18} {:<8}  PROJECTS", "NAME", "ID", "ACCESS");
@@ -96,10 +96,10 @@ pub async fn run(via: Via<'_>, command: FilesCommand) -> Result<()> {
             }
         }
         FilesCommand::Create { name, private } => {
-            let access = if private { forkrail_common::files::Access::Private } else { forkrail_common::files::Access::Public };
+            let access = if private { orbit_common::files::Access::Private } else { orbit_common::files::Access::Public };
             let made = send(&via, FilesOp::Create { name, access }).await?;
             println!("created {} ({}), {}", made["name"].as_str().unwrap_or(""), made["id"].as_str().unwrap_or(""), made["url"].as_str().unwrap_or(""));
-            println!("connect it to a project: forkrail files connect {} PROJECT", made["name"].as_str().unwrap_or(""));
+            println!("connect it to a project: orbit files connect {} PROJECT", made["name"].as_str().unwrap_or(""));
         }
         FilesCommand::Ls { store, prefix, recursive } => {
             let id = resolve(&via, &store).await?;
@@ -160,12 +160,12 @@ pub async fn run(via: Via<'_>, command: FilesCommand) -> Result<()> {
     Ok(())
 }
 
-/// `forkrail files … --json`, through a login: the install's answer as it is, for scripts and
+/// `orbit files … --json`, through a login: the install's answer as it is, for scripts and
 /// coding agents. A token is in it only for `token`, as without --json.
 pub async fn json(via: Via<'_>, command: FilesCommand) -> Result<Value> {
     let op = match command {
         FilesCommand::Stores => FilesOp::List,
-        FilesCommand::Create { name, private } => FilesOp::Create { name, access: if private { forkrail_common::files::Access::Private } else { forkrail_common::files::Access::Public } },
+        FilesCommand::Create { name, private } => FilesOp::Create { name, access: if private { orbit_common::files::Access::Private } else { orbit_common::files::Access::Public } },
         FilesCommand::Ls { store, prefix, recursive } => {
             // Every page, as one list.
             let id = resolve(&via, &store).await?;
@@ -209,7 +209,7 @@ async fn put(via: &Via<'_>, store: &str, file: &PathBuf, pathname: Option<String
     let grant = send(via, FilesOp::UploadToken { id, pathname: pathname.clone(), content_type: None, overwrite }).await?;
     let url = format!("{}/?pathname={}", grant["apiUrl"].as_str().unwrap_or(""), query(&pathname));
     let auth = format!("Bearer {}", grant["token"].as_str().unwrap_or(""));
-    let headers = [("authorization", auth.as_str()), ("x-api-version", forkrail_common::files::API_VERSION), ("x-vercel-blob-access", grant["access"].as_str().unwrap_or("public"))];
+    let headers = [("authorization", auth.as_str()), ("x-api-version", orbit_common::files::API_VERSION), ("x-vercel-blob-access", grant["access"].as_str().unwrap_or("public"))];
     let (status, body) = crate::fetch::Http::new()?.exchange(Method::PUT, &url, &headers, Some(Bytes::from(bytes))).await?;
     let answer: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
     if !(200..300).contains(&status) {
@@ -231,7 +231,7 @@ async fn resolve(via: &Via<'_>, store: &str) -> Result<String> {
     let list = send(via, FilesOp::List).await?;
     let stores = list["stores"].as_array().cloned().unwrap_or_default();
     let found = stores.iter().find(|s| s["id"].as_str() == Some(store)).or_else(|| stores.iter().find(|s| s["name"].as_str() == Some(store))).and_then(|s| s["id"].as_str());
-    found.map(str::to_owned).with_context(|| format!("no Files store named {store}: forkrail files stores"))
+    found.map(str::to_owned).with_context(|| format!("no Files store named {store}: orbit files stores"))
 }
 
 /// A value for a URL's query or path, percent-encoded.
@@ -276,7 +276,7 @@ mod tests {
 
     #[test]
     fn ops_go_to_the_api_as_it_reads_them() {
-        assert_eq!(serde_json::to_value(FilesOp::Create { name: "a".into(), access: forkrail_common::files::Access::Private }).unwrap(), json!({"op": "create", "name": "a", "access": "private"}));
+        assert_eq!(serde_json::to_value(FilesOp::Create { name: "a".into(), access: orbit_common::files::Access::Private }).unwrap(), json!({"op": "create", "name": "a", "access": "private"}));
         assert_eq!(serde_json::to_value(FilesOp::Browse { id: "s1".into(), prefix: None, cursor: None, limit: Some(10), flat: false }).unwrap(), json!({"op": "browse", "id": "s1", "limit": 10, "flat": false}));
         assert_eq!(query("a b/c.png"), "a%20b%2Fc.png");
         assert_eq!(size(1536), "1.5 KB");

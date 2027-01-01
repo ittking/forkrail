@@ -5,7 +5,7 @@
 
 `collect` reads each hourly file (router.YYYY-MM-DD-HH.log) from where STATE says the last export
 stopped, up to its last whole line, and writes one object per line to OUT.jsonl: {"ts": seconds
-since the epoch, "level": "INFO", "target": "forkrail_router::proxy", "msg": the event ("request",
+since the epoch, "level": "INFO", "target": "orbit_router::proxy", "msg": the event ("request",
 "app log", ...), and its fields}; a line that isn't a tracing event is kept as {"ts", "msg"}. The
 router's lines are JSON since 2026-11-09 and text before; both come out the same way. The new
 positions go to STATE.next, which log-export.sh moves over STATE once the upload worked, so a failed

@@ -23,7 +23,7 @@
 //!
 //! What is never kept, whatever the app says ([`may_keep`], and `AccessLog::edge_ok`): an answer
 //! that sets a cookie, one that varies by anything CloudFront doesn't keep copies apart by
-//! (`forkrail_common::EDGE_KEY_HEADERS`), one with cache tags (a purge by tag reaches the
+//! (`orbit_common::EDGE_KEY_HEADERS`), one with cache tags (a purge by tag reaches the
 //! routers' copies only), a page Next.js or a prerender made (the routers revalidate those), and
 //! any answer to a request the router looks at the visitor for: attack mode, deployment
 //! protection, a request that names a deployment (skew protection), Routing Middleware, a route
@@ -35,14 +35,14 @@
 //! counts what reaches the routers (an answer given from a kept copy is not counted, and an
 //! address a limit holds off still gets what CloudFront kept).
 //!
-//! The switch is [`ENV`], `FORKRAIL_EDGE_CACHE`: `all`, or project names with commas between:
+//! The switch is [`ENV`], `ORBIT_EDGE_CACHE`: `all`, or project names with commas between:
 //! those projects' answers may be kept, and every other answer through CloudFront is marked not
 //! to be. Unset (or `off`), no answer is marked, so every answer through CloudFront goes out
 //! `private` and CloudFront keeps nothing: a router started without the switch (a new one, a
 //! lost setting) never lets CloudFront store by the app's headers alone, whatever the
 //! distribution's cache policy. Answers that don't come through CloudFront are never changed.
 //!
-//! A stored copy is dropped by its tags (`forkrail_common::EDGE_TAG_HEADER`): on a pause, a
+//! A stored copy is dropped by its tags (`orbit_common::EDGE_TAG_HEADER`): on a pause, a
 //! deploy, a rollback and a change of what a project's requests are held to
 //! (`crates/cli/src/edge.rs`), and when an app purges everything of its own while it runs
 //! ([`purged`]).
@@ -57,7 +57,7 @@ use serde_json::json;
 
 /// Which projects' answers CloudFront may keep: unset or `off` (none, and no answer is touched),
 /// `all`, or their names with commas between.
-pub const ENV: &str = "FORKRAIL_EDGE_CACHE";
+pub const ENV: &str = "ORBIT_EDGE_CACHE";
 
 /// How long CloudFront keeps a deployment's file that may change with the next deployment, in
 /// seconds: it asks a router again after that (a `304`, most times). Short, so that a copy a
@@ -181,7 +181,7 @@ fn kept_but_for(status: StatusCode, headers: &HeaderMap) -> Option<&'static str>
     }
     let varies = !headers.get_all(VARY).iter().all(|value| {
         value.to_str().is_ok_and(|v| {
-            v.split(',').map(|n| n.trim().to_ascii_lowercase()).filter(|n| !n.is_empty()).all(|n| n == "accept-encoding" || forkrail_common::EDGE_KEY_HEADERS.contains(&n.as_str()))
+            v.split(',').map(|n| n.trim().to_ascii_lowercase()).filter(|n| !n.is_empty()).all(|n| n == "accept-encoding" || orbit_common::EDGE_KEY_HEADERS.contains(&n.as_str()))
         })
     });
     varies.then_some("visitor")

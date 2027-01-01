@@ -1,4 +1,4 @@
-//! forkrail-guard (deploy/install/guard.yaml): spend protection's second line (C15 P4,
+//! orbit-guard (deploy/install/guard.yaml): spend protection's second line (C15 P4,
 //! `docs/spend-protection.md`). Every few minutes it reads AWS's own numbers, apart from the
 //! routers' ledger, and pauses a project whose budget they show reached, in case a router is down
 //! or its meter wrong. It shares nothing with the routers but the price table and the routing
@@ -6,11 +6,11 @@
 //!
 //! Each run:
 //! - **The cheap look** (two metrics): Lambda's Duration over the whole account in each region
-//!   since the last full read, at the dearest memory any forkrail deployment has: the most
-//!   forkrail's functions can have added since.
-//! - **A full read** when that could reach a budget, or an hour after the last: each forkrail
+//!   since the last full read, at the dearest memory any orbit deployment has: the most
+//!   orbit's functions can have added since.
+//! - **A full read** when that could reach a budget, or an hour after the last: each orbit
 //!   function's Duration this month in each region (one metric each), priced as a floor
-//!   (`check.rs`), and the egress Global Accelerator counted (`FORKRAIL_ACCELERATOR`).
+//!   (`check.rs`), and the egress Global Accelerator counted (`ORBIT_ACCELERATOR`).
 //! - **A budget the floor reaches** and the table doesn't show paused: the function's reserved
 //!   concurrency goes to 0 in every region (Lambda refuses every invocation, whoever asks), control
 //!   is told on its queue (it records the pause, so the routers refuse the project's hosts too),
@@ -19,31 +19,31 @@
 //!   10% and $1, or a ledger that's gone stale while AWS shows functions running: the team hears
 //!   that the meter is missing something (`spend.blind`).
 //! - **Once a day** (from noon UTC): AWS's bill for yesterday (Cost Explorer, what's tagged
-//!   project=forkrail; needs the cost allocation tag active) against what the ledger counted that
+//!   project=orbit; needs the cost allocation tag active) against what the ledger counted that
 //!   day, the lines it meters only. More on the bill is said the same way.
-//! - **forkrail's own costs** with each full read (`own.rs`: storage, the tables, control and the
+//! - **orbit's own costs** with each full read (`own.rs`: storage, the tables, control and the
 //!   other functions of its own), written to `state/spend/own.json`: no router sees them, so the
 //!   routers and the dashboard add them to the team's spend from there, and this run's checks
 //!   count them too.
 //! - **CloudFront's own totals** with each full read, for an install with a distribution in front
-//!   of its routers (`FORKRAIL_DISTRIBUTION`): what CloudWatch shows it served over what the
-//!   ledger counted is added to forkrail's own costs (`account.rs`).
+//!   of its routers (`ORBIT_DISTRIBUTION`): what CloudWatch shows it served over what the
+//!   ledger counted is added to orbit's own costs (`account.rs`).
 //! - **The whole account's bill** once a day, for an install with an AWS account to itself
-//!   (`FORKRAIL_BILL_ACCOUNT=1`): every line by class against what was counted of it, and the
-//!   bill's surplus added to forkrail's own costs, so machines, keys, tax and any service nothing
+//!   (`ORBIT_BILL_ACCOUNT=1`): every line by class against what was counted of it, and the
+//!   bill's surplus added to orbit's own costs, so machines, keys, tax and any service nothing
 //!   meters count toward the install's budget too (`account.rs`; `state/spend/bill.json` for the
 //!   dashboard).
 //!
 //! Its own state (the last full read) is `state/guard.json`. Invoked by hand with `{"dry_run":
 //! true}` it reads and says what it would do, and does nothing. Run outside Lambda (`cargo run -p
-//! forkrail-guard --features local`, with the install's AWS credentials) it does the same once:
+//! orbit-guard --features local`, with the install's AWS credentials) it does the same once:
 //! a full read, nothing acted on or written.
 //!
-//! Settings (environment): `FORKRAIL_STATE_BUCKET`, `FORKRAIL_HOME_REGION`, `FORKRAIL_REGIONS`
-//! (comma-separated, the home region's included), `FORKRAIL_SPEND_QUEUE` (control's),
-//! `FORKRAIL_EVENTS_QUEUE` (the notifier's), `FORKRAIL_ACCELERATOR` (its id; optional),
-//! `FORKRAIL_DISTRIBUTION` (the CloudFront distribution's id; optional), `FORKRAIL_BILL_ACCOUNT`
-//! (`1`: the account is the install's alone, count all of its bill), `FORKRAIL_FULL_EVERY_S`
+//! Settings (environment): `ORBIT_STATE_BUCKET`, `ORBIT_HOME_REGION`, `ORBIT_REGIONS`
+//! (comma-separated, the home region's included), `ORBIT_SPEND_QUEUE` (control's),
+//! `ORBIT_EVENTS_QUEUE` (the notifier's), `ORBIT_ACCELERATOR` (its id; optional),
+//! `ORBIT_DISTRIBUTION` (the CloudFront distribution's id; optional), `ORBIT_BILL_ACCOUNT`
+//! (`1`: the account is the install's alone, count all of its bill), `ORBIT_FULL_EVERY_S`
 //! (default 3600).
 
 mod account;
@@ -56,9 +56,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use anyhow::{Context, Result};
 use aws_sdk_cloudwatch::types::{Dimension, Statistic};
 use aws_sdk_cloudwatch::primitives::DateTime;
-use forkrail_common::install::{BUILDER_FUNCTION, BUILDER_REPOSITORY, OWN_FUNCTIONS, OWN_SPEND_KEY, ROUTES_KEY, STATE_TABLE, WEB_TABLE, function_name};
-use forkrail_common::prices::Nanos;
-use forkrail_common::routes::Routes;
+use orbit_common::install::{BUILDER_FUNCTION, BUILDER_REPOSITORY, OWN_FUNCTIONS, OWN_SPEND_KEY, ROUTES_KEY, STATE_TABLE, WEB_TABLE, function_name};
+use orbit_common::prices::Nanos;
+use orbit_common::routes::Routes;
 use lambda_runtime::{Error, LambdaEvent, service_fn};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -67,7 +67,7 @@ const STATE_KEY: &str = "state/guard.json";
 /// The account's bill held against the count (`account::Bill`), for the dashboard.
 const BILL_KEY: &str = "state/spend/bill.json";
 const LEDGER_PREFIX: &str = "state/spend/";
-/// A ledger older than this, while AWS shows forkrail's functions running, is a router that's
+/// A ledger older than this, while AWS shows orbit's functions running, is a router that's
 /// stopped publishing (they write every 5 minutes).
 const STALE_AFTER_S: u64 = 20 * 60;
 
@@ -86,21 +86,21 @@ struct Config {
 impl Config {
     fn from_env() -> Result<Self> {
         let var = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
-        let home = var("FORKRAIL_HOME_REGION").unwrap_or_else(|| "us-east-1".into());
-        let mut regions: Vec<String> = var("FORKRAIL_REGIONS").map(|r| r.split(',').map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()).collect()).unwrap_or_default();
+        let home = var("ORBIT_HOME_REGION").unwrap_or_else(|| "us-east-1".into());
+        let mut regions: Vec<String> = var("ORBIT_REGIONS").map(|r| r.split(',').map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()).collect()).unwrap_or_default();
         if !regions.contains(&home) {
             regions.insert(0, home.clone());
         }
         Ok(Config {
-            bucket: var("FORKRAIL_STATE_BUCKET").context("FORKRAIL_STATE_BUCKET")?,
+            bucket: var("ORBIT_STATE_BUCKET").context("ORBIT_STATE_BUCKET")?,
             home,
             regions,
-            spend_queue: var("FORKRAIL_SPEND_QUEUE"),
-            events_queue: var("FORKRAIL_EVENTS_QUEUE"),
-            accelerator: var("FORKRAIL_ACCELERATOR"),
-            distribution: var("FORKRAIL_DISTRIBUTION"),
-            bill_account: var("FORKRAIL_BILL_ACCOUNT").is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true")),
-            full_every_s: var("FORKRAIL_FULL_EVERY_S").and_then(|v| v.parse().ok()).unwrap_or(3600).max(300),
+            spend_queue: var("ORBIT_SPEND_QUEUE"),
+            events_queue: var("ORBIT_EVENTS_QUEUE"),
+            accelerator: var("ORBIT_ACCELERATOR"),
+            distribution: var("ORBIT_DISTRIBUTION"),
+            bill_account: var("ORBIT_BILL_ACCOUNT").is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true")),
+            full_every_s: var("ORBIT_FULL_EVERY_S").and_then(|v| v.parse().ok()).unwrap_or(3600).max(300),
         })
     }
 }
@@ -120,7 +120,7 @@ struct State {
     /// The ledger a day at a time, for the daily look at AWS's bill.
     #[serde(default)]
     days: check::Days,
-    /// forkrail's own costs at the last full read, by part (`own.rs`): a part that can't be read
+    /// orbit's own costs at the last full read, by part (`own.rs`): a part that can't be read
     /// keeps what it was.
     #[serde(default)]
     own: BTreeMap<String, Nanos>,
@@ -306,8 +306,8 @@ async fn full_read(aws: &Aws, config: &Config, functions: &BTreeMap<String, chec
     Ok((floor, egress_n))
 }
 
-/// The cheap look: the most forkrail's functions can have cost since `since`, from the account's
-/// Duration in each region at the dearest memory size forkrail uses (and x86's price).
+/// The cheap look: the most orbit's functions can have cost since `since`, from the account's
+/// Duration in each region at the dearest memory size orbit uses (and x86's price).
 async fn grown_at_most(aws: &Aws, config: &Config, functions: &BTreeMap<String, check::Function>, routes: &Routes, since: u64, end: u64) -> Result<(Nanos, f64)> {
     // The builders' too: the large one has 8 GB.
     let max_mb = routes.deployments.values().map(|d| d.memory_mb).max().unwrap_or(0).max(functions.values().map(|f| f.memory_mb).max().unwrap_or(0)).max(8192);
@@ -317,12 +317,12 @@ async fn grown_at_most(aws: &Aws, config: &Config, functions: &BTreeMap<String, 
         let found = sums(&aws.cloudwatch(region), vec![query("all", "AWS/Lambda", "Duration", &[], 300)], since.saturating_sub(300), end).await?;
         let ms = found.get("all").copied().unwrap_or(0.0);
         account_ms += ms;
-        n += forkrail_common::prices::cost(forkrail_common::prices::Meter::FnX86MbMs, region, None, (ms * f64::from(max_mb)) as u64);
+        n += orbit_common::prices::cost(orbit_common::prices::Meter::FnX86MbMs, region, None, (ms * f64::from(max_mb)) as u64);
     }
     Ok((n, account_ms))
 }
 
-/// forkrail's own costs this month, by part (`own.rs`). A part that can't be read is an error in
+/// orbit's own costs this month, by part (`own.rs`). A part that can't be read is an error in
 /// its place, for the caller to keep the last figure of.
 async fn own_read(aws: &Aws, config: &Config, month: u32, end: u64) -> BTreeMap<&'static str, Result<Nanos>> {
     let start = check::month_start(month);
@@ -343,7 +343,7 @@ async fn own_storage(aws: &Aws, config: &Config, month: u32, start: u64, end: u6
         let bucket = if *region == config.home { config.bucket.clone() } else { format!("{}-{region}", config.bucket) };
         let q = query_stat("size", "AWS/S3", "BucketSizeBytes", &[("BucketName", &bucket), ("StorageType", "StandardStorage")], 86_400, Statistic::Average);
         let found = series(&aws.cloudwatch(region), vec![q], start.saturating_sub(4 * 86_400), end).await.with_context(|| format!("{bucket}'s size"))?;
-        n += own::bucket_n(found.get("size").map_or(&[][..], Vec::as_slice), month, end, forkrail_common::prices::s3_gb_month(region));
+        n += own::bucket_n(found.get("size").map_or(&[][..], Vec::as_slice), month, end, orbit_common::prices::s3_gb_month(region));
     }
     Ok(n)
 }
@@ -372,7 +372,7 @@ async fn own_images(aws: &Aws, month: u32, end: u64) -> Result<Nanos> {
             break;
         }
     }
-    Ok(own::images_n(&images, month, end, forkrail_common::prices::ECR_GB_MONTH))
+    Ok(own::images_n(&images, month, end, orbit_common::prices::ECR_GB_MONTH))
 }
 
 /// One table (the home region's): its units this month, the table's and its indexes', and what
@@ -416,7 +416,7 @@ async fn own_table(aws: &Aws, config: &Config, table: &str, month: u32, start: u
     Ok(own::table_n(of('r'), of('w'), bytes as f64, created, pitr, month, end))
 }
 
-/// forkrail's own functions besides the builders (the home region's).
+/// orbit's own functions besides the builders (the home region's).
 async fn own_functions(aws: &Aws, config: &Config, start: u64, end: u64) -> Result<Nanos> {
     let lambda = aws.lambda(&config.home);
     let mut found_fns = Vec::new();
@@ -439,7 +439,7 @@ async fn own_functions(aws: &Aws, config: &Config, start: u64, end: u64) -> Resu
         .enumerate()
         .flat_map(|(i, (f, ..))| [query(&format!("d{i}"), "AWS/Lambda", "Duration", &[("FunctionName", f)], 3600), query(&format!("n{i}"), "AWS/Lambda", "Invocations", &[("FunctionName", f)], 3600)])
         .collect();
-    let found = sums(&aws.cloudwatch(&config.home), queries, start, end).await.context("forkrail's own functions")?;
+    let found = sums(&aws.cloudwatch(&config.home), queries, start, end).await.context("orbit's own functions")?;
     Ok(found_fns
         .iter()
         .enumerate()
@@ -461,7 +461,7 @@ fn could_reach(routes: &Routes, state: &State, grown: Nanos) -> bool {
 
 fn envelope(kind: &str, id: Option<String>, region: &str, payload: Value) -> Value {
     json!({
-        "id": id.unwrap_or_else(|| format!("evt_{}", forkrail_common::random_hex(12))),
+        "id": id.unwrap_or_else(|| format!("evt_{}", orbit_common::random_hex(12))),
         "type": kind,
         "createdAt": now() * 1000,
         "payload": payload,
@@ -472,7 +472,7 @@ fn envelope(kind: &str, id: Option<String>, region: &str, payload: Value) -> Val
 /// An id made from what an event says (the routers make theirs alike: router events.rs `id_of`).
 fn id_of(what: &str) -> String {
     use sha2::Digest;
-    format!("evt_{}", &forkrail_common::hex(&sha2::Sha256::digest(what.as_bytes()))[..24])
+    format!("evt_{}", &orbit_common::hex(&sha2::Sha256::digest(what.as_bytes()))[..24])
 }
 
 async fn send(aws: &Aws, queue: &Option<String>, body: Value) {
@@ -567,7 +567,7 @@ async fn run(aws: &Aws, config: &Config, dry_run: bool, full: bool) -> Result<Va
         return Ok(report);
     }
     let (floor, egress_n) = full_read(aws, config, &functions, month, end).await?;
-    // forkrail's own costs: a part that can't be read keeps its last figure.
+    // orbit's own costs: a part that can't be read keeps its last figure.
     let mut own_parts = BTreeMap::new();
     let mut own_errors = BTreeMap::new();
     for (part, read) in own_read(aws, config, month, end).await {
@@ -772,7 +772,7 @@ async fn account_lines(aws: &Aws, from: u64, to: u64) -> Result<Vec<account::Lin
 
 /// Once a day from noon UTC, for an install counting its whole account's bill: the month so far
 /// up to today's start, held against what was counted of each class then (`account.rs`). What it
-/// finds is added to forkrail's own costs with the next full read. Each look costs $0.01 a page.
+/// finds is added to orbit's own costs with the next full read. Each look costs $0.01 a page.
 async fn account_bill(aws: &Aws, config: &Config, state: &mut State, report: &mut Value, end: u64, dry_run: bool) {
     let today = end / 86_400;
     if end % 86_400 < 12 * 3600 || state.bill_day >= today || end.saturating_sub(state.bill_tried) < 3600 {
@@ -806,14 +806,14 @@ async fn account_bill(aws: &Aws, config: &Config, state: &mut State, report: &mu
     }
 }
 
-/// AWS's bill for `day` (unix days), from Cost Explorer: what's tagged project=forkrail, in all
+/// AWS's bill for `day` (unix days), from Cost Explorer: what's tagged project=orbit, in all
 /// and of the lines the ledger meters (`check::metered`), in nano-dollars, and the metered lines.
 async fn bill_of(aws: &Aws, day: u64) -> Result<(Nanos, Nanos, BTreeMap<String, Nanos>)> {
     use aws_sdk_costexplorer::types::{DateInterval, Dimension as CeDimension, Expression, Granularity, GroupDefinition, GroupDefinitionType, TagValues};
     let config = aws_sdk_costexplorer::config::Builder::from(&aws.base).region(aws_config::Region::new("us-east-1")).build();
     let ce = aws_sdk_costexplorer::Client::from_conf(config);
     let period = DateInterval::builder().start(check::date_of(day)).end(check::date_of(day + 1)).build()?;
-    let tagged = Expression::builder().tags(TagValues::builder().key("project").values("forkrail").build()).build();
+    let tagged = Expression::builder().tags(TagValues::builder().key("project").values("orbit").build()).build();
     let by_type = GroupDefinition::builder().r#type(GroupDefinitionType::Dimension).key(CeDimension::UsageType.as_str()).build();
     let (mut total, mut metered, mut lines) = (0, 0, BTreeMap::new());
     let mut token = None;
@@ -861,7 +861,7 @@ async fn bill_check(aws: &Aws, config: &Config, state: &mut State, report: &mut 
     let date = check::date_of(yesterday);
     match bill_of(aws, yesterday).await {
         Ok((0, _, _)) => {
-            report["bill"] = json!({"date": date, "note": "nothing tagged project=forkrail on the bill: the cost allocation tag isn't active (Billing, Cost allocation tags)"});
+            report["bill"] = json!({"date": date, "note": "nothing tagged project=orbit on the bill: the cost allocation tag isn't active (Billing, Cost allocation tags)"});
             state.days.checked = yesterday;
         }
         Ok((total_n, bill_n, lines)) => {

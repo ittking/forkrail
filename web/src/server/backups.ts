@@ -1,6 +1,6 @@
 /*
  * This server's backups, which its own process makes (crates/server/src/backup in
- * forkrail/forkrail). It answers as `forkrail-server`, to this dashboard's key and to root's.
+ * ittking/orbit). It answers as `orbit-server`, to this dashboard's key and to root's.
  */
 
 import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda'
@@ -23,7 +23,7 @@ async function ask(request: Record<string, unknown>): Promise<Answer> {
 /** What the server's own process says; whoever asks may know it. It answers as Lambda would, so it has as long. */
 export async function askServer<T>(request: Record<string, unknown>): Promise<T> {
   if (!onServer) throw new Error('Only a server has this')
-  const out = await client(LambdaClient).send(new InvokeCommand({ FunctionName: 'forkrail-server', Payload: new TextEncoder().encode(JSON.stringify(request)) }))
+  const out = await client(LambdaClient).send(new InvokeCommand({ FunctionName: 'orbit-server', Payload: new TextEncoder().encode(JSON.stringify(request)) }))
   const answer = JSON.parse(new TextDecoder().decode(out.Payload)) as T
   const why = refusalIn(answer)
   if (why) throw new Error(why.slice(0, 500))

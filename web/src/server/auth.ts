@@ -17,16 +17,16 @@
  * untouched, and the preview finishes the sign-in against its own cookie.
  *
  * On a server of one's own (`place.ts`) nobody needs a GitHub App to begin with: root there makes
- * a link that signs whoever opens it in, once (`forkrail sign-in`). The link's secret is after
+ * a link that signs whoever opens it in, once (`orbit sign-in`). The link's secret is after
  * its `#`, which browsers keep to themselves, and the sign-in page posts it to `/auth/link`.
  *
- * A terminal signs in another way (`forkrail login`, `tokens.ts`) and then
+ * A terminal signs in another way (`orbit login`, `tokens.ts`) and then
  * talks to `/api/v1` only, with its token in an Authorization header and never
  * a cookie: `bearer` says whose it is. A chat app a person connected (`mcp/oauth.ts`) has a token
  * of its own too, for the MCP server at `/mcp` and nothing else.
  *
- * On a laptop there is no gate unless FORKRAIL_AUTH=github asks for one: the
- * developer is the install's first owner (or FORKRAIL_DEV_LOGIN).
+ * On a laptop there is no gate unless ORBIT_AUTH=github asks for one: the
+ * developer is the install's first owner (or ORBIT_DEV_LOGIN).
  */
 
 import { randomBytes, timingSafeEqual } from 'node:crypto'
@@ -36,7 +36,7 @@ import { getRequest } from '@tanstack/react-start/server'
 import * as accounts from './accounts.ts'
 import type { Account, Actor, Role } from './accounts.ts'
 import * as github from './github.ts'
-import { isClouds } from './cloud-command.ts'
+import * as site from './site.ts'
 import { bearerFor } from './mcp/internal.ts'
 import { MCP_OPEN } from './mcp/paths.ts'
 import * as tokens from './tokens.ts'
@@ -76,9 +76,9 @@ const TOO_LITTLE: Record<Role, string> = {
 }
 
 const onLambda = !!process.env.AWS_LAMBDA_FUNCTION_NAME
-const sample = process.env.FORKRAIL_DATA === 'sample'
-/** Whether requests must be signed in: always on forkrail, on a laptop only when asked. */
-export const enforced = !sample && (onLambda || process.env.FORKRAIL_AUTH === 'github')
+const sample = process.env.ORBIT_DATA === 'sample'
+/** Whether requests must be signed in: always on orbit, on a laptop only when asked. */
+export const enforced = !sample && (onLambda || process.env.ORBIT_AUTH === 'github')
 
 /* ── cookies and small answers ───────────────────────────────── */
 
@@ -97,11 +97,9 @@ function cookiesOf(request: Request): Record<string, string> {
   return out
 }
 
-function hostOf(request: Request) {
-  return (request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? new URL(request.url).host).toLowerCase()
-}
+const hostOf = site.requestHost
 
-/** Cookies are Secure wherever the page is: always on forkrail, not on http://localhost. */
+/** Cookies are Secure wherever the page is: always on orbit, not on http://localhost. */
 function secure(request: Request) {
   return onLambda || (request.headers.get('x-forwarded-proto') ?? new URL(request.url).protocol.replace(':', '')) === 'https'
 }
@@ -113,16 +111,16 @@ function secure(request: Request) {
  * Plain http (a laptop) can't have the prefix.
  */
 function sessionCookie(request: Request) {
-  return secure(request) ? '__Host-forkrail_sid' : 'forkrail_sid'
+  return secure(request) ? '__Host-orbit_sid' : 'orbit_sid'
 }
 
 function oauthCookie(request: Request) {
-  return secure(request) ? '__Host-forkrail_oauth' : 'forkrail_oauth'
+  return secure(request) ? '__Host-orbit_oauth' : 'orbit_oauth'
 }
 
 /** This dashboard's own address as the asker reached it, `https://dashboard.example.com`: for the links and addresses it hands out. */
 export function originOf(request: Request): string {
-  return `${secure(request) ? 'https' : 'http'}://${hostOf(request)}`
+  return site.consoleOrigin ?? `${secure(request) ? 'https' : 'http'}://${hostOf(request)}`
 }
 
 function cookie(request: Request, name: string, value: string, maxAge: number) {
@@ -130,7 +128,7 @@ function cookie(request: Request, name: string, value: string, maxAge: number) {
 }
 
 /** The cookies from before the prefix, gone once someone signs in again. */
-const UNPREFIXED_GONE = ['forkrail_sid=; Path=/; Max-Age=0', 'forkrail_oauth=; Path=/auth; Max-Age=0']
+const UNPREFIXED_GONE = ['orbit_sid=; Path=/; Max-Age=0', 'orbit_oauth=; Path=/auth; Max-Age=0']
 
 function redirect(location: string, cookies: string[] = [], status = 303) {
   const headers = new Headers({ location, 'cache-control': 'no-store' })
@@ -217,18 +215,6 @@ export async function bearer(request: Request): Promise<{ viewer: Viewer; accoun
   const app = bearerFor(request)
   if (app !== undefined) return app && { viewer: viewerOf(app.account), account: app.account, token: app.token }
   const given = request.headers.get('authorization') ?? ''
-  // Forkrail Cloud, on a server that's connected to it.
-  const cloud = onServer ? /^Bearer (cloud_[\w.]{130,150})$/.exec(given)?.[1] : undefined
-  if (cloud) {
-    const { routes } = await import('./state.ts')
-    const { connected } = await routes()
-    const now = Math.floor(Date.now() / 1000)
-    const word = (['command', 'logs'] as const).find((what) => isClouds(cloud.slice('cloud_'.length), connected, now, what))
-    if (!word) return null
-    // The one for logs is what somebody who only looks has (api-v1.ts, `onlyClouds`, holds both to what they're for).
-    const account: TerminalAccount = { userId: 0, githubId: null, login: 'forkrail-cloud', name: 'Forkrail Cloud', avatar: null, role: word === 'logs' ? 'viewer' : 'owner', machine: 'Forkrail Cloud', createdAt: Date.now(), team: '' }
-    return { viewer: viewerOf(account), account, token: cloud }
-  }
   const token = /^Bearer (frk_[\w-]{40,100})$/.exec(given)?.[1]
   if (!token) return null
   let hit = rememberedTokens.get(token)
@@ -276,7 +262,7 @@ let developer: Promise<Viewer> | null = null
 /** With no gate (a laptop, or sample data): the developer, as an owner. */
 function localViewer(): Promise<Viewer> {
   developer ??= (async () => {
-    const wanted = process.env.FORKRAIL_DEV_LOGIN
+    const wanted = process.env.ORBIT_DEV_LOGIN
     const owners = sample ? [] : await github.installOwners().catch(() => [])
     const owner = owners.find((o) => o.login.toLowerCase() === wanted?.toLowerCase()) ?? (wanted ? undefined : owners[0])
     const login = owner?.login ?? wanted ?? 'local'
@@ -415,7 +401,7 @@ async function ownHost(host: string): Promise<boolean> {
 
 /**
  * The dashboard's address is where GitHub sends people back to first (the app's `callback`, set
- * by `forkrail git setup`). A page asked for on the project's built-in `<project>.<base>` address
+ * by `orbit git setup`). A page asked for on the project's built-in `<project>.<base>` address
  * moves there, so everyone signs in on one host; sign-in, webhooks, builds' logs, deploy hooks,
  * the terminal's API, protection and server functions answer on both. Nothing moves while the
  * first callback is the built-in address itself, nor on a server of one's own, whose first callback
@@ -448,6 +434,9 @@ function startGithub(request: Request, app: github.App): Response {
   const verifier = randomBytes(32).toString('base64url')
   const host = hostOf(request)
   const { uri, listed } = redirectUri(app, host)
+  if (site.consoleHost && !listed) {
+    return new Response('Configure the GitHub App callback on the console host.\n', { status: 503 })
+  }
   // A host GitHub won't come back to (a preview) names itself, for the listed one to pass the answer on.
   const state = listed ? nonce : `${nonce}.${host}`
   // Someone signed in already, giving their person here a GitHub account.
@@ -465,7 +454,7 @@ async function finishGithub(request: Request, app: github.App): Promise<Response
   const forHost = dot < 0 ? '' : state.slice(dot + 1)
   if (forHost && forHost !== host) {
     // Another of this project's addresses began this sign-in: it holds the cookie that finishes it.
-    if (!(await ownHost(forHost))) return redirect('/sign-in?error=expired')
+    if (site.consoleHost || !(await ownHost(forHost))) return redirect('/sign-in?error=expired')
     return redirect(`https://${forHost}${CALLBACK_PATH}${url.search}`, [], 302)
   }
   const clear = cookie(request, oauthCookie(request), '', 0)
@@ -516,7 +505,7 @@ async function linked(request: Request, profile: accounts.Profile, next: string,
 /* ── connecting GitHub, on a server of one's own ─────────────── */
 
 /*
- * The install's GitHub App is made by whoever owns the server, from its dashboard (`forkrail git
+ * The install's GitHub App is made by whoever owns the server, from its dashboard (`orbit git
  * setup` does it for an install on AWS). A form posts here, and the answer is a page that sends the
  * browser on to GitHub with the app described; the click on Create there comes back with a code.
  * The control function trades it for the app and its keys, the private one among them, which this
@@ -526,7 +515,7 @@ const APP_PATH = '/auth/github/app'
 const CREATED_PATH = '/auth/github/created'
 
 function appCookie(request: Request) {
-  return secure(request) ? '__Host-forkrail_app' : 'forkrail_app'
+  return secure(request) ? '__Host-orbit_app' : 'orbit_app'
 }
 
 const appFailed = (error: string, cookies: string[] = []) => redirect(`/settings/git?error=${error}`, cookies)
@@ -592,18 +581,24 @@ async function signOut(request: Request): Promise<Response> {
   return redirect('/sign-in', [cookie(request, sessionCookie(request), '', 0)])
 }
 
-/**
- * A request on the public site's host for something that isn't a site page: to the same path on
- * the dashboard's own address (the GitHub App's callback host), where signing in happens.
- */
+const notFound = () => new Response('Not found\n', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } })
+
+/** Redirect page visits only. Console protocols and callbacks belong on the console host. */
 async function toDashboard(request: Request, pathname: string, handlerType: string): Promise<Response> {
-  const app = enforced ? await github.app().catch(() => null) : null
-  const home = app ? new URL(app.callback) : null
-  if (!home || handlerType === 'serverFn' || (request.method !== 'GET' && request.method !== 'HEAD') || home.host === hostOf(request)) {
-    return new Response('Not found\n', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } })
+  if (
+    handlerType === 'serverFn' ||
+    (request.method !== 'GET' && request.method !== 'HEAD') ||
+    MCP_OPEN.test(pathname) ||
+    /^\/(?:api|auth|oauth|\.well-known)(?:\/|$)/.test(pathname)
+  ) return notFound()
+
+  let origin = site.consoleOrigin
+  if (!origin && enforced) {
+    const app = await github.app().catch(() => null)
+    if (app) origin = new URL(app.callback).origin
   }
-  const url = new URL(request.url)
-  return redirect(`https://${home.host}${pathname}${url.search}`, [], 308)
+  if (!origin || new URL(origin).host === hostOf(request)) return notFound()
+  return redirect(`${origin}${pathname}${new URL(request.url).search}`, [], 308)
 }
 
 /* ── the gate ────────────────────────────────────────────────── */
@@ -614,10 +609,11 @@ async function toDashboard(request: Request, pathname: string, handlerType: stri
  * through to the page or function it asked for.
  */
 export async function gate(request: Request, pathname: string, handlerType: string): Promise<Response | null> {
-  // The public site (server/site.ts) has a host of its own (www.forkrail.com); the dashboard keeps its own.
-  const site = await import('./site.ts')
+  // The public site (server/site.ts) has a host of its own (orbit.oopc.cc); the dashboard keeps its own.
   const host = hostOf(request)
   const reading = request.method === 'GET' || request.method === 'HEAD'
+  if (site.unsupportedDownload(pathname)) return notFound()
+  if (site.consoleHost && host !== site.consoleHost && !site.isPublicHost(host)) return notFound()
   if (handlerType !== 'serverFn') {
     const discovery = await import('./site-discovery.ts')
     const found = discovery.serveDiscovery(request, pathname, host)
@@ -636,7 +632,7 @@ export async function gate(request: Request, pathname: string, handlerType: stri
     // On the dashboard's address the site's pages move to the site's; with no site, there are none.
     if (!site.publicSite || !reading) return new Response('Not found\n', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } })
     const url = new URL(request.url)
-    return redirect(`https://${site.publicHosts[0]}${url.pathname}${url.search}`, [], 308)
+    return redirect(`${site.publicOrigin}${url.pathname}${url.search}`, [], 308)
   }
   if (!enforced) return null
   const app = await github.app().catch((e) => {
@@ -644,13 +640,13 @@ export async function gate(request: Request, pathname: string, handlerType: stri
     return null
   })
   if (!app && !onServer) {
-    return new Response('This install has no GitHub App yet, so nobody can sign in. Run `forkrail git setup`.\n', { status: 503 })
+    return new Response('This install has no GitHub App yet, so nobody can sign in. Run `orbit git setup`.\n', { status: 503 })
   }
   const url = new URL(request.url)
   const method = request.method
 
   if (app) {
-    const elsewhere = await moved(request, pathname, handlerType, app)
+    const elsewhere = site.consoleOrigin ? null : await moved(request, pathname, handlerType, app)
     if (elsewhere) return elsewhere
     if (pathname === '/auth/github' && method === 'GET') return startGithub(request, app)
     if (pathname === CALLBACK_PATH && method === 'GET') return finishGithub(request, app)

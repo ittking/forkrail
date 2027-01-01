@@ -58,7 +58,7 @@ type View = 'grid' | 'list'
 const SORTS: Record<Sort, string> = { activity: 'projects.activity', traffic: 'projects.traffic', name: 'common.name' }
 
 /** The view someone chose stays chosen, per browser. */
-const VIEW_KEY = 'forkrail-projects-view'
+const VIEW_KEY = 'orbit-projects-view'
 /** Projects on the first screen, and in each "Load more": five rows of two. */
 const PAGE_SIZE = 10
 

@@ -43,7 +43,7 @@ function CommandDialog({
         }}
       >
         <DialogHeader className="sr-only">
-          <DialogTitle>{title ?? tx('Search forkrail')}</DialogTitle>
+          <DialogTitle>{title ?? tx('Search orbit')}</DialogTitle>
           <DialogDescription>{description ?? tx('Search documentation, frameworks, comparisons, and CLI commands.')}</DialogDescription>
         </DialogHeader>
         {children}

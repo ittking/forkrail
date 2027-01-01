@@ -14,15 +14,15 @@ use std::collections::BTreeMap;
 /// Where the caches are, in every region's code bucket.
 pub const PREFIX: &str = "code-cache/";
 /// In a function version's environment, where its deployment's own cache is (`Place`).
-pub const PLACE_ENV: &str = "FORKRAIL_CODE_CACHE_OBJECT";
+pub const PLACE_ENV: &str = "ORBIT_CODE_CACHE_OBJECT";
 /// In a function version's environment, a secret of its deployment's own that a code cache request
 /// must carry (`CodeCacheRequest::token`). It's in the version's configuration, which the control
 /// function reads and the routers can't (they may only invoke functions), and the runtime keeps it
 /// from the app's environment: whatever else may invoke the function gets no compiled code.
-pub const TOKEN_ENV: &str = "FORKRAIL_CODE_CACHE_TOKEN";
+pub const TOKEN_ENV: &str = "ORBIT_CODE_CACHE_TOKEN";
 /// The queue that times when a deployment's cache is taken, in the home region. The control
 /// function's looks at builds under way are timed by it too (the CLI's buildcheck.rs).
-pub const QUEUE: &str = "forkrail-code-cache";
+pub const QUEUE: &str = "orbit-code-cache";
 /// The most a stored cache holds, unzipped: past it the smallest modules are left out. A cold
 /// start downloads it while the app starts, so one that takes long to arrive saves nothing. A
 /// site made with Payload CMS has 10 MB on Next's own server, 3 MB of it sent.
@@ -30,7 +30,7 @@ pub const MAX_LIVE_BYTES: usize = 16 << 20;
 
 /// The layers a project's code cache is published as (`layer_name`), the one its next deployment
 /// starts with.
-pub const LAYER_PREFIX: &str = "forkrail-cache-";
+pub const LAYER_PREFIX: &str = "orbit-cache-";
 
 /// The layer of `project`'s code cache, a version for each. Not its env layer
 /// (envfile::layer_name): Lambda takes one version of a layer per function, and a project whose env
@@ -271,10 +271,10 @@ mod tests {
 
     #[test]
     fn where_a_cache_is() {
-        let key = key("AROA5EXAMPLE", "forkrail-app-shop", "shop-1a2b3c4d");
-        assert_eq!(key, "code-cache/AROA5EXAMPLE:forkrail-app-shop/shop-1a2b3c4d.pack.zst");
-        assert!(key.starts_with(&folder("AROA5EXAMPLE", "forkrail-app-shop")));
-        let place = Place { account: "123456789012".into(), bucket: "forkrail-artifacts-123456789012".into(), key };
+        let key = key("AROA5EXAMPLE", "orbit-app-shop", "shop-1a2b3c4d");
+        assert_eq!(key, "code-cache/AROA5EXAMPLE:orbit-app-shop/shop-1a2b3c4d.pack.zst");
+        assert!(key.starts_with(&folder("AROA5EXAMPLE", "orbit-app-shop")));
+        let place = Place { account: "123456789012".into(), bucket: "orbit-artifacts-123456789012".into(), key };
         assert_eq!(Place::parse(&place.to_string()), Some(place));
         for bad in ["", "1/b", "1/b/state/settings.json", "1//code-cache/x", "a.b/evil.example/code-cache/x", "1/evil.example/code-cache/x"] {
             assert_eq!(Place::parse(bad), None, "{bad}");

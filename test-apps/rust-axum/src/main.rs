@@ -1,4 +1,4 @@
-//! An axum web server on PORT, run on provided.al2023 with forkrail's runtime as its bootstrap.
+//! An axum web server on PORT, run on provided.al2023 with orbit's runtime as its bootstrap.
 
 use axum::{Json, Router, extract::Path, routing::{get, post}};
 use serde_json::{Value, json};

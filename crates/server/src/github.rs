@@ -1,7 +1,7 @@
 //! Builds of pushes on GitHub's machines, for a project that says so (`Project::builds_on_github`):
 //! the server keeps its processor for the apps.
 //!
-//! - The repository's own workflow (`forkrail_cli::on_github`) runs on each push and asks here for
+//! - The repository's own workflow (`orbit_cli::on_github`) runs on each push and asks here for
 //!   the push's build, at the dashboard's address (the router's `builds.rs`). It has no secret:
 //!   GitHub signs a statement for the run, for this server alone, of whose repository, branch and
 //!   commit it is, and a run gets the builds of exactly those.
@@ -21,13 +21,13 @@ use anyhow::{Context, Result, bail};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use bytes::Bytes;
-use forkrail_cli::fetch::Http;
-use forkrail_cli::install::download::{RELEASES, RELEASES_ENV, version};
-use forkrail_cli::on_github::{PATH, PATIENCE_S};
-use forkrail_cli::state::{self, Project, Via, now_ms};
-use forkrail_cli::{deploy, place};
-use forkrail_common::boxes::{HOST_ADDRESS, STORE_PORT};
-use forkrail_common::random_hex;
+use orbit_cli::fetch::Http;
+use orbit_cli::install::download::{RELEASES, RELEASES_ENV, version};
+use orbit_cli::on_github::{PATH, PATIENCE_S};
+use orbit_cli::state::{self, Project, Via, now_ms};
+use orbit_cli::{deploy, place};
+use orbit_common::boxes::{HOST_ADDRESS, STORE_PORT};
+use orbit_common::random_hex;
 use http_body_util::{BodyExt, Full};
 use hyper::body::Incoming;
 use hyper::header::{AUTHORIZATION, HOST, HeaderValue};
@@ -45,24 +45,24 @@ use crate::builds::{Answer, Body, Build, Builds, failed, said, status};
 /// The numbers of builds elsewhere: past every box's.
 pub const SLOTS: RangeInclusive<u16> = 10_000..=59_999;
 /// The key a run got with its build.
-pub const KEY_HEADER: &str = "x-forkrail-build";
+pub const KEY_HEADER: &str = "x-orbit-build";
 /// How often a run says that it's still there, and how long it may say nothing.
 pub const ALIVE_EVERY: Duration = Duration::from_secs(20);
 const LOST_AFTER: Duration = Duration::from_secs(180);
 /// Who signs for GitHub's runs, and another in its place (GitHub Enterprise, a test).
 const ISSUER: &str = "https://token.actions.githubusercontent.com";
-const ISSUER_ENV: &str = "FORKRAIL_GITHUB_OIDC_URL";
+const ISSUER_ENV: &str = "ORBIT_GITHUB_OIDC_URL";
 /// Its keys are asked for again at most this often.
 const KEYS_EVERY: Duration = Duration::from_secs(60);
 /// How far apart its clock and this server's may be.
 const LEEWAY_S: u64 = 60;
 /// What the workflow runs.
 const SCRIPT: &str = include_str!("runner.sh");
-/// The base every box runs on, and forkrail's own programs.
-const BASE: &str = "/var/lib/forkrail/base";
-const PROGRAMS: &str = "/usr/local/lib/forkrail";
+/// The base every box runs on, and orbit's own programs.
+const BASE: &str = "/var/lib/orbit/base";
+const PROGRAMS: &str = "/usr/local/lib/orbit";
 /// The programs a build elsewhere takes with it.
-const TAKES: [&str; 4] = ["forkrail-server", "forkrail-builder", "forkrail-runtime", "tools.json"];
+const TAKES: [&str; 4] = ["orbit-server", "orbit-builder", "orbit-runtime", "tools.json"];
 
 /// What a build made here after all says first.
 const NOT_STARTED: &str = "GitHub hasn't started this build within three minutes: building it on this server. Its repository needs the workflow that the project's Git settings show";
@@ -309,7 +309,7 @@ impl Builds {
                 error!(build = build.deployment(), error = %format!("{e:#}"), "writing down that GitHub builds it");
             }
             info!(build = build.deployment(), slot = claim.slot, "building at GitHub");
-            let release = format!("{}/v{v}/forkrail-server-linux-{machine}.tar.gz", std::env::var(RELEASES_ENV).unwrap_or_else(|_| RELEASES.to_owned()).trim_end_matches('/'), v = version());
+            let release = format!("{}/v{v}/orbit-server-linux-{machine}.tar.gz", std::env::var(RELEASES_ENV).unwrap_or_else(|_| RELEASES.to_owned()).trim_end_matches('/'), v = version());
             let program = tokio::task::spawn_blocking(|| own_sha256().to_owned()).await.unwrap_or_default();
             let lines = [("slot", claim.slot.to_string()), ("key", claim.key.clone()), ("deployment", build.deployment().to_owned()), ("release", release), ("program", program)];
             self.follow(build, claim).await;
@@ -340,7 +340,7 @@ fn with_path(mut request: Request<Incoming>, path: &str) -> Result<Request<Incom
 
 /// The store's answer to a request signed for it: by its own name for itself, which is signed too.
 async fn from_store(mut request: Request<Incoming>) -> Result<Response<Body>> {
-    forkrail_common::strip_hop_by_hop(request.headers_mut());
+    orbit_common::strip_hop_by_hop(request.headers_mut());
     request.headers_mut().remove(KEY_HEADER);
     request.headers_mut().remove(AUTHORIZATION);
     request.headers_mut().insert(HOST, HeaderValue::from_str(&format!("{HOST_ADDRESS}:{STORE_PORT}"))?);
@@ -350,7 +350,7 @@ async fn from_store(mut request: Request<Incoming>) -> Result<Response<Body>> {
         let _ = connection.await;
     });
     let mut response = sender.send_request(request).await?;
-    forkrail_common::strip_hop_by_hop(response.headers_mut());
+    orbit_common::strip_hop_by_hop(response.headers_mut());
     Ok(response.map(|body| body.map_err(Into::into).boxed_unsync()))
 }
 
@@ -429,7 +429,7 @@ impl hyper::body::Body for Stream {
 /// This program's own SHA-256, by which a run knows this version's release from another.
 fn own_sha256() -> &'static str {
     static HASH: OnceLock<String> = OnceLock::new();
-    HASH.get_or_init(|| std::env::current_exe().and_then(std::fs::read).map(|text| forkrail_common::hex(ring::digest::digest(&ring::digest::SHA256, &text).as_ref())).unwrap_or_default())
+    HASH.get_or_init(|| std::env::current_exe().and_then(std::fs::read).map(|text| orbit_common::hex(ring::digest::digest(&ring::digest::SHA256, &text).as_ref())).unwrap_or_default())
 }
 
 /// Compared in the same time wherever they differ.
@@ -479,7 +479,7 @@ mod tests {
 
     #[test]
     fn a_folder_is_packed_with_its_links_and_empty_folders() {
-        let dir = std::env::temp_dir().join(format!("forkrail-pack-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbit-pack-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("usr/lib")).unwrap();
         std::fs::create_dir_all(dir.join("proc")).unwrap();
         std::fs::write(dir.join("usr/lib/libc.so"), "elf").unwrap();
@@ -544,6 +544,6 @@ mod tests {
     /// The numbers of builds elsewhere are no box's.
     #[test]
     fn a_run_is_no_box() {
-        assert!(*SLOTS.start() > forkrail_common::boxes::MAX_SLOT);
+        assert!(*SLOTS.start() > orbit_common::boxes::MAX_SLOT);
     }
 }

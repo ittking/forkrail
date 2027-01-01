@@ -1,10 +1,10 @@
-//! Apps in locked boxes on this server, instead of on Lambda (`FORKRAIL_BOXES=1`).
+//! Apps in locked boxes on this server, instead of on Lambda (`ORBIT_BOXES=1`).
 //!
 //! It is Lambda in small, so that everything above it stays as it is: the pools start workers, the
 //! runtime in a box asks for its invocations at Lambda's runtime API, serves one worker's life per
 //! invocation, and is frozen in between. A package therefore runs here as it runs there.
 //!
-//! - A box is made, frozen, thawed and ended by the helper (`forkrail_common::boxes`), which alone
+//! - A box is made, frozen, thawed and ended by the helper (`orbit_common::boxes`), which alone
 //!   has the rights to. This process has none.
 //! - The runtime API listens on the boxes' own network. Who asks is told by the address, which a
 //!   box can't change (the helper's rules drop anything else), so a box only ever gets its own
@@ -30,10 +30,10 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use bytes::Bytes;
-use forkrail_common::boxes::{APP_SLOTS, Answer, BUILD_SLOTS, DAEMON_SLOTS, DISK_ENV, DISK_FOLDER, Disk, HOST_ADDRESS, Job, Kind, Language, OWN_SLOTS, RUNTIME_API_PORT, Start, ask, code_folder, layers_folder, slot_of};
-use forkrail_common::daemons::{Daemon, RUN_ENV};
-use forkrail_common::{START_SECS_ENV, random_hex};
-use forkrail_common::routes::{DEFAULT_MEMORY_MB, Deployment};
+use orbit_common::boxes::{APP_SLOTS, Answer, BUILD_SLOTS, DAEMON_SLOTS, DISK_ENV, DISK_FOLDER, Disk, HOST_ADDRESS, Job, Kind, Language, OWN_SLOTS, RUNTIME_API_PORT, Start, ask, code_folder, layers_folder, slot_of};
+use orbit_common::daemons::{Daemon, RUN_ENV};
+use orbit_common::{START_SECS_ENV, random_hex};
+use orbit_common::routes::{DEFAULT_MEMORY_MB, Deployment};
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::body::Incoming;
 use hyper::service::service_fn;
@@ -79,7 +79,7 @@ const USED_EVERY: Duration = Duration::from_secs(60);
 /// How long the helper may take to be there at the start.
 const HELPER_WAIT: Duration = Duration::from_secs(20);
 /// The role of the dashboard's project (deploy/install/web.yaml).
-const DASHBOARD_ROLE: &str = "forkrail-dashboard";
+const DASHBOARD_ROLE: &str = "orbit-dashboard";
 
 /// How long an app has until it listens: the runtime's own 9 s are for Lambda, which stops a start
 /// at 10 s and shares its processors with no one.
@@ -142,7 +142,7 @@ impl Spec {
         let from = if deployment.function.is_empty() {
             let mut env = deployment.env.clone();
             if let Some(entry) = &deployment.entry {
-                env.entry("FORKRAIL_APP_ENTRY".to_owned()).or_insert_with(|| entry.clone());
+                env.entry("ORBIT_APP_ENTRY".to_owned()).or_insert_with(|| entry.clone());
             }
             From::Given(Made {
                 code: id.to_owned(),
@@ -471,7 +471,7 @@ impl Boxes {
             env.extend(self.settings.dashboard.clone());
         }
         if let Some(cert) = crate::certs::own_word_in_use() {
-            env.insert(forkrail_common::own_cert::ENV.to_owned(), cert);
+            env.insert(orbit_common::own_cert::ENV.to_owned(), cert);
         }
         if spec.disk.is_some() {
             env.insert(DISK_ENV.to_owned(), DISK_FOLDER.to_owned());
@@ -501,8 +501,8 @@ impl Boxes {
         // Killed from outside, the app has no words of its own. A daemon's are its pool's to say.
         let line = match why {
             _ if spec.daemon.is_some() => None,
-            OVER_LIMIT => Some(format!("forkrail: error: the app went over its memory limit of {memory_mb} MB and was stopped. The next request starts it again. The limit is in the project's settings, under Resources.")),
-            NO_MEMORY => Some("forkrail: error: the server ran out of memory, and this app was stopped. The next request starts it again. The apps that run at the same time need more memory than the server has.".to_owned()),
+            OVER_LIMIT => Some(format!("orbit: error: the app went over its memory limit of {memory_mb} MB and was stopped. The next request starts it again. The limit is in the project's settings, under Resources.")),
+            NO_MEMORY => Some("orbit: error: the server ran out of memory, and this app was stopped. The next request starts it again. The apps that run at the same time need more memory than the server has.".to_owned()),
             _ => None,
         };
         if let Some(line) = line
@@ -879,15 +879,15 @@ fn memory_held(stat: &str) -> u64 {
     ["anon ", "shmem "].iter().filter_map(|name| stat.lines().find_map(|l| l.strip_prefix(name))?.trim().parse::<u64>().ok()).sum()
 }
 
-/// The group of everything that is Forkrail's: the router, the store, the apps, the builds.
-const SLICE: &str = "/sys/fs/cgroup/forkrail.slice";
+/// The group of everything that is Orbit's: the router, the store, the apps, the builds.
+const SLICE: &str = "/sys/fs/cgroup/orbit.slice";
 /// What happened to the apps for memory, all boxes together.
-const APPS_EVENTS: &str = "/sys/fs/cgroup/forkrail.slice/forkrail-apps.slice/memory.events";
-const APPS_PRESSURE: &str = "/sys/fs/cgroup/forkrail.slice/forkrail-apps.slice/memory.pressure";
+const APPS_EVENTS: &str = "/sys/fs/cgroup/orbit.slice/orbit-apps.slice/memory.events";
+const APPS_PRESSURE: &str = "/sys/fs/cgroup/orbit.slice/orbit-apps.slice/memory.pressure";
 
 /// Where the kernel keeps the group of box `slot`.
 fn group(slot: u16) -> String {
-    format!("/sys/fs/cgroup/forkrail.slice/forkrail-apps.slice/forkrail-box-{slot}.service")
+    format!("/sys/fs/cgroup/orbit.slice/orbit-apps.slice/orbit-box-{slot}.service")
 }
 
 /// The server's memory is as good as full, with everything asleep that can be.
@@ -918,7 +918,7 @@ impl Room {
     }
 }
 
-/// The share still available of what Forkrail and its apps may use together (`setup.sh` leaves the
+/// The share still available of what Orbit and its apps may use together (`setup.sh` leaves the
 /// system the rest). The files the kernel holds in memory go as soon as anything needs the room.
 fn share_of_limit(max: &str, current: &str, stat: &str, swap_pct: Option<u64>) -> Option<u64> {
     let (max, current): (u64, u64) = (max.trim().parse().ok()?, current.trim().parse().ok()?);
@@ -987,16 +987,16 @@ mod tests {
             .memory_size(1024)
             .layers(Layer::builder().arn("arn:aws:lambda:local:0:layer:env:1").build())
             .environment(EnvironmentResponse::builder().variables("KEY", "v").build())
-            .role("arn:aws:iam::000000000000:role/forkrail-worker")
+            .role("arn:aws:iam::000000000000:role/orbit-worker")
             .build();
         let made = Made::of(&config);
         assert!(!made.dashboard);
-        let config = aws_sdk_lambda::operation::get_function_configuration::GetFunctionConfigurationOutput::builder().role("arn:aws:iam::000000000000:role/forkrail-dashboard").build();
+        let config = aws_sdk_lambda::operation::get_function_configuration::GetFunctionConfigurationOutput::builder().role("arn:aws:iam::000000000000:role/orbit-dashboard").build();
         assert!(Made::of(&config).dashboard);
         assert_eq!((made.code, made.layers), (code_folder("Zm9v"), layers_folder(["arn:aws:lambda:local:0:layer:env:1"])));
         assert_eq!((made.runtime.as_str(), made.memory_mb, made.env["KEY"].as_str()), ("python3.13", 1024, "v"));
-        let deployment = serde_json::from_value(serde_json::json!({"project": "p", "function": "forkrail-app-p", "qualifier": "7"})).unwrap();
-        assert_eq!(Spec::of("d1", &deployment).from, From::Version { function: "forkrail-app-p".into(), version: "7".into() });
+        let deployment = serde_json::from_value(serde_json::json!({"project": "p", "function": "orbit-app-p", "qualifier": "7"})).unwrap();
+        assert_eq!(Spec::of("d1", &deployment).from, From::Version { function: "orbit-app-p".into(), version: "7".into() });
     }
 
     #[test]
@@ -1006,7 +1006,7 @@ mod tests {
         assert!(!of_no_use(&spec("aaaaaaaa", "3"), Some(&table)));
         assert!(of_no_use(&spec("aaaaaaaa", "2"), Some(&table)) && of_no_use(&spec("bbbbbbbb", "3"), Some(&table)));
         assert!(!of_no_use(&spec("bbbbbbbb", "3"), None), "the table isn't read yet");
-        assert!(!of_no_use(&spec("forkrail-image", "$LATEST"), Some(&table)));
+        assert!(!of_no_use(&spec("orbit-image", "$LATEST"), Some(&table)));
         let daemon = Daemon { name: "w".into(), command: vec!["w".into()], root: String::new(), instances: 1, memory_mb: 128, grace_s: 30 };
         assert!(!of_no_use(&Spec { daemon: Some(daemon), ..spec("bbbbbbbb", "3") }, Some(&table)));
     }
@@ -1041,7 +1041,7 @@ mod tests {
 
     #[test]
     fn processor_time_is_a_share_of_the_time_since_the_last_look() {
-        let group = std::env::temp_dir().join(format!("forkrail-cpu-{}", random_hex(4)));
+        let group = std::env::temp_dir().join(format!("orbit-cpu-{}", random_hex(4)));
         let cpu = Cpu { slot: 1, group: group.to_str().unwrap().into(), read: Mutex::default() };
         let start = Instant::now();
         assert_eq!(cpu.share(start), None, "no such group");
@@ -1065,7 +1065,7 @@ mod tests {
         let From::Given(made) = &given("nodejs24.x", &[("AWS_LAMBDA_RUNTIME_API", "evil:1"), ("PATH", "/mine"), ("KEY", "v")]).from else { panic!() };
         let env = made.variables("f", "7");
         assert_eq!(env["AWS_LAMBDA_RUNTIME_API"], "198.18.0.1:9001");
-        assert_eq!((env["PATH"].as_str(), env["KEY"].as_str(), env["FORKRAIL_APP_ENTRY"].as_str()), ("/mine", "v", "server.mjs"));
+        assert_eq!((env["PATH"].as_str(), env["KEY"].as_str(), env["ORBIT_APP_ENTRY"].as_str()), ("/mine", "v", "server.mjs"));
     }
 
     #[tokio::test]

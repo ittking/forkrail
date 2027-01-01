@@ -1,6 +1,6 @@
 /*
  * Team settings → Deployments, on a server of one's own: how many builds it makes at once
- * (crates/server/src/turns.rs in forkrail/forkrail).
+ * (crates/server/src/turns.rs in ittking/orbit).
  */
 
 import { localizeError } from '#/i18n/errors'

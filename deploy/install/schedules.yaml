@@ -6,15 +6,15 @@ AWSTemplateFormatVersion: "2010-09-09"
 #
 # In the policy's conditions the root's ARN is the root user alone: an administrator signed in
 # through a role (SSO, assumed) or as an IAM user is named by that role's ARN (path and all) or
-# the user's, as `forkrail install` passes the one that runs it.
+# the user's, as `orbit install` passes the one that runs it.
 #
-# How a run goes (crates/common/src/schedules.rs): forkrail-control writes one Scheduler schedule
-# per entry of a project's production deployment, in the group forkrail-<project>, each sending a
-# small JSON message here. Every router long-polls the queue (FORKRAIL_SCHEDULE_QUEUE), takes a
+# How a run goes (crates/common/src/schedules.rs): orbit-control writes one Scheduler schedule
+# per entry of a project's production deployment, in the group orbit-<project>, each sending a
+# small JSON message here. Every router long-polls the queue (ORBIT_SCHEDULE_QUEUE), takes a
 # message, deletes it, and makes the request to the project's production deployment itself, as it
 # would a visitor's. Run now (control) sends the same message straight to the queue.
 #
-# Who can use the queue: Scheduler, as forkrail-scheduler, forkrail-control and the install's
+# Who can use the queue: Scheduler, as orbit-scheduler, orbit-control and the install's
 # administrators (AdminPrincipals, the CLI's `--aws schedules run`) send to it; the routers' role
 # receives and deletes, each by its own IAM policy. The queue's policy refuses everyone else those
 # actions, whatever their own IAM policies say (the worker role apps run as, the builder, the
@@ -25,7 +25,7 @@ AWSTemplateFormatVersion: "2010-09-09"
 #
 # Cost: Scheduler's first 14 million runs a month are free ($1 a million after); the routers' long
 # polls are about 260,000 requests a month, within SQS's free million.
-Description: forkrail schedules - the SQS queue EventBridge Scheduler sends schedules' runs to, which the routers poll, and the role Scheduler sends as.
+Description: orbit schedules - the SQS queue EventBridge Scheduler sends schedules' runs to, which the routers poll, and the role Scheduler sends as.
 Metadata:
   AWSToolsMetrics:
     AWSAgentToolkit: aws-cloudformation@3
@@ -36,18 +36,18 @@ Parameters:
     Description: The IAM principals (ARNs) that administer the install with the CLI's AWS credentials, which may send a run (Run now). The root user is arn:aws:iam::<account>:root, which here is the root user alone; a role's ARN (with its path) for administrators who sign in through one.
   ControlRole:
     Type: String
-    Default: forkrail-control
+    Default: orbit-control
     AllowedPattern: "[A-Za-z0-9+=,.@_-]{1,64}"
   RouterRole:
     Type: String
-    Default: forkrail-router
+    Default: orbit-router
     AllowedPattern: "[A-Za-z0-9+=,.@_-]{1,64}"
 
 Resources:
   Queue:
     Type: AWS::SQS::Queue
     Properties:
-      QueueName: forkrail-schedules
+      QueueName: orbit-schedules
       # A run that waits longer than its schedule allows is skipped by the router anyway; a day
       # covers monthly and yearly crons, which are never too late, through a long outage.
       MessageRetentionPeriod: 86400
@@ -57,7 +57,7 @@ Resources:
       SqsManagedSseEnabled: true
       Tags:
         - Key: project
-          Value: forkrail
+          Value: orbit
 
   QueuePolicy:
     Type: AWS::SQS::QueuePolicy
@@ -97,8 +97,8 @@ Resources:
   SchedulerRole:
     Type: AWS::IAM::Role
     Properties:
-      RoleName: forkrail-scheduler
-      Description: EventBridge Scheduler sends forkrail schedules' runs to the forkrail-schedules queue as this role.
+      RoleName: orbit-scheduler
+      Description: EventBridge Scheduler sends orbit schedules' runs to the orbit-schedules queue as this role.
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -106,15 +106,15 @@ Resources:
             Principal:
               Service: scheduler.amazonaws.com
             Action: sts:AssumeRole
-            # Only this account's schedules, and only forkrail's groups (Scheduler gives the
+            # Only this account's schedules, and only orbit's groups (Scheduler gives the
             # schedule group's ARN as the source, not the schedule's).
             Condition:
               StringEquals:
                 aws:SourceAccount: !Ref AWS::AccountId
               ArnLike:
-                aws:SourceArn: !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule-group/forkrail-*
+                aws:SourceArn: !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule-group/orbit-*
       Policies:
-        - PolicyName: forkrail-scheduler
+        - PolicyName: orbit-scheduler
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
@@ -123,11 +123,11 @@ Resources:
                 Resource: !GetAtt Queue.Arn
       Tags:
         - Key: project
-          Value: forkrail
+          Value: orbit
 
 Outputs:
   QueueUrl:
-    Description: The routers' FORKRAIL_SCHEDULE_QUEUE (deploy/aws/test-env.sh router-env FORKRAIL_SCHEDULE_QUEUE=...).
+    Description: The routers' ORBIT_SCHEDULE_QUEUE (deploy/aws/test-env.sh router-env ORBIT_SCHEDULE_QUEUE=...).
     Value: !Ref Queue
   QueueArn:
     Value: !GetAtt Queue.Arn

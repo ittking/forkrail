@@ -17,7 +17,7 @@ use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 
 use anyhow::{Context, Result, anyhow, bail};
-use forkrail_common::boxes::{Answer, Job, MAX_FRAME, MAX_LINE, SOCKET};
+use orbit_common::boxes::{Answer, Job, MAX_FRAME, MAX_LINE, SOCKET};
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
@@ -251,7 +251,7 @@ impl Cutter {
     }
 }
 
-/// `forkrail-server disk-out`: all that's in the folder `from`, in the order of its names.
+/// `orbit-server disk-out`: all that's in the folder `from`, in the order of its names.
 pub fn write_out(from: &Path, out: impl Write) -> Result<()> {
     let mut tar = tar::Builder::new(io::BufWriter::with_capacity(MAX_FRAME, out));
     folder(&mut tar, from, Path::new(""))?;
@@ -339,7 +339,7 @@ fn is_database(file: &mut File) -> Result<bool> {
 
 /// A copy of the database at `path`, on the server's disk.
 fn copy_of(path: &Path) -> Result<PathBuf> {
-    let copy = std::env::temp_dir().join(format!("forkrail-copy-{}.db", std::process::id()));
+    let copy = std::env::temp_dir().join(format!("orbit-copy-{}.db", std::process::id()));
     let beside = |path: &Path| BESIDE.map(|end| PathBuf::from(OsString::from_vec([path.as_os_str().as_bytes(), end.as_bytes()].concat())));
     let clear = || beside(&copy).iter().chain([&copy]).for_each(|f| drop(std::fs::remove_file(f)));
     clear();
@@ -347,7 +347,7 @@ fn copy_of(path: &Path) -> Result<PathBuf> {
     if free(&std::env::temp_dir())? < size + KEPT {
         bail!("the server's disk has no room for a copy");
     }
-    let made = forkrail_local::copy_database(path, &copy);
+    let made = orbit_local::copy_database(path, &copy);
     if made.is_err() {
         clear();
     }
@@ -368,7 +368,7 @@ fn free(folder: &Path) -> Result<u64> {
     Ok((stat.f_bavail as u64).saturating_mul(stat.f_frsize as u64))
 }
 
-/// `forkrail-server disk-in`: such a tar into the empty folder `to`.
+/// `orbit-server disk-in`: such a tar into the empty folder `to`.
 pub fn read_in(from: impl Read, to: &Path) -> Result<()> {
     let mut tar = tar::Archive::new(from);
     let mut folders = Vec::new();
@@ -478,7 +478,7 @@ mod tests {
 
     #[test]
     fn names_as_postgres_writes_them() {
-        let dir = std::env::temp_dir().join(format!("forkrail-pg-names-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbit-pg-names-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let tar_of = |names: &[&str]| {
@@ -504,7 +504,7 @@ mod tests {
 
     #[test]
     fn what_was_on_a_disk_is_on_it_again() {
-        let dir = std::env::temp_dir().join(format!("forkrail-disk-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbit-disk-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let (from, to) = (dir.join("from"), dir.join("to"));
         std::fs::create_dir_all(from.join("uploads/2026")).unwrap();

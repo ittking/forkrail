@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# forkrail's own infrastructure as CloudFormation stacks. The template deploy/install/NAME.yaml is
-# the stack forkrail-NAME in AWS_REGION (us-east-1 unless set). Every change goes through a change
+# orbit's own infrastructure as CloudFormation stacks. The template deploy/install/NAME.yaml is
+# the stack orbit-NAME in AWS_REGION (us-east-1 unless set). Every change goes through a change
 # set that is shown first; nothing here edits a resource directly. New infrastructure starts here
 # (from 2026-11-11), and the installer will apply the same templates. The routers, the analytics
 # box and the accelerator still come from test-env.sh and analytics.sh.
@@ -12,24 +12,24 @@
 #                         --yes or not
 #   deploy/aws/stack.sh status NAME                 its state, protection, parameters and outputs
 #   deploy/aws/stack.sh failures NAME               what failed in it lately
-#   deploy/aws/stack.sh ls                          forkrail's stacks in this region
+#   deploy/aws/stack.sh ls                          orbit's stacks in this region
 #   deploy/aws/stack.sh delete NAME [--yes]         delete it after asking; resources the template
 #                                                   marks DeletionPolicy: Retain are kept
 #
 # A parameter not given keeps the stack's current value, else the template's default. Never pass a
 # secret as a parameter: templates read secrets from SSM themselves. Every stack is tagged
-# project=forkrail (CloudFormation copies the tag to the resources that take tags) and protected
+# project=orbit (CloudFormation copies the tag to the resources that take tags) and protected
 # from deletion, and a stack without the tag is never touched.
 set -euo pipefail
 
-export AWS_PROFILE="${AWS_PROFILE:-forkrail}"
+export AWS_PROFILE="${AWS_PROFILE:-orbit}"
 export AWS_REGION="${AWS_REGION:-us-east-1}"
 export AWS_PAGER=""
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 TEMPLATES="$ROOT/deploy/install"
 TAG_KEY=project
-TAG_VALUE=forkrail
+TAG_VALUE=orbit
 MAX_INLINE_BYTES=51200 # CloudFormation's limit for a template sent with the request
 
 YES=0
@@ -44,7 +44,7 @@ usage() { sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2; exit 2; }
 
 stack_of() {
   [[ "$1" =~ ^[a-z][a-z0-9-]{0,40}$ ]] || die "$1: a stack's name is lowercase letters, digits and -"
-  echo "forkrail-$1"
+  echo "orbit-$1"
 }
 
 template_of() {
@@ -240,7 +240,7 @@ list() {
   local rows
   rows="$(aws cloudformation describe-stacks --output text \
     --query "Stacks[?Tags[?Key=='$TAG_KEY' && Value=='$TAG_VALUE']].[StackName, StackStatus, LastUpdatedTime || CreationTime]")"
-  [ -n "$rows" ] || { log "no forkrail stacks in $AWS_REGION"; return 0; }
+  [ -n "$rows" ] || { log "no orbit stacks in $AWS_REGION"; return 0; }
   { echo "STACK STATUS UPDATED"; echo "$rows"; } | column -t
 }
 

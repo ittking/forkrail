@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { inject } from '@forkrail/analytics'
+import { inject } from '@orbit/analytics'
 import { CommandSearch } from '#/site/command-search'
 import { Footer } from '#/site/footer'
 import { Navbar } from '#/site/navbar'

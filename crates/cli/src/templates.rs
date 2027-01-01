@@ -78,7 +78,7 @@ pub struct Made {
     pub deploy_error: Option<String>,
 }
 
-/// Make a project: empty (its first `forkrail deploy --project NAME` fills it), or from a template,
+/// Make a project: empty (its first `orbit deploy --project NAME` fills it), or from a template,
 /// whose production deployment starts building at once. Refused if the name is taken, by a project
 /// or by another's function in any region. Like a project made from a repository, it stays made
 /// whatever fails after.

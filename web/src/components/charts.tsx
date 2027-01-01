@@ -346,7 +346,7 @@ export function Lines({
   )
 }
 
-/* ── paired columns: forkrail against a comparison ─────────── */
+/* ── paired columns: orbit against a comparison ─────────── */
 
 export function PairColumns({
   points,

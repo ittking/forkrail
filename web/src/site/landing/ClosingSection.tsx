@@ -1,53 +1,10 @@
 import { useSiteText } from '#/site/localize'
 import { Link } from '#/site/router'
-import type { CSSProperties } from 'react'
+import { OrbitLogo } from '#/site/brand'
 import { ArrowRight } from 'lucide-react'
 import { BrandBackdrop } from '#/site/landing/Backdrop'
 import { FrameSection } from '#/site/landing/Frame'
 import { InstallActions } from '#/site/landing/InstallActions'
-
-// Exact 4x4 grid coordinates echoing the official 11-block ForkrailLogo
-const ACTIVE_CELLS = new Set([
-  '0,0',
-  '1,0',
-  '2,0',
-  '3,0',
-  '0,1',
-  '1,1',
-  '3,1',
-  '0,2',
-  '2,2',
-  '0,3',
-  '3,3',
-])
-
-/** The logo in the text colour. On hover its cells spread apart a little and settle back. */
-function LogoMark() {
-  return (
-    <svg viewBox="-4 -4 120 120" className="group/logo size-40 overflow-visible text-foreground" aria-hidden="true">
-      {[0, 1, 2, 3].map((row) =>
-        [0, 1, 2, 3].map((col) => {
-          if (!ACTIVE_CELLS.has(`${col},${row}`)) return null
-          const dx = (col - 1.5) * 3
-          const dy = (row - 1.5) * 3
-          return (
-            <rect
-              key={`${col},${row}`}
-              x={col * 30}
-              y={row * 30}
-              width="22"
-              height="22"
-              rx="5"
-              fill="currentColor"
-              className="transition-transform duration-300 ease-out group-hover/logo:[transform:translate(var(--dx),var(--dy))]"
-              style={{ '--dx': `${dx}px`, '--dy': `${dy}px` } as CSSProperties}
-            />
-          )
-        }),
-      )}
-    </svg>
-  )
-}
 
 export function ClosingSection() {
   const tx = useSiteText()
@@ -72,7 +29,7 @@ export function ClosingSection() {
           />
         </div>
         <div className="hidden justify-end lg:col-span-4 lg:flex">
-          <LogoMark />
+          <OrbitLogo className="size-40 text-foreground transition-transform duration-300 ease-out motion-safe:hover:-rotate-6" />
         </div>
       </div>
     </FrameSection>

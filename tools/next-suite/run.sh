@@ -9,10 +9,10 @@
 # `next` of that version in it. FILE is a test file of it, or @LIST, a file with one a line. OUT gets a
 # log and a result for each; one that has passed there before isn't run again.
 #
-#   FORKRAIL_CLI        the forkrail command that reaches the install (`forkrail`)
+#   ORBIT_CLI        the orbit command that reaches the install (`orbit`)
 #   NEXT_TEST_VERSION   the version of `next` the apps get (the checkout's)
 #   JOBS                how many files at once (1)
-#   FORKRAIL_NEXT_APP_ENV   env vars for every app, NAME=value a line
+#   ORBIT_NEXT_APP_ENV   env vars for every app, NAME=value a line
 #
 # Counts at the end, and the files with a failure. Vercel's own results are the measure: what
 # test/deploy-tests-manifest.json lists as failing on Vercel isn't counted.
@@ -38,11 +38,11 @@ export NEXT_TEST_MODE=deploy NEXT_E2E_TEST_TIMEOUT=${NEXT_E2E_TEST_TIMEOUT:-2400
 export IS_TURBOPACK_TEST=1 NEXT_ENABLE_ADAPTER=1 HEADLESS=true
 export NEXT_EXTERNAL_TESTS_FILTERS=test/deploy-tests-manifest.json
 export NEXT_TEST_DEPLOY_SCRIPT_PATH=$here/deploy.sh NEXT_TEST_DEPLOY_LOGS_SCRIPT_PATH=$here/logs.sh NEXT_TEST_CLEANUP_SCRIPT_PATH=$here/cleanup.sh
-export FORKRAIL_CLI=${FORKRAIL_CLI:-forkrail}
+export ORBIT_CLI=${ORBIT_CLI:-orbit}
 export here out
 # What was in the environment before a test added its own: the rest is the app's (deploy.sh).
-export FORKRAIL_NEXT_BASE=$out/environment
-env -0 | cut -z -d= -f1 | tr '\0' '\n' >"$FORKRAIL_NEXT_BASE"
+export ORBIT_NEXT_BASE=$out/environment
+env -0 | cut -z -d= -f1 | tr '\0' '\n' >"$ORBIT_NEXT_BASE"
 
 one() {
     local file=$1 name

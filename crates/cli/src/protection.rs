@@ -1,5 +1,5 @@
 //! Deployment protection's settings (C3): which of a project's hosts need access, and the ways in
-//! the routers check (`forkrail_common::protection`, the router's `protection.rs`). They live in
+//! the routers check (`orbit_common::protection`, the router's `protection.rs`). They live in
 //! the routing table, so a change reaches every router within seconds, with no redeploy.
 //!
 //! What the routers never see stays with the dashboard: the password itself, the bypass secrets'
@@ -12,8 +12,8 @@
 use anyhow::{Context, Result, bail};
 use base64::Engine as _;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
-use forkrail_common::protection::{Protection, ProtectionConfig, ProtectionScope, TrustedIps};
-use forkrail_common::routes::{Routes, normalize_host};
+use orbit_common::protection::{Protection, ProtectionConfig, ProtectionScope, TrustedIps};
+use orbit_common::routes::{Routes, normalize_host};
 use ring::rand::SystemRandom;
 use ring::signature::{Ed25519KeyPair, KeyPair};
 use serde::{Deserialize, Deserializer, Serialize};
@@ -28,7 +28,7 @@ use crate::state::{Ports, ROUTES_KEY};
 /// protection sets (`deploy::SYSTEM_ENV`).
 pub const BYPASS_ENV: &str = crate::deploy::BYPASS_SECRET_ENV;
 /// The install's signing key (PKCS #8 PEM), which only the dashboard reads.
-pub const KEY_PARAM: &str = "/forkrail/web/protection-key";
+pub const KEY_PARAM: &str = "/orbit/web/protection-key";
 /// Bypass secrets a project may have.
 const MAX_BYPASS: usize = 10;
 /// Revoked share links kept; the oldest go first.
@@ -62,14 +62,14 @@ pub enum ProtectionOp {
         sign_out: bool,
     },
     /// Let automation in with a secret, by its SHA-256 (hex). With `secret` (whose hash it must
-    /// be), it also becomes the project's `FORKRAIL_AUTOMATION_BYPASS_SECRET` from its next deploy.
+    /// be), it also becomes the project's `ORBIT_AUTOMATION_BYPASS_SECRET` from its next deploy.
     BypassAdd {
         project: String,
         hash: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         secret: Option<String>,
     },
-    /// Stop a secret working; with `env`, also take `FORKRAIL_AUTOMATION_BYPASS_SECRET` away.
+    /// Stop a secret working; with `env`, also take `ORBIT_AUTOMATION_BYPASS_SECRET` away.
     BypassRemove {
         project: String,
         hash: String,
@@ -115,7 +115,7 @@ impl ProtectionOp {
     }
 }
 
-/// A project's protection as the dashboard and `forkrail protection` show it.
+/// A project's protection as the dashboard and `orbit protection` show it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct View {
     pub project: String,
@@ -134,6 +134,11 @@ pub struct View {
 
 pub async fn run(ctx: &Ctx, op: ProtectionOp) -> Result<Value> {
     if let Some(project) = op.project() {
+        if op.changes() && project == orbit_common::install::DASHBOARD_PROJECT
+            && ctx.store.get_value::<Routes>(ROUTES_KEY).await?.is_some_and(|routes| routes.server_domains.is_some())
+        {
+            bail!("application protection cannot be applied to the platform console");
+        }
         project_record(ctx, project).await?;
     }
     Ok(match op {
@@ -177,7 +182,7 @@ pub async fn run(ctx: &Ctx, op: ProtectionOp) -> Result<Value> {
         ProtectionOp::BypassAdd { project, hash, secret } => {
             let hash = hash.to_ascii_lowercase();
             if let Some(secret) = &secret
-                && forkrail_common::hex(&Sha256::digest(secret.as_bytes())) != hash
+                && orbit_common::hex(&Sha256::digest(secret.as_bytes())) != hash
             {
                 bail!("the secret isn't the one the hash is of");
             }
@@ -258,6 +263,9 @@ async fn change(ctx: &Ctx, project: &str, mut f: impl FnMut(&Routes, &mut Protec
 
 /// `project`'s settings as the routers apply them, and whether they're its own.
 fn effective(routes: &Routes, project: &str) -> (Protection, bool) {
+    if routes.server_domains.is_some() && project == orbit_common::install::DASHBOARD_PROJECT {
+        return (Protection::default(), false);
+    }
     match routes.projects.get(project).and_then(|p| p.protection.clone()) {
         Some(p) => (p, true),
         None => {
@@ -306,7 +314,9 @@ pub async fn setup(ctx: &Ctx, login: Option<String>, rotate: bool) -> Result<Val
                 config.keys.insert(0, public.clone());
                 config.keys.truncate(2);
             }
-            if let Some(login) = &login {
+            if let Some(domains) = &routes.server_domains {
+                config.login = Some(domains.console_origin());
+            } else if let Some(login) = &login {
                 config.login = Some(login.trim_end_matches('/').to_owned());
             }
             routes.validate().map_err(anyhow::Error::msg)?;
@@ -314,7 +324,7 @@ pub async fn setup(ctx: &Ctx, login: Option<String>, rotate: bool) -> Result<Val
         })
         .await?;
     if let Some(pem) = new_pem {
-        secrets.put_install(KEY_PARAM, &pem, true, "forkrail: deployment protection's signing key (the dashboard's)").await?;
+        secrets.put_install(KEY_PARAM, &pem, true, "orbit: deployment protection's signing key (the dashboard's)").await?;
     }
     let config = routes.protection.unwrap_or_default();
     Ok(json!({"keys": config.keys.len(), "login": config.login, "default": config.default, "rotated": rotate || existing.is_none()}))
@@ -348,7 +358,7 @@ fn public_of(pem: &str) -> Result<String> {
     Ok(URL_SAFE_NO_PAD.encode(pair.public_key().as_ref()))
 }
 
-/// A team member's access token for `host`, for an hour: what `forkrail curl` sends, made with
+/// A team member's access token for `host`, for an hour: what `orbit curl` sends, made with
 /// the install's own key (AWS credentials that may read it; signed in, the dashboard makes it).
 pub async fn member_token(ctx: &Ctx, host: &str) -> Result<String> {
     // On a server without a domain, a port of its address.
@@ -356,7 +366,7 @@ pub async fn member_token(ctx: &Ctx, host: &str) -> Result<String> {
     let host = normalize_host(&Ports::named(settings.ports.as_ref(), host));
     let routes = ctx.store.get_value::<Routes>(ROUTES_KEY).await?.unwrap_or_default();
     let project = project_of(&routes, &host).with_context(|| format!("{host} isn't a host of this install"))?;
-    let pem = Secrets::new(ctx).get_secret(KEY_PARAM).await?.context("no signing key yet: `forkrail --aws protection setup`")?;
+    let pem = Secrets::new(ctx).get_secret(KEY_PARAM).await?.context("no signing key yet: `orbit --aws protection setup`")?;
     let now = crate::state::now_ms() / 1000;
     sign(&pem, &json!({"aud": host, "project": project, "via": "member", "sub": "cli", "iat": now, "exp": now + 3600}))
 }
@@ -378,7 +388,7 @@ fn sign(pem: &str, claims: &Value) -> Result<String> {
     Ok(format!("{signed}.{}", URL_SAFE_NO_PAD.encode(pair.sign(signed.as_bytes()))))
 }
 
-/// Print a view for `forkrail protection`.
+/// Print a view for `orbit protection`.
 pub fn print_view(v: &View) {
     let p = &v.protection;
     let scope = |s: ProtectionScope| match s {
@@ -400,7 +410,7 @@ pub fn print_view(v: &View) {
     }
     println!("  bypass secrets {}", p.bypass.len());
     if !v.ready {
-        println!("\n  not set up: run `{}` (until then a protected URL lets in only bypass secrets and trusted ways)", crate::place::say("forkrail --aws protection setup --login https://<dashboard>", "forkrail upgrade"));
+        println!("\n  not set up: run `{}` (until then a protected URL lets in only bypass secrets and trusted ways)", crate::place::say("orbit --aws protection setup --login https://<dashboard>", "orbit upgrade"));
     }
 }
 

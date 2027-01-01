@@ -288,7 +288,7 @@ function functionRows(d: Deployment): FnRow[] {
     }
     return rows.sort((a, b) => Number(a.kind === 'internal') - Number(b.kind === 'internal') || byPath(a, b))
   }
-  // Recorded before forkrail kept each function's settings: their paths, or the files in api/.
+  // Recorded before orbit kept each function's settings: their paths, or the files in api/.
   return (d.functions ?? [])
     .map((file) => {
       const path = file.startsWith('/') ? file : functionPath(file)
@@ -317,7 +317,7 @@ const SHOWN = 40
  */
 function WhereItRuns({ d }: { d: Deployment }) {
   const { t } = useTranslation()
-  const name = `forkrail-app-${d.project}`
+  const name = `orbit-app-${d.project}`
   const versions = Object.entries(d.versions)
   if (onServer) return null
   return (

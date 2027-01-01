@@ -29,7 +29,7 @@ use crate::framework::{self, Install};
 /// The esbuild a project without one of its own is compiled with.
 pub const ESBUILD: &str = "esbuild@0.28.2";
 /// Where the launcher goes in the package's `app/`.
-pub const LAUNCHER: &str = ".forkrail/launch.mjs";
+pub const LAUNCHER: &str = ".orbit/launch.mjs";
 /// Lambda's oldest Node, which compiled code must run on.
 const TARGET: &str = "node22";
 
@@ -67,7 +67,7 @@ pub fn build(dir: &Path, backend: &Backend, config: Option<&Value>, work: &Path,
     } else if backend.typescript() {
         let module = package.as_ref().and_then(|p| p.get("type")).and_then(Value::as_str) == Some("module") || backend.entry.ends_with(".mts");
         let (stem, ext) = backend.entry.rsplit_once('.').expect("a TypeScript entry has an extension");
-        let out_rel = format!("{stem}.forkrail.{}", if module { "mjs" } else { "cjs" });
+        let out_rel = format!("{stem}.orbit.{}", if module { "mjs" } else { "cjs" });
         let _ = ext;
         let out = work.join(&out_rel);
         std::fs::create_dir_all(out.parent().expect("has a folder"))?;
@@ -152,7 +152,7 @@ pub fn runtime_packages(dir: &Path, package: Option<&Value>, entry: &Path, work:
 }
 
 /// `1` in the project's env vars keeps every file of the npm packages in the package (`Unread`).
-pub const WHOLE_PACKAGES: &str = "FORKRAIL_WHOLE_PACKAGES";
+pub const WHOLE_PACKAGES: &str = "ORBIT_WHOLE_PACKAGES";
 
 /// The files of npm packages that are there for editors and people, which a running app doesn't
 /// read: TypeScript's declarations, source maps and readmes. A third of a NestJS API's package,
@@ -275,9 +275,9 @@ pub fn install_packages(dir: &Path, config: Option<&Value>, install: Install, en
 fn launcher_source(entry: &str) -> String {
     let target = serde_json::to_string(&format!("../{entry}")).expect("a string");
     format!(
-        "// Written by forkrail: runs the app's entry, then serves the app it exports if it didn't listen.\n\
+        "// Written by orbit: runs the app's entry, then serves the app it exports if it didn't listen.\n\
          const module = await import(new URL({target}, import.meta.url).href);\n\
-         const serve = globalThis[Symbol.for('forkrail.serve')];\n\
+         const serve = globalThis[Symbol.for('orbit.serve')];\n\
          if (typeof serve === 'function') serve(module, {target});\n"
     )
 }
@@ -428,8 +428,8 @@ mod tests {
 
     #[test]
     fn the_launcher_imports_the_entry_beside_it() {
-        let source = launcher_source("src/index.forkrail.cjs");
-        assert!(source.contains("import(new URL(\"../src/index.forkrail.cjs\", import.meta.url).href)"), "{source}");
-        assert!(source.contains("Symbol.for('forkrail.serve')"));
+        let source = launcher_source("src/index.orbit.cjs");
+        assert!(source.contains("import(new URL(\"../src/index.orbit.cjs\", import.meta.url).href)"), "{source}");
+        assert!(source.contains("Symbol.for('orbit.serve')"));
     }
 }

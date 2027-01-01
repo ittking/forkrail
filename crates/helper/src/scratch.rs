@@ -7,13 +7,13 @@ use std::ffi::CString;
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::Path;
 
-use forkrail_common::boxes::BUILD_SLOTS;
+use orbit_common::boxes::BUILD_SLOTS;
 
 use crate::cgroup;
 use crate::run::run;
 
-pub const IMAGES: &str = "/var/lib/forkrail/scratch";
-pub const MOUNTS: &str = "/run/forkrail/scratch";
+pub const IMAGES: &str = "/var/lib/orbit/scratch";
+pub const MOUNTS: &str = "/run/orbit/scratch";
 /// Lambda's most for a function's `/tmp`, which the builder has there.
 const MOST_MB: u64 = 10_240;
 /// Less than this and a build of any size fails, later and with a worse reason.

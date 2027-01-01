@@ -1,4 +1,4 @@
-//! `forkrail server doctor`, as root on a server of one's own: what a person would look at when
+//! `orbit server doctor`, as root on a server of one's own: what a person would look at when
 //! something seems wrong, or before it does, each with what to do about it. It reads and tries, and
 //! changes nothing. The dashboard's Usage page asks for the same through the helper.
 
@@ -8,12 +8,12 @@ use std::path::Path;
 use std::time::Duration;
 
 use anyhow::{Result, bail};
-use forkrail_common::boxes::{self, DiskUse, Fills, HOST_ADDRESS, Job, POSTGRES_DATA, RUNTIME_API_PORT};
-use forkrail_common::domains::{CertState, CertStatus, STATUS_FILE};
-use forkrail_common::drains::is_public;
-use forkrail_common::install::CERTS_PREFIX;
-use forkrail_common::ports;
-use forkrail_common::routes::Routes;
+use orbit_common::boxes::{self, DiskUse, Fills, HOST_ADDRESS, Job, POSTGRES_DATA, RUNTIME_API_PORT};
+use orbit_common::domains::{CertState, CertStatus, STATUS_FILE};
+use orbit_common::drains::is_public;
+use orbit_common::install::CERTS_PREFIX;
+use orbit_common::ports;
+use orbit_common::routes::Routes;
 use serde::Serialize;
 use serde_json::json;
 use tokio::process::Command;
@@ -84,7 +84,7 @@ pub async fn doctor(ctx: Option<&Ctx>, report: bool) -> Result<()> {
 async fn look(ctx: Option<&Ctx>) -> Vec<Found> {
     #[cfg(unix)]
     if let Some(to) = crate::server_move::moved_to() {
-        return vec![note("Forkrail", format!("this server's apps have moved to {to}, and visitors who still come here are passed on"), "Delete this server once DNS points there. `forkrail server move --undo` starts its apps here again.")];
+        return vec![note("Orbit", format!("this server's apps have moved to {to}, and visitors who still come here are passed on"), "Delete this server once DNS points there. `orbit server move --undo` starts its apps here again.")];
     }
     // The dashboard starts if it was asleep, and its box is what the network is tried from.
     let (parts, dashboard) = tokio::join!(parts(), dashboard());
@@ -118,11 +118,11 @@ async fn said(program: &str, args: &[&str]) -> Option<String> {
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-/// Forkrail's own services: whether they run, and for how long without a break.
+/// Orbit's own services: whether they run, and for how long without a break.
 async fn parts() -> Vec<Found> {
-    let shown = said("systemctl", &["show", "forkrail-helper.service", "forkrail-server.service", "forkrail-router.service", "-p", "Id,ActiveState,NRestarts"]).await;
+    let shown = said("systemctl", &["show", "orbit-helper.service", "orbit-server.service", "orbit-router.service", "-p", "Id,ActiveState,NRestarts"]).await;
     let Some(shown) = shown else {
-        return vec![fail("Forkrail", "systemd doesn't answer", "Look at `systemctl status`.")];
+        return vec![fail("Orbit", "systemd doesn't answer", "Look at `systemctl status`.")];
     };
     services(&shown)
 }
@@ -136,14 +136,14 @@ fn services(shown: &str) -> Vec<Found> {
         match (value("ActiveState"), value("NRestarts").parse::<u32>().unwrap_or(0)) {
             ("active", 0) => {}
             ("active", n) => again.push(format!("{name} {n} times")),
-            (state, _) => found.push(fail("Forkrail", format!("{name} doesn't run ({state})"), format!("Its last words: journalctl -u {name} -n 50"))),
+            (state, _) => found.push(fail("Orbit", format!("{name} doesn't run ({state})"), format!("Its last words: journalctl -u {name} -n 50"))),
         }
     }
     if found.is_empty() {
         found.push(match again.is_empty() {
-            true => ok("Forkrail", "its three services run"),
+            true => ok("Orbit", "its three services run"),
             // systemd starts them again within a second, and visitors wait for it.
-            false => note("Forkrail", format!("runs, and was started again after a stop: {}", again.join(", ")), "Why: journalctl -u forkrail-server -u forkrail-router -u forkrail-helper -p warning"),
+            false => note("Orbit", format!("runs, and was started again after a stop: {}", again.join(", ")), "Why: journalctl -u orbit-server -u orbit-router -u orbit-helper -p warning"),
         });
     }
     found
@@ -154,8 +154,8 @@ async fn dashboard() -> Found {
     // Its certificate has the name visitors use.
     match said("curl", &["-ks", "-o", "/dev/null", "-m", "18", "-w", "%{http_code}", &address]).await.and_then(|code| code.parse::<u16>().ok()) {
         Some(200..=499) => ok("Dashboard", "answers"),
-        Some(code) => fail("Dashboard", format!("answers with an error ({code})"), "Put it there again: forkrail upgrade, or run the installer once more. Its logs: forkrail logs forkrail-web"),
-        None => fail("Dashboard", "doesn't answer", "Look at `journalctl -u forkrail-router -n 50`."),
+        Some(code) => fail("Dashboard", format!("answers with an error ({code})"), "Put it there again: orbit upgrade, or run the installer once more. Its logs: orbit logs orbit-web"),
+        None => fail("Dashboard", "doesn't answer", "Look at `journalctl -u orbit-router -n 50`."),
     }
 }
 
@@ -172,7 +172,7 @@ struct Ended {
 }
 
 /// The kernel's lines for it, one each time: `oom-kill:constraint=CONSTRAINT_MEMCG,…,
-/// oom_memcg=/forkrail.slice/….service,task_memcg=…`. What had reached its limit is `oom_memcg`, with
+/// oom_memcg=/orbit.slice/….service,task_memcg=…`. What had reached its limit is `oom_memcg`, with
 /// `global_oom` in its place when it was the server.
 fn ended(lines: &str) -> Ended {
     let own = |line: &str| line.split(',').any(|f| f.strip_prefix("oom_memcg=").is_some_and(|group| group.contains(".service") || group.contains(".scope")));
@@ -213,7 +213,7 @@ fn processor(loadavg: &str, processors: usize) -> Found {
 }
 
 async fn disk() -> Vec<Found> {
-    let shown = said("df", &["-Pk", "/var/lib/forkrail"]).await.unwrap_or_default();
+    let shown = said("df", &["-Pk", "/var/lib/orbit"]).await.unwrap_or_default();
     let numbers: Vec<u64> = shown.lines().nth(1).unwrap_or_default().split_whitespace().filter_map(|n| n.parse().ok()).collect();
     let mut found = Vec::new();
     if let [total, _, free, ..] = numbers[..] {
@@ -237,7 +237,7 @@ fn filling(disk: &DiskUse, room_gb: u64) -> Option<Found> {
         return Some(note("Disk", format!("the one that {project}'s previews share is {left}"), "It doesn't get larger: delete what they no longer need there. Production has its own."));
     }
     let todo = match disk.larger(room_gb) {
-        Some(gb) => format!("Make it larger, its files stay: forkrail project {project} --disk {gb}"),
+        Some(gb) => format!("Make it larger, its files stay: orbit project {project} --disk {gb}"),
         None => "The server's own disk has no room to make it larger: delete files the app no longer needs, keep fewer old versions, or give the server a larger disk.".to_owned(),
     };
     let what = format!("the one of {project} is {left}");
@@ -258,7 +258,7 @@ async fn before_restore() -> Option<Found> {
 
 fn room(free: u64, total: u64) -> Found {
     let what = format!("{} of {} GB is free", free / 1024, total / 1024);
-    let less = "Old versions take room (each project's Settings, Functions, says how many are kept), and so do logs and files. `du -xh -d2 /var/lib/forkrail | sort -h | tail` shows what's largest.";
+    let less = "Old versions take room (each project's Settings, Functions, says how many are kept), and so do logs and files. `du -xh -d2 /var/lib/orbit | sort -h | tail` shows what's largest.";
     match free {
         0..FOR_A_BUILD_MB => fail("Disk", format!("{free} MB is free, and a build needs {FOR_A_BUILD_MB}"), less),
         _ if free * 10 < total => note("Disk", what, less),
@@ -272,7 +272,7 @@ async fn network() -> Vec<Found> {
     let boxes = boxes::ask(Path::new(boxes::SOCKET), &Job::List {}).await;
     let running = match boxes {
         Ok(answer) => answer.boxes,
-        Err(e) => return vec![fail("Boxes", format!("the helper doesn't answer: {e}"), "journalctl -u forkrail-helper -n 50")],
+        Err(e) => return vec![fail("Boxes", format!("the helper doesn't answer: {e}"), "journalctl -u orbit-helper -n 50")],
     };
     let Some(slot) = running.iter().map(|b| b.slot).max_by_key(|slot| boxes::OWN_SLOTS.contains(slot)) else { return Vec::new() };
     let from = format!("frb{slot}");
@@ -284,8 +284,8 @@ async fn network() -> Vec<Found> {
     let (inside, one, other) = tokio::join!(reach(&here, RUNTIME_API_PORT), reach("1.1.1.1", 443), reach("8.8.8.8", 443));
     vec![match (inside, one || other) {
         (true, true) => ok("Apps' network", "apps reach the internet"),
-        (true, false) => fail("Apps' network", "apps don't reach the internet", "Another firewall on this server may drop what it passes on: look at `nft list ruleset` and `iptables -S FORWARD`. `systemctl restart forkrail-helper` puts Forkrail's own rules back."),
-        (false, _) => fail("Apps' network", "apps don't reach Forkrail itself", "Another firewall on this server may drop it: look at `iptables -S INPUT`. `systemctl restart forkrail-helper` puts Forkrail's own rules back."),
+        (true, false) => fail("Apps' network", "apps don't reach the internet", "Another firewall on this server may drop what it passes on: look at `nft list ruleset` and `iptables -S FORWARD`. `systemctl restart orbit-helper` puts Orbit's own rules back."),
+        (false, _) => fail("Apps' network", "apps don't reach Orbit itself", "Another firewall on this server may drop it: look at `iptables -S INPUT`. `systemctl restart orbit-helper` puts Orbit's own rules back."),
     }]
 }
 
@@ -351,7 +351,7 @@ fn ufw_open(status: &str) -> Vec<RangeInclusive<u16>> {
 /// Every certificate the router keeps, by what it last said of it.
 async fn certificates(ctx: Option<&Ctx>) -> Vec<Found> {
     let Some(ctx) = ctx else {
-        return vec![fail("Store", "doesn't answer", "journalctl -u forkrail-server -n 50")];
+        return vec![fail("Store", "doesn't answer", "journalctl -u orbit-server -n 50")];
     };
     let (mut found, mut good, here) = (Vec::new(), 0, address());
     for key in ctx.store.list(CERTS_PREFIX).await.unwrap_or_default() {
@@ -394,7 +394,7 @@ fn certificate(name: &str, status: &CertStatus) -> Option<Found> {
 async fn github(ctx: Option<&Ctx>) -> Option<Found> {
     match tokio::time::timeout(LONGEST, crate::connect::missed::elsewhere(ctx?)).await {
         Ok(Ok(None)) => None,
-        Ok(Ok(Some((now, _)))) => Some(fail("GitHub", format!("sends pushes to {now}, not to this server"), "sudo forkrail server github: from then on it sends them here")),
+        Ok(Ok(Some((now, _)))) => Some(fail("GitHub", format!("sends pushes to {now}, not to this server"), "sudo orbit server github: from then on it sends them here")),
         Ok(Err(e)) => Some(note("GitHub", format!("doesn't answer: {e:#}"), "Pushes may not be built until it does.")),
         Err(_) => Some(note("GitHub", "doesn't answer", "Pushes may not be built until it does.")),
     }
@@ -402,14 +402,14 @@ async fn github(ctx: Option<&Ctx>) -> Option<Found> {
 
 /// This server's address, as its settings have it.
 pub(crate) fn address() -> Option<IpAddr> {
-    std::fs::read_to_string("/etc/forkrail/server.env").ok()?.lines().find_map(|l| l.strip_prefix("FORKRAIL_ADDRESS=")?.parse().ok())
+    std::fs::read_to_string("/etc/orbit/server.env").ok()?.lines().find_map(|l| l.strip_prefix("ORBIT_ADDRESS=")?.parse().ok())
 }
 
 async fn backups(ctx: Option<&Ctx>) -> Vec<Found> {
     let Some(ctx) = ctx else { return Vec::new() };
     match crate::server_care::ask(ctx, json!({"op": "backups"})).await {
         Ok(answer) => vec![backed_up(&answer["backups"], now_secs())],
-        Err(e) => vec![fail("Backups", format!("{e:#}"), "journalctl -u forkrail-server -n 50")],
+        Err(e) => vec![fail("Backups", format!("{e:#}"), "journalctl -u orbit-server -n 50")],
     }
 }
 
@@ -417,19 +417,19 @@ fn backed_up(state: &serde_json::Value, now: u64) -> Found {
     let at = |name: &str| state[name]["at"].as_u64().unwrap_or(0);
     let why = |name: &str| state[name]["why"].as_str().unwrap_or("it didn't say why").to_owned();
     if !state["place"].is_object() {
-        return note("Backups", "none are made", "If this server is lost, so is all that's on it. `forkrail server backup --to BUCKET` makes one every night, on any S3-compatible storage.");
+        return note("Backups", "none are made", "If this server is lost, so is all that's on it. `orbit server backup --to BUCKET` makes one every night, on any S3-compatible storage.");
     }
     if at("failed") > at("last") {
-        return fail("Backups", format!("the last one failed: {}", why("failed")), "Try again: forkrail server backup");
+        return fail("Backups", format!("the last one failed: {}", why("failed")), "Try again: orbit server backup");
     }
     if state["tested"]["why"].is_string() {
-        return fail("Backups", format!("the test says that they can't be brought back: {}", why("tested")), "Make a new one: forkrail server backup");
+        return fail("Backups", format!("the test says that they can't be brought back: {}", why("tested")), "Make a new one: orbit server backup");
     }
     if at("last") == 0 {
-        return note("Backups", format!("none is made yet{}", crate::server_care::brought_back(state).unwrap_or_default()), "The first is made tonight, or now with `forkrail server backup`.");
+        return note("Backups", format!("none is made yet{}", crate::server_care::brought_back(state).unwrap_or_default()), "The first is made tonight, or now with `orbit server backup`.");
     }
     match now.saturating_sub(at("last")) {
-        old if old > BACKUP_SECS => fail("Backups", format!("the last one is {} hours old", old / 3600), "Try one now: forkrail server backup"),
+        old if old > BACKUP_SECS => fail("Backups", format!("the last one is {} hours old", old / 3600), "Try one now: orbit server backup"),
         old => ok("Backups", format!("the last one was made {} ago", match old / 3600 {
             0 => "less than an hour".to_owned(),
             1 => "an hour".to_owned(),
@@ -442,9 +442,9 @@ async fn postgres() -> Vec<Found> {
     if !Path::new(POSTGRES_DATA).exists() {
         return Vec::new();
     }
-    match said("systemctl", &["is-active", "forkrail-postgres.service"]).await {
+    match said("systemctl", &["is-active", "orbit-postgres.service"]).await {
         Some(_) => vec![ok("Postgres", "runs")],
-        None => vec![fail("Postgres", "doesn't run", "Its last words: journalctl -u forkrail-postgres -n 50. `systemctl restart forkrail-helper` starts it.")],
+        None => vec![fail("Postgres", "doesn't run", "Its last words: journalctl -u orbit-postgres -n 50. `systemctl restart orbit-helper` starts it.")],
     }
 }
 
@@ -457,13 +457,13 @@ async fn release(ctx: Option<&Ctx>) -> Vec<Found> {
     };
     // No answer from GitHub says nothing about this server.
     match tokio::time::timeout(LONGEST, newest).await.ok().flatten() {
-        Some(newest) if newer(&newest.version, from) => vec![note("Version", format!("{from}, and {} is out", newest.version), "forkrail upgrade")],
+        Some(newest) if newer(&newest.version, from) => vec![note("Version", format!("{from}, and {} is out", newest.version), "orbit upgrade")],
         Some(_) => vec![ok("Version", format!("{from}, the newest"))],
         None => vec![ok("Version", from)],
     }
 }
 
-/// The system under it: what keeps it safe that isn't Forkrail's.
+/// The system under it: what keeps it safe that isn't Orbit's.
 async fn system() -> Vec<Found> {
     let mut found = Vec::new();
     if let Some(clock) = said("timedatectl", &["show"]).await
@@ -503,11 +503,11 @@ mod tests {
     #[test]
     fn a_service_that_stopped_is_named() {
         let unit = |name: &str, state: &str, n: u32| format!("NRestarts={n}\nId={name}\nActiveState={state}\n");
-        let all = [unit("forkrail-helper.service", "active", 0), unit("forkrail-server.service", "active", 0)].join("\n");
-        assert_eq!(services(&all), [ok("Forkrail", "its three services run")]);
-        let again = [unit("forkrail-helper.service", "active", 0), unit("forkrail-server.service", "active", 3)].join("\n");
-        assert_eq!((services(&again)[0].level, services(&again)[0].said.ends_with("forkrail-server.service 3 times")), (Level::Note, true));
-        let down = [unit("forkrail-helper.service", "active", 1), unit("forkrail-router.service", "failed", 9)].join("\n");
+        let all = [unit("orbit-helper.service", "active", 0), unit("orbit-server.service", "active", 0)].join("\n");
+        assert_eq!(services(&all), [ok("Orbit", "its three services run")]);
+        let again = [unit("orbit-helper.service", "active", 0), unit("orbit-server.service", "active", 3)].join("\n");
+        assert_eq!((services(&again)[0].level, services(&again)[0].said.ends_with("orbit-server.service 3 times")), (Level::Note, true));
+        let down = [unit("orbit-helper.service", "active", 1), unit("orbit-router.service", "failed", 9)].join("\n");
         assert_eq!((services(&down).len(), services(&down)[0].level), (1, Level::Fail));
     }
 
@@ -523,7 +523,7 @@ mod tests {
         assert_eq!([room(30_000, 40_000).level, room(4_500, 80_000).level, room(4_000, 40_000).level], [Level::Ok, Level::Note, Level::Fail]);
         let disk = |name: &str, free_mb| filling(&DiskUse { name: name.into(), gb: 10, used_mb: 0, free_mb: Some(free_mb) }, 100);
         assert_eq!([2_000, 900, 10].map(|free| disk("shop", free).map(|f| f.level)), [None, Some(Level::Note), Some(Level::Fail)]);
-        assert_eq!(disk("shop", 900).unwrap().todo.as_deref(), Some("Make it larger, its files stay: forkrail project shop --disk 20"));
+        assert_eq!(disk("shop", 900).unwrap().todo.as_deref(), Some("Make it larger, its files stay: orbit project shop --disk 20"));
         assert!(disk("shop.previews", 10).unwrap().said.starts_with("the one that shop's previews share is full"));
         assert_eq!([processor("0.1 0.2 0.3 1/200 99", 2).level, processor("9 9 4.1 1/200 99", 2).level], [Level::Ok, Level::Note]);
     }
@@ -531,8 +531,8 @@ mod tests {
     /// As the kernel prints them, 6.1 and 6.8.
     #[test]
     fn an_app_that_had_all_it_may_is_told_from_a_full_server() {
-        let line = |limit: &str| format!("oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=forkrail-box-7.service,mems_allowed=0,{limit},task_memcg=/forkrail.slice/forkrail-apps.slice/forkrail-box-7.service,task=node,pid=4242,uid=61007");
-        let lines = [line("oom_memcg=/forkrail.slice/forkrail-apps.slice/forkrail-box-7.service"), line("oom_memcg=/forkrail.slice"), line("global_oom").replace("MEMCG", "NONE")];
+        let line = |limit: &str| format!("oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=orbit-box-7.service,mems_allowed=0,{limit},task_memcg=/orbit.slice/orbit-apps.slice/orbit-box-7.service,task=node,pid=4242,uid=61007");
+        let lines = [line("oom_memcg=/orbit.slice/orbit-apps.slice/orbit-box-7.service"), line("oom_memcg=/orbit.slice"), line("global_oom").replace("MEMCG", "NONE")];
         assert_eq!(ended(&lines.join("\n")), Ended { own: 1, all: 2 });
         assert_eq!(ended(""), Ended::default());
     }

@@ -4,7 +4,7 @@
 // it keeps from them (the guards in the list at the end of this file's header).
 //
 // Run: node --test "crates/runtime/src/next/*.test.mjs"
-// Needs `@next/routing` (any 16.4): FORKRAIL_TEST_NEXT_ROUTING=/path/to/node_modules/@next/routing,
+// Needs `@next/routing` (any 16.4): ORBIT_TEST_NEXT_ROUTING=/path/to/node_modules/@next/routing,
 // or installed in tools/next-n8 (`npm i --prefix tools/next-n8 @next/routing@16.4.6`).
 //
 // Guards, each with its test below:
@@ -36,17 +36,17 @@ import zlib from 'node:zlib';
 import { createNextServer, mockExchange } from './server.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const routingPath = process.env.FORKRAIL_TEST_NEXT_ROUTING ?? path.join(here, '../../../../tools/next-n8/node_modules/@next/routing');
+const routingPath = process.env.ORBIT_TEST_NEXT_ROUTING ?? path.join(here, '../../../../tools/next-n8/node_modules/@next/routing');
 let routing;
 try {
   routing = createRequire(import.meta.url)(routingPath);
 } catch {
-  throw new Error(`these tests need @next/routing: set FORKRAIL_TEST_NEXT_ROUTING, or \`npm i --prefix tools/next-n8 @next/routing@16.4.6\` (looked in ${routingPath})`);
+  throw new Error(`these tests need @next/routing: set ORBIT_TEST_NEXT_ROUTING, or \`npm i --prefix tools/next-n8 @next/routing@16.4.6\` (looked in ${routingPath})`);
 }
 
 // --- the made-up build ------------------------------------------------------------------------
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'forkrail-next-test-'));
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-next-test-'));
 const write = (name, text) => {
   fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
   fs.writeFileSync(path.join(root, name), text);
@@ -91,7 +91,7 @@ write(
   `exports.handler = async (req, res) => {
     const chunks = []
     for await (const chunk of req) chunks.push(chunk)
-    res.setHeader('x-saw', JSON.stringify({ method: req.method, resume: req.headers['next-resume'] ?? null, router: req.headers['x-forkrail-resume'] ?? null, body: Buffer.concat(chunks).toString() }))
+    res.setHeader('x-saw', JSON.stringify({ method: req.method, resume: req.headers['next-resume'] ?? null, router: req.headers['x-orbit-resume'] ?? null, body: Buffer.concat(chunks).toString() }))
     res.setHeader('content-type', 'text/html; charset=utf-8')
     res.write('<div>rest</div>')
     res.end('</body></html>')
@@ -437,7 +437,7 @@ test("a partly prerendered page's shell is labelled by where Next's cache found 
 });
 
 test("the router's resume of a page is Next's resume, and only the router's", async () => {
-  const resume = (proof, headers = {}) => call('/resume', { method: 'POST', headers: { 'content-type': 'text/plain', ...(proof ? { 'x-forkrail-resume': proof } : {}), ...headers }, body: '{"state":1}' });
+  const resume = (proof, headers = {}) => call('/resume', { method: 'POST', headers: { 'content-type': 'text/plain', ...(proof ? { 'x-orbit-resume': proof } : {}), ...headers }, body: '{"state":1}' });
   const saw = (answer) => JSON.parse(answer.headers['x-saw']);
   const ours = await resume('pid');
   assert.equal(ours.status, 200);
@@ -448,7 +448,7 @@ test("the router's resume of a page is Next's resume, and only the router's", as
     assert.deepEqual(saw(answer), { method: 'POST', resume: null, router: null, body: '{"state":1}' });
   }
   // Only a POST.
-  const get = await call('/resume', { headers: { 'x-forkrail-resume': 'pid' } });
+  const get = await call('/resume', { headers: { 'x-orbit-resume': 'pid' } });
   assert.deepEqual(saw(get), { method: 'GET', resume: null, router: null, body: '' });
   // In Next's test builds the rest begins with Next's mark, as Vercel's resume does.
   process.env.__NEXT_TEST_MODE = '1';
@@ -640,14 +640,14 @@ test('repeated slashes redirect, and can never name another host', async () => {
 });
 
 test('G7: a rewrite to another origin is proxied without our internal headers', async () => {
-  const { status, json, headers } = await call('/ext/a?x=1', { headers: { 'x-forkrail-visitor': 'secret', 'x-forkrail-request-id': 'r1', connection: 'keep-alive', cookie: 'c=1' } });
+  const { status, json, headers } = await call('/ext/a?x=1', { headers: { 'x-orbit-visitor': 'secret', 'x-orbit-request-id': 'r1', connection: 'keep-alive', cookie: 'c=1' } });
   assert.equal(status, 200);
   assert.equal(headers['x-upstream'], '1');
   assert.equal(json.url, '/up/a?x=1');
   assert.equal(json.headers.cookie, 'c=1');
   assert.equal(json.headers['x-forwarded-host'], 'shop.example');
   assert.equal(json.headers.host, new URL(globalThis.__upstream).host);
-  for (const name of Object.keys(json.headers)) assert.ok(!name.startsWith('x-forkrail-'), name);
+  for (const name of Object.keys(json.headers)) assert.ok(!name.startsWith('x-orbit-'), name);
   // A middleware's rewrite names its whole target: the visitor's query is not added to it.
   const viaMiddleware = await call('/mw/external?own=1');
   assert.equal(viaMiddleware.json.url, '/up?x=1');
@@ -895,7 +895,7 @@ test('priming stops at its deadline and asks for nothing without a preview id', 
 
 test("background work is handed to the runtime's waitUntil when there is one", async () => {
   const handed = [];
-  globalThis[Symbol.for('forkrail.waitUntil')] = (promise) => handed.push(promise);
+  globalThis[Symbol.for('orbit.waitUntil')] = (promise) => handed.push(promise);
   try {
     const { text } = await call('/later');
     assert.equal(text, 'ok');
@@ -904,7 +904,7 @@ test("background work is handed to the runtime's waitUntil when there is one", a
     await Promise.all(handed);
     await app.idle();
   } finally {
-    delete globalThis[Symbol.for('forkrail.waitUntil')];
+    delete globalThis[Symbol.for('orbit.waitUntil')];
   }
 });
 
@@ -917,17 +917,17 @@ test('a rewrite onto a static file the router serves and the package lacks: the 
   ]) {
     const { status, headers, text } = await call(asked);
     assert.equal(status, 200, asked);
-    assert.equal(headers['x-forkrail-static'], named, asked);
+    assert.equal(headers['x-orbit-static'], named, asked);
     assert.equal(text, '', asked);
   }
   // A HEAD alike; a write is refused here, as for any file.
-  assert.equal((await call('/files/router-only.txt', { method: 'HEAD' })).headers['x-forkrail-static'], '/router-only.txt');
+  assert.equal((await call('/files/router-only.txt', { method: 'HEAD' })).headers['x-orbit-static'], '/router-only.txt');
   const post = await call('/files/router-only.txt', { method: 'POST', body: 'x' });
   assert.equal(post.status, 405);
-  assert.equal(post.headers['x-forkrail-static'], undefined);
+  assert.equal(post.headers['x-orbit-static'], undefined);
   // A file the package holds is served here, as before.
   const held = await call('/files/file.txt');
-  assert.equal(held.headers['x-forkrail-static'], undefined);
+  assert.equal(held.headers['x-orbit-static'], undefined);
   assert.equal(held.status, 200);
 });
 

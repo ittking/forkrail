@@ -5,8 +5,8 @@
       Node 24, npm and corepack, from a flattened image on stdin (`crane export` of AWS's Lambda
       Node 24 image), where that image has them: /var/lang, beside the Python image's own files
       (no file is in both).
-  layers.py forkrail OUT.tar BUILDER RUNTIME
-      forkrail's builder and runtime in /opt/forkrail, and in /opt/forkrail/bin shims that run pnpm
+  layers.py orbit OUT.tar BUILDER RUNTIME
+      orbit's builder and runtime in /opt/orbit, and in /opt/orbit/bin shims that run pnpm
       and yarn through corepack (Lambda's /var/lang is read-only, so `corepack enable` can't).
   layers.py python VERSION OUT.tar
       Another Python (3.12, 3.14) from a flattened Lambda Python image on stdin: its versioned files
@@ -35,7 +35,7 @@
       unzip, which ...), from Amazon Linux 2023's own packages, where those have them: the ones
       PACKAGES.txt names (commands-aarch64.txt), downloaded to FOLDER and kept there. Only git is
       in a folder of its own, /opt/git/bin. Each package's licence comes too, and
-      /usr/share/licenses/forkrail-commands/SOURCE.txt says where their source is (most are GPL).
+      /usr/share/licenses/orbit-commands/SOURCE.txt says where their source is (most are GPL).
       Unpacking them needs Python 3.14 or the `zstd` command.
 
 Every entry is owned by root, with one fixed time, so the same input makes the same layer: the
@@ -124,19 +124,19 @@ def entry(name, mode, kind=tarfile.REGTYPE, size=0):
     return normalized(info)
 
 
-def forkrail(out, builder, runtime):
+def orbit(out, builder, runtime):
     with tarfile.open(out, "w", format=tarfile.PAX_FORMAT) as dst:
-        for folder in ("opt/forkrail", "opt/forkrail/bin"):
+        for folder in ("opt/orbit", "opt/orbit/bin"):
             dst.addfile(entry(folder, 0o755, tarfile.DIRTYPE))
-        for name, path in (("forkrail-builder", builder), ("forkrail-runtime", runtime)):
+        for name, path in (("orbit-builder", builder), ("orbit-runtime", runtime)):
             with open(path, "rb") as f:
                 data = f.read()
             if not is_program(data):
                 sys.exit(f"{path} isn't a Linux {MACHINE} executable")
-            dst.addfile(entry(f"opt/forkrail/{name}", 0o755, size=len(data)), io.BytesIO(data))
+            dst.addfile(entry(f"opt/orbit/{name}", 0o755, size=len(data)), io.BytesIO(data))
         for tool in SHIMS:
             script = f'#!/bin/sh\nexec corepack {tool} "$@"\n'.encode()
-            dst.addfile(entry(f"opt/forkrail/bin/{tool}", 0o755, size=len(script)), io.BytesIO(script))
+            dst.addfile(entry(f"opt/orbit/bin/{tool}", 0o755, size=len(script)), io.BytesIO(script))
 
 
 def copy_member(src, dst, member, name, taken):
@@ -272,7 +272,7 @@ def rust(out, rustc, cargo, rust_std, zig=None, zigbuild=None):
             unpack(dst, zig, zig_place, taken)
             unpack(dst, zigbuild, lambda n: "opt/rust/bin/cargo-zigbuild" if n.split("/")[-1] == "cargo-zigbuild" else None, taken)
             # Cargo links build scripts with the host's `cc`, which the image hasn't got: zig's, in a
-            # folder the builder puts first on PATH for Cargo alone (FORKRAIL_RUST_CC), so that nothing
+            # folder the builder puts first on PATH for Cargo alone (ORBIT_RUST_CC), so that nothing
             # else (pip) finds a C compiler it never had.
             dst.addfile(entry("opt/rust/cc-bin", 0o755, tarfile.DIRTYPE))
             # Through cargo-zigbuild's own `zig cc`, which leaves out the flags zig refuses (rustc's
@@ -377,17 +377,17 @@ def gcc_source(image_name, packages, make_spawn=True):
         "",
         "Their licences are in /opt/gcc/licenses. GCC, binutils and make are GPL, glibc LGPL. The",
         "source of each is Amazon Linux 2023's source package of the same version: on Amazon Linux",
-        "2023, `dnf download --source NAME-VERSION`. The forkrail authors also provide it on request,",
-        "for three years from each forkrail release that carries them.",
+        "2023, `dnf download --source NAME-VERSION`. The orbit authors also provide it on request,",
+        "for three years from each orbit release that carries them.",
     ]
     if make_spawn:
-        lines += ["", "/opt/gcc/own/make-spawn.so is forkrail's own (deploy/aws/builder/make-spawn.c, Apache-2.0)."]
+        lines += ["", "/opt/gcc/own/make-spawn.so is orbit's own (deploy/aws/builder/make-spawn.c, Apache-2.0)."]
     return "\n".join(lines) + "\n"
 
 
 def gcc(out, image, make_spawn, image_name):
     """/opt/gcc is the compiler's sysroot (`--sysroot`), and /opt/gcc/cc-bin its programs, which the
-    builder puts on PATH for a Node project's package install alone (FORKRAIL_NODE_CC): pip, and
+    builder puts on PATH for a Node project's package install alone (ORBIT_NODE_CC): pip, and
     everything else, finds no C compiler, as before. /opt/gcc/own has the libraries only these
     programs need; /opt/gcc/licenses the licences of every package it takes files from. `make_spawn`
     is None where make can start its commands as it is."""
@@ -556,7 +556,7 @@ def commands_source(packages):
         "",
         "Their licences are in /usr/share/licenses. The source of each is Amazon Linux 2023's source",
         "package of the same version: on Amazon Linux 2023, `dnf download --source NAME-VERSION`. The",
-        "forkrail authors also provide it on request, for three years from each forkrail release that",
+        "orbit authors also provide it on request, for three years from each orbit release that",
         "carries them.",
     ]
     return "\n".join(lines) + "\n"
@@ -601,8 +601,8 @@ def commands(out, packages):
                     dst.addfile(entry(name, mode & 0o777, size=len(content)), io.BytesIO(content))
                 taken.add(name)
         source = commands_source(packages).encode()
-        dst.addfile(entry(f"{GCC_LICENCES}forkrail-commands", 0o755, tarfile.DIRTYPE))
-        dst.addfile(entry(f"{GCC_LICENCES}forkrail-commands/SOURCE.txt", 0o644, size=len(source)), io.BytesIO(source))
+        dst.addfile(entry(f"{GCC_LICENCES}orbit-commands", 0o755, tarfile.DIRTYPE))
+        dst.addfile(entry(f"{GCC_LICENCES}orbit-commands/SOURCE.txt", 0o644, size=len(source)), io.BytesIO(source))
     missing = [c for c in COMMANDS_NEEDED if c not in taken]
     if missing:
         sys.exit(f"the packages have no {', '.join(missing)}")
@@ -613,8 +613,8 @@ if __name__ == "__main__":
     match sys.argv[1:]:
         case ["node", out]:
             node(out)
-        case ["forkrail", out, builder, runtime]:
-            forkrail(out, builder, runtime)
+        case ["orbit", out, builder, runtime]:
+            orbit(out, builder, runtime)
         case ["python", version, out]:
             python(version, out)
         case ["node", major, out]:

@@ -1,13 +1,13 @@
 AWSTemplateFormatVersion: "2010-09-09"
-# forkrail-install-fetch: the function `forkrail install` copies a published release into the
+# orbit-install-fetch: the function `orbit install` copies a published release into the
 # account with (deploy/install/fetch.py). It downloads the release (about 1 GB, most of it the
 # builder's image) from GitHub itself, so nothing that size goes through the installing computer,
 # and puts its files in the install's bucket and the image's layers in the builder's registry.
 #
 # The installer applies it in the release step, with the function's zip it made and uploaded, and
 # runs it once per release; it costs nothing while it isn't running (a run is about a minute of a
-# 1 GB function: a fraction of a cent). `forkrail uninstall` deletes it with the other stacks.
-Description: forkrail's release copier, which the installer runs to copy a published forkrail release into the account.
+# 1 GB function: a fraction of a cent). `orbit uninstall` deletes it with the other stacks.
+Description: orbit's release copier, which the installer runs to copy a published orbit release into the account.
 Metadata:
   AWSToolsMetrics:
     AWSAgentToolkit: aws-cloudformation@3
@@ -15,7 +15,7 @@ Metadata:
 Parameters:
   CodeKey:
     Type: String
-    AllowedPattern: "install/fetch/forkrail-install-fetch-[0-9a-f]{16}\\.zip"
+    AllowedPattern: "install/fetch/orbit-install-fetch-[0-9a-f]{16}\\.zip"
     Description: The function's zip in the install's bucket, as the installer uploaded it.
   MemorySize:
     Type: Number
@@ -28,14 +28,14 @@ Resources:
   LogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: /aws/lambda/forkrail-install-fetch
+      LogGroupName: /aws/lambda/orbit-install-fetch
       RetentionInDays: 7
 
   Role:
     Type: AWS::IAM::Role
     Properties:
-      RoleName: forkrail-install-fetch
-      Description: forkrail's release copier. May only write the release's files and the builder's image.
+      RoleName: orbit-install-fetch
+      Description: orbit's release copier. May only write the release's files and the builder's image.
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -54,7 +54,7 @@ Resources:
                 Action:
                   - s3:PutObject
                   - s3:AbortMultipartUpload
-                Resource: !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/install/release/*
+                Resource: !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/install/release/*
               - Sid: TheBuildersImage
                 Effect: Allow
                 Action:
@@ -63,7 +63,7 @@ Resources:
                   - ecr:UploadLayerPart
                   - ecr:CompleteLayerUpload
                   - ecr:PutImage
-                Resource: !Sub arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/forkrail-builder
+                Resource: !Sub arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/orbit-builder
               - Sid: Logs
                 Effect: Allow
                 Action:
@@ -72,13 +72,13 @@ Resources:
                 Resource: !Sub ${LogGroup.Arn}:*
       Tags:
         - Key: project
-          Value: forkrail
+          Value: orbit
 
   Function:
     Type: AWS::Lambda::Function
     Properties:
-      FunctionName: forkrail-install-fetch
-      Description: Copies a published forkrail release into this account for forkrail install (deploy/install/fetch.py).
+      FunctionName: orbit-install-fetch
+      Description: Copies a published orbit release into this account for orbit install (deploy/install/fetch.py).
       Runtime: python3.13
       Architectures: [arm64]
       Handler: fetch.handler
@@ -86,14 +86,14 @@ Resources:
       Timeout: 900
       Role: !GetAtt Role.Arn
       Code:
-        S3Bucket: !Sub forkrail-artifacts-${AWS::AccountId}
+        S3Bucket: !Sub orbit-artifacts-${AWS::AccountId}
         S3Key: !Ref CodeKey
       LoggingConfig:
         LogGroup: !Ref LogGroup
         LogFormat: Text
       Tags:
         - Key: project
-          Value: forkrail
+          Value: orbit
 
   # The installer runs it once and reads how it went; a failed copy isn't tried again behind its
   # back (the installer copies the release itself then).

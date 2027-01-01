@@ -1504,7 +1504,7 @@ function useFormatted() {
   const [on, setOn] = useState(true)
   useEffect(() => {
     try {
-      setOn(localStorage.getItem('forkrail-log-format') !== 'off')
+      setOn(localStorage.getItem('orbit-log-format') !== 'off')
     } catch {
       // No storage: formatted, the default.
     }
@@ -1512,7 +1512,7 @@ function useFormatted() {
   const set = (next: boolean) => {
     setOn(next)
     try {
-      localStorage.setItem('forkrail-log-format', next ? 'on' : 'off')
+      localStorage.setItem('orbit-log-format', next ? 'on' : 'off')
     } catch {
       // The choice lasts as long as the page.
     }

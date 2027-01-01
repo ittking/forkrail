@@ -1,11 +1,11 @@
 {
   "usagePageTitle": [
-    "Usage – forkrail",
-    "用量 – forkrail"
+    "Usage – orbit",
+    "用量 – orbit"
   ],
   "infrastructurePageTitle": [
-    "Infrastructure – forkrail",
-    "基础设施 – forkrail"
+    "Infrastructure – orbit",
+    "基础设施 – orbit"
   ],
   "frontDoor": [
     "Front door",
@@ -152,8 +152,8 @@
     "容量与升级"
   ],
   "infraDescription": [
-    "For administrators of this forkrail installation. See the routers, accelerator, functions, and analytics server behind every project.",
-    "供此 forkrail 安装实例的管理员查看各项目所用的路由器、加速器、函数和分析服务器。"
+    "For administrators of this orbit installation. See the routers, accelerator, functions, and analytics server behind every project.",
+    "供此 orbit 安装实例的管理员查看各项目所用的路由器、加速器、函数和分析服务器。"
   ],
   "functionDeployedOne": [
     "{{count}} function deployed",
@@ -456,8 +456,8 @@
     "健康检查"
   ],
   "checkupWhen": [
-    "Looked {{when}}. The same as forkrail server doctor, on the server.",
-    "检查于{{when}}。结果与在服务器上运行 forkrail server doctor 相同。"
+    "Looked {{when}}. The same as orbit server doctor, on the server.",
+    "检查于{{when}}。结果与在服务器上运行 orbit server doctor 相同。"
   ],
   "checkupDesc": [
     "Services, memory, disk, network, certificates, backups, and what keeps the server safe.",
@@ -500,8 +500,8 @@
     "文件"
   ],
   "diskSystem": [
-    "Forkrail, the system and the rest",
-    "Forkrail、系统及其他"
+    "Orbit, the system and the rest",
+    "Orbit、系统及其他"
   ],
   "diskBreakdown": [
     "On the disk",
@@ -1240,8 +1240,8 @@
     "实时数据与变更预览"
   ],
   "capacityPreviewDesc": [
-    "Every button here shows what the change would do, how long it takes and what it costs. forkrail can't make these changes for you yet, so for now the last step stays off.",
-    "点击按钮可查看变更的影响、耗时和费用。forkrail 暂时无法执行这些变更，因此最后一步尚不可用。"
+    "Every button here shows what the change would do, how long it takes and what it costs. orbit can't make these changes for you yet, so for now the last step stays off.",
+    "点击按钮可查看变更的影响、耗时和费用。orbit 暂时无法执行这些变更，因此最后一步尚不可用。"
   ],
   "machines": [
     "Machines",
@@ -1268,8 +1268,8 @@
     "暂无申请"
   ],
   "awsRequestsEmpty": [
-    "Once forkrail can ask AWS for you, each request shows here with its status: sent, approved or turned down.",
-    "forkrail 支持代为申请后，此处将显示每项申请的状态，包括已提交、已批准和已拒绝。"
+    "Once orbit can ask AWS for you, each request shows here with its status: sent, approved or turned down.",
+    "orbit 支持代为申请后，此处将显示每项申请的状态，包括已提交、已批准和已拒绝。"
   ],
   "regionRouter": [
     "{{region}} router",
@@ -1464,8 +1464,8 @@
     "AWS 会在服务器运行期间将磁盘扩容到 {{size}} GB。服务无需中断。"
   ],
   "expandFilesystem": [
-    "forkrail grows the file system into the new space.",
-    "forkrail 会扩展文件系统以使用新增空间。"
+    "orbit grows the file system into the new space.",
+    "orbit 会扩展文件系统以使用新增空间。"
   ],
   "expandCooldown": [
     "A disk can grow again after 6 hours, but never shrink.",
@@ -1492,8 +1492,8 @@
     "申请原因（AWS 可见）"
   ],
   "awsQuotaStep": [
-    "forkrail sends the request to AWS Service Quotas.",
-    "forkrail 将请求发送给 AWS Service Quotas。"
+    "orbit sends the request to AWS Service Quotas.",
+    "orbit 将请求发送给 AWS Service Quotas。"
   ],
   "awsReviewStep": [
     "AWS reviews it, usually within a day; bigger jumps can take longer or need a reply.",
@@ -1516,8 +1516,8 @@
     "每月基础费用，不含流量"
   ],
   "regionStartRouter": [
-    "forkrail starts a router there and gives it a fixed address.",
-    "forkrail 会在此区域启动路由器，并分配固定地址。"
+    "orbit starts a router there and gives it a fixed address.",
+    "orbit 会在此区域启动路由器，并分配固定地址。"
   ],
   "regionCopies": [
     "Every project gets a copy of its functions in the new region, ready for visitors.",
@@ -1580,16 +1580,16 @@
     "路由器处理请求，分析服务器存储日志。规格越大，每月费用越高。更改规格会重启服务器。"
   ],
   "limitsDesc": [
-    "AWS caps how much one account can use. These are the caps forkrail runs into first. Raising one is free: AWS reviews the request, usually within a day.",
-    "AWS 限制每个账户可使用的资源量。这里列出 forkrail 最可能遇到的配额。申请提额免费，AWS 通常在一天内审核。"
+    "AWS caps how much one account can use. These are the caps orbit runs into first. Raising one is free: AWS reviews the request, usually within a day.",
+    "AWS 限制每个账户可使用的资源量。这里列出 orbit 最可能遇到的配额。申请提额免费，AWS 通常在一天内审核。"
   ],
   "regionsDesc": [
     "A router closer to your visitors answers them sooner. Each region adds a machine of its own.",
     "离访客更近的路由器可以更快响应。每个区域都需要独立的服务器。"
   ],
   "awsRequestsDesc": [
-    "What forkrail has asked AWS for, and AWS's answers.",
-    "查看 forkrail 提交给 AWS 的申请及其回复。"
+    "What orbit has asked AWS for, and AWS's answers.",
+    "查看 orbit 提交给 AWS 的申请及其回复。"
   ],
   "diskFilled": [
     "used",
@@ -1832,8 +1832,8 @@
     "有路由器离线"
   ],
   "trafficMachines": [
-    "forkrail's own machines",
-    "forkrail 的服务器"
+    "orbit's own machines",
+    "orbit 的服务器"
   ],
   "trafficRouterDesc": [
     "Check the address, apply the firewall, then pick what answers.",
@@ -2068,8 +2068,8 @@
     "$0.048／GB·小时"
   ],
   "about_builds": [
-    "forkrail's own functions at work for you: the builder that builds each deployment, and the one that carries out what you do in the dashboard.",
-    "forkrail 为你运行的函数，包括构建每次部署的构建函数，以及执行控制台操作的函数。"
+    "orbit's own functions at work for you: the builder that builds each deployment, and the one that carries out what you do in the dashboard.",
+    "orbit 为你运行的函数，包括构建每次部署的构建函数，以及执行控制台操作的函数。"
   ],
   "rate_jobs": [
     "From $0.40 per million messages",
@@ -2204,8 +2204,8 @@
     "大部分用量在每月免费额度内"
   ],
   "about_running": [
-    "What forkrail does whether or not anyone visits: its functions' own logs, its queues being watched, the audit trail of changes, extra processor time on a busy machine, and reading your bill for this page.",
-    "无论有无访问，forkrail 都会产生日志、监控队列、保留变更审计记录、在机器繁忙时使用额外 CPU 时间，并读取此页面所用的账单。"
+    "What orbit does whether or not anyone visits: its functions' own logs, its queues being watched, the audit trail of changes, extra processor time on a busy machine, and reading your bill for this page.",
+    "无论有无访问，orbit 都会产生日志、监控队列、保留变更审计记录、在机器繁忙时使用额外 CPU 时间，并读取此页面所用的账单。"
   ],
   "rate_routing": [
     "$17.30 a month",
@@ -2376,8 +2376,8 @@
     "每月 20,000 次"
   ],
   "allowanceLabel_own-logs": [
-    "forkrail's own logs",
-    "forkrail 自身日志"
+    "orbit's own logs",
+    "orbit 自身日志"
   ],
   "allowanceAbout_own-logs": [
     "5 GB a month",
@@ -2472,16 +2472,16 @@
     "监控队列"
   ],
   "watchingQueuesDesc": [
-    "forkrail's own queues being asked for work, day and night",
-    "全天轮询 forkrail 自身的队列"
+    "orbit's own queues being asked for work, day and night",
+    "全天轮询 orbit 自身的队列"
   ],
   "ownLogs": [
-    "forkrail's own logs",
-    "forkrail 自身日志"
+    "orbit's own logs",
+    "orbit 自身日志"
   ],
   "ownLogsDesc": [
     "What its own functions write down, not your projects' logs",
-    "由 forkrail 自身函数生成的日志"
+    "由 orbit 自身函数生成的日志"
   ],
   "openingSettings": [
     "Opening its own settings",

@@ -1,9 +1,9 @@
 //! Two more things held against the routers' ledger, for installs that ask for them. Both add to
-//! forkrail's own costs (`own.rs`, `state/spend/own.json`), which every router counts toward the
+//! orbit's own costs (`own.rs`, `state/spend/own.json`), which every router counts toward the
 //! install's budget, so the install's spend is what AWS will charge and not only what a router
 //! could see.
 //!
-//! **CloudFront's own counts** (`FORKRAIL_DISTRIBUTION`, a distribution in front of the routers).
+//! **CloudFront's own counts** (`ORBIT_DISTRIBUTION`, a distribution in front of the routers).
 //! The routers count each request that reaches them, and the one reading the real-time log stream
 //! counts the ones CloudFront answers itself (router `edge_stream.rs`); CloudFront says those log
 //! lines can go missing. CloudWatch has the distribution's totals each minute at no charge:
@@ -11,10 +11,10 @@
 //! served and not counted, and is added at North America's prices, the lowest (part `edge`).
 //! The totals aren't split by host, so it's the install's, not a project's.
 //!
-//! **The whole account's bill** (`FORKRAIL_BILL_ACCOUNT=1`, an install with an AWS account to
+//! **The whole account's bill** (`ORBIT_BILL_ACCOUNT=1`, an install with an AWS account to
 //! itself). Once a day, the month's bill so far by service and usage type (Cost Explorer, credits
 //! and refunds left out), each line put in a class, and each class's sum held against what was
-//! counted of that class when the day began: the ledger's meters, the builds, forkrail's own
+//! counted of that class when the day began: the ledger's meters, the builds, orbit's own
 //! costs. What a class's bill shows over that is added as a part of its own (`bill_<class>`):
 //! machines and their disks and addresses, the accelerator's hours, the log stream's shard, keys,
 //! alarms, tax, and under `other` any service nothing here knows of, so a cost nobody thought to
@@ -27,7 +27,7 @@
 
 use std::collections::BTreeMap;
 
-use forkrail_common::prices::{self, Nanos, Zone};
+use orbit_common::prices::{self, Nanos, Zone};
 use serde::{Deserialize, Serialize};
 
 use crate::check::{MeterSum, month_start};
@@ -36,7 +36,7 @@ use crate::own;
 /// What a bill line is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Class {
-    /// Function time and invocations: apps', the builders', forkrail's own.
+    /// Function time and invocations: apps', the builders', orbit's own.
     Functions,
     /// Data to and from visitors and between regions, the accelerator's per-GB part included.
     Transfer,
@@ -145,7 +145,7 @@ pub fn class_of(service: &str, usage_type: &str) -> Class {
 }
 
 /// What was counted of each class this month: the ledger's meters, the builds control counted
-/// (`builds_n`), and forkrail's own costs by part (the `bill_` parts aren't counts: left out).
+/// (`builds_n`), and orbit's own costs by part (the `bill_` parts aren't counts: left out).
 pub fn counted(meters: &BTreeMap<String, MeterSum>, builds_n: Nanos, own_parts: &BTreeMap<String, Nanos>) -> BTreeMap<Class, Nanos> {
     let meter = |names: &[&str]| names.iter().map(|m| meters.get(*m).map_or(0, |s| s.cost_n)).sum::<Nanos>();
     let part = |names: &[&str]| names.iter().map(|p| own_parts.get(*p).copied().unwrap_or(0)).sum::<Nanos>();
@@ -236,7 +236,7 @@ pub fn hold(lines: Vec<Line>, counted: &BTreeMap<Class, Nanos>, at: u64, month: 
     }
 }
 
-/// The bill's gaps as parts of forkrail's own costs at `now`: a steady class's carried on from
+/// The bill's gaps as parts of orbit's own costs at `now`: a steady class's carried on from
 /// `through` at the rate it had until then, the rest as they are.
 pub fn parts(bill: &Bill, now: u64) -> BTreeMap<String, Nanos> {
     let start = month_start(bill.month);
@@ -346,7 +346,7 @@ mod tests {
     }
 
     #[test]
-    fn what_was_counted_is_the_meters_the_builds_and_forkrails_own() {
+    fn what_was_counted_is_the_meters_the_builds_and_orbits_own() {
         let m = meters(&[("fn_mb_ms", 30, 0), ("fn_requests", 2, 0), ("egress_bytes", 50, 0), ("edge_requests", 7, 0), ("edge_log_lines", 1, 0), ("s3_get", 3, 0), ("kms_decrypts", 4, 0)]);
         let own_parts = BTreeMap::from([
             (own::FUNCTIONS.to_owned(), 10),

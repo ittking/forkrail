@@ -391,7 +391,7 @@ export function DocsPage({ slug }: { slug?: string }) {
           {!['quickstart', 'install', 'server'].includes(page.slug) && (
             <div className="mt-12 flex flex-wrap items-center justify-between gap-4 rounded-md border border-border bg-canvas px-5 py-4">
               <div className="text-xs text-muted-foreground">
-                {onServer ? tx('New to forkrail? One command puts it on your server.') : tx('New to forkrail? Install it in your AWS account and deploy your first app in about 20 minutes.')}
+                {onServer ? tx('New to orbit? One command puts it on your server.') : tx('New to orbit? Install it in your AWS account and deploy your first app in about 20 minutes.')}
               </div>
               <Button asChild size="sm">
                 <Link to={docHref(onServer ? 'server' : 'quickstart')}>{onServer ? tx('Install') : tx('Quickstart')}</Link>

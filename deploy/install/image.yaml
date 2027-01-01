@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: "2010-09-09"
-# The image optimizer, forkrail-image: Image Optimization's resizer (deploy/image/index.mjs). The
+# The image optimizer, orbit-image: Image Optimization's resizer (deploy/image/index.mjs). The
 # routers answer `/_vercel/image` themselves, from optimized images kept once for the whole install
 # under images/ in the home bucket (Vercel's shared cache), and invoke this only on a miss
 # (crates/router/src/images.rs). One stack per region a router runs in, each beside that region's
@@ -18,7 +18,7 @@ AWSTemplateFormatVersion: "2010-09-09"
 # 0.1 to 0.3 s for WebP, 0.5 to 0.8 s for AVIF, plus $0.0000002 a request) and one S3 PUT
 # ($0.000005); the router's reads of what's kept are S3 GETs ($0.0000004). Outside the home region
 # both cross regions: the write, and a router's read on a memory miss, $0.02/GB each.
-Description: forkrail's image optimizer, which the routers invoke for Image Optimization misses.
+Description: orbit's image optimizer, which the routers invoke for Image Optimization misses.
 Metadata:
   AWSToolsMetrics:
     AWSAgentToolkit: aws-cloudformation@3
@@ -26,15 +26,15 @@ Metadata:
 Parameters:
   CodeKey:
     Type: String
-    AllowedPattern: "image/forkrail-image-[0-9a-f]{16}\\.zip"
+    AllowedPattern: "image/orbit-image-[0-9a-f]{16}\\.zip"
     Description: The function's zip in this region's bucket, as deploy/aws/image.sh uploaded it.
   Bucket:
     Type: String
-    AllowedPattern: "forkrail-artifacts-[0-9]{12}(-[a-z0-9-]+)?"
-    Description: This region's bucket (forkrail-artifacts-<account> in the home region, -<region> elsewhere), where it reads sources.
+    AllowedPattern: "orbit-artifacts-[0-9]{12}(-[a-z0-9-]+)?"
+    Description: This region's bucket (orbit-artifacts-<account> in the home region, -<region> elsewhere), where it reads sources.
   StoreBucket:
     Type: String
-    AllowedPattern: "forkrail-artifacts-[0-9]{12}(-[a-z0-9-]+)?"
+    AllowedPattern: "orbit-artifacts-[0-9]{12}(-[a-z0-9-]+)?"
     Description: The home bucket, where every region's optimizer keeps what it makes (images/*) and every router reads it.
   StoreRegion:
     Type: String
@@ -42,7 +42,7 @@ Parameters:
     Description: The home bucket's region.
   RouterRole:
     Type: String
-    Default: forkrail-router
+    Default: orbit-router
     AllowedPattern: "[A-Za-z0-9+=,.@_-]{1,64}"
     Description: The routers' role, the one role allowed to invoke the function.
   MemorySize:
@@ -59,8 +59,8 @@ Resources:
     Type: AWS::IAM::Role
     Properties:
       # Roles are account-wide and this stack is per region.
-      RoleName: !Sub forkrail-image-${AWS::Region}
-      Description: forkrail's image optimizer. Reads sources in its region's bucket, writes optimized images in the home bucket.
+      RoleName: !Sub orbit-image-${AWS::Region}
+      Description: orbit's image optimizer. Reads sources in its region's bucket, writes optimized images in the home bucket.
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -83,8 +83,8 @@ Resources:
   Function:
     Type: AWS::Lambda::Function
     Properties:
-      FunctionName: forkrail-image
-      Description: forkrail's Image Optimization resizer (deploy/image). The routers invoke it on a cache miss.
+      FunctionName: orbit-image
+      Description: orbit's Image Optimization resizer (deploy/image). The routers invoke it on a cache miss.
       Runtime: nodejs24.x
       Architectures: [arm64]
       Handler: index.handler
@@ -94,9 +94,9 @@ Resources:
       Role: !GetAtt Role.Arn
       Environment:
         Variables:
-          FORKRAIL_BUCKET: !Ref Bucket
-          FORKRAIL_STORE_BUCKET: !Ref StoreBucket
-          FORKRAIL_STORE_REGION: !Ref StoreRegion
+          ORBIT_BUCKET: !Ref Bucket
+          ORBIT_STORE_BUCKET: !Ref StoreBucket
+          ORBIT_STORE_REGION: !Ref StoreRegion
       Code:
         S3Bucket: !Ref Bucket
         S3Key: !Ref CodeKey

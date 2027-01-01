@@ -6,7 +6,7 @@
 #   tools/files-check/run.sh            # builds the router, runs sdk.test.mjs
 #
 # Needs: cargo, Node 22+, npm, Python 3 (moto is installed in a venv under $WORK the first time).
-# Against an install instead (the stores made with `forkrail files create` and `forkrail
+# Against an install instead (the stores made with `orbit files create` and `orbit
 # edge-config create`, their tokens from `token create`, FILES_WEBHOOK_KEY the public store's
 # BLOB_WEBHOOK_PUBLIC_KEY as connect sets it), run the test alone:
 #
@@ -16,12 +16,12 @@ set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
-WORK=${WORK:-/tmp/forkrail-files-check}
+WORK=${WORK:-/tmp/orbit-files-check}
 mkdir -p "$WORK"
 
 [ -d "$here/node_modules/@vercel/blob" ] || (cd "$here" && npm install --no-audit --no-fund)
 [ -x "$WORK/venv/bin/moto_server" ] || { python3 -m venv "$WORK/venv" && "$WORK/venv/bin/pip" install -q 'moto[server]'; }
-(cd "$root" && cargo build -q -p forkrail-router)
+(cd "$root" && cargo build -q -p orbit-router)
 
 S3_PORT=${S3_PORT:-5590}
 ROUTER_PORT=${ROUTER_PORT:-5591}
@@ -35,7 +35,7 @@ pids+=($!)
 for _ in $(seq 50); do curl -s "http://127.0.0.1:$S3_PORT/" >/dev/null && break; sleep 0.2; done
 curl -s -X PUT "http://127.0.0.1:$S3_PORT/files-check" >/dev/null
 
-# The stand-in optimizer: the router's local one (FORKRAIL_IMAGE_URL) takes the event as JSON. It
+# The stand-in optimizer: the router's local one (ORBIT_IMAGE_URL) takes the event as JSON. It
 # keeps what it makes at the key it's given before it answers, as the function does.
 node -e '
   require("node:http").createServer((req, res) => {
@@ -78,12 +78,12 @@ JSON
 
 env -i PATH="$PATH" HOME="$HOME" \
   AWS_REGION=us-east-1 AWS_ACCESS_KEY_ID=check AWS_SECRET_ACCESS_KEY=check AWS_ENDPOINT_URL_S3="http://127.0.0.1:$S3_PORT" \
-  FORKRAIL_ROUTES="$WORK/routes.json" FORKRAIL_LISTEN="127.0.0.1:$ROUTER_PORT" FORKRAIL_STATIC_DIR="$WORK/static" \
-  FORKRAIL_FILES_BUCKET=files-check FORKRAIL_FILES_TOKEN_KEY="$KEY" FORKRAIL_IMAGE_URL="http://127.0.0.1:$IMAGE_PORT/" \
-  FORKRAIL_EDGE_CONFIG_DIR="$WORK/edge-config" FORKRAIL_LOG_DIR="$WORK/logs" RUST_LOG=warn \
-  "$root/target/debug/forkrail-router" >"$WORK/router.log" 2>&1 &
+  ORBIT_ROUTES="$WORK/routes.json" ORBIT_LISTEN="127.0.0.1:$ROUTER_PORT" ORBIT_STATIC_DIR="$WORK/static" \
+  ORBIT_FILES_BUCKET=files-check ORBIT_FILES_TOKEN_KEY="$KEY" ORBIT_IMAGE_URL="http://127.0.0.1:$IMAGE_PORT/" \
+  ORBIT_EDGE_CONFIG_DIR="$WORK/edge-config" ORBIT_LOG_DIR="$WORK/logs" RUST_LOG=warn \
+  "$root/target/debug/orbit-router" >"$WORK/router.log" 2>&1 &
 pids+=($!)
-for _ in $(seq 100); do curl -s "http://127.0.0.1:$ROUTER_PORT/_forkrail/health" >/dev/null && break; sleep 0.2; done
+for _ in $(seq 100); do curl -s "http://127.0.0.1:$ROUTER_PORT/_orbit/health" >/dev/null && break; sleep 0.2; done
 
 FILES_ROUTER="http://127.0.0.1:$ROUTER_PORT" FILES_S3="http://127.0.0.1:$S3_PORT" FILES_BUCKET=files-check FILES_TOKEN_KEY="$KEY" EDGE_CONFIG="https://storage.files.test/$EDGE_ID?token=$EDGE_TOKEN" \
   node --test ${TEST_ONLY:+--test-name-pattern="$TEST_ONLY"} "$here/sdk.test.mjs" || status=$?

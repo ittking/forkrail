@@ -52,14 +52,14 @@ function conditions(filters: WebFilters, p: Params, since: string, skip: WebDime
   }
   if (filters.event !== undefined && !skip.includes('event')) {
     p.f_event = filters.event
-    out.push(`w.visitor IN (SELECT e.visitor FROM forkrail.web_events AS e WHERE ${scope('e')} AND e.kind = 'event' AND e.event = {f_event:String})`)
+    out.push(`w.visitor IN (SELECT e.visitor FROM orbit.web_events AS e WHERE ${scope('e')} AND e.kind = 'event' AND e.event = {f_event:String})`)
   }
   const flag = filters.flag !== undefined && !skip.includes('flag') ? flagOf(filters.flag) : null
   if (flag) {
     p.f_flag_name = flag.name
     p.f_flag_value = flag.value
     out.push(
-      `w.visitor IN (SELECT e.visitor FROM forkrail.web_events AS e WHERE ${scope('e')} AND mapContains(e.flags, {f_flag_name:String}) AND e.flags[{f_flag_name:String}] = {f_flag_value:String})`,
+      `w.visitor IN (SELECT e.visitor FROM orbit.web_events AS e WHERE ${scope('e')} AND mapContains(e.flags, {f_flag_name:String}) AND e.flags[{f_flag_name:String}] = {f_flag_value:String})`,
     )
   }
   return out.join(' AND ')
@@ -115,18 +115,18 @@ export async function webStats(project: string, range: WebRange, env: WebEnv, fi
   const pairs = COLUMNS.map((d) => `('${d}', CAST(w.${d}, 'String'))`).join(', ')
 
   const [first, totals, points, sessions, lists, events, flags, properties] = await Promise.all([
-    query<{ t: number }>(`SELECT toUnixTimestamp64Milli(w.time) AS t FROM forkrail.web_events AS w WHERE w.project = {project:String} ORDER BY w.time LIMIT 1`, {
+    query<{ t: number }>(`SELECT toUnixTimestamp64Milli(w.time) AS t FROM orbit.web_events AS w WHERE w.project = {project:String} ORDER BY w.time LIMIT 1`, {
       project,
     }),
     query<{ visitors: number; views: number; prev_visitors: number; prev_views: number }>(
       `SELECT uniqIf(w.visitor, ${current}) AS visitors, countIf(${current}) AS views,
               uniqIf(w.visitor, NOT (${current})) AS prev_visitors, countIf(NOT (${current})) AS prev_views
-       FROM forkrail.web_events AS w WHERE ${viewWhere}`,
+       FROM orbit.web_events AS w WHERE ${viewWhere}`,
       views,
     ),
     query<{ t: number; visitors: number; views: number }>(
       `SELECT ${bucket('w.time')} AS t, uniq(w.visitor) AS visitors, count() AS views
-       FROM forkrail.web_events AS w WHERE ${viewWhere} AND ${current} GROUP BY t`,
+       FROM orbit.web_events AS w WHERE ${viewWhere} AND ${current} GROUP BY t`,
       views,
     ),
     // A session is a visitor's views on one UTC day, counted in the bucket of its first; it bounced with one view.
@@ -135,7 +135,7 @@ export async function webStats(project: string, range: WebRange, env: WebEnv, fi
       `SELECT ${bucket('s.started')} AS t, count() AS sessions, countIf(s.n = 1) AS bounced
        FROM (
          SELECT w.visitor AS v, toDate(w.time) AS d, min(w.time) AS started, count() AS n, countIf(${bounceHit}) AS hit
-         FROM forkrail.web_events AS w WHERE ${bounceScope}
+         FROM orbit.web_events AS w WHERE ${bounceScope}
          GROUP BY v, d HAVING hit > 0
        ) AS s
        GROUP BY t ${TOP_LIST}`,
@@ -143,20 +143,20 @@ export async function webStats(project: string, range: WebRange, env: WebEnv, fi
     ),
     query<{ dim: string; key: string; visitors: number; views: number }>(
       `SELECT pair.1 AS dim, pair.2 AS key, uniq(w.visitor) AS visitors, count() AS views
-       FROM forkrail.web_events AS w ARRAY JOIN [${pairs}] AS pair
+       FROM orbit.web_events AS w ARRAY JOIN [${pairs}] AS pair
        WHERE ${listWhere} AND pair.2 != ''
        GROUP BY dim, key ORDER BY dim, visitors DESC, views DESC, key LIMIT ${LIST_ROWS} BY dim ${TOP_LIST}`,
       listParams,
     ),
     query<{ key: string; visitors: number; views: number }>(
       `SELECT CAST(w.event, 'String') AS key, uniq(w.visitor) AS visitors, count() AS views
-       FROM forkrail.web_events AS w WHERE ${eventWhere} AND w.event != ''
+       FROM orbit.web_events AS w WHERE ${eventWhere} AND w.event != ''
        GROUP BY key ORDER BY visitors DESC, views DESC, key LIMIT ${LIST_ROWS} ${TOP_LIST}`,
       eventParams,
     ),
     query<{ key: string; visitors: number; views: number }>(
       `SELECT concat(CAST(fk, 'String'), '=', fv) AS key, uniq(w.visitor) AS visitors, count() AS views
-       FROM forkrail.web_events AS w ARRAY JOIN mapKeys(w.flags) AS fk, mapValues(w.flags) AS fv
+       FROM orbit.web_events AS w ARRAY JOIN mapKeys(w.flags) AS fk, mapValues(w.flags) AS fv
        WHERE ${flagWhere}
        GROUP BY key ORDER BY visitors DESC, views DESC, key LIMIT ${LIST_ROWS} ${TOP_LIST}`,
       flagParams,
@@ -164,7 +164,7 @@ export async function webStats(project: string, range: WebRange, env: WebEnv, fi
     filters.event !== undefined
       ? query<{ key: string; value: string; visitors: number; count: number }>(
           `SELECT CAST(pk, 'String') AS key, pv AS value, uniq(w.visitor) AS visitors, count() AS count
-           FROM forkrail.web_events AS w ARRAY JOIN mapKeys(w.properties) AS pk, mapValues(w.properties) AS pv
+           FROM orbit.web_events AS w ARRAY JOIN mapKeys(w.properties) AS pk, mapValues(w.properties) AS pv
            WHERE ${eventWhere}
            GROUP BY key, value ORDER BY count DESC, key, value LIMIT ${LIST_ROWS} ${TOP_LIST}`,
           eventParams,
@@ -214,7 +214,7 @@ export async function webStats(project: string, range: WebRange, env: WebEnv, fi
 export async function webOnline(project: string, env: WebEnv, now: number): Promise<number> {
   if (!(await hasTable())) return 0
   const rows = await query<{ n: number }>(
-    `SELECT uniq(w.visitor) AS n FROM forkrail.web_events AS w
+    `SELECT uniq(w.visitor) AS n FROM orbit.web_events AS w
      WHERE w.project = {project:String} AND ({env:String} = 'all' OR w.environment = {env:String}) AND w.time >= ${ms('from')}`,
     { project, env, from: now - 3 * 60_000 },
   )

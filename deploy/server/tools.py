@@ -10,7 +10,7 @@
                                      (deploy/aws/builder.sh)
     postgres18                       the server's own Postgres, for its first database
 
-OUT_DIR gets `forkrail-tool-NAME-<first digits of its SHA-256>-linux-<arch>.tar.gz` for each, and
+OUT_DIR gets `orbit-tool-NAME-<first digits of its SHA-256>-linux-<arch>.tar.gz` for each, and
 `tools-<arch>.json`, which pack.sh takes. The same input makes the same bytes.
 """
 
@@ -31,8 +31,8 @@ sys.path.insert(0, HERE)
 import base  # noqa: E402
 from base import layers  # noqa: E402
 
-# Where the packs are published: a release of their own, as they change less often than forkrail.
-FROM = "https://github.com/forkrail/forkrail/releases/download/tools"
+# Where the packs are published: a release of their own, as they change less often than orbit.
+FROM = "https://github.com/ittking/orbit/releases/download/tools"
 GO, RUST, BUN = "1.27.4", "1.100.0", "1.4.5"
 # Postgres's official image with pgvector in it, by pgvector's makers.
 POSTGRES, PGVECTOR = "18", "1.0.0"
@@ -205,8 +205,8 @@ def debian_source(root, digest):
         "",
         "Their licences are in usr/share/doc. The source of each is Debian's source package of the same",
         "version, which https://snapshot.debian.org keeps, and for Postgres's own packages",
-        "https://apt.postgresql.org. The forkrail authors also provide it on request, for three years",
-        "from each forkrail release that names this pack.",
+        "https://apt.postgresql.org. The orbit authors also provide it on request, for three years",
+        "from each orbit release that names this pack.",
         "",
     ])
 
@@ -289,7 +289,7 @@ def main():
         base.packed(tar, packed)
         with open(packed, "rb") as f:
             sha256 = hashlib.file_digest(f, "sha256").hexdigest()
-        file = f"forkrail-tool-{name}-{sha256[:12]}-linux-{arch}.tar.gz"
+        file = f"orbit-tool-{name}-{sha256[:12]}-linux-{arch}.tar.gz"
         shutil.move(packed, f"{out}/{file}")
         print(f"{name}: {os.path.getsize(tar) >> 20} MB, {os.path.getsize(f'{out}/{file}') >> 20} MB packed", file=sys.stderr)
         os.remove(tar)

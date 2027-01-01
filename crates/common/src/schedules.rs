@@ -2,7 +2,7 @@
 //! `vercel.json`'s `crons` and `schedules` (path targets).
 //!
 //! How a run happens: EventBridge Scheduler (one schedule per entry, in the group
-//! `forkrail-<project>`) sends a [`Message`] to the SQS queue [`QUEUE`]. A router takes it, finds
+//! `orbit-<project>`) sends a [`Message`] to the SQS queue [`QUEUE`]. A router takes it, finds
 //! the entry in the project's current production deployment in the routing table, and makes the
 //! request as it would a visitor's (logged with the entry's key). The runtime adds
 //! `Authorization: Bearer $CRON_SECRET` from the deployment's own environment.
@@ -15,12 +15,12 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 /// The SQS queue Scheduler sends runs to, in the home region.
-pub const QUEUE: &str = "forkrail-schedules";
+pub const QUEUE: &str = "orbit-schedules";
 /// The role Scheduler sends them as.
-pub const SCHEDULER_ROLE: &str = "forkrail-scheduler";
-/// A project's schedules are in the Scheduler group `forkrail-<project>`.
+pub const SCHEDULER_ROLE: &str = "orbit-scheduler";
+/// A project's schedules are in the Scheduler group `orbit-<project>`.
 pub fn group(project: &str) -> String {
-    format!("forkrail-{project}")
+    format!("orbit-{project}")
 }
 
 /// Most schedules a project may have, `crons` and `schedules` together.
@@ -34,13 +34,13 @@ const MAX_SCHEDULER_NAME: usize = 64;
 /// On the request a router makes for a run: the entry's key. The router takes it off every
 /// visitor's request, so a worker that sees it knows the router sent it, and the runtime then adds
 /// `Authorization: Bearer $CRON_SECRET` from its own environment.
-pub const SCHEDULE_HEADER: &str = "x-forkrail-schedule";
+pub const SCHEDULE_HEADER: &str = "x-orbit-schedule";
 /// The variable whose value goes in `Authorization` (the name apps already use).
 pub const SECRET_ENV: &str = "CRON_SECRET";
-/// The user agent a run's request has: forkrail's, with the one apps moved over check for.
-pub const USER_AGENT: &str = "forkrail-cron/1.0 (compatible; vercel-cron/1.0)";
-/// The cron expression, in forkrail's header and the one apps moved over read.
-pub const EXPRESSION_HEADERS: [&str; 2] = ["x-forkrail-cron-schedule", "x-vercel-cron-schedule"];
+/// The user agent a run's request has: orbit's, with the one apps moved over check for.
+pub const USER_AGENT: &str = "orbit-cron/1.0 (compatible; vercel-cron/1.0)";
+/// The cron expression, in orbit's header and the one apps moved over read.
+pub const EXPRESSION_HEADERS: [&str; 2] = ["x-orbit-cron-schedule", "x-vercel-cron-schedule"];
 
 /// One schedule of a deployment, as `vercel.json` gave it: in the build, the deployment's record
 /// and its routing-table entry.

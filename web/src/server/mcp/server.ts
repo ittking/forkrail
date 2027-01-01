@@ -14,6 +14,7 @@
  */
 
 import { waitFor, wasWrong } from './limits.ts'
+import { publicOrigin } from '../site.ts'
 import { SCOPE, accessAccount, issuerOf } from './oauth.ts'
 import { OPEN_CORS } from './paths.ts'
 import { INSTRUCTIONS, TOOLS, callTool, isTool } from './tools.ts'
@@ -25,7 +26,8 @@ const SUPPORTED = [MODERN, ...LEGACY]
 const VERSION_KEY = 'io.modelcontextprotocol/protocolVersion'
 /** A request's body at most: deploy_files's few MB of files, in JSON. */
 const MAX_BODY = 4_500_000
-const SERVER_INFO = { name: 'forkrail', title: 'Forkrail', version: '1.0.0', websiteUrl: 'https://www.forkrail.com' }
+
+const SERVER_INFO = { name: 'orbit', title: 'Orbit', version: '1.0.0', websiteUrl: publicOrigin }
 
 type Message = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown>; result?: unknown; error?: unknown }
 
@@ -42,7 +44,7 @@ function unauthorized(request: Request, sent: boolean): Response {
     `scope="${SCOPE}"`,
     ...(sent ? ['error="invalid_token"', 'error_description="The access token has ended or was ended: sign in again"'] : []),
   ].join(', ')
-  return json(401, { error: sent ? 'invalid_token' : 'unauthorized', error_description: 'Sign in to Forkrail: this server needs an access token.' }, { 'www-authenticate': challenge })
+  return json(401, { error: sent ? 'invalid_token' : 'unauthorized', error_description: 'Sign in to Orbit: this server needs an access token.' }, { 'www-authenticate': challenge })
 }
 
 /** A page of another site may call it with a token (CORS), but not as a local server would be reached: only web origins. */

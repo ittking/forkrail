@@ -16,9 +16,9 @@ use super::Reporter;
 use super::release::MANIFEST;
 
 /// Where releases are published, as `<base>/v<version>/<file>`.
-pub const RELEASES: &str = "https://github.com/ittking/forkrail/releases/download";
+pub const RELEASES: &str = "https://github.com/ittking/orbit/releases/download";
 /// Another place to take releases from (a mirror, or a test), in the same layout.
-pub const RELEASES_ENV: &str = "FORKRAIL_RELEASES_URL";
+pub const RELEASES_ENV: &str = "ORBIT_RELEASES_URL";
 /// A release is about 1 GB; more than this is refused.
 const MOST_BYTES: u64 = 4 << 30;
 
@@ -29,7 +29,7 @@ const MOST_BYTES: u64 = 4 << 30;
 /// change it too, and the release is the routers', functions' and dashboard's code, run in the
 /// account with its keys. A CLI built without it (`cargo build`, tests) takes the published one.
 fn pinned() -> Option<&'static str> {
-    option_env!("FORKRAIL_RELEASE_SHA256").filter(|s| is_sha256(s))
+    option_env!("ORBIT_RELEASE_SHA256").filter(|s| is_sha256(s))
 }
 
 fn is_sha256(s: &str) -> bool {
@@ -43,7 +43,7 @@ pub fn version() -> &'static str {
 
 /// The release file's name for `version`, and the folder inside it.
 pub fn file_name(version: &str) -> String {
-    format!("forkrail-release-{version}.tar")
+    format!("orbit-release-{version}.tar")
 }
 
 fn base() -> String {
@@ -62,7 +62,7 @@ pub async fn published() -> Result<(String, String)> {
         return Ok((url, sha256.to_owned()));
     }
     let http = crate::fetch::Http::new()?;
-    let sha256 = published_sha256(&http, &url, &releases.join(format!("{name}.sha256.{}", forkrail_common::random_hex(4)))).await?;
+    let sha256 = published_sha256(&http, &url, &releases.join(format!("{name}.sha256.{}", orbit_common::random_hex(4)))).await?;
     Ok((url, sha256))
 }
 
@@ -93,7 +93,7 @@ pub async fn fetch(report: &Reporter, url: &str, wanted: &str) -> Result<PathBuf
         return Ok(dir);
     }
 
-    report.note(format!("     Downloading forkrail {version} (about 1 GB, once; it's kept for later runs)…"));
+    report.note(format!("     Downloading orbit {version} (about 1 GB, once; it's kept for later runs)…"));
     let part = releases.join(format!("{name}.part"));
     let shown = AtomicU64::new(0);
     let progress = |got: u64, whole: Option<u64>| {
@@ -116,7 +116,7 @@ pub async fn fetch(report: &Reporter, url: &str, wanted: &str) -> Result<PathBuf
         let _ = std::fs::remove_file(&part);
         if pinned().is_some() {
             bail!(
-                "{url} isn't the release this forkrail {version} was built for (it has SHA-256 {got}, not {wanted}): nothing was installed. If it happens again, the published release isn't the one this CLI came with: get the CLI again from https://forkrail.com/install"
+                "{url} isn't the release this orbit {version} was built for (it has SHA-256 {got}, not {wanted}): nothing was installed. If it happens again, the published release isn't the one this CLI came with: get the CLI again from https://orbit.oopc.cc/install"
             );
         }
         bail!("{url} isn't the release its SHA-256 names (got {got}): try again");
@@ -124,9 +124,9 @@ pub async fn fetch(report: &Reporter, url: &str, wanted: &str) -> Result<PathBuf
     let unpacking = releases.join(format!("{version}.unpacking"));
     let _ = std::fs::remove_dir_all(&unpacking);
     unpack(&part, &unpacking).with_context(|| format!("unpacking {}", part.display()))?;
-    let top = unpacking.join(format!("forkrail-release-{version}"));
+    let top = unpacking.join(format!("orbit-release-{version}"));
     if !top.join(MANIFEST).is_file() {
-        bail!("{url} has no forkrail-release-{version}/{MANIFEST}");
+        bail!("{url} has no orbit-release-{version}/{MANIFEST}");
     }
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::rename(&top, &dir).with_context(|| format!("moving the release to {}", dir.display()))?;
@@ -187,7 +187,7 @@ mod tests {
 
     #[test]
     fn a_release_is_named_by_version() {
-        assert_eq!(file_name("0.1.0"), "forkrail-release-0.1.0.tar");
+        assert_eq!(file_name("0.1.0"), "orbit-release-0.1.0.tar");
         assert!(!version().is_empty());
     }
 
@@ -208,19 +208,19 @@ mod tests {
     #[test]
     fn unpacks_a_release_file() {
         let dir = crate::package::TempDir::new("release-test").unwrap();
-        let src = dir.path().join("forkrail-release-9.9.9");
+        let src = dir.path().join("orbit-release-9.9.9");
         std::fs::create_dir_all(src.join("builder")).unwrap();
         std::fs::write(src.join(MANIFEST), "{}").unwrap();
         std::fs::write(src.join("builder/index.json"), "{}").unwrap();
         let file = dir.path().join("r.tar");
         {
             let mut tar = tar::Builder::new(std::fs::File::create(&file).unwrap());
-            tar.append_dir_all("forkrail-release-9.9.9", &src).unwrap();
+            tar.append_dir_all("orbit-release-9.9.9", &src).unwrap();
             tar.finish().unwrap();
         }
         let into = dir.path().join("out");
         unpack(&file, &into).unwrap();
-        assert!(into.join("forkrail-release-9.9.9").join(MANIFEST).is_file());
-        assert!(into.join("forkrail-release-9.9.9/builder/index.json").is_file());
+        assert!(into.join("orbit-release-9.9.9").join(MANIFEST).is_file());
+        assert!(into.join("orbit-release-9.9.9/builder/index.json").is_file());
     }
 }

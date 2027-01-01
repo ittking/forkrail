@@ -1,4 +1,4 @@
-//! Who may ask what. Each part of forkrail has its own key pair, in a file only it and the store
+//! Who may ask what. Each part of orbit has its own key pair, in a file only it and the store
 //! can read, and may do what its AWS role lets it (deploy/install's templates: install-roles.yaml,
 //! queues.yaml, state.yaml), told by service, operation and name. The router faces the internet and
 //! the dashboard is an app like any other, so neither can read a project's secrets, or change what
@@ -6,13 +6,13 @@
 
 use std::collections::HashMap;
 
-use forkrail_common::files::TOKEN_KEY_PARAM;
-use forkrail_common::install::{CHALLENGE_KEY_PARAM, CLICKHOUSE_BUILDLOG_PARAM, CLICKHOUSE_READER_PARAM, CLOUDFLARE_TOKEN_PARAM, CLOUDFRONT_SECRET_PARAM, CLOUD_KEY_PARAM, EVENTS_QUEUE, GITHUB_APP_PARAM, PEER_KEY_PARAM, ROUTES_KEY, SPEND_QUEUE, STATE_TABLE, WEB_TABLE};
-use forkrail_common::{codecache, queue, schedules};
+use orbit_common::files::TOKEN_KEY_PARAM;
+use orbit_common::install::{CHALLENGE_KEY_PARAM, CLICKHOUSE_BUILDLOG_PARAM, CLICKHOUSE_READER_PARAM, CLOUDFLARE_TOKEN_PARAM, CLOUDFRONT_SECRET_PARAM, CLOUD_KEY_PARAM, EVENTS_QUEUE, GITHUB_APP_PARAM, PEER_KEY_PARAM, ROUTES_KEY, SPEND_QUEUE, STATE_TABLE, WEB_TABLE};
+use orbit_common::{codecache, queue, schedules};
 use hyper::Method;
 use serde_json::Value;
 
-/// A part of forkrail that asks.
+/// A part of orbit that asks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Part {
     /// Deploys, settings, secrets: everything here.
@@ -39,11 +39,11 @@ impl Part {
     /// S3: an object, or a prefix that's listed.
     pub(crate) fn may_object(self, does: Does, bucket: &str, key: &str) -> bool {
         let under = |prefixes: &[&str]| prefixes.iter().any(|p| key.starts_with(p));
-        let ours = bucket.starts_with("forkrail-artifacts-");
+        let ours = bucket.starts_with("orbit-artifacts-");
         match self {
             Self::Control | Self::Test => true,
             // The bodies of messages too big for a queue.
-            Self::Router if bucket.starts_with("forkrail-queue-") => matches!(does, Does::Get | Does::Put) && key.starts_with("queue/"),
+            Self::Router if bucket.starts_with("orbit-queue-") => matches!(does, Does::Get | Does::Put) && key.starts_with("queue/"),
             Self::Router if !ours => false,
             Self::Router => match does {
                 Does::Get => key == ROUTES_KEY || under(&["static/", "images/", "files/", "state/certs/", "state/acme/", "state/spend/", "state/routers/", "state/insights/"]),
@@ -73,10 +73,10 @@ impl Part {
             // One by its name: a list of them would have others in it.
             "ssm" => operation == "GetParameter" && self.may_read(text("Name")),
             "kms" => {
-                let bound = input["EncryptionContext"]["forkrail"].as_str().unwrap_or_default();
+                let bound = input["EncryptionContext"]["orbit"].as_str().unwrap_or_default();
                 match self {
                     Self::Router => operation == "Decrypt" && bound == "drain-secret",
-                    _ => operation == "DescribeKey" || operation == "Encrypt" && text("KeyId").ends_with("alias/forkrail-notify") && matches!(bound, "smtp-password" | "webhook-secret"),
+                    _ => operation == "DescribeKey" || operation == "Encrypt" && text("KeyId").ends_with("alias/orbit-notify") && matches!(bound, "smtp-password" | "webhook-secret"),
                 }
             }
             "sqs" => {
@@ -107,7 +107,7 @@ impl Part {
         match self {
             Self::Control | Self::Test => true,
             Self::Router => [CLOUDFLARE_TOKEN_PARAM, CHALLENGE_KEY_PARAM, PEER_KEY_PARAM, CLOUDFRONT_SECRET_PARAM, CLOUD_KEY_PARAM, TOKEN_KEY_PARAM].contains(&name),
-            Self::Dashboard => [CLICKHOUSE_READER_PARAM, CLICKHOUSE_BUILDLOG_PARAM, GITHUB_APP_PARAM].contains(&name) || name.starts_with("/forkrail/web/"),
+            Self::Dashboard => [CLICKHOUSE_READER_PARAM, CLICKHOUSE_BUILDLOG_PARAM, GITHUB_APP_PARAM].contains(&name) || name.starts_with("/orbit/web/"),
         }
     }
 
@@ -122,7 +122,7 @@ impl Part {
             (Self::Router, &Method::GET, ["functions", _, "configuration"]) => true,
             (Self::Dashboard, &Method::GET, ["functions", name, "configuration"]) => {
                 let name = name.rsplit(':').next().unwrap_or_default();
-                name.starts_with("forkrail-") && !name.starts_with("forkrail-app-")
+                name.starts_with("orbit-") && !name.starts_with("orbit-app-")
             }
             _ => false,
         }
@@ -170,7 +170,7 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    const BUCKET: &str = "forkrail-artifacts-000000000000";
+    const BUCKET: &str = "orbit-artifacts-000000000000";
 
     fn may(part: Part, does: Does, key: &str) -> bool {
         part.may_object(does, BUCKET, key)
@@ -190,23 +190,23 @@ mod tests {
             assert!(!may(router, Does::Put, key) && !may(router, Does::Delete, key), "{key}");
         }
         assert!(may(router, Does::Delete, "files/st_1/a.png") && !may(router, Does::Delete, "images/shop/ab"));
-        assert!(router.may_object(Does::Put, "forkrail-queue-000000000000-us-east-1", "queue/shop/ab") && !router.may_object(Does::Get, "another", "queue/shop/ab"));
+        assert!(router.may_object(Does::Put, "orbit-queue-000000000000-us-east-1", "queue/shop/ab") && !router.may_object(Does::Get, "another", "queue/shop/ab"));
 
-        assert!(router.may_ask("ssm", "GetParameter", &json!({"Name": "/forkrail/files/token-key"})));
-        for name in ["/forkrail/env/shop/DATABASE_URL", "/forkrail/web/github-client-secret", "/forkrail/github/private-key"] {
+        assert!(router.may_ask("ssm", "GetParameter", &json!({"Name": "/orbit/files/token-key"})));
+        for name in ["/orbit/env/shop/DATABASE_URL", "/orbit/web/github-client-secret", "/orbit/github/private-key"] {
             assert!(!router.may_ask("ssm", "GetParameter", &json!({"Name": name})), "{name}");
         }
-        assert!(!router.may_ask("ssm", "GetParametersByPath", &json!({"Path": "/forkrail/files"})));
-        assert!(!router.may_ask("ssm", "PutParameter", &json!({"Name": "/forkrail/files/token-key"})));
-        assert!(router.may_ask("kms", "Decrypt", &json!({"EncryptionContext": {"forkrail": "drain-secret"}})));
-        assert!(!router.may_ask("kms", "Decrypt", &json!({"EncryptionContext": {"forkrail": "webhook-secret"}})) && !router.may_ask("kms", "Decrypt", &json!({})));
-        assert!(router.may_ask("dynamodb", "PutItem", &json!({"TableName": "forkrail-queue"})) && !router.may_ask("dynamodb", "Scan", &json!({"TableName": "forkrail-workflows"})));
-        assert!(!router.may_ask("dynamodb", "GetItem", &json!({"TableName": "forkrail-web"})) && !router.may_ask("dynamodb", "GetItem", &json!({"TableName": "forkrail-state"})));
-        assert!(router.may_ask("sqs", "SendMessage", &json!({"QueueUrl": "https://sqs.us-east-1.amazonaws.com/000000000000/forkrail-events"})));
-        assert!(!router.may_ask("sqs", "ReceiveMessage", &json!({"QueueUrl": "https://sqs.us-east-1.amazonaws.com/000000000000/forkrail-events"})));
-        assert!(router.may_function(&Method::GET, &["2015-03-31", "functions", "forkrail-app-shop", "configuration"]));
-        assert!(!router.may_function(&Method::PUT, &["2015-03-31", "functions", "forkrail-app-shop", "code"]) && !router.may_function(&Method::GET, &["2015-03-31", "functions"]));
-        assert!(router.may_schedule(&Method::POST, "/schedules/ab", &json!({"GroupName": "forkrail-queue"})) && !router.may_schedule(&Method::DELETE, "/schedules/ab", &json!({})));
+        assert!(!router.may_ask("ssm", "GetParametersByPath", &json!({"Path": "/orbit/files"})));
+        assert!(!router.may_ask("ssm", "PutParameter", &json!({"Name": "/orbit/files/token-key"})));
+        assert!(router.may_ask("kms", "Decrypt", &json!({"EncryptionContext": {"orbit": "drain-secret"}})));
+        assert!(!router.may_ask("kms", "Decrypt", &json!({"EncryptionContext": {"orbit": "webhook-secret"}})) && !router.may_ask("kms", "Decrypt", &json!({})));
+        assert!(router.may_ask("dynamodb", "PutItem", &json!({"TableName": "orbit-queue"})) && !router.may_ask("dynamodb", "Scan", &json!({"TableName": "orbit-workflows"})));
+        assert!(!router.may_ask("dynamodb", "GetItem", &json!({"TableName": "orbit-web"})) && !router.may_ask("dynamodb", "GetItem", &json!({"TableName": "orbit-state"})));
+        assert!(router.may_ask("sqs", "SendMessage", &json!({"QueueUrl": "https://sqs.us-east-1.amazonaws.com/000000000000/orbit-events"})));
+        assert!(!router.may_ask("sqs", "ReceiveMessage", &json!({"QueueUrl": "https://sqs.us-east-1.amazonaws.com/000000000000/orbit-events"})));
+        assert!(router.may_function(&Method::GET, &["2015-03-31", "functions", "orbit-app-shop", "configuration"]));
+        assert!(!router.may_function(&Method::PUT, &["2015-03-31", "functions", "orbit-app-shop", "code"]) && !router.may_function(&Method::GET, &["2015-03-31", "functions"]));
+        assert!(router.may_schedule(&Method::POST, "/schedules/ab", &json!({"GroupName": "orbit-queue"})) && !router.may_schedule(&Method::DELETE, "/schedules/ab", &json!({})));
     }
 
     #[test]
@@ -219,19 +219,19 @@ mod tests {
             assert!(!may(dashboard, Does::Get, key), "{key}");
         }
         let ask = |operation: &str, input: Value| dashboard.may_ask("dynamodb", operation, &input);
-        assert!(ask("Query", json!({"TableName": "forkrail-state"})) && !ask("PutItem", json!({"TableName": "forkrail-state"})));
-        assert!(ask("PutItem", json!({"TableName": "forkrail-web"})) && !ask("Scan", json!({"TableName": "forkrail-web"})) && !ask("DeleteTable", json!({"TableName": "forkrail-web"})));
-        assert!(ask("BatchGetItem", json!({"RequestItems": {"forkrail-web": {}, "arn:aws:dynamodb:local:0:table/forkrail-state": {}}})));
-        assert!(!ask("BatchWriteItem", json!({"RequestItems": {"forkrail-web": [], "forkrail-state": []}})));
-        assert!(ask("TransactWriteItems", json!({"TransactItems": [{"Put": {"TableName": "forkrail-web"}}, {"Put": null, "ConditionCheck": {"TableName": "forkrail-web"}}]})));
-        assert!(!ask("TransactWriteItems", json!({"TransactItems": [{"Put": {"TableName": "forkrail-web"}}, {"Put": null, "Update": {"TableName": "forkrail-state"}}]})));
+        assert!(ask("Query", json!({"TableName": "orbit-state"})) && !ask("PutItem", json!({"TableName": "orbit-state"})));
+        assert!(ask("PutItem", json!({"TableName": "orbit-web"})) && !ask("Scan", json!({"TableName": "orbit-web"})) && !ask("DeleteTable", json!({"TableName": "orbit-web"})));
+        assert!(ask("BatchGetItem", json!({"RequestItems": {"orbit-web": {}, "arn:aws:dynamodb:local:0:table/orbit-state": {}}})));
+        assert!(!ask("BatchWriteItem", json!({"RequestItems": {"orbit-web": [], "orbit-state": []}})));
+        assert!(ask("TransactWriteItems", json!({"TransactItems": [{"Put": {"TableName": "orbit-web"}}, {"Put": null, "ConditionCheck": {"TableName": "orbit-web"}}]})));
+        assert!(!ask("TransactWriteItems", json!({"TransactItems": [{"Put": {"TableName": "orbit-web"}}, {"Put": null, "Update": {"TableName": "orbit-state"}}]})));
         assert!(!ask("TransactWriteItems", json!({"TransactItems": [{}]})) && !ask("GetItem", json!({})));
 
-        assert!(dashboard.may_ask("ssm", "GetParameter", &json!({"Name": "/forkrail/web/protection-key"})) && !dashboard.may_ask("ssm", "GetParameter", &json!({"Name": "/forkrail/env/shop/DATABASE_URL"})));
-        assert!(dashboard.may_ask("kms", "Encrypt", &json!({"KeyId": "alias/forkrail-notify", "EncryptionContext": {"forkrail": "webhook-secret"}})) && !dashboard.may_ask("kms", "Decrypt", &json!({"EncryptionContext": {"forkrail": "webhook-secret"}})));
-        assert!(!dashboard.may_ask("sqs", "SendMessage", &json!({"QueueUrl": "https://sqs.us-east-1.amazonaws.com/000000000000/forkrail-events"})));
-        assert!(dashboard.may_function(&Method::POST, &["2015-03-31", "functions", "forkrail-control", "invocations"]));
-        assert!(!dashboard.may_function(&Method::GET, &["2015-03-31", "functions", "forkrail-app-shop", "configuration"]) && !dashboard.may_function(&Method::GET, &["2015-03-31", "functions", "arn:aws:lambda:local:0:function:forkrail-app-shop", "configuration"]));
+        assert!(dashboard.may_ask("ssm", "GetParameter", &json!({"Name": "/orbit/web/protection-key"})) && !dashboard.may_ask("ssm", "GetParameter", &json!({"Name": "/orbit/env/shop/DATABASE_URL"})));
+        assert!(dashboard.may_ask("kms", "Encrypt", &json!({"KeyId": "alias/orbit-notify", "EncryptionContext": {"orbit": "webhook-secret"}})) && !dashboard.may_ask("kms", "Decrypt", &json!({"EncryptionContext": {"orbit": "webhook-secret"}})));
+        assert!(!dashboard.may_ask("sqs", "SendMessage", &json!({"QueueUrl": "https://sqs.us-east-1.amazonaws.com/000000000000/orbit-events"})));
+        assert!(dashboard.may_function(&Method::POST, &["2015-03-31", "functions", "orbit-control", "invocations"]));
+        assert!(!dashboard.may_function(&Method::GET, &["2015-03-31", "functions", "orbit-app-shop", "configuration"]) && !dashboard.may_function(&Method::GET, &["2015-03-31", "functions", "arn:aws:lambda:local:0:function:orbit-app-shop", "configuration"]));
         assert!(!dashboard.may_schedule(&Method::GET, "/schedules", &json!({})));
     }
 }

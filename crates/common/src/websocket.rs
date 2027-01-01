@@ -41,7 +41,7 @@ pub const GUID: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 /// tunnel's CONNECT stream a 2xx is the socket opening (RFC 8441), and HTTP/2 libraries treat it
 /// as such, so the runtime sends a 502 with the app's own status here, and the router puts it back.
 /// The runtime always takes an app's own header of this name off first.
-pub const ANSWER_STATUS: &str = "x-forkrail-answer-status";
+pub const ANSWER_STATUS: &str = "x-orbit-answer-status";
 /// Most sockets a worker takes at once: each costs one file descriptor in the runtime and one in
 /// the app, of Lambda's 1,024 per process, besides what the app opens itself.
 pub const MAX_PER_WORKER: usize = 500;

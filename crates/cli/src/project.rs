@@ -10,9 +10,9 @@
 use std::collections::BTreeSet;
 
 use anyhow::{Context, Result, bail};
-use forkrail_common::boxes::MAX_DISK_GB;
-use forkrail_common::install::{DASHBOARD_PROJECT, WEB_TABLE, cancel_key, function_name, previews_prefix};
-use forkrail_common::routes::{DEFAULT_MAX_DURATION_S, DEFAULT_MEMORY_MB, Routes};
+use orbit_common::boxes::MAX_DISK_GB;
+use orbit_common::install::{DASHBOARD_PROJECT, WEB_TABLE, cancel_key, function_name, previews_prefix};
+use orbit_common::routes::{DEFAULT_MAX_DURATION_S, DEFAULT_MEMORY_MB, Routes};
 use serde::{Deserialize, Serialize};
 
 use crate::deploy::{Ctx, check_project, log, new_project, project_record, warn};
@@ -50,7 +50,7 @@ pub struct Change {
     /// On a server: the size of its disk in GB (disks.rs); `Some(None)`: its apps get none from
     /// now on, and the files stay. Applied at once.
     pub disk_gb: Option<Option<u32>>,
-    /// An IAM role by name or ARN; `Some(None)` for the shared forkrail-worker.
+    /// An IAM role by name or ARN; `Some(None)` for the shared orbit-worker.
     pub role: Option<Option<String>>,
     pub egress: Option<Vec<String>>,
     /// Its framework preset, a Vercel slug (backends::all); `Some(None)`: found from its files.
@@ -66,7 +66,7 @@ pub struct Change {
     /// Environments the routers keep ready per region for its production deployment (warm.rs):
     /// 0 keeps none, `auto` follows the last day's busiest moment, `Some(None)` is back to the
     /// routers' default. In the routing table too, in force within seconds.
-    pub keep_warm: Option<Option<forkrail_common::routes::KeepWarm>>,
+    pub keep_warm: Option<Option<orbit_common::routes::KeepWarm>>,
     /// Web Analytics on or off, in the routing table too, in force within seconds
     /// (web_analytics.rs).
     pub analytics: Option<bool>,
@@ -80,22 +80,22 @@ pub struct Change {
     pub busy: crate::busy::Change,
 }
 
-/// forkrail's own roles, which no project may run as (the dashboard's is the dashboard
-/// project's; the image optimizer's are `forkrail-image-<region>`).
+/// orbit's own roles, which no project may run as (the dashboard's is the dashboard
+/// project's; the image optimizer's are `orbit-image-<region>`).
 const INTERNAL_ROLES: [&str; 13] = [
-    "forkrail-control",
-    "forkrail-router",
-    "forkrail-notify",
-    "forkrail-guard",
-    "forkrail-builder",
-    "forkrail-screenshot",
-    "forkrail-cost-tags",
-    "forkrail-analytics",
-    "forkrail-retention",
-    "forkrail-scheduler",
-    "forkrail-spend-backstop",
-    "forkrail-upgrade",
-    "forkrail-upgrade-check",
+    "orbit-control",
+    "orbit-router",
+    "orbit-notify",
+    "orbit-guard",
+    "orbit-builder",
+    "orbit-screenshot",
+    "orbit-cost-tags",
+    "orbit-analytics",
+    "orbit-retention",
+    "orbit-scheduler",
+    "orbit-spend-backstop",
+    "orbit-upgrade",
+    "orbit-upgrade-check",
 ];
 
 impl Change {
@@ -168,10 +168,10 @@ impl Change {
     pub fn check_anywhere(&self) -> Result<()> {
         self.skew.clone().check()?;
         self.busy.check()?;
-        if let Some(Some(forkrail_common::routes::KeepWarm::Count(n))) = self.keep_warm
-            && n > forkrail_common::routes::KEEP_WARM_MAX
+        if let Some(Some(orbit_common::routes::KeepWarm::Count(n))) = self.keep_warm
+            && n > orbit_common::routes::KEEP_WARM_MAX
         {
-            bail!("keep-warm {n}: at most {} environments per region", forkrail_common::routes::KEEP_WARM_MAX);
+            bail!("keep-warm {n}: at most {} environments per region", orbit_common::routes::KEEP_WARM_MAX);
         }
         if let Some(Some(n)) = self.max_inflight
             && !MAX_INFLIGHT.contains(&n)
@@ -186,15 +186,15 @@ impl Change {
                 bail!("{role:?} isn't an IAM role name or ARN");
             }
         }
-        // forkrail's own roles but the dashboard's: each trusts Lambda and holds rights other parts
+        // orbit's own roles but the dashboard's: each trusts Lambda and holds rights other parts
         // of the install count on being theirs alone (the notifier's decrypts every webhook secret).
         if let Some(Some(role)) = &self.role {
             let name = role.rsplit('/').next().unwrap_or(role);
-            if INTERNAL_ROLES.contains(&name) || name.starts_with("forkrail-image-") {
-                bail!("{name} is one of forkrail's own roles: give the project a role of its own");
+            if INTERNAL_ROLES.contains(&name) || name.starts_with("orbit-image-") {
+                bail!("{name} is one of orbit's own roles: give the project a role of its own");
             }
         }
-        if let Some(name) = self.egress.iter().flatten().find(|n| !forkrail_common::routes::valid_egress_name(n)) {
+        if let Some(name) = self.egress.iter().flatten().find(|n| !orbit_common::routes::valid_egress_name(n)) {
             bail!("egress {name:?}: use 1-32 of a-z, 0-9 and -");
         }
         if let Some(Some(regions)) = &self.regions {
@@ -204,7 +204,7 @@ impl Change {
             && !crate::backends::choosable(slug)
         {
             let known: Vec<&str> = crate::backends::all().iter().map(|(s, _, _)| *s).collect();
-            bail!("framework {slug:?} isn't a preset forkrail runs ({})", known.join(", "));
+            bail!("framework {slug:?} isn't a preset orbit runs ({})", known.join(", "));
         }
         for (key, value) in self.build_settings() {
             if let Some(Some(value)) = value {
@@ -229,9 +229,9 @@ impl Change {
                 bail!("memory limit {mb} MB: from {} MB to the server's own {} MB", MEMORY_MB.start(), server_mb());
             }
         } else if self.copies.is_some() {
-            bail!("copies are for an app on a server of one's own: Lambda starts as many as requests need, and `forkrail limits` caps them");
+            bail!("copies are for an app on a server of one's own: Lambda starts as many as requests need, and `orbit limits` caps them");
         } else if self.disk_gb.is_some() {
-            bail!("a disk is for an app on a server of one's own: on AWS, keep files in Files (`forkrail blob`) or a database");
+            bail!("a disk is for an app on a server of one's own: on AWS, keep files in Files (`orbit blob`) or a database");
         } else if !self.busy.is_empty() {
             bail!("priority, waiting in line and overflow are for an app on a server of one's own: Lambda starts as many of it as visitors need");
         } else if let Some(Some(mb)) = self.memory_mb
@@ -271,7 +271,7 @@ impl Change {
 
 /// Every project file (a few dozen), read together.
 pub async fn all(ctx: &Ctx) -> Result<Vec<Project>> {
-    let keys = ctx.store.list(forkrail_common::install::PROJECTS_PREFIX).await?;
+    let keys = ctx.store.list(orbit_common::install::PROJECTS_PREFIX).await?;
     let read = futures_util::future::join_all(keys.iter().map(|key| ctx.store.get_value::<Project>(key))).await;
     Ok(read.into_iter().collect::<Result<Vec<_>>>()?.into_iter().flatten().collect())
 }
@@ -301,7 +301,7 @@ pub async fn taken_by(ctx: &Ctx, name: &str) -> Result<Option<String>> {
 pub async fn check_new(ctx: &Ctx, name: &str) -> Result<()> {
     // Its host would be the install's storage host, where the routers serve Files and Edge Config
     // (files.rs). A project of that name from before them keeps it.
-    if name == forkrail_common::files::STORAGE_LABEL {
+    if name == orbit_common::files::STORAGE_LABEL {
         bail!("{name:?} is kept for the install's Files and Edge Config; pick another project name");
     }
     if let Some(other) = taken_by(ctx, name).await? {
@@ -501,7 +501,7 @@ pub async fn follow_max_workers(ctx: &Ctx, project: &str, max_workers: Option<u3
     Ok(changed)
 }
 
-/// What a project's apps get on a server, a line each, as `forkrail project` shows it.
+/// What a project's apps get on a server, a line each, as `orbit project` shows it.
 pub fn on_server_lines(memory_mb: Option<u32>, max_duration_s: Option<u64>, copies: Option<u32>, disk_gb: Option<u32>) -> String {
     let or_default = |v: Option<String>, default: String| v.unwrap_or_else(|| format!("default ({default})"));
     format!(
@@ -579,7 +579,7 @@ pub struct Deleted {
 }
 
 /// The folders of a project's own files in the home bucket. A deployment's static files are shared
-/// by content between projects: `forkrail sweep` deletes those nothing uses.
+/// by content between projects: `orbit sweep` deletes those nothing uses.
 fn own_prefixes(project: &str) -> Vec<String> {
     let mut prefixes: Vec<String> = ["packages", "sources", "uploads", "cache", "builds", "logs/builds"].iter().map(|kind| format!("{kind}/{project}/")).collect();
     prefixes.push(previews_prefix(project));
@@ -723,7 +723,7 @@ async fn remove_everything(
             let before = routes.unwrap_or_default();
             let mut routes = before.clone();
             dropped = drop_from_routes(&mut routes, project, &wanted);
-            forkrail_common::ports::keep(&before, &mut routes, crate::retention::now());
+            orbit_common::ports::keep(&before, &mut routes, crate::retention::now());
             routes.validate().map_err(anyhow::Error::msg)?;
             Ok(routes)
         })
@@ -740,7 +740,7 @@ async fn remove_everything(
     // Its code cache's layer versions: a new project of the same name starts without them (its
     // deployments' own go below, once their records have).
     if let Err(e) = crate::codecache::forget(ctx, project).await {
-        crate::deploy::warn(&format!("{project}'s code cache is left for `forkrail sweep`: {e:#}"));
+        crate::deploy::warn(&format!("{project}'s code cache is left for `orbit sweep`: {e:#}"));
     }
     let function = function_name(project);
     for region in regions {
@@ -863,9 +863,9 @@ mod tests {
         assert!(!Change { memory_mb: Some(None), ..Default::default() }.only_caps());
         assert!(Change { max_duration_s: Some(Some(0)), ..Default::default() }.check().is_err());
         assert!(Change { max_duration_s: Some(Some(901)), ..Default::default() }.check().is_err());
-        assert!(Change { role: Some(Some("forkrail-dashboard".into())), ..Default::default() }.check().is_ok());
+        assert!(Change { role: Some(Some("orbit-dashboard".into())), ..Default::default() }.check().is_ok());
         assert!(Change { role: Some(Some("no spaces".into())), ..Default::default() }.check().is_err());
-        for internal in ["forkrail-notify", "arn:aws:iam::123456789012:role/forkrail-builder", "forkrail-image-us-east-1", "forkrail-upgrade", "arn:aws:iam::123456789012:role/forkrail-upgrade-check"] {
+        for internal in ["orbit-notify", "arn:aws:iam::123456789012:role/orbit-builder", "orbit-image-us-east-1", "orbit-upgrade", "arn:aws:iam::123456789012:role/orbit-upgrade-check"] {
             assert!(Change { role: Some(Some(internal.into())), ..Default::default() }.check().is_err(), "{internal}");
         }
         assert!(Change { egress: Some(vec!["Analytics".into()]), ..Default::default() }.check().is_err());
@@ -877,12 +877,12 @@ mod tests {
         // The CLI refuses them for a project, and control's own IAM refuses passing them at all
         // (but the scheduler's, which control passes to EventBridge Scheduler).
         let template = include_str!("../../../deploy/install/control.yaml");
-        let deny = template.split("Sid: NeverPassOwnRoles").nth(1).expect("control.yaml denies passing forkrail's roles");
+        let deny = template.split("Sid: NeverPassOwnRoles").nth(1).expect("control.yaml denies passing orbit's roles");
         let deny = deny.split("- Sid:").next().unwrap();
-        for role in INTERNAL_ROLES.iter().filter(|r| **r != "forkrail-scheduler") {
+        for role in INTERNAL_ROLES.iter().filter(|r| **r != "orbit-scheduler") {
             assert!(deny.contains(&format!(":role/{role}\n")), "control.yaml's NeverPassOwnRoles misses {role}");
         }
-        assert!(deny.contains(":role/forkrail-image-*"));
+        assert!(deny.contains(":role/orbit-image-*"));
     }
 
     #[test]
@@ -890,17 +890,17 @@ mod tests {
         let (sha_a, sha_d) = ("a".repeat(64), "d".repeat(64));
         let routes: Routes = serde_json::from_value(serde_json::json!({
             "deployments": {
-                "aaaa1111": {"project": "shop", "function": "forkrail-app-shop", "qualifier": "3"},
-                "bbbb2222": {"project": "shop", "function": "forkrail-app-shop", "qualifier": "4"},
-                "cccc3333": {"project": "shop-admin", "function": "forkrail-app-shop-admin", "qualifier": "1"}
+                "aaaa1111": {"project": "shop", "function": "orbit-app-shop", "qualifier": "3"},
+                "bbbb2222": {"project": "shop", "function": "orbit-app-shop", "qualifier": "4"},
+                "cccc3333": {"project": "shop-admin", "function": "orbit-app-shop-admin", "qualifier": "1"}
             },
             "hosts": {
-                "shop.forkrail.com": "bbbb2222",
-                "shop-aaaa1111.forkrail.com": "aaaa1111",
-                "shop-bbbb2222.forkrail.com": "bbbb2222",
-                "shop-git-feature.forkrail.com": "aaaa1111",
+                "shop.apps.oopc.cc": "bbbb2222",
+                "shop-aaaa1111.apps.oopc.cc": "aaaa1111",
+                "shop-bbbb2222.apps.oopc.cc": "bbbb2222",
+                "shop-git-feature.apps.oopc.cc": "aaaa1111",
                 "shop.example.com": "bbbb2222",
-                "shop-admin.forkrail.com": "cccc3333"
+                "shop-admin.apps.oopc.cc": "cccc3333"
             },
             "domains": {
                 "shop.example.com": {"project": "shop"},
@@ -916,7 +916,7 @@ mod tests {
         let (hosts, domains) = drop_from_routes(&mut after, "shop", &ids);
         assert_eq!(hosts, 5);
         assert_eq!(domains, vec!["shop.example.com".to_owned(), "www.shop.example.com".to_owned()]);
-        assert_eq!(after.hosts.keys().collect::<Vec<_>>(), vec!["shop-admin.forkrail.com"]);
+        assert_eq!(after.hosts.keys().collect::<Vec<_>>(), vec!["shop-admin.apps.oopc.cc"]);
         assert_eq!(after.deployments.keys().collect::<Vec<_>>(), vec!["cccc3333"]);
         assert_eq!(after.domains.keys().collect::<Vec<_>>(), vec!["admin.example.com"]);
         assert_eq!(after.projects.keys().collect::<Vec<_>>(), vec!["shop-admin"]);

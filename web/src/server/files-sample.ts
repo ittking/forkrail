@@ -1,5 +1,5 @@
 /*
- * Files with sample data (FORKRAIL_DATA=sample): two stores, a few folders of
+ * Files with sample data (ORBIT_DATA=sample): two stores, a few folders of
  * files, a connected project. Looking works; changes are refused as every
  * sample change is, but for a new store, which the list then shows until the
  * server restarts (so the page can be seen as a new install would see it). A

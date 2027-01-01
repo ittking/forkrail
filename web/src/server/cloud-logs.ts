@@ -1,9 +1,9 @@
 /*
- * What Forkrail Cloud's Logs show of a project that it put on this server: the
+ * What Orbit Cloud's Logs show of a project that it put on this server: the
  * lines the app printed and the calls it made, asked for when somebody of the
  * project's team opens them there (`POST projects/<name>/logs`; who may ask, and
  * for which project, is cloud-command.ts's to say). They stay here: Cloud keeps
- * none of them. A request has the same id on both sides (forkrail
+ * none of them. A request has the same id on both sides (orbit
  * `connected::REQUEST`), so Cloud asks by the ids of the requests it shows.
  *
  * `want` says what for:

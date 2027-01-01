@@ -31,7 +31,7 @@ import { DeployStatus, Dot } from './status'
 /** How a deployment was asked for, in a few words. */
 export function madeBy(d: Pick<Deployment, 'via' | 'deployHook'>, t: TFunction) {
   if (d.via === 'hook') return d.deployHook ? t('deploy.viaNamedHook', { name: d.deployHook.name }) : t('deploy.viaHook')
-  return d.via === 'dashboard' ? t('deploy.viaDashboard') : d.via === 'git' ? t('deploy.viaGit') : 'forkrail deploy'
+  return d.via === 'dashboard' ? t('deploy.viaDashboard') : d.via === 'git' ? t('deploy.viaGit') : 'orbit deploy'
 }
 
 const STATUSES: Status[] = ['ready', 'building', 'error', 'canceled']

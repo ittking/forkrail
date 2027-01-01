@@ -1,4 +1,4 @@
-//! Forkrail's own functions, as this process runs them, and what calls control on AWS without
+//! Orbit's own functions, as this process runs them, and what calls control on AWS without
 //! being asked: the queues it reads and the clock.
 
 use std::path::Path;
@@ -8,15 +8,15 @@ use std::time::Duration;
 use anyhow::Context;
 use aws_sdk_sqs::types::Message;
 use bytes::Bytes;
-use forkrail_cli::deploy::Ctx;
-use forkrail_cli::install::upgrade::Run;
-use forkrail_cli::state::now_secs;
-use forkrail_common::boxes::{self, DiskUse, Fills, Job, valid_by, valid_version};
-use forkrail_common::codecache;
-use forkrail_common::install::{BUILDER_FUNCTION, CONTROL_FUNCTION, SERVER_FUNCTION, SPEND_QUEUE, UPGRADE_KEY, UPGRADER_FUNCTION};
-use forkrail_common::random_hex;
-use forkrail_control::handle;
-use forkrail_local::{Functions, Part, Ready, Running};
+use orbit_cli::deploy::Ctx;
+use orbit_cli::install::upgrade::Run;
+use orbit_cli::state::now_secs;
+use orbit_common::boxes::{self, DiskUse, Fills, Job, valid_by, valid_version};
+use orbit_common::codecache;
+use orbit_common::install::{BUILDER_FUNCTION, CONTROL_FUNCTION, SERVER_FUNCTION, SPEND_QUEUE, UPGRADE_KEY, UPGRADER_FUNCTION};
+use orbit_common::random_hex;
+use orbit_control::handle;
+use orbit_local::{Functions, Part, Ready, Running};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::task::JoinHandle;
@@ -75,7 +75,7 @@ impl Functions for Own {
                 Some(Box::pin(async move {
                     let request: Value = serde_json::from_slice(&payload).unwrap_or_default();
                     let answer = match request["op"].as_str() {
-                        Some("disks") => forkrail_cli::disks::all_and_room().await.map(|(disks, room_gb)| said_of(&disks, room_gb)),
+                        Some("disks") => orbit_cli::disks::all_and_room().await.map(|(disks, room_gb)| said_of(&disks, room_gb)),
                         Some("doctor") => doctor().await,
                         Some("room") => rooms.answer().await,
                         // Control's alone: it has seen who may make a database, or delete one.
@@ -93,7 +93,7 @@ impl Functions for Own {
             }
             BUILDER_FUNCTION if part == Part::Control => {
                 let builds = self.builds.clone();
-                Some(Box::pin(async move { builds.add(payload).await.map(|()| b"null".to_vec()).map_err(|e| json!({"errorType": "Forkrail.Build", "errorMessage": e})) }))
+                Some(Box::pin(async move { builds.add(payload).await.map(|()| b"null".to_vec()).map_err(|e| json!({"errorType": "Orbit.Build", "errorMessage": e})) }))
             }
             notify::FUNCTION if matches!(part, Part::Control | Part::Dashboard) => {
                 let notify = self.notify.clone();
@@ -107,7 +107,7 @@ impl Functions for Own {
                         let job = upgrade(ctx, serde_json::from_slice(&payload)?).await?;
                         builds.helper(&job).await.map_err(anyhow::Error::msg)
                     };
-                    started.await.map(|_| b"null".to_vec()).map_err(|e| json!({"errorType": "Forkrail.Upgrade", "errorMessage": format!("{e:#}")}))
+                    started.await.map(|_| b"null".to_vec()).map_err(|e| json!({"errorType": "Orbit.Upgrade", "errorMessage": format!("{e:#}")}))
                 }))
             }
             _ => None,
@@ -120,7 +120,7 @@ impl Functions for Own {
     }
 }
 
-/// What `forkrail server doctor` finds, which only root can look for.
+/// What `orbit server doctor` finds, which only root can look for.
 async fn doctor() -> anyhow::Result<Value> {
     let answer = boxes::ask_within(Path::new(boxes::SOCKET), &Job::Doctor {}, Duration::from_secs(100)).await.map_err(anyhow::Error::msg)?;
     serde_json::from_str(&answer.report.context("it said nothing")?).context("what it found")
@@ -163,7 +163,7 @@ async fn missed(ctx: &'static Ctx) {
     // Once the dashboard, which takes it, can answer.
     tokio::time::sleep(Duration::from_secs(45)).await;
     loop {
-        if let Err(e) = forkrail_cli::connect::missed::resend(ctx, &mut seen).await {
+        if let Err(e) = orbit_cli::connect::missed::resend(ctx, &mut seen).await {
             warn!(error = %format!("{e:#}"), "looking for what GitHub sent that nobody took");
         }
         tokio::time::sleep(MISSED_LOOK).await;
@@ -276,7 +276,7 @@ async fn daily(ctx: &'static Ctx) {
                 continue;
             }
         }
-        if let Err(e) = forkrail_cli::install::upgrade::check_server(ctx).await {
+        if let Err(e) = orbit_cli::install::upgrade::check_server(ctx).await {
             warn!(error = %format!("{e:#}"), "looking for a newer release");
         }
         if let Err(e) = ctx.store.put_bytes(DAILY_KEY, serde_json::to_vec(&Daily { day }).expect("a number serializes"), "application/json").await {

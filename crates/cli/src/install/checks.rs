@@ -1,6 +1,6 @@
 //! What the installer looks at before it changes anything: who the credentials are, whether they
 //! may do what the install needs, the region, the account's limits, the domain on Cloudflare, and
-//! whether forkrail is in the account already. Every check reads; none writes.
+//! whether orbit is in the account already. Every check reads; none writes.
 
 use std::borrow::Cow;
 use std::fmt;
@@ -72,7 +72,7 @@ pub async fn caller(config: &SdkConfig) -> Result<Caller, String> {
     let arn = identity.arn().unwrap_or_default().to_owned();
     Ok(Caller {
         account: identity.account().unwrap_or_default().to_owned(),
-        partition: forkrail_common::install::partition_of(&arn).unwrap_or("aws").to_owned(),
+        partition: orbit_common::install::partition_of(&arn).unwrap_or("aws").to_owned(),
         arn,
     })
 }
@@ -212,10 +212,10 @@ const MOST_MEMORY_MB: u32 = 10_240;
 /// and no API says how low, so this asks Lambda to make a function with the most memory and a role
 /// that doesn't exist: Lambda refuses it either for the memory, naming the account's limit (it
 /// checks the memory first), or for the role, which means the memory was fine. Nothing is made.
-/// A low limit stops nothing: forkrail's functions are made to fit it, and so are apps' (lambda.rs).
+/// A low limit stops nothing: orbit's functions are made to fit it, and so are apps' (lambda.rs).
 pub async fn function_memory(config: &SdkConfig, account: &str) -> (Check, Option<u32>) {
     const NAME: &str = "App memory";
-    const PROBE: &str = "forkrail-memory-check";
+    const PROBE: &str = "orbit-memory-check";
     let lambda = aws_sdk_lambda::Client::new(config);
     let Ok(zip) = probe_zip() else { return (Check::pass(NAME, "not checked"), None) };
     let tried = lambda
@@ -224,7 +224,7 @@ pub async fn function_memory(config: &SdkConfig, account: &str) -> (Check, Optio
         .runtime(aws_sdk_lambda::types::Runtime::Providedal2023)
         .handler("bootstrap")
         .architectures(aws_sdk_lambda::types::Architecture::Arm64)
-        .role(format!("arn:aws:iam::{account}:role/forkrail-no-such-role"))
+        .role(format!("arn:aws:iam::{account}:role/orbit-no-such-role"))
         .memory_size(MOST_MEMORY_MB as i32)
         .code(aws_sdk_lambda::types::FunctionCode::builder().zip_file(aws_sdk_lambda::primitives::Blob::new(zip)).build())
         .send()
@@ -240,7 +240,7 @@ pub async fn function_memory(config: &SdkConfig, account: &str) -> (Check, Optio
     match memory_limit(&said) {
         None => (Check::pass(NAME, "functions may use all the memory they need"), None),
         Some(cap) => (
-            Check::pass(NAME, format!("this new AWS account lets each function use up to {cap} MB for now. forkrail sizes its functions to fit, and AWS raises the limit as the account gets used")),
+            Check::pass(NAME, format!("this new AWS account lets each function use up to {cap} MB for now. orbit sizes its functions to fit, and AWS raises the limit as the account gets used")),
             Some(cap),
         ),
     }
@@ -278,7 +278,7 @@ pub async fn machines(config: &SdkConfig, region: &str) -> Check {
         .map(f64::from)
         .unwrap_or(0.0);
     if limit - in_use >= VCPUS {
-        Check::pass(NAME, "there's room for forkrail's two small servers")
+        Check::pass(NAME, "there's room for orbit's two small servers")
     } else {
         Check::fail(
             NAME,
@@ -301,21 +301,21 @@ pub async fn not_uninstalling(config: &SdkConfig) -> Check {
         let page = match cfn.list_stacks().stack_status_filter(StackStatus::DeleteInProgress).set_next_token(token).send().await {
             Ok(page) => page,
             // Not knowing isn't a reason to stop: the other checks say whether the account works.
-            Err(_) => return Check::pass(NAME, "no forkrail stack is being deleted"),
+            Err(_) => return Check::pass(NAME, "no orbit stack is being deleted"),
         };
-        deleting.extend(page.stack_summaries().iter().filter_map(|s| s.stack_name()).filter(|n| n.starts_with("forkrail-")).map(str::to_owned));
+        deleting.extend(page.stack_summaries().iter().filter_map(|s| s.stack_name()).filter(|n| n.starts_with("orbit-")).map(str::to_owned));
         token = page.next_token().map(str::to_owned);
         if token.is_none() {
             break;
         }
     }
     if deleting.is_empty() {
-        Check::pass(NAME, "no forkrail stack is being deleted")
+        Check::pass(NAME, "no orbit stack is being deleted")
     } else {
         Check::fail(
             NAME,
-            format!("an uninstall is still removing forkrail here ({} being deleted)", deleting.join(", ")),
-            "Wait for `forkrail uninstall` to finish, then run `forkrail install` again.",
+            format!("an uninstall is still removing orbit here ({} being deleted)", deleting.join(", ")),
+            "Wait for `orbit uninstall` to finish, then run `orbit install` again.",
             None,
         )
     }
@@ -330,7 +330,7 @@ pub async fn addresses(config: &SdkConfig, region: &str) -> Check {
     };
     let used = aws_sdk_ec2::Client::new(config).describe_addresses().send().await.map(|o| o.addresses().len() as f64).unwrap_or(0.0);
     if limit - used >= 2.0 {
-        Check::pass(NAME, "there's room for forkrail's two fixed addresses")
+        Check::pass(NAME, "there's room for orbit's two fixed addresses")
     } else {
         Check::fail(
             NAME,

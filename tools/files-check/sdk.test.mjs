@@ -141,11 +141,11 @@ before(async () => {
 after(() => server?.close());
 
 test("put, head, list, copy, rename, createFolder, del", async () => {
-  const hello = await blob.put("notes/hello.txt", "Hello, Forkrail", { access: "public" });
+  const hello = await blob.put("notes/hello.txt", "Hello, Orbit", { access: "public" });
   assert.equal(hello.url, fileUrl(store, "notes/hello.txt"));
   assert.equal(hello.pathname, "notes/hello.txt");
   assert.equal(hello.contentType, "text/plain");
-  assert.equal(await (await fetch(hello.url)).text(), "Hello, Forkrail");
+  assert.equal(await (await fetch(hello.url)).text(), "Hello, Orbit");
 
   await assert.rejects(blob.put("notes/hello.txt", "again", { access: "public" }), /already exists/);
   const over = await blob.put("notes/hello.txt", "again", { access: "public", allowOverwrite: true, contentType: "text/markdown", cacheControlMaxAge: 120 });

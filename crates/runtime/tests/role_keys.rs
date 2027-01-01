@@ -12,18 +12,18 @@ const TOKEN: &str = "tOkEnVq83LzPw52MxRb71KdHs64JfGy90NcTa";
 /// Where `secret` is in the environment and the writable memory of the runtime, started with those
 /// keys and `shared`; None when the system lets nobody here look.
 fn found(shared: bool, secret: &str) -> Option<Vec<String>> {
-    let mut runtime = Command::new(env!("CARGO_BIN_EXE_forkrail-runtime"));
+    let mut runtime = Command::new(env!("CARGO_BIN_EXE_orbit-runtime"));
     runtime
         .env_clear()
         .envs([("AWS_ACCESS_KEY_ID", "ASIA-TEST-KEY-ID"), ("AWS_SECRET_ACCESS_KEY", SECRET), ("AWS_SESSION_TOKEN", TOKEN), ("AWS_REGION", "nowhere-1")])
         // Its download is asked for, signed with the keys, from a host that isn't there.
-        .env("FORKRAIL_CODE_CACHE_OBJECT", "123456789012/forkrail-artifacts-123456789012/code-cache/AROATEST:forkrail-app-shop/shop-1a.pack.zst")
-        .env("FORKRAIL_LOCAL_PAYLOAD", r#"{"warm":true,"hold_ms":10000}"#)
+        .env("ORBIT_CODE_CACHE_OBJECT", "123456789012/orbit-artifacts-123456789012/code-cache/AROATEST:orbit-app-shop/shop-1a.pack.zst")
+        .env("ORBIT_LOCAL_PAYLOAD", r#"{"warm":true,"hold_ms":10000}"#)
         .env("RUST_LOG", "debug")
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
     if shared {
-        runtime.env("FORKRAIL_SHARED_ROLE", "1");
+        runtime.env("ORBIT_SHARED_ROLE", "1");
     }
     let mut child = runtime.spawn().unwrap();
     // The download has been tried: whatever would use the keys has.

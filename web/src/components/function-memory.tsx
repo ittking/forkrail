@@ -19,7 +19,7 @@ import type { FunctionSettings } from '#/lib/data/types'
 import { USAGE_ITEMS } from '#/lib/usage'
 import { cn } from '#/lib/utils'
 
-/** forkrail's memory for a project that sets none (crates/common routes.rs DEFAULT_MEMORY_MB). */
+/** orbit's memory for a project that sets none (crates/common routes.rs DEFAULT_MEMORY_MB). */
 export const DEFAULT_MEMORY_MB = 640
 /** Lambda's limits, in MB. */
 export const MEMORY_MIN_MB = 128

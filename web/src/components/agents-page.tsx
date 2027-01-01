@@ -19,7 +19,7 @@ import { ago, dateTime } from '#/lib/format'
 import { ANY_OTHER, CHAT_APPS, SHOWN, agentsFor, loginLine, remoteOf } from '#/lib/agents'
 import { cn } from '#/lib/utils'
 
-import { AgentLogo, CopyChip, INSTALL, Line, StepText, useDashboard, useOs } from './agents-ui'
+import { AgentLogo, CopyChip, INSTALL, Line, StepText, useDashboard } from './agents-ui'
 import { ConnectedAppList } from './connected-apps'
 
 const CARD = 'overflow-hidden rounded-2xl bg-card shadow-card'
@@ -63,25 +63,21 @@ function ListHead({ children }: { children: ReactNode }) {
 function CliCard() {
   const { t: tr } = useTranslation()
   const dashboard = useDashboard()
-  const [os, setOs] = useOs()
-  const other = os === 'windows' ? 'unix' : 'windows'
   return (
     <section className={CARD}>
-      <Head title="Forkrail CLI" docs="https://forkrail.com/docs/open-source/cli">
+      <Head title="Orbit CLI" docs="https://orbit.oopc.cc/docs/cli">
         {tr('settings.deployAnyFolderFromYourTerminal')}
       </Head>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-2 px-5 pt-3 pb-4">
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-sm font-medium">{tr('settings.installCli')}</span>
-          <button type="button" className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline" onClick={() => setOs(other)}>
-            {tr('settings.switchPlatform', { os: other === 'windows' ? 'Windows' : tr('settings.macosOrLinux') })}
-          </button>
+          <span className="text-xs text-muted-foreground">Linux x86_64</span>
         </div>
-        <Line text={INSTALL[os].line} />
+        <Line text={INSTALL} />
         <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
           {tr('settings.thenInYourAppSFolder')}
           <CopyChip text={loginLine(dashboard)} />
-          <CopyChip text="forkrail --prod" />
+          <CopyChip text="orbit --prod" />
         </p>
       </div>
       <ListHead>{tr('settings.signedInTerminals')}</ListHead>
@@ -157,8 +153,8 @@ function AgentsCard() {
   const shown = more ? coding : first
   return (
     <section className={CARD}>
-      <Head title={tr('settings.codingAgents')} docs="https://forkrail.com/docs/open-source/agents">
-        {tr('settings.addForkrailToYourAgentIt')}
+      <Head title={tr('settings.codingAgents')} docs="https://orbit.oopc.cc/docs/agents">
+        {tr('settings.addOrbitToYourAgentIt')}
       </Head>
       <div className="flex flex-wrap gap-1.5 px-5 pt-3">
         {shown.map((a) => (
@@ -226,8 +222,8 @@ function ChatAppsCard() {
   const dashboard = useDashboard()
   return (
     <section className={CARD}>
-      <Head title={tr('settings.claudeAndChatgpt')} docs="https://forkrail.com/docs/open-source/agents#chat-apps">
-        {tr('settings.addForkrailAsACustomConnector')}
+      <Head title={tr('settings.claudeAndChatgpt')} docs="https://orbit.oopc.cc/docs/agents#chat-apps">
+        {tr('settings.addOrbitAsACustomConnector')}
       </Head>
       <div className="px-5 pt-3 pb-4">
         <Line text={remoteOf(dashboard)} />

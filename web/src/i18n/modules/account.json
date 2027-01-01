@@ -156,8 +156,8 @@
     "{{when}}使用过"
   ],
   "terminalSessionExpiry": [
-    "Machines where you ran <cmd>forkrail login</cmd>. Each deploys as you, with your role, and stays signed in for 90 days after it was last used.",
-    "列出了运行过 <cmd>forkrail login</cmd> 的设备。它们以你的身份和权限部署，并自最后一次使用起保持登录 90 天。"
+    "Machines where you ran <cmd>orbit login</cmd>. Each deploys as you, with your role, and stays signed in for 90 days after it was last used.",
+    "列出了运行过 <cmd>orbit login</cmd> 的设备。它们以你的身份和权限部署，并自最后一次使用起保持登录 90 天。"
   ],
   "terminalEmpty": [
     "None yet. In a terminal, run <cmd>{{command}}</cmd> and approve it here.",

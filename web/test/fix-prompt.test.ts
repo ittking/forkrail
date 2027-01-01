@@ -116,7 +116,7 @@ const failed = {
 
 test('the prompt carries the error, the failing lines and where the app came from', () => {
   const p = fixPrompt(failed)
-  assert.match(p, /^My deployment on Forkrail failed\. Find the cause and fix it\./)
+  assert.match(p, /^My deployment on Orbit failed\. Find the cause and fix it\./)
   assert.match(p, /Project: listings \(TanStack Start\)/)
   assert.match(p, /Repository: acme\/listings, branch main, commit 8f4ac3e/)
   assert.match(p, /Deployment: a1b2c3d4 \(preview\)/)
@@ -125,7 +125,7 @@ test('the prompt carries the error, the failing lines and where the app came fro
   assert.match(p, /Build log, last 4 lines \(secrets hidden\):\n```text\n== Building\n\$ npm run build\n/)
   assert.match(p, /Error: no CONVEX_DEPLOY_KEY set\n```/)
   assert.match(p, /names only\): VITE_CONVEX_URL/)
-  assert.match(p, /forkrail inspect a1b2c3d4 --logs/)
+  assert.match(p, /orbit inspect a1b2c3d4 --logs/)
   assert.ok(!p.includes('happy-otter'), p)
 })
 
@@ -143,7 +143,7 @@ test('a long log is cut from the top to fit, keeping the lines nearest the error
     const prompt = decodeURIComponent(url.slice(url.indexOf(where === 'cursor' ? 'text=' : 'q=')).replace(/^\w+=/, ''))
     assert.ok(prompt.length <= OPEN_IN[where].promptMax, `${where}: ${prompt.length}`)
     assert.ok(prompt.includes('Error: the real cause'), where)
-    assert.ok(prompt.includes('forkrail inspect a1b2c3d4 --logs'), where)
+    assert.ok(prompt.includes('orbit inspect a1b2c3d4 --logs'), where)
   }
   // One enormous line (a minified bundle) is clipped, not dropped with everything after it.
   const huge = fixPrompt({ ...failed, lines: [{ text: 'y'.repeat(50_000), level: 'info' }, { text: 'Error: after it', level: 'error' }] })

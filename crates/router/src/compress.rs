@@ -2,7 +2,7 @@
 //!
 //! An app's answer that isn't compressed already goes out Brotli-compressed to a client that takes
 //! Brotli, else gzip-compressed to one that takes gzip: pages, JSON, scripts, styles, XML, SVG and
-//! other text (`forkrail_common::statics::compressible`). Frameworks that render on the server
+//! other text (`orbit_common::statics::compressible`). Frameworks that render on the server
 //! (Nitro's TanStack Start, Nuxt and SolidStart, SvelteKit, Astro, Remix) send their pages as they
 //! are and leave compression to the platform; Next.js gzips its own, which is left alone.
 //!
@@ -46,7 +46,7 @@ use std::sync::{Arc, OnceLock};
 use std::task::{Context, Poll};
 
 use bytes::Bytes;
-use forkrail_common::statics::Encoding;
+use orbit_common::statics::Encoding;
 use http_body_util::BodyExt;
 use hyper::body::{Body, Frame, SizeHint};
 use hyper::header::{ACCEPT_ENCODING, ACCEPT_RANGES, CACHE_CONTROL, CONTENT_ENCODING, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, ETAG, HeaderMap, HeaderValue, VARY};
@@ -134,13 +134,13 @@ impl Accepts {
 }
 
 /// What a client's `Accept-Encoding` takes, by the rules the deployment's files are served by
-/// (`forkrail_common::statics::preferred`).
+/// (`orbit_common::statics::preferred`).
 pub fn accepts(headers: &HeaderMap) -> Accepts {
     let accept = headers.get_all(ACCEPT_ENCODING).iter().filter_map(|v| v.to_str().ok()).collect::<Vec<_>>().join(",");
     let accept = Some(accept.as_str()).filter(|a| !a.is_empty());
     Accepts {
-        brotli: forkrail_common::statics::preferred(accept, true, false) == Encoding::Brotli,
-        gzip: forkrail_common::statics::preferred(accept, false, true) == Encoding::Gzip,
+        brotli: orbit_common::statics::preferred(accept, true, false) == Encoding::Brotli,
+        gzip: orbit_common::statics::preferred(accept, false, true) == Encoding::Gzip,
     }
 }
 
@@ -163,7 +163,7 @@ fn wanted(method: &Method, response: &Response<ResponseBody>) -> bool {
         return false;
     }
     let Some(kind) = headers.get(CONTENT_TYPE).and_then(|v| v.to_str().ok()).map(str::to_ascii_lowercase) else { return false };
-    if kind.starts_with("text/event-stream") || !forkrail_common::statics::compressible(&kind) {
+    if kind.starts_with("text/event-stream") || !orbit_common::statics::compressible(&kind) {
         return false;
     }
     let said = headers.get(CONTENT_LENGTH).and_then(|v| v.to_str().ok()?.trim().parse::<u64>().ok()).or(response.body().size_hint().exact());

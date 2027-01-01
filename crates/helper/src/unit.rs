@@ -15,7 +15,7 @@
 use std::ffi::CString;
 use std::time::{Duration, Instant};
 
-use forkrail_common::boxes::{BUILD_FOLDER, DISK_FOLDER, Kind, RUNTIME_FOR_PACKAGES, Start, TOOLS, TOOLS_IN_BUILD, WEIGHTS};
+use orbit_common::boxes::{BUILD_FOLDER, DISK_FOLDER, Kind, RUNTIME_FOR_PACKAGES, Start, TOOLS, TOOLS_IN_BUILD, WEIGHTS};
 
 use crate::cgroup;
 use crate::disk;
@@ -26,21 +26,21 @@ use crate::scratch;
 
 /// What setup unpacked: `os`, a folder per language, and `build` with the builds' tools. A link to
 /// the newest one's folder.
-const BASE: &str = "/var/lib/forkrail/base";
+const BASE: &str = "/var/lib/orbit/base";
 /// A folder per package, unpacked, and per set of layers. Control writes them; no box may.
-const DEPLOYMENTS: &str = "/var/lib/forkrail/deployments";
-const RUNTIME: &str = "/usr/local/lib/forkrail/forkrail-runtime";
+const DEPLOYMENTS: &str = "/var/lib/orbit/deployments";
+const RUNTIME: &str = "/usr/local/lib/orbit/orbit-runtime";
 /// What runs in a build's box (`crates/builder`), as on Lambda.
-const BUILDER: &str = "/usr/local/lib/forkrail/forkrail-builder";
+const BUILDER: &str = "/usr/local/lib/orbit/orbit-builder";
 /// Where a box has it: Lambda's place for what a function starts with.
 const IN_BOX: &str = "/var/runtime/bootstrap";
 /// Each box's variables until it has started, for root's eyes: a unit's own settings can be read
 /// by any user of the server (`systemctl show`), and those are secrets.
-const ENV_DIR: &str = "/run/forkrail/env";
-const HOSTS: &str = "/run/forkrail/hosts";
+const ENV_DIR: &str = "/run/orbit/env";
+const HOSTS: &str = "/run/orbit/hosts";
 /// The base's accounts and one for whoever a box runs as, whose number is known only once it does:
 /// what asks for its own user (`os.userInfo()`, git, ssh) finds one, as on Lambda.
-const ACCOUNTS: &str = "/run/forkrail/passwd";
+const ACCOUNTS: &str = "/run/orbit/passwd";
 /// systemd's dynamic users.
 const DYNAMIC: std::ops::RangeInclusive<u32> = 61_184..=65_519;
 /// Processes and threads: Node has about 11, a Next.js build a few hundred.
@@ -52,7 +52,7 @@ const TMP_MB: u32 = 512;
 /// Each box's `/tmp`, as this helper mounts it, where only root can go. A dynamic user always gets
 /// a private `/tmp` from systemd, and that one is on the server's disk, which an app could fill:
 /// of what may take its place in the box, a folder bound there goes first.
-const TMP_DIR: &str = "/run/forkrail/tmp";
+const TMP_DIR: &str = "/run/orbit/tmp";
 
 /// System calls beyond systemd's `@system-service` list that are refused, and those in it that no
 /// app needs and holes in the kernel have often been in.
@@ -61,7 +61,7 @@ const REFUSED_CALLS: &str = "~@privileged @resources @keyring @mount @debug @cpu
 const ALLOWED_AGAIN: &str = "sched_setaffinity sched_setscheduler sched_setattr setpriority setrlimit prlimit64 ioprio_set mbind set_mempolicy";
 
 pub fn name(slot: u16) -> String {
-    format!("forkrail-box-{slot}.service")
+    format!("orbit-box-{slot}.service")
 }
 
 /// Folders and files every box uses.
@@ -139,8 +139,8 @@ pub fn start(start: &Start) -> Result<(), String> {
 
 pub fn slice(kind: Kind) -> &'static str {
     match kind {
-        Kind::App => "forkrail-apps.slice",
-        Kind::Build => "forkrail-builds.slice",
+        Kind::App => "orbit-apps.slice",
+        Kind::Build => "orbit-builds.slice",
     }
 }
 
@@ -327,7 +327,7 @@ fn make_tmp(slot: u16, mb: u32) -> Result<(), String> {
     std::fs::create_dir(&dir).map_err(|e| format!("{dir}: {e}"))?;
     let (target, options) = (CString::new(dir.as_str()).expect("no zero byte"), CString::new(format!("size={mb}m,nr_inodes=100k,mode=1777")).expect("no zero byte"));
     // SAFETY: every pointer is to a string that ends in a zero byte and outlives the call.
-    match unsafe { libc::mount(c"forkrail".as_ptr(), target.as_ptr(), c"tmpfs".as_ptr(), libc::MS_NOSUID | libc::MS_NODEV, options.as_ptr().cast()) } {
+    match unsafe { libc::mount(c"orbit".as_ptr(), target.as_ptr(), c"tmpfs".as_ptr(), libc::MS_NOSUID | libc::MS_NODEV, options.as_ptr().cast()) } {
         0 => Ok(()),
         _ => Err(format!("{dir}: {}", std::io::Error::last_os_error())),
     }
@@ -345,7 +345,7 @@ fn remove_tmp(slot: u16) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use forkrail_common::boxes::Language;
+    use orbit_common::boxes::Language;
 
     fn a(kind: Kind) -> Start {
         Start { slot: 7, kind, id: "d1".into(), layers: Some("opt-1".into()), language: Language::Node24, memory_mb: 256, env: Default::default(), disk: None, weight: None }
@@ -383,19 +383,19 @@ mod tests {
             // The variables are never in the unit itself.
             assert!(!p.iter().any(|p| p.starts_with("Environment=")));
             // The only folders of the server's it can write are the ones mounted for it.
-            let writes: Vec<&str> = p.iter().map(String::as_str).filter(|p| p.starts_with("BindPaths=") || p.starts_with("ReadWritePaths=") || p.contains("Directory=forkrail")).collect();
-            assert_eq!(writes, &["BindPaths=/run/forkrail/tmp/7:/tmp", "BindPaths=/run/forkrail/scratch/7:/build"][..if kind == Kind::App { 1 } else { 2 }]);
+            let writes: Vec<&str> = p.iter().map(String::as_str).filter(|p| p.starts_with("BindPaths=") || p.starts_with("ReadWritePaths=") || p.contains("Directory=orbit")).collect();
+            assert_eq!(writes, &["BindPaths=/run/orbit/tmp/7:/tmp", "BindPaths=/run/orbit/scratch/7:/build"][..if kind == Kind::App { 1 } else { 2 }]);
         }
-        assert!(of(Kind::App).contains(&"BindReadOnlyPaths=/var/lib/forkrail/deployments/opt-1:/opt".to_owned()));
+        assert!(of(Kind::App).contains(&"BindReadOnlyPaths=/var/lib/orbit/deployments/opt-1:/opt".to_owned()));
         assert!(!of(Kind::Build).iter().any(|p| p.contains("/deployments/")));
         assert!(of(Kind::App).contains(&"BindReadOnlyPaths=/bases/1/node24:/var/lang".to_owned()));
         // The tools are for builds, to read; an app gets its own language alone.
-        assert!(of(Kind::Build).contains(&"BindReadOnlyPaths=/var/lib/forkrail/tools:/opt/tools".to_owned()));
+        assert!(of(Kind::Build).contains(&"BindReadOnlyPaths=/var/lib/orbit/tools:/opt/tools".to_owned()));
         assert!(!of(Kind::App).iter().any(|p| p.contains("/tools")));
         // A project's disk is the one more folder, and its user the one that isn't made for the box.
-        let with = Start { disk: Some(forkrail_common::boxes::Disk { name: "shop".into(), gb: 5 }), ..a(Kind::App) };
-        let p = properties(&with, "/bases/1", None, Some("forkrail-disk-3"), "/run/e");
-        assert!(p.contains(&"BindPaths=/run/forkrail/disks/shop:/data".to_owned()) && p.contains(&"User=forkrail-disk-3".to_owned()));
+        let with = Start { disk: Some(orbit_common::boxes::Disk { name: "shop".into(), gb: 5 }), ..a(Kind::App) };
+        let p = properties(&with, "/bases/1", None, Some("orbit-disk-3"), "/run/e");
+        assert!(p.contains(&"BindPaths=/run/orbit/disks/shop:/data".to_owned()) && p.contains(&"User=orbit-disk-3".to_owned()));
         assert!(!p.iter().any(|p| p.starts_with("DynamicUser")));
         for same in of(Kind::App).iter().filter(|s| !s.starts_with("DynamicUser") && !s.starts_with("User=") && !s.starts_with("BindReadOnlyPaths=/bases/1/node24")) {
             assert!(p.contains(same), "{same}");

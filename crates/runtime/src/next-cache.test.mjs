@@ -166,7 +166,7 @@ test('entries of every kind come back as Next wrote them, in the asking Next\'s 
   // A kind from a Next not yet written is kept whole.
   const unknown = { kind: 'FUTURE', bytes: Buffer.from('b'), list: new Map([['a', 1]]) };
   assert.deepEqual(back(unknown, {}), unknown);
-  assert.match(STUB, /forkrail\.next-cache/);
+  assert.match(STUB, /orbit\.next-cache/);
 });
 
 test('frames in pieces, and one that is not a frame', () => {
@@ -348,7 +348,7 @@ test('a stale entry is made again by one reader; the others are served it meanwh
 /// whether it has settled.
 function runtimeWaitUntil() {
   const handed = [];
-  globalThis[Symbol.for('forkrail.waitUntil')] = (promise) => {
+  globalThis[Symbol.for('orbit.waitUntil')] = (promise) => {
     const one = { settled: false, at: Date.now(), ended: null };
     handed.push(one);
     promise.then(() => {
@@ -356,7 +356,7 @@ function runtimeWaitUntil() {
       one.ended = Date.now();
     });
   };
-  return { handed, open: () => handed.filter((h) => !h.settled).length, restore: () => delete globalThis[Symbol.for('forkrail.waitUntil')] };
+  return { handed, open: () => handed.filter((h) => !h.settled).length, restore: () => delete globalThis[Symbol.for('orbit.waitUntil')] };
 }
 
 test('Next 13.5-14.2: the worker is held while it makes a stale page again, until the set or the lease ends', async () => {

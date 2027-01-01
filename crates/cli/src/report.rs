@@ -32,7 +32,7 @@ use tokio_rustls::TlsConnector;
 use crate::buildlog::{BuildLog, Mask, Stream, print_line};
 use crate::state::now_ms;
 
-/// Vercel cuts build logs at 4 MB; so does forkrail, keeping the first 4 MB.
+/// Vercel cuts build logs at 4 MB; so does orbit, keeping the first 4 MB.
 pub const MAX_LOG_BYTES: u64 = 4 * 1024 * 1024;
 /// A line longer than this (a minified bundle printed whole) is cut.
 pub const MAX_LINE_BYTES: usize = 64 * 1024;
@@ -178,7 +178,7 @@ impl BuildLog for Report {
         }
         let (stream, text) = if state.bytes + masked.len() as u64 > MAX_LOG_BYTES {
             state.cut = true;
-            (Stream::Forkrail, "The build log passed 4 MB; the rest of it isn't kept, as on Vercel.".to_owned())
+            (Stream::Orbit, "The build log passed 4 MB; the rest of it isn't kept, as on Vercel.".to_owned())
         } else {
             (stream, cut_line(masked))
         };
@@ -385,7 +385,7 @@ impl Poster {
             .header(HOST, authority)
             .header(AUTHORIZATION, format!("Bearer {key}"))
             .header(CONTENT_TYPE, "application/json")
-            .header(USER_AGENT, concat!("forkrail/", env!("CARGO_PKG_VERSION")))
+            .header(USER_AGENT, concat!("orbit/", env!("CARGO_PKG_VERSION")))
             .body(Full::new(Bytes::from(body)))?;
         let sent = match sender.ready().await {
             Ok(()) => sender.send_request(request).await,

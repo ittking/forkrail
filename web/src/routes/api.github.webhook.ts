@@ -17,7 +17,7 @@ export const Route = createFileRoute('/api/github/webhook')({
     handlers: {
       POST: async ({ request }) => {
         const answer = (status: number, message: string) => Response.json({ message }, { status, headers: { 'cache-control': 'no-store' } })
-        if (process.env.FORKRAIL_DATA === 'sample') return answer(404, 'sample data has no GitHub App')
+        if (process.env.ORBIT_DATA === 'sample') return answer(404, 'sample data has no GitHub App')
         if (Number(request.headers.get('content-length') ?? 0) > 26_000_000) return answer(413, "larger than GitHub's largest delivery")
         const body = await request.text()
         const github = await import('../server/github.ts')

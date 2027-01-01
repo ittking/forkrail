@@ -2,7 +2,7 @@
 //! opens to private addresses through the router (egress).
 //!
 //! Egress: a deployment names targets it may reach (`egress` in its table entry), and each router
-//! maps names to addresses its own network reaches (`FORKRAIL_EGRESS_TARGETS`, such as
+//! maps names to addresses its own network reaches (`ORBIT_EGRESS_TARGETS`, such as
 //! `analytics=172.31.9.153:8443`). The runtime dials in as a live worker of that deployment, with
 //! its token, and names the target; the router connects and passes bytes both ways, untouched
 //! (TLS to the target stays end to end). The connection ends when the worker goes.
@@ -15,8 +15,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use forkrail_common::purge::{MAX_PURGE_LINE, PurgeReply, RuntimePurge};
-use forkrail_common::{EgressHello, Hello, Preface, PurgeHello, ack_preface, read_hello, read_json_line};
+use orbit_common::purge::{MAX_PURGE_LINE, PurgeReply, RuntimePurge};
+use orbit_common::{EgressHello, Hello, Preface, PurgeHello, ack_preface, read_hello, read_json_line};
 use tokio::io::AsyncWriteExt;
 use hyper::client::conn::http2;
 use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
@@ -47,7 +47,7 @@ const FAR_STREAM_WINDOW: u32 = 1 << 20;
 /// The same between the router and an app on this very server.
 const HERE_STREAM_WINDOW: u32 = 64 << 10;
 /// All of a tunnel's together: more than its streams' own allow, since half of it is what h2 takes
-/// of small frames unread, each counted as 256 bytes (`forkrail_common::gather`).
+/// of small frames unread, each counted as 256 bytes (`orbit_common::gather`).
 const CONNECTION_WINDOW: u32 = 64 << 20;
 /// A purge's line must come within this, and be done within `PURGE_TIMEOUT` (home may be asked).
 const PURGE_READ_TIMEOUT: Duration = Duration::from_secs(5);
@@ -56,13 +56,13 @@ const PURGE_TIMEOUT: Duration = Duration::from_secs(15);
 /// Egress target names and the addresses this router reaches them at.
 pub type EgressTargets = Arc<HashMap<String, String>>;
 
-/// `FORKRAIL_EGRESS_TARGETS`: comma-separated `name=host:port`.
+/// `ORBIT_EGRESS_TARGETS`: comma-separated `name=host:port`.
 pub fn parse_egress(spec: &str) -> Result<HashMap<String, String>, String> {
     let mut targets = HashMap::new();
     for item in spec.split(',').map(str::trim).filter(|i| !i.is_empty()) {
         let Some((name, addr)) = item.split_once('=') else { return Err(format!("{item:?}: expected name=host:port")) };
         let (name, addr) = (name.trim(), addr.trim());
-        if !forkrail_common::routes::valid_egress_name(name) {
+        if !orbit_common::routes::valid_egress_name(name) {
             return Err(format!("{name:?}: use 1-32 of a-z, 0-9 and -"));
         }
         if addr.rsplit_once(':').is_none_or(|(host, port)| host.is_empty() || port.parse::<u16>().is_err()) {
@@ -138,7 +138,7 @@ async fn purge(mut stream: TunnelStream, hello: PurgeHello, registry: &Registry,
         (Ok(_), None) => PurgeReply { ok: true, error: None },
         (Ok(asked), Some(cache)) => {
             let (op, tags) = (asked.op, asked.tags.len());
-            let everything = !asked.src_images && asked.tags.iter().any(|t| t == forkrail_common::purge::ALL);
+            let everything = !asked.src_images && asked.tags.iter().any(|t| t == orbit_common::purge::ALL);
             match tokio::time::timeout(PURGE_TIMEOUT, cache.purge_from_function(&project, &environment, asked)).await {
                 Ok(Ok(marks)) => {
                     // What CloudFront kept of the project goes with it (`edge_cache.rs`): a purge
@@ -196,8 +196,8 @@ async fn worker(mut stream: TunnelStream, preface: Preface, accepted_at: Instant
     let (sender, conn) = http2::Builder::new(TokioExecutor::new())
         .timer(TokioTimer::new())
         .keep_alive_interval(KEEP_ALIVE)
-        .max_header_list_size(forkrail_common::TUNNEL_MAX_HEADER_LIST)
-        // Room for many WebSockets' small frames at once (`forkrail_common::websocket`).
+        .max_header_list_size(orbit_common::TUNNEL_MAX_HEADER_LIST)
+        // Room for many WebSockets' small frames at once (`orbit_common::websocket`).
         .initial_stream_window_size(of_one)
         .initial_connection_window_size(of_all)
         .handshake(TokioIo::new(stream))

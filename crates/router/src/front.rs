@@ -1,12 +1,12 @@
-//! Requests that come through CloudFront (`FORKRAIL_CLOUDFRONT_SECRET`), for installs that put a
+//! Requests that come through CloudFront (`ORBIT_CLOUDFRONT_SECRET`), for installs that put a
 //! CloudFront distribution in front of their routers. Off by default: without a secret nothing
 //! is trusted, but the edge headers are still taken off: a client must not be able to hand an
 //! app a made-up viewer on an install that has no distribution at all.
 //!
-//! The distribution has one origin, the routers' own name (`origin.forkrail.com`), so every app
+//! The distribution has one origin, the routers' own name (`origin.apps.oopc.cc`), so every app
 //! shares the same warm connections from each edge. Its viewer-request function puts the viewer's
-//! `Host` in `x-forkrail-host`, their address in `x-forkrail-viewer` and their JA4 (where the
-//! function sees it) in `x-forkrail-ja4`, and `x-forkrail-no-ua` when they sent no `User-Agent`
+//! `Host` in `x-orbit-host`, their address in `x-orbit-viewer` and their JA4 (where the
+//! function sees it) in `x-orbit-ja4`, and `x-orbit-no-ua` when they sent no `User-Agent`
 //! (CloudFront then sends `Amazon CloudFront`, which the router takes off), each set on every
 //! request whatever the viewer sent; the origin has a custom header with the secret. CloudFront's own `CloudFront-Viewer-Address` and
 //! `CloudFront-Viewer-JA4-Fingerprint` are read where the origin request policy passes them.
@@ -22,7 +22,7 @@
 //! header are taken off, so an app sees what it sees on a direct request, and nobody can pass a
 //! made-up viewer to it.
 //!
-//! The ranges are kept like the crawler lists (`bots.rs`): saved in `FORKRAIL_BOTS_DIR`, read
+//! The ranges are kept like the crawler lists (`bots.rs`): saved in `ORBIT_BOTS_DIR`, read
 //! again once a day.
 
 use std::net::{IpAddr, SocketAddr};
@@ -30,21 +30,21 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
-use forkrail_common::firewall::{Cidr, IpSet};
+use orbit_common::firewall::{Cidr, IpSet};
 use hyper::header::{HOST, HeaderValue, USER_AGENT};
 use hyper::{Request, Uri};
 use tracing::{info, warn};
 
 /// The secret CloudFront sends as a custom origin header.
-pub const SECRET_HEADER: &str = "x-forkrail-origin-secret";
+pub const SECRET_HEADER: &str = "x-orbit-origin-secret";
 /// The viewer's `Host`, copied by the distribution's viewer-request function.
-pub const HOST_HEADER: &str = "x-forkrail-host";
+pub const HOST_HEADER: &str = "x-orbit-host";
 /// The viewer's address (`event.viewer.ip`), set the same way.
-pub const VIEWER_HEADER: &str = "x-forkrail-viewer";
+pub const VIEWER_HEADER: &str = "x-orbit-viewer";
 /// The viewer's JA4 fingerprint, copied the same way.
-pub const JA4_HEADER: &str = "x-forkrail-ja4";
+pub const JA4_HEADER: &str = "x-orbit-ja4";
 /// Set by the function when the viewer sent no `User-Agent`: CloudFront then sends its own.
-pub const NO_UA_HEADER: &str = "x-forkrail-no-ua";
+pub const NO_UA_HEADER: &str = "x-orbit-no-ua";
 /// The `User-Agent` CloudFront sends for a viewer that sent none.
 const EDGE_UA: &str = "Amazon CloudFront";
 const VIEWER_ADDRESS: &str = "cloudfront-viewer-address";
@@ -121,7 +121,7 @@ impl Front {
 
     /// The host a request's viewer asked for, as `take` will put it back: only on a request
     /// proven to be CloudFront's (the secret, from one of its addresses, with the viewer's
-    /// address), asked before `take`. None for anyone else's, whatever `x-forkrail-host` it sends.
+    /// address), asked before `take`. None for anyone else's, whatever `x-orbit-host` it sends.
     pub fn viewer_host_of<B>(&self, req: &Request<B>, peer: SocketAddr) -> Option<String> {
         if !self.sent(req, peer) {
             return None;
@@ -321,7 +321,7 @@ mod tests {
 
     fn through_cloudfront(extra: &[(&str, &str)]) -> Request<()> {
         let mut h = vec![
-            ("host", "origin.forkrail.com"),
+            ("host", "origin.apps.oopc.cc"),
             (SECRET_HEADER, SECRET),
             (HOST_HEADER, "api.example.com"),
             (JA4_HEADER, "t13d1516h2_8daaf6152771_02713d6af862"),
@@ -342,11 +342,11 @@ mod tests {
         assert_eq!(front.take(&mut req, edge()), None);
         // The made-up viewer goes, everything else (host included) is untouched:
         // an app on an install without CloudFront must not see client-forged
-        // x-forkrail-viewer/host headers.
+        // x-orbit-viewer/host headers.
         for gone in [SECRET_HEADER, HOST_HEADER, JA4_HEADER, "cloudfront-viewer-address", "cloudfront-viewer-country"] {
             assert!(!req.headers().contains_key(gone), "{gone}");
         }
-        assert_eq!(req.headers()["host"], "origin.forkrail.com");
+        assert_eq!(req.headers()["host"], "origin.apps.oopc.cc");
         assert_eq!(req.headers()["accept"], "application/json");
         assert!(!front.is_edge(edge().ip()));
         assert!(Front::new("short").is_none());
@@ -372,7 +372,7 @@ mod tests {
     #[test]
     fn http2s_authority_is_the_viewers_too() {
         let front = Front::new(SECRET).unwrap();
-        let mut req = Request::get("https://origin.forkrail.com/a?b")
+        let mut req = Request::get("https://origin.apps.oopc.cc/a?b")
             .header(SECRET_HEADER, SECRET)
             .header(HOST_HEADER, "api.example.com")
             .header("cloudfront-viewer-address", "2001:db8::7:443")
@@ -429,13 +429,13 @@ mod tests {
         let front = Front::new(SECRET).unwrap();
         // Wrong secret, no secret: the headers go, nothing else changes.
         for secret in [Some("0123456789abcdef0123456789abcdeX"), None] {
-            let mut h = vec![(HOST_HEADER, "victim.example.com"), (VIEWER_HEADER, "1.2.3.4"), ("cloudfront-viewer-address", "1.2.3.4:5"), ("host", "origin.forkrail.com")];
+            let mut h = vec![(HOST_HEADER, "victim.example.com"), (VIEWER_HEADER, "1.2.3.4"), ("cloudfront-viewer-address", "1.2.3.4:5"), ("host", "origin.apps.oopc.cc")];
             if let Some(s) = secret {
                 h.push((SECRET_HEADER, s));
             }
             let mut req = request(&h);
             assert_eq!(front.take(&mut req, edge()), None);
-            assert_eq!(req.headers()[HOST], "origin.forkrail.com");
+            assert_eq!(req.headers()[HOST], "origin.apps.oopc.cc");
             for gone in [HOST_HEADER, SECRET_HEADER, VIEWER_HEADER, "cloudfront-viewer-address"] {
                 assert!(!req.headers().contains_key(gone), "{gone}");
             }
@@ -454,7 +454,7 @@ mod tests {
     }
 
     /// The host a request's cookies are kept to comes from the edge's word only when the request
-    /// is proven to be the edge's, as `take` puts it back: anyone else's `x-forkrail-host` is not
+    /// is proven to be the edge's, as `take` puts it back: anyone else's `x-orbit-host` is not
     /// read, so an app under the base domain can't be passed off as a custom domain's.
     #[test]
     fn the_viewers_host_is_read_only_from_cloudfronts_own_requests() {
@@ -500,7 +500,7 @@ mod tests {
         assert_eq!(origin_facing(body).unwrap(), vec!["130.176.88.0/21", "2600:9000:1000::/36"]);
         assert!(origin_facing(br#"{"prefixes":[]}"#).is_err());
         assert!(origin_facing(b"<html>").is_err());
-        let dir = std::env::temp_dir().join(format!("forkrail-front-{}", forkrail_common::random_hex(4)));
+        let dir = std::env::temp_dir().join(format!("orbit-front-{}", orbit_common::random_hex(4)));
         save(&dir.join(FILE), &["130.176.88.0/21".to_owned()]);
         let back: Vec<String> = serde_json::from_slice(&std::fs::read(dir.join(FILE)).unwrap()).unwrap();
         assert_eq!(back, vec!["130.176.88.0/21"]);

@@ -1,14 +1,14 @@
-// The Nuxt module: `modules: ['@forkrail/analytics/nuxt']` in nuxt.config adds a client plugin that
+// The Nuxt module: `modules: ['@orbit/analytics/nuxt']` in nuxt.config adds a client plugin that
 // calls inject() once. Page views follow the address, client-side navigations included.
 import { addPlugin, addTemplate, defineNuxtModule } from '@nuxt/kit'
 
 export default defineNuxtModule({
-  meta: { name: '@forkrail/analytics', configKey: 'analytics' },
+  meta: { name: '@orbit/analytics', configKey: 'analytics' },
   defaults: {},
   setup(options) {
     const plugin = addTemplate({
-      filename: 'forkrail-analytics.client.mjs',
-      getContents: () => `import { inject } from '@forkrail/analytics'
+      filename: 'orbit-analytics.client.mjs',
+      getContents: () => `import { inject } from '@orbit/analytics'
 import { defineNuxtPlugin } from '#imports'
 
 export default defineNuxtPlugin(() => {

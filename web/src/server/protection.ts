@@ -2,13 +2,13 @@
  * Deployment protection (C3), the dashboard's half. The routers check every
  * request to a protected host (crates/router/src/protection.rs); this server
  * grants access by signing a token they can verify but never make, with the
- * install's key (SSM `/forkrail/web/protection-key`, `forkrail protection
+ * install's key (SSM `/orbit/web/protection-key`, `orbit protection
  * setup`). Tokens are EdDSA JWTs for one host:
  *
  * - a team member's, from `/protection` once they're signed in here (12 h);
  * - the password's, from the same page (12 h; a new password ends them);
  * - a share link's, made from a deployment's page (until it's taken back);
- * - `forkrail curl`'s, through the API (1 h).
+ * - `orbit curl`'s, through the API (1 h).
  *
  * The settings the routers apply are in the routing table, changed through the
  * control function (crates/cli/src/protection.rs). What they never see stays
@@ -66,18 +66,18 @@ export type ProtectionOp =
   | { op: 'share_revoke'; project: string; id: string }
   | { op: 'default'; scope: ProtectionScope }
 
-export const KEY_PARAM = '/forkrail/web/protection-key'
+export const KEY_PARAM = '/orbit/web/protection-key'
 /** The system env var the chosen bypass secret reaches deployments as. */
-export const BYPASS_ENV = 'FORKRAIL_AUTOMATION_BYPASS_SECRET'
+export const BYPASS_ENV = 'ORBIT_AUTOMATION_BYPASS_SECRET'
 /** A sign-in's token lasts this long: 12 hours, then the browser comes back here. */
 const SIGN_IN_S = 12 * 3600
 /** A share link's, unless taken back first. */
 const SHARE_S = 10 * 365 * 86_400
 /* ── tokens ──────────────────────────────────────────────────── */
 
-/** The install's signing key; on a laptop, FORKRAIL_PROTECTION_KEY (a PEM) may stand in. */
+/** The install's signing key; on a laptop, ORBIT_PROTECTION_KEY (a PEM) may stand in. */
 const signingKey = cached(10 * 60_000, async (): Promise<KeyObject> => {
-  const pem = (!process.env.AWS_LAMBDA_FUNCTION_NAME && process.env.FORKRAIL_PROTECTION_KEY) || (await secret(KEY_PARAM))
+  const pem = (!process.env.AWS_LAMBDA_FUNCTION_NAME && process.env.ORBIT_PROTECTION_KEY) || (await secret(KEY_PARAM))
   return createPrivateKey(pem.replace(/\\n/g, '\n'))
 })
 
@@ -170,7 +170,7 @@ export async function hostAccess(input: string): Promise<HostAccess | null> {
 
 /** Where the routers take a token back for the host at `at`, then go to `path`. */
 function authUrl(at: string, token: string, path: string) {
-  return `https://${at}/_forkrail/auth?token=${token}&path=${encodeURIComponent(safePath(path))}`
+  return `https://${at}/_orbit/auth?token=${token}&path=${encodeURIComponent(safePath(path))}`
 }
 
 /** A sign-in's nonce hash as the router sent it, or null. */
@@ -191,7 +191,7 @@ export async function memberEntry(access: HostAccess, login: string, path: strin
   return authUrl(access.at, token, path)
 }
 
-/** A token for `forkrail curl`: a member's, for an hour. */
+/** A token for `orbit curl`: a member's, for an hour. */
 export async function curlToken(host: string, login: string): Promise<string> {
   const access = await hostAccess(host)
   if (!access) throw new Error(`${normalize(host)} isn't a host of this install`)
@@ -202,7 +202,7 @@ export async function curlToken(host: string, login: string): Promise<string> {
 /** A token for the dashboard's own preview of `host` (server/page-preview.ts): five minutes, not tied to a browser. */
 export async function previewToken(access: HostAccess): Promise<string> {
   const iat = now()
-  return mint({ aud: access.host, project: access.project, via: 'member', sub: 'forkrail-preview', iat, exp: iat + 300 })
+  return mint({ aud: access.host, project: access.project, via: 'member', sub: 'orbit-preview', iat, exp: iat + 300 })
 }
 
 /* ── the password ────────────────────────────────────────────── */
@@ -252,7 +252,7 @@ export async function page(project: string, actor: string, role?: string): Promi
   const bypassRows: BypassRow[] = items
     .filter((i) => i.sk.startsWith('bypass#') && live.has(i.sk.slice(7)))
     .map((i) => ({ hash: i.sk.slice(7), name: i.name, env: !!i.env, createdAt: i.createdAt, createdBy: i.createdBy }))
-  // Secrets set some other way (`forkrail protection bypass add`) have no name here.
+  // Secrets set some other way (`orbit protection bypass add`) have no name here.
   for (const hash of live) if (!bypassRows.some((r) => r.hash === hash)) bypassRows.push({ hash, name: '', env: false, createdAt: 0, createdBy: '' })
   const shares: ShareRow[] = items
     .filter((i) => i.sk.startsWith('share#'))
@@ -278,7 +278,7 @@ export async function setPassword(project: string, password: string | null, acto
   return view
 }
 
-/** A new bypass secret, shown once. With `env`, it becomes FORKRAIL_AUTOMATION_BYPASS_SECRET from the next deploy (and no other keeps that role). */
+/** A new bypass secret, shown once. With `env`, it becomes ORBIT_AUTOMATION_BYPASS_SECRET from the next deploy (and no other keeps that role). */
 export async function addBypass(project: string, name: string, env: boolean, actor: string, role?: string): Promise<{ secret: string; view: ProtectionView }> {
   const secret = randomBytes(24).toString('base64url')
   const hash = createHash('sha256').update(secret).digest('hex')
@@ -313,7 +313,7 @@ export async function share(host: string, deployment: string | undefined, actor:
 
 async function shareUrl(project: string, host: string, id: string, iat: number) {
   const token = await mint({ aud: host, project, via: 'share', share: id, iat, exp: iat + SHARE_S })
-  return `https://${reached(await routesNow(), host)}/?_forkrail_share=${token}`
+  return `https://${reached(await routesNow(), host)}/?_orbit_share=${token}`
 }
 
 /** A share link again, from its details. */

@@ -1,6 +1,6 @@
 /*
  * How many builds this server makes at once: its own process decides, by the server's size or an
- * owner's number (crates/server/src/turns.rs in forkrail/forkrail).
+ * owner's number (crates/server/src/turns.rs in ittking/orbit).
  */
 
 import { type Builds, type BuildsAnswer, buildsOf } from '../lib/busy.ts'

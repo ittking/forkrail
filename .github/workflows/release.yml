@@ -1,140 +1,142 @@
-name: Forkrail server release
+name: Orbit Linux release
 on:
   workflow_dispatch:
     inputs:
       mode:
         type: choice
-        description: Verify signing, build only, or publish the version in crates/cli/Cargo.toml
+        description: Verify the production key, build without signing, or publish a stable tag
         required: true
         default: verify
         options: [verify, build, publish]
       tag:
-        description: Existing main tag required for publish
+        description: Existing stable tag at the current main commit (publish only)
         type: string
         default: ''
 permissions:
   contents: read
 concurrency:
-  group: forkrail-release-${{ inputs.mode }}
+  group: orbit-release
   cancel-in-progress: false
 jobs:
-  build:
-    if: github.repository == 'ittking/forkrail' && github.ref == 'refs/heads/main'
+  validate:
+    if: github.repository == 'ittking/orbit' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 110
     outputs:
       version: ${{ steps.meta.outputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Test upgrade and rollback decisions
-        run: bash deploy/auto-update/test.sh
       - id: meta
         env:
           MODE: ${{ inputs.mode }}
           TAG: ${{ inputs.tag }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(python3 -c 'import tomllib; print(tomllib.load(open("crates/cli/Cargo.toml","rb"))["package"]["version"])')
-          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          version=$(python3 deploy/release/artifacts.py version)
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          if [[ $MODE == publish ]]; then
-            latest=$(gh api repos/ittking/forkrail/releases/latest --jq .tag_name)
-            dpkg --compare-versions "$version" gt "${latest#v}"
-            test "$TAG" = "v$version"
-            test "$(gh api "repos/ittking/forkrail/commits/$TAG" --jq .sha)" = "$GITHUB_SHA"
+          if [[ "$MODE" == publish ]]; then
+            bash deploy/release/gate.sh "$TAG" "$GITHUB_SHA"
+          else
+            test -z "$TAG"
           fi
-      - name: Test dashboard
+      - run: |
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s deploy/release -p 'test_*.py'
+          bash deploy/auto-update/test.sh
+          for script in deploy/release/*.sh; do bash -n "$script"; done
+
+  build:
+    if: inputs.mode != 'verify'
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Test the dashboard
         working-directory: web
         run: |
-          nvm_dir="$HOME/.nvm"
-          if [[ -s "$nvm_dir/nvm.sh" ]]; then
-            source "$nvm_dir/nvm.sh"
-            nvm install 24
-            dirname "$(which node)" >> "$GITHUB_PATH"
-          fi
           npm ci --no-audit --no-fund
           npm run typecheck
           npm test
-      - if: inputs.mode == 'verify'
-        name: Smoke test dashboard packaging with pinned Linux tools
+      - name: Build native packages from source
         run: |
-          mkdir -p target/release
-          curl -fsSL --retry 3 https://github.com/ittking/forkrail/releases/download/v0.6.6/forkrail-server-linux-x86_64.tar.gz -o "$RUNNER_TEMP/reference.tar.gz"
-          echo "b319e3906144bfbbd68a0a67c39d2ce1d3904b92f66756c9afd3f1eecb7171d1  $RUNNER_TEMP/reference.tar.gz" | sha256sum -c
-          tar xzf "$RUNNER_TEMP/reference.tar.gz" -C target/release ./forkrail ./forkrail-runtime
-          bash deploy/server/web.sh x86_64 "$PWD/target/release" "$PWD/web" "$RUNNER_TEMP/web.tgz"
-          bash deploy/server/image.sh x86_64 "$RUNNER_TEMP"
-      - if: inputs.mode != 'verify'
-        run: |
+          if ! command -v zstd >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y zstd
+          fi
           rustup toolchain install stable --profile minimal
           rustup override set stable
-          CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 \
-            cargo build --locked --release -j 3 --bins -p forkrail-cli -p forkrail-router -p forkrail-server -p forkrail-helper -p forkrail-builder -p forkrail-runtime
-          bash deploy/release/linux-x64.sh "${{ steps.meta.outputs.version }}"
-      - if: inputs.mode != 'verify'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+          bash deploy/release/server.sh "$PWD/dist"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: linux-x64
+          name: orbit-linux-unsigned
           path: dist/
           if-no-files-found: error
           compression-level: 0
           retention-days: 3
+
   sign:
-    needs: build
-    if: inputs.mode != 'build'
+    if: ${{ !cancelled() && needs.validate.result == 'success' && (inputs.mode == 'verify' || (inputs.mode == 'publish' && needs.build.result == 'success')) }}
+    needs: [validate, build]
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     environment: production
-    permissions:
-      contents: write
     env:
-      VERSION: ${{ needs.build.outputs.version }}
+      VERSION: ${{ needs.validate.outputs.version }}
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - if: inputs.mode == 'publish'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: linux-x64
+          name: orbit-linux-unsigned
           path: dist
-      - name: Fetch pinned signer independently of build outputs
-        run: |
-          curl -fsSL --retry 3 https://github.com/ittking/forkrail/releases/download/v0.6.6/forkrail-x86_64-unknown-linux-gnu.tar.gz -o signer.tar.gz
-          echo '8c3eb1cc3dcb62e924cd8c2cb2bc37dae5bcd0a665b796c3be4a28dbccacdd09  signer.tar.gz' | sha256sum -c
-          tar -xzf signer.tar.gz
-          ./forkrail --version
-      - name: Sign versioned checksums or a disposable test message
+      - if: inputs.mode == 'publish'
+        name: Validate the build before loading the signing key
+        run: python3 deploy/release/artifacts.py check dist "$VERSION" "$GITHUB_SHA"
+      - name: Sign with the production key
         env:
-          KEY: ${{ secrets.FORKRAIL_RELEASE_KEY_PK8 }}
+          ORBIT_RELEASE_KEY_PK8: ${{ secrets.ORBIT_RELEASE_KEY_PK8 }}
           MODE: ${{ inputs.mode }}
         run: |
-          umask 077
-          key=$(mktemp)
-          trap 'rm -f "$key"' EXIT
-          printf '%s' "$KEY" | base64 -d > "$key"
-          unset KEY
-          if [[ $MODE == verify ]]; then
-            echo "Signing test $GITHUB_RUN_ID" > probe
-            ./forkrail release-key sign --key "$key" probe
-            test -s probe.sig
-            exit 0
+          if [[ "$MODE" == verify ]]; then
+            python3 deploy/release/artifacts.py probe
+          else
+            python3 deploy/release/artifacts.py sign dist "$VERSION" "$GITHUB_SHA"
           fi
-          cd dist
-          for asset in forkrail-server-linux-x86_64.tar.gz forkrail-x86_64-unknown-linux-gnu.tar.gz; do
-            name=$asset
-            if [[ $asset == forkrail-server-* ]]; then name=forkrail-server-$VERSION-linux-x86_64.tar.gz; fi
-            printf '%s  %s\n' "$(sha256sum "$asset" | cut -d' ' -f1)" "$name" > "$asset.sha256"
-            ../forkrail release-key sign --key "$key" "$asset.sha256"
-          done
       - if: inputs.mode == 'publish'
-        name: Publish only after all assets are uploaded
-        env:
+        run: python3 deploy/release/artifacts.py verify dist "$VERSION" "$GITHUB_SHA"
+      - if: inputs.mode == 'publish'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: orbit-linux-signed
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  publish:
+    if: inputs.mode == 'publish'
+    needs: [validate, sign]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: orbit-linux-signed
+          path: dist
+      - env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ittking/forkrail
-        run: |
-          test "$(gh api repos/ittking/forkrail/commits/main --jq .sha)" = "$GITHUB_SHA"
-          latest=$(gh api repos/ittking/forkrail/releases/latest --jq .tag_name)
-          dpkg --compare-versions "$VERSION" gt "${latest#v}"
-          test "$(gh api "repos/ittking/forkrail/commits/v$VERSION" --jq .sha)" = "$GITHUB_SHA"
-          gh release create "v$VERSION" --verify-tag --draft --generate-notes --title "Forkrail $VERSION · Linux x86_64" dist/*
-          gh release edit "v$VERSION" --draft=false --latest
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: bash deploy/release/publish.sh dist "$VERSION"

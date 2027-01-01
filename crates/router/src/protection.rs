@@ -3,7 +3,7 @@
 //! The router checks; the dashboard grants. A browser without access gets a random nonce in an
 //! HttpOnly cookie for that host and is sent to the dashboard's `/protection` page with the
 //! nonce's SHA-256 (`nh`), which (for a team member or the password) signs a token naming `nh` and
-//! sends the browser back to `https://<host>/_forkrail/auth?token=<JWT>&path=<path>`. The router
+//! sends the browser back to `https://<host>/_orbit/auth?token=<JWT>&path=<path>`. The router
 //! checks the token and that the browser holds the nonce, keeps the token as an HttpOnly cookie
 //! for that host only, and redirects to the path. The token works only beside its nonce, so one
 //! read from a URL, a history or a log opens nothing elsewhere. Tokens are EdDSA JWTs
@@ -14,12 +14,12 @@
 //! - trusted IPs (`trusted_ips`): only listed addresses, signed in or not; others get 404.
 //!
 //! Past both: `OPTIONS` to allowlisted paths; automation's bypass secret
-//! (`x-forkrail-protection-bypass`, as a header or a query parameter;
-//! `x-forkrail-set-bypass-cookie` keeps it as a cookie, by a redirect); and a share link, a token in
-//! the URL's `_forkrail_share` parameter, kept as the access cookie by a redirect without it. The
+//! (`x-orbit-protection-bypass`, as a header or a query parameter;
+//! `x-orbit-set-bypass-cookie` keeps it as a cookie, by a redirect); and a share link, a token in
+//! the URL's `_orbit_share` parameter, kept as the access cookie by a redirect without it. The
 //! tester's port is never protected.
 //!
-//! The same names with `vercel` for `forkrail` are accepted too, never shown: an app moved from
+//! The same names with `vercel` for `orbit` are accepted too, never shown: an app moved from
 //! Vercel keeps working with what its CI already sends, as `x-vercel-ip-*` and `VERCEL=1` do.
 
 use std::collections::{HashMap, HashSet};
@@ -28,9 +28,9 @@ use std::sync::Arc;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use forkrail_common::protection::{Cidr, Protection, ProtectionScope, TOKEN_MAX_S, TrustedScope};
-use forkrail_common::routes::{Routes, one_label_under};
-use forkrail_common::rules::convert::percent_decode;
+use orbit_common::protection::{Cidr, Protection, ProtectionScope, TOKEN_MAX_S, TrustedScope};
+use orbit_common::routes::{Routes, one_label_under};
+use orbit_common::rules::convert::percent_decode;
 use hyper::header::{COOKIE, HeaderValue};
 use hyper::{HeaderMap, Method};
 use ring::signature::{ED25519, UnparsedPublicKey};
@@ -38,28 +38,28 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
 /// Where the dashboard sends a browser back with its token.
-pub const AUTH_PATH: &str = "/_forkrail/auth";
+pub const AUTH_PATH: &str = "/_orbit/auth";
 // The router's cookies are `__Host-` (Secure, Path=/, no Domain): an install's apps are all under one
 // base domain, so one app's page could otherwise set a cookie by these names for the whole domain
 // and plant it on another's host.
 /// The access token, kept for one host.
-pub const TOKEN_COOKIE: &str = "__Host-forkrail_jwt";
-/// The token's name before the prefix: still read, from `forkrail curl` and the dashboard's page
+pub const TOKEN_COOKIE: &str = "__Host-orbit_jwt";
+/// The token's name before the prefix: still read, from `orbit curl` and the dashboard's page
 /// previews, which send it themselves (a token is for one project, so another app planting one
 /// gives no one anything).
-pub const LEGACY_TOKEN_COOKIE: &str = "_forkrail_jwt";
+pub const LEGACY_TOKEN_COOKIE: &str = "_orbit_jwt";
 /// A bypass secret kept as a cookie at automation's request.
-pub const BYPASS_COOKIE: &str = "__Host-forkrail_bypass";
+pub const BYPASS_COOKIE: &str = "__Host-orbit_bypass";
 /// The secrets that tie a sign-in to the browser that began it: a few at once (`.`-separated),
 /// for sign-ins begun in several tabs. Only their SHA-256 (`nh`) leaves the browser, in the
 /// dashboard's address and then the token, so a token in a leaked URL or log is no use without
 /// this cookie.
-pub const NONCE_COOKIE: &str = "__Host-forkrail_nonce";
+pub const NONCE_COOKIE: &str = "__Host-orbit_nonce";
 const MAX_NONCES: usize = 4;
-const BYPASS_NAMES: [&str; 2] = ["x-forkrail-protection-bypass", "x-vercel-protection-bypass"];
-const SET_BYPASS_COOKIE_NAMES: [&str; 2] = ["x-forkrail-set-bypass-cookie", "x-vercel-set-bypass-cookie"];
+const BYPASS_NAMES: [&str; 2] = ["x-orbit-protection-bypass", "x-vercel-protection-bypass"];
+const SET_BYPASS_COOKIE_NAMES: [&str; 2] = ["x-orbit-set-bypass-cookie", "x-vercel-set-bypass-cookie"];
 /// A share link's token, in the deployment's own URL.
-const SHARE_NAMES: [&str; 2] = ["_forkrail_share", "_vercel_share"];
+const SHARE_NAMES: [&str; 2] = ["_orbit_share", "_vercel_share"];
 /// A token from a clock a little ahead of ours is still good.
 const CLOCK_SKEW_S: u64 = 60;
 /// Longer tokens are refused unread.
@@ -118,12 +118,14 @@ impl Gates {
                 .filter_map(|k| URL_SAFE_NO_PAD.decode(k).ok())
                 .map(|k| UnparsedPublicKey::new(&ED25519, k))
                 .collect(),
-            login: config.and_then(|c| c.login.clone()),
+            login: routes.server_domains.as_ref().map(|d| d.console_origin()).or_else(|| config.and_then(|c| c.login.clone())),
         });
         let default = Protection { scope: config.map_or(ProtectionScope::Off, |c| c.default), ..Protection::default() };
         let mut gates = HashMap::new();
         for d in routes.deployments.values() {
-            if gates.contains_key(&d.project) {
+            if gates.contains_key(&d.project)
+                || routes.server_domains.is_some() && d.project == orbit_common::install::DASHBOARD_PROJECT
+            {
                 continue;
             }
             let own = routes.projects.get(&d.project).and_then(|p| p.protection.as_ref());
@@ -233,7 +235,7 @@ struct Claims {
     #[serde(default)]
     share: Option<String>,
     /// SHA-256 (hex) of the nonce the sign-in began with: the token works only beside the
-    /// `NONCE_COOKIE` holding it. Share links and `forkrail curl`'s tokens have none.
+    /// `NONCE_COOKIE` holding it. Share links and `orbit curl`'s tokens have none.
     #[serde(default)]
     nh: Option<String>,
     iat: u64,
@@ -249,7 +251,7 @@ impl Claims {
     fn bound_to(&self, headers: &HeaderMap) -> bool {
         match &self.nh {
             None => true,
-            Some(nh) => nonces(headers).iter().any(|n| forkrail_common::hex(&Sha256::digest(n.as_bytes())) == *nh),
+            Some(nh) => nonces(headers).iter().any(|n| orbit_common::hex(&Sha256::digest(n.as_bytes())) == *nh),
         }
     }
 }
@@ -329,8 +331,8 @@ impl Guard {
     /// A sign-in begun here: a new nonce beside the ones the browser holds (the cookie to set),
     /// and its SHA-256 for the dashboard's address.
     pub fn begin(&self, headers: &HeaderMap) -> (HeaderValue, String) {
-        let nonce = forkrail_common::random_hex(16);
-        let nh = forkrail_common::hex(&Sha256::digest(nonce.as_bytes()));
+        let nonce = orbit_common::random_hex(16);
+        let nh = orbit_common::hex(&Sha256::digest(nonce.as_bytes()));
         let mut held = vec![nonce];
         held.extend(nonces(headers).into_iter().take(MAX_NONCES - 1));
         // As long as a sign-in's token: the token needs it for every request.
@@ -345,7 +347,7 @@ impl Guard {
         Some(format!("{login}/protection?host={}&path={}&nh={nh}", crate::geo::percent_encode(host), crate::geo::percent_encode(path_and_query)))
     }
 
-    /// `/_forkrail/auth?token=…&path=…`: the cookie to set for a good token, and where to go. The
+    /// `/_orbit/auth?token=…&path=…`: the cookie to set for a good token, and where to go. The
     /// token must be bound to a nonce this browser holds: one in another browser is refused.
     pub fn auth(&self, host: &str, query: Option<&str>, headers: &HeaderMap, now: u64) -> Result<(HeaderValue, String), &'static str> {
         let token = query_param(query, "token").ok_or("no token")?;
@@ -495,8 +497,8 @@ fn cookies(headers: &HeaderMap, name: &str) -> Vec<String> {
 /// Take the router's own cookies out of the request before the app sees it.
 pub fn strip_cookies(headers: &mut HeaderMap) {
     let values: Vec<HeaderValue> = headers.get_all(COOKIE).iter().cloned().collect();
-    let ours = |n: &str| n == TOKEN_COOKIE || n == LEGACY_TOKEN_COOKIE || n == BYPASS_COOKIE || n == NONCE_COOKIE || n == "_forkrail_bypass" || n == "_forkrail_nonce" || n == crate::overflow::COOKIE;
-    if !values.iter().any(|v| v.to_str().is_ok_and(|s| s.contains("forkrail_jwt") || s.contains("forkrail_bypass") || s.contains("forkrail_nonce") || s.contains(crate::overflow::COOKIE))) {
+    let ours = |n: &str| n == TOKEN_COOKIE || n == LEGACY_TOKEN_COOKIE || n == BYPASS_COOKIE || n == NONCE_COOKIE || n == "_orbit_bypass" || n == "_orbit_nonce" || n == crate::overflow::COOKIE;
+    if !values.iter().any(|v| v.to_str().is_ok_and(|s| s.contains("orbit_jwt") || s.contains("orbit_bypass") || s.contains("orbit_nonce") || s.contains(crate::overflow::COOKIE))) {
         return;
     }
     headers.remove(COOKIE);
@@ -533,13 +535,13 @@ fn unhex32(hex: &str) -> Option<[u8; 32]> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use forkrail_common::protection::{ProtectionConfig, TrustedIps};
-    use forkrail_common::routes::{CustomDomain, Deployment, ProjectRouting};
+    use orbit_common::protection::{ProtectionConfig, TrustedIps};
+    use orbit_common::routes::{CustomDomain, Deployment, ProjectRouting};
     use ring::rand::SystemRandom;
     use ring::signature::{Ed25519KeyPair, KeyPair};
 
     const NOW: u64 = 1_800_000_000;
-    const HOST: &str = "shop-a1.forkrail.com";
+    const HOST: &str = "shop-a1.apps.oopc.cc";
 
     fn keypair() -> Ed25519KeyPair {
         let pkcs8 = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).unwrap();
@@ -569,15 +571,15 @@ mod tests {
         let mut routes = Routes::default();
         routes.deployments.insert("a1".into(), deployment("shop"));
         routes.deployments.insert("b2".into(), deployment("blog"));
-        routes.hosts.insert("shop.forkrail.com".into(), "a1".into());
+        routes.hosts.insert("shop.apps.oopc.cc".into(), "a1".into());
         routes.hosts.insert(HOST.into(), "a1".into());
         routes.hosts.insert("shop.example.com".into(), "a1".into());
-        routes.hosts.insert("blog-b2.forkrail.com".into(), "b2".into());
+        routes.hosts.insert("blog-b2.apps.oopc.cc".into(), "b2".into());
         routes.domains.insert("shop.example.com".into(), CustomDomain::new("shop"));
         routes.domains.insert("staging.example.com".into(), CustomDomain { branch: Some("staging".into()), ..CustomDomain::new("shop") });
         routes.protection = Some(ProtectionConfig {
             keys: vec![URL_SAFE_NO_PAD.encode(key.public_key().as_ref())],
-            login: Some("https://dash.forkrail.com".into()),
+            login: Some("https://dash.apps.oopc.cc".into()),
             default,
         });
         if let Some(p) = protection {
@@ -593,7 +595,7 @@ mod tests {
 
     fn guard(routes: &Routes, host: &str) -> Option<Guard> {
         let project = routes.lookup(host).map(|(_, d)| d.project.clone()).unwrap_or_else(|| "shop".into());
-        Gates::build(routes, Some("forkrail.com")).for_host(routes, host, &project)
+        Gates::build(routes, Some("apps.oopc.cc")).for_host(routes, host, &project)
     }
 
     fn ask<'a>(headers: &'a HeaderMap, query: Option<&'a str>) -> Ask<'a> {
@@ -614,22 +616,22 @@ mod tests {
     fn scopes() {
         let key = keypair();
         let routes = with(&key, Protection::default());
-        assert!(guard(&routes, "shop.forkrail.com").is_none());
+        assert!(guard(&routes, "shop.apps.oopc.cc").is_none());
         assert!(guard(&routes, "shop.example.com").is_none());
         assert!(guard(&routes, HOST).is_some_and(|g| g.auth && !g.ip));
         assert!(guard(&routes, "staging.example.com").is_some(), "a branch's domain is a preview");
-        assert!(guard(&routes, "blog-b2.forkrail.com").is_none(), "no settings, default off");
+        assert!(guard(&routes, "blog-b2.apps.oopc.cc").is_none(), "no settings, default off");
         let all = with(&key, Protection { scope: ProtectionScope::All, ..Protection::default() });
-        assert!(guard(&all, "shop.forkrail.com").is_some() && guard(&all, "shop.example.com").is_some());
+        assert!(guard(&all, "shop.apps.oopc.cc").is_some() && guard(&all, "shop.example.com").is_some());
         assert!(guard(&with(&key, Protection { scope: ProtectionScope::Off, ..Protection::default() }), HOST).is_none());
         let excepted = with(&key, Protection { exceptions: vec![HOST.into()], ..Protection::default() });
         assert!(guard(&excepted, HOST).is_none());
         // The install's default covers projects without settings.
         let default = table(&key, None, ProtectionScope::Standard);
-        assert!(guard(&default, "blog-b2.forkrail.com").is_some() && guard(&default, "shop.forkrail.com").is_none());
+        assert!(guard(&default, "blog-b2.apps.oopc.cc").is_some() && guard(&default, "shop.apps.oopc.cc").is_none());
         let mut none = default.clone();
         none.protection = None;
-        assert!(guard(&none, "blog-b2.forkrail.com").is_none());
+        assert!(guard(&none, "blog-b2.apps.oopc.cc").is_none());
         // A project's own settings hold without the install's: no key, so nobody signs in.
         let mut own_only = with(&key, Protection { scope: ProtectionScope::All, ..Protection::default() });
         own_only.protection = None;
@@ -637,18 +639,18 @@ mod tests {
         assert!(g.auth && g.gate.keys.keys.is_empty());
         // Trusted IPs have a scope of their own, production alone included.
         let prod_ips = with(&key, Protection { scope: ProtectionScope::Off, trusted_ips: trusted(TrustedScope::Production), ..Protection::default() });
-        assert!(guard(&prod_ips, "shop.forkrail.com").is_some_and(|g| g.ip && !g.auth));
+        assert!(guard(&prod_ips, "shop.apps.oopc.cc").is_some_and(|g| g.ip && !g.auth));
         assert!(guard(&prod_ips, HOST).is_none());
         let both = with(&key, Protection { trusted_ips: trusted(TrustedScope::All), ..Protection::default() });
         assert!(guard(&both, HOST).is_some_and(|g| g.ip && g.auth));
-        assert!(guard(&both, "shop.forkrail.com").is_some_and(|g| g.ip && !g.auth));
+        assert!(guard(&both, "shop.apps.oopc.cc").is_some_and(|g| g.ip && !g.auth));
     }
 
     #[test]
     fn a_pin_reaches_only_what_the_hosts_access_opens() {
         let key = keypair();
-        let reaches = |routes: &Routes, host: &str, id: &str| Gates::build(routes, Some("forkrail.com")).pin_reaches(routes, host, "shop", id);
-        let branch = "shop-git-main.forkrail.com";
+        let reaches = |routes: &Routes, host: &str, id: &str| Gates::build(routes, Some("apps.oopc.cc")).pin_reaches(routes, host, "shop", id);
+        let branch = "shop-git-main.apps.oopc.cc";
         // Nothing guards the project: anywhere.
         assert!(reaches(&table(&key, None, ProtectionScope::Off), branch, "c3"));
         // Standard protection: a preview's host opens with a sign-in or a share link, for that host alone.
@@ -658,7 +660,7 @@ mod tests {
         // An exception makes one host public, not another deployment, unless its own address is public too.
         let one = with(&key, Protection { scope: ProtectionScope::Standard, exceptions: vec![branch.into()], ..Protection::default() });
         assert!(!reaches(&one, branch, "c3"));
-        let both = with(&key, Protection { scope: ProtectionScope::Standard, exceptions: vec![branch.into(), "shop-c3.forkrail.com".into()], ..Protection::default() });
+        let both = with(&key, Protection { scope: ProtectionScope::Standard, exceptions: vec![branch.into(), "shop-c3.apps.oopc.cc".into()], ..Protection::default() });
         assert!(reaches(&both, branch, "c3"));
         // Trusted addresses alone guard every preview's address alike.
         let addresses = with(&key, Protection { scope: ProtectionScope::Off, trusted_ips: trusted(TrustedScope::Standard), ..Protection::default() });
@@ -673,10 +675,10 @@ mod tests {
         let good = sign(&key, member(HOST));
         assert!(gate.verify(&good, HOST, NOW).is_ok());
         assert_eq!(g.check(&ask(&with_cookie(&format!("a=1; {TOKEN_COOKIE}={good}")), None)), Access::Granted);
-        // `forkrail curl` and the dashboard's page previews send it by its older name.
+        // `orbit curl` and the dashboard's page previews send it by its older name.
         assert_eq!(g.check(&ask(&with_cookie(&format!("{LEGACY_TOKEN_COOKIE}={good}")), None)), Access::Granted);
         assert_eq!(g.check(&ask(&HeaderMap::new(), None)), Access::Denied);
-        assert_eq!(gate.verify(&good, "shop-b9.forkrail.com", NOW).unwrap_err(), "for another host");
+        assert_eq!(gate.verify(&good, "shop-b9.apps.oopc.cc", NOW).unwrap_err(), "for another host");
         assert_eq!(gate.verify(&sign(&keypair(), member(HOST)), HOST, NOW).unwrap_err(), "bad signature");
         assert_eq!(gate.verify(&good, HOST, NOW + 3600).unwrap_err(), "expired");
         let mut c = member(HOST);
@@ -726,11 +728,11 @@ mod tests {
         for bad in ["%2F%2Fevil.com", "https%3A%2F%2Fevil.com", "%2F%5Cevil.com", "evil"] {
             assert_eq!(g.auth(HOST, Some(&format!("token={token}&path={bad}")), &jar, NOW).unwrap().1, "/", "{bad}");
         }
-        assert!(g.auth("shop-b9.forkrail.com", Some(&format!("token={token}")), &jar, NOW).is_err());
+        assert!(g.auth("shop-b9.apps.oopc.cc", Some(&format!("token={token}")), &jar, NOW).is_err());
         assert!(g.auth(HOST, None, &jar, NOW).is_err());
         assert_eq!(
             g.login_url(HOST, "/a b?x=1", &nh).unwrap(),
-            format!("https://dash.forkrail.com/protection?host=shop-a1.forkrail.com&path=%2Fa%20b%3Fx%3D1&nh={nh}")
+            format!("https://dash.apps.oopc.cc/protection?host=shop-a1.apps.oopc.cc&path=%2Fa%20b%3Fx%3D1&nh={nh}")
         );
     }
 
@@ -744,7 +746,7 @@ mod tests {
         let nonce = set.split(';').next().unwrap().split_once('=').unwrap().1.to_owned();
         assert_eq!(nonce.len(), 32);
         // Only the hash leaves the browser.
-        assert_eq!(nh, forkrail_common::hex(&Sha256::digest(nonce.as_bytes())));
+        assert_eq!(nh, orbit_common::hex(&Sha256::digest(nonce.as_bytes())));
         assert!(!nh.contains(&nonce));
         let mut claims = member(HOST);
         claims["nh"] = nh.clone().into();
@@ -766,8 +768,8 @@ mod tests {
         assert_eq!(g.check(&ask(&jar(&format!("{NONCE_COOKIE}={}", "f".repeat(32))), None)), Access::Denied);
         // Nor beside a nonce by the name from before `__Host-`, which another app of the install
         // could have set for the whole domain: the visitor signs in again.
-        assert_eq!(g.check(&ask(&jar(&format!("_forkrail_nonce={nonce}")), None)), Access::Denied);
-        assert!(auth(&with_cookie(&format!("_forkrail_nonce={nonce}"))).is_err());
+        assert_eq!(g.check(&ask(&jar(&format!("_orbit_nonce={nonce}")), None)), Access::Denied);
+        assert!(auth(&with_cookie(&format!("_orbit_nonce={nonce}"))).is_err());
         // Sign-ins begun in several tabs each keep their nonce, up to four.
         let mut held = here.clone();
         for _ in 0..5 {
@@ -792,7 +794,7 @@ mod tests {
         assert_eq!(g.check(&ask(&with_cookie(&format!("{TOKEN_COOKIE}={link}")), None)), Access::Granted);
         // A member's sign-in in the URL isn't a share link.
         let signed_in = sign(&key, member(HOST));
-        assert_eq!(g.check(&ask(&empty, Some(&format!("_forkrail_share={signed_in}")))), Access::NotFound);
+        assert_eq!(g.check(&ask(&empty, Some(&format!("_orbit_share={signed_in}")))), Access::NotFound);
     }
 
     #[test]
@@ -808,8 +810,8 @@ mod tests {
         assert_eq!(g.check(&Ask { client: inside, ..ask(&signed_in, None) }), Access::Granted);
         // Trusted IPs alone, on production.
         let prod = with(&key, Protection { scope: ProtectionScope::Off, trusted_ips: trusted(TrustedScope::Production), ..Protection::default() });
-        let g = guard(&prod, "shop.forkrail.com").unwrap();
-        let at_prod = |client: &str| g.check(&Ask { host: "shop.forkrail.com", client: client.parse().unwrap(), ..ask(&HeaderMap::new(), None) });
+        let g = guard(&prod, "shop.apps.oopc.cc").unwrap();
+        let at_prod = |client: &str| g.check(&Ask { host: "shop.apps.oopc.cc", client: client.parse().unwrap(), ..ask(&HeaderMap::new(), None) });
         assert_eq!((at_prod("10.0.0.1"), at_prod("8.8.8.8")), (Access::Granted, Access::NotFound));
     }
 
@@ -820,7 +822,7 @@ mod tests {
         let p = Protection {
             trusted_ips: trusted(TrustedScope::All),
             options_paths: vec!["/api/".into()],
-            bypass: vec![forkrail_common::hex(&Sha256::digest(secret.as_bytes()))],
+            bypass: vec![orbit_common::hex(&Sha256::digest(secret.as_bytes()))],
             ..Protection::default()
         };
         let g = guard(&with(&key, p), HOST).unwrap();
@@ -838,28 +840,28 @@ mod tests {
         assert_eq!(g.check(&Ask { path: "/api/x", ..ask(&empty, None) }), Access::NotFound);
         // The secret passes both layers, as a header, a query parameter or its cookie.
         let mut h = HeaderMap::new();
-        h.insert("x-forkrail-protection-bypass", HeaderValue::from_static("s3cret-for-ci"));
+        h.insert("x-orbit-protection-bypass", HeaderValue::from_static("s3cret-for-ci"));
         assert_eq!(g.check(&ask(&h, None)), Access::Granted);
         // Vercel's spelling too, for CI moved from it.
         let mut v = HeaderMap::new();
         v.insert("x-vercel-protection-bypass", HeaderValue::from_static("s3cret-for-ci"));
         assert_eq!(g.check(&ask(&v, None)), Access::Granted);
-        h.insert("x-forkrail-protection-bypass", HeaderValue::from_static("wrong"));
+        h.insert("x-orbit-protection-bypass", HeaderValue::from_static("wrong"));
         assert_eq!(g.check(&ask(&h, None)), Access::NotFound);
-        assert_eq!(g.check(&ask(&empty, Some("x-forkrail-protection-bypass=s3cret-for-ci"))), Access::Granted);
+        assert_eq!(g.check(&ask(&empty, Some("x-orbit-protection-bypass=s3cret-for-ci"))), Access::Granted);
         assert_eq!(g.check(&ask(&with_cookie(&format!("{BYPASS_COOKIE}={secret}")), None)), Access::Granted);
         // Keeping it as a cookie is a redirect, to the URL without those parameters.
         let Access::Redirect { cookie, location } =
-            g.check(&ask(&empty, Some("q=1&x-forkrail-protection-bypass=s3cret-for-ci&x-forkrail-set-bypass-cookie=samesitenone")))
+            g.check(&ask(&empty, Some("q=1&x-orbit-protection-bypass=s3cret-for-ci&x-orbit-set-bypass-cookie=samesitenone")))
         else {
             panic!("no redirect")
         };
         assert_eq!(location, "/p?q=1");
-        assert_eq!(cookie.to_str().unwrap(), "__Host-forkrail_bypass=s3cret-for-ci; Path=/; HttpOnly; Secure; SameSite=None");
+        assert_eq!(cookie.to_str().unwrap(), "__Host-orbit_bypass=s3cret-for-ci; Path=/; HttpOnly; Secure; SameSite=None");
         // Headers sent on every request: once the cookie holds the secret, no more redirects.
         let mut h = with_cookie(&format!("{BYPASS_COOKIE}={secret}"));
-        h.insert("x-forkrail-protection-bypass", HeaderValue::from_static("s3cret-for-ci"));
-        h.insert("x-forkrail-set-bypass-cookie", HeaderValue::from_static("true"));
+        h.insert("x-orbit-protection-bypass", HeaderValue::from_static("s3cret-for-ci"));
+        h.insert("x-orbit-set-bypass-cookie", HeaderValue::from_static("true"));
         assert_eq!(g.check(&ask(&h, None)), Access::Granted);
         h.remove(COOKIE);
         assert!(matches!(g.check(&ask(&h, None)), Access::Redirect { .. }));
@@ -868,9 +870,9 @@ mod tests {
     #[test]
     fn the_apps_never_see_our_cookies() {
         let mut h = HeaderMap::new();
-        h.append(COOKIE, HeaderValue::from_static("a=1; _forkrail_jwt=x.y.z; b=2"));
-        h.append(COOKIE, HeaderValue::from_static("_forkrail_bypass=s; __Host-forkrail_jwt=x.y.z"));
-        h.append(COOKIE, HeaderValue::from_static("__Host-forkrail_nonce=abc; c=3; __Host-forkrail_bypass=s; _forkrail_nonce=d"));
+        h.append(COOKIE, HeaderValue::from_static("a=1; _orbit_jwt=x.y.z; b=2"));
+        h.append(COOKIE, HeaderValue::from_static("_orbit_bypass=s; __Host-orbit_jwt=x.y.z"));
+        h.append(COOKIE, HeaderValue::from_static("__Host-orbit_nonce=abc; c=3; __Host-orbit_bypass=s; _orbit_nonce=d"));
         strip_cookies(&mut h);
         assert_eq!(h.get_all(COOKIE).iter().map(|v| v.to_str().unwrap()).collect::<Vec<_>>(), ["a=1; b=2", "c=3"]);
         let mut h = with_cookie("a=1");

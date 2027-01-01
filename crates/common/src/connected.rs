@@ -1,4 +1,4 @@
-//! A server of one's own that Forkrail Cloud sends visitors to. Its apps' addresses then lead to
+//! A server of one's own that Orbit Cloud sends visitors to. Its apps' addresses then lead to
 //! Cloud, which passes each request on to this server, or runs it elsewhere when the server has no
 //! time for it or doesn't answer. Nothing here does anything until someone connects the server.
 //!
@@ -16,27 +16,27 @@ pub use proofs::{command_pass, link_proof, link_proven, load_pass, logs_pass, ne
 
 /// Every header that's between Cloud and a server begins with it. None ever comes from a visitor or
 /// goes on to an app.
-pub const PREFIX: &str = "x-forkrail-cloud";
+pub const PREFIX: &str = "x-orbit-cloud";
 /// Cloud's pass (`pass`).
-pub const PASS: &str = "x-forkrail-cloud";
+pub const PASS: &str = "x-orbit-cloud";
 /// Which of the server's apps the request is for: a project, whose production it is then, or
 /// `project/deployment`.
-pub const APP: &str = "x-forkrail-cloud-app";
+pub const APP: &str = "x-orbit-cloud-app";
 /// The host the visitor asked for, and the visitor's address.
-pub const HOST: &str = "x-forkrail-cloud-host";
-pub const CLIENT: &str = "x-forkrail-cloud-client";
+pub const HOST: &str = "x-orbit-cloud-host";
+pub const CLIENT: &str = "x-orbit-cloud-client";
 /// The visitor's own `Cache-Control` and `Accept-Encoding`, if any: the request's are of the way
 /// between Cloud and the server, where nothing is to be kept, and more can be read.
-pub const CACHING: &str = "x-forkrail-cloud-cache-control";
-pub const ENCODING: &str = "x-forkrail-cloud-accept-encoding";
+pub const CACHING: &str = "x-orbit-cloud-cache-control";
+pub const ENCODING: &str = "x-orbit-cloud-accept-encoding";
 /// `1`: Cloud can run it elsewhere, so the server says at once when it has no time for it.
-pub const MAY_LEAVE: &str = "x-forkrail-cloud-may-leave";
+pub const MAY_LEAVE: &str = "x-orbit-cloud-may-leave";
 /// `1`: a visitor who has no state here yet (no cookie, no login), whom Cloud may send elsewhere
 /// before asking.
-pub const NEW: &str = "x-forkrail-cloud-new";
+pub const NEW: &str = "x-orbit-cloud-new";
 /// The request's id at Cloud. It has the same one here, so that what the app prints for it is found by
 /// it from there too.
-pub const REQUEST: &str = "x-forkrail-cloud-request";
+pub const REQUEST: &str = "x-orbit-cloud-request";
 
 /// The release that this program is of. It's the CLI's version: the other crates' own stay as they are.
 pub fn release() -> &'static str {
@@ -44,17 +44,17 @@ pub fn release() -> &'static str {
 }
 
 /// On every answer: how many in a thousand new visitors should go elsewhere from now on.
-pub const SHARE: &str = "x-forkrail-cloud-share";
+pub const SHARE: &str = "x-orbit-cloud-share";
 /// On an answer in place of the app's: why the request wasn't run (`busy`, `starting`, `unknown`,
 /// `failed`). Whatever it was, it can run elsewhere now.
-pub const REFUSED: &str = "x-forkrail-cloud-refused";
+pub const REFUSED: &str = "x-orbit-cloud-refused";
 /// `1`: the app hasn't answered yet. What follows is a line break now and then for as long as that
 /// takes, then one line of JSON (`LateHead`), then the answer's body.
-pub const LATE: &str = "x-forkrail-cloud-late";
+pub const LATE: &str = "x-orbit-cloud-late";
 /// How long the server had the request, in milliseconds: from its first line here until the app's answer
 /// began. Of the time Cloud waited, the rest was the way here and back. In a late answer it's in the
 /// `LateHead`.
-pub const TOOK: &str = "x-forkrail-cloud-took";
+pub const TOOK: &str = "x-orbit-cloud-took";
 
 /// Where Cloud's page about a server asks how busy it is (`load_pass`), every few seconds while someone
 /// looks at it. The router answers, so that nothing has to wake for it.
@@ -101,7 +101,7 @@ mod proofs {
 
     /// What a signature is over: what it's for, whose server, and until when (Unix seconds).
     fn message(what: &str, server: &str, until: u64) -> String {
-        format!("forkrail-cloud.{what}.{server}.{until}")
+        format!("orbit-cloud.{what}.{server}.{until}")
     }
 
     /// `<until>.<signature>`, with the private `key` (PKCS#8).

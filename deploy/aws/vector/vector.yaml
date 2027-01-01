@@ -15,7 +15,7 @@ data_dir: /var/lib/vector
 secret:
   creds:
     type: directory
-    path: /run/credentials/forkrail-vector.service
+    path: /run/credentials/orbit-vector.service
     remove_trailing_whitespace: true
 
 acknowledgements:
@@ -25,7 +25,7 @@ sources:
   router_log:
     type: file
     include:
-      - /var/log/forkrail/router.*.log
+      - /var/log/orbit/router.*.log
     read_from: beginning
     # On the first start, older hours are left to `analytics.sh backfill` from the S3 export.
     ignore_older_secs: 600
@@ -189,7 +189,7 @@ sinks:
     inputs: [requests]
     table: requests
     endpoint: "@ENDPOINT@"
-    database: forkrail
+    database: orbit
     auth: &auth
       strategy: basic
       user: ingest
@@ -213,7 +213,7 @@ sinks:
     inputs: [invocations]
     table: invocations
     endpoint: "@ENDPOINT@"
-    database: forkrail
+    database: orbit
     auth: *auth
     compression: gzip
     skip_unknown_fields: true
@@ -228,7 +228,7 @@ sinks:
     inputs: [app_logs]
     table: app_logs
     endpoint: "@ENDPOINT@"
-    database: forkrail
+    database: orbit
     auth: *auth
     compression: gzip
     skip_unknown_fields: true
@@ -243,7 +243,7 @@ sinks:
     inputs: [outgoing]
     table: outgoing
     endpoint: "@ENDPOINT@"
-    database: forkrail
+    database: orbit
     auth: *auth
     compression: gzip
     skip_unknown_fields: true
@@ -258,7 +258,7 @@ sinks:
     inputs: [web_events]
     table: web_events
     endpoint: "@ENDPOINT@"
-    database: forkrail
+    database: orbit
     auth: *auth
     compression: gzip
     skip_unknown_fields: true
@@ -276,7 +276,7 @@ sinks:
       enabled: false
     table: host_metrics
     endpoint: "@ENDPOINT@"
-    database: forkrail
+    database: orbit
     auth: *auth
     compression: gzip
     skip_unknown_fields: true
@@ -293,7 +293,7 @@ sinks:
     inputs: [events]
     table: router_events
     endpoint: "@ENDPOINT@"
-    database: forkrail
+    database: orbit
     auth: *auth
     compression: gzip
     skip_unknown_fields: true

@@ -1,6 +1,6 @@
-//! The builder's side of a remote build (remote.rs): what one invocation of `forkrail-builder`
+//! The builder's side of a remote build (remote.rs): what one invocation of `orbit-builder`
 //! (crates/builder) does with a `Job`. It reads its order and source through the job's presigned
-//! URLs, builds exactly as `forkrail build` does, with its lines going to the dashboard live, and
+//! URLs, builds exactly as `orbit build` does, with its lines going to the dashboard live, and
 //! writes its output and its log's copy the same way. It holds no AWS rights of its own.
 //!
 //! An execution environment builds one deployment at a time, but builds one after another, of any
@@ -34,9 +34,9 @@ use crate::remote::{CacheUrls, End, Ending, Job, Order, Outcome, Run, Timings};
 use crate::report::{self, Echo, Endpoint, Report};
 use crate::state::{DeploymentRecord, Failure, Status, Target, now_ms};
 
-/// The builder's scratch folder: Lambda's `/tmp`, unless `FORKRAIL_BUILDER_ROOT` names another
+/// The builder's scratch folder: Lambda's `/tmp`, unless `ORBIT_BUILDER_ROOT` names another
 /// (a test's own folder).
-pub const ROOT_ENV: &str = "FORKRAIL_BUILDER_ROOT";
+pub const ROOT_ENV: &str = "ORBIT_BUILDER_ROOT";
 /// How often a build looks at its record for a cancel.
 const CANCEL_POLL: Duration = Duration::from_secs(2);
 /// A build stops this long before the invocation's deadline, to write its output and log.
@@ -81,7 +81,7 @@ impl Builder {
         let (os, arch) = (std::env::consts::OS, std::env::consts::ARCH);
         let node = version("node", &["--version"]).trim_start_matches('v').to_owned();
         let py = version(&python, &["--version"]).trim_start_matches("Python ").to_owned();
-        let about = format!("Building in forkrail's builder: {memory}{os} {arch}, Node {node}, Python {py}");
+        let about = format!("Building in orbit's builder: {memory}{os} {arch}, Node {node}, Python {py}");
         let platform = format!("{os} {arch}, Node {}, Python {}", parts(&node, 1), parts(&py, 2));
         Ok(Self { http: Http::new()?, root, bootstrap, python, about, platform, last_build: Mutex::new(None) })
     }
@@ -319,7 +319,7 @@ impl Builder {
         .await;
         let Ok(Some(mut plan)) = planned else { return Keeps::default() };
         // A Next build's `.next/cache` goes in an archive of its own when the job names one; a job
-        // from an older forkrail doesn't, and it stays with the dependencies, as it was.
+        // from an older orbit doesn't, and it stays with the dependencies, as it was.
         let next = job.next_cache.as_ref().and_then(|urls| plan.split_next().map(|plan| (urls, plan)));
         if order.no_cache {
             report.info("build cache: not used (--no-cache); a new one is kept");
@@ -681,7 +681,7 @@ mod tests {
     const NEXT_PACKAGE: &str = r#"{"scripts": {"build": "next build"}, "dependencies": {"next": "16.4.6"}}"#;
 
     /// A preview's job for project `shop`, its caches at `url`; `next` false for a job from a
-    /// forkrail older than the Next archive.
+    /// orbit older than the Next archive.
     fn job(url: &str, next: bool) -> Job {
         let (own, production) = (format!("{url}/cache/shop/preview"), format!("{url}/cache/shop/production"));
         let urls = |name: &str| serde_json::json!({"read": [format!("{own}{name}"), format!("{production}{name}")], "write": format!("{own}{name}")});
@@ -722,7 +722,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_workspace_build_uses_shared_files_but_publishes_only_the_app() {
         use crate::source::{Archive, BuildSource, upload_archive};
-        use forkrail_common::statics::{Manifest, manifest_key};
+        use orbit_common::statics::{Manifest, manifest_key};
 
         let tmp = package::TempDir::new("workspace-build").unwrap();
         let repo = tmp.path().join("repo");

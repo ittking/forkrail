@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
-use forkrail_common::{
+use orbit_common::{
     BUSY_HEADER, CPU_HEADER, EndReason, Inflight, InvokePayload, LOGS_PATH, LOGS_TOKEN_HEADER, PROFILE_HEADER,
     PROFILE_REQUEST_HEADER, Preface, RSS_HEADER, RSS_PEAK_HEADER, RSS_START_HEADER, TrackedBody, WorkerReport,
     send_preface,
@@ -31,8 +31,8 @@ const LAST_LINES: Duration = Duration::from_secs(2);
 /// Time to write out the last answers before dropping the tunnel.
 const FLUSH: Duration = Duration::from_millis(20);
 
-const WORKER_HEADER: HeaderName = HeaderName::from_static("x-forkrail-worker");
-const SCHEDULE_HEADER: HeaderName = HeaderName::from_static(forkrail_common::schedules::SCHEDULE_HEADER);
+const WORKER_HEADER: HeaderName = HeaderName::from_static("x-orbit-worker");
+const SCHEDULE_HEADER: HeaderName = HeaderName::from_static(orbit_common::schedules::SCHEDULE_HEADER);
 
 /// `Authorization` for a schedule's run: `Bearer $CRON_SECRET` from this deployment's own
 /// environment, so the secret sent and the one the app checks are always the same deployment's.
@@ -41,13 +41,13 @@ fn cron_authorization() -> Option<HeaderValue> {
     static VALUE: std::sync::OnceLock<Option<HeaderValue>> = std::sync::OnceLock::new();
     VALUE
         .get_or_init(|| {
-            let secret = crate::userenv::var(forkrail_common::schedules::SECRET_ENV).filter(|s| !s.is_empty())?;
+            let secret = crate::userenv::var(orbit_common::schedules::SECRET_ENV).filter(|s| !s.is_empty())?;
             HeaderValue::from_str(&format!("Bearer {secret}")).ok()
         })
         .clone()
 }
-const ENV_HEADER: HeaderName = HeaderName::from_static("x-forkrail-env");
-const EDGE_CONFIG_HEADER: HeaderName = HeaderName::from_static(forkrail_common::edge_config::HEADER);
+const ENV_HEADER: HeaderName = HeaderName::from_static("x-orbit-env");
+const EDGE_CONFIG_HEADER: HeaderName = HeaderName::from_static(orbit_common::edge_config::HEADER);
 
 /// Compares secrets without stopping at the first difference.
 pub(crate) fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
@@ -189,15 +189,15 @@ pub async fn run(payload: InvokePayload, deadline: SystemTime, app: App) -> Resu
                 }
                 // The router has the program end (`daemon.rs`). Answered once it has.
                 if let Some(daemon) = app.daemon() {
-                    let told = req.uri().path() == forkrail_common::daemons::STOP_PATH && req.headers().get(LOGS_TOKEN_HEADER).is_some_and(|t| constant_time_eq(t.as_bytes(), token.as_bytes()));
+                    let told = req.uri().path() == orbit_common::daemons::STOP_PATH && req.headers().get(LOGS_TOKEN_HEADER).is_some_and(|t| constant_time_eq(t.as_bytes(), token.as_bytes()));
                     if told {
                         daemon.stop().await;
                     }
                     return Ok::<_, Error>(crate::app::empty(if told { StatusCode::NO_CONTENT } else { StatusCode::NOT_FOUND }).map(|body| TrackedBody::new(body, None)));
                 }
                 // The router's stream for Next.js's cache (`nextcache.rs`): not a request either.
-                if req.uri().path() == forkrail_common::nextcache::PATH
-                    && req.headers().get(forkrail_common::nextcache::TOKEN_HEADER).is_some_and(|t| constant_time_eq(t.as_bytes(), token.as_bytes()))
+                if req.uri().path() == orbit_common::nextcache::PATH
+                    && req.headers().get(orbit_common::nextcache::TOKEN_HEADER).is_some_and(|t| constant_time_eq(t.as_bytes(), token.as_bytes()))
                 {
                     let body = TrackedBody::new(nextcache::attach(req.into_body(), closing), None);
                     return Ok::<_, Error>(Response::new(body));
@@ -274,7 +274,7 @@ pub async fn run(payload: InvokePayload, deadline: SystemTime, app: App) -> Resu
                     }
                 }
                 // Its small pieces go together: the router may leave them unread for a slow visitor.
-                let body = forkrail_common::gather::Gather::sending(body).boxed();
+                let body = orbit_common::gather::Gather::sending(body).boxed();
                 Ok::<_, Error>(Response::from_parts(parts, TrackedBody::new(body, Some(guard))))
             }
         })
@@ -282,11 +282,11 @@ pub async fn run(payload: InvokePayload, deadline: SystemTime, app: App) -> Resu
     let mut conn = Box::pin(
         http2::Builder::new(TokioExecutor::new())
             // Two more, for the log stream and the cache stream, and the sockets beside them.
-            .max_concurrent_streams(payload.max_inflight + 2 + forkrail_common::websocket::MAX_PER_WORKER as u32)
-            .max_header_list_size(forkrail_common::TUNNEL_MAX_HEADER_LIST)
+            .max_concurrent_streams(payload.max_inflight + 2 + orbit_common::websocket::MAX_PER_WORKER as u32)
+            .max_header_list_size(orbit_common::TUNNEL_MAX_HEADER_LIST)
             .enable_connect_protocol()
-            // Room for many sockets' small frames at once (`forkrail_common::websocket`).
-            .initial_connection_window_size(forkrail_common::TUNNEL_CONNECTION_WINDOW)
+            // Room for many sockets' small frames at once (`orbit_common::websocket`).
+            .initial_connection_window_size(orbit_common::TUNNEL_CONNECTION_WINDOW)
             .serve_connection(TokioIo::new(stream), service),
     );
 

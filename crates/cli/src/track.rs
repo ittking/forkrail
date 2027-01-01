@@ -21,7 +21,7 @@ use crate::source::{Archive, BuildSource};
 use crate::state::{self, DeploymentRecord, Failure, GitCommit, HookRef, LogInfo, Project, Status, Summary, Via, now_rfc3339, now_rfc3339_ms};
 
 /// Overrides the install's dashboard address for builds' live logs (a local dashboard, a preview).
-pub const DASHBOARD_ENV: &str = "FORKRAIL_DASHBOARD_URL";
+pub const DASHBOARD_ENV: &str = "ORBIT_DASHBOARD_URL";
 
 /// What's known about a deployment before it's built.
 pub struct Begin {
@@ -74,7 +74,7 @@ pub fn log_key(project: &str, id: &str) -> String {
 
 /// Where the dashboard takes deployment `id`'s lines, if the install has a dashboard.
 pub fn endpoint_url(dashboard: Option<&str>, id: &str) -> Option<String> {
-    use forkrail_common::boxes::{BUILD_API_PORT, HOST_ADDRESS};
+    use orbit_common::boxes::{BUILD_API_PORT, HOST_ADDRESS};
     // A server's own build queue takes them there: not by way of the dashboard's address, which has
     // a certificate that nobody knows until the first real one.
     let here = || crate::place::on_server().then(|| format!("http://{HOST_ADDRESS}:{BUILD_API_PORT}"));
@@ -89,7 +89,7 @@ pub async fn begin(ctx: &Ctx, dest: &Destination, id: &str, how: Begin) -> Resul
     crate::events::deployment(ctx, crate::events::DEPLOYMENT_CREATED, &record).await;
     let endpoint = endpoint_url(dest.settings.dashboard.as_deref(), id).map(|url| Endpoint { url, key });
     if endpoint.is_none() {
-        eprintln!("note: the install has no dashboard address (`forkrail dashboard URL`), so the build log is kept only when the deployment ends");
+        eprintln!("note: the install has no dashboard address (`orbit dashboard URL`), so the build log is kept only when the deployment ends");
     }
     let log = Report::start(endpoint, mask, echo);
     Ok(Tracked { id: id.to_owned(), project: dest.project.clone(), log })
@@ -105,7 +105,7 @@ pub async fn create(ctx: &Ctx, dest: &Destination, id: &str, how: Begin) -> Resu
 
 /// `create`, with the record made.
 async fn insert(ctx: &Ctx, dest: &Destination, id: &str, how: Begin) -> Result<(String, DeploymentRecord)> {
-    let key = forkrail_common::random_hex(32);
+    let key = orbit_common::random_hex(32);
     let created = now_rfc3339();
     let record = DeploymentRecord {
         id: id.to_owned(),
@@ -117,7 +117,7 @@ async fn insert(ctx: &Ctx, dest: &Destination, id: &str, how: Begin) -> Result<(
         via: Some(how.via),
         building_at: Some(now_rfc3339_ms()),
         ended_at: None,
-        log: Some(LogInfo { key_sha256: forkrail_common::hex(&Sha256::digest(key.as_bytes())), ..Default::default() }),
+        log: Some(LogInfo { key_sha256: orbit_common::hex(&Sha256::digest(key.as_bytes())), ..Default::default() }),
         function: dest.function.clone(),
         version: String::new(),
         runtime: String::new(),

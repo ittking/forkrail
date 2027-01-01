@@ -11,8 +11,8 @@
  * account gets the rest.
  *
  * The rest of the account's use comes from its bill (server/account-use.ts):
- * each whole day's use of the kind, less what forkrail measured of its own that
- * day. Anything forkrail doesn't measure (a load test's function time, say)
+ * each whole day's use of the kind, less what orbit measured of its own that
+ * day. Anything orbit doesn't measure (a load test's function time, say)
  * counts with the rest: it took its part of the allowance all the same. The
  * days the bill doesn't have yet, and the rest of the month, run on at the
  * pace so far.
@@ -62,7 +62,7 @@ export const ALLOWANCES: AllowanceSpec[] = [
   { key: 'queue-requests', label: 'Queue messages', items: ['jobs', 'running'], unit: 'requests', limit: 1_000_000, price: 0.4 / 1e6, about: '1 million requests a month' },
   { key: 'schedules', label: 'Messages due later', items: ['jobs'], unit: 'requests', limit: 14_000_000, price: 1 / 1e6, about: '14 million a month' },
   { key: 'key-requests', label: 'Key requests', items: ['storage-requests', 'running'], unit: 'requests', limit: 20_000, price: 3 / 1e6, about: '20,000 a month' },
-  { key: 'own-logs', label: "forkrail's own logs", items: ['running'], unit: 'gb', limit: 5, price: 0.5, about: '5 GB a month' },
+  { key: 'own-logs', label: "orbit's own logs", items: ['running'], unit: 'gb', limit: 5, price: 0.5, about: '5 GB a month' },
   { key: 'database-storage', label: 'Database storage', items: ['database-storage'], unit: 'gb-months', limit: 25, price: 0.25, steady: true, about: '25 GB a month of records, without backups' },
 ]
 

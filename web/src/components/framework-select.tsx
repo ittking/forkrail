@@ -6,7 +6,7 @@ import { cn } from '#/lib/utils'
 import { FrameworkMark, hasMark } from './logos'
 
 /**
- * A project's framework preset: found from its files (`AUTO`), or one of forkrail's presets by
+ * A project's framework preset: found from its files (`AUTO`), or one of orbit's presets by
  * group, each with its mark. `auto` names the AUTO choice; null leaves it out (a project whose
  * production shows what was found picks that preset instead). `found` is the slug the files were
  * found to be, shown as the AUTO choice.

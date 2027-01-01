@@ -1,5 +1,5 @@
-//! A project's default firewall rules (forkrail-common `default_rules`), as the dashboard's
-//! Firewall → Rule Settings and `forkrail firewall defaults` show them, and as its members turn
+//! A project's default firewall rules (orbit-common `default_rules`), as the dashboard's
+//! Firewall → Rule Settings and `orbit firewall defaults` show them, and as its members turn
 //! them on and off. A change is written into the routing table (`projects.<name>.default_rules`)
 //! and applies at once on every router, as attack mode and the DDoS limits do: there's no draft
 //! to publish.
@@ -13,9 +13,9 @@
 //! A child of `firewall`.
 
 use anyhow::{Result, bail};
-use forkrail_common::default_rules::{DEFAULT_RULES, DefaultRules, as_rule, log_id};
-use forkrail_common::firewall::Config;
-use forkrail_common::routes::Routes;
+use orbit_common::default_rules::{DEFAULT_RULES, DefaultRules, as_rule, log_id};
+use orbit_common::firewall::Config;
+use orbit_common::routes::Routes;
 use serde_json::{Value, json};
 
 /// `project`'s choices as they stand: its routing's, or the list as it comes for a `new` project
@@ -72,7 +72,7 @@ pub fn set_all(routes: &mut Routes, project: &str, on: bool, actor: Option<Strin
 /// deployment ready yet, so they are).
 pub fn set(routes: &mut Routes, project: &str, id: &str, on: bool, new: bool, actor: Option<String>, now: String) -> Result<()> {
     let Some(mut choices) = effective(routes, project, new) else {
-        bail!("{project}'s default rules are off: turn them on first (forkrail firewall defaults on)");
+        bail!("{project}'s default rules are off: turn them on first (orbit firewall defaults on)");
     };
     choices.set(id, on).map_err(anyhow::Error::msg)?;
     choices.changed_by = actor;
@@ -140,7 +140,7 @@ mod tests {
         set_all(&mut routes, "old", false, Some("bob".into()), "t".into()).unwrap();
         let v = view(&routes, "old", false);
         assert!(v["on"] == false && !rule_on(&v, "script_files") && v["changed_by"] == "bob");
-        assert!(forkrail_common::default_rules::of_project(routes.projects["old"].default_rules.as_ref()).is_empty());
+        assert!(orbit_common::default_rules::of_project(routes.projects["old"].default_rules.as_ref()).is_empty());
         set_all(&mut routes, "old", true, None, "t".into()).unwrap();
         assert!(rule_on(&view(&routes, "old", false), "script_files"));
     }

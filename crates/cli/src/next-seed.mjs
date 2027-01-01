@@ -1,4 +1,4 @@
-// The build's prerenders as the seed of forkrail's Next.js cache (N2).
+// The build's prerenders as the seed of orbit's Next.js cache (N2).
 //
 // Run by the builder after `next build`, in the folder Next's server runs from (the standalone
 // folder): reads every prerendered page, route handler answer and fallback shell the build left
@@ -7,7 +7,7 @@
 // store, exactly as the worker's handler would write it (`next-cache.mjs`, beside this file):
 //
 //   <out>/index.json            { v: 1, built_ms, entries: [<key hash>, ...] }
-//   <out>/<key hash>            a page as the router keeps one (`forkrail_common::nextcache`)
+//   <out>/<key hash>            a page as the router keeps one (`orbit_common::nextcache`)
 //
 // The builder uploads <out> to `static/next-seed/<deployment>/` in each region's bucket; the
 // router reads an entry the first time it's asked for. The prerendered files then needn't ship in
@@ -23,7 +23,7 @@ import path from 'node:path';
 
 import { entryBody, fromNext } from './next-cache.mjs';
 
-const MAGIC = 'forkrail-response 1\n';
+const MAGIC = 'orbit-response 1\n';
 const MAX_PAGE_BYTES = 20 << 20;
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 const exists = (file) => fs.existsSync(file);
@@ -46,9 +46,9 @@ export function encodePage({ scope, keyHash, status, storedMs, rev, headers, tag
   const meta = { status, stored_ms: storedMs, fresh_until: freshUntil === null ? null : Math.floor(freshUntil), group: null, deployment: scope, hash };
   const lines = [];
   for (const [name, value] of headers) {
-    if (storableHeader(name, value) && name !== 'x-forkrail-next' && name !== 'vercel-cache-tag') lines.push(Buffer.from(`${name}\0${value}\n`));
+    if (storableHeader(name, value) && name !== 'x-orbit-next' && name !== 'vercel-cache-tag') lines.push(Buffer.from(`${name}\0${value}\n`));
   }
-  lines.push(Buffer.from('x-forkrail-next\x001\n'));
+  lines.push(Buffer.from('x-orbit-next\x001\n'));
   const kept = [...new Set(tags.map(storableTag).filter(Boolean))].slice(0, 128);
   if (kept.length) lines.push(Buffer.from(`vercel-cache-tag\0${kept.join(',')}\n`));
   return Buffer.concat([Buffer.from(MAGIC), Buffer.from(`${JSON.stringify(meta)}\n`), ...lines, Buffer.from('\n'), ...body]);
@@ -153,7 +153,7 @@ export async function seed({ appDir, outDir, deployment, distDir = '.next' }) {
     try {
       found = await cache.get(key, { kind, kindHint: kind === 'PAGES' ? 'pages' : 'app', isRoutePPREnabled: ppr(route), isFallback: fallback, tags: [], softTags: [] });
     } catch (error) {
-      console.error(`forkrail: ${key}: Next's cache couldn't read it: ${error?.message ?? error}`);
+      console.error(`orbit: ${key}: Next's cache couldn't read it: ${error?.message ?? error}`);
     }
     if (!found?.value) {
       skipped++;
@@ -197,7 +197,7 @@ if (process.argv[1] && real(process.argv[1]) === real(new URL(import.meta.url).p
   seed({ appDir: path.resolve(appDir), outDir: path.resolve(outDir), deployment, distDir }).then(
     (summary) => console.log(JSON.stringify(summary)),
     (error) => {
-      console.error(`forkrail: seeding Next.js's cache failed: ${error?.stack ?? error}`);
+      console.error(`orbit: seeding Next.js's cache failed: ${error?.stack ?? error}`);
       process.exit(1);
     },
   );

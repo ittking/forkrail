@@ -70,7 +70,7 @@ export const Route = createFileRoute('/_app/projects/$project/settings')({
   component: SettingsPage,
 })
 
-/** forkrail's defaults, for a project that sets nothing. */
+/** orbit's defaults, for a project that sets nothing. */
 const DEFAULTS = { memoryMb: DEFAULT_MEMORY_MB, maxDurationS: 300, concurrent: true }
 
 function SettingsPage() {
@@ -98,7 +98,7 @@ function SettingsPage() {
     { label: t('project.build'), section: 'build' },
     // On a server an app is a running program, not a function.
     ...(site ? [] : [{ label: onServer ? t('project.resources') : t('project.functions'), section: 'functions' as const }]),
-    // A server's own dashboard comes with each upgrade of forkrail, not from a repository.
+    // A server's own dashboard comes with each upgrade of orbit, not from a repository.
     ...(onServer && project === DASHBOARD_PROJECT ? [] : [{ label: t('nav.git'), section: 'git' as const }]),
     { label: t('nav.deployments'), section: 'deployments' },
     { label: t('project.deploymentProtection'), section: 'protection' },
@@ -128,7 +128,7 @@ function SettingsPage() {
                 key={`name:${p.title ?? ''}`}
                 project={p.name}
                 title={p.title}
-                base={data.domains.find((d) => d.kind === 'forkrail' && d.name.startsWith(`${p.name}.`))?.name.slice(p.name.length + 1) ?? null}
+                base={data.domains.find((d) => d.kind === 'orbit' && d.name.startsWith(`${p.name}.`))?.name.slice(p.name.length + 1) ?? null}
               />
 
               <SettingCard

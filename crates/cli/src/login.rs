@@ -1,6 +1,6 @@
-//! Signing this machine in to an install: `forkrail login`, for people who have no AWS credentials
+//! Signing this machine in to an install: `orbit login`, for people who have no AWS credentials
 //! and need none. The install's dashboard is also its API (api.rs); a login is a token for it, kept
-//! in `~/.config/forkrail/auth.json`, readable by its owner only.
+//! in `~/.config/orbit/auth.json`, readable by its owner only.
 //!
 //! The login itself goes through the browser without anything secret passing through it. This
 //! machine asks the dashboard to begin and gets a secret it keeps and a short code it shows; it
@@ -8,7 +8,7 @@
 //! install's team) says yes; meanwhile this machine asks until the answer is in, and gets its
 //! token. It works over SSH too: open the address on any machine and check the code.
 //!
-//! `FORKRAIL_TOKEN` (with `FORKRAIL_API`, or the address a login saved) is used instead of the
+//! `ORBIT_TOKEN` (with `ORBIT_API`, or the address a login saved) is used instead of the
 //! file, for a machine nobody sits at.
 
 use std::io::{IsTerminal, Write};
@@ -25,8 +25,8 @@ use crate::config;
 use crate::deploy::log;
 use crate::fetch::Http;
 
-pub const TOKEN_ENV: &str = "FORKRAIL_TOKEN";
-pub const API_ENV: &str = "FORKRAIL_API";
+pub const TOKEN_ENV: &str = "ORBIT_TOKEN";
+pub const API_ENV: &str = "ORBIT_API";
 
 /// A login, as it's kept.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -115,11 +115,11 @@ pub fn resolve(env: impl Fn(&str) -> Option<String>, file: Option<Saved>) -> Res
 
 /// A dashboard's address as it's kept: `https://host`, without a path. Plain http only for this
 /// machine itself (a dashboard in development): a token must not cross a network unencrypted.
-/// `cloud` is Forkrail Cloud's.
+/// `orbit` is OOPC Orbit's.
 pub fn clean_api(url: &str) -> Result<String> {
     let url = url.trim().trim_end_matches('/');
-    if url.eq_ignore_ascii_case("cloud") {
-        return Ok(CLOUD.to_owned());
+    if url.eq_ignore_ascii_case("orbit") {
+        return Ok(OOPC_CONSOLE.to_owned());
     }
     let url = if url.contains("://") { url.to_owned() } else { format!("https://{url}") };
     let uri: hyper::Uri = url.parse().with_context(|| format!("{url} isn't an address"))?;
@@ -176,10 +176,10 @@ fn machine() -> String {
     named.filter(|n| !n.is_empty()).or_else(|| std::env::var("HOSTNAME").ok()).unwrap_or_else(|| "a terminal".to_owned())
 }
 
-/// Forkrail Cloud's dashboard: where a login goes only when it's asked for by name (`cloud`).
-pub const CLOUD: &str = "https://dashboard.forkrail.com";
+/// OOPC Orbit's dashboard: where a login goes only when it's asked for by name (`orbit`).
+pub const OOPC_CONSOLE: &str = "https://console.orbit.oopc.cc";
 
-/// The dashboard a login goes to: the one named, else `FORKRAIL_API`, else the one signed in to
+/// The dashboard a login goes to: the one named, else `ORBIT_API`, else the one signed in to
 /// last. None when nothing says which: every install has its own, so the person is asked.
 pub fn dashboard_for(url: Option<String>) -> Result<Option<String>> {
     let named = url.or_else(|| std::env::var(API_ENV).ok().filter(|v| !v.trim().is_empty()));
@@ -188,11 +188,11 @@ pub fn dashboard_for(url: Option<String>) -> Result<Option<String>> {
 
 /// Ask the person at this terminal which dashboard to sign in to.
 fn ask_dashboard() -> Result<String> {
-    const WHICH: &str = "which dashboard? Your own install's: `forkrail login https://dashboard.example.com`. Forkrail Cloud: `forkrail login cloud`";
+    const WHICH: &str = "which dashboard? Your own install's: `orbit login https://dashboard.example.com`. OOPC Orbit: `orbit login orbit`";
     if !std::io::stdin().is_terminal() {
         bail!("{WHICH}");
     }
-    eprint!("Your install's dashboard (https://dashboard.example.com), or cloud for Forkrail Cloud: ");
+    eprint!("Your install's dashboard (https://dashboard.example.com), or orbit for OOPC Orbit: ");
     std::io::stderr().flush()?;
     let mut line = String::new();
     std::io::stdin().read_line(&mut line).context("reading the answer")?;
@@ -220,7 +220,7 @@ pub async fn begin(api: &str) -> Result<Pending> {
     if status != 200 {
         bail!("{api} didn't begin a login: {}", refusal(status, &body));
     }
-    let begun: Begun = serde_json::from_slice(&body).with_context(|| format!("{api} isn't a forkrail dashboard, or is an older one"))?;
+    let begun: Begun = serde_json::from_slice(&body).with_context(|| format!("{api} isn't a orbit dashboard, or is an older one"))?;
     Ok(Pending {
         api: api.to_owned(),
         device_code: begun.device_code,
@@ -251,7 +251,7 @@ pub async fn poll(pending: &Pending) -> Result<Option<(Saved, String)>> {
     Ok(Some((saved, granted.user.role)))
 }
 
-/// `forkrail login [URL]`.
+/// `orbit login [URL]`.
 pub async fn login(url: Option<String>, no_browser: bool) -> Result<()> {
     let api = match dashboard_for(url)? {
         Some(api) => api,
@@ -272,7 +272,7 @@ pub async fn login(url: Option<String>, no_browser: bool) -> Result<()> {
     let (saved, role) = loop {
         tokio::time::sleep(pending.every).await;
         if Instant::now() > pending.until {
-            bail!("nobody answered in time: run `forkrail login` again");
+            bail!("nobody answered in time: run `orbit login` again");
         }
         if let Some(signed) = poll(&pending).await? {
             break signed;
@@ -281,11 +281,11 @@ pub async fn login(url: Option<String>, no_browser: bool) -> Result<()> {
     let path = path().context(config::NOWHERE)?;
     let role = if role.is_empty() { String::new() } else { format!(" ({role})") };
     log(&format!("signed in to {api} as {}{role}, in {}", saved.login, if saved.team.is_empty() { "its team" } else { saved.team.as_str() }));
-    log(&format!("kept in {}; `forkrail logout` signs this terminal out", path.display()));
+    log(&format!("kept in {}; `orbit logout` signs this terminal out", path.display()));
     Ok(())
 }
 
-/// `forkrail logout`: end the token at the dashboard, then forget it here.
+/// `orbit logout`: end the token at the dashboard, then forget it here.
 pub async fn logout() -> Result<()> {
     let Some(saved) = load()? else {
         log("this terminal isn't signed in");
@@ -296,7 +296,7 @@ pub async fn logout() -> Result<()> {
     let ended = Http::new()?.exchange(Method::POST, &url, &[("authorization", authorization.as_str())], None).await;
     forget()?;
     if let Some(path) = last_path() {
-        // Only so that `forkrail login` needn't ask which.
+        // Only so that `orbit login` needn't ask which.
         let _ = std::fs::write(path, &saved.api);
     }
     match ended {
@@ -318,8 +318,8 @@ mod tests {
         assert_eq!(clean_api("app.example.com").unwrap(), "https://app.example.com");
         assert_eq!(clean_api("http://localhost:3043").unwrap(), "http://localhost:3043");
         assert_eq!(clean_api("http://127.0.0.1:3043/").unwrap(), "http://127.0.0.1:3043");
-        // `cloud` alone names Forkrail Cloud: an address that begins so is an address.
-        assert_eq!(clean_api("cloud").unwrap(), CLOUD);
+        // `orbit` alone names OOPC Orbit: an address that begins so is an address.
+        assert_eq!(clean_api("orbit").unwrap(), OOPC_CONSOLE);
         assert_eq!(clean_api("cloud.example.com").unwrap(), "https://cloud.example.com");
         for bad in ["http://app.example.com", "https://app.example.com/api", "ftp://x", "https://app.example.com?x=1", ""] {
             assert!(clean_api(bad).is_err(), "{bad}");

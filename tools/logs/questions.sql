@@ -13,7 +13,7 @@
 -- until=@us0
 SELECT toUnixTimestamp64Micro(time) AS us, request, status, method, path, query, host,
     total_ms, queue_ms, attempts, outcome, router_region, region, worker
-    FROM forkrail.requests
+    FROM orbit.requests
     WHERE project = {project:String}
     AND time > fromUnixTimestamp64Micro({since:Int64}, 'UTC') AND time < fromUnixTimestamp64Micro({until:Int64}, 'UTC')
     AND status BETWEEN {lo:UInt16} AND {hi:UInt16}
@@ -30,7 +30,7 @@ SELECT toUnixTimestamp64Micro(time) AS us, request, status, method, path, query,
 -- until=@us0
 SELECT toUnixTimestamp64Micro(time) AS us, request, status, method, path, query, host,
     total_ms, queue_ms, attempts, outcome, router_region, region, worker
-    FROM forkrail.requests
+    FROM orbit.requests
     WHERE project = {project:String}
     AND time > fromUnixTimestamp64Micro({since:Int64}, 'UTC') AND time < fromUnixTimestamp64Micro({until:Int64}, 'UTC')
     AND status BETWEEN {lo:UInt16} AND {hi:UInt16}
@@ -42,7 +42,7 @@ SELECT toUnixTimestamp64Micro(time) AS us, request, status, method, path, query,
 -- ids=@ids
 -- lo=@us-86400
 -- project=shop
-SELECT request, count() AS lines, countIf(level = 'error') AS errors FROM forkrail.app_logs
+SELECT request, count() AS lines, countIf(level = 'error') AS errors FROM orbit.app_logs
     WHERE project = {project:String}
     AND time >= fromUnixTimestamp64Micro({lo:Int64}, 'UTC') AND time <= fromUnixTimestamp64Micro({hi:Int64}, 'UTC')
     AND request IN {ids:Array(String)}
@@ -56,7 +56,7 @@ SELECT request, count() AS lines, countIf(level = 'error') AS errors FROM forkra
 -- since=@us-86400
 -- until=@us0
 SELECT toUnixTimestamp64Micro(time) AS us, stream, level, request, worker, line
-    FROM forkrail.app_logs
+    FROM orbit.app_logs
     WHERE project = {project:String}
     AND time > fromUnixTimestamp64Micro({since:Int64}, 'UTC') AND time < fromUnixTimestamp64Micro({until:Int64}, 'UTC')
     AND ({search:String} = '' OR positionCaseInsensitive(line, {search:String}) > 0)
@@ -69,7 +69,7 @@ SELECT toUnixTimestamp64Micro(time) AS us, stream, level, request, worker, line
 -- since=@us-86400
 -- until=@us0
 SELECT toUnixTimestamp64Micro(time) AS us, stream, level, request, worker, line
-    FROM forkrail.app_logs
+    FROM orbit.app_logs
     WHERE project = {project:String}
     AND time > fromUnixTimestamp64Micro({since:Int64}, 'UTC') AND time < fromUnixTimestamp64Micro({until:Int64}, 'UTC')
     AND ({search:String} = '' OR positionCaseInsensitive(line, {search:String}) > 0)
@@ -79,7 +79,7 @@ SELECT toUnixTimestamp64Micro(time) AS us, stream, level, request, worker, line
 -- id=@request
 -- project=shop
 -- since=@us-86400
-SELECT toUnixTimestamp64Micro(time) AS us, * EXCEPT (time) FROM forkrail.requests
+SELECT toUnixTimestamp64Micro(time) AS us, * EXCEPT (time) FROM orbit.requests
     WHERE project = {project:String} AND time > fromUnixTimestamp64Micro({since:Int64}, 'UTC') AND request = {id:String}
     LIMIT 1;
 
@@ -90,7 +90,7 @@ SELECT toUnixTimestamp64Micro(time) AS us, * EXCEPT (time) FROM forkrail.request
 -- worker=@worker
 SELECT toUnixTimestamp64Micro(time) AS us, memory_mb, duration_ms, result, hedge, connect_ms, env,
     env_invocations, requests, app_start_ms, rss_peak_kb, retired
-    FROM forkrail.invocations
+    FROM orbit.invocations
     WHERE project = {project:String} AND time >= fromUnixTimestamp64Micro({at:Int64}, 'UTC')
     AND time < fromUnixTimestamp64Micro({until:Int64}, 'UTC') AND worker = {worker:String}
     LIMIT 1;
@@ -101,7 +101,7 @@ SELECT toUnixTimestamp64Micro(time) AS us, memory_mb, duration_ms, result, hedge
 -- lo=@us-86400
 -- project=shop
 SELECT toUnixTimestamp64Micro(time) AS us, method, host, path, query, status, duration_ms, bytes, error
-    FROM forkrail.outgoing
+    FROM orbit.outgoing
     WHERE project = {project:String}
     AND time >= fromUnixTimestamp64Micro({lo:Int64}, 'UTC') AND time <= fromUnixTimestamp64Micro({hi:Int64}, 'UTC')
     AND request = {id:String}
@@ -115,7 +115,7 @@ SELECT toUnixTimestamp64Micro(time) AS us, method, host, path, query, status, du
 -- project=shop
 -- start=@us-86400
 -- worker=@worker
-SELECT toUnixTimestamp64Micro(time) AS us, stream, level, request, worker, line FROM forkrail.app_logs
+SELECT toUnixTimestamp64Micro(time) AS us, stream, level, request, worker, line FROM orbit.app_logs
     WHERE project = {project:String}
     AND time >= fromUnixTimestamp64Micro({lo:Int64}, 'UTC') AND time <= fromUnixTimestamp64Micro({hi:Int64}, 'UTC')
     AND (request = {id:String}
@@ -133,7 +133,7 @@ SELECT sum(r.requests) AS requests,
     sum(r.waited_cold) AS waited_cold, sum(r.client_gone) AS client_gone,
     arrayMap(x -> if(isNaN(x), 0, x), quantilesTDigestMerge(0.5, 0.75, 0.95, 0.99)(r.duration)) AS q,
     toUnixTimestamp(min(r.minute)) * 1000000 AS first
-    FROM forkrail.requests_1m AS r
+    FROM orbit.requests_1m AS r
     WHERE r.project = {project:String} AND r.minute >= toStartOfMinute(fromUnixTimestamp64Micro({since:Int64}, 'UTC'))
     AND r.entry = 'https';
 
@@ -144,7 +144,7 @@ SELECT sum(i.invocations) AS invocations, sum(i.cold) AS cold, sum(i.hedges) AS 
     sum(i.served_nothing) AS served_nothing, sum(i.failed) AS failed, sum(i.throttled) AS throttled,
     sum(i.duration_ms * i.memory_mb) / 1024 / 1000 AS gb_s, sum(i.duration_ms) / 1000 AS open_s,
     sum(i.requests) AS requests, arrayMap(x -> if(isNaN(x), 0, x), quantilesTDigestMerge(0.5, 0.95)(i.connect_ms)) AS connect
-    FROM forkrail.invocations_1h AS i
+    FROM orbit.invocations_1h AS i
     WHERE i.project = {project:String} AND i.hour >= toStartOfHour(fromUnixTimestamp64Micro({since:Int64}, 'UTC'));
 
 -- observe.rs:604
@@ -152,7 +152,7 @@ SELECT sum(i.invocations) AS invocations, sum(i.cold) AS cold, sum(i.hedges) AS 
 -- since=@us-86400
 SELECT r.router_region AS router_region, sum(r.requests) AS requests,
     arrayMap(x -> if(isNaN(x), 0, x), quantilesTDigestMerge(0.5, 0.95)(r.duration)) AS q
-    FROM forkrail.requests_1m AS r
+    FROM orbit.requests_1m AS r
     WHERE r.project = {project:String} AND r.minute >= toStartOfMinute(fromUnixTimestamp64Micro({since:Int64}, 'UTC'))
     AND r.entry = 'https'
     GROUP BY router_region ORDER BY requests DESC;
@@ -163,7 +163,7 @@ SELECT r.router_region AS router_region, sum(r.requests) AS requests,
 SELECT toUnixTimestamp(toStartOfHour(r.minute)) * 1000000 AS at, sum(r.requests) AS requests,
     sumIf(r.requests, r.status >= 500) AS errors, sum(r.bytes_out) AS bytes_out,
     arrayMap(x -> if(isNaN(x), 0, x), quantilesTDigestMerge(0.5, 0.95)(r.duration)) AS q
-    FROM forkrail.requests_1m AS r
+    FROM orbit.requests_1m AS r
     WHERE r.project = {project:String} AND r.minute >= toStartOfMinute(fromUnixTimestamp64Micro({since:Int64}, 'UTC'))
     AND r.entry = 'https'
     GROUP BY at ORDER BY at;
@@ -174,7 +174,7 @@ SELECT toUnixTimestamp(toStartOfHour(r.minute)) * 1000000 AS at, sum(r.requests)
 SELECT toUnixTimestamp(toStartOfDay(r.minute)) * 1000000 AS at, sum(r.requests) AS requests,
     sumIf(r.requests, r.status >= 500) AS errors, sum(r.bytes_out) AS bytes_out,
     arrayMap(x -> if(isNaN(x), 0, x), quantilesTDigestMerge(0.5, 0.95)(r.duration)) AS q
-    FROM forkrail.requests_1m AS r
+    FROM orbit.requests_1m AS r
     WHERE r.project = {project:String} AND r.minute >= toStartOfMinute(fromUnixTimestamp64Micro({since:Int64}, 'UTC'))
     AND r.entry = 'https'
     GROUP BY at ORDER BY at;
@@ -185,7 +185,7 @@ SELECT toUnixTimestamp(toStartOfDay(r.minute)) * 1000000 AS at, sum(r.requests) 
 SELECT p.path AS path, sum(p.requests) AS requests, sumIf(p.requests, p.status >= 500) AS errors,
     arrayMap(x -> if(isNaN(x), 0, x), quantilesTDigestMerge(0.5, 0.95)(p.duration)) AS q,
     sum(p.cpu_us) / greatest(sum(p.cpu_measured), 1) / 1000 AS cpu_ms
-    FROM forkrail.requests_paths_1h AS p
+    FROM orbit.requests_paths_1h AS p
     WHERE p.project = {project:String} AND p.hour >= toStartOfHour(fromUnixTimestamp64Micro({since:Int64}, 'UTC'))
     GROUP BY path ORDER BY requests DESC LIMIT 12;
 
@@ -195,7 +195,7 @@ SELECT p.path AS path, sum(p.requests) AS requests, sumIf(p.requests, p.status >
 SELECT g.country AS key, sum(g.requests) AS requests, sum(g.errors) AS errors,
     sum(g.requests) * 100 / sum(sum(g.requests)) OVER () AS share,
     arrayMap(x -> if(isNaN(x), 0, x), quantilesTDigestMerge(0.5, 0.95)(g.duration)) AS q
-    FROM forkrail.requests_geo_1h AS g
+    FROM orbit.requests_geo_1h AS g
     WHERE g.project = {project:String} AND g.hour >= toStartOfHour(fromUnixTimestamp64Micro({since:Int64}, 'UTC'))
     GROUP BY key ORDER BY requests DESC LIMIT 10;
 
@@ -205,7 +205,7 @@ SELECT g.country AS key, sum(g.requests) AS requests, sum(g.errors) AS errors,
 SELECT concat('AS', toString(g.asn), ' ', g.as_org) AS key, sum(g.requests) AS requests, sum(g.errors) AS errors,
     sum(g.requests) * 100 / sum(sum(g.requests)) OVER () AS share,
     arrayMap(x -> if(isNaN(x), 0, x), quantilesTDigestMerge(0.5, 0.95)(g.duration)) AS q
-    FROM forkrail.requests_geo_1h AS g
+    FROM orbit.requests_geo_1h AS g
     WHERE g.project = {project:String} AND g.hour >= toStartOfHour(fromUnixTimestamp64Micro({since:Int64}, 'UTC'))
     GROUP BY key ORDER BY requests DESC LIMIT 10;
 
@@ -215,7 +215,7 @@ SELECT concat('AS', toString(g.asn), ' ', g.as_org) AS key, sum(g.requests) AS r
 SELECT o.host AS host, sum(o.calls) AS calls, sum(o.failed) AS failed,
     sumIf(o.calls, o.status >= 400) AS http_errors,
     arrayMap(x -> if(isNaN(x), 0, x), quantilesTDigestMerge(0.5, 0.95)(o.duration)) AS q
-    FROM forkrail.outgoing_1h AS o
+    FROM orbit.outgoing_1h AS o
     WHERE o.project = {project:String} AND o.hour >= toStartOfHour(fromUnixTimestamp64Micro({since:Int64}, 'UTC'))
     GROUP BY host ORDER BY calls DESC LIMIT 10;
 
@@ -234,10 +234,10 @@ SELECT c.router_region AS router_region, c.router AS router,
     sumIf(c.used, c.name = 'network_receive_bytes_total') / greatest(max(c.seconds), 1) AS rx,
     sumIf(c.used, c.name = 'network_transmit_bytes_total') / greatest(max(c.seconds), 1) AS tx,
     maxIf(c.last, c.name = 'tcp_connections_total' AND c.state = 'established') AS tcp_established,
-    sumIf(c.last, c.name = 'cgroup_memory_current_bytes' AND c.cgroup LIKE '%forkrail-router@%') AS router_mem,
-    sumIf(c.used, c.name = 'cgroup_cpu_usage_seconds_total' AND c.cgroup LIKE '%forkrail-router@%') / greatest(max(c.seconds), 1) AS router_cpu,
-    sumIf(c.last, c.name = 'cgroup_memory_current_bytes' AND c.cgroup LIKE '%forkrail-vector%') AS vector_mem,
-    sumIf(c.used, c.name = 'cgroup_cpu_usage_seconds_total' AND c.cgroup LIKE '%forkrail-vector%') / greatest(max(c.seconds), 1) AS vector_cpu,
+    sumIf(c.last, c.name = 'cgroup_memory_current_bytes' AND c.cgroup LIKE '%orbit-router@%') AS router_mem,
+    sumIf(c.used, c.name = 'cgroup_cpu_usage_seconds_total' AND c.cgroup LIKE '%orbit-router@%') / greatest(max(c.seconds), 1) AS router_cpu,
+    sumIf(c.last, c.name = 'cgroup_memory_current_bytes' AND c.cgroup LIKE '%orbit-vector%') AS vector_mem,
+    sumIf(c.used, c.name = 'cgroup_cpu_usage_seconds_total' AND c.cgroup LIKE '%orbit-vector%') / greatest(max(c.seconds), 1) AS vector_cpu,
     max(c.latest) AS latest
     FROM (
     SELECT h.router_region AS router_region, h.router AS router, h.name AS name,
@@ -247,7 +247,7 @@ SELECT c.router_region AS router_region, c.router AS router,
     argMax(h.value, h.time) AS last,
     dateDiff('millisecond', min(h.time), max(h.time)) / 1000 AS seconds,
     toUnixTimestamp64Micro(max(h.time)) AS latest
-    FROM forkrail.host_metrics AS h
+    FROM orbit.host_metrics AS h
     WHERE h.time >= fromUnixTimestamp64Micro({since:Int64}, 'UTC') AND (h.tags['mountpoint'] = '/' OR h.name NOT LIKE 'filesystem%')
     GROUP BY router_region, router, name, cpu, mode, state, cgroup, device
     ) AS c
@@ -257,7 +257,7 @@ SELECT c.router_region AS router_region, c.router AS router,
 -- since=@us-86400
 SELECT t.router_region AS router_region, sum(t.n) AS requests, max(t.n) AS peak_minute
     FROM (SELECT r.router_region AS router_region, r.minute AS minute, sum(r.requests) AS n
-    FROM forkrail.requests_1m AS r
+    FROM orbit.requests_1m AS r
     WHERE r.minute >= toStartOfMinute(fromUnixTimestamp64Micro({since:Int64}, 'UTC'))
     GROUP BY router_region, minute) AS t
     GROUP BY router_region;
@@ -267,20 +267,20 @@ SELECT t.router_region AS router_region, sum(t.n) AS requests, max(t.n) AS peak_
 -- since=@us-604800
 WITH
     req AS (SELECT project AS k, sum(requests) AS requests, sum(bytes_out) AS bytes_out, sum(bytes_in) AS bytes_in
-    FROM (SELECT minute AS t, * FROM forkrail.requests_1m)
+    FROM (SELECT minute AS t, * FROM orbit.requests_1m)
     WHERE minute >= toStartOfMinute(fromUnixTimestamp64Micro({since:Int64}, 'UTC')) AND entry = 'https'
     AND ({project:String} = '' OR project = {project:String})
     GROUP BY k),
     inv AS (SELECT project AS k, sum(invocations) AS invocations, sum(cold) AS cold,
     sum(duration_ms * memory_mb) / 1024 / 1000 AS gb_s, sum(duration_ms) / 1000 AS open_s
-    FROM (SELECT hour AS t, * FROM forkrail.invocations_1h)
+    FROM (SELECT hour AS t, * FROM orbit.invocations_1h)
     WHERE hour >= toStartOfHour(fromUnixTimestamp64Micro({since:Int64}, 'UTC'))
     AND ({project:String} = '' OR project = {project:String})
     GROUP BY k),
     cpu AS (SELECT k, sum(requests * cpu_ms) / 1000 AS cpu_s FROM (
     SELECT project AS k, path, sum(requests) AS requests,
     sum(cpu_us) / greatest(sum(cpu_measured), 1) / 1000 AS cpu_ms
-    FROM (SELECT hour AS t, * FROM forkrail.requests_paths_1h)
+    FROM (SELECT hour AS t, * FROM orbit.requests_paths_1h)
     WHERE hour >= toStartOfHour(fromUnixTimestamp64Micro({since:Int64}, 'UTC'))
     AND ({project:String} = '' OR project = {project:String})
     GROUP BY k, path)
@@ -297,20 +297,20 @@ WITH
 -- since=@us-604800
 WITH
     req AS (SELECT toString(toDate(t)) AS k, sum(requests) AS requests, sum(bytes_out) AS bytes_out, sum(bytes_in) AS bytes_in
-    FROM (SELECT minute AS t, * FROM forkrail.requests_1m)
+    FROM (SELECT minute AS t, * FROM orbit.requests_1m)
     WHERE minute >= toStartOfMinute(fromUnixTimestamp64Micro({since:Int64}, 'UTC')) AND entry = 'https'
     AND ({project:String} = '' OR project = {project:String})
     GROUP BY k),
     inv AS (SELECT toString(toDate(t)) AS k, sum(invocations) AS invocations, sum(cold) AS cold,
     sum(duration_ms * memory_mb) / 1024 / 1000 AS gb_s, sum(duration_ms) / 1000 AS open_s
-    FROM (SELECT hour AS t, * FROM forkrail.invocations_1h)
+    FROM (SELECT hour AS t, * FROM orbit.invocations_1h)
     WHERE hour >= toStartOfHour(fromUnixTimestamp64Micro({since:Int64}, 'UTC'))
     AND ({project:String} = '' OR project = {project:String})
     GROUP BY k),
     cpu AS (SELECT k, sum(requests * cpu_ms) / 1000 AS cpu_s FROM (
     SELECT toString(toDate(t)) AS k, path, sum(requests) AS requests,
     sum(cpu_us) / greatest(sum(cpu_measured), 1) / 1000 AS cpu_ms
-    FROM (SELECT hour AS t, * FROM forkrail.requests_paths_1h)
+    FROM (SELECT hour AS t, * FROM orbit.requests_paths_1h)
     WHERE hour >= toStartOfHour(fromUnixTimestamp64Micro({since:Int64}, 'UTC'))
     AND ({project:String} = '' OR project = {project:String})
     GROUP BY k, path)
@@ -358,7 +358,7 @@ SELECT if(route != '', route, path) AS what, sum(total_ms * memory_mb) AS w, sum
 SELECT if(position(client, ':') > 0, concat(arrayStringConcat(arraySlice(splitByChar(':', client), 1, 3), ':'), '::/48'), concat(arrayStringConcat(arraySlice(splitByChar('.', client), 1, 3), '.'), '.0/24')) AS net, any(asn) > 0, sum(total_ms * memory_mb) AS w, sum(sum(total_ms * memory_mb)) OVER () FROM requests WHERE project = 'shop' AND time > now('UTC') - 3600 GROUP BY net ORDER BY w DESC LIMIT 1 FORMAT TabSeparated;
 
 -- drains.rs: builds
-SELECT deployment, project, seq, toUnixTimestamp64Milli(time) AS t, stream, text, toUnixTimestamp64Milli(received) > 0 AS r, environment FROM forkrail.build_logs WHERE project IN ('shop','it\'s') AND received > fromUnixTimestamp64Milli(1000) AND received <= fromUnixTimestamp64Milli(99999999999999) ORDER BY deployment, seq LIMIT 1 BY deployment, seq LIMIT 500 FORMAT JSONEachRow;
+SELECT deployment, project, seq, toUnixTimestamp64Milli(time) AS t, stream, text, toUnixTimestamp64Milli(received) > 0 AS r, environment FROM orbit.build_logs WHERE project IN ('shop','it\'s') AND received > fromUnixTimestamp64Milli(1000) AND received <= fromUnixTimestamp64Milli(99999999999999) ORDER BY deployment, seq LIMIT 1 BY deployment, seq LIMIT 500 FORMAT JSONEachRow;
 
 -- every column of requests
 SELECT count() AS n FROM (SELECT * FROM requests);

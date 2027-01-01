@@ -25,7 +25,7 @@ const { removeMember } = await import('../src/server/accounts.ts')
 /* ── an app and a team ───────────────────────────────────────── */
 
 const ISSUER = 'https://dashboard.example.com'
-const PREVIEW = 'https://forkrail-web-0a1b2c3d.example.com'
+const PREVIEW = 'https://orbit-web-0a1b2c3d.example.com'
 const CLAUDE = { id: 'https://claude.ai/oauth/mcp-oauth-client-metadata', name: 'Claude', redirects: ['https://claude.ai/api/mcp/auth_callback'], by: 'document' as const }
 const realClient = oauth.lookups.client
 oauth.lookups.client = async (id: string) => (id === CLAUDE.id ? CLAUDE : realClient(id))
@@ -474,7 +474,7 @@ test('the token endpoint keeps nothing on the way, and says nothing of what brok
   const error = console.error
   console.error = () => {}
   try {
-    next.fail = 'arn:aws:dynamodb:us-east-1:123456789012:table/forkrail-web is not there'
+    next.fail = 'arn:aws:dynamodb:us-east-1:123456789012:table/orbit-web is not there'
     for (const [route, path, sent] of [
       [tokenRoute, '/oauth/token', `grant_type=refresh_token&refresh_token=frr_${'x'.repeat(43)}`],
       [revokeRoute, '/oauth/revoke', `token=frr_${'x'.repeat(43)}`],
@@ -525,13 +525,13 @@ const call = (body: unknown, headers: Record<string, string> = {}) =>
 test('without a token the endpoint answers 401 with where to sign in', async () => {
   const none = await call({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} })
   assert.equal(none.status, 401)
-  assert.equal(none.headers.get('www-authenticate'), `Bearer resource_metadata="${ISSUER}/.well-known/oauth-protected-resource/mcp", scope="forkrail"`)
+  assert.equal(none.headers.get('www-authenticate'), `Bearer resource_metadata="${ISSUER}/.well-known/oauth-protected-resource/mcp", scope="orbit"`)
   for (const wrong of ['frm_nope', `frk_${'x'.repeat(43)}`]) {
     const junk = await call({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }, { authorization: `Bearer ${wrong}` })
     assert.equal(junk.status, 401)
     assert.match(junk.headers.get('www-authenticate')!, /error="invalid_token"/)
   }
-  assert.equal((await call({}, { cookie: 'forkrail_session=x' })).status, 401, 'a browser’s cookies count for nothing')
+  assert.equal((await call({}, { cookie: 'orbit_session=x' })).status, 401, 'a browser’s cookies count for nothing')
   assert.equal((await call({}, { origin: 'null', authorization: 'Bearer frm_nope' })).status, 403)
   assert.equal(server.notAllowed().status, 405)
 })

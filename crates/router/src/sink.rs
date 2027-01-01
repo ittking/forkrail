@@ -16,7 +16,7 @@
 //! (or the one already running beside it) takes it from there. A batch is resent byte for byte, so
 //! ClickHouse's deduplication drops a repeat whose first answer was lost.
 //!
-//! Without `FORKRAIL_CLICKHOUSE_URL` there is no sink and lines go to the router's log as before
+//! Without `ORBIT_CLICKHOUSE_URL` there is no sink and lines go to the router's log as before
 //! (local runs, tests).
 
 use std::collections::VecDeque;
@@ -542,7 +542,7 @@ struct Sender {
     retry_at: Option<Instant>,
 }
 
-/// Accepts exactly the certificates of `FORKRAIL_CLICKHOUSE_CA`: the analytics box's is self-signed
+/// Accepts exactly the certificates of `ORBIT_CLICKHOUSE_CA`: the analytics box's is self-signed
 /// (`openssl req -x509`), which a chain check refuses as a server's own certificate, and it is
 /// reached by address, so there is no name to check either. Pinning is stricter than both.
 #[derive(Debug)]
@@ -677,7 +677,7 @@ impl Sender {
             Some(pem) => {
                 let pinned: Vec<CertificateDer<'static>> = CertificateDer::pem_slice_iter(pem).collect::<Result<_, _>>()?;
                 if pinned.is_empty() {
-                    return Err("FORKRAIL_CLICKHOUSE_CA has no certificate".into());
+                    return Err("ORBIT_CLICKHOUSE_CA has no certificate".into());
                 }
                 let verifier = Arc::new(Pinned { pinned, algorithms: rustls::crypto::ring::default_provider().signature_verification_algorithms });
                 builder.with_tls_config(rustls::ClientConfig::builder().dangerous().with_custom_certificate_verifier(verifier).with_no_client_auth())
@@ -1005,11 +1005,11 @@ pub mod tests {
     }
 
     fn sender(name: &str) -> Sender {
-        let dir = std::env::temp_dir().join(format!("forkrail-sink-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("orbit-sink-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         Sender::new(Config {
             url: "http://127.0.0.1:9".into(),
-            database: "forkrail".into(),
+            database: "orbit".into(),
             user: "ingest".into(),
             password: String::new(),
             ca_pem: None,
@@ -1093,7 +1093,7 @@ pub mod tests {
 
     #[test]
     fn spend_counts_are_rows_clickhouse_reads() {
-        use forkrail_common::prices::{Meter, Zone};
+        use orbit_common::prices::{Meter, Zone};
         let sink = sink();
         let row = crate::spend::Row {
             project: "orbit".into(),

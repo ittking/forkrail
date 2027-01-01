@@ -1,5 +1,5 @@
 /*
- * The pages about forkrail on a server of one's own, without AWS (src/site/data/docs.ts). They say
+ * The pages about orbit on a server of one's own, without AWS (src/site/data/docs.ts). They say
  * what docs/server.md in the platform's repository says, which also has the rarer settings: a change
  * to one belongs in the other. The numbers are the installer's, the router's and the store's
  * (deploy/server, crates/router, crates/server there).
@@ -13,12 +13,12 @@ export const SERVER_PAGES: DocPage[] = [
   {
     slug: 'server',
     category: CATEGORY,
-    title: 'forkrail on your own server',
+    title: 'orbit on your own server',
     nav: 'Install on a server',
-    seoTitle: 'Self-host forkrail on a VPS, without AWS or Docker',
+    seoTitle: 'Self-host orbit on a VPS, without AWS or Docker',
     summary:
       'One Linux server is enough. One command puts the router, the builds, the dashboard and the logs on it, and your apps run in locked boxes of their own. No AWS account and no Docker.',
-    description: 'Install forkrail on one Linux server with one command: what it needs, with or without a domain, signing in, connecting GitHub, and the commands of every day.',
+    description: 'Install orbit on one Linux server with one command: what it needs, with or without a domain, signing in, connecting GitHub, and the commands of every day.',
     badge: 'Beta',
     sections: [
       {
@@ -26,12 +26,12 @@ export const SERVER_PAGES: DocPage[] = [
         title: 'Install',
         blocks: [
           { type: 'p', text: 'Run this on the server:' },
-          { type: 'code', language: 'bash', code: 'curl -fsSL https://forkrail.com/server | sudo sh' },
-          { type: 'p', text: 'Or, with the CLI or the Mac app on your computer:' },
-          { type: 'code', language: 'bash', code: 'forkrail install' },
+          { type: 'code', language: 'bash', code: 'curl -fsSL https://orbit.oopc.cc/server | sudo sh' },
+          { type: 'p', text: 'Or use the CLI:' },
+          { type: 'code', language: 'bash', code: 'orbit install' },
           {
             type: 'p',
-            text: 'A page opens. Pick **Your own server** and give its address. It signs in as your own `ssh` does, with your keys, and asks for a password when the server wants one (it isn’t saved). In the terminal alone, `forkrail install root@203.0.113.7` does the same.',
+            text: 'A page opens. Pick **Your own server** and give its address. It signs in as your own `ssh` does, with your keys, and asks for a password when the server wants one (it isn’t saved). In the terminal alone, `orbit install root@203.0.113.7` does the same.',
           },
           { type: 'p', text: 'Every way looks at the server first and changes nothing until every check passes. The install takes about 2 minutes and ends with a link that signs you in to the dashboard.' },
           {
@@ -39,7 +39,7 @@ export const SERVER_PAGES: DocPage[] = [
             headers: ['What it needs', ''],
             rows: [
               ['System', 'Ubuntu 24.04 or newer, or Debian 12 or newer, on Intel, AMD or ARM (64 bits)'],
-              ['Memory', '1 GB for a few small apps, 2 GB to build larger ones such as Next.js. forkrail itself takes about 50 MB'],
+              ['Memory', '1 GB for a few small apps, 2 GB to build larger ones such as Next.js. orbit itself takes about 50 MB'],
               ['Disk', '5 GB free, better 10'],
               ['Open ports', '80, 443, 4747 and 4748. With a domain also 53, without one also 5001-5999 and 20000-29999'],
             ],
@@ -54,7 +54,7 @@ export const SERVER_PAGES: DocPage[] = [
           {
             type: 'list',
             items: [
-              '**No account anywhere.** `sudo forkrail sign-in` prints a link that works once, for 15 minutes. In the dashboard you then set a name and a password, or add your GitHub account. The same command lets you back in if you lose both.',
+              '**No account anywhere.** `sudo orbit sign-in` prints a link that works once, for 15 minutes. In the dashboard you then set a name and a password, or add your GitHub account. The same command lets you back in if you lose both.',
               '**Your team.** Settings, Members gives each person a link of their own.',
               '**GitHub.** Settings, Git connects it in a few clicks. The server makes a GitHub App of its own, and its key never leaves the server. After that every push is built and other branches get previews.',
             ],
@@ -79,7 +79,7 @@ export const SERVER_PAGES: DocPage[] = [
               ['`_acme-challenge.apps.example.com`', 'NS', '`apps.example.com`'],
             ],
           },
-          { type: 'code', language: 'bash', code: 'forkrail install root@203.0.113.7 --domain apps.example.com' },
+          { type: 'code', language: 'bash', code: 'orbit install root@203.0.113.7 --domain apps.example.com' },
           {
             type: 'p',
             text: 'The third record lets the server prove to Let’s Encrypt that the names are its own. You can also add the domain later, in the dashboard. Apps that are there already move to their new names at once.',
@@ -96,11 +96,11 @@ export const SERVER_PAGES: DocPage[] = [
         id: 'every-day',
         title: 'Every day',
         blocks: [
-          { type: 'p', text: 'As root on the server, `forkrail` works without signing in. From your computer, `forkrail login https://ADDRESS:4747` once is enough.' },
+          { type: 'p', text: 'As root on the server, `orbit` works without signing in. From your computer, `orbit login https://ADDRESS:4747` once is enough.' },
           {
             type: 'code',
             language: 'bash',
-            code: 'cd my-app && forkrail --prod     # build and deploy\nforkrail logs my-app --follow\nforkrail rollback my-app\nforkrail routers                 # the server’s processor, memory and disk',
+            code: 'cd my-app && orbit --prod     # build and deploy\norbit logs my-app --follow\norbit rollback my-app\norbit routers                 # the server’s processor, memory and disk',
           },
           {
             type: 'list',
@@ -108,7 +108,7 @@ export const SERVER_PAGES: DocPage[] = [
               '**Frameworks**, and what `vercel.json` says, work as they do on AWS: see [Frameworks](/docs/frameworks) and [Languages](/docs/languages).',
               '**Builds** take at most half of the memory and only the processor time that apps leave. [How many run at once](/docs/server-busy#builds) goes by the server’s size.',
               '**Apps nobody visits** go to sleep and their memory is moved to swap. The next visitor wakes them in a fraction of a second.',
-              '**A start** may take 45 seconds, and the first visitor waits for it. An app that can’t start says why in its log: `forkrail logs my-app --app`.',
+              '**A start** may take 45 seconds, and the first visitor waits for it. An app that can’t start says why in its log: `orbit logs my-app --app`.',
               '**Logs** are kept for 30 days, and never take more than 5 GB.',
             ],
           },
@@ -120,7 +120,7 @@ export const SERVER_PAGES: DocPage[] = [
         blocks: [
           {
             type: 'p',
-            text: 'It’s the same forkrail, with the same CLI and dashboard. What differs is what carries your apps.',
+            text: 'It’s the same orbit, with the same CLI and dashboard. What differs is what carries your apps.',
           },
           {
             type: 'table',
@@ -144,13 +144,13 @@ export const SERVER_PAGES: DocPage[] = [
     nav: 'Databases and disks',
     seoTitle: 'Postgres, disks and background workers on your server',
     summary: 'A server has things a serverless platform doesn’t: a Postgres next to your apps, a folder that stays, and programs that never stop.',
-    description: 'On your own server forkrail has a built-in Postgres with pgvector, a disk per project for SQLite and uploads, and always-on programs set in vercel.json.',
+    description: 'On your own server orbit has a built-in Postgres with pgvector, a disk per project for SQLite and uploads, and always-on programs set in vercel.json.',
     sections: [
       {
         id: 'postgres',
         title: 'Postgres on the server',
         blocks: [
-          { type: 'code', language: 'bash', code: 'forkrail db create postgres shop     # on this server\nforkrail db connect shop my-app      # sets DATABASE_URL and the like' },
+          { type: 'code', language: 'bash', code: 'orbit db create postgres shop     # on this server\norbit db connect shop my-app      # sets DATABASE_URL and the like' },
           { type: 'p', text: 'Or in the dashboard: Storage, Create, This server. Redeploy the app to use it.' },
           {
             type: 'list',
@@ -170,11 +170,11 @@ export const SERVER_PAGES: DocPage[] = [
         title: 'Files that stay',
         blocks: [
           { type: 'p', text: 'What an app writes into its own folders or `/tmp` is gone with its next start, as on Vercel. For SQLite, uploads or anything else in files, give its project a disk:' },
-          { type: 'code', language: 'bash', code: 'forkrail project my-app --disk 10     # 10 GB, at /data in the app' },
+          { type: 'code', language: 'bash', code: 'orbit project my-app --disk 10     # 10 GB, at /data in the app' },
           {
             type: 'list',
             items: [
-              'The folder is `/data`, and the variable `FORKRAIL_DISK` says so. It stays across deploys, rollbacks and restarts.',
+              'The folder is `/data`, and the variable `ORBIT_DISK` says so. It stays across deploys, rollbacks and restarts.',
               'The size is the most it can hold. Only what’s written takes room, and it can be made larger at any time, never smaller.',
               'When less than a tenth is left, the owners get a notification and an email. The project’s page then has a button that makes the disk larger: the app starts again within seconds, and its files stay.',
               'When the server’s own disk has no room for that, keep fewer old versions of your projects, or give the server a larger disk at your provider and restart it.',
@@ -201,7 +201,7 @@ export const SERVER_PAGES: DocPage[] = [
               'A program runs in the project as its build left it, with the project’s env vars and its Node.js or Python.',
               'Only production runs them, always the deployment that’s production. A deploy or a rollback starts its own and ends those of the one before, with a SIGTERM first.',
               'One that ends is started again, after 1 second, then 2, 4, 8 and so on up to a minute.',
-              '`forkrail logs my-app --program worker` shows what it prints.',
+              '`orbit logs my-app --program worker` shows what it prints.',
             ],
           },
         ],
@@ -214,7 +214,7 @@ export const SERVER_PAGES: DocPage[] = [
     title: 'Busy times and builds',
     seoTitle: 'Busy times: priority, a line, and a second address',
     summary: 'What happens when an app has more visitors than the server has time for, which app goes first, how to send the extra ones to another address, and how many builds run at once.',
-    description: 'How a server running forkrail deals with load: copies, a line, priority per project, another address for extra visitors, and builds at once or on GitHub.',
+    description: 'How a server running orbit deals with load: copies, a line, priority per project, another address for extra visitors, and builds at once or on GitHub.',
     sections: [
       {
         id: 'line',
@@ -227,7 +227,7 @@ export const SERVER_PAGES: DocPage[] = [
           {
             type: 'code',
             language: 'bash',
-            code: 'forkrail project shop --priority high   # before other apps\nforkrail project blog --priority low    # after them\nforkrail project shop --wait 20         # up to 20 seconds in line',
+            code: 'orbit project shop --priority high   # before other apps\norbit project blog --priority low    # after them\norbit project shop --wait 20         # up to 20 seconds in line',
           },
           { type: 'p', text: 'With `--wait 0` nobody stands in line. Previews always come last. All of this applies within seconds, without a redeploy, and is also in the project’s Settings under Resources.' },
         ],
@@ -240,7 +240,7 @@ export const SERVER_PAGES: DocPage[] = [
           {
             type: 'code',
             language: 'bash',
-            code: 'forkrail project shop --overflow https://shop.example.com\nforkrail project shop --overflow off',
+            code: 'orbit project shop --overflow https://shop.example.com\norbit project shop --overflow off',
           },
           {
             type: 'list',
@@ -262,7 +262,7 @@ export const SERVER_PAGES: DocPage[] = [
           {
             type: 'code',
             language: 'bash',
-            code: 'forkrail server builds                 # what runs and what waits\nforkrail server builds --at-once 3     # your own number\nforkrail server builds --at-once auto  # by the server’s size again',
+            code: 'orbit server builds                 # what runs and what waits\norbit server builds --at-once 3     # your own number\norbit server builds --at-once auto  # by the server’s size again',
           },
           { type: 'p', text: 'The number is also in the dashboard under Settings, Deployments.' },
         ],
@@ -289,9 +289,9 @@ export const SERVER_PAGES: DocPage[] = [
     slug: 'server-care',
     category: CATEGORY,
     title: 'Backups, upgrades and moving',
-    seoTitle: 'Back up, upgrade and move your forkrail server',
+    seoTitle: 'Back up, upgrade and move your orbit server',
     summary: 'Encrypted backups every night, upgrades that undo themselves, a move to another server while your apps run, and one command that says if all is well.',
-    description: 'Look after a server running forkrail: nightly encrypted backups to any S3 storage, restoring, signed upgrades with a way back, moving, and the doctor command.',
+    description: 'Look after a server running orbit: nightly encrypted backups to any S3 storage, restoring, signed upgrades with a way back, moving, and the doctor command.',
     sections: [
       {
         id: 'backups',
@@ -301,7 +301,7 @@ export const SERVER_PAGES: DocPage[] = [
           {
             type: 'code',
             language: 'bash',
-            code: 'sudo forkrail server backup --to my-bucket \\\n  --endpoint https://ACCOUNT.r2.cloudflarestorage.com\nsudo forkrail server backup           # another one, now\nsudo forkrail server backup --list    # which there are',
+            code: 'sudo orbit server backup --to my-bucket \\\n  --endpoint https://ACCOUNT.r2.cloudflarestorage.com\nsudo orbit server backup           # another one, now\nsudo orbit server backup --list    # which there are',
           },
           {
             type: 'list',
@@ -320,7 +320,7 @@ export const SERVER_PAGES: DocPage[] = [
           {
             type: 'code',
             language: 'bash',
-            code: 'curl -fsSL https://forkrail.com/server | sudo sh\nsudo forkrail server restore --from my-bucket \\\n  --endpoint https://ACCOUNT.r2.cloudflarestorage.com',
+            code: 'curl -fsSL https://orbit.oopc.cc/server | sudo sh\nsudo orbit server restore --from my-bucket \\\n  --endpoint https://ACCOUNT.r2.cloudflarestorage.com',
           },
           { type: 'p', text: 'Run it on a new server. Nothing changes until all of the backup is there and checked. Then point your domain’s DNS to the new address.' },
         ],
@@ -329,12 +329,12 @@ export const SERVER_PAGES: DocPage[] = [
         id: 'upgrade',
         title: 'Upgrade',
         blocks: [
-          { type: 'code', language: 'bash', code: 'sudo forkrail upgrade          # the newest release\nsudo forkrail upgrade --back   # the release from before it' },
+          { type: 'code', language: 'bash', code: 'sudo orbit upgrade          # the newest release\nsudo orbit upgrade --back   # the release from before it' },
           {
             type: 'list',
             items: [
               'Apps and settings stay. An owner can do both in the dashboard: Settings, Updates.',
-              'Only a release that carries forkrail’s signature is taken.',
+              'Only a release that carries orbit’s signature is taken.',
               'Visitors aren’t turned away: Linux keeps their connections waiting while the router changes, for about a second.',
               'A release that can’t be set up or doesn’t start is undone by itself.',
               'It needs 2 GB of free disk.',
@@ -347,16 +347,16 @@ export const SERVER_PAGES: DocPage[] = [
         title: 'Move to another server',
         blocks: [
           { type: 'p', text: 'On the server you leave, as root, with a new one that your SSH reaches from there:' },
-          { type: 'code', language: 'bash', code: 'ssh -A root@203.0.113.7    # -A lends it your keys\nforkrail server move root@203.0.113.8' },
+          { type: 'code', language: 'bash', code: 'ssh -A root@203.0.113.7    # -A lends it your keys\norbit server move root@203.0.113.8' },
           {
             type: 'p',
-            text: 'It installs forkrail on the new server if it isn’t there and copies everything while your apps run. Visitors then wait for some seconds while the last changes are copied, and go to the new server once it answers as the old one did. If anything goes wrong on the way, the old server goes on as it was.',
+            text: 'It installs orbit on the new server if it isn’t there and copies everything while your apps run. Visitors then wait for some seconds while the last changes are copied, and go to the new server once it answers as the old one did. If anything goes wrong on the way, the old server goes on as it was.',
           },
           {
             type: 'list',
             items: [
               'Until you change DNS, the old server passes on whoever still comes to it, for 30 days at most.',
-              '`forkrail server move --undo` starts the apps on the old server again, as they were when they moved.',
+              '`orbit server move --undo` starts the apps on the old server again, as they were when they moved.',
               'Both servers need the same type of processor.',
             ],
           },
@@ -366,7 +366,7 @@ export const SERVER_PAGES: DocPage[] = [
         id: 'doctor',
         title: 'Is all well?',
         blocks: [
-          { type: 'code', language: 'bash', code: 'sudo forkrail server doctor' },
+          { type: 'code', language: 'bash', code: 'sudo orbit server doctor' },
           {
             type: 'p',
             text: 'It looks at the services, memory, disk, certificates, backups, Postgres and what keeps a server safe, and says what to do about each thing it finds. The dashboard shows the same under Usage. The server also tells its owners by itself when its disk or an app’s own fills up, or a backup fails.',
@@ -377,8 +377,8 @@ export const SERVER_PAGES: DocPage[] = [
         id: 'uninstall',
         title: 'Uninstall',
         blocks: [
-          { type: 'code', language: 'bash', code: 'sudo forkrail uninstall' },
-          { type: 'p', text: 'Everything of forkrail’s goes, apps and their data with it, once you’ve typed the server’s name. What else runs on the server stays as it is.' },
+          { type: 'code', language: 'bash', code: 'sudo orbit uninstall' },
+          { type: 'p', text: 'Everything of orbit’s goes, apps and their data with it, once you’ve typed the server’s name. What else runs on the server stays as it is.' },
         ],
       },
     ],
@@ -388,9 +388,9 @@ export const SERVER_PAGES: DocPage[] = [
     category: CATEGORY,
     title: 'Security on a server',
     nav: 'Security',
-    seoTitle: 'How forkrail keeps a server and its apps safe',
+    seoTitle: 'How orbit keeps a server and its apps safe',
     summary: 'How apps are kept apart, what runs as root, where secrets are, and what’s left to you.',
-    description: 'What forkrail does to keep a server safe: locked boxes for apps and builds, one small root helper, sealed secrets, signed upgrades, and what you should do.',
+    description: 'What orbit does to keep a server safe: locked boxes for apps and builds, one small root helper, sealed secrets, signed upgrades, and what you should do.',
     sections: [
       {
         id: 'boxes',
@@ -398,7 +398,7 @@ export const SERVER_PAGES: DocPage[] = [
         blocks: [
           {
             type: 'p',
-            text: 'Each app runs in a box: a systemd service with a user, files, network and limits of its own. It can’t see other apps, their files or processes, the server’s private network, the cloud’s metadata address or forkrail’s own ports. Builds run in boxes like that too, with the build’s own env vars and nobody else’s.',
+            text: 'Each app runs in a box: a systemd service with a user, files, network and limits of its own. It can’t see other apps, their files or processes, the server’s private network, the cloud’s metadata address or orbit’s own ports. Builds run in boxes like that too, with the build’s own env vars and nobody else’s.',
           },
           {
             type: 'callout',
@@ -440,10 +440,10 @@ export const SERVER_PAGES: DocPage[] = [
               'Sign in to the server with SSH keys, not a password.',
               'If you move SSH to another port, take one outside 5001-5999 and 20000-29999, such as 2222: without a domain, those are the apps’.',
               'Give people on your team their own sign-in, and take it away when they leave.',
-              'Let in only the ports forkrail needs: 80, 443, 53, 4747 and 4748, and 5001-5999 and 20000-29999 while you have no domain.',
+              'Let in only the ports orbit needs: 80, 443, 53, 4747 and 4748, and 5001-5999 and 20000-29999 while you have no domain.',
             ],
           },
-          { type: 'p', text: '`forkrail server doctor` looks at most of this. Found a hole? [Tell us privately](https://github.com/forkrail/forkrail/security).' },
+          { type: 'p', text: '`orbit server doctor` looks at most of this. Found a hole? [Tell us privately](https://github.com/ittking/orbit/security).' },
         ],
       },
     ],

@@ -1,7 +1,7 @@
 /*
  * Deploy hooks, notifications, the team's email and its webhooks, as the pages
  * and the server check them. The control function checks deploy hooks again
- * (crates/cli/src/deploy_hooks.rs); the sender function (`forkrail-notify`,
+ * (crates/cli/src/deploy_hooks.rs); the sender function (`orbit-notify`,
  * deploy/notify) reads what the dashboard stores here. Nothing here reaches
  * AWS: the pages use it too.
  */
@@ -318,4 +318,4 @@ function verify(rawBody, signature, secret) {
   return a.length === b.length && crypto.timingSafeEqual(a, b)
 }
 
-// verify(rawBody, request.headers['x-forkrail-signature'], process.env.FORKRAIL_WEBHOOK_SECRET)`
+// verify(rawBody, request.headers['x-orbit-signature'], process.env.ORBIT_WEBHOOK_SECRET)`

@@ -1,6 +1,6 @@
 /*
  * Notifications, the team's email, webhooks and deploy hooks with
- * FORKRAIL_DATA=sample: the same functions as `notifications.ts`, kept in this
+ * ORBIT_DATA=sample: the same functions as `notifications.ts`, kept in this
  * server's memory (seeded from `lib/data/fixtures.ts`), so the pages can be
  * tried. Nothing is sent and nothing reaches AWS; a restart starts over.
  */

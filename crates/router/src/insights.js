@@ -1,11 +1,11 @@
-/* Forkrail Web Analytics. Counts this site's page views and events where the site itself runs,
+/* Orbit Web Analytics. Counts this site's page views and events where the site itself runs,
    with no cookies and nothing sent anywhere but the site itself. It answers the calls
-   @vercel/analytics and @forkrail/analytics make (window.va and its queue, window.vaq). */
+   @vercel/analytics and @orbit/analytics make (window.va and its queue, window.vaq). */
 (function () {
   "use strict";
   var w = window, d = document, loc = w.location;
-  if (w.__forkrailInsights) return;
-  w.__forkrailInsights = 1;
+  if (w.__orbitInsights) return;
+  w.__orbitInsights = 1;
 
   var me = d.currentScript;
   var data = (me && me.dataset) || {};
@@ -40,7 +40,7 @@
     if (sdkn) body.sdkn = sdkn;
     if (sdkv) body.sdkv = sdkv;
     if (dev) {
-      if (data.debug !== "false") console.log("[Forkrail Web Analytics]", url, body);
+      if (data.debug !== "false") console.log("[Orbit Web Analytics]", url, body);
       return;
     }
     var text = JSON.stringify(body);

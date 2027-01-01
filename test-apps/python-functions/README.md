@@ -1,7 +1,7 @@
 # python-functions
 
 Vercel's zero-config Python functions beside static files: every `.py` file in `api/` that serves
-something (a `handler` class, or an ASGI or WSGI `app`) is a function. forkrail runs them all in
+something (a `handler` class, or an ASGI or WSGI `app`) is a function. orbit runs them all in
 one Python app (the runtime's shim dispatches by the router's routes). With FastAPI in its
 requirements and an `api/index.py`, a project with one function would be the FastAPI preset; with
 several in `api/`, each is its own function.

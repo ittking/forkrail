@@ -13,17 +13,13 @@ whole:
   Figtree for text and Oxanium for headings. Oxanium also sets the figures a
   page exists to show (`.display`), so they read like an instrument panel.
   JetBrains Mono for ids, paths and logs. All fonts are self-hosted from Fontsource.
-- **The logo** is eleven rounded squares on a 4 × 4 grid, and only them: no
-  tile and no border. They take the colour of the text, so they're dark on a
-  light page and light on a dark one (`Logo` in `common.tsx`, whose box is the
-  grid without the artwork's margin). Each place has its own size: 44 px on the
-  sign-in page, 36 on a terminal's sign-in, 22 in the sidebar beside the team,
-  20 on the protected-deployment page, 16 in the team menu, 14 for the router
-  on a log's route. Where the logo stands for the app as a tile, it's white on
-  black in both themes: the favicon (the squares 60% of the tile) and this
-  dashboard's own project in the projects list (`own` in `ProjectRef`, not its
-  favicon read back, which would sit on the light tile other sites' favicons
-  get). The artwork as drawn, with its margin, is in `brand/`, black and white.
+- **The logo** pairs a tilted orbital arc with a single satellite. The site
+  and dashboard share `OrbitMark`, which follows the text colour on light and
+  dark surfaces. The favicon and the dashboard's own project tile use the
+  white arc and mint satellite on deep blue. Black and white SVGs are in
+  `brand/`. The geometry and colours live in `brand/orbit-mark.json`, and
+  `python3 deploy/macos/icon.py --all` regenerates the static assets from the
+  repository root on macOS.
 - **Shell:** the sidebar sits on the canvas, and the page is a raised panel
   beside it that scrolls on its own. In dark mode the sidebar and cards sit a
   step deeper than the preset's ash (our `.dark` block overrides them).
@@ -31,7 +27,7 @@ whole:
   primary action, where you are, focus. It's iris, a blue-violet
   (`--primary` in our blocks of `styles.css`), chosen on 2026-11-10 over the
   preset's cyan, which sat too close to the teal of the FastAPI marks on every
-  page. forkrail's own chart series is iris too. Status keeps the usual
+  page. orbit's own chart series is iris too. Status keeps the usual
   vocabulary: green ready, amber building, red error, grey queued.
 - **Surfaces** are shadcn's `Card` (`Panel` and `SettingCard` wrap it), so
   they follow the style. Back to front: canvas (the sidebar's colour), the
@@ -85,7 +81,7 @@ whole:
     lit in the colour of its status. Search params, timing and external APIs
     are folded shut. Every fact row copies its value with a click and says so
     in place (`useCopy`); a click that ends a text selection copies nothing.
-- **Usage** is forkrail's cost alone, in forkrail's words (`lib/usage.ts`):
+- **Usage** is orbit's cost alone, in orbit's words (`lib/usage.ts`):
   function duration and invocations, data transfer, storage, and the fixed
   costs. Whoever runs the install pays for all of it, so nothing it costs may be
   missing: a new kind of cost gets an item, or a part of one. No AWS or other
@@ -112,7 +108,7 @@ whole:
   (`server/fleet.ts`, priced in `server/costs.ts`): each machine, its disk and
   its public address, and the accelerator with its two addresses, each counted
   from the day it started; an item's page lists them (`UsageItem.parts`).
-  Anything else tagged for forkrail and left running shows as "Other machines".
+  Anything else tagged for orbit and left running shows as "Other machines".
   Data transfer and global network transfer use the accelerator's own byte
   counts (bodies plus headers, encryption and handshakes), shared out to
   projects by requests; without them they fall back to the bodies in the
@@ -133,7 +129,7 @@ whole:
   it. "Stored files" (`server/storage.ts`) is each region's bucket
   at its daily size, with what it's made of now from a listing of the keys (by
   kind of file, and by project where the folder names one), plus the builder's
-  images. "Builds and actions" is the run time of forkrail's own functions.
+  images. "Builds and actions" is the run time of orbit's own functions.
   "Background work" (`server/background.ts`) is what an install uses whether or
   not anyone visits: its queues being watched, its own logs, the audit trail,
   extra processor time, and reading the bill. "Keys and monitoring" is the fixed
@@ -203,16 +199,16 @@ npm run dev        # http://localhost:3040
 npm run typecheck
 ```
 
-The forkrail platform (router, runtime, CLI, the AWS scripts) is a separate
-repo, [forkrail/forkrail](https://github.com/forkrail/forkrail). This one is
+The orbit platform (router, runtime, CLI, the AWS scripts) is a separate
+repo, [ittking/orbit](https://github.com/ittking/orbit). This one is
 usually checked out inside it as `web/`, which that repo ignores; it reads the
 same S3 state and ClickHouse tables the CLI does, and needs nothing else from it.
 
 ## Where the data comes from
 
 Every page reads the server functions in `src/lib/api.ts`, which answer from
-forkrail itself (`src/server/live.ts`). Reads go straight to AWS; changes go
-through forkrail's control function (below):
+orbit itself (`src/server/live.ts`). Reads go straight to AWS; changes go
+through orbit's control function (below):
 
 | Page | Source |
 |---|---|
@@ -221,10 +217,10 @@ through forkrail's control function (below):
 | Infrastructure (operator only, from the user menu) | ClickHouse `host_metrics`, plus EC2, Global Accelerator, Lambda and CloudWatch, read-only (`server/infra.ts`) |
 | A deployment's Source | The project's own files the deploy kept (or an older API's, from its package), read one file at a time by the control function (`server/control.ts`) |
 
-It needs what the CLI needs: an `aws login --profile forkrail` session (or
-`FORKRAIL_AWS_PROFILE`), and this machine's address allowed on the analytics
-box (`deploy/aws/analytics.sh allow-me` in forkrail/forkrail). If either is missing the page says
-so. `FORKRAIL_DATA=sample npm run dev` runs on seeded sample data
+It needs what the CLI needs: an `aws login --profile orbit` session (or
+`ORBIT_AWS_PROFILE`), and this machine's address allowed on the analytics
+box (`deploy/aws/analytics.sh allow-me` in ittking/orbit). If either is missing the page says
+so. `ORBIT_DATA=sample npm run dev` runs on seeded sample data
 instead (`server/sample.ts`, `lib/data/fixtures.ts`), with a "Sample data" badge.
 
 What isn't recorded anywhere yet: build logs (the CLI prints them in the
@@ -240,7 +236,7 @@ URL from the server, and only hosts that project answers on.
 
 Live views poll: logs every 2 s (Vector ships to ClickHouse every 2 s, so
 push would be no fresher). The logs page's chart, filter counts and search run
-in ClickHouse. Users never see forkrail's own machinery (routers, accelerator,
+in ClickHouse. Users never see orbit's own machinery (routers, accelerator,
 CPU): that lives on `/infrastructure`, linked only from the user menu.
 
 ## Loading
@@ -271,9 +267,9 @@ tens of milliseconds; the log search, which isn't cached, about a second.
 
 Promote, instant rollback, redeploy, a project's function settings (memory,
 max duration, concurrent compute) and its env vars (add, replace, remove, import a `.env`)
-go through forkrail's control function, `forkrail-control` (`crates/control`
-and `deploy/install/control.yaml` in forkrail/forkrail), with
-`server/control.ts`. The dashboard's role (`forkrail-dashboard`) can only read
+go through orbit's control function, `orbit-control` (`crates/control`
+and `deploy/install/control.yaml` in ittking/orbit), with
+`server/control.ts`. The dashboard's role (`orbit-dashboard`) can only read
 and invoke that function; the function holds the rights to publish and to
 decrypt env values, runs the CLI's own code, never returns a value, and logs
 each call with who asked. Every input is checked in `lib/api.ts` before it's
@@ -286,8 +282,8 @@ run production with the preview's. Redeploy publishes the deployment's build
 again with today's env vars and settings; it doesn't build again.
 
 Controls that don't work yet (a second team, renaming or deleting a project,
-regions per project, new projects, forkrail Cloud) are disabled and marked
-Soon. With `FORKRAIL_DATA=sample`, changes are refused.
+regions per project, new projects, orbit Cloud) are disabled and marked
+Soon. With `ORBIT_DATA=sample`, changes are refused.
 
 ## Domains
 
@@ -297,7 +293,7 @@ serves production, follows a git branch's newest ready preview, or redirects
 to another of the project's domains, and `*.example.com` covers one label
 below it. Adding, removing, changing what one does and Check again go through
 the control function's `domains` action (`domainsOp` in `lib/api.ts`,
-`crates/cli/src/domains.rs` in forkrail/forkrail); the CLI signed in sends the
+`crates/cli/src/domains.rs` in ittking/orbit); the CLI signed in sends the
 same ops to `POST /api/v1/domains`. A viewer looks, a developer may also ask
 for a check, and the rest is a member's (`server/roles.ts`).
 
@@ -306,7 +302,7 @@ domain, `server/state.ts` works out two things, shown apart:
 
 - its configuration: valid when its live DNS points here (a CNAME to the base
   domain or a name under it, or A records all among the install's addresses,
-  `addresses` in `state/settings.json` or else what `forkrail-addresses.<base>`
+  `addresses` in `state/settings.json` or else what `orbit-addresses.<base>`
   resolves to, and no AAAA records), invalid otherwise, a certificate or not.
   It asks the domain's own nameservers (found by walking up to its zone),
   following CNAMEs, so a change shows at once; nameservers that don't answer
@@ -320,7 +316,7 @@ domain, `server/state.ts` works out two things, shown apart:
 
 When DNS has become right and the router's last look said invalid or pending,
 the server asks the control function for a `check` itself (as `dashboard`, at
-most every 30 s a domain, and only on Lambda or with `FORKRAIL_CONTROL_CMD`),
+most every 30 s a domain, and only on Lambda or with `ORBIT_CONTROL_CMD`),
 so the certificate follows within seconds. Check again asks the same.
 
 The records (`server/domain-records.ts`, as the CLI computes them): the
@@ -340,7 +336,7 @@ deployment gets on a schedule: `crons` and `schedules` in the project's
 config, read by the control function's `schedules` action (`list`), with each
 one's state and next runs. Run now, turning one on or off, and Disable all /
 Enable all are its other ops (`schedulesOp` in `lib/api.ts`,
-`crates/cli/src/schedules.rs` in forkrail/forkrail); the CLI signed in sends
+`crates/cli/src/schedules.rs` in ittking/orbit); the CLI signed in sends
 the same ops to `POST /api/v1/schedules`. Anyone looks; the rest is a
 member's, since schedules run on production (`server/roles.ts`).
 
@@ -365,14 +361,14 @@ consumers production's `vercel.json` sets, and any topic with messages in the
 last 7 days), and a topic's page shows its consumers and the messages given up
 on, which Send again puts back on the line.
 
-Everything is read from what the routers record: `forkrail.workflow_events`,
-`forkrail.queue_events` and the deliveries in `forkrail.requests` (entry
+Everything is read from what the routers record: `orbit.workflow_events`,
+`orbit.queue_events` and the deliveries in `orbit.requests` (entry
 `queue`), in `server/workflow-read.ts` and `server/queue-read.ts`, which do
 no I/O so the tests run them. `server/jobs.ts` reads, and asks the control
 function for what changes: `queues` (`gave_up`, `resend`) and `workflows`
 (`cancel`, `rerun`, on the deployment the run ran on). One op type for all of
 it (`lib/jobs.ts` `JobsOp`, `jobsOp` in `lib/jobs-api.ts`); the CLI signed in
-sends the same ops to `POST /api/v1/jobs`, and `forkrail --aws queues …`
+sends the same ops to `POST /api/v1/jobs`, and `orbit --aws queues …`
 makes the same reads itself (`crates/cli/src/jobs.rs`). Anyone looks;
 sending again, cancelling and running again are a member's
 (`server/roles.ts`). A run's data is kept until 7 days after it ends.
@@ -405,12 +401,12 @@ hours, 7 days) carries to the others (`?range=`).
   the switch for all of them, IP blocks, a request to try, and every version.
 
 Every change goes through the control function's `firewall` action
-(`firewallOp` in `lib/api.ts`, `crates/cli/src/firewall.rs` in the forkrail
+(`firewallOp` in `lib/api.ts`, `crates/cli/src/firewall.rs` in the orbit
 repo): rules and IP blocks are staged as a draft until Publish; attack mode and
 system bypasses apply at once. Anyone looks and tries a request; the rest is a
 member's (`server/roles.ts`). What the firewall did is read from `requests`'
 `firewall`, `firewall_rule` and `ja4` columns (`server/firewall.ts`), which
-each read checks are there first. With `FORKRAIL_DATA=sample` the firewall is
+each read checks are there first. With `ORBIT_DATA=sample` the firewall is
 kept in the server's memory (`server/firewall-sample.ts`) and changes apply to
 it, so the editor can be tried; its traffic is made up from a seed.
 
@@ -444,7 +440,7 @@ The preset list (`lib/presets.ts`) is the CLI's, slug for slug.
 - **Settings → Advanced → Skew Protection** (`components/skew-protection.tsx`)
   reads `projects.<name>.skew` from `state/routes.json` and saves through the
   control function's `settings` (`skew_protection`, `skew_max_age_s`,
-  `skew_threshold`, `skew_allowed_domains`), as `forkrail project NAME
+  `skew_threshold`, `skew_allowed_domains`), as `orbit project NAME
   --skew-protection …` does through `POST /api/v1/projects/<name>/settings`,
   which answers with `skew`. A new project that never set it shows on: its
   first deployment turns it on (`lib/skew.ts`, `SKEW_ON_FOR_NEW_PROJECTS`).
@@ -475,7 +471,7 @@ made, from the build's manifest (`next.json`, crates/cli/src/next.rs
   did with requests over time (`requests.cache`: hit, stale, from the build,
   revalidated, miss, bypass), purging by tag, by path (the tag Next gives a
   path) or everything, with invalidate or delete, through the control
-  function's `cache` action as `forkrail cache` (anyone looks, a member
+  function's `cache` action as `orbit cache` (anyone looks, a member
   purges), the latest purges, and for a Next project what the routers keep for
   production or the newest preview (pages, route handlers' answers, data
   cache, `'use cache'`), each with its tags (a click fills the purge), age and
@@ -485,7 +481,7 @@ made, from the build's manifest (`next.json`, crates/cli/src/next.rs
   environments kept ready per region for production (`projects.<name>.keep_warm`
   in the routing table, 0 to 20 or `"auto"` for as many as production's busiest
   moment of the last day, none the routers' default of 1), saved through
-  the control function's `settings` (`keep_warm`), as `forkrail project NAME
+  the control function's `settings` (`keep_warm`), as `orbit project NAME
   --keep-warm` does through `POST /api/v1/projects/<name>/settings`, whose GET
   answers `keep_warm`. Its monthly cost at production's memory
   (`lib/keep-warm.ts`), and what the keeper is doing now once routers report
@@ -494,7 +490,7 @@ made, from the build's manifest (`next.json`, crates/cli/src/next.rs
   got their worker (`requests.start`), how long the cold ones waited
   (`queue_ms`), and the environments started (`invocations`). These queries
   are the dashboard's own (`starts`, `cacheSplit` in `server/metrics.ts`);
-  `forkrail logs` has none like them.
+  `orbit logs` has none like them.
 
 The sample data has two Next sites (`lib/data/next-sites.ts`): `marketplace`
 (16.4, App Router, Cache Components, a proxy, 231 routes, direct handlers) and
@@ -511,10 +507,10 @@ devices, browsers, operating systems, custom events (with their properties)
 and flags. Every row filters the page by itself (kept in the address, so a
 link shows the same) or copies its value; "online" is the visitors of the last
 three minutes. The numbers are read from ClickHouse's `web_events`
-(`server/web-analytics.ts`), which forkrail's routers write for projects that
+(`server/web-analytics.ts`), which orbit's routers write for projects that
 have it on (crates/router/src/insights.rs). It's off until someone switches it
 on, on the page or in Settings → General. Until a page view comes in, the page
-shows the steps in one row (switch it on, add `@forkrail/analytics`, load it
+shows the steps in one row (switch it on, add `@orbit/analytics`, load it
 for the project's framework, deploy) over the page as it will look, with
 made-up figures (`demoStats` in `server/web-analytics-sample.ts`); an app that
 already uses `@vercel/analytics` needs no change. The sidebar shows Analytics for websites, and for an API only once
@@ -526,7 +522,7 @@ the sample server's memory, so the guide can be tried on the other sites.
 
 ## Notifications, email and webhooks
 
-The sender function, `forkrail-notify` (`deploy/notify` in forkrail/forkrail),
+The sender function, `orbit-notify` (`deploy/notify` in ittking/orbit),
 does every sending: notifications, verification links, webhook deliveries. It
 writes what the pages read into the dashboard's table (`server/web-table.ts`
 lists the items), and the dashboard asks it for tests and what SES says
@@ -547,18 +543,18 @@ isn't installed yet.
   domain up), or any SMTP server. **Settings → Webhooks** (owners, 20 at most):
   signed POSTs for deployments, attacks and certificates, each with its recent
   deliveries and a test. The SMTP password and each webhook's secret are
-  encrypted here with KMS (`alias/forkrail-notify`, which this server's role
+  encrypted here with KMS (`alias/orbit-notify`, which this server's role
   may encrypt with and never decrypt) and come back to no page; a webhook's
   secret is shown once.
 
-With `FORKRAIL_DATA=sample` all of this (and the deploy hooks) is kept in the
+With `ORBIT_DATA=sample` all of this (and the deploy hooks) is kept in the
 server's memory (`server/notify-sample.ts`), so the pages can be tried; a
 restart starts over, and nothing is sent.
 
 ## Accounts
 
-People sign in with GitHub, through the install's own GitHub App (`forkrail git
-setup` in forkrail/forkrail makes it; `docs/deploying.md` there has the user's
+People sign in with GitHub, through the install's own GitHub App (`orbit git
+setup` in ittking/orbit makes it; `docs/deploying.md` there has the user's
 side). The pieces:
 
 - `server/auth.ts`: the gate every request passes (`src/start.ts`), the
@@ -576,10 +572,10 @@ side). The pieces:
   the pages' side (`useRole`, what to explain in place of a refused action).
 - `server/github.ts`: the app's record and the install's owners (plain SSM
   parameters), its client and webhook secrets (SecureStrings under
-  `/forkrail/web/`, which the dashboard's role may decrypt and nothing else of
+  `/orbit/web/`, which the dashboard's role may decrypt and nothing else of
   the key), GitHub's web flow with PKCE, and username look-ups.
-- `server/web-table.ts`: the dashboard's own DynamoDB table, `forkrail-web`
-  (`deploy/install/web.yaml` in forkrail/forkrail: on demand, its own key,
+- `server/web-table.ts`: the dashboard's own DynamoDB table, `orbit-web`
+  (`deploy/install/web.yaml` in ittking/orbit: on demand, its own key,
   35 days of point-in-time recovery, deletion protection, and a resource
   policy that admits only the dashboard's role and the install's
   administrators). Every item has a `pk` and an `sk`; sessions and tokens also
@@ -588,7 +584,7 @@ side). The pieces:
   just read; the SDK retries it with the same idempotency token, so nothing
   applies twice.
 - `server/accounts.ts`: users, their identities, the team, members, sessions
-  and the audit trail. A person's id is forkrail's own (a counter, `counter`
+  and the audit trail. A person's id is orbit's own (a counter, `counter`
   `users`), and they sign in through an identity that points at it: their
   GitHub account (`identity#github#<id>`), for now; another way of signing in
   would add its own kind. The team item counts its owners, so the last one
@@ -603,17 +599,17 @@ side). The pieces:
   webhook secret. A push starts deployments (Git repositories, below); any
   other event is acknowledged.
 
-A session is a random token in an HttpOnly cookie (`forkrail_sid`); the table
+A session is a random token in an HttpOnly cookie (`orbit_sid`); the table
 keeps its SHA-256. Each worker remembers a session for 30 seconds. GitHub sends
 people back only to addresses the app lists, so a preview deployment puts its
 own host in `state`, and production's callback passes GitHub's answer on to it.
 
 On a laptop there's no gate (you are the install's first owner, or
-`FORKRAIL_DEV_LOGIN`) unless `FORKRAIL_AUTH=github` asks for one. To try the
-whole flow, point `FORKRAIL_GITHUB_URL` and `FORKRAIL_GITHUB_API_URL` at a
-stand-in for GitHub and `FORKRAIL_WEB_TABLE` at a table of your own (shaped like
+`ORBIT_DEV_LOGIN`) unless `ORBIT_AUTH=github` asks for one. To try the
+whole flow, point `ORBIT_GITHUB_URL` and `ORBIT_GITHUB_API_URL` at a
+stand-in for GitHub and `ORBIT_WEB_TABLE` at a table of your own (shaped like
 `deploy/install/web.yaml`'s), so the install's table is never touched. A dev
-server that still sets `FORKRAIL_POSTGRES_SCHEMA` without `FORKRAIL_WEB_TABLE`
+server that still sets `ORBIT_POSTGRES_SCHEMA` without `ORBIT_WEB_TABLE`
 is refused, so it can't write its stand-in people into the real table.
 
 ## New project
@@ -647,7 +643,7 @@ means the framework preset's own; `vercel.json` wins over all of them.
 A project deploys from a GitHub repository once one is connected in its
 settings (`components/git-repository.tsx`). The dashboard never talks to GitHub
 about repositories itself: the app's private key is out of its reach, and the
-control function (`crates/control`, `crates/cli/src/connect.rs` in the forkrail
+control function (`crates/control`, `crates/cli/src/connect.rs` in the orbit
 repo) does the asking.
 
 - `fetchGitRepos` (`lib/api.ts`, `gitRepos` in `server/live.ts`): the
@@ -691,10 +687,10 @@ repo) does the asking.
   `GET` and `POST /api/v1/projects/<project>/deploy-hooks`.
 
 To try it without GitHub,
-`FORKRAIL_CONTROL_CMD=../target/debug/forkrail-control` (never read on Lambda)
-runs the control function from a forkrail checkout in place of the one on AWS,
-given `FORKRAIL_GITHUB_API_URL`, `FORKRAIL_GITHUB_APP` and
-`FORKRAIL_GITHUB_PRIVATE_KEY_FILE` for a stand-in GitHub.
+`ORBIT_CONTROL_CMD=../target/debug/orbit-control` (never read on Lambda)
+runs the control function from a orbit checkout in place of the one on AWS,
+given `ORBIT_GITHUB_API_URL`, `ORBIT_GITHUB_APP` and
+`ORBIT_GITHUB_PRIVATE_KEY_FILE` for a stand-in GitHub.
 
 ## Layout
 
@@ -710,17 +706,17 @@ given `FORKRAIL_GITHUB_API_URL`, `FORKRAIL_GITHUB_APP` and
 
 ## Public site
 
-forkrail.com's landing page, docs and comparisons live in this app too (`src/site/`, routes `docs.*`, `compare.*`, and `/` on the site's host), on a host of their own. They are **off by default**: a self-hosted dashboard stays private and never shows forkrail's own pages (they answer 404). `DASHBOARD_PUBLIC_SITE=<host>` on the dashboard's project turns them on for that host (forkrail.com uses `www.forkrail.com`; several, comma-separated). On that host `/` is the landing page and the site's pages are anyone's; anything else there (sign-in, the dashboard) moves to the dashboard's own address, the GitHub App's callback host, where everything works as before. On the dashboard's address the site's pages move to the site's host (`server/site.ts`, the gate in `server/auth.ts`, `lib/site-view.ts`).
+apps.oopc.cc's landing page, docs and comparisons live in this app too (`src/site/`, routes `docs.*`, `compare.*`, and `/` on the site's host), on a host of their own. They are **off by default**: a self-hosted dashboard stays private and never shows orbit's own pages (they answer 404). `DASHBOARD_PUBLIC_SITE=<host>` on the dashboard's project turns them on for that host (apps.oopc.cc uses `orbit.oopc.cc`; several, comma-separated). On that host `/` is the landing page and the site's pages are anyone's; anything else there (sign-in, the dashboard) moves to the dashboard's own address, the GitHub App's callback host, where everything works as before. On the dashboard's address the site's pages move to the site's host (`server/site.ts`, the gate in `server/auth.ts`, `lib/site-view.ts`).
 
-The site keeps its own colours (Terrain: deep pine and lime, pale sage in light) scoped to `.site` in `src/site/site.css`, with the dashboard's token names, so the dashboard's own look is untouched. T switches light and dark on its pages. Its screenshots of the dashboard are `public/screens/*.webp` (sample data). Locally: `FORKRAIL_DATA=sample DASHBOARD_PUBLIC_SITE=127.0.0.1:3040 npm run dev` shows the site on 127.0.0.1 and the dashboard on localhost.
+The site keeps its own colours (Terrain: deep pine and lime, pale sage in light) scoped to `.site` in `src/site/site.css`, with the dashboard's token names, so the dashboard's own look is untouched. T switches light and dark on its pages. Its screenshots of the dashboard are `public/screens/*.webp` (sample data). Locally: `ORBIT_DATA=sample DASHBOARD_PUBLIC_SITE=127.0.0.1:3040 npm run dev` shows the site on 127.0.0.1 and the dashboard on localhost.
 
 ## Hosting
 
-The dashboard is a forkrail project (`forkrail-web`), deployed the way any
-user's TanStack Start site is: `forkrail deploy` builds it with Nitro's
-node-server preset, runs `.output/server/index.mjs` on forkrail's Node runtime
+The dashboard is a orbit project (`orbit-web`), deployed the way any
+user's TanStack Start site is: `orbit deploy` builds it with Nitro's
+node-server preset, runs `.output/server/index.mjs` on orbit's Node runtime
 on Lambda, and uploads `.output/public/` to S3, where the routers serve it
-before the function. `deploy/aws/dashboard.sh` in forkrail/forkrail does it:
+before the function. `deploy/aws/dashboard.sh` in ittking/orbit does it:
 
 ```sh
 deploy/aws/dashboard.sh setup          # once: its IAM role and egress
@@ -731,15 +727,15 @@ deploy/aws/dashboard.sh deploy --prod  # production
 What it needs beyond any site:
 
 - **A role.** The server reads S3 state, SSM and the infrastructure APIs, so
-  the project runs as `forkrail-dashboard` (read-only) instead of the shared
-  worker role (`forkrail project forkrail-web --role forkrail-dashboard`).
+  the project runs as `orbit-dashboard` (read-only) instead of the shared
+  worker role (`orbit project orbit-web --role orbit-dashboard`).
 - **A way to ClickHouse.** The analytics box admits only the routers, so the
   connection goes through the worker's router: egress `analytics`. The runtime
-  gives the server `FORKRAIL_EGRESS_ANALYTICS=127.0.0.1:<port>`, and
+  gives the server `ORBIT_EGRESS_ANALYTICS=127.0.0.1:<port>`, and
   `server/clickhouse.ts` connects there, with the same pinned certificate.
-- **Its own table.** `deploy/aws/stack.sh apply web` makes `forkrail-web`,
+- **Its own table.** `deploy/aws/stack.sh apply web` makes `orbit-web`,
   and the role may read and write it (nothing else may). Older deployments
   kept people in Postgres, through egress `postgres`
-  (`FORKRAIL_EGRESS_POSTGRES`), which stays until they're gone.
+  (`ORBIT_EGRESS_POSTGRES`), which stays until they're gone.
 - **A GitHub App**, for signing in (Accounts, above). Without one the
-  deployment serves nothing: `forkrail git setup` makes it.
+  deployment serves nothing: `orbit git setup` makes it.

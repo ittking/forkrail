@@ -1,13 +1,13 @@
 //! On a server of one's own: what a project's app gets when the server is short of processor time, and
-//! what becomes of the visitors it has no time for (`forkrail_common::busy`). Kept in the routing
+//! what becomes of the visitors it has no time for (`orbit_common::busy`). Kept in the routing
 //! table, and in force within seconds.
 
 use std::time::Duration;
 
 use anyhow::{Context, bail};
-use forkrail_common::busy::{Busy, MAX_WAIT_S, Priority, WAIT_S, address};
-use forkrail_common::drains::is_public;
-use forkrail_common::routes::{Routes, normalize_host};
+use orbit_common::busy::{Busy, MAX_WAIT_S, Priority, WAIT_S, address};
+use orbit_common::drains::is_public;
+use orbit_common::routes::{Routes, normalize_host};
 use hyper::{HeaderMap, Method, StatusCode};
 use serde::{Deserialize, Serialize};
 
@@ -141,7 +141,7 @@ fn problem(there: &str, status: StatusCode, headers: &HeaderMap, ours: impl Fn(&
     let text = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
     let to = text("location").filter(|_| status.is_redirection()).and_then(|to| to.parse::<hyper::Uri>().ok());
     let to_host = to.as_ref().and_then(|to| to.host()).map(normalize_host);
-    let error = text("x-forkrail-error").or(text("x-vercel-error"));
+    let error = text("x-orbit-error").or(text("x-vercel-error"));
     if error == Some("DEPLOYMENT_PROTECTED") || to_host.as_deref() == Some("vercel.com") || headers.get_all("set-cookie").iter().any(|c| c.as_bytes().starts_with(b"_vercel_sso_nonce")) {
         return Some(format!("{there} asks visitors to sign in: turn off its deployment protection, or use the address of its production"));
     }
@@ -180,7 +180,7 @@ pub fn parse_overflow(text: &str) -> Result<Option<String>, String> {
 }
 
 impl View {
-    /// A line for each, as `forkrail project` shows them.
+    /// A line for each, as `orbit project` shows them.
     pub fn lines(&self) -> String {
         let priority = match self.priority {
             Priority::High => "high: production goes before other apps when the processor is short",
@@ -237,7 +237,7 @@ mod tests {
             (502, vec![], "answers 502"),
             (404, vec![("x-vercel-error", "DEPLOYMENT_NOT_FOUND")], "answers 404 DEPLOYMENT_NOT_FOUND"),
             (302, vec![("location", "https://vercel.com/sso-api?url=x")], "asks visitors to sign in"),
-            (401, vec![("x-forkrail-error", "DEPLOYMENT_PROTECTED")], "asks visitors to sign in"),
+            (401, vec![("x-orbit-error", "DEPLOYMENT_PROTECTED")], "asks visitors to sign in"),
             (308, vec![("location", "https://shop.here.com/")], "which is this server"),
             (308, vec![("location", "https://www.shop.example.com/")], "on to https://www.shop.example.com: use that address"),
         ] {

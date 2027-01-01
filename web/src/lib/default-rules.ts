@@ -1,7 +1,7 @@
 /*
  * The default firewall rules, as the dashboard's Firewall → Rule Settings and
  * the docs (/docs/firewall#default-rules) name them. The routers run the list
- * in forkrail's crates/common/src/default_rules.rs; `default-rules.json` beside
+ * in orbit's crates/common/src/default_rules.rs; `default-rules.json` beside
  * this file is a copy of its `default-rules.json`, and this list must equal it
  * (test/default-rules.test.ts). After the routers' list changes: copy the JSON
  * over, then make this list say the same.

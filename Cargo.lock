@@ -1864,292 +1864,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
-name = "forkrail-builder"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "forkrail-cli",
- "forkrail-common",
- "lambda_runtime",
- "libc",
- "serde_json",
- "tokio",
-]
-
-[[package]]
-name = "forkrail-cli"
-version = "0.6.6"
-dependencies = [
- "anyhow",
- "aws-config",
- "aws-sdk-cloudformation",
- "aws-sdk-cloudfront",
- "aws-sdk-cloudwatchlogs",
- "aws-sdk-dynamodb",
- "aws-sdk-ec2",
- "aws-sdk-ecr",
- "aws-sdk-iam",
- "aws-sdk-kms",
- "aws-sdk-lambda",
- "aws-sdk-s3",
- "aws-sdk-scheduler",
- "aws-sdk-servicequotas",
- "aws-sdk-sns",
- "aws-sdk-sqs",
- "aws-sdk-ssm",
- "aws-sdk-sts",
- "base64 0.23.1",
- "brotli",
- "bytes",
- "chrono",
- "chrono-tz",
- "clap",
- "fancy-regex",
- "flate2",
- "forkrail-common",
- "futures-util",
- "http-body-util",
- "hyper 1.12.0",
- "hyper-util",
- "ignore",
- "psl",
- "ring",
- "rpassword",
- "rustls 0.23.46",
- "rustls-native-certs",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "tar",
- "tokio",
- "tokio-rustls 0.26.6",
- "toml",
- "zip",
- "zstd",
-]
-
-[[package]]
-name = "forkrail-common"
-version = "0.1.0"
-dependencies = [
- "bytes",
- "fancy-regex",
- "getrandom 0.4.3",
- "http 1.5.0",
- "http-body 1.1.0",
- "libc",
- "pin-project-lite",
- "regex",
- "ring",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "tokio",
- "tracing",
- "url",
- "zstd",
-]
-
-[[package]]
-name = "forkrail-control"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "aws-config",
- "aws-sdk-lambda",
- "forkrail-cli",
- "forkrail-common",
- "lambda_runtime",
- "serde",
- "serde_json",
- "tokio",
-]
-
-[[package]]
-name = "forkrail-guard"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "aws-config",
- "aws-sdk-cloudwatch",
- "aws-sdk-costexplorer",
- "aws-sdk-dynamodb",
- "aws-sdk-ecr",
- "aws-sdk-lambda",
- "aws-sdk-s3",
- "aws-sdk-sqs",
- "forkrail-common",
- "lambda_runtime",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "tokio",
-]
-
-[[package]]
-name = "forkrail-helper"
-version = "0.1.0"
-dependencies = [
- "forkrail-common",
- "libc",
- "serde_json",
-]
-
-[[package]]
-name = "forkrail-local"
-version = "0.1.0"
-dependencies = [
- "aws-config",
- "aws-sdk-dynamodb",
- "aws-sdk-kms",
- "aws-sdk-lambda",
- "aws-sdk-s3",
- "aws-sdk-scheduler",
- "aws-sdk-sqs",
- "aws-sdk-ssm",
- "aws-sdk-sts",
- "base64 0.22.1",
- "bytes",
- "chrono",
- "chrono-tz",
- "forkrail-common",
- "http-body-util",
- "hyper 1.12.0",
- "hyper-util",
- "libc",
- "md-5",
- "ring",
- "rusqlite",
- "serde_json",
- "tokio",
- "tracing",
- "zip",
-]
-
-[[package]]
-name = "forkrail-logs"
-version = "0.1.0"
-dependencies = [
- "base64 0.23.1",
- "bytes",
- "flate2",
- "http-body-util",
- "hyper 1.12.0",
- "hyper-util",
- "libc",
- "memchr",
- "regex",
- "serde",
- "serde_json",
- "tokio",
- "tracing",
- "zstd",
-]
-
-[[package]]
-name = "forkrail-router"
-version = "0.1.0"
-dependencies = [
- "arc-swap",
- "aws-config",
- "aws-sdk-dynamodb",
- "aws-sdk-kinesis",
- "aws-sdk-kms",
- "aws-sdk-lambda",
- "aws-sdk-s3",
- "aws-sdk-scheduler",
- "aws-sdk-sqs",
- "aws-sdk-ssm",
- "base64 0.22.1",
- "brotli",
- "bytes",
- "flate2",
- "forkrail-common",
- "h2 0.4.21",
- "http-body-util",
- "hyper 1.12.0",
- "hyper-rustls 0.27.10",
- "hyper-util",
- "instant-acme",
- "libc",
- "maxminddb",
- "memmap2",
- "rcgen",
- "ring",
- "rustls 0.23.46",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "socket2 0.6.5",
- "tokio",
- "tokio-rustls 0.26.6",
- "tower-service",
- "tracing",
- "tracing-appender",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "forkrail-runtime"
-version = "0.1.0"
-dependencies = [
- "base64 0.23.1",
- "bytes",
- "forkrail-common",
- "http-body-util",
- "hyper 1.12.0",
- "hyper-util",
- "lambda_runtime",
- "libc",
- "ring",
- "rustls 0.23.46",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "tokio",
- "tokio-rustls 0.26.6",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "forkrail-server"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "aws-config",
- "aws-credential-types",
- "aws-sdk-dynamodb",
- "aws-sdk-lambda",
- "aws-sdk-s3",
- "aws-sdk-scheduler",
- "aws-sdk-sqs",
- "aws-sdk-ssm",
- "base64 0.23.1",
- "bytes",
- "flate2",
- "forkrail-cli",
- "forkrail-common",
- "forkrail-control",
- "forkrail-local",
- "forkrail-logs",
- "http-body-util",
- "hyper 1.12.0",
- "hyper-util",
- "libc",
- "rcgen",
- "ring",
- "serde",
- "serde_json",
- "tar",
- "tokio",
- "tokio-rustls 0.26.6",
- "tracing",
- "tracing-subscriber",
- "zstd",
-]
-
-[[package]]
 name = "form_urlencoded"
 version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3163,6 +2877,292 @@ name = "openssl-probe"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1"
+
+[[package]]
+name = "orbit-builder"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "lambda_runtime",
+ "libc",
+ "orbit-cli",
+ "orbit-common",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "orbit-cli"
+version = "1.0.0"
+dependencies = [
+ "anyhow",
+ "aws-config",
+ "aws-sdk-cloudformation",
+ "aws-sdk-cloudfront",
+ "aws-sdk-cloudwatchlogs",
+ "aws-sdk-dynamodb",
+ "aws-sdk-ec2",
+ "aws-sdk-ecr",
+ "aws-sdk-iam",
+ "aws-sdk-kms",
+ "aws-sdk-lambda",
+ "aws-sdk-s3",
+ "aws-sdk-scheduler",
+ "aws-sdk-servicequotas",
+ "aws-sdk-sns",
+ "aws-sdk-sqs",
+ "aws-sdk-ssm",
+ "aws-sdk-sts",
+ "base64 0.23.1",
+ "brotli",
+ "bytes",
+ "chrono",
+ "chrono-tz",
+ "clap",
+ "fancy-regex",
+ "flate2",
+ "futures-util",
+ "http-body-util",
+ "hyper 1.12.0",
+ "hyper-util",
+ "ignore",
+ "orbit-common",
+ "psl",
+ "ring",
+ "rpassword",
+ "rustls 0.23.46",
+ "rustls-native-certs",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tar",
+ "tokio",
+ "tokio-rustls 0.26.6",
+ "toml",
+ "zip",
+ "zstd",
+]
+
+[[package]]
+name = "orbit-common"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "fancy-regex",
+ "getrandom 0.4.3",
+ "http 1.5.0",
+ "http-body 1.1.0",
+ "libc",
+ "pin-project-lite",
+ "regex",
+ "ring",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tokio",
+ "tracing",
+ "url",
+ "zstd",
+]
+
+[[package]]
+name = "orbit-control"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "aws-config",
+ "aws-sdk-lambda",
+ "lambda_runtime",
+ "orbit-cli",
+ "orbit-common",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "orbit-guard"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "aws-config",
+ "aws-sdk-cloudwatch",
+ "aws-sdk-costexplorer",
+ "aws-sdk-dynamodb",
+ "aws-sdk-ecr",
+ "aws-sdk-lambda",
+ "aws-sdk-s3",
+ "aws-sdk-sqs",
+ "lambda_runtime",
+ "orbit-common",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tokio",
+]
+
+[[package]]
+name = "orbit-helper"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "orbit-common",
+ "serde_json",
+]
+
+[[package]]
+name = "orbit-local"
+version = "0.1.0"
+dependencies = [
+ "aws-config",
+ "aws-sdk-dynamodb",
+ "aws-sdk-kms",
+ "aws-sdk-lambda",
+ "aws-sdk-s3",
+ "aws-sdk-scheduler",
+ "aws-sdk-sqs",
+ "aws-sdk-ssm",
+ "aws-sdk-sts",
+ "base64 0.22.1",
+ "bytes",
+ "chrono",
+ "chrono-tz",
+ "http-body-util",
+ "hyper 1.12.0",
+ "hyper-util",
+ "libc",
+ "md-5",
+ "orbit-common",
+ "ring",
+ "rusqlite",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "zip",
+]
+
+[[package]]
+name = "orbit-logs"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "bytes",
+ "flate2",
+ "http-body-util",
+ "hyper 1.12.0",
+ "hyper-util",
+ "libc",
+ "memchr",
+ "regex",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "zstd",
+]
+
+[[package]]
+name = "orbit-router"
+version = "0.1.0"
+dependencies = [
+ "arc-swap",
+ "aws-config",
+ "aws-sdk-dynamodb",
+ "aws-sdk-kinesis",
+ "aws-sdk-kms",
+ "aws-sdk-lambda",
+ "aws-sdk-s3",
+ "aws-sdk-scheduler",
+ "aws-sdk-sqs",
+ "aws-sdk-ssm",
+ "base64 0.22.1",
+ "brotli",
+ "bytes",
+ "flate2",
+ "h2 0.4.21",
+ "http-body-util",
+ "hyper 1.12.0",
+ "hyper-rustls 0.27.10",
+ "hyper-util",
+ "instant-acme",
+ "libc",
+ "maxminddb",
+ "memmap2",
+ "orbit-common",
+ "rcgen",
+ "ring",
+ "rustls 0.23.46",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "socket2 0.6.5",
+ "tokio",
+ "tokio-rustls 0.26.6",
+ "tower-service",
+ "tracing",
+ "tracing-appender",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "orbit-runtime"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "bytes",
+ "http-body-util",
+ "hyper 1.12.0",
+ "hyper-util",
+ "lambda_runtime",
+ "libc",
+ "orbit-common",
+ "ring",
+ "rustls 0.23.46",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tokio",
+ "tokio-rustls 0.26.6",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "orbit-server"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "aws-config",
+ "aws-credential-types",
+ "aws-sdk-dynamodb",
+ "aws-sdk-lambda",
+ "aws-sdk-s3",
+ "aws-sdk-scheduler",
+ "aws-sdk-sqs",
+ "aws-sdk-ssm",
+ "base64 0.23.1",
+ "bytes",
+ "flate2",
+ "http-body-util",
+ "hyper 1.12.0",
+ "hyper-util",
+ "libc",
+ "orbit-cli",
+ "orbit-common",
+ "orbit-control",
+ "orbit-local",
+ "orbit-logs",
+ "rcgen",
+ "ring",
+ "serde",
+ "serde_json",
+ "tar",
+ "tokio",
+ "tokio-rustls 0.26.6",
+ "tracing",
+ "tracing-subscriber",
+ "zstd",
+]
 
 [[package]]
 name = "outref"

@@ -1,4 +1,4 @@
-//! The default firewall rules (forkrail-common `default_rules`) in the router.
+//! The default firewall rules (orbit-common `default_rules`) in the router.
 //!
 //! A project has them once its routing says so (`projects.<name>.default_rules`, from its first
 //! deployment or when someone turns them on): the rules on by default, or the ones its members
@@ -15,9 +15,9 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
-use forkrail_common::default_rules::{config, of_project};
-use forkrail_common::firewall::{Firewall, NoLimits, Request, Verdict};
-use forkrail_common::routes::Routes;
+use orbit_common::default_rules::{config, of_project};
+use orbit_common::firewall::{Firewall, NoLimits, Request, Verdict};
+use orbit_common::routes::Routes;
 use tracing::warn;
 
 use crate::firewall::Judged;
@@ -88,7 +88,7 @@ pub fn judge(defaults: &Defaults, project: &str, req: &Request) -> Option<Judged
 mod tests {
     use super::*;
     use crate::firewall::{Firewalls, Refs};
-    use forkrail_common::firewall::{Config, Decision};
+    use orbit_common::firewall::{Config, Decision};
     use serde_json::json;
 
     fn firewall(value: serde_json::Value) -> Firewall {
@@ -116,7 +116,7 @@ mod tests {
             city: None,
             asn: None,
             ja4: None,
-            rate_limit_api: api.then_some(forkrail_common::firewall::ApiCheck { id: "rl", key: "k" }),
+            rate_limit_api: api.then_some(orbit_common::firewall::ApiCheck { id: "rl", key: "k" }),
             challenge_passed: false,
         }
     }

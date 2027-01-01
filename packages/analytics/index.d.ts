@@ -10,7 +10,7 @@ export type AnalyticsProps = {
   beforeSend?: BeforeSend
   /** Page views only through `pageview()`. */
   disableAutoTrack?: boolean
-  /** Where the script is served, if not at /_forkrail/insights/script.js. */
+  /** Where the script is served, if not at /_orbit/insights/script.js. */
   scriptSrc?: string
   /** Where it sends to, if not next to the script. */
   endpoint?: string

@@ -1,7 +1,7 @@
 # go-http
 
 A Go web server (`net/http`) listening on `PORT`, built for Linux arm64 and run on
-`provided.al2023` with forkrail's runtime as its `bootstrap`.
+`provided.al2023` with orbit's runtime as its `bootstrap`.
 
 - `GET /`: Go's version and architecture
 - `POST /echo`: the body back, and a line in the logs

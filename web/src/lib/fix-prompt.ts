@@ -1,3 +1,4 @@
+import { SITE_ORIGIN } from '../site/links.ts'
 /**
  * "Fix with AI" on a failed deployment: a prompt that hands an AI agent (Claude Code, Codex, Cursor,
  * a chat) what it needs to fix the build: the error, the build log's last lines and where the app
@@ -30,7 +31,7 @@ const SHAPES: RegExp[] = [
   /\bAIza[0-9A-Za-z_-]{35}\b/g, // Google API key
   /\bnpm_[A-Za-z0-9]{36}\b/g,
   /\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}\b/g, // SendGrid
-  /\bfr[kmrc]_[A-Za-z0-9_-]{16,}\b/g, // forkrail's own tokens
+  /\bfr[kmrc]_[A-Za-z0-9_-]{16,}\b/g, // orbit's own tokens
   /\bvercel_blob_(?:rw|client)_[A-Za-z0-9_+/=-]{8,}/g, // a Files store's tokens
   /\b(?:napi|npg)_[A-Za-z0-9]{10,}\b/g, // Neon API keys and database passwords
   /\b(?:sbp|sb_secret)_[A-Za-z0-9_-]{16,}\b/g, // Supabase
@@ -124,14 +125,14 @@ export function fixPrompt(input: FixInput, max = 12_000): string {
     input.failedStep ? `Failed at: ${input.failedStep}` : null,
     input.error ? `Error: ${clip(hiddenLines([input.error.replace(/\s+/g, ' ')])[0]!, 1_000)}` : null,
   ].filter(Boolean)
-  const head = ['My deployment on Forkrail failed. Find the cause and fix it.', '', ...where].join('\n')
+  const head = ['My deployment on Orbit failed. Find the cause and fix it.', '', ...where].join('\n')
 
   // Said only when the page knows them: an older deployment's record may not.
   const envs = !input.envKeys ? [] : input.envKeys.length ? [`Environment variables it was built with (names only): ${input.envKeys.join(', ')}`, ''] : ['It was built with no environment variables.', '']
   const tail = [
     ...envs,
-    'Forkrail builds apps the way Vercel does: it runs the install and build commands and reads vercel.json. Fix the code or config in this repository. If the fix needs a change in the Forkrail dashboard (an environment variable, the build command, the root directory), tell me exactly what to set.',
-    `Full build log: \`forkrail inspect ${input.id} --logs\`. Forkrail docs: https://www.forkrail.com/llms.txt`,
+    'Orbit builds apps the way Vercel does: it runs the install and build commands and reads vercel.json. Fix the code or config in this repository. If the fix needs a change in the Orbit dashboard (an environment variable, the build command, the root directory), tell me exactly what to set.',
+    `Full build log: \`orbit inspect ${input.id} --logs\`. Orbit docs: ${SITE_ORIGIN}/llms.txt`,
   ].join('\n')
 
   // The log's lines, newest last: a step as a heading, the rest as they were printed, secrets hidden.

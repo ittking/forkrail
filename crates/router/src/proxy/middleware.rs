@@ -1,13 +1,13 @@
 //! Routing Middleware (C16 F6): when the routes reach a route with `middlewarePath`, the router
 //! calls that function (in the deployment's own Lambda, through its dispatcher, as any of its
 //! functions) with the request, and reads its answer as Vercel's proxy does
-//! (`forkrail_common::rules::middleware`): go on routing, go on with another path or to a URL
+//! (`orbit_common::rules::middleware`): go on routing, go on with another path or to a URL
 //! elsewhere, or answer with what it said. Routing then goes on from the route after the
 //! middleware's, so `vercel.json` redirects and headers before it run first, and the filesystem and
 //! rewrites after.
 //!
 //! The middleware gets the request as the function would (the client's path, method, headers and,
-//! when the router has read it in full, its body), with `x-forkrail-middleware: 1` so the runtime
+//! when the router has read it in full, its body), with `x-orbit-middleware: 1` so the runtime
 //! answers for it as Vercel's runtime answers for a middleware (one that returns nothing goes on).
 //! It must start answering within its own maxDuration if the build gave it one, else
 //! `MIDDLEWARE_TIMEOUT` (Vercel's limit for Edge middleware to begin answering), and never past the
@@ -16,11 +16,11 @@
 
 use super::elsewhere::{Away, Leave};
 use super::*;
-use forkrail_common::rules::middleware::{self as protocol, Destination, Verdict};
-use forkrail_common::rules::{Paused, Resume, Step};
+use orbit_common::rules::middleware::{self as protocol, Destination, Verdict};
+use orbit_common::rules::{Paused, Resume, Step};
 
 /// The header the router sends on a middleware's call; never from a client.
-pub const CALL_HEADER: HeaderName = HeaderName::from_static("x-forkrail-middleware");
+pub const CALL_HEADER: HeaderName = HeaderName::from_static("x-orbit-middleware");
 /// How long a middleware without a maxDuration of its own may take to start answering.
 const MIDDLEWARE_TIMEOUT: Duration = Duration::from_secs(25);
 /// Middleware calls for one request, at most: a program with several middleware routes runs each
@@ -30,14 +30,14 @@ const MAX_CALLS: usize = 8;
 /// protocol's answers are empty.
 const MAX_IGNORED_BODY: usize = 64 << 10;
 // The largest request body a middleware gets is a function's (`max_body`, its headers counting
-// towards it): seen on forkrail-check-fw-vite-middleware, 2026-11-16, a POST of 4,493,720 bytes ran
+// towards it): seen on orbit-check-fw-vite-middleware, 2026-11-16, a POST of 4,493,720 bytes ran
 // the middleware and one of 4,494,334 was refused with 413 `FUNCTION_PAYLOAD_TOO_LARGE`, as a
 // function's are.
 
 /// Routing stopped at a middleware's route.
 pub struct Pending {
     pub engine: Arc<Engine>,
-    pub manifest: Option<Arc<forkrail_common::statics::Manifest>>,
+    pub manifest: Option<Arc<orbit_common::statics::Manifest>>,
     /// The middleware's function path.
     pub function: String,
     pub paused: Paused,
@@ -51,7 +51,7 @@ pub enum Ran {
     Routed(Routed, UpstreamBody),
 }
 
-/// A client's `x-forkrail-middleware` would read as the router's call. (Its `x-middleware-*`
+/// A client's `x-orbit-middleware` would read as the router's call. (Its `x-middleware-*`
 /// headers are taken off with the platform's others when the request comes in, `to_upstream`.)
 pub fn strip_client_headers(headers: &mut HeaderMap) {
     headers.remove(CALL_HEADER);
@@ -69,7 +69,7 @@ pub fn strip_protocol(headers: &mut HeaderMap) {
 pub async fn run(proxy: &Arc<Proxy>, target: &Target, head: &mut UpstreamHead, incoming: Incoming, mut pending: Pending, client_version: Version, leave: &mut Option<Leave>, log: &mut AccessLog) -> Ran {
     let started = Instant::now();
     let Some(pool) = target.pool.clone() else {
-        // A middleware route with no function to run it: a build forkrail would have refused.
+        // A middleware route with no function to run it: a build orbit would have refused.
         let response = coded(StatusCode::INTERNAL_SERVER_ERROR, "MIDDLEWARE_INVOCATION_FAILED", "A server error has occurred");
         log.middleware = Some("failed");
         return Ran::Answered(log_now(log, response, "middleware"));
@@ -281,7 +281,7 @@ async fn call(pool: &Arc<Pool>, head: &UpstreamHead, body: &mut UpstreamBody, fu
     };
     let mut call_head = UpstreamHead { host: head.host.clone(), method: head.method.clone(), uri: head.uri.clone(), headers: head.headers.clone(), payload: head.payload };
     if let Ok(value) = HeaderValue::from_str(function) {
-        call_head.headers.insert(forkrail_common::FUNCTION_HEADER, value);
+        call_head.headers.insert(orbit_common::FUNCTION_HEADER, value);
     }
     call_head.headers.insert(CALL_HEADER, HeaderValue::from_static("1"));
     let mut tried: Vec<String> = Vec::new();

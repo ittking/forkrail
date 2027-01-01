@@ -16,11 +16,11 @@
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, bail};
-use forkrail_common::install::project_key;
-use forkrail_common::rules::bulk::{self, BulkRedirect, Table};
-use forkrail_common::rules::project::{self as rules_project, ProjectRule, RuleType};
-use forkrail_common::rules::{Engine, Files, Outcome, Request};
-use forkrail_common::statics::{redirects_key, rules_key};
+use orbit_common::install::project_key;
+use orbit_common::rules::bulk::{self, BulkRedirect, Table};
+use orbit_common::rules::project::{self as rules_project, ProjectRule, RuleType};
+use orbit_common::rules::{Engine, Files, Outcome, Request};
+use orbit_common::statics::{redirects_key, rules_key};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -122,7 +122,7 @@ pub async fn versions(ctx: &Ctx, project: &str, set: Set) -> Result<Versions> {
 
 /// Record a new version (its object already stored) and make it the staged one.
 async fn stage(ctx: &Ctx, project: &str, set: Set, mut version: Version, base: Option<String>) -> Result<Version> {
-    version.id = format!("v_{}", forkrail_common::random_hex(6));
+    version.id = format!("v_{}", orbit_common::random_hex(6));
     version.created = now_rfc3339();
     let saved = version.clone();
     ctx.store
@@ -324,7 +324,7 @@ async fn current_redirects(ctx: &Ctx, v: &Versions) -> Result<Vec<BulkRedirect>>
 async fn stage_redirects(ctx: &Ctx, project: &str, list: Vec<BulkRedirect>, base: Option<String>, actor: Option<&str>, note: String) -> Result<Value> {
     let table = tokio::task::spawn_blocking(move || bulk::build(&list).map(|t| (t, list.len()))).await?.map_err(anyhow::Error::msg)?;
     let (table, count) = table;
-    let sha = forkrail_common::hex(&Sha256::digest(&table));
+    let sha = orbit_common::hex(&Sha256::digest(&table));
     ctx.store.put_bytes(&redirects_key(&sha), table, "application/octet-stream").await?;
     let version = Version { id: String::new(), object: sha, program: None, count, created: String::new(), created_by: actor.map(str::to_owned), note: Some(note), published: None };
     let v = stage(ctx, project, Set::Redirects, version, base).await?;
@@ -544,10 +544,10 @@ fn shown(rule: &ProjectRule) -> Value {
 async fn stage_rules(ctx: &Ctx, project: &str, rules: Vec<ProjectRule>, base: Option<String>, actor: Option<&str>, note: String) -> Result<Value> {
     let program = rules_project::compile(&rules).map_err(anyhow::Error::msg)?;
     let list = serde_json::to_vec(&rules)?;
-    let sha = forkrail_common::hex(&Sha256::digest(&list));
+    let sha = orbit_common::hex(&Sha256::digest(&list));
     ctx.store.put_bytes(&rules_list_key(project, &sha), list, "application/json").await?;
     let compiled = serde_json::to_vec(&program)?;
-    let program_id = forkrail_common::hex(&Sha256::digest(&compiled));
+    let program_id = orbit_common::hex(&Sha256::digest(&compiled));
     ctx.store.put_bytes(&rules_key(&program_id), compiled, "application/json").await?;
     let count = rules.len();
     let version = Version { id: String::new(), object: sha, program: Some(program_id), count, created: String::new(), created_by: actor.map(str::to_owned), note: Some(note), published: None };

@@ -13,7 +13,7 @@ export const Route = createFileRoute('/_app/deployments')({
   loader: ({ context }) => {
     void context.queryClient.prefetchQuery(q.deployments())
   },
-  head: () => ({ meta: [{ title: 'Deployments – forkrail' }] }),
+  head: () => ({ meta: [{ title: 'Deployments – orbit' }] }),
   component: TeamDeployments,
 })
 

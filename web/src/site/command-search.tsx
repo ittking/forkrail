@@ -22,16 +22,16 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
   const other = siteContent(current === siteContent('en') ? 'zh-CN' : 'en')
   const tx = useSiteText()
   const CLI_SHORTCUTS = [
-    { cmd: 'forkrail --prod', desc: 'Build, warm workers, and ship to production', to: '/docs/quickstart' },
-    { cmd: 'forkrail rollback <project>', desc: 'Instant rollback (~5 seconds) to previous deployment', to: '/docs/deployments-and-rollbacks' },
-    { cmd: 'forkrail logs <project> --app --follow', desc: 'Live tail ClickHouse request & console logs', to: '/docs/logs-and-observability' },
-    { cmd: 'forkrail firewall import <project> vercel-firewall.json', desc: 'Import Vercel firewall configuration verbatim', to: '/docs/firewall' },
-    { cmd: 'forkrail spend show', desc: 'Inspect metered AWS spend against monthly budgets', to: '/docs/spend-budgets' },
-    { cmd: 'forkrail login <dashboard-url>', desc: 'Authenticate terminal through your team GitHub sign-in', to: '/docs/team-and-sign-in' },
-    { cmd: 'forkrail protection bypass add <project> --env', desc: 'Let tests and monitors into protected previews', to: '/docs/deployment-protection' },
-    { cmd: 'forkrail cache invalidate -p <project> --tag <tags>', desc: 'Purge cached pages and answers by tag', to: '/docs/caching' },
-    { cmd: 'forkrail redirects import <project> redirects.csv', desc: 'Bulk redirects without a redeploy', to: '/docs/routing' },
-    { cmd: 'forkrail project <project> --memory 1024', desc: 'Change function memory, timeout and concurrency', to: '/docs/functions' },
+    { cmd: 'orbit --prod', desc: 'Build, warm workers, and ship to production', to: '/docs/quickstart' },
+    { cmd: 'orbit rollback <project>', desc: 'Instant rollback (~5 seconds) to previous deployment', to: '/docs/deployments-and-rollbacks' },
+    { cmd: 'orbit logs <project> --app --follow', desc: 'Live tail ClickHouse request & console logs', to: '/docs/logs-and-observability' },
+    { cmd: 'orbit firewall import <project> vercel-firewall.json', desc: 'Import Vercel firewall configuration verbatim', to: '/docs/firewall' },
+    { cmd: 'orbit spend show', desc: 'Inspect metered AWS spend against monthly budgets', to: '/docs/spend-budgets' },
+    { cmd: 'orbit login <dashboard-url>', desc: 'Authenticate terminal through your team GitHub sign-in', to: '/docs/team-and-sign-in' },
+    { cmd: 'orbit protection bypass add <project> --env', desc: 'Let tests and monitors into protected previews', to: '/docs/deployment-protection' },
+    { cmd: 'orbit cache invalidate -p <project> --tag <tags>', desc: 'Purge cached pages and answers by tag', to: '/docs/caching' },
+    { cmd: 'orbit redirects import <project> redirects.csv', desc: 'Bulk redirects without a redeploy', to: '/docs/routing' },
+    { cmd: 'orbit project <project> --memory 1024', desc: 'Change function memory, timeout and concurrency', to: '/docs/functions' },
   ]
 
   const navigate = useNavigate()
@@ -54,7 +54,7 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
 
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange}>
-      <Command label={tx('Search forkrail')}>
+      <Command label={tx('Search orbit')}>
         <CommandInput placeholder={tx("Search docs, frameworks, comparisons, or CLI commands…")} />
         <CommandList label={tx('Search results')}>
           <CommandEmpty>{tx("No matching pages or commands.")}</CommandEmpty>
@@ -129,7 +129,7 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
                 [comparison.headline, comparison.tagline]), siteText('Compare')]} onSelect={() => go(`/compare/${c.slug}`)}>
                 <GitCompare className="size-4 shrink-0 text-signal-ink" />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-medium">{tx('forkrail vs {name}').replace('{name}', tx(c.name))}</div>
+                  <div className="truncate font-medium">{tx('orbit vs {name}').replace('{name}', tx(c.name))}</div>
                   <div className="truncate text-xs text-muted-foreground">{c.tagline}</div>
                 </div>
               </CommandItem>

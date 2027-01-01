@@ -1,3 +1,5 @@
+import { useMatches } from '@tanstack/react-router'
+import { installerLinks, siteOriginFrom } from '#/site/links'
 import { useTranslation } from 'react-i18next'
 import { copyText } from '#/lib/clipboard'
 import { useSiteText } from '#/site/localize'
@@ -33,7 +35,7 @@ function highlightLine(line: string, language: string): ReactNode {
           </span>
         )
       }
-      if (!seenCmd && (tok === 'forkrail' || tok === 'curl' || tok === 'irm' || tok === 'cargo' || tok === 'npm' || tok === 'npx' || tok === 'pnpm' || tok === 'uv' || tok === 'pip' || tok === 'go' || tok === 'python' || tok === 'deploy/aws/stack.sh')) {
+      if (!seenCmd && (tok === 'orbit' || tok === 'curl' || tok === 'irm' || tok === 'cargo' || tok === 'npm' || tok === 'npx' || tok === 'pnpm' || tok === 'uv' || tok === 'pip' || tok === 'go' || tok === 'python' || tok === 'deploy/aws/stack.sh')) {
         seenCmd = true
         return (
           <span key={i} className="font-semibold text-signal-ink">
@@ -270,7 +272,7 @@ export function CodeBlock({
   }, [tabs])
 
   const currentTab = tabs ? tabs[activeIdx] ?? tabs[0] : undefined
-  const activeCode = (currentTab?.code ?? code ?? '').trimEnd()
+  const activeCode = installerLinks((currentTab?.code ?? code ?? '').trimEnd(), siteOriginFrom(useMatches()))
   const activeLang = currentTab?.language ?? language
   const lines = activeCode.split('\n')
 

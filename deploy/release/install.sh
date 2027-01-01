@@ -1,67 +1,37 @@
 #!/bin/sh
-# Installs the forkrail CLI: the newest release's program for this computer, checked against its
-# SHA-256, into ~/.local/bin (or FORKRAIL_BIN). Then `forkrail install` sets forkrail up, on a
-# server of your own or in your AWS account.
-#
-#   curl -fsSL https://forkrail.com/install | sh
-#
-# forkrail.com/install redirects to this script in the newest release:
-# https://github.com/forkrail/forkrail/releases/latest/download/install.sh
-#
-# Plain POSIX sh, ASCII only, every variable in braces where text follows it: macOS's /bin/sh is
-# bash 3.2, which in a UTF-8 terminal reads a non-ASCII letter (an ellipsis, say) right after $name as part of the name.
-#
-# Everything is in main, called on the last line: sh runs a piped script as it arrives, so a
-# download cut short must run nothing at all rather than the first half of a command.
+# The public key marker is filled by artifacts.py when packaging the release.
 set -eu
 
 main() {
-  REPO="${FORKRAIL_REPO:-ittking/forkrail}"
-  BIN="${FORKRAIL_BIN:-$HOME/.local/bin}"
-
-  os="$(uname -s)"
-  arch="$(uname -m)"
-  case "$os-$arch" in
-    Darwin-arm64) target=aarch64-apple-darwin ;;
-    Darwin-x86_64) target=x86_64-apple-darwin ;;
-    Linux-x86_64) target=x86_64-unknown-linux-gnu ;;
-    Linux-aarch64 | Linux-arm64) target=aarch64-unknown-linux-gnu ;;
-    MINGW* | MSYS* | CYGWIN*)
-      echo "On Windows, install forkrail from PowerShell: irm https://forkrail.com/install.ps1 | iex" >&2
-      exit 1
-      ;;
-    *)
-      echo "forkrail has no build for ${os} ${arch} yet." >&2
-      exit 1
-      ;;
-  esac
-
-  url="https://github.com/$REPO/releases/latest/download/forkrail-$target.tar.gz"
+  [ "$(uname -s)-$(uname -m)" = Linux-x86_64 ] || {
+    echo "Orbit 1.0 currently supports Linux x86_64 only." >&2; exit 1;
+  }
+  command -v openssl >/dev/null || { echo "Orbit needs OpenSSL 3." >&2; exit 1; }
+  public='@ORBIT_RELEASE_PUBLIC_KEY@'
+  [ "${#public}" = 44 ] || { echo "Use the published Orbit installer." >&2; exit 1; }
+  asset=orbit-x86_64-unknown-linux-gnu.tar.gz
+  url="https://github.com/ittking/orbit/releases/latest/download/$asset"
+  bin="${ORBIT_BIN:-$HOME/.local/bin}"
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' EXIT
-  echo "Downloading forkrail for ${os} ${arch}..."
-  curl -fsSL "$url" -o "$tmp/forkrail.tar.gz"
-  curl -fsSL "$url.sha256" -o "$tmp/sum"
-  want="$(cut -d' ' -f1 <"$tmp/sum")"
-  if command -v shasum >/dev/null 2>&1; then
-    got="$(shasum -a 256 "$tmp/forkrail.tar.gz" | cut -d' ' -f1)"
-  else
-    got="$(sha256sum "$tmp/forkrail.tar.gz" | cut -d' ' -f1)"
-  fi
-  if [ "$want" != "$got" ]; then
-    echo "The download doesn't match its SHA-256. Nothing was installed; try again." >&2
-    exit 1
-  fi
-  tar -xzf "$tmp/forkrail.tar.gz" -C "$tmp"
-  mkdir -p "$BIN"
-  cp "$tmp/forkrail" "$BIN/forkrail"
-  chmod 755 "$BIN/forkrail"
-  echo "Installed $("$BIN/forkrail" --version 2>/dev/null || echo forkrail) in $BIN."
-  case ":$PATH:" in
-    *":$BIN:"*) ;;
-    *) echo "Add it to your PATH first: export PATH=\"$BIN:\$PATH\"" ;;
-  esac
-  echo "Next, run: forkrail install"
+  curl --proto "=https" --proto-redir "=https" -fsSL --retry 3 "$url.sha256" -o "$tmp/sum"
+  curl --proto "=https" --proto-redir "=https" -fsSL --retry 3 "$url.sha256.sig" -o "$tmp/sig64"
+  {
+    printf '\060\052\060\005\006\003\053\145\160\003\041\000'
+    printf '%s' "$public" | openssl base64 -d -A
+  } > "$tmp/public.der"
+  tr -d '\r\n' < "$tmp/sig64" | openssl base64 -d -A > "$tmp/sig"
+  openssl pkeyutl -verify -rawin -pubin -keyform DER -inkey "$tmp/public.der" \
+    -in "$tmp/sum" -sigfile "$tmp/sig" >/dev/null
+  [ "$(wc -l < "$tmp/sum" | tr -d ' ')" = 1 ]
+  grep -Ex '[0-9a-f]{64}  orbit-x86_64-unknown-linux-gnu[.]tar[.]gz' "$tmp/sum" >/dev/null
+  curl --proto "=https" --proto-redir "=https" -fsSL --retry 3 "$url" -o "$tmp/$asset"
+  (cd "$tmp" && sha256sum --strict -c sum)
+  tar -xzf "$tmp/$asset" -C "$tmp" orbit
+  mkdir -p "$bin"
+  install -m755 "$tmp/orbit" "$bin/orbit"
+  echo "Installed Orbit in $bin."
+  case ":$PATH:" in *":$bin:"*) ;; *) echo "Add $bin to PATH." ;; esac
 }
 
 main "$@"

@@ -13,7 +13,7 @@
 //! - another site's request is pinned only if the project allows that site;
 //! - a production name (`<project>.<base>`, a production domain) is pinned only to production
 //!   deployments: standard protection leaves those names open and guards previews, and a preview
-//!   must not be reachable through them (forkrail's own rule; Vercel says nothing of it);
+//!   must not be reachable through them (orbit's own rule; Vercel says nothing of it);
 //! - elsewhere (a deployment's own address, a branch's), only to a deployment the visitor could
 //!   reach at its own address: deployment protection's sign-ins, share links and exceptions each
 //!   open one host, and a pin mustn't carry them to another deployment (`Gates::pin_reaches`;
@@ -25,8 +25,8 @@
 //! As on Vercel, a `dpl` naming one of the project's deployments is taken out of the query before
 //! routing and the app see it; one naming nothing stays (checked on Vercel 2026-11-16).
 
-use forkrail_common::routes::{Deployment, SKEW_CRAWLER_MAX_AGE_S, SkewProtection, normalize_host, wildcard_above};
-use forkrail_common::rules::convert::query_unescape;
+use orbit_common::routes::{Deployment, SKEW_CRAWLER_MAX_AGE_S, SkewProtection, normalize_host, wildcard_above};
+use orbit_common::rules::convert::query_unescape;
 use hyper::HeaderMap;
 use hyper::header::{COOKIE, ORIGIN, REFERER, USER_AGENT};
 
@@ -228,7 +228,7 @@ fn crawler(headers: &HeaderMap) -> bool {
 mod tests {
     use std::collections::BTreeMap;
 
-    use forkrail_common::routes::{SKEW_DEFAULT_MAX_AGE_S, SkewThreshold};
+    use orbit_common::routes::{SKEW_DEFAULT_MAX_AGE_S, SkewThreshold};
     use hyper::header::HeaderValue;
 
     use super::*;
@@ -238,7 +238,7 @@ mod tests {
     fn deployment(target: &str, age_s: Option<u64>) -> Deployment {
         Deployment {
             project: "shop".into(),
-            function: "forkrail-app-shop".into(),
+            function: "orbit-app-shop".into(),
             qualifier: "1".into(),
             region: None,
             replicas: BTreeMap::new(),
@@ -284,7 +284,7 @@ mod tests {
     /// deployment, while the host points at `new`.
     fn outcome(setting: &SkewProtection, pairs: &[(&'static str, &str)], production_host: bool) -> Outcome {
         let h = headers(pairs);
-        let ask = Ask { host: "shop.forkrail.com", headers: &h, now: NOW, production_host, verified_crawler: false };
+        let ask = Ask { host: "shop.apps.oopc.cc", headers: &h, now: NOW, production_host, verified_crawler: false };
         decide(setting, &ask, "new", "old", Some(&deployment("production", Some(3_600))))
     }
 
@@ -323,13 +323,13 @@ mod tests {
         assert_eq!(outcome(&on(), &[], true), Outcome::Pinned);
         assert_eq!(outcome(&on(), &[("sec-fetch-dest", "script"), ("sec-fetch-site", "same-origin")], true), Outcome::Pinned);
         // The same origin, named by Origin (a fetch, a form post).
-        assert_eq!(outcome(&on(), &[("origin", "https://shop.forkrail.com")], true), Outcome::Pinned);
+        assert_eq!(outcome(&on(), &[("origin", "https://shop.apps.oopc.cc")], true), Outcome::Pinned);
     }
 
     #[test]
     fn never_pins_unknown_ids_or_the_current_one() {
         let h = HeaderMap::new();
-        let ask = Ask { host: "shop.forkrail.com", headers: &h, now: NOW, production_host: true, verified_crawler: false };
+        let ask = Ask { host: "shop.apps.oopc.cc", headers: &h, now: NOW, production_host: true, verified_crawler: false };
         assert_eq!(decide(&on(), &ask, "new", "gone", None), Outcome::Unknown);
         assert_eq!(decide(&on(), &ask, "new", "new", Some(&deployment("production", Some(10)))), Outcome::Current);
     }
@@ -357,13 +357,13 @@ mod tests {
         assert_eq!(outcome(&allow(&["*"]), &[("origin", "null")], true), Outcome::Pinned, "only * takes a site without a name");
         assert_eq!(outcome(&allow(&["app.example.com"]), &[("sec-fetch-site", "cross-site")], true), Outcome::CrossSite);
         // A port on our own origin is still our site.
-        assert_eq!(outcome(&on(), &[("origin", "https://SHOP.forkrail.com:443")], true), Outcome::Pinned);
+        assert_eq!(outcome(&on(), &[("origin", "https://SHOP.apps.oopc.cc:443")], true), Outcome::Pinned);
     }
 
     #[test]
     fn production_names_never_serve_previews() {
         let h = HeaderMap::new();
-        let ask = |production_host| Ask { host: "shop.forkrail.com", headers: &h, now: NOW, production_host, verified_crawler: false };
+        let ask = |production_host| Ask { host: "shop.apps.oopc.cc", headers: &h, now: NOW, production_host, verified_crawler: false };
         let preview = deployment("preview", Some(60));
         assert_eq!(decide(&on(), &ask(true), "new", "old", Some(&preview)), Outcome::Environment);
         // A preview's own host or its branch's may, as far as these rules go (the registry then
@@ -377,7 +377,7 @@ mod tests {
     #[test]
     fn threshold_and_maximum_age() {
         let h = HeaderMap::new();
-        let ask = Ask { host: "shop.forkrail.com", headers: &h, now: NOW, production_host: true, verified_crawler: false };
+        let ask = Ask { host: "shop.apps.oopc.cc", headers: &h, now: NOW, production_host: true, verified_crawler: false };
         let at = |age| deployment("production", Some(age));
         // 12 hours by default, from creation.
         assert_eq!(decide(&on(), &ask, "new", "old", Some(&at(SKEW_DEFAULT_MAX_AGE_S))), Outcome::Pinned);
@@ -396,7 +396,7 @@ mod tests {
     #[test]
     fn verified_crawlers_reach_back_sixty_days() {
         let googlebot = headers(&[("user-agent", "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)")]);
-        let ask = |verified_crawler| Ask { host: "shop.forkrail.com", headers: &googlebot, now: NOW, production_host: true, verified_crawler };
+        let ask = |verified_crawler| Ask { host: "shop.apps.oopc.cc", headers: &googlebot, now: NOW, production_host: true, verified_crawler };
         let month = deployment("production", Some(30 * 86_400));
         assert_eq!(decide(&on(), &ask(true), "new", "old", Some(&month)), Outcome::Pinned);
         // Claiming to be Googlebot from anywhere else gets the project's maximum age.
@@ -404,7 +404,7 @@ mod tests {
         assert_eq!(decide(&on(), &ask(true), "new", "old", Some(&deployment("production", Some(61 * 86_400)))), Outcome::Expired);
         // A verified address with another user agent (a fetcher acting for a person): the project's.
         let other = headers(&[("user-agent", "Mozilla/5.0")]);
-        let ask = Ask { host: "shop.forkrail.com", headers: &other, now: NOW, production_host: true, verified_crawler: true };
+        let ask = Ask { host: "shop.apps.oopc.cc", headers: &other, now: NOW, production_host: true, verified_crawler: true };
         assert_eq!(decide(&on(), &ask, "new", "old", Some(&month)), Outcome::Expired);
     }
 

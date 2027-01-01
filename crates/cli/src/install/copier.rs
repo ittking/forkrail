@@ -1,5 +1,5 @@
 //! The release copied into the account by the account itself: a function of the install's
-//! (forkrail-install-fetch, deploy/install/fetch.py) downloads the published release from GitHub
+//! (orbit-install-fetch, deploy/install/fetch.py) downloads the published release from GitHub
 //! and puts its files in the bucket and the builder's image in the registry. The release is about
 //! 1 GB; this way none of it goes through the installing computer's connection, and inside AWS it
 //! takes a minute or two.
@@ -25,9 +25,9 @@ use super::steps::MapErrText as _;
 
 /// The function's code.
 const CODE: &str = include_str!("../../../../deploy/install/fetch.py");
-/// Its stack, without `forkrail-`.
+/// Its stack, without `orbit-`.
 pub const STACK: &str = "install-fetch";
-const REPOSITORY: &str = "forkrail-builder";
+const REPOSITORY: &str = "orbit-builder";
 /// Where the release's files are put, and the copy's status.
 pub const PREFIX: &str = "install/release/";
 
@@ -90,7 +90,7 @@ fn zip() -> Vec<u8> {
 
 /// The zip's key in the bucket, named by the code in it.
 fn code_key() -> String {
-    format!("install/fetch/forkrail-install-fetch-{}.zip", &forkrail_common::hex(&Sha256::digest(CODE.as_bytes()))[..16])
+    format!("install/fetch/orbit-install-fetch-{}.zip", &orbit_common::hex(&Sha256::digest(CODE.as_bytes()))[..16])
 }
 
 /// Where a release's files go: by version and the release's own SHA-256.
@@ -122,10 +122,10 @@ pub async fn start(cx: &Cx, url: &str, version: &str, sha256: &str) -> Result<St
         s3.put_object().bucket(&bucket).key(&key).body(ByteStream::from(zip())).send().await.map_err(|e| format!("uploading the copier: {}", aws_text(&e)))?;
     }
     let outputs = cx.stack("release", STACK, &[("CodeKey", key)]).await.map_err(|p| format!("{}: {}", p.action, p.said))?;
-    let function = outputs.get("FunctionName").cloned().unwrap_or_else(|| format!("forkrail-{STACK}"));
+    let function = outputs.get("FunctionName").cloned().unwrap_or_else(|| format!("orbit-{STACK}"));
 
     let prefix = prefix(version, sha256);
-    let status_key = format!("{PREFIX}status-{}.json", forkrail_common::random_hex(6));
+    let status_key = format!("{PREFIX}status-{}.json", orbit_common::random_hex(6));
     let event = serde_json::json!({
         "url": url,
         "sha256": sha256,
@@ -190,7 +190,7 @@ async fn watch(cx: &Cx, s3: &aws_sdk_s3::Client, bucket: &str, key: &str, until:
                 match status.state.as_str() {
                     "done" => {
                         if let Some(secs) = status.secs {
-                            cx.report.note(format!("     Your account copied forkrail in {secs} seconds."));
+                            cx.report.note(format!("     Your account copied orbit in {secs} seconds."));
                         }
                         return Ok(Some(status));
                     }
@@ -215,10 +215,10 @@ mod tests {
     #[test]
     fn the_code_is_named_by_its_content_and_zipped_alone() {
         let key = code_key();
-        assert!(key.starts_with("install/fetch/forkrail-install-fetch-") && key.ends_with(".zip"));
-        assert_eq!(key.len(), "install/fetch/forkrail-install-fetch-".len() + 16 + 4);
+        assert!(key.starts_with("install/fetch/orbit-install-fetch-") && key.ends_with(".zip"));
+        assert_eq!(key.len(), "install/fetch/orbit-install-fetch-".len() + 16 + 4);
         // The template's pattern for it.
-        assert!(super::super::stacks::template(STACK).unwrap().contains(r#"install/fetch/forkrail-install-fetch-[0-9a-f]{16}\\.zip"#));
+        assert!(super::super::stacks::template(STACK).unwrap().contains(r#"install/fetch/orbit-install-fetch-[0-9a-f]{16}\\.zip"#));
         let bytes = zip();
         let mut archive = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
         assert_eq!(archive.len(), 1);

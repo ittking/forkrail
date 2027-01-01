@@ -1,4 +1,4 @@
-//! `.env` files for `forkrail env pull`, and the environment `forkrail env run` gives a command.
+//! `.env` files for `orbit env pull`, and the environment `orbit env run` gives a command.
 //!
 //! A pull writes each readable variable as `KEY="value"`, with newlines as `\n`, the way the
 //! files frameworks read (`next dev`, dotenv) are usually written. When the file is already there
@@ -114,7 +114,7 @@ pub fn merge(existing: Option<&str>, pulled: &Pulled) -> Merged {
     let last: BTreeMap<&str, &Entry> = local.iter().map(|e| (e.key.as_str(), e)).collect();
     let secret: BTreeSet<&str> = pulled.secret.iter().map(String::as_str).filter(|k| !pulled.values.contains_key(*k)).collect();
     let mut merged = Merged::default();
-    let mut text = format!("# Created by forkrail env pull: {}'s {target} variables. Pull again after a change.\n", pulled.project);
+    let mut text = format!("# Created by orbit env pull: {}'s {target} variables. Pull again after a change.\n", pulled.project);
     let names: BTreeSet<&str> = pulled.values.keys().map(String::as_str).chain(secret.iter().copied()).collect();
     for name in &names {
         if let Some(value) = pulled.values.get(*name) {
@@ -208,7 +208,7 @@ fn git_ignores(path: &Path) -> Option<bool> {
 /// Run `command` with what was pulled added to this process's environment; a variable already set
 /// here keeps its value, as with a `.env` file. Answers the command's exit code.
 pub fn run(pulled: &Pulled, command: &[String]) -> Result<i32> {
-    let Some((program, args)) = command.split_first() else { bail!("no command: `forkrail env run -- next dev`") };
+    let Some((program, args)) = command.split_first() else { bail!("no command: `orbit env run -- next dev`") };
     let unset: Vec<&str> = pulled.secret.iter().map(String::as_str).filter(|k| !pulled.values.contains_key(*k) && std::env::var_os(k).is_none()).collect();
     if !unset.is_empty() {
         log(&format!("{} {} in {}: secret, so not passed on", unset.join(", "), if unset.len() == 1 { "is set" } else { "are set" }, pulled.label()));
@@ -258,7 +258,7 @@ mod tests {
     fn a_pull_writes_values_and_placeholders() {
         let p = pulled(EnvTarget::Development, &[("API_URL", "https://x.test"), ("PEM", "a\nb")], &[]);
         let m = merge(None, &p);
-        assert!(m.text.starts_with("# Created by forkrail env pull: shop's development variables"));
+        assert!(m.text.starts_with("# Created by orbit env pull: shop's development variables"));
         assert!(m.text.contains("API_URL=\"https://x.test\"\nPEM=\"a\\nb\"\n"), "{}", m.text);
         assert!(m.kept.is_empty() && m.placeholders.is_empty());
 

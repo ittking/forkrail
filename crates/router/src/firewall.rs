@@ -1,5 +1,5 @@
 //! The firewall in the router: the install's configuration and each project's (see
-//! `forkrail_common::firewall`), kept compiled in memory, and the addresses persistent actions
+//! `orbit_common::firewall`), kept compiled in memory, and the addresses persistent actions
 //! hold off.
 //!
 //! The routing table names each configuration by its SHA-256 (`firewall`, and each project's
@@ -22,7 +22,7 @@
 //! rate-limit counts (`ratelimit.rs`) are this router's own, like Vercel's are its region's
 //! (Global Accelerator keeps a client on the same router), and both are capped in number.
 //!
-//! An app's own rate-limit question (`/.well-known/forkrail/rate-limit-api/<id>`) comes from its
+//! An app's own rate-limit question (`/.well-known/orbit/rate-limit-api/<id>`) comes from its
 //! function, not a visitor: holds don't apply to it and it makes none.
 
 use std::collections::{BTreeMap, HashMap};
@@ -30,8 +30,8 @@ use std::net::IpAddr;
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
-use forkrail_common::firewall::{Apart, Config, Decision, Firewall, Limiter, Next, NoLimits, Request, Verdict};
-use forkrail_common::statics::firewall_key;
+use orbit_common::firewall::{Apart, Config, Decision, Firewall, Limiter, Next, NoLimits, Request, Verdict};
+use orbit_common::statics::firewall_key;
 use tokio::sync::watch;
 use tracing::{info, warn};
 
@@ -472,7 +472,7 @@ mod tests {
         let headers = hyper::HeaderMap::new();
         then(&Request {
             method: "GET",
-            host: "app.forkrail.com",
+            host: "app.apps.oopc.cc",
             raw_path: path,
             target_path: None,
             query: None,
@@ -638,7 +638,7 @@ mod tests {
         let headers = hyper::HeaderMap::new();
         let mut req = Request {
             method: "GET",
-            host: "app.forkrail.com",
+            host: "app.apps.oopc.cc",
             raw_path: "/",
             target_path: None,
             query: None,
@@ -670,7 +670,7 @@ mod tests {
         let headers = hyper::HeaderMap::new();
         let req = Request {
             method: "GET",
-            host: "app.forkrail.com",
+            host: "app.apps.oopc.cc",
             raw_path: "/",
             target_path: None,
             query: None,
@@ -698,7 +698,7 @@ mod tests {
 
     #[tokio::test]
     async fn configurations_load_from_the_store_and_a_bad_one_leaves_the_last_in_force() {
-        let dir = std::env::temp_dir().join(format!("forkrail-fw-{}", forkrail_common::random_hex(4)));
+        let dir = std::env::temp_dir().join(format!("orbit-fw-{}", orbit_common::random_hex(4)));
         std::fs::create_dir_all(dir.join("static/firewall")).unwrap();
         let statics = Statics::new(crate::statics::Source::Dir(dir.clone()), 1 << 20);
         let good = json!({"rules": [rule("r1", "/blocked", json!({"action": "deny"}))]}).to_string();

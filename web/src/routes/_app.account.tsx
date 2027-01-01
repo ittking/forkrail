@@ -19,7 +19,7 @@ export function accountHead(matches: readonly { loaderData?: unknown }[], page: 
   const initial = matches[0]?.loaderData as { locale?: string } | undefined
   const chinese = initial?.locale === 'zh-CN'
   const label = page === 'verifyEmail' ? account.verifyEmail[chinese ? 1 : 0] : (chinese ? zh : en).nav[page]
-  return { meta: [{ title: `${label} – forkrail` }] }
+  return { meta: [{ title: `${label} – orbit` }] }
 }
 
 function AccountLayout() {
@@ -31,7 +31,7 @@ function AccountLayout() {
     pathname === '/account/demo' ? 'nav.demo' : 'nav.account'
   const title = t(titleKey)
   useEffect(() => {
-    document.title = `${title} – forkrail`
+    document.title = `${title} – orbit`
   }, [title, pathname, i18n.language])
   return (
     <Page>

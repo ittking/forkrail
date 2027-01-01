@@ -19,11 +19,11 @@ use super::*;
 use crate::overflow::{Address, COOKIE};
 
 /// On a request that this router sends to another address: it goes no further from there.
-const HEADER: HeaderName = HeaderName::from_static("x-forkrail-overflow");
+const HEADER: HeaderName = HeaderName::from_static("x-orbit-overflow");
 /// How long what's asked from a page goes to where the page came from.
 const COOKIE_S: u32 = 30 * 60;
 /// An answer's headers that are about the address or its platform.
-const THEIRS: [&str; 9] = ["alt-svc", "nel", "report-to", "server", "via", "x-vercel-id", "x-vercel-cache", "x-forkrail-id", "x-forkrail-error"];
+const THEIRS: [&str; 9] = ["alt-svc", "nel", "report-to", "server", "via", "x-vercel-id", "x-vercel-cache", "x-orbit-id", "x-orbit-error"];
 
 /// What becomes of a request that the app here has no time for, before it stands in line.
 pub(super) enum Leave {
@@ -60,7 +60,7 @@ pub(super) async fn leave(proxy: &Proxy, target: &Target, head: &mut UpstreamHea
     if sent_on {
         return Some(Leave::Back);
     }
-    // Where else it may run is Forkrail Cloud's to say, not this server's.
+    // Where else it may run is Orbit Cloud's to say, not this server's.
     if let Some(visit) = &log.visit {
         return visit.may_leave.then_some(Leave::Back);
     }
@@ -171,7 +171,7 @@ pub(super) async fn send(proxy: &Proxy, away: &Away, body: ProxyBody, again: boo
         return Err(log);
     }
     log.attempts = log.attempts.max(1);
-    log.region = forkrail_common::busy::ELSEWHERE.to_owned();
+    log.region = orbit_common::busy::ELSEWHERE.to_owned();
     log.function = None;
     log.external = true;
     let response = match answered {
@@ -300,7 +300,7 @@ mod tests {
                 let service = hyper::service::service_fn(move |req: Request<Incoming>| async move {
                     let own = format!("http://127.0.0.1:{port}");
                     let asked = |name: &str| req.headers().get(name).map_or("-".to_owned(), |v| v.to_str().unwrap().to_owned());
-                    let said = format!("{} {} origin={} referer={} marked={}", req.method(), req.uri(), asked("origin").replace(&own, "OWN"), asked("referer").replace(&own, "OWN"), asked("x-forkrail-overflow"));
+                    let said = format!("{} {} origin={} referer={} marked={}", req.method(), req.uri(), asked("origin").replace(&own, "OWN"), asked("referer").replace(&own, "OWN"), asked("x-orbit-overflow"));
                     let answer = Response::builder().header("strict-transport-security", "max-age=9").header("x-vercel-id", "abc");
                     let answer = match req.uri().path() {
                         "/busy" => answer.status(503),
@@ -308,7 +308,7 @@ mod tests {
                         "/no-app" => answer.status(404).header("x-vercel-error", "DEPLOYMENT_NOT_FOUND"),
                         "/moved" => answer.status(307).header("location", format!("{own}/new?a=1")),
                         "/canonical" => answer.status(308).header("location", "https://shop.example.com/canonical"),
-                        "/page" => answer.header("content-type", "text/html; charset=utf-8").header("set-cookie", "a=1; Domain=127.0.0.1; Path=/").header("set-cookie", "__Host-forkrail_jwt=x"),
+                        "/page" => answer.header("content-type", "text/html; charset=utf-8").header("set-cookie", "a=1; Domain=127.0.0.1; Path=/").header("set-cookie", "__Host-orbit_jwt=x"),
                         _ => answer,
                     };
                     Ok::<_, Infallible>(answer.body(Full::new(Bytes::from(said))).unwrap())
@@ -340,7 +340,7 @@ mod tests {
         assert_eq!((status.as_u16(), body.as_str()), (200, "GET /page?x=1 origin=OWN referer=OWN/a?b marked=1"));
         assert!(!headers.contains_key("strict-transport-security") && !headers.contains_key("x-vercel-id"));
         let cookies: Vec<&str> = headers.get_all(SET_COOKIE).iter().map(|v| v.to_str().unwrap()).collect();
-        assert_eq!(cookies, ["a=1; Path=/", &format!("_forkrail_overflow={}; Path=/; Max-Age=1800; HttpOnly; SameSite=Lax", address.mark())]);
+        assert_eq!(cookies, ["a=1; Path=/", &format!("_orbit_overflow={}; Path=/; Max-Age=1800; HttpOnly; SameSite=Lax", address.mark())]);
         let (status, headers, _) = ask(&proxy, &address, head(Method::POST, "/moved", &[]), true).await.unwrap();
         assert_eq!((status.as_u16(), headers["location"].to_str().unwrap()), (307, "https://shop.example.com/new?a=1"));
         // Not a page: nothing is said of it.
@@ -389,7 +389,7 @@ mod tests {
     fn a_page_from_here_ends_the_mark() {
         let mut response = Response::new(Full::new(Bytes::new()).map_err(|never| match never {}).boxed());
         is_here(&mut response);
-        assert_eq!(response.headers()[SET_COOKIE], "_forkrail_overflow=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax");
+        assert_eq!(response.headers()[SET_COOKIE], "_orbit_overflow=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax");
         assert!(response.extensions().get::<crate::ports::Own>().is_some());
     }
 }

@@ -9,12 +9,12 @@ use serde::{Deserialize, Serialize};
 
 pub const RECORD_KEY: &str = "state/install.json";
 /// The routing table: an install made by hand, before the installer, has one and no record.
-pub const ROUTES_KEY: &str = forkrail_common::install::ROUTES_KEY;
+pub const ROUTES_KEY: &str = orbit_common::install::ROUTES_KEY;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Record {
-    /// The forkrail version that last ran the installer here.
-    pub forkrail: String,
+    /// The orbit version that last ran the installer here.
+    pub orbit: String,
     pub account: String,
     pub home_region: String,
     /// The base domain: projects are `<project>.<domain>`, the dashboard `dashboard.<domain>`.
@@ -67,11 +67,11 @@ impl Record {
 /// What the account holds, before anything is changed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Found {
-    /// No forkrail here: a new install.
+    /// No orbit here: a new install.
     Nothing,
     /// An install the installer started or finished.
     Ours(Box<Record>),
-    /// forkrail runs here, set up without the installer: never touched.
+    /// orbit runs here, set up without the installer: never touched.
     ByHand,
 }
 
@@ -82,11 +82,11 @@ mod tests {
     #[test]
     fn round_trips_and_answers_outputs() {
         let mut record = Record { account: "1".into(), home_region: "us-east-2".into(), domain: "example.com".into(), ..Default::default() };
-        record.finish("bucket", 5, BTreeMap::from([("name".to_owned(), "forkrail-artifacts-1".to_owned())]));
+        record.finish("bucket", 5, BTreeMap::from([("name".to_owned(), "orbit-artifacts-1".to_owned())]));
         let text = serde_json::to_string(&record).unwrap();
         let back: Record = serde_json::from_str(&text).unwrap();
         assert!(back.done("bucket") && !back.done("router"));
-        assert_eq!(back.output("bucket", "name"), Some("forkrail-artifacts-1"));
+        assert_eq!(back.output("bucket", "name"), Some("orbit-artifacts-1"));
         assert_eq!(back.dashboard_url(), "https://dashboard.example.com");
         assert!(!text.contains("email"));
     }

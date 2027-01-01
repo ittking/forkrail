@@ -1,8 +1,8 @@
-//! A project's own limits on each address (the dashboard's Firewall → DDoS, `forkrail firewall
+//! A project's own limits on each address (the dashboard's Firewall → DDoS, `orbit firewall
 //! limits --project`), in place of the install's for that project's hosts.
 //!
 //! The system mitigations' limits are the install's, one set for every project (`shield.rs`). A
-//! project may set its own (`projects.<name>.shield`, within forkrail-common
+//! project may set its own (`projects.<name>.shield`, within orbit-common
 //! `routes::PROJECT_SHIELD_MAX`), so a busy API can take more from one address than a site needs.
 //! Then:
 //!
@@ -20,7 +20,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use forkrail_common::routes::ShieldLimits;
+use orbit_common::routes::ShieldLimits;
 use tracing::info;
 
 use crate::shield::{Policy, Settings, WINDOW_S};

@@ -10,7 +10,7 @@ import { createServerFn } from '@tanstack/react-start'
 import type { Role } from '../server/auth'
 import type { Checked, GrantRow } from '../server/mcp/oauth'
 
-const SAMPLE = process.env.FORKRAIL_DATA === 'sample'
+const SAMPLE = process.env.ORBIT_DATA === 'sample'
 const NO_ACCOUNT = 'This dashboard is running without sign-in, so there’s no account for an app to act as.'
 const BROKEN = 'The link is broken. Start again from the app.'
 

@@ -26,7 +26,7 @@ import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 
-SHIM = os.environ.get("FORKRAIL_TEST_SHIM") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "shim.py")
+SHIM = os.environ.get("ORBIT_TEST_SHIM") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "shim.py")
 IN_FLIGHT = 200
 ABORTED_EVERY = 10
 TAG = re.compile(r"^\x1e([A-Za-z0-9_-]+)\x1f(.*)$", re.S)
@@ -76,10 +76,10 @@ class Upstream:
 
 class App:
     """The app in `files`, started as the runtime starts it: `python shim.py ENTRY` (its control fd
-    is another number here, which the shim takes from FORKRAIL_CONTROL_FD as it does 3)."""
+    is another number here, which the shim takes from ORBIT_CONTROL_FD as it does 3)."""
 
     def __init__(self, files, entry, env):
-        self.dir = tempfile.mkdtemp(prefix="forkrail-shim-test-")
+        self.dir = tempfile.mkdtemp(prefix="orbit-shim-test-")
         for name, source in files.items():
             path = os.path.join(self.dir, name)
             os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -91,7 +91,7 @@ class App:
         self.proc = subprocess.Popen(
             [sys.executable, SHIM, entry],
             cwd=self.dir,
-            env={**os.environ, **env, "PORT": str(self.port), "FORKRAIL_CONTROL_FD": str(write), "PYTHONUNBUFFERED": "1"},
+            env={**os.environ, **env, "PORT": str(self.port), "ORBIT_CONTROL_FD": str(write), "PYTHONUNBUFFERED": "1"},
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -149,7 +149,7 @@ def ask(port, i, path):
                 "POST",
                 f"{path}/{tid(i)}?n={i}",
                 body=body,
-                headers={"x-forkrail-request-id": rid(i), "x-test-id": tid(i), "cookie": f"sid={tid(i)}", "content-type": "text/plain"},
+                headers={"x-orbit-request-id": rid(i), "x-test-id": tid(i), "cookie": f"sid={tid(i)}", "content-type": "text/plain"},
             )
             response = conn.getresponse()
             break
@@ -165,7 +165,7 @@ def ask(port, i, path):
         conn.close()
         return None
     text = response.read().decode()
-    reply = response.getheader("x-forkrail-reply-to")
+    reply = response.getheader("x-orbit-reply-to")
     conn.close()
     return response.status, text, reply
 
@@ -374,7 +374,7 @@ async def app(scope, receive, send):
         app = App({"api/main.py": source}, "api/main.py", {})
         try:
             conn = connect(app.port)
-            conn.request("GET", "/", headers={"x-forkrail-request-id": rid(1)})
+            conn.request("GET", "/", headers={"x-orbit-request-id": rid(1)})
             self.assertEqual(conn.getresponse().read(), b"ok")
             time.sleep(0.2)
             lines = [line for line in "".join(app.stdout).split("\n") if line]
@@ -398,13 +398,13 @@ async def app(scope, receive, send):
         app = App({"api/main.py": source}, "api/main.py", {})
         try:
             conn = connect(app.port)
-            conn.request("GET", "/boom", headers={"x-forkrail-request-id": rid(1)})
+            conn.request("GET", "/boom", headers={"x-orbit-request-id": rid(1)})
             r = conn.getresponse()
-            self.assertEqual((r.status, r.read(), r.getheader("x-forkrail-reply-to")), (500, b"Internal Server Error", rid(1)))
+            self.assertEqual((r.status, r.read(), r.getheader("x-orbit-reply-to")), (500, b"Internal Server Error", rid(1)))
             # The same connection takes the next request.
-            conn.request("GET", "/", headers={"x-forkrail-request-id": rid(2)})
+            conn.request("GET", "/", headers={"x-orbit-request-id": rid(2)})
             r = conn.getresponse()
-            self.assertEqual((r.status, r.read(), r.getheader("x-forkrail-reply-to")), (200, b"ok", rid(2)))
+            self.assertEqual((r.status, r.read(), r.getheader("x-orbit-reply-to")), (200, b"ok", rid(2)))
             self.assertIn("Exception in ASGI application", "".join(app.stderr))
         finally:
             app.stop()
@@ -423,9 +423,9 @@ class app:
         app = App({"api/main.py": source}, "api/main.py", {})
         try:
             conn = connect(app.port)
-            conn.request("GET", "/", headers={"x-forkrail-request-id": rid(3)})
+            conn.request("GET", "/", headers={"x-orbit-request-id": rid(3)})
             r = conn.getresponse()
-            self.assertEqual((r.status, r.read(), r.getheader("x-forkrail-reply-to")), (200, b"two", rid(3)))
+            self.assertEqual((r.status, r.read(), r.getheader("x-orbit-reply-to")), (200, b"two", rid(3)))
         finally:
             app.stop()
 
@@ -475,7 +475,7 @@ def app(environ, start_response):
 
         class Handler(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
-                marks[self.path] = self.headers.get("x-forkrail-loop")
+                marks[self.path] = self.headers.get("x-orbit-loop")
                 self.send_response(200)
                 self.send_header("content-length", "2")
                 self.end_headers()
@@ -486,14 +486,14 @@ def app(environ, start_response):
 
         target = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         threading.Thread(target=target.serve_forever, daemon=True).start()
-        hosts = tempfile.mkdtemp(prefix="forkrail-own-hosts-")
+        hosts = tempfile.mkdtemp(prefix="orbit-own-hosts-")
         hosts_file = os.path.join(hosts, "hosts")
         with open(hosts_file, "w") as f:
             f.write("localhost\n*.example.test\n")
-        app = App({"api/main.py": source}, "api/main.py", {"TARGET_PORT": str(target.server_address[1]), "FORKRAIL_OWN_HOSTS_FILE": hosts_file})
+        app = App({"api/main.py": source}, "api/main.py", {"TARGET_PORT": str(target.server_address[1]), "ORBIT_OWN_HOSTS_FILE": hosts_file})
         mark = "ab12.1." + "c" * 64
         try:
-            for tag, headers in (("a", {"x-forkrail-request-id": rid(1), "x-forkrail-loop": mark}), ("b", {"x-forkrail-request-id": rid(2)})):
+            for tag, headers in (("a", {"x-orbit-request-id": rid(1), "x-orbit-loop": mark}), ("b", {"x-orbit-request-id": rid(2)})):
                 conn = connect(app.port)
                 conn.request("GET", f"/?{tag}", headers=headers)
                 r = conn.getresponse()

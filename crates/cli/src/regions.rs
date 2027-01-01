@@ -1,6 +1,6 @@
 //! Regions. Two things live in regions besides the home region:
 //!
-//! - Routers. `forkrail regions add REGION` says a router runs there (`Settings::regions`): every
+//! - Routers. `orbit regions add REGION` says a router runs there (`Settings::regions`): every
 //!   deployment's static files, routing rules and the like go to that region's bucket as well, for
 //!   that router to serve, and production and its rollback targets are copied there at once.
 //! - Functions. Each project picks the regions its functions run in (`Project::regions`, or
@@ -22,8 +22,8 @@ use std::time::Instant;
 use anyhow::{Context, Result, bail};
 use aws_sdk_s3::error::DisplayErrorContext;
 use aws_sdk_s3::types::{BucketLocationConstraint, CreateBucketConfiguration, PublicAccessBlockConfiguration, Tag, Tagging};
-use forkrail_common::regions::{FUNCTION_REGIONS, function_region};
-use forkrail_common::routes::Routes;
+use orbit_common::regions::{FUNCTION_REGIONS, function_region};
+use orbit_common::routes::Routes;
 
 use crate::deploy::{Ctx, KEEP_PRODUCTION, log, project_record, record};
 use crate::lambda::{TAG_KEY, TAG_VALUE};
@@ -45,7 +45,7 @@ pub fn check_region(region: &str) -> Result<()> {
 
 /// Region names as given (AWS's, `us-east-1`, or Vercel's, `iad1`), as AWS names them, in the
 /// order given and each once. Refused: none, or one that isn't a region functions may run in
-/// (`forkrail_common::regions::FUNCTION_REGIONS`).
+/// (`orbit_common::regions::FUNCTION_REGIONS`).
 pub fn parse<S: AsRef<str>>(names: &[S]) -> Result<Vec<String>> {
     if names.is_empty() {
         bail!("name at least one region, such as us-east-1 (iad1)");
@@ -94,7 +94,7 @@ pub fn function_regions(home: &str, pinned: Option<&[String]>, project: Option<&
 
 /// Where a deployment's function runs now: its own region first, then its replicas'. Empty for
 /// one with no function (static files alone).
-pub fn running_in(home: &str, d: &forkrail_common::routes::Deployment) -> Vec<String> {
+pub fn running_in(home: &str, d: &orbit_common::routes::Deployment) -> Vec<String> {
     let mut regions: Vec<String> = Vec::new();
     if d.function.is_empty() {
         return regions;
@@ -148,7 +148,7 @@ pub async fn missing(ctx: &Ctx, region: &str) -> Vec<String> {
         Err(e) => missing.push(format!("its code bucket s3://{bucket} ({})", DisplayErrorContext(&e))),
     }
     if key.is_err() {
-        missing.push(format!("the env var key there ({})", forkrail_common::install::ENV_KEY_ALIAS));
+        missing.push(format!("the env var key there ({})", orbit_common::install::ENV_KEY_ALIAS));
     }
     missing
 }
@@ -182,7 +182,7 @@ pub async fn prepare(ctx: &Ctx, region: &str) -> Result<()> {
     .await;
     match made {
         Ok((bucket, _)) => {
-            log(&format!("{region}: set up for functions (code bucket s3://{bucket}, env var key {})", forkrail_common::install::ENV_KEY_ALIAS));
+            log(&format!("{region}: set up for functions (code bucket s3://{bucket}, env var key {})", orbit_common::install::ENV_KEY_ALIAS));
             Ok(())
         }
         Err(e) if opt_in => Err(e.context(format!("{region} is an opt-in region: turn it on for the AWS account first (Account, AWS Regions)"))),
@@ -190,15 +190,15 @@ pub async fn prepare(ctx: &Ctx, region: &str) -> Result<()> {
     }
 }
 
-/// The env var key in `region` ([`forkrail_common::install::ENV_KEY_ALIAS`]), made if it isn't
+/// The env var key in `region` ([`orbit_common::install::ENV_KEY_ALIAS`]), made if it isn't
 /// there as deploy/install/secrets.yaml makes the home region's: the same policy (the account's
 /// IAM decides, but the routers, the analytics box, the builder and the screenshot function may
 /// never decrypt), yearly rotation. It's tagged [`ENV_KEY_TAG`], so the control function may set
-/// up only keys like it and `forkrail uninstall` finds every one. AWS charges about $1 a month for
+/// up only keys like it and `orbit uninstall` finds every one. AWS charges about $1 a month for
 /// a key.
 pub async fn ensure_env_key(ctx: &Ctx, region: &str) -> Result<String> {
     use aws_sdk_kms::types::Tag as KmsTag;
-    use forkrail_common::install::ENV_KEY_ALIAS;
+    use orbit_common::install::ENV_KEY_ALIAS;
     let config = aws_sdk_kms::config::Builder::from(&ctx.config).region(aws_config::Region::new(region.to_owned())).build();
     let kms = aws_sdk_kms::Client::from_conf(config);
     match kms.describe_key().key_id(ENV_KEY_ALIAS).send().await {
@@ -207,7 +207,7 @@ pub async fn ensure_env_key(ctx: &Ctx, region: &str) -> Result<String> {
         Err(e) => bail!("reading {ENV_KEY_ALIAS} in {region}: {}", aws_sdk_kms::error::DisplayErrorContext(&e)),
     }
     let (partition, account) = (&ctx.install.partition, &ctx.install.account);
-    let never: Vec<String> = ["forkrail-router", "forkrail-analytics", "forkrail-builder", "forkrail-screenshot"].iter().map(|r| format!("arn:{partition}:iam::{account}:role/{r}")).collect();
+    let never: Vec<String> = ["orbit-router", "orbit-analytics", "orbit-builder", "orbit-screenshot"].iter().map(|r| format!("arn:{partition}:iam::{account}:role/{r}")).collect();
     let policy = serde_json::json!({
         "Version": "2012-10-17",
         "Statement": [
@@ -218,7 +218,7 @@ pub async fn ensure_env_key(ctx: &Ctx, region: &str) -> Result<String> {
     log(&format!("{region}: making the env var key"));
     let made = kms
         .create_key()
-        .description("forkrail env var values")
+        .description("orbit env var values")
         .policy(policy.to_string())
         // KMS's check that the caller could change this policy later counts the caller's own IAM
         // rights, and the control function has no right to change key policies. The policy's
@@ -240,7 +240,7 @@ pub async fn ensure_env_key(ctx: &Ctx, region: &str) -> Result<String> {
         Ok(_) => {}
         // Another setup of the same region named its key first: that one is the region's key.
         // This one is never used; it's deleted now where these credentials may, and
-        // `forkrail uninstall` finds it by its tag otherwise.
+        // `orbit uninstall` finds it by its tag otherwise.
         Err(e) if e.as_service_error().is_some_and(|e| e.is_already_exists_exception()) => {
             log(&format!("{region}: another setup made the env var key first; using that one"));
             let _ = kms.schedule_key_deletion().key_id(&id).pending_window_in_days(7).send().await;
@@ -251,9 +251,9 @@ pub async fn ensure_env_key(ctx: &Ctx, region: &str) -> Result<String> {
 }
 
 /// The tag that marks an env var key the region setup made, which the control function may set up.
-pub const ENV_KEY_TAG: &str = "forkrail-key";
+pub const ENV_KEY_TAG: &str = "orbit-key";
 
-/// `forkrail regions setup REGION`: make what functions there need, its code bucket and env var
+/// `orbit regions setup REGION`: make what functions there need, its code bucket and env var
 /// key ([`prepare`]). Picking the region for a project does the same.
 pub async fn setup(ctx: &Ctx, region: &str) -> Result<()> {
     let region = parse(&[region])?.remove(0);
@@ -262,7 +262,7 @@ pub async fn setup(ctx: &Ctx, region: &str) -> Result<()> {
         return Ok(());
     }
     prepare(ctx, &region).await?;
-    log(&format!("{region}: ready for functions; a project runs there once it picks it (`forkrail project NAME --regions {region}`) and deploys"));
+    log(&format!("{region}: ready for functions; a project runs there once it picks it (`orbit project NAME --regions {region}`) and deploys"));
     Ok(())
 }
 
@@ -391,7 +391,7 @@ pub async fn copy_files(ctx: &Ctx, id: &str, region: &str) -> Result<()> {
     files_to(ctx, id, entry, region).await
 }
 
-async fn files_to(ctx: &Ctx, id: &str, entry: &forkrail_common::routes::Deployment, region: &str) -> Result<()> {
+async fn files_to(ctx: &Ctx, id: &str, entry: &orbit_common::routes::Deployment, region: &str) -> Result<()> {
     if region == ctx.install.home_region {
         return Ok(());
     }
@@ -402,10 +402,10 @@ async fn files_to(ctx: &Ctx, id: &str, entry: &forkrail_common::routes::Deployme
         crate::statics::ensure(ctx, region, manifest).await?;
     }
     if let Some(images) = &entry.images {
-        crate::statics::upload_object(ctx, region, None, &forkrail_common::statics::images_key(images), "application/json").await?;
+        crate::statics::upload_object(ctx, region, None, &orbit_common::statics::images_key(images), "application/json").await?;
     }
     if let Some(next) = &entry.next {
-        crate::statics::upload_object(ctx, region, None, &forkrail_common::next::config_key(&next.config), "application/json").await?;
+        crate::statics::upload_object(ctx, region, None, &orbit_common::next::config_key(&next.config), "application/json").await?;
         // Its cache seed (nextseed.rs): where a router there reads its prerendered pages from, the
         // package having left them out.
         let rec = record(ctx, id).await?;
@@ -437,7 +437,7 @@ pub async fn replicate(ctx: &Ctx, id: &str, region: &str) -> Result<Option<Strin
     let (mut cfg, code_sha256) = ctx.lambda_in(&home).version_config(&entry.function, &entry.qualifier).await?;
     // Its env vars are in a sealed file whose layer version is gone (lambda.rs): there's nothing to
     // copy it from. The router there runs it from the home region meanwhile.
-    if cfg.env.contains_key(forkrail_common::envfile::KEY_VAR) {
+    if cfg.env.contains_key(orbit_common::envfile::KEY_VAR) {
         bail!("its env vars didn't fit Lambda's environment, so they're in a sealed file that can't be copied; the router in {region} runs it from {home}, and a redeploy publishes it in every region");
     }
     cfg.kms_key_arn = ctx.env_key(region).await?;
@@ -464,7 +464,7 @@ pub async fn replicate(ctx: &Ctx, id: &str, region: &str) -> Result<Option<Strin
             &cfg,
             (&bucket, &rec.package_key),
             &code_sha256,
-            &format!("forkrail deployment {id}"),
+            &format!("orbit deployment {id}"),
             code_cache.as_deref(),
         )
         .await?;
@@ -496,7 +496,7 @@ pub async fn replicate(ctx: &Ctx, id: &str, region: &str) -> Result<Option<Strin
 /// A router runs in `region` from now on: every deploy sends its static files and routing rules
 /// there too, and those of every deployment production may use (production and its rollback
 /// targets, and with `all` the previews too) go there now. Functions run there only for projects
-/// that pick the region (`forkrail project NAME --regions`); elsewhere the router there runs each
+/// that pick the region (`orbit project NAME --regions`); elsewhere the router there runs each
 /// deployment's version in the nearest region it has one.
 pub async fn add(ctx: &Ctx, region: &str, all: bool) -> Result<()> {
     check_region(region)?;
@@ -533,12 +533,12 @@ pub async fn add(ctx: &Ctx, region: &str, all: bool) -> Result<()> {
     let failed = publish_queue(ctx, region, queue, What::Files).await;
     log(&format!(
         "{region}: {} of {wanted} sent in {:.0} s; its router serves them, and deploys send their files there from now on. \
-         Functions run there for the projects that pick it (`forkrail project NAME --regions`)",
+         Functions run there for the projects that pick it (`orbit project NAME --regions`)",
         wanted - failed.len(),
         started.elapsed().as_secs_f64()
     ));
     if !failed.is_empty() {
-        bail!("{} failed ({}); run `forkrail regions add {region}` again to retry them", failed.len(), failed.join(", "));
+        bail!("{} failed ({}); run `orbit regions add {region}` again to retry them", failed.len(), failed.join(", "));
     }
     Ok(())
 }
@@ -678,7 +678,7 @@ pub async fn list(ctx: &Ctx) -> Result<()> {
         let place = function_region(region).map(|f| format!("  {}, {}", f.city, f.country)).unwrap_or_default();
         println!("{region:<16} {router:<7} {:>12} {:>11} {picked:>9}{place}", format!("{all}/{}", total.0), format!("{prod}/{}", total.1));
     }
-    println!("\nProjects run their functions where their production runs ({home} for a new one) unless they pick regions (`forkrail project NAME --regions fra1,iad1`, or vercel.json's `regions`).");
+    println!("\nProjects run their functions where their production runs ({home} for a new one) unless they pick regions (`orbit project NAME --regions fra1,iad1`, or vercel.json's `regions`).");
     Ok(())
 }
 
@@ -719,9 +719,9 @@ mod tests {
 
     #[test]
     fn regions_production_runs_in() {
-        let d = |region: Option<&str>, replicas: &[&str]| forkrail_common::routes::Deployment {
+        let d = |region: Option<&str>, replicas: &[&str]| orbit_common::routes::Deployment {
             project: "api".into(),
-            function: "forkrail-app-api".into(),
+            function: "orbit-app-api".into(),
             qualifier: "3".into(),
             region: region.map(str::to_owned),
             replicas: replicas.iter().map(|r| ((*r).to_owned(), "1".to_owned())).collect(),
@@ -733,7 +733,7 @@ mod tests {
         assert_eq!(running_in("us-east-1", &d(Some("us-east-1"), &[])), ["us-east-1"]);
         assert_eq!(running_in("us-east-1", &d(Some("eu-central-1"), &[])), ["eu-central-1"]);
         // Static files alone: no function to place.
-        let site = forkrail_common::routes::Deployment { function: String::new(), qualifier: String::new(), ..d(None, &["us-west-1"]) };
+        let site = orbit_common::routes::Deployment { function: String::new(), qualifier: String::new(), ..d(None, &["us-west-1"]) };
         assert!(running_in("us-east-1", &site).is_empty());
         // A project's production, by the routing table.
         let mut routes = Routes::default();

@@ -131,7 +131,7 @@ pub async fn wait_for_ssm(config: &SdkConfig, instance: &str) -> Result<(), Stri
         }
         if started.elapsed() > SSM_WAIT {
             return Err(format!(
-                "SsmNotReady: {instance} didn't reach AWS Systems Manager within {} minutes (it needs outbound internet from the default VPC and its role forkrail-router or forkrail-analytics)",
+                "SsmNotReady: {instance} didn't reach AWS Systems Manager within {} minutes (it needs outbound internet from the default VPC and its role orbit-router or orbit-analytics)",
                 SSM_WAIT.as_secs() / 60
             ));
         }
@@ -147,7 +147,7 @@ pub async fn run(config: &SdkConfig, instance: &str, script: &str, timeout: Dura
         .send_command()
         .instance_ids(instance)
         .document_name("AWS-RunShellScript")
-        .comment("forkrail install")
+        .comment("orbit install")
         .parameters("commands", vec![script.to_owned()])
         .parameters("executionTimeout", vec![timeout.as_secs().to_string()])
         .send()

@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: "2010-09-09"
-# The control function, forkrail-control: what the dashboard calls to promote, roll back and
+# The control function, orbit-control: what the dashboard calls to promote, roll back and
 # redeploy, change a project's function settings and env vars, read a deployment's files, connect
 # a project to a GitHub repository and build what's pushed to it. It runs the CLI's own code
 # (crates/control) with the rights publishing needs, so the dashboard itself never has them.
@@ -10,11 +10,11 @@ AWSTemplateFormatVersion: "2010-09-09"
 # Who can call it: only the dashboard's role, by the resource policy below, the builds topic (by
 # the builder stack's own permission; it checks those notices against deployments' records), and
 # the account's administrators through IAM. It has no function URL. What it can do is what
-# publishing needs and no more: write the install's state, publish versions of forkrail-app-*
-# functions, decrypt and write env var values under alias/forkrail-env, pass forkrail-* roles to
+# publishing needs and no more: write the install's state, publish versions of orbit-app-*
+# functions, decrypt and write env var values under alias/orbit-env, pass orbit-* roles to
 # Lambda (never its own), start and finish remote builds, and read the GitHub App's private key,
 # which it alone asks GitHub for repositories and commits with.
-Description: forkrail's control function, which the dashboard invokes to change deployments, project settings and env vars.
+Description: orbit's control function, which the dashboard invokes to change deployments, project settings and env vars.
 Metadata:
   AWSToolsMetrics:
     AWSAgentToolkit: aws-cloudformation@3
@@ -22,11 +22,11 @@ Metadata:
 Parameters:
   CodeKey:
     Type: String
-    AllowedPattern: "control/forkrail-control-[0-9a-f]{16}\\.zip"
+    AllowedPattern: "control/orbit-control-[0-9a-f]{16}\\.zip"
     Description: The function's zip in the install's bucket, as deploy/aws/control.sh uploaded it.
   DashboardRole:
     Type: String
-    Default: forkrail-dashboard
+    Default: orbit-dashboard
     AllowedPattern: "[A-Za-z0-9+=,.@_-]{1,64}"
     Description: The role the dashboard runs as, the one role allowed to invoke the function.
   ReservedConcurrency:
@@ -72,14 +72,14 @@ Resources:
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
-      LogGroupName: /aws/lambda/forkrail-control
+      LogGroupName: /aws/lambda/orbit-control
       RetentionInDays: 365
 
   Role:
     Type: AWS::IAM::Role
     Properties:
-      RoleName: forkrail-control
-      Description: forkrail's control function. Publishes deployments and writes env var values for the dashboard.
+      RoleName: orbit-control
+      Description: orbit's control function. Publishes deployments and writes env var values for the dashboard.
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -96,64 +96,64 @@ Resources:
                 Effect: Allow
                 Action: s3:GetObject
                 Resource:
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/state/*
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/packages/*
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/static/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/state/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/packages/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/static/*
                   # Deployments' kept source, for the dashboard's Source view.
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/sources/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/sources/*
                   # Remote builds' sources (a rebuild's, and the builder's presigned URL), and their
                   # orders and output.
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/uploads/*
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/builds/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/uploads/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/builds/*
                   # The builder's copy of a log, which publishing's lines are added to.
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/logs/builds/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/logs/builds/*
                   # Projects' build caches, which the builder reads through URLs this role presigns.
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/cache/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/cache/*
               # state/ also holds every certificate's private key and the ACME account key: only the
               # routers read those. Control looks at cert.pem at most, never the keys.
               - Sid: NoCertificateKeys
                 Effect: Deny
                 Action: s3:GetObject
                 Resource:
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/state/certs/*/key.pem
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/state/certs/*/account.json
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/state/certs/*/key.pem
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/state/certs/*/account.json
               # A missing key reads as 404 only with ListBucket; without it S3 says 403.
               - Sid: ListState
                 Effect: Allow
                 Action: s3:ListBucket
-                Resource: !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}
+                Resource: !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}
               - Sid: WriteState
                 Effect: Allow
                 Action: s3:PutObject
                 Resource:
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/state/routes.json
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/state/projects/*
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/state/deployments/*
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/state/locks/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/state/routes.json
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/state/projects/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/state/deployments/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/state/locks/*
                   # Projects' own redirects and routing rules: their versions (project_routing.rs).
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/state/routing/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/state/routing/*
                   # Projects' and the install's firewalls: their versions (firewall.rs).
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/state/firewall/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/state/firewall/*
                   # The install's default retention policy (retention.rs), an owner's to change.
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/state/retention.json
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/state/retention.json
               # Pruned deployments' records, and publish locks.
               - Sid: DeleteState
                 Effect: Allow
                 Action: s3:DeleteObject
                 Resource:
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/state/deployments/*
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/state/locks/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/state/deployments/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/state/locks/*
               # A deleted project's (the CLI's project.rs): its file's copy, the versions of its
               # redirects, routing rules and firewall, its build caches and its page previews.
               - Sid: DeletedProjects
                 Effect: Allow
                 Action: s3:DeleteObject
                 Resource:
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/state/projects/*
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/state/routing/*
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/state/firewall/*
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/cache/*
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/previews/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/state/projects/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/state/routing/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/state/firewall/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/cache/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/previews/*
               # A remote build's order (encrypted under the env key), its output and how it ended
               # (which the builder writes through URLs this role presigns), all deleted when it ends.
               - Sid: RemoteBuilds
@@ -161,27 +161,27 @@ Resources:
                 Action:
                   - s3:PutObject
                   - s3:DeleteObject
-                Resource: !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/builds/*
+                Resource: !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/builds/*
               # Publishing a remote build: its package, static files and kept source, by content.
               - Sid: PublishBuilds
                 Effect: Allow
                 Action: s3:PutObject
                 Resource:
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/packages/*
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/static/*
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/sources/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/packages/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/static/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/sources/*
               # Projects' build caches (their node_modules or Python requirements, kept between
               # builds), which the builder writes through a URL this role presigns for one project's.
               - Sid: BuildCaches
                 Effect: Allow
                 Action: s3:PutObject
-                Resource: !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/cache/*
+                Resource: !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/cache/*
               # A pushed commit's files, fetched from GitHub and kept where a remote build's source
               # goes (encrypted under the env key, like the CLI's uploads).
               - Sid: PushedSources
                 Effect: Allow
                 Action: s3:PutObject
-                Resource: !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/uploads/*
+                Resource: !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/uploads/*
               # What only removed deployments used (the CLI's storage.rs): their packages, in every
               # region's bucket, their kept sources and their uploads. Lambda keeps its own copy of
               # each published version's code, so nothing that runs reads these.
@@ -189,23 +189,23 @@ Resources:
                 Effect: Allow
                 Action: s3:DeleteObject
                 Resource:
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/packages/*
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/sources/*
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/uploads/*
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}-*/packages/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/packages/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/sources/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/uploads/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}-*/packages/*
               - Sid: StartBuilds
                 Effect: Allow
                 Action: lambda:InvokeFunction
                 Resource:
-                  - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:forkrail-builder
+                  - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:orbit-builder
                   # A build that ran out of the builder's memory, once more (remote.rs `again_large`).
-                  - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:forkrail-builder-large
+                  - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:orbit-builder-large
               # The upgrader (upgrade.yaml), for an owner's Upgrade or Go back: it takes only signed
               # releases newer than the install, and the request is checked again there.
               - Sid: StartUpgrades
                 Effect: Allow
                 Action: lambda:InvokeFunction
-                Resource: !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:forkrail-upgrade
+                Resource: !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:orbit-upgrade
               # A redeploy's build log, kept when it ends, and pruned deployments' logs; a remote
               # build's, which the builder writes through a URL this role presigns.
               - Sid: BuildLogs
@@ -213,7 +213,7 @@ Resources:
                 Action:
                   - s3:PutObject
                   - s3:DeleteObject
-                Resource: !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/logs/builds/*
+                Resource: !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/logs/builds/*
               # Other regions' package buckets: a redeploy copies the package and static files there
               # if they're missing.
               - Sid: RegionBuckets
@@ -221,15 +221,15 @@ Resources:
                 Action:
                   - s3:ListBucket
                   - s3:GetBucketTagging
-                Resource: !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}-*
+                Resource: !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}-*
               - Sid: RegionObjects
                 Effect: Allow
                 Action:
                   - s3:GetObject
                   - s3:PutObject
                 Resource:
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}-*/packages/*
-                  - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}-*/static/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}-*/packages/*
+                  - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}-*/static/*
               # Setting a region up when a project picks it (the CLI's regions::prepare): its code
               # bucket...
               - Sid: RegionCodeBuckets
@@ -238,9 +238,9 @@ Resources:
                   - s3:CreateBucket
                   - s3:PutBucketTagging
                   - s3:PutBucketPublicAccessBlock
-                Resource: !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}-*
+                Resource: !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}-*
               # ...and its env var key, made as secrets.yaml makes the home region's and tagged
-              # forkrail-key=env, so the rights to set a key up reach only keys made this way.
+              # orbit-key=env, so the rights to set a key up reach only keys made this way.
               # Never kms:PutKeyPolicy or kms:ScheduleKeyDeletion.
               - Sid: RegionEnvKeyCreate
                 Effect: Allow
@@ -250,12 +250,12 @@ Resources:
                 Resource: "*"
                 Condition:
                   StringEquals:
-                    aws:RequestTag/project: forkrail
-                    aws:RequestTag/forkrail-key: env
+                    aws:RequestTag/project: orbit
+                    aws:RequestTag/orbit-key: env
                   ForAllValues:StringEquals:
                     aws:TagKeys:
                       - project
-                      - forkrail-key
+                      - orbit-key
               - Sid: RegionEnvKeySetup
                 Effect: Allow
                 Action:
@@ -264,13 +264,13 @@ Resources:
                 Resource: !Sub arn:${AWS::Partition}:kms:*:${AWS::AccountId}:key/*
                 Condition:
                   StringEquals:
-                    aws:ResourceTag/forkrail-key: env
+                    aws:ResourceTag/orbit-key: env
               - Sid: RegionEnvKeyAlias
                 Effect: Allow
                 Action: kms:CreateAlias
-                Resource: !Sub arn:${AWS::Partition}:kms:*:${AWS::AccountId}:alias/forkrail-env
+                Resource: !Sub arn:${AWS::Partition}:kms:*:${AWS::AccountId}:alias/orbit-env
               # Projects' functions in every region; never another function in the account. The
-              # code also checks each function's project=forkrail tag before changing it.
+              # code also checks each function's project=orbit tag before changing it.
               - Sid: ProjectFunctions
                 Effect: Allow
                 Action:
@@ -291,9 +291,9 @@ Resources:
                   - lambda:PutFunctionConcurrency
                   - lambda:DeleteFunctionConcurrency
                 Resource:
-                  - !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:forkrail-app-*
-                  - !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:forkrail-app-*:*
-              # Sealed env files (lambda.rs, forkrail_common::envfile): a deployment whose env vars
+                  - !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:orbit-app-*
+                  - !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:orbit-app-*:*
+              # Sealed env files (lambda.rs, orbit_common::envfile): a deployment whose env vars
               # don't fit Lambda's 4 KB gets a layer version holding them, deleted once its
               # function version is published. Setting a function's layers needs GetLayerVersion.
               - Sid: EnvLayers
@@ -303,13 +303,13 @@ Resources:
                   - lambda:GetLayerVersion
                   - lambda:DeleteLayerVersion
                 Resource:
-                  - !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:layer:forkrail-env-*
-                  - !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:layer:forkrail-env-*:*
-              # The role a project's functions run as: forkrail-worker, or the project's own.
+                  - !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:layer:orbit-env-*
+                  - !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:layer:orbit-env-*:*
+              # The role a project's functions run as: orbit-worker, or the project's own.
               - Sid: PassProjectRoles
                 Effect: Allow
                 Action: iam:PassRole
-                Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-*
+                Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-*
                 Condition:
                   StringEquals:
                     iam:PassedToService: lambda.amazonaws.com
@@ -332,7 +332,7 @@ Resources:
                   - scheduler:UpdateSchedule
                   - scheduler:DeleteSchedule
                   - scheduler:GetSchedule
-                Resource: !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/forkrail-*/*
+                Resource: !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/orbit-*/*
               - Sid: ProjectScheduleGroups
                 Effect: Allow
                 Action:
@@ -340,16 +340,16 @@ Resources:
                   - scheduler:GetScheduleGroup
                   - scheduler:DeleteScheduleGroup
                   - scheduler:TagResource
-                Resource: !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule-group/forkrail-*
+                Resource: !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule-group/orbit-*
               - Sid: ListSchedules
                 Effect: Allow
                 Action: scheduler:ListSchedules
                 Resource: "*"
-              # Scheduler sends runs as forkrail-scheduler, and only to the queue.
+              # Scheduler sends runs as orbit-scheduler, and only to the queue.
               - Sid: PassSchedulerRole
                 Effect: Allow
                 Action: iam:PassRole
-                Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-scheduler
+                Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-scheduler
                 Condition:
                   StringEquals:
                     iam:PassedToService: scheduler.amazonaws.com
@@ -357,13 +357,13 @@ Resources:
               - Sid: RunNow
                 Effect: Allow
                 Action: sqs:SendMessage
-                Resource: !Sub arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:forkrail-schedules
+                Resource: !Sub arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:orbit-schedules
               # What happens to deployments, for the team's webhooks and notifications (events.rs,
               # deploy/install/notify.yaml).
               - Sid: Events
                 Effect: Allow
                 Action: sqs:SendMessage
-                Resource: !Sub arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:forkrail-events
+                Resource: !Sub arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:orbit-events
               # The routers' spend pauses (crates/router/src/budgets.rs), which it records.
               - Sid: SpendPauses
                 Effect: Allow
@@ -376,27 +376,27 @@ Resources:
               # The dashboard's role isn't denied here: the dashboard is a project too, and publishing
               # it passes its role. That a project's role changes only through the admin CLI is
               # control's own code (main.rs refuses `role`).
-              # Nor any other of forkrail's own (each trusts Lambda, and other stacks admit it by
+              # Nor any other of orbit's own (each trusts Lambda, and other stacks admit it by
               # name: the notifier's decrypts every webhook secret): a project's role is its own.
               - Sid: NeverPassOwnRoles
                 Effect: Deny
                 Action: iam:PassRole
                 Resource:
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-control
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-router
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-notify
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-guard
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-builder
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-screenshot
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-cost-tags
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-image-*
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-analytics
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-retention
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-spend-backstop
-                  # The upgrader's (upgrade.yaml) changes forkrail's own roles and functions:
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-control
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-router
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-notify
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-guard
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-builder
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-screenshot
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-cost-tags
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-image-*
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-analytics
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-retention
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-spend-backstop
+                  # The upgrader's (upgrade.yaml) changes orbit's own roles and functions:
                   # passed to a function control made, it would be the install's to command.
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-upgrade
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-upgrade-check
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-upgrade
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-upgrade-check
               # Project files and deployment records, once they're in the state table
               # (deploy/install/state.yaml): one item at a time, and the listing index.
               - Sid: StateTable
@@ -410,8 +410,8 @@ Resources:
                   - dynamodb:DeleteItem
                   - dynamodb:ConditionCheckItem
                 Resource:
-                  - !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/forkrail-state
-                  - !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/forkrail-state/index/*
+                  - !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/orbit-state
+                  - !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/orbit-state/index/*
               # The table's key, through DynamoDB only.
               - Sid: StateKey
                 Effect: Allow
@@ -424,7 +424,7 @@ Resources:
                 Resource: !Sub arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*
                 Condition:
                   ForAnyValue:StringEquals:
-                    kms:ResourceAliases: alias/forkrail-state
+                    kms:ResourceAliases: alias/orbit-state
                   StringEquals:
                     kms:ViaService: !Sub dynamodb.${AWS::Region}.amazonaws.com
               # Env var values (SSM, home region), functions' environments (Lambda, every region) and
@@ -439,7 +439,7 @@ Resources:
                 Resource: !Sub arn:${AWS::Partition}:kms:*:${AWS::AccountId}:key/*
                 Condition:
                   ForAnyValue:StringEquals:
-                    kms:ResourceAliases: alias/forkrail-env
+                    kms:ResourceAliases: alias/orbit-env
                   StringLike:
                     kms:ViaService:
                       - ssm.*.amazonaws.com
@@ -452,7 +452,7 @@ Resources:
                 Resource: !Sub arn:${AWS::Partition}:kms:*:${AWS::AccountId}:key/*
                 Condition:
                   ForAnyValue:StringEquals:
-                    kms:ResourceAliases: alias/forkrail-env
+                    kms:ResourceAliases: alias/orbit-env
               # Lambda creates a grant on the key for a function's environment.
               - Sid: EnvKeyGrantsForLambda
                 Effect: Allow
@@ -460,7 +460,7 @@ Resources:
                 Resource: !Sub arn:${AWS::Partition}:kms:*:${AWS::AccountId}:key/*
                 Condition:
                   ForAnyValue:StringEquals:
-                    kms:ResourceAliases: alias/forkrail-env
+                    kms:ResourceAliases: alias/orbit-env
                   Bool:
                     kms:GrantIsForAWSResource: "true"
               - Sid: EnvValues
@@ -470,15 +470,15 @@ Resources:
                   - ssm:PutParameter
                   - ssm:DeleteParameter
                   - ssm:AddTagsToResource
-                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/forkrail/env/*
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/orbit/env/*
               # The install's GitHub App: its record, and the private key it asks GitHub with (a
               # SecureString under the env key, which the dashboard's role can't decrypt).
               - Sid: GithubApp
                 Effect: Allow
                 Action: ssm:GetParameter
                 Resource:
-                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/forkrail/github/app
-                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/forkrail/github/private-key
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/orbit/github/app
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/orbit/github/private-key
               - Sid: OwnLogs
                 Effect: Allow
                 Action:
@@ -488,7 +488,7 @@ Resources:
     Metadata:
       com.aws.cloudformation.Context:
         why: The rights publishing needs, held by a function only IAM can reach, so neither the internet-facing routers nor the dashboard hold them.
-        must: Never kms:Decrypt beyond alias/forkrail-env (and alias/forkrail-state through DynamoDB, and the Files token key's parameter alone under alias/forkrail-install through SSM, in the Storage policy), never Lambda beyond forkrail-app-*, never iam:PassRole on its own role or the routers'. Never Scan, export or restore the state table. The GitHub App's private key is read here and by no other role of the install.
+        must: Never kms:Decrypt beyond alias/orbit-env (and alias/orbit-state through DynamoDB, and the Files token key's parameter alone under alias/orbit-install through SSM, in the Storage policy), never Lambda beyond orbit-app-*, never iam:PassRole on its own role or the routers'. Never Scan, export or restore the state table. The GitHub App's private key is read here and by no other role of the install.
 
   # Drains' signing secrets and custom headers (crates/cli/src/drains.rs), sealed as they're set with
   # the install's key, bound to their drain: only sealed here (the key's policy refuses this role
@@ -496,7 +496,7 @@ Resources:
   DrainSecrets:
     Type: AWS::IAM::ManagedPolicy
     Properties:
-      ManagedPolicyName: forkrail-control-drains
+      ManagedPolicyName: orbit-control-drains
       Roles: [!Ref Role]
       PolicyDocument:
         Version: '2012-10-17'
@@ -507,9 +507,9 @@ Resources:
             Resource: !Sub arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*
             Condition:
               ForAnyValue:StringEquals:
-                kms:ResourceAliases: alias/forkrail-install
+                kms:ResourceAliases: alias/orbit-install
               StringEquals:
-                kms:EncryptionContext:forkrail: drain-secret
+                kms:EncryptionContext:orbit: drain-secret
 
   # What deployments keep of their own. Production's code caches (crates/cli/src/codecache.rs), taken
   # from them in rounds, which the queue below times, and stored where the workers' role reads its
@@ -518,7 +518,7 @@ Resources:
   CodeCaches:
     Type: AWS::IAM::ManagedPolicy
     Properties:
-      ManagedPolicyName: forkrail-control-code-cache
+      ManagedPolicyName: orbit-control-code-cache
       Roles: [!Ref Role]
       PolicyDocument:
         Version: '2012-10-17'
@@ -530,8 +530,8 @@ Resources:
               - s3:PutObject
               - s3:DeleteObject
             Resource:
-              - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/code-cache/*
-              - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}-*/code-cache/*
+              - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/code-cache/*
+              - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}-*/code-cache/*
           # What each project's next deployment is published with: its layer versions' ARNs
           # (reading them is ReadState's).
           - Sid: CodeCachesKept
@@ -539,14 +539,14 @@ Resources:
             Action:
               - s3:PutObject
               - s3:DeleteObject
-            Resource: !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/state/code-cache/*
+            Resource: !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/state/code-cache/*
           # One that isn't there reads as such, and a deleted project's are found.
           - Sid: CodeCachesListed
             Effect: Allow
             Action: s3:ListBucket
             Resource:
-              - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}
-              - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}-*
+              - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}
+              - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}-*
             Condition:
               StringLike:
                 s3:prefix: code-cache/*
@@ -555,8 +555,8 @@ Resources:
             Effect: Allow
             Action: s3:DeleteObject
             Resource:
-              - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/static/next-seed/*
-              - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}-*/static/next-seed/*
+              - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/static/next-seed/*
+              - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}-*/static/next-seed/*
           # The layer each project's next deployment starts with (codecache.rs `keep_layer`), a
           # layer of its own beside the sealed env one: Lambda takes one version of a layer per
           # function. Publishing a function version with it needs GetLayerVersion.
@@ -567,13 +567,13 @@ Resources:
               - lambda:GetLayerVersion
               - lambda:DeleteLayerVersion
             Resource:
-              - !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:layer:forkrail-cache-*
-              - !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:layer:forkrail-cache-*:*
+              - !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:layer:orbit-cache-*
+              - !Sub arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:layer:orbit-cache-*:*
           # The role's id, which the folders are named by.
           - Sid: WorkerRoleId
             Effect: Allow
             Action: iam:GetRole
-            Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-worker
+            Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-worker
           - Sid: CodeCacheRounds
             Effect: Allow
             Action:
@@ -596,7 +596,7 @@ Resources:
   Storage:
     Type: AWS::IAM::ManagedPolicy
     Properties:
-      ManagedPolicyName: forkrail-control-storage
+      ManagedPolicyName: orbit-control-storage
       Roles: [!Ref Role]
       PolicyDocument:
         Version: '2012-10-17'
@@ -606,7 +606,7 @@ Resources:
           - Sid: DatabaseRecords
             Effect: Allow
             Action: s3:PutObject
-            Resource: !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/state/databases/*
+            Resource: !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/state/databases/*
           # Each linked account's key, and what a database needs that its provider can't give again,
           # SecureStrings under the env key (EnvKey above) that control alone writes and reads. The
           # dashboard's role can't.
@@ -616,43 +616,43 @@ Resources:
               - ssm:GetParameter
               - ssm:PutParameter
               - ssm:DeleteParameter
-            Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/forkrail/databases/*
+            Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/orbit/databases/*
           - Sid: StoreRecords
             Effect: Allow
             Action:
               - s3:PutObject
               - s3:DeleteObject
             Resource:
-              - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/state/files/*
-              - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/state/edge-config/*
+              - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/state/files/*
+              - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/state/edge-config/*
           # Writing a version is PublishBuilds' and RegionObjects' (static/*); a deleted store's
           # versions go here.
           - Sid: EdgeConfigVersions
             Effect: Allow
             Action: s3:DeleteObject
             Resource:
-              - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}/static/edge-config/*
-              - !Sub arn:${AWS::Partition}:s3:::forkrail-artifacts-${AWS::AccountId}-*/static/edge-config/*
+              - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}/static/edge-config/*
+              - !Sub arn:${AWS::Partition}:s3:::orbit-artifacts-${AWS::AccountId}-*/static/edge-config/*
           - Sid: FilesTokenKey
             Effect: Allow
             Action: ssm:GetParameter
-            Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/forkrail/files/token-key
+            Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/orbit/files/token-key
           - Sid: FilesTokenKeyDecrypt
             Effect: Allow
             Action: kms:Decrypt
             Resource: !Sub arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*
             Condition:
               ForAnyValue:StringEquals:
-                kms:ResourceAliases: alias/forkrail-install
+                kms:ResourceAliases: alias/orbit-install
               StringEquals:
                 kms:ViaService: !Sub ssm.${AWS::Region}.amazonaws.com
-                kms:EncryptionContext:PARAMETER_ARN: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/forkrail/files/token-key
+                kms:EncryptionContext:PARAMETER_ARN: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/orbit/files/token-key
 
   Function:
     Type: AWS::Lambda::Function
     Properties:
-      FunctionName: forkrail-control
-      Description: forkrail's control function (crates/control). The dashboard invokes it.
+      FunctionName: orbit-control
+      Description: orbit's control function (crates/control). The dashboard invokes it.
       Runtime: provided.al2023
       Architectures: [arm64]
       Handler: bootstrap
@@ -666,17 +666,17 @@ Resources:
       Role: !GetAtt Role.Arn
       ReservedConcurrentExecutions: !If [Reserved, !Ref ReservedConcurrency, !Ref AWS::NoValue]
       Code:
-        S3Bucket: !Sub forkrail-artifacts-${AWS::AccountId}
+        S3Bucket: !Sub orbit-artifacts-${AWS::AccountId}
         S3Key: !Ref CodeKey
       LoggingConfig:
         LogGroup: !Ref LogGroup
         LogFormat: Text
       Environment:
         Variables:
-          FORKRAIL_GITHUB_ARCHIVE_MIB: !Ref GitHubArchiveMiB
+          ORBIT_GITHUB_ARCHIVE_MIB: !Ref GitHubArchiveMiB
           # The distribution's id for the function itself (crates/cli/src/edge.rs reads it before the
           # install's settings, which an older CLI rewriting them would drop it from).
-          FORKRAIL_EDGE_DISTRIBUTION: !If [HasEdgeDistribution, !Ref EdgeDistribution, !Ref AWS::NoValue]
+          ORBIT_EDGE_DISTRIBUTION: !If [HasEdgeDistribution, !Ref EdgeDistribution, !Ref AWS::NoValue]
 
   # The dashboard's role may invoke it. The builder stack lets the builds topic in too; nothing else
   # is let in by the function's policy.
@@ -687,14 +687,14 @@ Resources:
       Action: lambda:InvokeFunction
       Principal: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${DashboardRole}
 
-  # A router that finds a project's budget reached says so here (FORKRAIL_SPEND_QUEUE): the
+  # A router that finds a project's budget reached says so here (ORBIT_SPEND_QUEUE): the
   # function records the pause and sets the project's reserved concurrency to 0. Both routers say
   # it; the second changes nothing. One that keeps failing goes to the dead-letter queue, kept two
   # weeks, while the routers go on refusing the project themselves.
   SpendQueue:
     Type: AWS::SQS::Queue
     Properties:
-      QueueName: forkrail-spend
+      QueueName: orbit-spend
       SqsManagedSseEnabled: true
       MessageRetentionPeriod: 345600
       # At least the function's timeout, as Lambda requires of a queue it reads.
@@ -703,7 +703,7 @@ Resources:
         deadLetterTargetArn: !GetAtt SpendDeadLetters.Arn
         maxReceiveCount: 5
 
-  # A pause sets a project's functions to nothing: of the forkrail-* roles (projects' own roles
+  # A pause sets a project's functions to nothing: of the orbit-* roles (projects' own roles
   # are named so, and run their apps' code), only the routers and the spend guard send one.
   SpendQueuePolicy:
     Type: AWS::SQS::QueuePolicy
@@ -720,16 +720,16 @@ Resources:
             Resource: !GetAtt SpendQueue.Arn
             Condition:
               ArnLike:
-                aws:PrincipalArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-*
+                aws:PrincipalArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-*
               ArnNotLike:
                 aws:PrincipalArn:
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-router
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-guard
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-router
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-guard
 
   SpendDeadLetters:
     Type: AWS::SQS::Queue
     Properties:
-      QueueName: forkrail-spend-dead
+      QueueName: orbit-spend-dead
       SqsManagedSseEnabled: true
       MessageRetentionPeriod: 1209600
 
@@ -751,13 +751,13 @@ Resources:
   CodeCacheQueue:
     Type: AWS::SQS::Queue
     Properties:
-      QueueName: forkrail-code-cache
+      QueueName: orbit-code-cache
       SqsManagedSseEnabled: true
       MessageRetentionPeriod: 3600
       # At least the function's timeout, as Lambda requires of a queue it reads.
       VisibilityTimeout: 960
 
-  # Of the forkrail-* roles only the function's own sends one.
+  # Of the orbit-* roles only the function's own sends one.
   CodeCacheQueuePolicy:
     Type: AWS::SQS::QueuePolicy
     Properties:
@@ -774,11 +774,11 @@ Resources:
             Resource: !GetAtt CodeCacheQueue.Arn
             Condition:
               ArnLike:
-                aws:PrincipalArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-*
+                aws:PrincipalArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-*
               ArnNotLike:
                 aws:PrincipalArn:
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-control
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-upgrade
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-control
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-upgrade
 
   CodeCacheRoundsIn:
     Type: AWS::Lambda::EventSourceMapping

@@ -12,8 +12,8 @@ export type ThemeScope = 'dashboard' | 'site'
 
 /** Stored per browser: the dashboard and the public site keep their own choice. */
 const STORAGE_KEYS: Record<ThemeScope, string> = {
-  dashboard: 'forkrail-theme',
-  site: 'forkrail-site-theme',
+  dashboard: 'orbit-theme',
+  site: 'orbit-site-theme',
 }
 
 /**

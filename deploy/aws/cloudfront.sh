@@ -10,7 +10,7 @@
 #                                                domain's DNS by hand: it prints the name servers), a health
 #                                                check per router and a latency record to each
 #   deploy/aws/cloudfront.sh function            the viewer-request function (viewer's host, address and JA4
-#                                                into x-forkrail-*), made or updated, then published
+#                                                into x-orbit-*), made or updated, then published
 #   deploy/aws/cloudfront.sh distribution        the distribution, with ALIASES (test names first) on CERT_ARN
 #   deploy/aws/cloudfront.sh tags                have the distribution keep each stored copy's tags (the
 #                                                routers name every answer's project and deployment) and take
@@ -23,7 +23,7 @@
 #                                                edge_cache.rs), or stop. Without PATH, for every request (the
 #                                                default behavior); with one (/_edge-test/*), only under it, to
 #                                                try it first. Alone: what is set now. Turn it on only once every
-#                                                router has FORKRAIL_EDGE_CACHE set, and tags is done
+#                                                router has ORBIT_EDGE_CACHE set, and tags is done
 #   deploy/aws/cloudfront.sh alias add|remove NAME
 #                                                one more (or one less) name on the distribution
 #   deploy/aws/cloudfront.sh router-env          the line each router needs to read the secret (prints it)
@@ -33,7 +33,7 @@
 #   deploy/aws/cloudfront.sh lock-plan           what closing 443 to all but CloudFront would change (prints it)
 #
 # Settings (environment): EXPECT_ACCOUNT (required: the account to work in, checked first),
-# AWS_PROFILE (default forkrail), BASE (default forkrail.com), STATE_REGION (default us-east-1, where
+# AWS_PROFILE (default orbit), BASE (default apps.oopc.cc), STATE_REGION (default us-east-1, where
 # the secret is), ROUTERS (region=elastic-ip pairs, e.g. us-east-1=203.0.113.1,us-west-1=203.0.113.2),
 # CERT_ARN (an ACM certificate in us-east-1 covering every alias), ALIASES (comma-separated),
 # ORIGIN_TIMEOUT (default 60 s; up to 120), YES=1 (don't ask before a change).
@@ -42,40 +42,40 @@
 # names the secret (router-env), and an app is untouched until its DNS points at the distribution.
 set -euo pipefail
 
-export AWS_PROFILE="${AWS_PROFILE:-forkrail}"
+export AWS_PROFILE="${AWS_PROFILE:-orbit}"
 export AWS_PAGER=""
-BASE="${BASE:-forkrail.com}"
+BASE="${BASE:-apps.oopc.cc}"
 ORIGIN="origin.$BASE"
 STATE_REGION="${STATE_REGION:-us-east-1}"
-SECRET_PARAM=/forkrail/router/cloudfront-secret
-SECRET_HEADER=x-forkrail-origin-secret
-FUNCTION=forkrail-routers-viewer
-# The header a router names an answer's project and deployment in (forkrail_common::EDGE_TAG_HEADER).
-TAG_HEADER=x-forkrail-edge-tag
+SECRET_PARAM=/orbit/router/cloudfront-secret
+SECRET_HEADER=x-orbit-origin-secret
+FUNCTION=orbit-routers-viewer
+# The header a router names an answer's project and deployment in (orbit_common::EDGE_TAG_HEADER).
+TAG_HEADER=x-orbit-edge-tag
 # The response headers policy that takes it off answers on their way to a viewer.
-TAG_POLICY=forkrail-routers-tags
+TAG_POLICY=orbit-routers-tags
 # The cache policy that keeps what the routers say (cache): for as long as an answer's s-maxage,
 # nothing without one, and never an answer marked private.
-CACHE_POLICY=forkrail-routers-cache
+CACHE_POLICY=orbit-routers-cache
 # What a stored copy is kept apart by, besides the path and the whole query string: the viewer's
-# host (the function's x-forkrail-host: every app shares the origin's name), and the headers and
-# cookies the routers know copies are kept apart by (forkrail_common::EDGE_KEY_HEADERS and
+# host (the function's x-orbit-host: every app shares the origin's name), and the headers and
+# cookies the routers know copies are kept apart by (orbit_common::EDGE_KEY_HEADERS and
 # EDGE_KEY_COOKIES: a test holds these two lists to those). Ten headers is the most a policy takes.
-CACHE_KEY_HEADERS="x-forkrail-host accept authorization origin rsc next-router-state-tree next-router-prefetch next-router-segment-prefetch next-url x-deployment-id"
+CACHE_KEY_HEADERS="x-orbit-host accept authorization origin rsc next-router-state-tree next-router-prefetch next-router-segment-prefetch next-url x-deployment-id"
 CACHE_KEY_COOKIES="__vdpl __prerender_bypass __next_preview_data"
 # The statuses CloudFront keeps for 10 seconds whatever the answer says, unless told 0 for each.
 ERROR_CODES="400 403 404 405 414 416 500 501 502 503 504"
-COMMENT=forkrail-routers
+COMMENT=orbit-routers
 ORIGIN_TIMEOUT="${ORIGIN_TIMEOUT:-60}"
 YES="${YES:-0}"
-# The tag every forkrail resource carries (and the cost allocation tag).
+# The tag every orbit resource carries (and the cost allocation tag).
 TAG_KEY=project
-TAG_VALUE=forkrail
+TAG_VALUE=orbit
 # AWS's managed policies: CachingDisabled, and AllViewerExceptHostHeader (every viewer header but
 # Host, so the edge's connections are the origin name's, shared by all apps).
 CACHING_DISABLED=4135ea2d-6df8-44a3-9df3-4b5a84be39ad
 ALL_VIEWER_EXCEPT_HOST=b689b0a8-53d0-40ab-baf2-68738e2966ac
-HEALTH_PATH=/_forkrail/health
+HEALTH_PATH=/_orbit/health
 
 WORK="$(mktemp -d)"
 chmod 700 "$WORK"
@@ -163,9 +163,9 @@ cmd_secret() {
     log "$SECRET_PARAM is there already; left as it is (a new one needs the distribution's header changed at the same moment)"
     return
   fi
-  confirm "make $SECRET_PARAM (SecureString under alias/forkrail-install, 48 random hex characters) in $STATE_REGION?"
+  confirm "make $SECRET_PARAM (SecureString under alias/orbit-install, 48 random hex characters) in $STATE_REGION?"
   openssl rand -hex 24 | tr -d '\n' | aws ssm --region "$STATE_REGION" put-parameter --name "$SECRET_PARAM" --type SecureString \
-    --key-id alias/forkrail-install --value file:///dev/stdin --tags "Key=$TAG_KEY,Value=$TAG_VALUE" >/dev/null
+    --key-id alias/orbit-install --value file:///dev/stdin --tags "Key=$TAG_KEY,Value=$TAG_VALUE" >/dev/null
   log "made $SECRET_PARAM"
 }
 
@@ -177,12 +177,12 @@ health_check() {
   id="$(aws route53 list-health-checks --query "HealthChecks[?HealthCheckConfig.IPAddress=='$ip' \
     && HealthCheckConfig.FullyQualifiedDomainName=='$ORIGIN' && HealthCheckConfig.ResourcePath=='$HEALTH_PATH'].Id | [0]" --output text)"
   if [ "$id" = None ]; then
-    id="$(aws route53 create-health-check --caller-reference "forkrail-origin-$ip-$(date +%s)" --health-check-config "$(jq -nc \
+    id="$(aws route53 create-health-check --caller-reference "orbit-origin-$ip-$(date +%s)" --health-check-config "$(jq -nc \
       --arg ip "$ip" --arg host "$ORIGIN" --arg path "$HEALTH_PATH" '{Type: "HTTPS", IPAddress: $ip, FullyQualifiedDomainName: $host, Port: 443,
         ResourcePath: $path, RequestInterval: 30, FailureThreshold: 3, MeasureLatency: false, EnableSNI: true}')" \
       --query HealthCheck.Id --output text)"
     aws route53 change-tags-for-resource --resource-type healthcheck --resource-id "$id" \
-      --add-tags "Key=$TAG_KEY,Value=$TAG_VALUE" "Key=Name,Value=forkrail-origin-$ip"
+      --add-tags "Key=$TAG_KEY,Value=$TAG_VALUE" "Key=Name,Value=orbit-origin-$ip"
     log "health check $id: https://$ip$HEALTH_PATH as $ORIGIN"
   fi
   echo "$id"
@@ -198,7 +198,7 @@ cmd_origin() {
   confirm "make or update them?"
   zone="$(zone_id)"
   if [ -z "$zone" ]; then
-    zone="$(aws route53 create-hosted-zone --name "$ORIGIN" --caller-reference "forkrail-origin-$(date +%s)" \
+    zone="$(aws route53 create-hosted-zone --name "$ORIGIN" --caller-reference "orbit-origin-$(date +%s)" \
       --hosted-zone-config "$(jq -nc '{Comment: "CloudFront origin: the routers (deploy/aws/cloudfront.sh)"}')" \
       --query HostedZone.Id --output text | sed 's|/hostedzone/||')"
     aws route53 change-tags-for-resource --resource-type hostedzone --resource-id "$zone" --add-tags "Key=$TAG_KEY,Value=$TAG_VALUE"
@@ -226,24 +226,24 @@ function handler(event) {
   var request = event.request;
   var headers = request.headers;
   if (headers.host) {
-    headers['x-forkrail-host'] = { value: headers.host.value };
+    headers['x-orbit-host'] = { value: headers.host.value };
   } else {
-    delete headers['x-forkrail-host'];
+    delete headers['x-orbit-host'];
   }
-  headers['x-forkrail-viewer'] = { value: event.viewer.ip };
+  headers['x-orbit-viewer'] = { value: event.viewer.ip };
   var ja4 = headers['cloudfront-viewer-ja4-fingerprint'];
   if (ja4) {
-    headers['x-forkrail-ja4'] = { value: ja4.value };
+    headers['x-orbit-ja4'] = { value: ja4.value };
   } else {
-    delete headers['x-forkrail-ja4'];
+    delete headers['x-orbit-ja4'];
   }
   // CloudFront sends its own User-Agent for a viewer that sent none; the router takes it off.
   if (headers['user-agent']) {
-    delete headers['x-forkrail-no-ua'];
+    delete headers['x-orbit-no-ua'];
   } else {
-    headers['x-forkrail-no-ua'] = { value: '1' };
+    headers['x-orbit-no-ua'] = { value: '1' };
   }
-  delete headers['x-forkrail-origin-secret'];
+  delete headers['x-orbit-origin-secret'];
   return request;
 }
 JS
@@ -258,20 +258,20 @@ cmd_function() {
   if [ -z "$etag" ]; then
     confirm "make and publish $FUNCTION?"
     etag="$(aws cloudfront create-function --name "$FUNCTION" --function-code "fileb://$dir/viewer.js" \
-      --function-config "Comment=forkrail routers: viewer host address and JA4,Runtime=cloudfront-js-2.0" --query ETag --output text)"
+      --function-config "Comment=orbit routers: viewer host address and JA4,Runtime=cloudfront-js-2.0" --query ETag --output text)"
   else
     confirm "update $FUNCTION to this and publish it (live at once on every behavior using it)?"
     etag="$(aws cloudfront update-function --name "$FUNCTION" --if-match "$etag" --function-code "fileb://$dir/viewer.js" \
-      --function-config "Comment=forkrail routers: viewer host address and JA4,Runtime=cloudfront-js-2.0" --query ETag --output text)"
+      --function-config "Comment=orbit routers: viewer host address and JA4,Runtime=cloudfront-js-2.0" --query ETag --output text)"
   fi
   # Tried first: a request for an app, as CloudFront hands it over.
   jq -n '{version: "1.0", context: {eventType: "viewer-request"}, viewer: {ip: "203.0.113.9"},
     request: {method: "GET", uri: "/", querystring: {}, cookies: {},
-      headers: {host: {value: "app.example.com"}, "x-forkrail-viewer": {value: "1.2.3.4"}, "x-forkrail-origin-secret": {value: "guess"}}}}' >"$dir/event.json"
+      headers: {host: {value: "app.example.com"}, "x-orbit-viewer": {value: "1.2.3.4"}, "x-orbit-origin-secret": {value: "guess"}}}}' >"$dir/event.json"
   aws cloudfront test-function --name "$FUNCTION" --if-match "$etag" --stage DEVELOPMENT --event-object "fileb://$dir/event.json" \
-    --query TestResult.FunctionOutput --output text | jq -e '.request.headers["x-forkrail-host"].value == "app.example.com"
-      and .request.headers["x-forkrail-viewer"].value == "203.0.113.9" and (.request.headers["x-forkrail-origin-secret"] == null)
-      and .request.headers["x-forkrail-no-ua"].value == "1"' >/dev/null \
+    --query TestResult.FunctionOutput --output text | jq -e '.request.headers["x-orbit-host"].value == "app.example.com"
+      and .request.headers["x-orbit-viewer"].value == "203.0.113.9" and (.request.headers["x-orbit-origin-secret"] == null)
+      and .request.headers["x-orbit-no-ua"].value == "1"' >/dev/null \
     || die "the function's test didn't give what the router reads: not published"
   aws cloudfront publish-function --name "$FUNCTION" --if-match "$etag" >/dev/null
   log "published $FUNCTION: $(function_arn)"
@@ -288,7 +288,7 @@ cmd_distribution() {
   [ -n "$fn" ] || die "the function isn't published yet (function does it)"
   # The secret goes from SSM into a file only this user reads, never onto a command line or screen.
   secret="$(aws ssm --region "$STATE_REGION" get-parameter --name "$SECRET_PARAM" --with-decryption --query Parameter.Value --output text)"
-  jq -n --arg ref "forkrail-routers-$(date +%s)" --arg comment "$COMMENT" --arg origin "$ORIGIN" --arg cert "$CERT_ARN" \
+  jq -n --arg ref "orbit-routers-$(date +%s)" --arg comment "$COMMENT" --arg origin "$ORIGIN" --arg cert "$CERT_ARN" \
     --arg aliases "$ALIASES" --arg fn "$fn" --arg header "$SECRET_HEADER" --arg secret "$secret" --argjson timeout "$ORIGIN_TIMEOUT" \
     --arg cache "$CACHING_DISABLED" --arg request "$ALL_VIEWER_EXCEPT_HOST" --arg tk "$TAG_KEY" --arg tv "$TAG_VALUE" '
     ($aliases | split(",") | map(select(. != ""))) as $names |
@@ -356,7 +356,7 @@ tag_policy_id() {
 # off every answer before it reaches a viewer (CloudFront reads it first): the tags name the
 # project and the deployment, which are nobody's business outside. Until then CloudFront ignores
 # the header. From then on each copy it stores carries its project's tag and its deployment's, and
-# once the install knows the distribution (`forkrail --aws spend edge`), a pause, a resume or a
+# once the install knows the distribution (`orbit --aws spend edge`), a pause, a resume or a
 # delete drops the project's copies by tag. It changes what is stored for nobody: that is the
 # cache behaviors' business. Do this before the routers that send the header are released.
 cmd_tags() {
@@ -375,7 +375,7 @@ cmd_tags() {
   if [ -z "$policy" ]; then
     confirm "make the response headers policy $TAG_POLICY (it takes $TAG_HEADER off answers to viewers, and nothing else)?"
     policy="$(aws cloudfront create-response-headers-policy --response-headers-policy-config "$(jq -nc --arg name "$TAG_POLICY" --arg header "$TAG_HEADER" \
-      '{Name: $name, Comment: "forkrail routers: the tag header stays between the routers and CloudFront", RemoveHeadersConfig: {Quantity: 1, Items: [{Header: $header}]}}')" \
+      '{Name: $name, Comment: "orbit routers: the tag header stays between the routers and CloudFront", RemoveHeadersConfig: {Quantity: 1, Items: [{Header: $header}]}}')" \
       --query ResponseHeadersPolicy.Id --output text)"
   fi
   jq --arg header "$TAG_HEADER" --arg policy "$policy" '.DistributionConfig | .CacheTagConfig = {HeaderName: $header}
@@ -398,8 +398,8 @@ cmd_tags() {
   log "next, in this order:"
   cat >&2 <<NEXT
   1. the control function may drop copies there:  deploy/aws/stack.sh apply control EdgeDistribution=$id   (with its CodeKey)
-  2. the install drops them on a pause:           forkrail --aws spend edge $id
-  To take it away again: forkrail --aws spend edge none (then nothing of CloudFront's is called).
+  2. the install drops them on a pause:           orbit --aws spend edge $id
+  To take it away again: orbit --aws spend edge none (then nothing of CloudFront's is called).
 NEXT
 }
 
@@ -416,7 +416,7 @@ cache_policy_id() {
 cache_policy_config() {
   jq -nc --arg name "$CACHE_POLICY" --arg headers "$CACHE_KEY_HEADERS" --arg cookies "$CACHE_KEY_COOKIES" '
     ($headers | split(" ")) as $h | ($cookies | split(" ")) as $c |
-    {Name: $name, Comment: "forkrail routers: kept as long as a router says (s-maxage), never what it marks private",
+    {Name: $name, Comment: "orbit routers: kept as long as a router says (s-maxage), never what it marks private",
      MinTTL: 0, DefaultTTL: 0, MaxTTL: 31536000,
      ParametersInCacheKeyAndForwardedToOrigin: {
        EnableAcceptEncodingGzip: true, EnableAcceptEncodingBrotli: true,
@@ -438,7 +438,7 @@ cache_state() {
 # Have CloudFront keep what the routers say it may, or stop: one cache policy on the default
 # behavior (or on a behavior for PATH alone, to try it), in place of AWS's CachingDisabled. The
 # routers decide what is kept and for how long (crates/router/src/edge_cache.rs): with
-# FORKRAIL_EDGE_CACHE set, every answer through CloudFront either carries the s-maxage it may be
+# ORBIT_EDGE_CACHE set, every answer through CloudFront either carries the s-maxage it may be
 # kept for or is marked private. A router without it marks every answer private, so CloudFront
 # keeps nothing it answers (routers built before that left the apps' own headers for CloudFront to
 # read, which stores far more than a router would let it: a browser's max-age, an answer that sets
@@ -513,14 +513,14 @@ cmd_cache() {
   echo "then:"
   cache_state "$dir/config.json" "$policy" | sed 's/^/  /'
   if [ "$op" = on ]; then
-    echo "Every router must have FORKRAIL_EDGE_CACHE set already (all, or the projects' names):"
+    echo "Every router must have ORBIT_EDGE_CACHE set already (all, or the projects' names):"
     local region listed=""
     while read -r region _; do
       [ -n "$region" ] || continue
       listed=1
-      echo "  AWS_REGION=$region deploy/aws/test-env.sh router-env FORKRAIL_EDGE_CACHE=<all|project,project>"
+      echo "  AWS_REGION=$region deploy/aws/test-env.sh router-env ORBIT_EDGE_CACHE=<all|project,project>"
     done <<<"$(routers 2>/dev/null || true)"
-    [ -n "$listed" ] || echo "  AWS_REGION=<each router's region> deploy/aws/test-env.sh router-env FORKRAIL_EDGE_CACHE=<all|project,project>"
+    [ -n "$listed" ] || echo "  AWS_REGION=<each router's region> deploy/aws/test-env.sh router-env ORBIT_EDGE_CACHE=<all|project,project>"
     echo "One without it has nothing kept (an older router build leaves CloudFront to store by the apps' own headers)."
     confirm "every router has it, and CloudFront may keep what they say${path:+ under $path}?"
   else
@@ -529,7 +529,7 @@ cmd_cache() {
   aws cloudfront update-distribution --id "$id" --if-match "$etag" --distribution-config "file://$dir/config.json" \
     --query "Distribution.Status" --output text
   if [ "$op" = on ]; then
-    log "on once plan says Deployed (a few minutes). What it stores is dropped on a pause, a deploy and a rollback only if the install knows the distribution: forkrail --aws spend edge $id, and the control function's EdgeDistribution=$id"
+    log "on once plan says Deployed (a few minutes). What it stores is dropped on a pause, a deploy and a rollback only if the install knows the distribution: orbit --aws spend edge $id, and the control function's EdgeDistribution=$id"
   else
     log "off once plan says Deployed. What it stored is no longer looked at; to drop it as well: aws cloudfront create-invalidation --distribution-id $id --paths '/*'"
   fi
@@ -539,7 +539,7 @@ cmd_router_env() {
   routers >/dev/null
   echo "On each router (it restarts without a gap; requests without the secret are served as now):"
   while read -r region _; do
-    echo "  AWS_REGION=$region deploy/aws/test-env.sh router-env FORKRAIL_CLOUDFRONT_SECRET_PARAM=$SECRET_PARAM"
+    echo "  AWS_REGION=$region deploy/aws/test-env.sh router-env ORBIT_CLOUDFRONT_SECRET_PARAM=$SECRET_PARAM"
   done <<<"$(routers)"
   echo "Its role must allow reading $SECRET_PARAM (deploy/aws/test-env.sh roles, or deploy/install/install-roles.yaml)."
 }

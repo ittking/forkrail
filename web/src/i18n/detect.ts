@@ -1,4 +1,4 @@
-export const cookie = 'forkrail-locale'
+export const cookie = 'orbit-locale'
 export type Locale = 'en' | 'zh-CN'
 export type Preference = Locale | 'auto'
 

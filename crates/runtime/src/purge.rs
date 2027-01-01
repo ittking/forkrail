@@ -3,17 +3,17 @@
 //! this invocation's worker, so they purge the deployment's own project and environment only.
 //!
 //! The shim (`shim.mjs`) puts `purge` in Vercel's request context. Each call connects to a
-//! loopback port the runtime listens on (`FORKRAIL_PURGE`, `127.0.0.1:<port>:<secret>`, which the
+//! loopback port the runtime listens on (`ORBIT_PURGE`, `127.0.0.1:<port>:<secret>`, which the
 //! shim takes out of the app's environment), sends one line of JSON with the secret, and waits for
 //! one back. The runtime dials the router's tunnel port as the live worker with its token
-//! (`FORKRAIL-PURGE/1`), passes the purge on and the router's answer back. Between invocations
+//! (`ORBIT-PURGE/1`), passes the purge on and the router's answer back. Between invocations
 //! Lambda freezes the environment, so a call only runs while an invocation does.
 
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use forkrail_common::purge::{MAX_PURGE_LINE, PurgeReply, RuntimePurge};
-use forkrail_common::{PurgeHello, read_json_line, send_purge};
+use orbit_common::purge::{MAX_PURGE_LINE, PurgeReply, RuntimePurge};
+use orbit_common::{PurgeHello, read_json_line, send_purge};
 use serde::Deserialize;
 use tokio::io::AsyncWriteExt;
 use tokio::net::{TcpListener, TcpStream};
@@ -21,7 +21,7 @@ use tracing::{info, warn};
 
 use crate::{egress, tls};
 
-/// What the app is told: `FORKRAIL_PURGE` → `127.0.0.1:<port>:<secret>`.
+/// What the app is told: `ORBIT_PURGE` → `127.0.0.1:<port>:<secret>`.
 static APP_ENV: OnceLock<Vec<(String, String)>> = OnceLock::new();
 static SECRET: OnceLock<String> = OnceLock::new();
 /// A purge waits this long for the router (which may ask home, across regions).
@@ -48,9 +48,9 @@ pub fn start() {
         }
     };
     let Ok(addr) = listener.local_addr() else { return };
-    let secret = forkrail_common::random_hex(16);
+    let secret = orbit_common::random_hex(16);
     let _ = SECRET.set(secret.clone());
-    let _ = APP_ENV.set(vec![("FORKRAIL_PURGE".to_owned(), format!("{addr}:{secret}"))]);
+    let _ = APP_ENV.set(vec![("ORBIT_PURGE".to_owned(), format!("{addr}:{secret}"))]);
     tokio::spawn(accept(listener));
 }
 

@@ -106,7 +106,7 @@ export function HeroSection() {
       <div className="group/hero relative mt-12 max-h-[300px] overflow-hidden sm:mt-14 sm:max-h-[560px]">
         <Screenshot
           src="/screens/projects.webp"
-          alt={tx("The forkrail dashboard: projects for the Acme team with their domains, latest commits, traffic and this month's usage")}
+          alt={tx("The orbit dashboard: projects for the Acme team with their domains, latest commits, traffic and this month's usage")}
           url="dashboard.acme.dev/projects"
           priority
           className="rounded-b-none border-b-0 transition-transform duration-500 ease-out group-hover/hero:-translate-y-1.5"

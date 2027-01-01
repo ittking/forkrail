@@ -23,7 +23,7 @@ const ERRORS: Record<string, string> = {
 }
 
 /**
- * Where GitHub sends someone back after they install forkrail's app on an
+ * Where GitHub sends someone back after they install orbit's app on an
  * account, or change which repositories it reaches (the app's setup URL,
  * crates/cli/src/github.rs). Where they came from rides along as `state`: a
  * project's name, and they land back on its Git settings, where the

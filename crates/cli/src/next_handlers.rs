@@ -1,13 +1,13 @@
-//! Which server runs a Next.js build, and the package of forkrail's own (N8).
+//! Which server runs a Next.js build, and the package of orbit's own (N8).
 //!
 //! Two servers can run the same build. Next's own standalone server ("S", next.rs) runs every
-//! version forkrail takes. forkrail's server of Next's entrypoints ("H",
+//! version orbit takes. orbit's server of Next's entrypoints ("H",
 //! `crates/runtime/src/next/`) resolves each request with `@next/routing` and calls the build's
 //! entrypoint handlers directly, as Vercel runs them: a smaller package and a faster start. It
 //! is built against Next's internals, which move between releases, so it runs only the release
 //! lines it has passed Next's deploy tests on (`verified.json` beside it) and only with the
 //! `@next/routing` of exactly the app's Next version; every other build stays on S. A build can
-//! also be kept on S by hand: `FORKRAIL_NEXT_SERVER=next` in the build's environment.
+//! also be kept on S by hand: `ORBIT_NEXT_SERVER=next` in the build's environment.
 //!
 //! H is made from what the same `next build` left for it (`next-handlers.json`, `next::Handlers`):
 //! every entrypoint with its traced files, plus what the entrypoints read without importing it
@@ -34,11 +34,11 @@ use crate::next_images::{leave_out, leave_out_wasm};
 use crate::package::{self, Entry, Source, TempDir};
 
 /// The build's environment variable that keeps a build on Next's own server (`next`).
-pub const SERVER_ENV: &str = "FORKRAIL_NEXT_SERVER";
-/// The H server's own folder in the package (`app/_forkrail_next/`).
-const SERVER_DIR: &str = "_forkrail_next";
+pub const SERVER_ENV: &str = "ORBIT_NEXT_SERVER";
+/// The H server's own folder in the package (`app/_orbit_next/`).
+const SERVER_DIR: &str = "_orbit_next";
 /// H's manifest, at the package's root: what `server.mjs` routes by.
-const MANIFEST: &str = "forkrail-next.json";
+const MANIFEST: &str = "orbit-next.json";
 const TRACE_JS: &str = include_str!("next_handlers.cjs");
 const VERIFIED: &str = include_str!("../../runtime/src/next/verified.json");
 /// The server's files, as they go in the package (tests stay out).
@@ -60,7 +60,7 @@ pub enum Server {
     /// Next's own standalone server (`server.js`).
     #[default]
     Next,
-    /// forkrail's server of Next's entrypoints.
+    /// orbit's server of Next's entrypoints.
     Direct,
 }
 
@@ -73,7 +73,7 @@ impl Server {
     pub fn describe(&self) -> &'static str {
         match self {
             Server::Next => "Next's standalone server",
-            Server::Direct => "Next's entrypoints on forkrail's server",
+            Server::Direct => "Next's entrypoints on orbit's server",
         }
     }
 }
@@ -130,7 +130,7 @@ fn choose_with(out: &Path, built: &mut Built, wanted: &str, trace: Trace, fetch:
     let lines: Vec<&str> = verified.get("next").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
     let refuse = |why: String| -> Result<Server> {
         if wanted == "direct" {
-            bail!("{SERVER_ENV}=direct, but forkrail's server can't run this build: {why}");
+            bail!("{SERVER_ENV}=direct, but orbit's server can't run this build: {why}");
         }
         log.info(&format!("Next.js server: Next's own ({why})"));
         Ok(Server::Next)
@@ -142,7 +142,7 @@ fn choose_with(out: &Path, built: &mut Built, wanted: &str, trace: Trace, fetch:
         return refuse("the build left no list of its entrypoints".to_owned());
     };
     if handlers.0.get("staticFiles").and_then(Value::as_array).is_none() {
-        return refuse("the build's list of entrypoints has no static files (made by an older forkrail)".to_owned());
+        return refuse("the build's list of entrypoints has no static files (made by an older orbit)".to_owned());
     }
     let scratch = keep_dir(out_of(built))?;
     // The files of `public/`, which Next's adapter leaves out of its list (they are the platform's).
@@ -163,7 +163,7 @@ fn choose_with(out: &Path, built: &mut Built, wanted: &str, trace: Trace, fetch:
     }
     let (sha, files) = hash_entries(&made)?;
     log.info(&format!(
-        "Next.js server: forkrail's own, calling Next's entrypoints directly ({} files in place of Next's server's {})",
+        "Next.js server: orbit's own, calling Next's entrypoints directly ({} files in place of Next's server's {})",
         files, built.source_files
     ));
     built.entries = made;
@@ -182,11 +182,11 @@ pub fn verdict(version: &str, verified: &[&str]) -> std::result::Result<(), Stri
         return Err(format!("\"{version}\" isn't a version"));
     }
     if pre {
-        return Err(format!("Next {version} is a prerelease, which forkrail's server isn't verified on"));
+        return Err(format!("Next {version} is a prerelease, which orbit's server isn't verified on"));
     }
     let line = format!("{}.{}", parts[0], parts[1]);
     if !verified.contains(&line.as_str()) {
-        return Err(format!("forkrail's server is verified on Next {}, not {line}", verified.join(", ")));
+        return Err(format!("orbit's server is verified on Next {}, not {line}", verified.join(", ")));
     }
     Ok(())
 }
@@ -229,7 +229,7 @@ fn package_with(handlers: &Handlers, s: &BTreeMap<String, Entry>, public: &[Stri
     let dist_prefix = format!("{dist}/");
     for (name, entry) in s {
         let Some(rel) = name.strip_prefix(&dist_prefix) else { continue };
-        let top = !rel.contains('/') && (rel == "BUILD_ID" || rel.ends_with(".json") || rel.ends_with(".js")) && rel != "forkrail-next.json";
+        let top = !rel.contains('/') && (rel == "BUILD_ID" || rel.ends_with(".json") || rel.ends_with(".js")) && rel != "orbit-next.json";
         let server_file = rel.strip_prefix("server/").is_some_and(|r| !r.contains('/'));
         let prerendered = (rel.starts_with("server/app/") || rel.starts_with("server/pages/")) && [".html", ".rsc", ".meta", ".body", ".json"].iter().any(|ext| rel.ends_with(ext));
         if top || server_file || prerendered || rel.starts_with("server/route-cache/") {
@@ -349,11 +349,11 @@ fn package_with(handlers: &Handlers, s: &BTreeMap<String, Entry>, public: &[Stri
 }
 
 /// The entry at `entry` (a path in the package's `app/`), which starts the server in
-/// `_forkrail_next/` at the package's top.
+/// `_orbit_next/` at the package's top.
 fn launcher_js(entry: &str) -> String {
     let up = entry.matches('/').count();
     let to = if up == 0 { "./".to_owned() } else { "../".repeat(up) };
-    format!("// forkrail's entry for Next.js: Next's entrypoints on forkrail's server ({SERVER_DIR}/).\nimport '{to}{SERVER_DIR}/main.mjs'\n")
+    format!("// orbit's entry for Next.js: Next's entrypoints on orbit's server ({SERVER_DIR}/).\nimport '{to}{SERVER_DIR}/main.mjs'\n")
 }
 
 /// The manifest `server.mjs` routes by: Next's routing and outputs as its adapter handed them,
@@ -549,7 +549,7 @@ fn hash_entries(entries: &BTreeMap<String, Entry>) -> Result<(String, usize)> {
             }
         }
     }
-    Ok((forkrail_common::hex(&hasher.finalize()), files))
+    Ok((orbit_common::hex(&hasher.finalize()), files))
 }
 
 fn join(a: &str, b: &str) -> String {
@@ -606,7 +606,7 @@ fn trace(wanted: &Wanted) -> Result<Traced> {
     serde_json::from_slice(&output.stdout).context("the tracer's answer isn't JSON")
 }
 
-/// `@next/routing` at `version`, from npm, kept in forkrail's cache folder for the next build.
+/// `@next/routing` at `version`, from npm, kept in orbit's cache folder for the next build.
 fn fetch_routing(version: &str, log: &dyn BuildLog) -> Result<PathBuf> {
     if !version.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+')) {
         bail!("{version:?} isn't a version to fetch");
@@ -617,7 +617,7 @@ fn fetch_routing(version: &str, log: &dyn BuildLog) -> Result<PathBuf> {
         return Ok(folder);
     }
     log.info(&format!("fetching @next/routing {version}"));
-    let building = cache.with_extension(format!("tmp-{}", forkrail_common::random_hex(4)));
+    let building = cache.with_extension(format!("tmp-{}", orbit_common::random_hex(4)));
     std::fs::create_dir_all(&building)?;
     let output = Command::new("npm")
         .args(["install", "--no-save", "--ignore-scripts", "--no-audit", "--no-fund", "--prefix"])
@@ -654,7 +654,7 @@ mod tests {
     }
 
     #[test]
-    fn only_stable_releases_of_verified_lines_run_on_forkrails_server() {
+    fn only_stable_releases_of_verified_lines_run_on_orbits_server() {
         assert_eq!(verdict("16.4.6", &["16.4"]), Ok(()));
         assert!(verdict("16.4.0-canary.48", &["16.4"]).unwrap_err().contains("prerelease"));
         assert!(verdict("16.3.2", &["16.4"]).unwrap_err().contains("verified on Next 16.4, not 16.3"));
@@ -728,7 +728,7 @@ mod tests {
             file("web/server.js"),
             file("web/.next/BUILD_ID"),
             file("web/.next/routes-manifest.json"),
-            file("web/.next/forkrail-next.json"),
+            file("web/.next/orbit-next.json"),
             file("web/.next/server/pages-manifest.json"),
             file("web/.next/server/app/index.html"),
             file("web/.next/server/app/page.js"),
@@ -789,7 +789,7 @@ mod tests {
         for name in ["web/.next/BUILD_ID", "web/.next/routes-manifest.json", "web/.next/server/pages-manifest.json", "web/.next/server/app/index.html", "web/.next/server/route-cache/k/$/icon.png.body", "web/.next/cache/fetch-cache/abc", "web/.next/server/edge/chunk.js", "web/package.json"] {
             assert!(has(name), "{name}");
         }
-        assert!(!has("web/server.js") && !has("node_modules/next/dist/server/next-server.js") && !has("web/.next/forkrail-next.json"));
+        assert!(!has("web/server.js") && !has("node_modules/next/dist/server/next-server.js") && !has("web/.next/orbit-next.json"));
         // A shell S kept is packaged; a seeded page S left out stays out.
         assert!(has("web/.next/server/app/[slug].html") && !has("web/.next/server/app/built.html"));
         // Traced extras; sharp as S has it, never this machine's.
@@ -797,14 +797,14 @@ mod tests {
         assert!(has("node_modules/@img/sharp-linux-arm64/lib/sharp.node") && !has("node_modules/@img/sharp-darwin-arm64/lib/sharp.node"));
         assert!(!has("node_modules/@img/sharp-wasm32/lib/sharp-wasm32.node.wasm"), "the fallback sharp never loads beside Linux's");
         // The server, @next/routing, the manifest and the entry.
-        for name in ["_forkrail_next/main.mjs", "_forkrail_next/server.mjs", "_forkrail_next/verified.json", "_forkrail_next/node_modules/@next/routing/dist/index.js", MANIFEST, crate::next::ENTRY] {
+        for name in ["_orbit_next/main.mjs", "_orbit_next/server.mjs", "_orbit_next/verified.json", "_orbit_next/node_modules/@next/routing/dist/index.js", MANIFEST, crate::next::ENTRY] {
             assert!(has(name), "{name}");
         }
         assert!(!entries.keys().any(|name| name.ends_with(".test.mjs")));
         let Source::File(launcher) = &entries[crate::next::ENTRY].source else { panic!("the entry is a file") };
-        assert!(std::fs::read_to_string(launcher).unwrap().contains("import './_forkrail_next/main.mjs'"));
+        assert!(std::fs::read_to_string(launcher).unwrap().contains("import './_orbit_next/main.mjs'"));
         // Under a workspace's project path, the entry finds the server at the package's top.
-        assert!(launcher_js("apps/web/forkrail-server.mjs").contains("import '../../_forkrail_next/main.mjs'"));
+        assert!(launcher_js("apps/web/orbit-server.mjs").contains("import '../../_orbit_next/main.mjs'"));
 
         let Source::File(path) = &entries[MANIFEST].source else { panic!("the manifest is a file") };
         let m: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();

@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: "2010-09-09"
 # The dashboard's own table: people, their ways of signing in, the team and its members, browser
-# sessions, terminals signed in with `forkrail login` and the logins on their way there, and the
+# sessions, terminals signed in with `orbit login` and the logins on their way there, and the
 # audit trail of changes to all of these (web/src/server/accounts.ts, tokens.ts, web-table.ts).
 # Apply it in the home region:
 #
@@ -8,9 +8,9 @@ AWSTemplateFormatVersion: "2010-09-09"
 #
 # In the policy's conditions the root's ARN is the root user alone: an administrator signed in
 # through a role (SSO, assumed) or as an IAM user is named by that role's ARN (path and all) or
-# the user's, as `forkrail install` passes the one that runs it.
+# the user's, as `orbit install` passes the one that runs it.
 #
-# Signing in to the dashboard depends on this table and nothing else of forkrail's: not the
+# Signing in to the dashboard depends on this table and nothing else of orbit's: not the
 # analytics box (logs and metrics stay there), not the routers' network. Apps keep serving
 # whatever happens to it.
 #
@@ -26,7 +26,7 @@ AWSTemplateFormatVersion: "2010-09-09"
 # Losing the table signs everyone out and loses the team's members, so it's retained when the
 # stack is deleted or replaced, it can't be deleted while deletion protection is on, and it can be
 # restored to any second of the last 35 days.
-Description: forkrail dashboard's table (people, the team, members, sessions, terminal tokens, audit) and its KMS key; only the dashboard and the install's administrators can reach the items.
+Description: orbit dashboard's table (people, the team, members, sessions, terminal tokens, audit) and its KMS key; only the dashboard and the install's administrators can reach the items.
 Metadata:
   AWSToolsMetrics:
     AWSAgentToolkit: aws-cloudformation@3
@@ -37,17 +37,17 @@ Parameters:
     Description: The IAM principals (ARNs) that administer the install with the CLI's AWS credentials, which may read and write the table and restore it. The root user is arn:aws:iam::<account>:root, which here is the root user alone; a role's ARN (with its path) for administrators who sign in through one.
   DashboardRole:
     Type: String
-    Default: forkrail-dashboard
+    Default: orbit-dashboard
     AllowedPattern: "[A-Za-z0-9+=,.@_-]{1,64}"
   NotifyRole:
     Type: String
-    Default: forkrail-notify
+    Default: orbit-notify
     AllowedPattern: "[A-Za-z0-9+=,.@_-]{1,64}"
     Description: The notifier's role (deploy/install/notify.yaml), which reads members and preferences and writes notifications.
   AlertsTopic:
     Type: String
-    Default: forkrail-alerts
-    Description: The SNS topic forkrail's alarms notify (deploy/aws/test-env.sh monitor makes it).
+    Default: orbit-alerts
+    Description: The SNS topic orbit's alarms notify (deploy/aws/test-env.sh monitor makes it).
 
 Resources:
   WebKey:
@@ -55,7 +55,7 @@ Resources:
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
-      Description: forkrail dashboard table
+      Description: orbit dashboard table
       EnableKeyRotation: true
       PendingWindowInDays: 30
       KeyPolicy:
@@ -83,18 +83,18 @@ Resources:
             Condition:
               ArnLike:
                 aws:PrincipalArn:
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-router
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-analytics
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-worker
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-builder
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-router
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-analytics
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-worker
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-builder
       Tags:
         - Key: project
-          Value: forkrail
+          Value: orbit
 
   WebKeyAlias:
     Type: AWS::KMS::Alias
     Properties:
-      AliasName: alias/forkrail-web
+      AliasName: alias/orbit-web
       TargetKeyId: !Ref WebKey
 
   Table:
@@ -102,7 +102,7 @@ Resources:
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
-      TableName: forkrail-web
+      TableName: orbit-web
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
         - AttributeName: pk
@@ -166,8 +166,8 @@ Resources:
                 - dynamodb:RestoreTableToPointInTime
                 - dynamodb:CreateBackup
               Resource:
-                - !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/forkrail-web
-                - !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/forkrail-web/index/*
+                - !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/orbit-web
+                - !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/orbit-web/index/*
               Condition:
                 ArnNotLike:
                   aws:PrincipalArn: !Split
@@ -194,25 +194,25 @@ Resources:
                 - dynamodb:RestoreTableToPointInTime
                 - dynamodb:CreateBackup
               Resource:
-                - !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/forkrail-web
-                - !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/forkrail-web/index/*
+                - !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/orbit-web
+                - !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/orbit-web/index/*
               Condition:
                 ArnLike:
                   aws:PrincipalArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${DashboardRole}
       Tags:
         - Key: project
-          Value: forkrail
+          Value: orbit
     Metadata:
       com.aws.cloudformation.Context:
         why: The dashboard's people, team, members, sessions and terminal tokens, read and written by key with transactions, reachable by the dashboard and the administrators only.
-        must: Keep the resource policy's deny on everyone else and the dashboard's items-only deny. Never give the routers, the builder, the worker role, the control function or the analytics box rights here; the notifier (forkrail-notify) gets in, kept by its own role to members, preferences, notifications and webhooks. Keep deletion protection and point-in-time recovery on.
+        must: Keep the resource policy's deny on everyone else and the dashboard's items-only deny. Never give the routers, the builder, the worker role, the control function or the analytics box rights here; the notifier (orbit-notify) gets in, kept by its own role to members, preferences, notifications and webhooks. Keep deletion protection and point-in-time recovery on.
 
   # DynamoDB failing on its side: nobody can sign in to the dashboard.
   SystemErrorsAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
-      AlarmName: forkrail-web-errors
-      AlarmDescription: DynamoDB answers forkrail-web's requests with errors on its side; signing in to the dashboard fails.
+      AlarmName: orbit-web-errors
+      AlarmDescription: DynamoDB answers orbit-web's requests with errors on its side; signing in to the dashboard fails.
       Namespace: AWS/DynamoDB
       MetricName: SystemErrors
       Dimensions:

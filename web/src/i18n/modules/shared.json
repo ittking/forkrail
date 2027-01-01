@@ -25,7 +25,7 @@
   "load": ["Couldn't load this page", "无法加载此页面"],
   "retry": ["Try again", "重试"],
   "details": ["Original error", "原始错误"],
-  "login": ["The AWS session has probably expired. Run `aws login --profile forkrail`, then try again.", "AWS 会话可能已过期。请运行 `aws login --profile forkrail` 后重试。"],
+  "login": ["The AWS session has probably expired. Run `aws login --profile orbit`, then try again.", "AWS 会话可能已过期。请运行 `aws login --profile orbit` 后重试。"],
   "analytics": ["This machine can't reach the analytics box. `deploy/aws/analytics.sh allow-me` lets its address in.", "当前设备无法连接分析服务器。可运行 `deploy/aws/analytics.sh allow-me` 放行本机地址。"],
   "trend": ["Trend", "趋势"],
   "overTime": ["{{unit}} over time", "{{unit}}变化趋势"],

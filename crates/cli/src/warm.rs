@@ -4,7 +4,7 @@
 //! requests after production moves would each wait for one to be created and for the app to start
 //! in it, a second or two for a Python API. So whatever moves production (a production deploy, a
 //! promote, a rollback) first sends the version a few warm invocations at once, in every region
-//! it runs in (`forkrail_common::WarmRequest`). Each lands in an environment of its own, where the
+//! it runs in (`orbit_common::WarmRequest`). Each lands in an environment of its own, where the
 //! runtime starts the app and returns; no request reaches the app. The environments then wait
 //! frozen, for five to ten minutes, and the first workers the routers start on that version thaw
 //! in 15-25 ms.
@@ -26,8 +26,8 @@ use std::time::{Duration, Instant};
 use aws_sdk_lambda::error::DisplayErrorContext;
 use aws_sdk_lambda::primitives::Blob;
 use aws_sdk_lambda::types::InvocationType;
-use forkrail_common::routes::{KeepWarm, Routes};
-use forkrail_common::{WarmReport, WarmRequest};
+use orbit_common::routes::{KeepWarm, Routes};
+use orbit_common::{WarmReport, WarmRequest};
 use serde::Serialize;
 
 use crate::deploy::{Ctx, log, warn};
@@ -41,8 +41,8 @@ const CONCURRENT_ENVIRONMENTS: usize = 3;
 const SINGLE_ENVIRONMENTS: usize = 5;
 /// The most, whatever is asked: they all run at once, out of the account's Lambda concurrency.
 const MAX_ENVIRONMENTS: usize = 50;
-/// `FORKRAIL_WARM=N` warms N environments in each region instead; 0 warms none.
-pub const COUNT_ENV: &str = "FORKRAIL_WARM";
+/// `ORBIT_WARM=N` warms N environments in each region instead; 0 warms none.
+pub const COUNT_ENV: &str = "ORBIT_WARM";
 /// How long each warm invocation stays once ready, so the ones sent together overlap.
 const HOLD_MS: u64 = 150;
 /// How long a warm-up may take before production moves without it: an environment's start (10 s
@@ -228,7 +228,7 @@ pub async fn deployment(ctx: &Ctx, record: &DeploymentRecord) -> Warmed {
 }
 
 /// How many environments the routers keep alive per region for `project`'s production
-/// deployment: its own setting, or None for the routers' default (`FORKRAIL_KEEP_WARM`, 0: off).
+/// deployment: its own setting, or None for the routers' default (`ORBIT_KEEP_WARM`, 0: off).
 pub async fn keep_get(ctx: &Ctx, project: &str) -> anyhow::Result<Option<KeepWarm>> {
     let routes = ctx.store.get_value::<Routes>(ROUTES_KEY).await?.unwrap_or_default();
     Ok(routes.projects.get(project).and_then(|p| p.keep_warm))
@@ -261,7 +261,7 @@ pub struct KeepView {
     /// Its own setting: environments per region (0 for none), or `"auto"` (as many as it had in
     /// use at once at its busiest in the last day, at least 1). None: the routers' default.
     pub environments: Option<KeepWarm>,
-    /// What applies when it has none of its own (the routers' `FORKRAIL_KEEP_WARM`, 0 unless
+    /// What applies when it has none of its own (the routers' `ORBIT_KEEP_WARM`, 0 unless
     /// the install changed it).
     pub default: u32,
     /// Whether any are kept.
@@ -271,7 +271,7 @@ pub struct KeepView {
 /// What the CLI says after a keep-warm change.
 pub const KEEP_NOTE: &str = "keep-warm applies within seconds, without a redeploy: the routers keep that many environments ready per region for production";
 
-/// The routers' default, as shown: an install that changes `FORKRAIL_KEEP_WARM` isn't known here.
+/// The routers' default, as shown: an install that changes `ORBIT_KEEP_WARM` isn't known here.
 /// None (the author, 2026-11-18): keep-warm is off unless a project turns it on.
 pub const KEEP_DEFAULT: u32 = 0;
 
@@ -288,7 +288,7 @@ pub fn keep_words(count: Option<KeepWarm>) -> String {
         Some(KeepWarm::Count(n)) => format!("{n} environments per region kept ready for production"),
         Some(KeepWarm::Auto) => format!(
             "auto (per region, as many environments kept ready for production as it had in use at once at its busiest in the last day: at least 1, at most {})",
-            forkrail_common::routes::KEEP_WARM_MAX
+            orbit_common::routes::KEEP_WARM_MAX
         ),
     }
 }

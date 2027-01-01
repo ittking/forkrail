@@ -8,6 +8,6 @@ import { getRequest } from '@tanstack/react-start/server'
 export const siteView = createServerFn({ method: 'GET' }).handler(async () => {
   const site = await import('../server/site.ts')
   const request = getRequest()
-  const host = (request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? new URL(request.url).host).toLowerCase()
+  const host = site.requestHost(request)
   return { landing: site.isPublicHost(host) }
 })

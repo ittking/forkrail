@@ -20,21 +20,21 @@ use anyhow::{Context, Result, anyhow, bail};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use bytes::Bytes;
-use forkrail_cli::deploy::Ctx;
-use forkrail_cli::fetch::Http;
-use forkrail_cli::state::{now_ms, rfc3339};
-use forkrail_common::drains::{is_public, url_problem};
-use forkrail_common::install::WEB_TABLE;
-use forkrail_common::random_hex;
-use forkrail_local::{Service, Store};
+use orbit_cli::deploy::Ctx;
+use orbit_cli::fetch::Http;
+use orbit_cli::state::{now_ms, rfc3339};
+use orbit_common::drains::{is_public, url_problem};
+use orbit_common::install::WEB_TABLE;
+use orbit_common::random_hex;
+use orbit_local::{Service, Store};
 use http_body_util::Full;
 use hyper_util::rt::TokioIo;
 use serde_json::{Value, json};
 use tracing::{info, warn};
 
 /// What the dashboard asks by name (its `notifier.ts`).
-pub const FUNCTION: &str = "forkrail-notify";
-const KEY: &str = "alias/forkrail-notify";
+pub const FUNCTION: &str = "orbit-notify";
+const KEY: &str = "alias/orbit-notify";
 const DAY_S: u64 = 86_400;
 /// Each failed delivery is tried again after these, until a day after the event.
 const RETRY_AFTER_S: [u64; 8] = [60, 300, 900, 3600, 7200, 14_400, 28_800, 43_200];
@@ -129,10 +129,10 @@ impl Notify {
         let dashboard = self.dashboard().await;
         let mail = if test {
             let body = format!("This is a test. This server sends its email through {}, from {}.", config["smtp_host"].as_str().unwrap_or_default(), config["from_email"].as_str().unwrap_or_default());
-            words::Mail { title: "Test email from forkrail", body: &body, link: Some(&dashboard), action: "Open in forkrail", settings: None }.write()
+            words::Mail { title: "Test email from orbit", body: &body, link: Some(&dashboard), action: "Open in orbit", settings: None }.write()
         } else {
             let hello = if text("name").is_empty() { "C".to_owned() } else { format!("Hi {}, c", text("name")) };
-            let body = format!("{hello}onfirm that forkrail may send your notifications to this address. The link works for 24 hours; if you didn't ask for this, ignore this email.");
+            let body = format!("{hello}onfirm that orbit may send your notifications to this address. The link works for 24 hours; if you didn't ask for this, ignore this email.");
             words::Mail { title: "Confirm your email address", body: &body, link: Some(text("link")), action: "Confirm address", settings: None }.write()
         };
         Ok(json!({"ok": true, "message_id": self.send(&config, text("to"), &mail).await?}))
@@ -143,7 +143,7 @@ impl Notify {
         let webhook = self.get("notify", &format!("webhook#{id}")).await?.context("no such webhook")?;
         let event = json!({
             "id": format!("evt_{}", random_hex(12)), "type": "webhook.test", "createdAt": now_ms(),
-            "payload": {"webhook": {"id": id}, "message": "A test delivery from forkrail."}, "region": self.ctx.install.home_region,
+            "payload": {"webhook": {"id": id}, "message": "A test delivery from orbit."}, "region": self.ctx.install.home_region,
         });
         Ok(self.deliver(&webhook, &event, 1).await)
     }
@@ -152,7 +152,7 @@ impl Notify {
 
     async fn table(&self, operation: &str, mut input: Value) -> Result<Value> {
         input["TableName"] = WEB_TABLE.into();
-        forkrail_local::ask(&self.store, Service::DynamoDb, operation, input).await.map_err(|(code, message)| anyhow!("{code} {message}"))
+        orbit_local::ask(&self.store, Service::DynamoDb, operation, input).await.map_err(|(code, message)| anyhow!("{code} {message}"))
     }
 
     async fn get(&self, pk: &str, sk: &str) -> Result<Option<Value>> {
@@ -205,7 +205,7 @@ impl Notify {
 
     /// What the dashboard sealed for this alone.
     async fn open(&self, sealed: &str, context: Value) -> Result<String> {
-        let opened = forkrail_local::ask(&self.store, Service::Kms, "Decrypt", json!({"KeyId": KEY, "CiphertextBlob": sealed, "EncryptionContext": context})).await;
+        let opened = orbit_local::ask(&self.store, Service::Kms, "Decrypt", json!({"KeyId": KEY, "CiphertextBlob": sealed, "EncryptionContext": context})).await;
         let opened = opened.map_err(|(code, message)| anyhow!("{code} {message}"))?;
         Ok(String::from_utf8(BASE64.decode(opened["Plaintext"].as_str().unwrap_or_default())?)?)
     }
@@ -229,7 +229,7 @@ impl Notify {
         };
         let later = json!({"kind": "delivery", "webhook": webhook["id"], "attempt": attempt + 1, "due": due, "event": event});
         // At most 15 minutes: `retry` holds it for the rest.
-        let sent = forkrail_local::ask(&self.store, Service::Sqs, "SendMessage", json!({"QueueUrl": self.ctx.install.events_queue_url(), "MessageBody": later.to_string(), "DelaySeconds": ((due - now) / 1000).min(900)}));
+        let sent = orbit_local::ask(&self.store, Service::Sqs, "SendMessage", json!({"QueueUrl": self.ctx.install.events_queue_url(), "MessageBody": later.to_string(), "DelaySeconds": ((due - now) / 1000).min(900)}));
         sent.await.map(drop).map_err(|(code, message)| anyhow!("{code} {message}"))
     }
 
@@ -239,8 +239,8 @@ impl Notify {
         let body = event.to_string();
         let began = Instant::now();
         let posted = async {
-            let secret = self.open(webhook["secret"].as_str().unwrap_or_default(), json!({"forkrail": "webhook-secret", "webhook": id})).await.context("the webhook's secret couldn't be read")?;
-            let headers = [("x-forkrail-signature", sign(&body, &secret)), ("x-forkrail-event", event["type"].as_str().unwrap_or_default().to_owned()), ("x-forkrail-delivery", format!("{}.{attempt}", event["id"].as_str().unwrap_or_default()))];
+            let secret = self.open(webhook["secret"].as_str().unwrap_or_default(), json!({"orbit": "webhook-secret", "webhook": id})).await.context("the webhook's secret couldn't be read")?;
+            let headers = [("x-orbit-signature", sign(&body, &secret)), ("x-orbit-event", event["type"].as_str().unwrap_or_default().to_owned()), ("x-orbit-delivery", format!("{}.{attempt}", event["id"].as_str().unwrap_or_default()))];
             tokio::time::timeout(TIMEOUT, self.post(webhook["url"].as_str().unwrap_or_default(), body.clone(), &headers)).await.map_err(|_| anyhow!("no answer within {} s", TIMEOUT.as_secs()))?
         };
         let (status, error) = match posted.await {
@@ -279,7 +279,7 @@ impl Notify {
         // Ends with the sender: the status is the answer, a body that trickles in isn't waited for.
         let connection = tokio::spawn(connection);
         let path = uri.path_and_query().map_or("/", |p| p.as_str());
-        let mut request = hyper::Request::post(path).header("host", uri.authority().context("not a URL")?.as_str()).header("content-type", "application/json").header("user-agent", "forkrail-webhooks/1.0");
+        let mut request = hyper::Request::post(path).header("host", uri.authority().context("not a URL")?.as_str()).header("content-type", "application/json").header("user-agent", "orbit-webhooks/1.0");
         for (name, value) in headers {
             request = request.header(*name, value);
         }
@@ -323,7 +323,7 @@ impl Notify {
             let Some(missed) = grouped else { continue };
             let (title, body) = what.with_missed(missed);
             let settings = format!("{dashboard}/account/notifications");
-            let mail = words::Mail { title: &title, body: &body, link: what.link.as_deref(), action: "Open in forkrail", settings: Some(&settings).filter(|_| !dashboard.is_empty()).map(|s| s.as_str()) }.write();
+            let mail = words::Mail { title: &title, body: &body, link: what.link.as_deref(), action: "Open in orbit", settings: Some(&settings).filter(|_| !dashboard.is_empty()).map(|s| s.as_str()) }.write();
             if let Err(e) = self.send(config, to, &mail).await {
                 warn!(event = %event["id"], person = id, error = %format!("{e:#}"), "an email wasn't sent");
             }
@@ -357,7 +357,7 @@ impl Notify {
 
     async fn send(&self, config: &Value, to: &str, mail: &words::Written) -> Result<String> {
         let password = match config["smtp_password"].as_str() {
-            Some(sealed) => Some(self.open(sealed, json!({"forkrail": "smtp-password"})).await.context("the password couldn't be read")?),
+            Some(sealed) => Some(self.open(sealed, json!({"orbit": "smtp-password"})).await.context("the password couldn't be read")?),
             None => None,
         };
         let text = |name: &str| config[name].as_str().unwrap_or_default();

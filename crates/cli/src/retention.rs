@@ -10,7 +10,7 @@
 //!   deployment of a branch with a domain; a preview with a custom domain; the latest preview of a
 //!   branch still in use (Vercel: with an open pull request; here: its branch's URL still points at
 //!   it, which holds until the branch is deleted, a little more than Vercel keeps).
-//! - forkrail's own, so a project keeps everything the fixed counts before this kept (`retained` in
+//! - orbit's own, so a project keeps everything the fixed counts before this kept (`retained` in
 //!   deploy.rs; tested): the last 5 deployments that served production (rollback targets: a preview
 //!   promoted here keeps its target), every deployment still building, and the 10 newest that
 //!   failed or were canceled (so their logs can be read). A deployment restored from the deleted
@@ -32,7 +32,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use anyhow::{Context, Result, bail};
-use forkrail_common::routes::{Deployment, Routes, valid_id};
+use orbit_common::routes::{Deployment, Routes, valid_id};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Value, json};
 
@@ -43,12 +43,12 @@ use crate::storage;
 
 const DAY_S: u64 = 86_400;
 
-/// Now, Unix seconds. A debug build may be told another time in FORKRAIL_RETENTION_NOW (RFC 3339),
+/// Now, Unix seconds. A debug build may be told another time in ORBIT_RETENTION_NOW (RFC 3339),
 /// to try on a throwaway project what the policy does weeks from now; a release build (control,
 /// the release CLI) never reads it.
 pub fn now() -> u64 {
     #[cfg(debug_assertions)]
-    if let Some(at) = std::env::var("FORKRAIL_RETENTION_NOW").ok().and_then(|t| parse_rfc3339(&t)) {
+    if let Some(at) = std::env::var("ORBIT_RETENTION_NOW").ok().and_then(|t| parse_rfc3339(&t)) {
         return at;
     }
     state::now_secs()
@@ -63,7 +63,7 @@ pub const RECOVERY_DAYS: u64 = 30;
 pub const KEEP_NEWEST: usize = 10;
 pub const KEEP_READY_PRODUCTION: usize = 20;
 pub const KEEP_READY_PREVIEWS: usize = 20;
-/// forkrail's own exceptions: the counts kept before retention policies.
+/// orbit's own exceptions: the counts kept before retention policies.
 pub const KEEP_ROLLBACK_TARGETS: usize = deploy::KEEP_PRODUCTION;
 pub const KEEP_FAILED: usize = 10;
 /// The install's default policy.
@@ -757,8 +757,8 @@ pub async fn sweep_all(ctx: &Ctx, dry_run: bool) -> Result<Vec<Swept>> {
     let install = install_policy(ctx).await?.default;
     let settings = ctx.store.settings().await?;
     let mut out = Vec::new();
-    for key in ctx.store.list(forkrail_common::install::PROJECTS_PREFIX).await? {
-        let Some(name) = key.strip_prefix(forkrail_common::install::PROJECTS_PREFIX).and_then(|k| k.strip_suffix(".json")) else { continue };
+    for key in ctx.store.list(orbit_common::install::PROJECTS_PREFIX).await? {
+        let Some(name) = key.strip_prefix(orbit_common::install::PROJECTS_PREFIX).and_then(|k| k.strip_suffix(".json")) else { continue };
         match sweep_with(ctx, name, &install, &settings.base_domain, dry_run).await {
             Ok(swept) => out.push(swept),
             Err(e) => out.push(Swept { project: name.to_owned(), dry_run, error: Some(format!("{e:#}")), ..Default::default() }),
@@ -851,7 +851,7 @@ pub async fn purge(ctx: &Ctx, project: &str, ids: &[String]) -> Result<Vec<Strin
     }
     for id in &ids {
         ctx.store.delete(&state::deployment_key(id)).await?;
-        ctx.store.delete(&forkrail_common::install::cancel_key(id)).await?;
+        ctx.store.delete(&orbit_common::install::cancel_key(id)).await?;
     }
     for key in logs {
         ctx.store.delete(&key).await?;
@@ -1148,7 +1148,7 @@ async fn install_view(ctx: &Ctx, change: Option<&PolicyChange>, reset: bool) -> 
         let routes = ctx.store.get_value::<Routes>(ROUTES_KEY).await?.unwrap_or_default();
         let settings = ctx.store.settings().await?;
         let now = now();
-        for key in ctx.store.list(forkrail_common::install::PROJECTS_PREFIX).await? {
+        for key in ctx.store.list(orbit_common::install::PROJECTS_PREFIX).await? {
             let Some(p) = ctx.store.get_value::<Project>(&key).await? else { continue };
             let waiting = crate::workflows::waiting_on(ctx, &p.name).await.unwrap_or_default();
             let decisions = plan(&p, &Facts { routes: &routes, base_domain: &settings.base_domain, waiting: &waiting }, &p.retention.over(&default).periods(), now);
@@ -1203,7 +1203,7 @@ pub fn print_view(v: &ProjectView) {
         println!("\n{doomed} deployment{} would be deleted (each restorable for up to {RECOVERY_DAYS} days).", if doomed == 1 { "" } else { "s" });
     }
     if !v.deleted.is_empty() {
-        println!("\nRecently deleted (restore with `forkrail restore ID`):");
+        println!("\nRecently deleted (restore with `orbit restore ID`):");
         for t in &v.deleted {
             println!("  {}  {:<10} deleted {}  restorable until {}  {}", t.id, t.target.as_str(), &t.deleted_at[..10.min(t.deleted_at.len())], &t.until[..16.min(t.until.len())], t.reason);
         }
@@ -1273,10 +1273,10 @@ pub fn print_swept(list: &[Swept]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use forkrail_common::routes::CustomDomain;
+    use orbit_common::routes::CustomDomain;
 
     const NOW: u64 = 1_800_000_000;
-    const BASE: &str = "forkrail.test";
+    const BASE: &str = "orbit.test";
 
     fn at(days_ago: u64) -> String {
         rfc3339(NOW - days_ago * DAY_S)
@@ -1407,7 +1407,7 @@ mod tests {
         // Production by the routing table (a production domain) also keeps it, even if the project
         // file says otherwise for a moment.
         let mut routes = Routes::default();
-        routes.hosts.insert("p.forkrail.test".into(), "x29".into());
+        routes.hosts.insert("p.orbit.test".into(), "x29".into());
         routes.domains.insert("shop.example.com".into(), CustomDomain { project: "p".into(), ..domain() });
         routes.hosts.insert("shop.example.com".into(), "x28".into());
         let d = decide(&p, &routes);
@@ -1446,7 +1446,7 @@ mod tests {
         list.push(summary("custom", Target::Preview, Status::Ready, 302));
         let p = project(list);
         let mut routes = Routes::default();
-        routes.hosts.insert("p-git-feat.forkrail.test".into(), "feat".into());
+        routes.hosts.insert("p-git-feat.orbit.test".into(), "feat".into());
         routes.domains.insert("staging.example.com".into(), CustomDomain { branch: Some("staging".into()), ..domain() });
         routes.hosts.insert("staging.example.com".into(), "staging".into());
         // A custom domain the table points at a preview (Vercel's custom alias).
@@ -1578,7 +1578,7 @@ mod tests {
             p.production_history = history;
             let mut routes = Routes::default();
             for d in p.deployments.iter().filter(|_| next(8) == 0) {
-                routes.hosts.insert(format!("p-git-b{}.forkrail.test", d.id), d.id.clone());
+                routes.hosts.insert(format!("p-git-b{}.orbit.test", d.id), d.id.clone());
             }
             let mut legacy = crate::deploy::retained(&p);
             legacy.extend(routes.hosts.iter().filter(|(h, _)| h.contains(BRANCH_INFIX)).map(|(_, id)| id.clone()));
@@ -1634,7 +1634,7 @@ mod tests {
             by: Some(BY_POLICY.into()),
             reason: "older than the policy keeps (preview 30 days)".into(),
             route: None,
-            hosts: vec!["p-abcd1234.forkrail.test".into()],
+            hosts: vec!["p-abcd1234.orbit.test".into()],
         };
         let mut p = Project { name: "p".into(), ..Default::default() };
         p.deleted.push(t.clone());

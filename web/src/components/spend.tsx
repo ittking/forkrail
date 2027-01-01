@@ -3,7 +3,7 @@
  * while something is paused, a paused project's own notice, and the budget
  * line under Usage's figure. The routers count every cost as it's spent and pause a
  * project the moment a budget is reached (crates/router/src/budgets.rs); a
- * pause is only ever undone here, by hand, or with `forkrail spend resume`.
+ * pause is only ever undone here, by hand, or with `orbit spend resume`.
  * Every change goes through the control function (crates/cli/src/spend.rs).
  */
 
@@ -137,7 +137,7 @@ export function ProjectPausedNotice({ project }: { project: string }) {
   const { data } = useQuery(q.spend())
   const state = data ? projectStates(data).find((s) => s.project === project) : undefined
   const p = state?.paused
-  const key = `forkrail.spend.notice.${project}`
+  const key = `orbit.spend.notice.${project}`
   const which = p ? `${p.why}|${p.at ?? ''}` : ''
   // Read after mounting: the server has no storage, and a private window may refuse it.
   const [hidden, setHidden] = useState<string | null>(null)

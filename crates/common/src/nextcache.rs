@@ -25,10 +25,10 @@ use serde::{Deserialize, Serialize};
 /// The router opens one long request on this path to each worker that announced the `cache`
 /// feature, with the worker's token in [`TOKEN_HEADER`] (as the log stream is opened): frames go
 /// both ways in its bodies.
-pub const PATH: &str = "/_forkrail/cache";
-pub const TOKEN_HEADER: &str = "x-forkrail-cache-token";
+pub const PATH: &str = "/_orbit/cache";
+pub const TOKEN_HEADER: &str = "x-orbit-cache-token";
 /// On a kept entry: it's one of Next's, its body laid out as this module says.
-pub const MARK_HEADER: &str = "x-forkrail-next";
+pub const MARK_HEADER: &str = "x-orbit-next";
 
 /// The largest page entry (C16's and Vercel's largest page), and the largest data or
 /// `'use cache'` entry (Vercel's "Item size: 2 MB").
@@ -391,7 +391,7 @@ pub fn take_frame(buf: &mut bytes::BytesMut) -> Result<Option<Frame>, &'static s
 
 // ---- A page of C16's store, as bytes: what the CLI's seed writes and the router reads ----
 
-const PAGE_MAGIC: &[u8] = b"forkrail-response 1\n";
+const PAGE_MAGIC: &[u8] = b"orbit-response 1\n";
 
 /// An entry as the router keeps a page on disk (`crates/router/src/cache.rs`'s `encode`): the
 /// format line, a line of JSON (when it was made, until when it's fresh, its scope and name),

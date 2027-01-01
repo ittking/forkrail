@@ -1,14 +1,14 @@
-//! forkrail's own costs for the team, from AWS's numbers: what runs for the team without passing
+//! orbit's own costs for the team, from AWS's numbers: what runs for the team without passing
 //! through a router, so no router can count it.
 //!
 //! - **Storage:** what the install's bucket keeps in each region (S3's daily `BucketSizeBytes`):
 //!   deployments' code, sites' files, sources, build caches, the request log archive, backups; and
 //!   the builder's images in the registry.
-//! - **The tables:** `forkrail-state` (projects, deployments, domains: read and written by
+//! - **The tables:** `orbit-state` (projects, deployments, domains: read and written by
 //!   control, the builder, the CLI and the dashboard) and the dashboard's own (people, sign-ins,
 //!   tokens): their read and write units (CloudWatch), and what they keep with point-in-time
 //!   recovery's backups.
-//! - **forkrail's own functions** besides the builders (control counts each build for its project,
+//! - **orbit's own functions** besides the builders (control counts each build for its project,
 //!   `routes.json` `spend.builds`): control (deploys, promotes, rollbacks, every action in the
 //!   dashboard), the notifier, the guard itself, and the one that keeps the cost tag active.
 //!
@@ -21,8 +21,8 @@
 
 use std::collections::BTreeMap;
 
-use forkrail_common::install::DASHBOARD_PROJECT;
-use forkrail_common::prices::{
+use orbit_common::install::DASHBOARD_PROJECT;
+use orbit_common::prices::{
     DYNAMODB_GB_MONTH, DYNAMODB_PITR_GB_MONTH, DYNAMODB_READ_UNIT, DYNAMODB_WRITE_UNIT, GB_BYTES, LAMBDA_ARM_GB_S, LAMBDA_REQUEST, LAMBDA_SCRATCH_GB_S, LAMBDA_X86_GB_S, Nanos,
     month_start,
 };

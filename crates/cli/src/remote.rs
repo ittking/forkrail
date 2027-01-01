@@ -1,5 +1,5 @@
 //! Remote builds: a deployment built in the install's builder, the Lambda function
-//! `forkrail-builder` (crates/builder, deploy/install/builder.yaml), instead of on the machine it's
+//! `orbit-builder` (crates/builder, deploy/install/builder.yaml), instead of on the machine it's
 //! deployed from. As on Vercel, the build runs in the install's own account, on the Linux and
 //! Python that Lambda runs, with its log live in the dashboard and the terminal.
 //!
@@ -15,7 +15,7 @@
 //!    It starts from the project's build cache (cache.rs) and writes it back if it changed (a Next
 //!    build's `.next/cache` after every build), through URLs presigned for that project's cache
 //!    alone.
-//! 4. Lambda reports the invocation's end, whatever it was, to the SNS topic `forkrail-builds`,
+//! 4. Lambda reports the invocation's end, whatever it was, to the SNS topic `orbit-builds`,
 //!    which the control function listens on (`finished`): it publishes the output, or records why
 //!    there's none, then deletes the order and the output. That report can be lost, so the builder
 //!    also leaves how the build ended beside its output, and control looks for it (buildcheck.rs).
@@ -29,8 +29,8 @@ use anyhow::{Context, Result, bail};
 use aws_sdk_lambda::primitives::Blob;
 use aws_sdk_lambda::types::InvocationType;
 use aws_sdk_s3::primitives::ByteStream;
-use forkrail_common::install::{BUILDER_FUNCTION, BUILDER_LARGE_FUNCTION, build_key, cache_key, cancel_key, next_cache_key, upload_key};
-use forkrail_common::routes::valid_id;
+use orbit_common::install::{BUILDER_FUNCTION, BUILDER_LARGE_FUNCTION, build_key, cache_key, cancel_key, next_cache_key, upload_key};
+use orbit_common::routes::valid_id;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -59,7 +59,7 @@ pub const OUTPUT_FILE: &str = "out.zip";
 pub const END_FILE: &str = "end.json";
 /// Development only, never read on Lambda: a folder that builds' jobs are written to, in place
 /// of invoking the builder.
-pub const JOBS_DIR_ENV: &str = "FORKRAIL_BUILDER_JOBS_DIR";
+pub const JOBS_DIR_ENV: &str = "ORBIT_BUILDER_JOBS_DIR";
 /// How often `follow` looks for new lines and for the deployment's end.
 const FOLLOW_EVERY: Duration = Duration::from_millis(700);
 /// And on a server, whose store is beside it.
@@ -79,7 +79,7 @@ pub struct Job {
     pub source_url: String,
     /// The same source's other copy, read when `source_url` finds nothing: a source with nothing
     /// the dashboard's copy leaves out is kept once, as that copy (`stored_source`), and publishing
-    /// a build of it may have deleted the upload since this job was made. None from a forkrail
+    /// a build of it may have deleted the upload since this job was made. None from a orbit
     /// before that.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_fallback_url: Option<String>,
@@ -89,15 +89,15 @@ pub struct Job {
     pub record_url: String,
     pub output_url: String,
     /// Where the builder says how the build ended (`End`), should Lambda's own report of it get
-    /// lost. None from a forkrail before that.
+    /// lost. None from a orbit before that.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub end_url: Option<String>,
     /// The log's copy, `logs/builds/<project>/<id>.ndjson.gz`.
     pub log_url: String,
-    /// The project's build cache. None from a forkrail older than the cache.
+    /// The project's build cache. None from a orbit older than the cache.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cache: Option<CacheUrls>,
-    /// A Next.js project's `.next/cache`, kept after every build (cache.rs). None from a forkrail
+    /// A Next.js project's `.next/cache`, kept after every build (cache.rs). None from a orbit
     /// older than it, whose builder keeps it in `cache` as before.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next_cache: Option<CacheUrls>,
@@ -365,10 +365,10 @@ pub async fn upload_url(ctx: &Ctx, project: &str, sha256: &str, bytes: u64) -> R
 /// Where the router takes what `url`, an address of a server's own store, was signed for.
 fn at_the_dashboard(url: &str) -> Result<String> {
     let path = url.split_once("://").and_then(|(_, rest)| rest.split_once('/')).map(|(_, path)| path);
-    Ok(format!("{}{}", forkrail_common::boxes::UPLOADS_PATH, path.with_context(|| format!("{url:?} has no path"))?))
+    Ok(format!("{}{}", orbit_common::boxes::UPLOADS_PATH, path.with_context(|| format!("{url:?} has no path"))?))
 }
 
-/// `forkrail deploy --remote`.
+/// `orbit deploy --remote`.
 pub struct RemoteDeploy {
     pub dir: PathBuf,
     pub prod: bool,
@@ -562,7 +562,7 @@ impl Reserved {
 /// or `forget` end it if that never happens.
 pub async fn reserve(ctx: &Ctx, r: Reserve) -> Result<Reserved> {
     // Chosen first, so the build knows its URL.
-    reserve_as(ctx, r, forkrail_common::random_hex(4)).await
+    reserve_as(ctx, r, orbit_common::random_hex(4)).await
 }
 
 async fn reserve_as(ctx: &Ctx, r: Reserve, id: String) -> Result<Reserved> {
@@ -575,7 +575,7 @@ async fn reserve_as(ctx: &Ctx, r: Reserve, id: String) -> Result<Reserved> {
         let hosts: Vec<String> = hosts_for(&r.project, &id, base, true).into_iter().chain(branch).collect();
         let routes = crate::edge::update_routes(ctx, |routes| {
             let mut routes = routes.unwrap_or_default();
-            forkrail_common::ports::hold(&mut routes, &r.project, &hosts, crate::retention::now());
+            orbit_common::ports::hold(&mut routes, &r.project, &hosts, crate::retention::now());
             Ok(routes)
         })
         .await?;
@@ -641,8 +641,8 @@ pub async fn launch(ctx: &Ctx, r: &Reserved, s: Start) -> Result<Launched> {
     Ok(Launched::Sent(r.started()))
 }
 
-/// A project's build that was made elsewhere, as Forkrail Cloud makes one of every version anyway:
-/// a small server hasn't the memory for some. What `forkrail build` wrote, zipped, as a builder
+/// A project's build that was made elsewhere, as Orbit Cloud makes one of every version anyway:
+/// a small server hasn't the memory for some. What `orbit build` wrote, zipped, as a builder
 /// leaves it.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Built {
@@ -673,7 +673,7 @@ pub async fn reserve_built(ctx: &Ctx, s: &Start, id: &str) -> Result<Reserved> {
         github_deployment: s.github_deployment,
         deploy_hook: None,
     };
-    reserve_as(ctx, r, if free { id.to_owned() } else { forkrail_common::random_hex(4) }).await
+    reserve_as(ctx, r, if free { id.to_owned() } else { orbit_common::random_hex(4) }).await
 }
 
 /// Fetch the recorded deployment's build and publish it, as when a builder of this install's own had
@@ -716,14 +716,14 @@ pub async fn publish_elsewhere(ctx: &Ctx, r: &Reserved, s: Start, built: &Built)
         crate::events::deployment(ctx, crate::events::DEPLOYMENT_CREATED, &rec).await;
     }
     // What it does itself goes on the deployment; the rest is this install's own trouble.
-    if let Err(e) = finished_as_left(ctx, end, now_ms(), &format!("built-{}", forkrail_common::random_hex(8))).await {
+    if let Err(e) = finished_as_left(ctx, end, now_ms(), &format!("built-{}", orbit_common::random_hex(8))).await {
         abandon(ctx, r, &format!("the finished build couldn't be published: {e:#}")).await;
     }
 }
 
 /// The build in this install's store, beside its order, where a builder would have left it.
 async fn fetch_built(ctx: &Ctx, project: &str, id: &str, order: &Order, built: &Built) -> Result<()> {
-    log(&format!("Forkrail Cloud has built this version already: fetching that build ({:.1} MB)", built.bytes as f64 / 1e6));
+    log(&format!("Orbit Cloud has built this version already: fetching that build ({:.1} MB)", built.bytes as f64 / 1e6));
     let started = Instant::now();
     if built.bytes == 0 || built.bytes > MAX_BUILT_BYTES {
         bail!("a build of {} bytes: from 1 byte to {} MB", built.bytes, MAX_BUILT_BYTES >> 20);
@@ -741,7 +741,7 @@ async fn fetch_built(ctx: &Ctx, project: &str, id: &str, order: &Order, built: &
         let zip = zip.clone();
         tokio::task::spawn_blocking(move || crate::package::file_sha256(&zip)).await.context("reading the build")??
     };
-    if bytes != built.bytes || forkrail_common::hex(&sha256) != built.sha256 {
+    if bytes != built.bytes || orbit_common::hex(&sha256) != built.sha256 {
         bail!("what came isn't the build that was announced");
     }
     ctx.store.upload(&build_key(project, id, OUTPUT_FILE), &zip).await?;
@@ -873,15 +873,15 @@ async fn refuse_paused(ctx: &Ctx, project: &str) -> Result<()> {
 
 /// Why nothing of `project` builds, if it's paused.
 pub(crate) async fn paused_why(ctx: &Ctx, project: &str) -> Result<Option<String>> {
-    let routes = ctx.store.get::<forkrail_common::routes::Routes>(state::ROUTES_KEY).await?.map(|(r, _)| r).unwrap_or_default();
+    let routes = ctx.store.get::<orbit_common::routes::Routes>(state::ROUTES_KEY).await?.map(|(r, _)| r).unwrap_or_default();
     Ok(why_paused(&routes, project))
 }
 
-pub(crate) fn why_paused(routes: &forkrail_common::routes::Routes, project: &str) -> Option<String> {
+pub(crate) fn why_paused(routes: &orbit_common::routes::Routes, project: &str) -> Option<String> {
     if !crate::spend::is_paused(routes, project) {
         return None;
     }
-    Some(format!("{project} is paused (spend protection), so nothing of it builds: raise the budget and resume it first (Settings → Spend, or `forkrail spend resume {project}`)"))
+    Some(format!("{project} is paused (spend protection), so nothing of it builds: raise the budget and resume it first (Settings → Spend, or `orbit spend resume {project}`)"))
 }
 
 /// The longest a builder runs (deploy/install/builder.yaml's `Timeout`, 900 s), with a minute
@@ -895,7 +895,7 @@ const MAX_BUILDER_RUN_MS: u64 = 16 * 60 * 1000;
 /// time is taken no earlier than the deployment's record was made, and the run no longer than a
 /// builder can run, so a made-up notice can't claim a cost that pauses the install.
 async fn count_cost(ctx: &Ctx, run: &Run, builder: &str, recorded_ms: Option<u64>) {
-    use forkrail_common::prices::{self, Meter};
+    use orbit_common::prices::{self, Meter};
     // On a server of one's own a build costs nothing.
     if place::on_server() {
         return;
@@ -926,7 +926,7 @@ async fn count_cost(ctx: &Ctx, run: &Run, builder: &str, recorded_ms: Option<u64
 /// Hand `job` to the builder `function`, asynchronously: Lambda reports its end on the builds topic.
 async fn invoke(ctx: &Ctx, function: &str, job: &Job) -> Result<()> {
     // Away from Lambda only, for trying a change before it's released: the job is left in a
-    // folder for a builder run by hand (`forkrail-builder --job FILE`), and no builder is invoked.
+    // folder for a builder run by hand (`orbit-builder --job FILE`), and no builder is invoked.
     if std::env::var_os("AWS_LAMBDA_FUNCTION_NAME").is_none()
         && let Some(dir) = std::env::var_os(JOBS_DIR_ENV).filter(|d| !d.is_empty())
     {
@@ -1043,7 +1043,7 @@ async fn end(ctx: &Ctx, run: &Run, answer: Result<Outcome, Unanswered<'_>>, by: 
         }
         return Err(rejected(format!("no deployment {} (its project was deleted?): the build's files are deleted", run.id)));
     };
-    let hash = forkrail_common::hex(&Sha256::digest(run.key.as_bytes()));
+    let hash = orbit_common::hex(&Sha256::digest(run.key.as_bytes()));
     if rec.project != run.project || rec.builder.is_none() || rec.log.as_ref().map(|l| l.key_sha256.as_str()) != Some(hash.as_str()) {
         return Err(rejected(format!("the notice for deployment {} doesn't match its record", run.id)));
     }
@@ -1207,11 +1207,11 @@ fn account_limit_note(limit: u32) -> String {
 /// What a build that ran out of memory with nowhere bigger to go can do.
 fn memory_advice(on_large: bool, note: Option<&str>) -> String {
     let advice = if place::on_server() {
-        "give builds on this server more (FORKRAIL_BUILD_MEMORY_MB), add swap, or build it with `forkrail deploy --local` on a machine with more memory"
+        "give builds on this server more (ORBIT_BUILD_MEMORY_MB), add swap, or build it with `orbit deploy --local` on a machine with more memory"
     } else if on_large {
-        "it ran out on the large builder too: build it with `forkrail deploy --local` on a machine with more memory, or give the large builder more (deploy/install/builder.yaml: LargeMemorySize, at most Lambda's 10,240 MB)"
+        "it ran out on the large builder too: build it with `orbit deploy --local` on a machine with more memory, or give the large builder more (deploy/install/builder.yaml: LargeMemorySize, at most Lambda's 10,240 MB)"
     } else {
-        "build it with `forkrail deploy --local` on a machine with more memory, or give the builder more (deploy/install/builder.yaml: MemorySize, at most Lambda's 10,240 MB)"
+        "build it with `orbit deploy --local` on a machine with more memory, or give the builder more (deploy/install/builder.yaml: MemorySize, at most Lambda's 10,240 MB)"
     };
     match note {
         Some(note) => format!("{advice} ({note})"),
@@ -1637,14 +1637,14 @@ mod tests {
 
     #[test]
     fn a_paused_project_is_told_why_nothing_builds() {
-        use forkrail_common::routes::{ProjectRouting, ProjectSpend, Routes, SpendPause};
+        use orbit_common::routes::{ProjectRouting, ProjectSpend, Routes, SpendPause};
         let mut routes = Routes::default();
         let pause = SpendPause { at: "2026-12-23T09:00:00Z".into(), reason: "project_budget".into(), ..Default::default() };
         routes.projects.insert("shop".into(), ProjectRouting { spend: Some(ProjectSpend { paused: Some(pause), ..Default::default() }), ..Default::default() });
         routes.projects.insert("blog".into(), ProjectRouting { spend: Some(ProjectSpend::default()), ..Default::default() });
         // What a deploy, a push and a deploy hook are told: the reason and how to go on.
         let why = why_paused(&routes, "shop").expect("paused");
-        assert!(why.starts_with("shop is paused (spend protection)") && why.contains("forkrail spend resume shop"), "{why}");
+        assert!(why.starts_with("shop is paused (spend protection)") && why.contains("orbit spend resume shop"), "{why}");
         assert_eq!((why_paused(&routes, "blog"), why_paused(&routes, "none")), (None, None));
     }
 
@@ -1664,16 +1664,16 @@ mod tests {
 
     #[test]
     fn a_notice_names_the_builder_it_came_from() {
-        assert_eq!(function_of("arn:aws:lambda:us-east-1:123456789012:function:forkrail-builder"), Some(BUILDER_FUNCTION));
-        assert_eq!(function_of("arn:aws:lambda:us-east-1:123456789012:function:forkrail-builder-large:$LATEST"), Some(BUILDER_LARGE_FUNCTION));
+        assert_eq!(function_of("arn:aws:lambda:us-east-1:123456789012:function:orbit-builder"), Some(BUILDER_FUNCTION));
+        assert_eq!(function_of("arn:aws:lambda:us-east-1:123456789012:function:orbit-builder-large:$LATEST"), Some(BUILDER_LARGE_FUNCTION));
         assert_eq!(function_of("not an arn"), None);
     }
 
     /// Against a stand-in AWS:
     ///
-    ///   moto_server -p 5055   (with `127.0.0.1 forkrail-e2e.localhost` in /etc/hosts)
+    ///   moto_server -p 5055   (with `127.0.0.1 orbit-e2e.localhost` in /etc/hosts)
     ///   AWS_ENDPOINT_URL=http://localhost:5055 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test \
-    ///   AWS_REGION=us-east-1 cargo test -p forkrail-cli --lib cancel_e2e -- --ignored --nocapture
+    ///   AWS_REGION=us-east-1 cargo test -p orbit-cli --lib cancel_e2e -- --ignored --nocapture
     #[test]
     #[ignore = "needs a stand-in AWS: moto_server on localhost:5055 (see its comment)"]
     fn cancel_e2e_a_build_canceled_while_it_publishes_leaves_nothing() {
@@ -1683,19 +1683,19 @@ mod tests {
     }
 
     async fn canceled_while_it_publishes() {
-        const BUCKET: &str = "forkrail-e2e";
+        const BUCKET: &str = "orbit-e2e";
         let aws = aws_config::defaults(aws_config::BehaviorVersion::latest()).load().await;
         let _ = aws_sdk_s3::Client::new(&aws).create_bucket().bucket(BUCKET).send().await;
         let kms = aws_sdk_kms::Client::new(&aws);
         let key = kms.create_key().send().await.unwrap().key_metadata.unwrap().key_id;
-        let _ = kms.create_alias().alias_name(forkrail_common::install::ENV_KEY_ALIAS).target_key_id(&key).send().await;
-        for role in ["forkrail-worker", "forkrail-app"] {
+        let _ = kms.create_alias().alias_name(orbit_common::install::ENV_KEY_ALIAS).target_key_id(&key).send().await;
+        for role in ["orbit-worker", "orbit-app"] {
             let _ = aws_sdk_iam::Client::new(&aws).create_role().role_name(role).assume_role_policy_document("{}").send().await;
         }
         let functions = aws_sdk_lambda::Client::new(&aws);
         let ctx = Ctx::connect(aws, "us-east-1", Some(BUCKET)).await.unwrap();
-        let project = format!("ca-{}", forkrail_common::random_hex(3));
-        let function = forkrail_common::install::function_name(&project);
+        let project = format!("ca-{}", orbit_common::random_hex(3));
+        let function = orbit_common::install::function_name(&project);
         let mut file = serde_json::to_value(crate::deploy::new_project(&project)).unwrap();
         file["deployments"] = json!([]);
         ctx.store.put_bytes(&state::project_key(&project), serde_json::to_vec(&file).unwrap(), "application/json").await.unwrap();
@@ -1712,7 +1712,7 @@ mod tests {
             let package = tmp.path().join(crate::build::PACKAGE_FILE);
             zip(&package, "app/server.js", format!("// {id}").as_bytes());
             let bytes = std::fs::read(&package).unwrap();
-            let sha256 = forkrail_common::hex(&Sha256::digest(&bytes));
+            let sha256 = orbit_common::hex(&Sha256::digest(&bytes));
             let now = now_rfc3339();
             let build = json!({
                 "format": crate::build::FORMAT, "id": id, "project": project, "target": "preview", "built": now, "language": "node",
@@ -1729,7 +1729,7 @@ mod tests {
             ctx.store.upload(&build_key(&project, id, OUTPUT_FILE), &out).await.unwrap();
             let record = json!({
                 "id": id, "project": project, "target": "preview", "created": now, "building_at": now, "status": "building",
-                "builder": BUILDER_FUNCTION, "log": {"key_sha256": forkrail_common::hex(&Sha256::digest(b"the key"))},
+                "builder": BUILDER_FUNCTION, "log": {"key_sha256": orbit_common::hex(&Sha256::digest(b"the key"))},
             });
             ctx.store.put_bytes(&state::deployment_key(id), serde_json::to_vec(&record).unwrap(), "application/json").await.unwrap();
             let dest = Destination::read(&ctx, &project, Target::Preview, None).await.unwrap();
@@ -1751,7 +1751,7 @@ mod tests {
         built(&first).await;
         let done = end(&ctx, &run(&first), Ok(outcome.clone()), "one").await.unwrap();
         assert!(done.starts_with("published "), "{done}");
-        assert_eq!((record(&first).await.status, versions().await), (Status::Ready, vec![format!("forkrail deployment {first}")]));
+        assert_eq!((record(&first).await.status, versions().await), (Status::Ready, vec![format!("orbit deployment {first}")]));
 
         // Canceled just before it publishes: nothing is uploaded, no version is made.
         let second = format!("{project}-bbbb2222");
@@ -1776,8 +1776,8 @@ mod tests {
         let (done, ()) = tokio::join!(end(&ctx, &third_run, Ok(outcome.clone()), "one"), stop);
         let done = done.unwrap();
         assert!(done.starts_with("built, but canceled while it published "), "{done}");
-        assert_eq!((record(&third).await.status, versions().await, left(&third).await), (Status::Canceled, vec![format!("forkrail deployment {first}")], 0));
-        let routes = ctx.store.get_value::<forkrail_common::routes::Routes>(state::ROUTES_KEY).await.unwrap().unwrap();
+        assert_eq!((record(&third).await.status, versions().await, left(&third).await), (Status::Canceled, vec![format!("orbit deployment {first}")], 0));
+        let routes = ctx.store.get_value::<orbit_common::routes::Routes>(state::ROUTES_KEY).await.unwrap().unwrap();
         assert!(routes.deployments.contains_key(&first) && !routes.deployments.contains_key(&second) && !routes.deployments.contains_key(&third));
     }
 

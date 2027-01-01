@@ -1,5 +1,5 @@
 //! Cache tags on the router (docs/c16-frameworks.md, F4c; Vercel's rules in
-//! `forkrail_common::purge`): what's been purged, by tag, in each project and environment.
+//! `orbit_common::purge`): what's been purged, by tag, in each project and environment.
 //!
 //! A kept answer or page keeps its own `Vercel-Cache-Tag` header (taken off only what the client
 //! gets), so there's no index from tags to entries: a purge is a mark, "made before this time",
@@ -22,7 +22,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
-use forkrail_common::purge::{self, ALL, Purge, PurgeOp};
+use orbit_common::purge::{self, ALL, Purge, PurgeOp};
 use hyper::HeaderMap;
 use serde::{Deserialize, Serialize};
 use tracing::warn;
@@ -346,7 +346,7 @@ impl TagMarks {
 
 fn write(file: &PathBuf, marks: &[TagMark]) {
     let bytes = serde_json::to_vec(marks).expect("plain fields");
-    let tmp = file.with_extension(format!("tmp{}", forkrail_common::random_hex(4)));
+    let tmp = file.with_extension(format!("tmp{}", orbit_common::random_hex(4)));
     if let Err(e) = std::fs::write(&tmp, bytes).and_then(|_| std::fs::rename(&tmp, file)) {
         warn!(path = %file.display(), error = %e, "saving the cache tags failed");
     }
@@ -434,7 +434,7 @@ mod tests {
 
     #[test]
     fn marks_are_kept_on_disk() {
-        let dir = std::env::temp_dir().join(format!("forkrail-tags-{}", forkrail_common::random_hex(6)));
+        let dir = std::env::temp_dir().join(format!("orbit-tags-{}", orbit_common::random_hex(6)));
         std::fs::create_dir_all(&dir).unwrap();
         let marks = TagMarks::open(Some(dir.clone()));
         // Recent times: opening prunes by the clock.

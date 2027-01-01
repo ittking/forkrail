@@ -1,4 +1,4 @@
-//! Edge Config stores (`forkrail_common::edge_config` has the design): made, changed, connected to
+//! Edge Config stores (`orbit_common::edge_config` has the design): made, changed, connected to
 //! projects and read from the dashboard, the CLI and the API, all through here, as Vercel's Edge
 //! Config is through its dashboard and REST API.
 //!
@@ -18,8 +18,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Context, Result, bail};
-use forkrail_common::edge_config::{self as wire, StoreRef};
-use forkrail_common::routes::Routes;
+use orbit_common::edge_config::{self as wire, StoreRef};
+use orbit_common::routes::Routes;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
@@ -84,7 +84,7 @@ pub struct Version {
 pub struct Token {
     pub id: String,
     pub label: String,
-    /// `forkrail_common::edge_config::hash_token` of it.
+    /// `orbit_common::edge_config::hash_token` of it.
     pub hash: String,
     /// Its last four characters, to tell it apart.
     pub ends: String,
@@ -171,7 +171,7 @@ pub enum EdgeConfigOp {
     },
     /// A store, with its items.
     Get { id: String },
-    /// A store's items alone (`forkrail edge-config pull`).
+    /// A store's items alone (`orbit edge-config pull`).
     Items { id: String },
     /// Vercel's `PATCH /v1/edge-config/<id>/items`: `create`, `update`, `upsert` and `delete`,
     /// all at once or none.
@@ -291,7 +291,7 @@ pub fn month_now() -> String {
 
 /// A version's digest: the first half of its items' SHA-256.
 pub fn digest_of(items: &[u8]) -> String {
-    forkrail_common::hex(&Sha256::digest(items))[..DIGEST_LEN].to_owned()
+    orbit_common::hex(&Sha256::digest(items))[..DIGEST_LEN].to_owned()
 }
 
 /// The items as a store keeps them: compact JSON, keys in order.
@@ -362,7 +362,7 @@ pub fn connection_string(host: &str, id: &str, token: &str) -> String {
 
 /// A new read token, shaped as Vercel's (a UUID).
 fn new_token() -> String {
-    let h = forkrail_common::random_hex(16);
+    let h = orbit_common::random_hex(16);
     format!("{}-{}-{}-{}-{}", &h[..8], &h[8..12], &h[12..16], &h[16..20], &h[20..])
 }
 
@@ -533,7 +533,7 @@ pub async fn run(ctx: &Ctx, team: Option<u64>, op: EdgeConfigOp, actor: Option<&
             }
             // Its address, for reads from outside: the first store names it.
             host(ctx).await?;
-            let id = format!("{}{}", wire::ID_PREFIX, forkrail_common::random_hex(13));
+            let id = format!("{}{}", wire::ID_PREFIX, orbit_common::random_hex(13));
             let store = Store { id: id.clone(), name, team, created: now_rfc3339(), created_by: actor.map(str::to_owned), ..Store::default() };
             if !ctx.store.create(&store_key(&id), &store).await? {
                 bail!("{id} is taken: try again");
@@ -692,7 +692,7 @@ pub async fn run(ctx: &Ctx, team: Option<u64>, op: EdgeConfigOp, actor: Option<&
 
 fn token_record(token: &str, label: &str, actor: Option<&str>) -> Token {
     Token {
-        id: format!("tok_{}", forkrail_common::random_hex(6)),
+        id: format!("tok_{}", orbit_common::random_hex(6)),
         label: label.chars().take(100).collect(),
         hash: wire::hash_token(token),
         ends: token[token.len() - 4..].to_owned(),
@@ -851,8 +851,8 @@ mod tests {
 
     #[test]
     fn connection_strings_are_the_sdks() {
-        assert_eq!(connection_string("config.forkrail.com", "ecfg_ab", "t-1"), "https://config.forkrail.com/ecfg_ab?token=t-1");
-        assert_eq!(connection_string("config.forkrail.test", "ecfg_ab", "t"), "http://config.forkrail.test/ecfg_ab?token=t");
+        assert_eq!(connection_string("config.apps.oopc.cc", "ecfg_ab", "t-1"), "https://config.apps.oopc.cc/ecfg_ab?token=t-1");
+        assert_eq!(connection_string("config.orbit.test", "ecfg_ab", "t"), "http://config.orbit.test/ecfg_ab?token=t");
         let token = new_token();
         assert_eq!(token.len(), 36);
         assert_eq!(token.matches('-').count(), 4);

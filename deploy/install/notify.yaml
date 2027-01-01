@@ -1,13 +1,13 @@
 AWSTemplateFormatVersion: "2010-09-09"
-# The install's events and what's done with them: the queue `forkrail-events`, where the control
+# The install's events and what's done with them: the queue `orbit-events`, where the control
 # function, the CLI and the routers send what happens (a deployment created, ready, failed,
 # canceled, promoted, rolled back; an attack refused; a certificate that won't renew), and the
-# function `forkrail-notify` (deploy/notify) that takes them off it: it posts each to the team's
+# function `orbit-notify` (deploy/notify) that takes them off it: it posts each to the team's
 # webhooks that ask for it (signed, retried with backoff for a day) and tells the people it
 # concerns, in the dashboard's bell and by email.
 #
 # Email goes through the install's own Amazon SES (in this account) or the team's own SMTP server,
-# as an owner sets it up in the dashboard; forkrail sends nothing itself. Secrets the dashboard
+# as an owner sets it up in the dashboard; orbit sends nothing itself. Secrets the dashboard
 # stores for it (the SMTP password, each webhook's signing secret) are encrypted with this stack's
 # key, which the dashboard may encrypt with and only this function may decrypt. Apply it in the
 # home region with the zip deploy/aws/notify.sh built:
@@ -17,7 +17,7 @@ AWSTemplateFormatVersion: "2010-09-09"
 # Then the dashboard's table must let the function in (deploy/install/web.yaml, NotifyRole), the
 # control function and the routers may send to the queue (control.yaml; test-env.sh roles), and
 # the routers are told the queue (test-env.sh router-env).
-Description: forkrail's events queue and the function that sends events to the team's webhooks, notifications and email.
+Description: orbit's events queue and the function that sends events to the team's webhooks, notifications and email.
 Metadata:
   AWSToolsMetrics:
     AWSAgentToolkit: aws-cloudformation@3
@@ -25,11 +25,11 @@ Metadata:
 Parameters:
   CodeKey:
     Type: String
-    AllowedPattern: "notify/forkrail-notify-[0-9a-f]{16}\\.zip"
+    AllowedPattern: "notify/orbit-notify-[0-9a-f]{16}\\.zip"
     Description: The function's zip in the install's bucket, as deploy/aws/notify.sh uploaded it.
   DashboardRole:
     Type: String
-    Default: forkrail-dashboard
+    Default: orbit-dashboard
     AllowedPattern: "[A-Za-z0-9+=,.@_-]{1,64}"
     Description: The role the dashboard runs as, which asks the function for test emails and deliveries.
   DashboardUrl:
@@ -39,7 +39,7 @@ Parameters:
     Description: The dashboard's address (https://app.example.com), for links in notifications and emails. Empty, notifications link only where an event carries the link.
   WebTable:
     Type: String
-    Default: forkrail-web
+    Default: orbit-web
     Description: The dashboard's table (deploy/install/web.yaml).
   ReservedConcurrency:
     Type: Number
@@ -55,7 +55,7 @@ Resources:
   NotifyKey:
     Type: AWS::KMS::Key
     Properties:
-      Description: forkrail notifier secrets (the SMTP password, webhook signing secrets) that the dashboard encrypts and only forkrail-notify decrypts.
+      Description: orbit notifier secrets (the SMTP password, webhook signing secrets) that the dashboard encrypts and only orbit-notify decrypts.
       EnableKeyRotation: true
       KeyPolicy:
         Version: "2012-10-17"
@@ -74,10 +74,10 @@ Resources:
             Resource: "*"
             Condition:
               ArnNotEquals:
-                aws:PrincipalArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-notify
+                aws:PrincipalArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-notify
       Tags:
         - Key: project
-          Value: forkrail
+          Value: orbit
     Metadata:
       com.aws.cloudformation.Context:
         why: The SMTP password and webhook secrets are written by the dashboard and read only by the notifier.
@@ -86,23 +86,23 @@ Resources:
   NotifyKeyAlias:
     Type: AWS::KMS::Alias
     Properties:
-      AliasName: alias/forkrail-notify
+      AliasName: alias/orbit-notify
       TargetKeyId: !Ref NotifyKey
 
   DeadLetters:
     Type: AWS::SQS::Queue
     Properties:
-      QueueName: forkrail-events-dead
+      QueueName: orbit-events-dead
       MessageRetentionPeriod: 1209600
       SqsManagedSseEnabled: true
       Tags:
         - Key: project
-          Value: forkrail
+          Value: orbit
 
   Queue:
     Type: AWS::SQS::Queue
     Properties:
-      QueueName: forkrail-events
+      QueueName: orbit-events
       # Six times the function's timeout, as Lambda asks of a queue it reads.
       VisibilityTimeout: 540
       MessageRetentionPeriod: 172800
@@ -114,11 +114,11 @@ Resources:
         maxReceiveCount: 5
       Tags:
         - Key: project
-          Value: forkrail
+          Value: orbit
 
   # The notifier signs what comes in with the team's webhook secrets and mails it to members: of
-  # the forkrail-* roles (projects' own roles are named so, and run their apps' code), only those
-  # that tell of events send here. Administrators aren't forkrail-* roles.
+  # the orbit-* roles (projects' own roles are named so, and run their apps' code), only those
+  # that tell of events send here. Administrators aren't orbit-* roles.
   QueuePolicy:
     Type: AWS::SQS::QueuePolicy
     Properties:
@@ -127,35 +127,35 @@ Resources:
       PolicyDocument:
         Version: "2012-10-17"
         Statement:
-          - Sid: OnlyForkrailsTellers
+          - Sid: OnlyOrbitsTellers
             Effect: Deny
             Principal: "*"
             Action: sqs:SendMessage
             Resource: !GetAtt Queue.Arn
             Condition:
               ArnLike:
-                aws:PrincipalArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-*
+                aws:PrincipalArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-*
               ArnNotLike:
                 aws:PrincipalArn:
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-control
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-router
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-guard
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/forkrail-notify
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-control
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-router
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-guard
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/orbit-notify
 
   Logs:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: /aws/lambda/forkrail-notify
+      LogGroupName: /aws/lambda/orbit-notify
       RetentionInDays: 30
       Tags:
         - Key: project
-          Value: forkrail
+          Value: orbit
 
   Role:
     Type: AWS::IAM::Role
     Properties:
-      RoleName: forkrail-notify
-      Description: forkrail's notifier. Its queue, the dashboard's notification items, its key, SES.
+      RoleName: orbit-notify
+      Description: orbit's notifier. Its queue, the dashboard's notification items, its key, SES.
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -164,7 +164,7 @@ Resources:
               Service: lambda.amazonaws.com
             Action: sts:AssumeRole
       Policies:
-        - PolicyName: forkrail-notify
+        - PolicyName: orbit-notify
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
@@ -195,7 +195,7 @@ Resources:
                 Resource: !Sub arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*
                 Condition:
                   ForAnyValue:StringEquals:
-                    kms:ResourceAliases: alias/forkrail-web
+                    kms:ResourceAliases: alias/orbit-web
                   StringEquals:
                     kms:ViaService: !Sub dynamodb.${AWS::Region}.amazonaws.com
               - Sid: Secrets
@@ -204,7 +204,7 @@ Resources:
                 Resource: !GetAtt NotifyKey.Arn
                 Condition:
                   StringLike:
-                    kms:EncryptionContext:forkrail: [smtp-password, webhook-secret]
+                    kms:EncryptionContext:orbit: [smtp-password, webhook-secret]
               # The install's own SES: sending, and looking at or adding the domain it sends from.
               - Sid: Email
                 Effect: Allow
@@ -222,14 +222,14 @@ Resources:
                 Resource: !Sub ${Logs.Arn}:*
       Tags:
         - Key: project
-          Value: forkrail
+          Value: orbit
 
   Function:
     Type: AWS::Lambda::Function
     DependsOn: Logs
     Properties:
-      FunctionName: forkrail-notify
-      Description: forkrail's events to the team's webhooks, notifications and email (deploy/notify).
+      FunctionName: orbit-notify
+      Description: orbit's events to the team's webhooks, notifications and email (deploy/notify).
       Runtime: nodejs24.x
       Architectures: [arm64]
       Handler: index.handler
@@ -239,7 +239,7 @@ Resources:
       Role: !GetAtt Role.Arn
       ReservedConcurrentExecutions: !If [Reserved, !Ref ReservedConcurrency, !Ref AWS::NoValue]
       Code:
-        S3Bucket: !Sub forkrail-artifacts-${AWS::AccountId}
+        S3Bucket: !Sub orbit-artifacts-${AWS::AccountId}
         S3Key: !Ref CodeKey
       Environment:
         Variables:
@@ -248,7 +248,7 @@ Resources:
           DASHBOARD_URL: !Ref DashboardUrl
       Tags:
         - Key: project
-          Value: forkrail
+          Value: orbit
 
   FromQueue:
     Type: AWS::Lambda::EventSourceMapping

@@ -168,7 +168,7 @@
   "gzipPayloads": ["Gzip payloads", "使用 Gzip 压缩负载"],
   "headerLimit": ["At most {{count}} headers.", "最多可添加 {{count}} 个请求头。"],
   "headerNameInvalid": ["Header “{{name}}”: letters, digits, - and _ only.", "请求头「{{name}}」只能包含字母、数字、- 和 _。"],
-  "headerReserved": ["{{name}} is set by Forkrail.", "{{name}} 由 Forkrail 设置。"],
+  "headerReserved": ["{{name}} is set by Orbit.", "{{name}} 由 Orbit 设置。"],
   "headerSyntax": ["“{{line}}”: write each header as Name: Value.", "「{{line}}」格式有误。每个请求头须采用 Name: Value 格式。"],
   "headerValueInvalid": ["{{name}}: the value is too long or has a line break.", "{{name}} 的值过长或包含换行符。"],
   "headersHint": ["One a line, as Name: Value. Values are kept encrypted and never shown again.", "每行一个，格式为 Name: Value。值将加密保存，不会再次显示。"],

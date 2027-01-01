@@ -9,7 +9,7 @@
 `app` is drained; `sink` is the endpoint, itself an app of the install with no drain: it keeps what
 it's sent for `check` to read, under a key made by `write`. --domain is the install's apps domain
 (`example.com` for `my-app.example.com`), --prefix what the test projects' names start with, --cli
-the forkrail command (`forkrail --aws`). Roles, addresses and changes are asked of the control
+the orbit command (`orbit --aws`). Roles, addresses and changes are asked of the control
 function itself, with the AWS credentials the `aws` command finds. Only projects with the prefix
 are ever changed or deleted. Needs Python 3.9, the aws CLI and no packages.
 """
@@ -112,7 +112,7 @@ class Live:
     def cli(self, *words, stdin=None, check=True, timeout=900):
         run = subprocess.run([*self.words, *words], capture_output=True, text=True, input=stdin, timeout=timeout)
         if check and run.returncode != 0:
-            raise RuntimeError(f"forkrail {' '.join(words)}: {run.stdout[-600:]}{run.stderr[-600:]}")
+            raise RuntimeError(f"orbit {' '.join(words)}: {run.stdout[-600:]}{run.stderr[-600:]}")
         return run.returncode, run.stdout, run.stderr
 
     def aws(self, *words, check=True):
@@ -127,7 +127,7 @@ class Live:
         with tempfile.NamedTemporaryFile("w+", suffix=".json") as out, tempfile.NamedTemporaryFile("w", suffix=".json") as given:
             json.dump(ask, given)
             given.flush()
-            self.aws("lambda", "invoke", "--function-name", "forkrail-control", "--cli-binary-format", "raw-in-base64-out", "--payload", f"file://{given.name}", out.name)
+            self.aws("lambda", "invoke", "--function-name", "orbit-control", "--cli-binary-format", "raw-in-base64-out", "--payload", f"file://{given.name}", out.name)
             return json.loads(open(out.name).read())
 
     def add(self, name, url=None, role="owner", project=None, **rest):
@@ -321,9 +321,9 @@ def roles(live, checks):
         checks.ok(f"roles: a {role} sees them", live.control("list", role=role).get("ok"))
     shown = json.dumps(live.control("list", role="viewer"))
     checks.ok("roles: a list holds no secret and no header value", live.known["logs"]["secret"] not in shown and "h3ader-v4lue" not in shown and "x-api-key" in shown)
-    # The dashboard's own project (it runs as forkrail's role) is an owner's to drain. The address
+    # The dashboard's own project (it runs as orbit's role) is an owner's to drain. The address
     # is one control refuses anyway, so nothing is made whichever way this goes.
-    got = live.control("create", "forkrail-web", "member", name="x", type="log", url="https://10.0.0.5/in", format="json")
+    got = live.control("create", "orbit-web", "member", name="x", type="log", url="https://10.0.0.5/in", format="json")
     checks.ok("roles: a member can't drain the dashboard's own project", got.get("code") == "role", got.get("error", "")[:90])
     moved = live.control("update", role="member", id=drain, url="https://elsewhere.example.com/in/logs")
     checks.ok("headers: a drain can't take its hidden values to another host", not moved.get("ok") and "give them again" in moved.get("error", ""), moved.get("error", "")[:110])
@@ -374,22 +374,22 @@ def rights(live, checks):
     """Who may open a drain's secret, by IAM's own simulator and the key's policy."""
     account = live.aws("sts", "get-caller-identity")["Account"]
     region = subprocess.run([*live.aws_words, "configure", "get", "region"], capture_output=True, text=True).stdout.strip() or "us-east-1"
-    key = live.aws("kms", "describe-key", "--key-id", "alias/forkrail-install")["KeyMetadata"]["Arn"]
+    key = live.aws("kms", "describe-key", "--key-id", "alias/orbit-install")["KeyMetadata"]["Arn"]
     def may(role, action, context):
-        entries = [{"ContextKeyName": "kms:ResourceAliases", "ContextKeyValues": ["alias/forkrail-install"], "ContextKeyType": "stringList"}, {"ContextKeyName": "aws:RequestedRegion", "ContextKeyValues": [region], "ContextKeyType": "string"}]
+        entries = [{"ContextKeyName": "kms:ResourceAliases", "ContextKeyValues": ["alias/orbit-install"], "ContextKeyType": "stringList"}, {"ContextKeyName": "aws:RequestedRegion", "ContextKeyValues": [region], "ContextKeyType": "string"}]
         entries += [{"ContextKeyName": f"kms:EncryptionContext:{k}", "ContextKeyValues": [v], "ContextKeyType": "string"} for k, v in context.items()]
         got = live.aws("iam", "simulate-principal-policy", "--policy-source-arn", f"arn:aws:iam::{account}:role/{role}", "--action-names", action, "--resource-arns", key, "--context-entries", json.dumps(entries))
         return got["EvaluationResults"][0]["EvalDecision"] == "allowed"
-    drain, other = {"forkrail": "drain-secret", "drain": "drn_0123456789abcdef", "part": "secret"}, {"forkrail": "something-else"}
-    roles_there = {r["RoleName"] for r in live.aws("iam", "list-roles", "--query", "Roles[?starts_with(RoleName, `forkrail-`)].{RoleName: RoleName}")}
+    drain, other = {"orbit": "drain-secret", "drain": "drn_0123456789abcdef", "part": "secret"}, {"orbit": "something-else"}
+    roles_there = {r["RoleName"] for r in live.aws("iam", "list-roles", "--query", "Roles[?starts_with(RoleName, `orbit-`)].{RoleName: RoleName}")}
     print("     roles:", ", ".join(sorted(roles_there)))
-    checks.ok("rights: control seals", may("forkrail-control", "kms:Encrypt", drain))
-    checks.ok("rights: control can't open", not may("forkrail-control", "kms:Decrypt", drain))
-    checks.ok("rights: control seals nothing else with the key through this right", not may("forkrail-control", "kms:Encrypt", other))
-    router = next(r for r in sorted(roles_there) if r in ("forkrail-router", "forkrail-test"))
+    checks.ok("rights: control seals", may("orbit-control", "kms:Encrypt", drain))
+    checks.ok("rights: control can't open", not may("orbit-control", "kms:Decrypt", drain))
+    checks.ok("rights: control seals nothing else with the key through this right", not may("orbit-control", "kms:Encrypt", other))
+    router = next(r for r in sorted(roles_there) if r in ("orbit-router", "orbit-test"))
     checks.ok(f"rights: the routers ({router}) open", may(router, "kms:Decrypt", drain))
     checks.ok("rights: the routers open nothing else through this right", not may(router, "kms:Decrypt", other))
-    for role in sorted(roles_there & {"forkrail-worker", "forkrail-builder", "forkrail-dashboard", "forkrail-screenshot", "forkrail-image", "forkrail-notify"}):
+    for role in sorted(roles_there & {"orbit-worker", "orbit-builder", "orbit-dashboard", "orbit-screenshot", "orbit-image", "orbit-notify"}):
         checks.ok(f"rights: {role} can't open", not may(role, "kms:Decrypt", drain))
 
 
@@ -446,7 +446,7 @@ def main():
     p.add_argument("dir", nargs="?")
     p.add_argument("--domain", default="")
     p.add_argument("--prefix", default="drains-")
-    p.add_argument("--cli", default="forkrail --aws")
+    p.add_argument("--cli", default="orbit --aws")
     p.add_argument("--aws", default="aws")
     p.add_argument("--only", default="")
     p.add_argument("--server", action="store_true", help="the install is a server of one's own: leaves out what asks AWS itself")

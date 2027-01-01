@@ -14,7 +14,7 @@ use std::time::Duration;
 pub struct Problem {
     /// The step, as the person saw it in the list ("Create the state bucket").
     pub step: String,
-    /// What was being done when it failed ("creating bucket forkrail-artifacts-1234").
+    /// What was being done when it failed ("creating bucket orbit-artifacts-1234").
     pub action: String,
     /// What the service answered, as it said it.
     pub said: String,
@@ -35,7 +35,7 @@ impl fmt::Display for Problem {
             writeln!(f, "  Where: {link}")?;
         }
         writeln!(f, "  AWS said: {}", self.said)?;
-        write!(f, "Run `forkrail install` again to continue from this step; the steps before it are kept.")
+        write!(f, "Run `orbit install` again to continue from this step; the steps before it are kept.")
     }
 }
 
@@ -86,9 +86,9 @@ pub fn read(said: &str, region: &str) -> Reading {
     let window = super::page::in_window();
     if expired(said) {
         let fix = if window {
-            "Open Forkrail again and click Sign in to AWS."
+            "Open Orbit again and click Sign in to AWS."
         } else {
-            "Run `forkrail install` again in a terminal: it signs you in to AWS in the browser. (`aws login` or `aws sso login` work too.)"
+            "Run `orbit install` again in a terminal: it signs you in to AWS in the browser. (`aws login` or `aws sso login` work too.)"
         };
         return reading("Your AWS sign-in has expired.", fix, None, SHORT);
     }
@@ -96,14 +96,14 @@ pub fn read(said: &str, region: &str) -> Reading {
         if window {
             return reading(
                 "No valid AWS credentials were found.",
-                &format!("Open Forkrail again and click Sign in to AWS. AWS keys set in this Mac's environment (AWS_ACCESS_KEY_ID) are used instead of a sign-in, so remove them if they're old. {}", crate::aws_signin::ROOT_NEEDS_MFA),
+                &format!("Open Orbit again and click Sign in to AWS. AWS keys set in this Mac's environment (AWS_ACCESS_KEY_ID) are used instead of a sign-in, so remove them if they're old. {}", crate::aws_signin::ROOT_NEEDS_MFA),
                 None,
                 SHORT,
             );
         }
         return reading(
             "No valid AWS credentials were found.",
-            "Run `forkrail install` in a terminal, without --yes: it signs you in to AWS in the browser. Or run it in AWS CloudShell, which is signed in already. Signing in as the root user needs an MFA device on it first (IAM → Security credentials → Assign MFA device).",
+            "Run `orbit install` in a terminal, without --yes: it signs you in to AWS in the browser. Or run it in AWS CloudShell, which is signed in already. Signing in as the root user needs an MFA device on it first (IAM → Security credentials → Assign MFA device).",
             Some("https://console.aws.amazon.com/cloudshell/home".to_owned()),
             SHORT,
         );
@@ -112,7 +112,7 @@ pub fn read(said: &str, region: &str) -> Reading {
         return reading(
             &format!("This new AWS account lets each function use only {cap} MB of memory for now, and this part needs more."),
             &format!(
-                "AWS raises it by itself as a new account gets used. To get it sooner, open a free support case (Account and billing) asking AWS to raise the Lambda function memory limit to 10,240 MB in {region}, then run `forkrail install` again."
+                "AWS raises it by itself as a new account gets used. To get it sooner, open a free support case (Account and billing) asking AWS to raise the Lambda function memory limit to 10,240 MB in {region}, then run `orbit install` again."
             ),
             Some("https://support.console.aws.amazon.com/support/home#/case/create?issueType=customer-service".to_owned()),
             SHORT,
@@ -121,15 +121,15 @@ pub fn read(said: &str, region: &str) -> Reading {
     if has("OperationAborted") || has("conflicting conditional operation") {
         return reading(
             "AWS is still freeing this bucket name from where it was just deleted (an install started over in another region). That can take up to an hour.",
-            "Wait a while, then run `forkrail install` again: it carries on from here.",
+            "Wait a while, then run `orbit install` again: it carries on from here.",
             None,
             Duration::from_secs(60),
         );
     }
     if (has("ResourceExistenceCheck") || has("already exists") || has("AlreadyExists")) && !has("BucketAlreadyExists") {
         return reading(
-            "Something forkrail makes already exists in your AWS account, usually left over from an earlier try.",
-            "Run `forkrail install` again: it clears empty leftovers by itself. If it stops here again, delete what's named in AWS's message below, then run it again.",
+            "Something orbit makes already exists in your AWS account, usually left over from an earlier try.",
+            "Run `orbit install` again: it clears empty leftovers by itself. If it stops here again, delete what's named in AWS's message below, then run it again.",
             None,
             // A queue just deleted keeps its name for 60 seconds.
             Duration::from_secs(65),
@@ -147,7 +147,7 @@ pub fn read(said: &str, region: &str) -> Reading {
     if has("cannot be assumed by Lambda") || has("role defined for the function cannot be assumed") || has("Invalid IamInstanceProfile") || has("Value (") && has("for parameter iamInstanceProfile") || has("InvalidParameterValue") && has("instance profile") {
         return reading(
             "A role the installer just made hadn't reached every AWS service yet.",
-            "This usually clears by itself within a minute: run `forkrail install` again.",
+            "This usually clears by itself within a minute: run `orbit install` again.",
             None,
             SPREAD,
         );
@@ -155,7 +155,7 @@ pub fn read(said: &str, region: &str) -> Reading {
     if has("Throttling") || has("TooManyRequests") || has("RequestLimitExceeded") || has("SlowDown") || has("Rate exceeded") || has("429") && has("Cloudflare") {
         return reading(
             "AWS asked the installer to slow down.",
-            "Wait a minute and run `forkrail install` again.",
+            "Wait a minute and run `orbit install` again.",
             None,
             SPREAD,
         );
@@ -163,7 +163,7 @@ pub fn read(said: &str, region: &str) -> Reading {
     if has("PendingVerification") || has("being validated") || has("currently being verified") {
         return reading(
             "AWS is still verifying this new account before it lets it start machines. This usually takes minutes, sometimes a few hours.",
-            "Wait for AWS's email saying the account is ready, then run `forkrail install` again.",
+            "Wait for AWS's email saying the account is ready, then run `orbit install` again.",
             None,
             SPREAD,
         );
@@ -179,8 +179,8 @@ pub fn read(said: &str, region: &str) -> Reading {
     if has("SsmNotReady") {
         return reading(
             "A machine the installer started didn't check in with AWS Systems Manager, which the installer sets it up through.",
-            "Run `forkrail install` again in a few minutes. If it fails again, check in the EC2 console that the machine is running and its subnet reaches the internet.",
-            Some(format!("https://{region}.console.aws.amazon.com/ec2/home?region={region}#Instances:tag:project=forkrail")),
+            "Run `orbit install` again in a few minutes. If it fails again, check in the EC2 console that the machine is running and its subnet reaches the internet.",
+            Some(format!("https://{region}.console.aws.amazon.com/ec2/home?region={region}#Instances:tag:project=orbit")),
             SPREAD,
         );
     }
@@ -248,7 +248,7 @@ pub fn read(said: &str, region: &str) -> Reading {
     }
     reading(
         &format!("AWS refused it: {}", gist(said)),
-        "Run `forkrail install` again: it carries on from here. If it fails the same way, open an issue on forkrail's GitHub with AWS's message below (it holds no secrets).",
+        "Run `orbit install` again: it carries on from here. If it fails the same way, open an issue on orbit's GitHub with AWS's message below (it holds no secrets).",
         None,
         SHORT,
     )
@@ -321,9 +321,9 @@ mod tests {
 
     #[test]
     fn todays_failure_reads_plainly() {
-        let memory = "forkrail-control ended ROLLBACK_COMPLETE: Function (AWS::Lambda::Function): Resource handler returned message: \"'MemorySize' value failed to satisfy constraint: Member must have value less than or equal to 512 (Service: Lambda, Status Code: 400, Request ID: 63ca)\"";
+        let memory = "orbit-control ended ROLLBACK_COMPLETE: Function (AWS::Lambda::Function): Resource handler returned message: \"'MemorySize' value failed to satisfy constraint: Member must have value less than or equal to 512 (Service: Lambda, Status Code: 400, Request ID: 63ca)\"";
         assert!(read(memory, "us-east-1").cause.contains("512 MB"));
-        let leftover = "CloudFormation couldn't plan forkrail-control: Validation failed with 1 error(s). The following validation(s) failed: [AWS::EarlyValidation::ResourceExistenceCheck].";
+        let leftover = "CloudFormation couldn't plan orbit-control: Validation failed with 1 error(s). The following validation(s) failed: [AWS::EarlyValidation::ResourceExistenceCheck].";
         assert!(read(leftover, "us-east-1").cause.contains("already exists"));
         let odd = read("Function (AWS::Lambda::Function): Resource handler returned message: \"Something odd happened\" (Service: Lambda, Status Code: 400)", "us-east-1");
         assert_eq!(odd.cause, "AWS refused it: Something odd happened");
@@ -332,7 +332,7 @@ mod tests {
     #[test]
     fn permission_names_the_action() {
         let r = read(
-            "AccessDenied: User: arn:aws:iam::1:user/x is not authorized to perform: iam:CreateRole on resource: role forkrail-worker",
+            "AccessDenied: User: arn:aws:iam::1:user/x is not authorized to perform: iam:CreateRole on resource: role orbit-worker",
             "us-east-2",
         );
         assert!(r.cause.contains("iam:CreateRole"), "{}", r.cause);
@@ -360,7 +360,7 @@ mod tests {
     #[test]
     fn unknown_is_still_explained() {
         let r = read("InternalFailure: boom", "us-east-1");
-        assert!(r.fix.contains("forkrail install"));
+        assert!(r.fix.contains("orbit install"));
     }
 
     #[tokio::test(start_paused = true)]
@@ -374,7 +374,7 @@ mod tests {
         assert_eq!(calls, 2);
         let problem = out.unwrap_err();
         assert!(problem.cause.contains("s3:CreateBucket"));
-        assert!(problem.to_string().contains("Run `forkrail install` again"));
+        assert!(problem.to_string().contains("Run `orbit install` again"));
     }
 
     #[tokio::test(start_paused = true)]

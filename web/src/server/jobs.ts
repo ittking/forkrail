@@ -1,13 +1,13 @@
 /*
  * A project's queue topics from what the routers recorded: their consumers from
  * production's routing-table entry (from `vercel.json`), what was sent and what
- * happened to each copy from `forkrail.queue_events`, and the deliveries
- * themselves from `forkrail.requests` (entry `queue`). Messages given up on are
+ * happened to each copy from `orbit.queue_events`, and the deliveries
+ * themselves from `orbit.requests` (entry `queue`). Messages given up on are
  * read through the control function, which keeps them (crates/cli/src/queues.rs).
  *
  * Whoever asks has had their role checked first: the dashboard's `jobsOp`
  * (src/lib/jobs-api.ts) and the CLI's `POST jobs` (api-v1.ts) both answer with
- * `answer` here, as `forkrail --aws queues …` does from crates/cli/src/jobs.rs:
+ * `answer` here, as `orbit --aws queues …` does from crates/cli/src/jobs.rs:
  * a read or a shape changed here changes there too.
  *
  * Waiting is counted, not looked up: each copy a send made, less the copies
@@ -15,7 +15,7 @@
  * up counts the copies not delivered since: sent again and done, one is off it.
  * Running is the deliveries' time over the last 5 minutes, as an average.
  *
- * Workflow runs are read from `forkrail.workflow_events` (`workflow-read.ts`).
+ * Workflow runs are read from `orbit.workflow_events` (`workflow-read.ts`).
  */
 
 import { cached } from './aws.ts'

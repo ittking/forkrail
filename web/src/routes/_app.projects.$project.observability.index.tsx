@@ -12,7 +12,7 @@ export const Route = createFileRoute('/_app/projects/$project/observability/')({
     void context.queryClient.prefetchQuery(q.observability(params.project, deps.range))
     void context.queryClient.prefetchQuery(q.starts(params.project, deps.range))
   },
-  head: ({ params, matches }) => ({ meta: [{ title: `Observability – ${projectTitle(matches, params.project)} – forkrail` }] }),
+  head: ({ params, matches }) => ({ meta: [{ title: `Observability – ${projectTitle(matches, params.project)} – orbit` }] }),
   component: ProjectTab,
 })
 

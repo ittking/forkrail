@@ -1,7 +1,7 @@
 //! The response cache: functions' answers kept by the router and served again without running the
 //! function, as Vercel does in two ways (docs/c16-frameworks.md, F4 and F4b):
 //!
-//! - **Pages**: a Build Output's prerenders (Vercel's ISR, `forkrail_common::rules::prerender`).
+//! - **Pages**: a Build Output's prerenders (Vercel's ISR, `orbit_common::rules::prerender`).
 //!   Kept until they expire, then served once more (`STALE`) while the function makes the page
 //!   again in the background, one regeneration at a time; made again at once by a request with
 //!   `x-prerender-revalidate` and the prerender's token (`REVALIDATED`); never served from or
@@ -17,7 +17,7 @@
 //!   while one request refreshes them, else made again while the client waits.
 //!
 //! Vercel's rules, from its CDN cache, cache-control and ISR pages (read 2026-11-16) and what its
-//! CDN did for forkrail-check-fw-sveltekit that day:
+//! CDN did for orbit-check-fw-sveltekit that day:
 //! - Cacheable: GET and HEAD, without `Authorization` (`BYPASS`), answers 200, 301, 302, 307, 308,
 //!   404, 410 of up to 10 MB without `set-cookie`, `private`, `no-cache`, `no-store` or a `Vary` of
 //!   `*` or `Cookie`. Pages of up to 20 MB with those statuses, whatever their headers say.
@@ -32,7 +32,7 @@
 //! - A page whose regeneration fails (another status, or no answer) stays as it was and is tried
 //!   again after 30 s.
 //!
-//! Memory: CDN answers `FORKRAIL_RESPONSE_CACHE_MB` (default 64), pages `FORKRAIL_PAGES_MEMORY_MB`
+//! Memory: CDN answers `ORBIT_RESPONSE_CACHE_MB` (default 64), pages `ORBIT_PAGES_MEMORY_MB`
 //! (default 32), each least recently used out first; an answer larger than an eighth of its share
 //! isn't kept in memory (a page still is on disk).
 
@@ -57,39 +57,39 @@ pub use disk::{Disk, SWEEP_EVERY, room};
 pub use peers::Link;
 pub use tags::{TagMark, TagMarks, Verdict};
 
-/// Where pages are kept on a router (systemd's `StateDirectory=forkrail/pages`).
-pub const DEFAULT_PAGES_DIR: &str = "/var/lib/forkrail/pages";
+/// Where pages are kept on a router (systemd's `StateDirectory=orbit/pages`).
+pub const DEFAULT_PAGES_DIR: &str = "/var/lib/orbit/pages";
 
 /// What the client is told about the cache, with Vercel's values (apps and Vercel's own examples
 /// read it: on-demand revalidation succeeds only on `REVALIDATED`).
 pub const STATUS_HEADER: HeaderName = HeaderName::from_static("x-vercel-cache");
-const FORKRAIL_CDN_CACHE_CONTROL: HeaderName = HeaderName::from_static("forkrail-cdn-cache-control");
+const ORBIT_CDN_CACHE_CONTROL: HeaderName = HeaderName::from_static("orbit-cdn-cache-control");
 const VERCEL_CDN_CACHE_CONTROL: HeaderName = HeaderName::from_static("vercel-cdn-cache-control");
 const NETLIFY_CDN_CACHE_CONTROL: HeaderName = HeaderName::from_static("netlify-cdn-cache-control");
 const CDN_CACHE_CONTROL: HeaderName = HeaderName::from_static("cdn-cache-control");
 /// The headers that speak to the CDN before `Cache-Control` does, the first an answer has: the
 /// platform's own name, then the ones an app written for Vercel or for Netlify already sends
 /// (each of them reads its own name first, then `CDN-Cache-Control`), then the one for any CDN.
-const TARGETED: [HeaderName; 4] = [FORKRAIL_CDN_CACHE_CONTROL, VERCEL_CDN_CACHE_CONTROL, NETLIFY_CDN_CACHE_CONTROL, CDN_CACHE_CONTROL];
+const TARGETED: [HeaderName; 4] = [ORBIT_CDN_CACHE_CONTROL, VERCEL_CDN_CACHE_CONTROL, NETLIFY_CDN_CACHE_CONTROL, CDN_CACHE_CONTROL];
 /// The ones only the platform reads, never passed on (`CDN-Cache-Control` is: it speaks to every
 /// CDN the answer goes through).
-const PLATFORM_CDN_CACHE_CONTROL: [HeaderName; 3] = [FORKRAIL_CDN_CACHE_CONTROL, VERCEL_CDN_CACHE_CONTROL, NETLIFY_CDN_CACHE_CONTROL];
+const PLATFORM_CDN_CACHE_CONTROL: [HeaderName; 3] = [ORBIT_CDN_CACHE_CONTROL, VERCEL_CDN_CACHE_CONTROL, NETLIFY_CDN_CACHE_CONTROL];
 /// An answer's cache tags (comma-separated), which Vercel reads and never passes on: kept with
 /// the answer, which purges by tag read (`tags.rs`).
-pub const CACHE_TAG: HeaderName = HeaderName::from_static(forkrail_common::purge::CACHE_TAG_HEADER);
-const FORKRAIL_CACHE_TAG: HeaderName = HeaderName::from_static("forkrail-cache-tag");
+pub const CACHE_TAG: HeaderName = HeaderName::from_static(orbit_common::purge::CACHE_TAG_HEADER);
+const ORBIT_CACHE_TAG: HeaderName = HeaderName::from_static("orbit-cache-tag");
 const NETLIFY_CACHE_TAG: HeaderName = HeaderName::from_static("netlify-cache-tag");
 const ANY_CACHE_TAG: HeaderName = HeaderName::from_static("cache-tag");
 /// Every header an answer may name its cache tags in: the platform's own, Vercel's, and Netlify's
 /// two (`Cache-Tag` is also what other CDNs read, so it alone is passed on). An answer's tags are
 /// all of them together.
-pub static CACHE_TAGS: [HeaderName; 4] = [FORKRAIL_CACHE_TAG, CACHE_TAG, NETLIFY_CACHE_TAG, ANY_CACHE_TAG];
+pub static CACHE_TAGS: [HeaderName; 4] = [ORBIT_CACHE_TAG, CACHE_TAG, NETLIFY_CACHE_TAG, ANY_CACHE_TAG];
 /// The ones only the platform reads.
-const PLATFORM_CACHE_TAGS: [HeaderName; 3] = [FORKRAIL_CACHE_TAG, CACHE_TAG, NETLIFY_CACHE_TAG];
+const PLATFORM_CACHE_TAGS: [HeaderName; 3] = [ORBIT_CACHE_TAG, CACHE_TAG, NETLIFY_CACHE_TAG];
 
 /// An answer's cache tags, from every header that may name them.
 pub fn tags_in(headers: &HeaderMap) -> impl Iterator<Item = &str> {
-    CACHE_TAGS.iter().flat_map(|name| headers.get_all(name)).filter_map(|v| std::str::from_utf8(v.as_bytes()).ok()).flat_map(forkrail_common::purge::split_tags)
+    CACHE_TAGS.iter().flat_map(|name| headers.get_all(name)).filter_map(|v| std::str::from_utf8(v.as_bytes()).ok()).flat_map(orbit_common::purge::split_tags)
 }
 /// What Vercel answers when a function sets no caching: neither the CDN nor the browser keeps it.
 pub const DEFAULT_CACHE_CONTROL: &str = "public, max-age=0, must-revalidate";
@@ -111,7 +111,7 @@ pub fn now_ms() -> u64 {
 
 /// The hex SHA-256 of a cache key: its name in memory, on disk and between routers.
 pub fn hash(key: &str) -> String {
-    forkrail_common::hex(&Sha256::digest(key.as_bytes()))
+    orbit_common::hex(&Sha256::digest(key.as_bytes()))
 }
 
 /// `x-vercel-cache`'s values.
@@ -244,7 +244,7 @@ fn seconds(found: &[(String, Option<String>)], name: &str) -> Option<u64> {
 }
 
 /// Whether an answer may be kept by the CDN, and for how long: by the first it has of
-/// `Forkrail-CDN-Cache-Control`, `Vercel-CDN-Cache-Control`, `Netlify-CDN-Cache-Control`,
+/// `Orbit-CDN-Cache-Control`, `Vercel-CDN-Cache-Control`, `Netlify-CDN-Cache-Control`,
 /// `CDN-Cache-Control` and `Cache-Control`. The targeted four keep it for `s-maxage` or
 /// `max-age`; `Cache-Control` only for `s-maxage` (`max-age` is the browser's). `private`,
 /// `no-cache` and `no-store` keep nothing.
@@ -326,7 +326,7 @@ pub fn cdn_key(deployment: &str, method: &Method, host: &str, path_and_query: &s
     format!("cdn\n{deployment}\n{method}\n{host}\n{path_and_query}\n{}\n{accept}{}", encodings(headers), edge_key_extras(headers))
 }
 
-/// The rest of what CloudFront keeps copies apart by (`forkrail_common::EDGE_KEY_HEADERS` and
+/// The rest of what CloudFront keeps copies apart by (`orbit_common::EDGE_KEY_HEADERS` and
 /// `EDGE_KEY_COOKIES`, beyond `Accept`, and `Authorization`, whose requests are never kept), one
 /// `name=value` line each for those the request has. Routes may choose a function by them
 /// without counting as asking about the visitor (`rules::Decision::varies`), so the routers'
@@ -334,7 +334,7 @@ pub fn cdn_key(deployment: &str, method: &Method, host: &str, path_and_query: &s
 /// had.
 fn edge_key_extras(headers: &HeaderMap) -> String {
     let mut out = String::new();
-    for name in forkrail_common::EDGE_KEY_HEADERS {
+    for name in orbit_common::EDGE_KEY_HEADERS {
         if matches!(name, "accept" | "authorization") {
             continue;
         }
@@ -343,7 +343,7 @@ fn edge_key_extras(headers: &HeaderMap) -> String {
             out.push_str(&format!("\nh:{name}={}", values.join(", ")));
         }
     }
-    for name in forkrail_common::EDGE_KEY_COOKIES {
+    for name in orbit_common::EDGE_KEY_COOKIES {
         if let Some(value) = cookie(headers, name) {
             out.push_str(&format!("\nc:{name}={value}"));
         }
@@ -379,7 +379,7 @@ pub fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
 
 /// Whether `token` is the one whose SHA-256 is `hash` (hex), compared in constant time.
 pub fn token_matches(hash: &str, token: &str) -> bool {
-    let given = forkrail_common::hex(&Sha256::digest(token.as_bytes()));
+    let given = orbit_common::hex(&Sha256::digest(token.as_bytes()));
     given.len() == hash.len() && given.bytes().zip(hash.bytes()).fold(0u8, |acc, (a, b)| acc | (a ^ b)) == 0
 }
 
@@ -513,7 +513,7 @@ impl Memory {
 
 // ---- Pages as bytes: on disk and between routers ----
 
-const MAGIC: &[u8] = b"forkrail-response 1\n";
+const MAGIC: &[u8] = b"orbit-response 1\n";
 
 /// A page's line of JSON in its encoding.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -671,7 +671,7 @@ pub struct ResponseCache {
     /// The other routers (`peers.rs`); `None` for a router alone.
     pub link: Option<Arc<Link>>,
     lost: Mutex<Option<disk::Lost>>,
-    /// Vercel's headers on every function answer (`client_headers`, `mark`): `FORKRAIL_CACHE_DEFAULTS`.
+    /// Vercel's headers on every function answer (`client_headers`, `mark`): `ORBIT_CACHE_DEFAULTS`.
     pub defaults: bool,
     /// What's been purged by tag (`tags.rs`).
     pub tags: Arc<TagMarks>,
@@ -807,8 +807,8 @@ impl ResponseCache {
     /// sent to home from an edge (which pushes it to every router) or pushed from home. It's done
     /// when this router has it and home has said it has (or can't be reached: then it's sent
     /// when the link is back).
-    pub async fn purge_from_function(&self, project: &str, environment: &str, asked: forkrail_common::purge::RuntimePurge) -> Result<usize, String> {
-        use forkrail_common::purge::{self, Purge};
+    pub async fn purge_from_function(&self, project: &str, environment: &str, asked: orbit_common::purge::RuntimePurge) -> Result<usize, String> {
+        use orbit_common::purge::{self, Purge};
         let mut purge = Purge {
             op: asked.op,
             tags: asked.tags,
@@ -831,7 +831,7 @@ impl ResponseCache {
 
     /// The routing table's purges (from the CLI and the dashboard): every router reads the table,
     /// so each keeps them itself.
-    pub fn table_purges(&self, purges: &BTreeMap<String, Vec<forkrail_common::purge::Purge>>) -> usize {
+    pub fn table_purges(&self, purges: &BTreeMap<String, Vec<orbit_common::purge::Purge>>) -> usize {
         let marks: Vec<TagMark> = purges.iter().flat_map(|(project, list)| list.iter().flat_map(move |p| TagMarks::marks_of(project, p))).collect();
         self.tags.merge_in(&marks, now_ms()).len()
     }
@@ -1074,7 +1074,7 @@ mod tests {
         assert_eq!(cdn_ttl(&headers(&[("cache-control", "s-maxage=99999999999")])).map(|t| t.fresh), Some(MAX_TTL_S));
         // The platform's own name first, then Vercel's, then Netlify's, then any CDN's: an app
         // written for either host is kept as it was there.
-        let all = [("cache-control", "s-maxage=5"), ("cdn-cache-control", "max-age=60"), ("netlify-cdn-cache-control", "max-age=120"), ("vercel-cdn-cache-control", "max-age=300"), ("forkrail-cdn-cache-control", "max-age=600")];
+        let all = [("cache-control", "s-maxage=5"), ("cdn-cache-control", "max-age=60"), ("netlify-cdn-cache-control", "max-age=120"), ("vercel-cdn-cache-control", "max-age=300"), ("orbit-cdn-cache-control", "max-age=600")];
         for (from, fresh) in [(0, 600), (1, 300), (2, 120), (3, 60), (4, 5)] {
             assert_eq!(cdn_ttl(&headers(&all[..all.len() - from])).map(|t| t.fresh), Some(fresh));
         }
@@ -1086,7 +1086,7 @@ mod tests {
 
     #[test]
     fn tags_come_from_every_name_an_app_may_use() {
-        let h = headers(&[("vercel-cache-tag", "a, b"), ("netlify-cache-tag", "c"), ("cache-tag", "d,e"), ("forkrail-cache-tag", "f")]);
+        let h = headers(&[("vercel-cache-tag", "a, b"), ("netlify-cache-tag", "c"), ("cache-tag", "d,e"), ("orbit-cache-tag", "f")]);
         let mut tags: Vec<&str> = tags_in(&h).collect();
         tags.sort_unstable();
         assert_eq!(tags, ["a", "b", "c", "d", "e", "f"]);
@@ -1107,7 +1107,7 @@ mod tests {
         client_headers(&mut h, true);
         assert_eq!((h["cache-control"].to_str().unwrap(), h.get("vercel-cdn-cache-control"), h["cdn-cache-control"].to_str().unwrap()), ("max-age=10, s-maxage=60", None, "max-age=5"));
         // The same with the platform's own name or Netlify's: read here, never passed on.
-        for name in ["forkrail-cdn-cache-control", "netlify-cdn-cache-control"] {
+        for name in ["orbit-cdn-cache-control", "netlify-cdn-cache-control"] {
             let mut h = headers(&[("cache-control", "max-age=10, s-maxage=60"), (name, "max-age=60")]);
             client_headers(&mut h, true);
             assert_eq!((h["cache-control"].to_str().unwrap(), h.get(name)), ("max-age=10, s-maxage=60", None), "{name}");
@@ -1118,20 +1118,20 @@ mod tests {
         assert_eq!(h["cache-control"], "private, no-store");
         // Cache tags are the platform's, on any answer (seen: Vercel never passes Astro's on).
         for keep in [true, false] {
-            let mut h = headers(&[("vercel-cache-tag", "posts,post-1"), ("netlify-cache-tag", "posts"), ("forkrail-cache-tag", "posts"), ("cache-tag", "posts"), ("x-app", "1")]);
+            let mut h = headers(&[("vercel-cache-tag", "posts,post-1"), ("netlify-cache-tag", "posts"), ("orbit-cache-tag", "posts"), ("cache-tag", "posts"), ("x-app", "1")]);
             if keep {
                 client_headers(&mut h, true);
             } else {
                 uncacheable_headers(&mut h, Status::Miss, true);
             }
-            assert!(!h.contains_key("vercel-cache-tag") && !h.contains_key("netlify-cache-tag") && !h.contains_key("forkrail-cache-tag") && h.contains_key("x-app"));
+            assert!(!h.contains_key("vercel-cache-tag") && !h.contains_key("netlify-cache-tag") && !h.contains_key("orbit-cache-tag") && h.contains_key("x-app"));
             // `Cache-Tag` is every CDN's: it goes on, as Netlify sends it on.
             assert_eq!(h["cache-tag"], "posts");
         }
     }
 
     /// Everything Vercel's defaults change on a function answer that sets no caching headers
-    /// (`FORKRAIL_CACHE_DEFAULTS`): exactly three headers added, nothing else touched.
+    /// (`ORBIT_CACHE_DEFAULTS`): exactly three headers added, nothing else touched.
     #[test]
     fn defaults_on_an_answer_without_caching_headers() {
         let before = headers(&[("content-type", "text/html"), ("x-app", "1"), ("etag", "\"a\"")]);
@@ -1234,7 +1234,7 @@ mod tests {
         let names = [HeaderName::from_static("origin")];
         assert_ne!(with_vary(&base, &names, &headers(&[("origin", "a")])), with_vary(&base, &names, &headers(&[("origin", "b")])));
         assert_eq!(cookie(&headers(&[("cookie", "a=1; __prerender_bypass=tok ; b=2")]), "__prerender_bypass"), Some("tok"));
-        let h = forkrail_common::hex(&Sha256::digest(b"tok"));
+        let h = orbit_common::hex(&Sha256::digest(b"tok"));
         assert!(token_matches(&h, "tok") && !token_matches(&h, "tok2") && !token_matches(&h, ""));
     }
 
@@ -1327,7 +1327,7 @@ mod tests {
 
     #[tokio::test]
     async fn pages_from_home_and_groups() {
-        let dir = std::env::temp_dir().join(format!("forkrail-cache-{}", forkrail_common::random_hex(6)));
+        let dir = std::env::temp_dir().join(format!("orbit-cache-{}", orbit_common::random_hex(6)));
         let cache = ResponseCache::new(1 << 20, 1 << 20, Some(Disk::open(dir.clone(), 1 << 20, 0).unwrap()), None, true);
         assert!(cache.store_is_new());
         let page = |stored_ms: u64, group: Option<u64>, local: bool| Entry {
@@ -1370,7 +1370,7 @@ mod tests {
         let mut tagged = (*kept).clone();
         tagged.stored_ms = now - 10_000;
         tagged.headers.insert(CACHE_TAG, HeaderValue::from_static("post-1, posts"));
-        let purge = forkrail_common::purge::Purge { op: forkrail_common::purge::PurgeOp::Delete, tags: vec!["posts".into()], src_images: false, target: None, deadline_s: None, at_ms: now - 5_000, by: None };
+        let purge = orbit_common::purge::Purge { op: orbit_common::purge::PurgeOp::Delete, tags: vec!["posts".into()], src_images: false, target: None, deadline_s: None, at_ms: now - 5_000, by: None };
         cache.table_purges(&[("shop".to_owned(), vec![purge])].into());
         assert_eq!(cache.freshness(&tagged, now, scope), Freshness::Deleted);
         assert_eq!(cache.freshness(&tagged, now, Scope { project: "blog", ..scope }), Freshness::Fresh, "another project's");

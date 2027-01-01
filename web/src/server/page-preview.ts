@@ -1,7 +1,7 @@
 /**
  * What a deployment shows at its address, for its project's overview and its
  * own page: a picture of the page for HTML (headless Chromium in the
- * `forkrail-screenshot` function, deploy/screenshot), the answer itself for
+ * `orbit-screenshot` function, deploy/screenshot), the answer itself for
  * anything else (an API's JSON). Production is opened at the project's own
  * address, `<project>.<base>/`; any other deployment at its own host.
  *
@@ -29,12 +29,12 @@ import { hostAccess, previewToken } from './protection.ts'
 import * as st from './state.ts'
 import { reached } from '../lib/ports.ts'
 
-const FUNCTION = 'forkrail-screenshot'
+const FUNCTION = 'orbit-screenshot'
 /**
  * Development only: deploy/screenshot/index.mjs, run with Node and this Mac's
- * Chrome (FORKRAIL_SCREENSHOT_CHROME) in place of the function.
+ * Chrome (ORBIT_SCREENSHOT_CHROME) in place of the function.
  */
-const LOCAL_CMD = process.env.FORKRAIL_SCREENSHOT_CMD
+const LOCAL_CMD = process.env.ORBIT_SCREENSHOT_CMD
 /** A look that failed is tried again after this long. */
 const RETRY_MS = 10 * 60_000
 /** A deployment is looked at this long after it ended, once the routers have its routing table. */
@@ -50,7 +50,7 @@ const BODY_CAP = 64_000
 const FETCH_TIMEOUT_MS = 15_000
 /** Redirects followed on the deployment's own host. */
 const MAX_REDIRECTS = 5
-const TOKEN_COOKIE = '_forkrail_jwt'
+const TOKEN_COOKIE = '_orbit_jwt'
 
 const keyOf = (project: string, id: string) => `previews/${project}/${id}`
 
@@ -140,7 +140,7 @@ async function take(project: string, id: string, url: string): Promise<PagePrevi
   let finalUrl: string
   let elsewhere: boolean
   try {
-    const headers = { 'user-agent': 'forkrail-preview', accept: 'text/html, application/json;q=0.9, */*;q=0.8', ...(token ? { cookie: `${TOKEN_COOKIE}=${token}` } : {}) }
+    const headers = { 'user-agent': 'orbit-preview', accept: 'text/html, application/json;q=0.9, */*;q=0.8', ...(token ? { cookie: `${TOKEN_COOKIE}=${token}` } : {}) }
     ;({ res, finalUrl, elsewhere } = await fetchOwn(url, headers, AbortSignal.timeout(FETCH_TIMEOUT_MS)))
     buf = await readCapped(res, BODY_CAP)
   } catch (e) {
@@ -150,7 +150,7 @@ async function take(project: string, id: string, url: string): Promise<PagePrevi
   const length = Number(res.headers.get('content-length'))
   const out: PagePreview = { ...base, finalUrl, status: res.status, ms: Math.round(performance.now() - t0), bytes: Number.isSafeInteger(length) && length > buf.length ? length : buf.length, contentType: type.split(';')[0].trim() }
   // The router's own refusals name themselves; an app's answers don't.
-  const gate = res.headers.get('x-forkrail-mitigated') ?? (res.status < 500 ? res.headers.get('x-forkrail-error') : null)
+  const gate = res.headers.get('x-orbit-mitigated') ?? (res.status < 500 ? res.headers.get('x-orbit-error') : null)
   if (gate) out.gate = gate
   if (access?.ip) out.note = 'Only trusted addresses may open this deployment, so what it answers others is shown.'
   // A redirect elsewhere is the screenshot function's to follow: it checks every address it opens.

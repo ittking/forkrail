@@ -1,7 +1,7 @@
 //! Listening sockets that outlive the program. On a server the router is one service, and an upgrade
 //! stops it before it starts the new one: with its sockets gone in between, visitors were refused
 //! for about two seconds. So systemd holds a copy of each (`FileDescriptorStoreMax` in the unit;
-//! `FORKRAIL_KEEP_SOCKETS=1`): a visitor who comes in between waits in the socket's queue, and the
+//! `ORBIT_KEEP_SOCKETS=1`): a visitor who comes in between waits in the socket's queue, and the
 //! new router, handed the same sockets, answers. The same after a crash. And the same for the store
 //! and the log store, which the router asks for a visitor's file while they restart
 //! (`crates/server`).
@@ -22,7 +22,7 @@ const FIRST: RawFd = 3;
 /// Whether this program's sockets are kept: whoever asks waits while it stops, so it stops fast.
 pub fn on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("FORKRAIL_KEEP_SOCKETS").is_ok_and(|v| v == "1") && std::env::var_os("NOTIFY_SOCKET").is_some())
+    *ON.get_or_init(|| std::env::var("ORBIT_KEEP_SOCKETS").is_ok_and(|v| v == "1") && std::env::var_os("NOTIFY_SOCKET").is_some())
 }
 
 /// `overlap` where a new program serves beside the one that stops, `kept` where visitors wait for it.

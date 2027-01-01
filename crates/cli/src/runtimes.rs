@@ -4,7 +4,7 @@
 //! - **Python** (Vercel's `packages/python`, `python-analysis`): `.python-version` (the nearest,
 //!   from the entry's folder up to the project's top) wins over `pyproject.toml`'s
 //!   `requires-python`, then `Pipfile.lock`'s `python_version`. Vercel offers 3.12, 3.13 and 3.14,
-//!   and tries its default first, then the newest. forkrail's default is 3.13, what every project
+//!   and tries its default first, then the newest. orbit's default is 3.13, what every project
 //!   ran before versions were read, so a project that names none never moves: `>=3.12` is 3.13,
 //!   `<3.13` is 3.12. A version that isn't offered, or one that can't be read, gets the default and
 //!   a warning. Lambda runs all three (`python3.12`, `python3.13`, `python3.14`, on Amazon Linux
@@ -324,7 +324,7 @@ mod tests {
     use super::*;
 
     fn project(files: &[(&str, &str)]) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("forkrail-rt-{}", forkrail_common::random_hex(6)));
+        let dir = std::env::temp_dir().join(format!("orbit-rt-{}", orbit_common::random_hex(6)));
         std::fs::create_dir_all(&dir).unwrap();
         for (name, text) in files {
             let path = dir.join(name);

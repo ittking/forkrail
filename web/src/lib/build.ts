@@ -1,7 +1,7 @@
 /*
  * A build log as the deployment page shows it: the steps with their times, and
  * the lines with their times from the start, coloured by what they say. The
- * steps are the ones forkrail writes (crates/cli/src/buildlog.rs). A redeploy
+ * steps are the ones orbit writes (crates/cli/src/buildlog.rs). A redeploy
  * that publishes the earlier build again (one with no kept source, built where
  * it was deployed from) has only Publishing; one that builds again from its
  * kept source, in the builder, has them all.
@@ -54,7 +54,7 @@ const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07/g
 /** What a line says it is. */
 function levelOf(l: BuildLogLine): BuildLine['level'] {
   if (l.stream === 'step') return 'step'
-  if (l.stream === 'forkrail') {
+  if (l.stream === 'orbit') {
     if (l.text.startsWith('Error: ')) return 'error'
     if (l.text.startsWith('warning: ') || l.text === 'Canceled') return 'warn'
     return 'muted'
@@ -64,9 +64,9 @@ function levelOf(l: BuildLogLine): BuildLine['level'] {
   return 'info'
 }
 
-/** What forkrail's own build steps warned of (its lines that start `warning: `), each once, without the word. */
+/** What orbit's own build steps warned of (its lines that start `warning: `), each once, without the word. */
 export function buildWarnings(lines: BuildLogLine[]): string[] {
-  const out = lines.filter((l) => l.stream === 'forkrail' && l.text.startsWith('warning: ')).map((l) => l.text.slice('warning: '.length).replace(ANSI, ''))
+  const out = lines.filter((l) => l.stream === 'orbit' && l.text.startsWith('warning: ')).map((l) => l.text.slice('warning: '.length).replace(ANSI, ''))
   return [...new Set(out)]
 }
 

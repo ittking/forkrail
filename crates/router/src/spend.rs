@@ -1,5 +1,5 @@
 //! The spend ledger (C15): what every project costs, counted here as it's spent, at AWS's list
-//! price (`forkrail_common::prices`), in the units AWS bills.
+//! price (`orbit_common::prices`), in the units AWS bills.
 //!
 //! AWS's own bill trails by hours to a day. The router is the only caller of a project's functions
 //! and carries every byte its visitors get, so it can count each cost the moment it's spent:
@@ -14,10 +14,10 @@
 //!   connection's bytes in each period go to the projects whose requests it carried then, by how
 //!   much of the requests' and responses' bytes each had; bytes of no request (a handshake for an
 //!   unknown host, a connection that never asked anything) to the install itself (project `""`),
-//!   so they count toward the install's budget. Behind Global Accelerator (`FORKRAIL_ACCELERATOR=1`)
+//!   so they count toward the install's budget. Behind Global Accelerator (`ORBIT_ACCELERATOR=1`)
 //!   priced by the visitor's zone (its premium differs by where they are), on the dominant
 //!   direction of each hour as it bills; reached at the router's own address (an installed
-//!   forkrail's), EC2's data transfer out alone.
+//!   orbit's), EC2's data transfer out alone.
 //! - **Tunnels.** A worker's tunnel to the router, sampled the same way ($0.01/GB each way).
 //!
 //! Every check (`budgets.rs`, 10 s) the counts since the last go into ClickHouse's `usage` table
@@ -31,7 +31,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::{Duration, Instant};
 
-use forkrail_common::prices::{self, Meter, Nanos, Zone};
+use orbit_common::prices::{self, Meter, Nanos, Zone};
 
 /// How often open invocations accrue.
 pub const TICK: Duration = Duration::from_secs(1);
@@ -124,10 +124,10 @@ pub fn ledger() -> &'static Arc<Ledger> {
 }
 
 /// Make the router's ledger, for the router's region, before anything is counted. Visitors' bytes
-/// carry Global Accelerator's premium only with `FORKRAIL_ACCELERATOR=1` (deploy/aws/test-env.sh
-/// `accelerator`): `forkrail install` puts none in front of its routers.
+/// carry Global Accelerator's premium only with `ORBIT_ACCELERATOR=1` (deploy/aws/test-env.sh
+/// `accelerator`): `orbit install` puts none in front of its routers.
 pub fn init(region: &str) -> &'static Arc<Ledger> {
-    let accelerator = std::env::var("FORKRAIL_ACCELERATOR").is_ok_and(|v| v == "1" || v == "true");
+    let accelerator = std::env::var("ORBIT_ACCELERATOR").is_ok_and(|v| v == "1" || v == "true");
     let ledger = LEDGER.get_or_init(|| Arc::new(Ledger::new(region.to_owned()).behind_accelerator(accelerator)));
     if ledger.region() != region {
         tracing::error!(region, "something was counted before the spend ledger was made: what this router sends is priced as if from no region");
@@ -581,7 +581,7 @@ fn unix_now() -> u64 {
 }
 
 /// `YYYYMM` of a Unix time, in UTC, as AWS's billing months go.
-pub use forkrail_common::prices::month_of;
+pub use orbit_common::prices::month_of;
 
 #[cfg(test)]
 mod tests {

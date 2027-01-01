@@ -1,5 +1,5 @@
 /*
- * The sender function, `forkrail-notify` (deploy/notify in forkrail/forkrail):
+ * The sender function, `orbit-notify` (deploy/notify in ittking/orbit):
  * it sends the install's email and webhook deliveries, and answers what SES
  * says of a domain. The dashboard asks it a few things and waits for each
  * answer; everything else it does on its own (it writes the notifications and
@@ -13,7 +13,7 @@ import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda'
 
 import { client } from './aws.ts'
 
-const FUNCTION = process.env.FORKRAIL_NOTIFY_FUNCTION ?? 'forkrail-notify'
+const FUNCTION = process.env.ORBIT_NOTIFY_FUNCTION ?? 'orbit-notify'
 
 /** What it's asked, as it reads it. */
 export type NotifierRequest =
@@ -23,7 +23,7 @@ export type NotifierRequest =
   | { kind: 'ses_status'; domain: string }
   | { kind: 'ses_setup'; domain: string }
 
-export const NOT_INSTALLED = "The notifier isn't installed yet: an administrator deploys forkrail-notify (deploy/notify) in the install's home region."
+export const NOT_INSTALLED = "The notifier isn't installed yet: an administrator deploys orbit-notify (deploy/notify) in the install's home region."
 
 /** Ask the sender something and wait for its answer. Its own refusals come back in its answer (`ok: false`). */
 export async function askNotifier<T>(request: NotifierRequest): Promise<T> {

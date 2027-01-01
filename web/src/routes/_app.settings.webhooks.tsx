@@ -32,7 +32,7 @@ import { onServer, say } from '#/lib/place'
 /** Team Settings → Webhooks: signed POSTs to the team's own endpoints when things happen. An owner's. */
 export const Route = createFileRoute('/_app/settings/webhooks')({
   pendingComponent: () => <SettingsSkeleton />,
-  head: () => ({ meta: [{ title: 'Webhooks – forkrail' }] }),
+  head: () => ({ meta: [{ title: 'Webhooks – orbit' }] }),
   component: WebhooksPage,
 })
 
@@ -108,7 +108,7 @@ function Webhooks() {
           <DialogHeader>
             <DialogTitle>{tr('settings.yourWebhookSSigningSecret')}</DialogTitle>
             <DialogDescription>
-              {tr('settings.copyItNowItIsnT')} <code className="font-mono text-xs whitespace-nowrap text-foreground">x-forkrail-signature</code> {tr('settings.headerWithIt')}
+              {tr('settings.copyItNowItIsnT')} <code className="font-mono text-xs whitespace-nowrap text-foreground">x-orbit-signature</code> {tr('settings.headerWithIt')}
             </DialogDescription>
           </DialogHeader>
           <code className="block rounded-lg border bg-muted/40 px-3 py-2.5 font-mono text-xs break-all">{made?.secret}</code>
@@ -355,7 +355,7 @@ function WebhookDialog({ webhook, projects, onClose, onMade }: { webhook: Webhoo
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 onBlur={() => setTouched(true)}
-                placeholder="https://example.com/api/forkrail"
+                placeholder="https://example.com/api/orbit"
                 className="font-mono text-xs"
                 autoComplete="off"
                 spellCheck={false}
@@ -451,7 +451,7 @@ function Verification() {
         <div className="flex flex-col gap-3 border-t px-4 py-3 text-sm text-muted-foreground">
           <ul className="flex list-disc flex-col gap-1.5 pl-4">
             <li>
-              {tr('settings.eachPostCarries')} <code className="font-mono text-xs text-foreground">x-forkrail-signature</code>{tr('settings.theHmacShaOfTheRaw')}
+              {tr('settings.eachPostCarries')} <code className="font-mono text-xs text-foreground">x-orbit-signature</code>{tr('settings.theHmacShaOfTheRaw')}
             </li>
             <li>
               {tr('settings.theBodyIsJson')} <code className="font-mono text-xs text-foreground">{'{"id", "type", "createdAt", "payload", "region"}'}</code>.

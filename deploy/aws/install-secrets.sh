@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The install's own secrets in SSM (home region): the routers' Cloudflare token and challenge key, and
-# the ClickHouse passwords. Each is a SecureString under the install key, alias/forkrail-install
+# the ClickHouse passwords. Each is a SecureString under the install key, alias/orbit-install
 # (deploy/install/install-secrets.yaml), which only its readers may decrypt, each its own.
 #
 #   deploy/aws/install-secrets.sh status   each parameter's key (names and keys only, never values)
@@ -13,17 +13,17 @@
 # printed or put on a command line; that it came through unchanged is checked by its SHA-256.
 set -euo pipefail
 
-export AWS_PROFILE="${AWS_PROFILE:-forkrail}"
+export AWS_PROFILE="${AWS_PROFILE:-orbit}"
 export AWS_REGION="${AWS_REGION:-us-east-1}"
 export AWS_PAGER=""
 
-KEY=alias/forkrail-install
+KEY=alias/orbit-install
 PARAMS=(
-  /forkrail/cloudflare-api-token
-  /forkrail/router/challenge-key
-  /forkrail/clickhouse/ingest
-  /forkrail/clickhouse/reader
-  /forkrail/clickhouse/buildlog
+  /orbit/cloudflare-api-token
+  /orbit/router/challenge-key
+  /orbit/clickhouse/ingest
+  /orbit/clickhouse/reader
+  /orbit/clickhouse/buildlog
 )
 
 log() { echo "==> $*" >&2; }

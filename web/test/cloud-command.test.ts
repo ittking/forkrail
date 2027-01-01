@@ -9,7 +9,7 @@ test("only Cloud's own word counts, for this server and for a while", () => {
   const other = generateKeyPairSync('ed25519')
   const hex = (key: typeof cloud.publicKey) => key.export({ type: 'spki', format: 'der' }).subarray(-32).toString('hex')
   const now = 1_798_550_000
-  const word = (key = cloud.privateKey, until = now + 300, server = 'srv0123456789abcdef', what = 'command') => `${until}.${sign(null, Buffer.from(`forkrail-cloud.${what}.${server}.${until}`), key).toString('hex')}`
+  const word = (key = cloud.privateKey, until = now + 300, server = 'srv0123456789abcdef', what = 'command') => `${until}.${sign(null, Buffer.from(`orbit-cloud.${what}.${server}.${until}`), key).toString('hex')}`
   const connected = { server: 'srv0123456789abcdef', command_keys: [hex(other.publicKey), hex(cloud.publicKey)] }
   assert.equal(isClouds(word(), connected, now), true)
   assert.equal(isClouds(word(), undefined, now), false)

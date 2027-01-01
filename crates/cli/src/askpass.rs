@@ -11,14 +11,14 @@ use std::net::TcpStream;
 use tokio::process::Command;
 
 /// Where the page listens, as `127.0.0.1:PORT`: with this in its environment, this program asks there.
-const AT_ENV: &str = "FORKRAIL_ASKPASS_AT";
-const KEY_ENV: &str = "FORKRAIL_ASKPASS_KEY";
+const AT_ENV: &str = "ORBIT_ASKPASS_AT";
+const KEY_ENV: &str = "ORBIT_ASKPASS_KEY";
 /// The header the key goes in, and the path.
-pub const KEY_HEADER: &str = "x-forkrail-ask";
+pub const KEY_HEADER: &str = "x-orbit-ask";
 pub const PATH: &str = "/ask";
 /// What kind of question it is, as OpenSSH says it: `confirm` for yes or no, `none` for something that's
 /// only shown (touch your security key).
-pub const KIND_HEADER: &str = "x-forkrail-kind";
+pub const KIND_HEADER: &str = "x-orbit-kind";
 
 /// Who answers: a page, by its address and the key for this alone.
 #[derive(Clone, Debug)]

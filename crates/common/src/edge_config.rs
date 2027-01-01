@@ -17,7 +17,7 @@
 //! **Reads in a function.** The router names a request's stores and their digests in [`HEADER`]
 //! (`<id>=<digest>,...`) when the worker announced the `config` feature. A runtime whose copy is
 //! older asks the router for that version before the request reaches the app (it dials the tunnel
-//! port as its worker: `FORKRAIL-CONFIG/1`, then one [`Fetch`] line and a [`Reply`] line followed
+//! port as its worker: `ORBIT-CONFIG/1`, then one [`Fetch`] line and a [`Reply`] line followed
 //! by the items), and writes it where the shim's hook reads it
 //! (`globalThis[Symbol.for('privateEdgeConfig')]`, which both SDKs try before the network). So a
 //! read in a function is a lookup in memory, and never a request.
@@ -45,9 +45,9 @@ const MAX_DIGEST_LEN: usize = 64;
 /// On a request the router sends a worker that announced `config`: the stores its project's
 /// functions read, and the version of each that's in force (`<id>=<digest>,...`). The router takes
 /// any a client sent off first; the runtime takes it off before the app sees the request.
-pub const HEADER: &str = "x-forkrail-edge-config";
+pub const HEADER: &str = "x-orbit-edge-config";
 /// What a runtime dials the tunnel port with to fetch a store's version, as its live worker.
-pub const DIAL_PREFIX: &str = "FORKRAIL-CONFIG/1";
+pub const DIAL_PREFIX: &str = "ORBIT-CONFIG/1";
 /// A [`Fetch`] line, at most.
 pub const MAX_FETCH_LINE: usize = 512;
 /// A [`Reply`] line, at most (the items follow it, `length` bytes).

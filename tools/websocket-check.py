@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""WebSockets through forkrail, end to end: a local router with workers as local processes (the
+"""WebSockets through orbit, end to end: a local router with workers as local processes (the
 runtime and its Node shim, as on Lambda), and apps that take upgrades on their own `http.Server`
 (no packages: the protocol written out, so what the app sees and sends is exact).
 
@@ -27,7 +27,7 @@ Checks, each against what a browser and the app see:
 - a router told to stop closes every socket with 1012 and exits, a visitor that reads nothing
   included.
 
-Usage (after `cargo build -p forkrail-router -p forkrail-runtime`):
+Usage (after `cargo build -p orbit-router -p orbit-runtime`):
     python3 tools/websocket-check.py [--port 28580] [--tunnel-port 28543] [--keep] [--many 600]
 Exit status 0 when every check passed. Prints one line per check.
 """
@@ -74,7 +74,7 @@ const server = http.createServer((req, res) => {
   if (url.pathname === '/bytes') {
     const n = Number(url.searchParams.get('n'));
     res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': n });
-    return res.end(Buffer.alloc(n, 'forkrail'));
+    return res.end(Buffer.alloc(n, 'orbit'));
   }
   if (url.pathname === '/rows') {
     const [n, size] = [Number(url.searchParams.get('n')), Number(url.searchParams.get('size'))];
@@ -128,7 +128,7 @@ server.on('upgrade', (req, socket, head) => {
   }
   const accept = crypto.createHash('sha1').update(req.headers['sec-websocket-key'] + GUID).digest('base64');
   const lines = ['HTTP/1.1 101 Switching Protocols', 'Upgrade: websocket', 'Connection: Upgrade', 'Sec-WebSocket-Accept: ' + accept,
-    'X-App: ' + PROJECT, 'Set-Cookie: app=' + PROJECT + '; Path=/', 'X-Forkrail-Worker: forged', 'X-Middleware-Next: 1'];
+    'X-App: ' + PROJECT, 'Set-Cookie: app=' + PROJECT + '; Path=/', 'X-Orbit-Worker: forged', 'X-Middleware-Next: 1'];
   const proto = req.headers['sec-websocket-protocol'];
   if (proto) lines.push('Sec-WebSocket-Protocol: ' + proto.split(',')[0].trim());
   socket.write(lines.join('\r\n') + '\r\n\r\n');
@@ -364,7 +364,7 @@ class Local:
         month's budget of a project, in nano-dollars. `max_inflight`: requests at once on a worker.
         `stores`: a project's Edge Config, its id and items."""
         self.port, self.tunnel_port = port, tunnel_port
-        self.dir = tempfile.mkdtemp(prefix="forkrail-websocket-")
+        self.dir = tempfile.mkdtemp(prefix="orbit-websocket-")
         deployments = {}
         projects = (("alpha", 60, 2), ("beta", 60, 2), ("short", 3, 1)) + tuple((p, 60, 1) for p in more)
         for project, max_duration, workers in projects:
@@ -384,7 +384,7 @@ class Local:
                 "target": "production",
                 "runtime": "nodejs24.x",
                 "entry": "server.mjs",
-                "env": {"FORKRAIL_APP_DIR": app, "FORKRAIL_APP_ENTRY": "server.mjs", "PROJECT": project},
+                "env": {"ORBIT_APP_DIR": app, "ORBIT_APP_ENTRY": "server.mjs", "PROJECT": project},
             }
         # Project alpha's firewall: a rule that denies one path, which a socket must meet as any request does.
         firewall_id = "f" * 64
@@ -405,29 +405,29 @@ class Local:
             os.makedirs(certs)
             made = ["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "300", "-subj", "/CN=test", "-addext", "subjectAltName=DNS:*.test"]
             subprocess.run([*made, "-keyout", os.path.join(certs, "key.pem"), "-out", os.path.join(certs, "cert.pem")], check=True, stderr=subprocess.DEVNULL)
-            env = {"FORKRAIL_TLS_LISTEN": f"127.0.0.1:{tls_port}", "FORKRAIL_BASE_DOMAIN": "test", "FORKRAIL_TLS_CERTS": os.path.dirname(certs), **(env or {})}
+            env = {"ORBIT_TLS_LISTEN": f"127.0.0.1:{tls_port}", "ORBIT_BASE_DOMAIN": "test", "ORBIT_TLS_CERTS": os.path.dirname(certs), **(env or {})}
         with open(os.path.join(self.dir, "routes.json"), "w") as f:
             json.dump(routes, f)
         self.log = open(os.path.join(self.dir, "router.log"), "w")
         env = {
             **os.environ,
-            "FORKRAIL_RUNTIME_BIN": os.path.join(ROOT, "target/debug/forkrail-runtime"),
-            "FORKRAIL_LISTEN": f"127.0.0.1:{port}",
-            "FORKRAIL_TUNNEL_LISTEN": f"127.0.0.1:{tunnel_port}",
-            "FORKRAIL_TUNNEL_ADDR": f"127.0.0.1:{tunnel_port}",
-            "FORKRAIL_ROUTES": os.path.join(self.dir, "routes.json"),
-            "FORKRAIL_STATIC_DIR": self.dir,
-            "FORKRAIL_DEFAULT_POOL": "0",
-            "FORKRAIL_BOTS": "0",
-            "FORKRAIL_HOME_REGION": "us-east-1",
-            "FORKRAIL_PAGES_DIR": os.path.join(self.dir, "pages"),
-            "FORKRAIL_EDGE_CONFIG_DIR": os.path.join(self.dir, "edge-config"),
+            "ORBIT_RUNTIME_BIN": os.path.join(ROOT, "target/debug/orbit-runtime"),
+            "ORBIT_LISTEN": f"127.0.0.1:{port}",
+            "ORBIT_TUNNEL_LISTEN": f"127.0.0.1:{tunnel_port}",
+            "ORBIT_TUNNEL_ADDR": f"127.0.0.1:{tunnel_port}",
+            "ORBIT_ROUTES": os.path.join(self.dir, "routes.json"),
+            "ORBIT_STATIC_DIR": self.dir,
+            "ORBIT_DEFAULT_POOL": "0",
+            "ORBIT_BOTS": "0",
+            "ORBIT_HOME_REGION": "us-east-1",
+            "ORBIT_PAGES_DIR": os.path.join(self.dir, "pages"),
+            "ORBIT_EDGE_CONFIG_DIR": os.path.join(self.dir, "edge-config"),
             "RUST_LOG": "info",
             # Every visitor here is one address: only `one_address` is about how many it may open.
-            "FORKRAIL_SHIELD_CONNECTIONS": "10000",
+            "ORBIT_SHIELD_CONNECTIONS": "10000",
             **(env or {}),
         }
-        self.proc = subprocess.Popen([os.path.join(ROOT, "target/debug/forkrail-router")], env=env, stdout=self.log, stderr=subprocess.STDOUT, cwd=ROOT)
+        self.proc = subprocess.Popen([os.path.join(ROOT, "target/debug/orbit-router")], env=env, stdout=self.log, stderr=subprocess.STDOUT, cwd=ROOT)
         for _ in range(100):
             try:
                 for up in filter(None, (port, tls_port)):
@@ -470,8 +470,8 @@ def handshake(local, checks):
     checks.ok("handshake: Sec-WebSocket-Accept is the visitor's key's", ws.h("sec-websocket-accept") == accept_of(ws.key), str(ws.headers))
     checks.ok("handshake: Upgrade and Connection", (ws.h("upgrade") or "").lower() == "websocket" and "upgrade" in (ws.h("connection") or "").lower(), str(ws.headers))
     checks.ok("handshake: the app's subprotocol, header and cookie", ws.h("sec-websocket-protocol") == "chat" and ws.h("x-app") == "alpha" and ws.h("set-cookie") == "app=alpha; Path=/", str(ws.headers))
-    checks.ok("handshake: the router's request id and deployment", bool(ws.h("x-forkrail-request-id")) and ws.h("x-forkrail-deployment") == "dplalpha", str(ws.headers))
-    leaked = [k for k in ws.headers if k.startswith("x-forkrail-") and k not in ("x-forkrail-request-id", "x-forkrail-deployment")] + [k for k in ws.headers if k.startswith("x-middleware-")]
+    checks.ok("handshake: the router's request id and deployment", bool(ws.h("x-orbit-request-id")) and ws.h("x-orbit-deployment") == "dplalpha", str(ws.headers))
+    leaked = [k for k in ws.headers if k.startswith("x-orbit-") and k not in ("x-orbit-request-id", "x-orbit-deployment")] + [k for k in ws.headers if k.startswith("x-middleware-")]
     checks.ok("handshake: no worker or middleware header of the app's or the platform's", not leaked, str(leaked))
     checks.ok("handshake: no body, no length", ws.h("content-length") is None and ws.h("transfer-encoding") is None, str(ws.headers))
     ws.text("headers")
@@ -486,12 +486,12 @@ def handshake(local, checks):
     differs = {}
     for k in set(sh) | set(ph):
         # Each request's own: its id, its place in a chain of calls, its vouch.
-        if k in ("sec-websocket-key", "sec-websocket-version", "sec-websocket-protocol", "upgrade", "connection", "x-vercel-id", "x-forkrail-visitor", "x-forkrail-request-id", "x-forkrail-loop"):
+        if k in ("sec-websocket-key", "sec-websocket-version", "sec-websocket-protocol", "upgrade", "connection", "x-vercel-id", "x-orbit-visitor", "x-orbit-request-id", "x-orbit-loop"):
             continue
         if sh.get(k) != ph.get(k):
             differs[k] = (sh.get(k), ph.get(k))
     checks.ok("app: every other header as a plain request's (forwarded, geo, host)", not differs, str(differs))
-    checks.ok("app: its own request id, as a plain request has", sh.get("x-forkrail-request-id") == ws.h("x-forkrail-request-id") and ("x-vercel-id" in sh) == ("x-vercel-id" in ph), f"{sh.get('x-forkrail-request-id')} {ws.h('x-forkrail-request-id')} {sh.get('x-vercel-id')} {ph.get('x-vercel-id')}")
+    checks.ok("app: its own request id, as a plain request has", sh.get("x-orbit-request-id") == ws.h("x-orbit-request-id") and ("x-vercel-id" in sh) == ("x-vercel-id" in ph), f"{sh.get('x-orbit-request-id')} {ws.h('x-orbit-request-id')} {sh.get('x-vercel-id')} {ph.get('x-vercel-id')}")
     checks.ok("app: Upgrade: websocket, Connection: Upgrade", sh.get("upgrade") == "websocket" and (sh.get("connection") or "").lower() == "upgrade", str(sh))
     ws.end()
 
@@ -530,11 +530,11 @@ def frames(local, checks):
 def refusals(local, checks):
     ws = WS(local.port, "alpha.test", "/refuse")
     checks.ok("refused: the app's 403 and its body", ws.status == 403 and ws.body == b"no, sir" and ws.h("x-app") == "refused", f"{ws.status} {ws.body!r} {ws.headers}")
-    checks.ok("refused: the router's request id on it", bool(ws.h("x-forkrail-request-id")), str(ws.headers))
+    checks.ok("refused: the router's request id on it", bool(ws.h("x-orbit-request-id")), str(ws.headers))
     ws.end()
     ws = WS(local.port, "alpha.test", "/page")
     checks.ok("a page: the app's 200 and its body, as sent", ws.status == 200 and ws.body == b"just a page." and ws.h("x-app") == "page", f"{ws.status} {ws.body!r} {ws.headers}")
-    checks.ok("a page: the platform's carrier header never shows", not any(k.startswith("x-forkrail-answer") for k in ws.headers), str(ws.headers))
+    checks.ok("a page: the platform's carrier header never shows", not any(k.startswith("x-orbit-answer") for k in ws.headers), str(ws.headers))
     ws.end()
     ws = WS(local.port, "alpha.test", "/blocked")
     checks.ok("firewall: a rule denying the path refuses the upgrade (403), as any request", ws.status == 403, f"{ws.status} {ws.body!r}")
@@ -762,7 +762,7 @@ def seats(checks, port, tunnel_port, keep):
     if not loopbacks():
         print("SKIP  seats: needs loopback addresses besides 127.0.0.1 (see loopbacks())")
         return
-    local = Local(port, tunnel_port, env={"FORKRAIL_SOCKETS_MAX": "16"})
+    local = Local(port, tunnel_port, env={"ORBIT_SOCKETS_MAX": "16"})
     held = []
     sources = (f"127.0.0.{n}" for n in itertools.cycle(range(30, 100)))
 
@@ -855,7 +855,7 @@ def addresses(checks, port, tunnel_port, keep):
     if not loopbacks():
         print("SKIP  addresses: needs loopback addresses besides 127.0.0.1 (see loopbacks())")
         return
-    local = Local(port, tunnel_port, env={"FORKRAIL_SOCKETS_MAX": "16"}, more=("c1", "c2", "c3", "c4", "c5"))
+    local = Local(port, tunnel_port, env={"ORBIT_SOCKETS_MAX": "16"}, more=("c1", "c2", "c3", "c4", "c5"))
     office, other = "127.0.0.21", "127.0.0.22"
     held = []
     try:
@@ -943,7 +943,7 @@ def edge_config(checks, port, tunnel_port, keep):
     held = []
 
     def reads(host, path):
-        ws = WS(local.port, host, path, {"x-forkrail-edge-config": store + "=forged"}, timeout=10)
+        ws = WS(local.port, host, path, {"x-orbit-edge-config": store + "=forged"}, timeout=10)
         held.append(ws)
         ws.text("edge-config:" + store)
         kept = json.loads(ws.message()[1])
@@ -1008,9 +1008,9 @@ def stalled_downloads(checks, port, tunnel_port, keep):
     for others, nor what they leave unread hold up their instance (one of 50 requests at once here,
     the most it takes)."""
     size = 30 << 20
-    whole = b"forkrail" * (size // 8)
+    whole = b"orbit" * (size // 8)
     # A smaller buffer than a box's 512 MB, so fewer visitors and less memory show the same.
-    local = Local(port, tunnel_port, env={"FORKRAIL_BUFFER_TOTAL_BYTES": str(64 << 20)}, more=("solo", "bystander"), max_inflight=50)
+    local = Local(port, tunnel_port, env={"ORBIT_BUFFER_TOTAL_BYTES": str(64 << 20)}, more=("solo", "bystander"), max_inflight=50)
     stalled = []
     try:
         for _ in range(40):
@@ -1086,7 +1086,7 @@ def small_pieces(checks, port, tunnel_port, keep):
 
 def one_address(checks, port, tunnel_port, keep):
     """Open sockets count among the connections one address may have open, as long as they're open."""
-    local = Local(port, tunnel_port, env={"FORKRAIL_SHIELD_CONNECTIONS": "20"})
+    local = Local(port, tunnel_port, env={"ORBIT_SHIELD_CONNECTIONS": "20"})
     held = []
 
     def open_until_refused():
@@ -1200,7 +1200,7 @@ def pressure(checks, port, tunnel_port, keep):
     # The visitors here are on this box too: their own receive buffers (about 300 pages for 40)
     # stay until they're read, so the mark sits above them.
     mark = tcp_pages() + 600
-    local = Local(port, tunnel_port, env={"FORKRAIL_SOCKETS_TCP_PAGES": str(mark)})
+    local = Local(port, tunnel_port, env={"ORBIT_SOCKETS_TCP_PAGES": str(mark)})
     stalled = []
     try:
         mate = WS(local.port, "beta.test", "/keeps-up", timeout=10)
@@ -1250,7 +1250,7 @@ def pressure(checks, port, tunnel_port, keep):
             w.end()
         local.stop(keep or checks.failed > 0)
     # A mark of 0 pages: always past it. Every upgrade is refused, pages answer.
-    local = Local(port, tunnel_port, env={"FORKRAIL_SOCKETS_TCP_PAGES": "0"})
+    local = Local(port, tunnel_port, env={"ORBIT_SOCKETS_TCP_PAGES": "0"})
     try:
         time.sleep(2)
         ws = WS(local.port, "alpha.test", "/while-short")

@@ -1,5 +1,5 @@
 //! Go and Rust web servers: a program the project builds that listens on `PORT`, run on Lambda's
-//! `provided.al2023` with forkrail's runtime as its `bootstrap` (crates/runtime, `app.rs`: a
+//! `provided.al2023` with orbit's runtime as its `bootstrap` (crates/runtime, `app.rs`: a
 //! program without a shim).
 //!
 //! - **Go:** a `go.mod` at the project's top and a `main` package there (or the one under `cmd/`),
@@ -10,9 +10,9 @@
 //!   A server's builder has a compiler for the very system its apps run on, and uses `cargo build`.
 //!
 //! Vercel's own Go and Rust support is a function per file in `api/` (`api/*.go`, `api/*.rs`):
-//! that's forkrail's C18, refused here by name until then.
+//! that's orbit's C18, refused here by name until then.
 //!
-//! The program goes into the package at `app/.forkrail/<name>`, beside the project's own files
+//! The program goes into the package at `app/.orbit/<name>`, beside the project's own files
 //! (templates and the like that it reads from its working directory), which leave out the build's
 //! output (`target/`).
 
@@ -26,10 +26,10 @@ use crate::buildlog::{self, BuildLog};
 use crate::place::{in_servers_builder, processor};
 use crate::vercel::Language;
 
-/// Where in the app's folder the program goes. The runtime runs `FORKRAIL_APP_ENTRY`, relative to
+/// Where in the app's folder the program goes. The runtime runs `ORBIT_APP_ENTRY`, relative to
 /// it, as a program when it has no extension the shims run.
-pub const BIN_DIR: &str = ".forkrail";
-/// The Lambda runtime Go and Rust run on: Amazon Linux 2023, whose `bootstrap` is forkrail's runtime.
+pub const BIN_DIR: &str = ".orbit";
+/// The Lambda runtime Go and Rust run on: Amazon Linux 2023, whose `bootstrap` is orbit's runtime.
 pub const RUNTIME: &str = "provided.al2023";
 /// Amazon Linux 2023's glibc, which a Rust program built away from it must not need more of.
 const GLIBC: &str = "2.34";
@@ -97,7 +97,7 @@ fn go(dir: &Path) -> Result<Server> {
         [] if has_go_files(&dir.join("api")) => bail!(
             "Go functions in api/ (Vercel's `api/*.go`, one function a file) aren't supported yet; a Go web server is: a `main` package at the project's top that listens on PORT"
         ),
-        [] => bail!("go.mod, but no `main` package at the project's top or under cmd/: forkrail runs a Go web server that listens on PORT"),
+        [] => bail!("go.mod, but no `main` package at the project's top or under cmd/: orbit runs a Go web server that listens on PORT"),
         many => bail!("{} are all `main` packages: keep one under cmd/, or put the server's at the project's top", many.join(", ")),
     }
 }
@@ -204,7 +204,7 @@ fn rust(dir: &Path) -> Result<Server> {
             [] if has_rust_files(&dir.join("api")) => bail!(
                 "Rust functions in api/ (Vercel's `api/*.rs`, one function a file) aren't supported yet; a Rust web server is: a binary (src/main.rs) that listens on PORT"
             ),
-            [] => bail!("Cargo.toml has no binary (src/main.rs or [[bin]]): forkrail runs a Rust web server that listens on PORT"),
+            [] => bail!("Cargo.toml has no binary (src/main.rs or [[bin]]): orbit runs a Rust web server that listens on PORT"),
             many => bail!("Cargo.toml has binaries {}: say which serves with `default-run` in [package]", many.join(", ")),
         },
     };
@@ -278,7 +278,7 @@ pub fn build_rust_bins(dir: &Path, bins: &[String], cache: &Path, env: &BTreeMap
         env.entry("CARGO_HOME".to_owned()).or_insert_with(|| cache.join("cargo-home").display().to_string());
     }
     // The builder has its C compiler (zig's; a server's builder, GCC) for Cargo alone.
-    if let Some(cc) = std::env::var_os("FORKRAIL_RUST_CC").filter(|d| Path::new(d).is_dir()) {
+    if let Some(cc) = std::env::var_os("ORBIT_RUST_CC").filter(|d| Path::new(d).is_dir()) {
         let path = std::env::var_os("PATH").unwrap_or_default();
         let joined = std::env::join_paths(std::iter::once(PathBuf::from(cc)).chain(std::env::split_paths(&path)))?;
         env.insert("PATH".to_owned(), joined.to_string_lossy().into_owned());
@@ -359,7 +359,7 @@ mod tests {
     use super::*;
 
     fn project(files: &[(&str, &str)]) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("forkrail-native-{}", forkrail_common::random_hex(6)));
+        let dir = std::env::temp_dir().join(format!("orbit-native-{}", orbit_common::random_hex(6)));
         for (name, text) in files {
             let path = dir.join(name);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -374,7 +374,7 @@ mod tests {
     fn go_servers() {
         let root = project(&[("go.mod", "module github.com/ada/shop-api\n\ngo 1.25\n"), ("main.go", MAIN), ("main_test.go", "package main\n")]);
         let server = detect(&root).unwrap().unwrap();
-        assert_eq!((server.language, server.target.as_str(), server.entry()), (Language::Go, ".", ".forkrail/shop-api".to_owned()));
+        assert_eq!((server.language, server.target.as_str(), server.entry()), (Language::Go, ".", ".orbit/shop-api".to_owned()));
         let cmd = project(&[("go.mod", "module shop\n"), ("cmd/api/main.go", MAIN), ("cmd/tool/x.go", "package tool\n"), ("internal/db/db.go", "package db\n")]);
         assert_eq!(detect(&cmd).unwrap().unwrap().target, "./cmd/api");
         let known = project(&[("go.mod", "module shop\n"), ("cmd/server/main.go", MAIN), ("cmd/worker/main.go", MAIN)]);
@@ -392,7 +392,7 @@ mod tests {
     fn rust_servers() {
         let one = project(&[("Cargo.toml", "[package]\nname = \"rust-axum\"\nversion = \"0.1.0\"\n"), ("src/main.rs", "fn main() {}")]);
         let server = detect(&one).unwrap().unwrap();
-        assert_eq!((server.language, server.target.as_str(), server.entry()), (Language::Rust, "rust-axum", ".forkrail/rust-axum".to_owned()));
+        assert_eq!((server.language, server.target.as_str(), server.entry()), (Language::Rust, "rust-axum", ".orbit/rust-axum".to_owned()));
         let many = project(&[("Cargo.toml", "[package]\nname = \"shop\"\n"), ("src/main.rs", ""), ("src/bin/migrate.rs", "")]);
         assert!(format!("{:#}", detect(&many).unwrap_err()).contains("default-run"));
         let chosen = project(&[("Cargo.toml", "[package]\nname = \"shop\"\ndefault-run = \"server\"\n\n[[bin]]\nname = \"server\"\npath = \"src/server.rs\"\n"), ("src/bin/migrate.rs", "")]);
