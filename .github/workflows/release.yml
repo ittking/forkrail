@@ -42,7 +42,7 @@ jobs:
           rustup toolchain install stable --profile minimal
           rustup override set stable
           CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 \
-            cargo build --locked --release -j 3 --bins -p forkrail-{cli,router,server,helper,builder,runtime}
+            cargo build --locked --release -j 3 --bins -p forkrail-cli -p forkrail-router -p forkrail-server -p forkrail-helper -p forkrail-builder -p forkrail-runtime
           bash deploy/release/linux-x64.sh "${{ steps.meta.outputs.version }}"
       - if: inputs.mode != 'verify'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
