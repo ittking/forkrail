@@ -44,6 +44,7 @@ use instant_acme::{
     OrderStatus, RetryPolicy,
 };
 use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tracing::{debug, info, warn};
 
 use crate::BoxError;
@@ -898,8 +899,19 @@ impl Answer {
     }
 }
 
-/// One query over UDP, without recursion, as an authoritative server answers it.
+/// One query without recursion, as an authoritative server answers it. UDP is tried first, then
+/// TCP: some networks allow queries to public resolvers but drop UDP/53 to other nameservers.
 async fn query(server: SocketAddr, name: &str, rtype: u16) -> Result<Answer, BoxError> {
+    match query_udp(server, name, rtype).await {
+        Ok(answer) => Ok(answer),
+        Err(udp) => query_tcp(server, name, rtype)
+            .await
+            .map_err(|tcp| format!("{server}: UDP: {udp}; TCP: {tcp}").into()),
+    }
+}
+
+/// One query over UDP, without recursion.
+async fn query_udp(server: SocketAddr, name: &str, rtype: u16) -> Result<Answer, BoxError> {
     let id = u16::from_str_radix(&forkrail_common::random_hex(2), 16)?;
     let socket = tokio::net::UdpSocket::bind("0.0.0.0:0").await?;
     socket.send_to(&make_query(id, name, rtype)?, server).await?;
@@ -911,6 +923,25 @@ async fn query(server: SocketAddr, name: &str, rtype: u16) -> Result<Answer, Box
             return Ok(parse_answer(id, &buf[..n])?);
         }
     }
+}
+
+/// One query over TCP (RFC 1035 section 4.2.2), without recursion. Each message carries a two-byte
+/// length, which lets answers that don't fit a UDP datagram through too.
+async fn query_tcp(server: SocketAddr, name: &str, rtype: u16) -> Result<Answer, BoxError> {
+    let id = u16::from_str_radix(&forkrail_common::random_hex(2), 16)?;
+    let query = make_query(id, name, rtype)?;
+    let mut stream = tokio::time::timeout(DNS_TIMEOUT, tokio::net::TcpStream::connect(server))
+        .await
+        .map_err(|_| "timed out connecting")??;
+    let mut framed = Vec::with_capacity(2 + query.len());
+    framed.extend_from_slice(&(query.len() as u16).to_be_bytes());
+    framed.extend_from_slice(&query);
+    tokio::time::timeout(DNS_TIMEOUT, stream.write_all(&framed)).await.map_err(|_| "timed out sending")??;
+    let mut length = [0u8; 2];
+    tokio::time::timeout(DNS_TIMEOUT, stream.read_exact(&mut length)).await.map_err(|_| "timed out reading")??;
+    let mut response = vec![0u8; usize::from(u16::from_be_bytes(length))];
+    tokio::time::timeout(DNS_TIMEOUT, stream.read_exact(&mut response)).await.map_err(|_| "timed out reading")??;
+    Ok(parse_answer(id, &response)?)
 }
 
 fn make_query(id: u16, name: &str, rtype: u16) -> Result<Vec<u8>, String> {

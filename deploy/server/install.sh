@@ -154,7 +154,7 @@ cloud() {
 }
 
 fetch() {
-  url="${FORKRAIL_RELEASE_URL:-https://github.com/${FORKRAIL_REPO:-forkrail/forkrail}/releases/${FORKRAIL_VERSION:+download/v}${FORKRAIL_VERSION:-latest/download}/forkrail-server-linux-$arch.tar.gz}"
+  url="${FORKRAIL_RELEASE_URL:-https://github.com/${FORKRAIL_REPO:-ittking/forkrail}/releases/${FORKRAIL_VERSION:+download/v}${FORKRAIL_VERSION:-latest/download}/forkrail-server-linux-$arch.tar.gz}"
   mark step download
   echo "Downloading forkrail (about 260 MB)..."
   curl -fsSL --retry 3 "$url" -o "$tmp/release.tar.gz" || die "couldn't download ${url%%\?*}"

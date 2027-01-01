@@ -49,7 +49,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-REPO="${REPO:-forkrail/forkrail}"
+REPO="${REPO:-ittking/forkrail}"
 MAC_TARGETS="aarch64-apple-darwin x86_64-apple-darwin"
 LINUX_TARGETS="x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu"
 # Windows on Intel and AMD, and on Arm. Built with zig like Linux's, as .zip files (Windows opens

@@ -1760,7 +1760,7 @@ pub const LATEST_KEY: &str = "state/latest.json";
 
 impl ReleaseSource {
     pub(crate) fn configured(bucket: &str) -> Result<Self> {
-        let url = std::env::var("FORKRAIL_RELEASES").ok().filter(|u| !u.trim().is_empty()).unwrap_or_else(|| "https://github.com/forkrail/forkrail/releases".to_owned());
+        let url = std::env::var("FORKRAIL_RELEASES").ok().filter(|u| !u.trim().is_empty()).unwrap_or_else(|| "https://github.com/ittking/forkrail/releases".to_owned());
         let url = url.trim().trim_end_matches('/').to_owned();
         if let Some(rest) = url.strip_prefix("s3://") {
             let (b, prefix) = rest.split_once('/').unwrap_or((rest, ""));
@@ -2270,6 +2270,6 @@ mod tests {
         unsafe { std::env::set_var("FORKRAIL_RELEASES", "http://example.com/releases") };
         assert!(ReleaseSource::configured(bucket).is_err());
         unsafe { std::env::remove_var("FORKRAIL_RELEASES") };
-        assert!(matches!(ReleaseSource::configured(bucket).unwrap(), ReleaseSource::Https(ref u) if u == "https://github.com/forkrail/forkrail/releases"));
+        assert!(matches!(ReleaseSource::configured(bucket).unwrap(), ReleaseSource::Https(ref u) if u == "https://github.com/ittking/forkrail/releases"));
     }
 }

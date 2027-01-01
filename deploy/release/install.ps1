@@ -18,7 +18,7 @@
   # GitHub takes TLS 1.2 or newer; an older .NET under Windows PowerShell may not offer it unasked.
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-  $repo = if ($env:FORKRAIL_REPO) { $env:FORKRAIL_REPO } else { 'forkrail/forkrail' }
+  $repo = if ($env:FORKRAIL_REPO) { $env:FORKRAIL_REPO } else { 'ittking/forkrail' }
   $bin = if ($env:FORKRAIL_BIN) { $env:FORKRAIL_BIN } else { Join-Path $env:LOCALAPPDATA 'Programs\forkrail' }
   $bin = $bin.TrimEnd('\')
 

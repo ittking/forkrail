@@ -16,7 +16,7 @@
 set -eu
 
 main() {
-  REPO="${FORKRAIL_REPO:-forkrail/forkrail}"
+  REPO="${FORKRAIL_REPO:-ittking/forkrail}"
   BIN="${FORKRAIL_BIN:-$HOME/.local/bin}"
 
   os="$(uname -s)"

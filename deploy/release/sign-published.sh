@@ -11,7 +11,7 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-REPO="${REPO:-forkrail/forkrail}"
+REPO="${REPO:-ittking/forkrail}"
 
 log() { echo "==> $*" >&2; }
 die() { echo "$*" >&2; exit 1; }
