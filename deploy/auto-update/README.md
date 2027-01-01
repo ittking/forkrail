@@ -1,16 +1,28 @@
-# 发布 Linux x86_64 版本
+# 本地开发和预览
 
-1. 修改 `crates/cli/Cargo.toml` 中的版本号，例如从 `0.6.6` 升到 `0.6.7`。运行 `cargo metadata --format-version 1 >/dev/null` 更新锁文件，检查 `git diff Cargo.lock`。把源码、版本号和 Cargo.lock 一并合入 main。
-2. 打开 [Forkrail server release](https://github.com/ittking/forkrail/actions/workflows/release.yml)，点击 **Run workflow**，选 **main** 和 **publish**。也可以运行下方命令。普通推送不会上线。
-3. 查看 [Releases](https://github.com/ittking/forkrail/releases)。工作流先生成草稿，所有附件上传完成后才会设为 Latest。构建期间 main 有新提交会终止发布，请检查后重新运行。已有标签不会被覆盖。上传中断时先检查未发布的草稿，避免误发残缺版本。
+管理前端位于 web/，来自 forkrail/dashboard 的 57a57f1，独立许可和 NOTICE 保存在 web/。前后端变更一起提交到本仓库。建议在开发分支工作。使用 Node.js 24 或更新版本，在仓库根目录运行以下命令。
 
 ```sh
-gh workflow run release.yml -R ittking/forkrail --ref main -f mode=publish
+npm --prefix web ci
+FORKRAIL_DATA=sample npm --prefix web run dev -- --host 127.0.0.1 --strictPort
 ```
 
-`verify` 只运行更新逻辑测试和签名探测，`build` 编译并生成临时构建附件。只有 `publish` 发布新版。请勿手工创建没有签名附件的 Latest。
+打开 http://127.0.0.1:3040/ 。示例模式支持热更新，使用 Acme 数据，不加载香港服务器凭据。合并前运行 `npm --prefix web run typecheck` 和 `npm --prefix web test`。
 
-六个 Linux 程序和安装脚本来自 main。独立管理前端、基础文件系统、图片工具、工具清单及其许可说明固定使用 SHA-256 校验过的 v0.6.6 资产。升级这些依赖时请复核 `deploy/release/linux-x64.sh` 与第三方许可。此流程不生成 AWS、macOS、ARM 或 Windows 安装包。
+# 标签发布 Linux x86_64 版本
+
+1. 发布前修改 crates/cli/Cargo.toml 中的版本号，运行 `cargo metadata --format-version 1 >/dev/null` 更新 Cargo.lock 并检查差异。将版本号、锁文件和开发变更合入 main。
+2. 确认 main 最新提交为待发布版本，推送同名稳定版标签。以下以 0.6.7 为例。单独推送 main 不发布。
+
+```sh
+git switch main
+git pull --ff-only origin main
+git tag -a v0.6.7 -m "Forkrail 0.6.7"
+git push origin refs/tags/v0.6.7
+```
+
+3. 查看 [Actions](https://github.com/ittking/forkrail/actions)。标签任务调度 main 上的发布工作流。仅接受对应 main 最新提交、匹配 CLI 版本且高于 Latest 的 vX.Y.Z 标签。构建期间保持 main 不变。工作流测试前端、编译六个 Linux 程序、构建当前前端和图片工具、签名并上传草稿，完成后发布为 Latest。基础文件系统和工具清单取自校验过的 v0.6.6。目标为 Ubuntu 24.04 x86_64。
+4. 标签仍然匹配时，可在检查并处理残缺草稿后用 `gh workflow run release.yml -R ittking/forkrail --ref main -f mode=publish -f tag=v0.6.7` 重试。不覆盖已有正式包。verify 用固定工具测试前端打包和签名，build 执行完整构建，两者都不发布。
 
 production 环境仅允许 main 分支。环境密钥 FORKRAIL_RELEASE_KEY_PK8 保存 Base64 编码的 PKCS#8 发布私钥。构建任务只有读权限。签名任务使用固定摘要的 0.6.6 CLI，避免执行待发布的产物。保留 v0.6.6 附件。能修改 main 工作流的人员也可能使用发布密钥，请严格审查工作流变更。
 
