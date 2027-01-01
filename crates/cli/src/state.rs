@@ -401,6 +401,9 @@ pub struct GitLink {
     pub repo: String,
     /// The installation of the install's GitHub App that reaches it.
     pub installation_id: u64,
+    /// Workspace that owns this native link; absent for legacy Git.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workspace_id: Option<String>,
     pub production_branch: String,
     /// The folder of the repository that holds the project, when that isn't its top.
     #[serde(default, skip_serializing_if = "Option::is_none")]

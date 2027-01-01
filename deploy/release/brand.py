@@ -14,7 +14,8 @@ bundled = {'NOTICE', 'THIRD-PARTY-NOTICES.txt', 'package/LICENSE'}
 
 
 def check(name, stream=None, depth=0):
-    if legacy.search(name.encode()):
+    # tarfile preserves undecodable path bytes via surrogateescape.
+    if legacy.search(name.encode('utf-8', errors='surrogateescape')):
         raise ValueError(f'Legacy name in path: {name}')
     if stream is None:
         return

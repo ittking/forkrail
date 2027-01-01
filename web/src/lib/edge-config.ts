@@ -147,12 +147,12 @@ export function checkEdgeConfigOp(d: unknown): EdgeConfigOp {
     case 'token_delete':
       return { op, id, token: text(o, 'token', TOKEN_ID, 'token id') }
     case 'connect': {
-      const project = text(o, 'project', PROJECT, 'project name')
+      const project = text(o, 'project', PROJECT, 'app name')
       const env = o.env === undefined || o.env === null || o.env === '' ? undefined : text(o, 'env', ENV, 'env var name')
       return env ? { op, id, project, env } : { op, id, project }
     }
     case 'disconnect':
-      return { op, id, project: text(o, 'project', PROJECT, 'project name') }
+      return { op, id, project: text(o, 'project', PROJECT, 'app name') }
     case 'version':
     case 'restore':
       return { op, id, digest: text(o, 'digest', DIGEST, 'version') }

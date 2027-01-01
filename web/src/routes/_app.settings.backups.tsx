@@ -1,7 +1,7 @@
 import { localizeError } from '#/i18n/errors'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, useLoaderData } from '@tanstack/react-router'
 import { useQueryClient, useSuspenseQuery } from '#/lib/react-query'
 import { CircleX, KeyRound, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -26,8 +26,10 @@ export const Route = createFileRoute('/_app/settings/backups')({
 
 function BackupsPage() {
   const { t: tr } = useTranslation()
+  const local = useLoaderData({ from: '__root__' })?.localConsole
   const role = useSuspenseQuery(q.shell()).data.user.role
   if (role !== 'Owner') return <SettingCard title={tr('settings.backups')} description={tr('settings.allOfThisServerEncryptedTo')} hint={tr('settings.onlyAnOwnerOfTheTeam')} />
+  if (local) return <LocalBackupStatus />
   return <BackupsSettings />
 }
 
@@ -304,6 +306,21 @@ function KeptCard({ backups }: { backups: Backups }) {
           )
         })}
       </ul>
+    </SettingCard>
+  )
+}
+
+function LocalBackupStatus() {
+  const { i18n } = useTranslation()
+  const zh = i18n.language.startsWith('zh')
+  return (
+    <SettingCard
+      title={zh ? '本地数据与备份' : 'Local data and backups'}
+      description={zh ? '本机使用持久化 SQLite 存储，未启用自动备份。' : 'This local console uses persistent SQLite storage. Automatic backups are disabled.'}
+      hint={zh ? '备份文件包含密钥，请加密保存。' : 'Encrypt the backup because it includes keys.'}
+    >
+      <p className="text-sm">{zh ? '手动备份前先停止本地预览，再完整复制以下目录。' : 'Stop the local preview before copying this entire directory.'}</p>
+      <code className="mt-3 block break-all rounded-lg bg-muted p-3 text-sm">~/.config/orbit-local/</code>
     </SettingCard>
   )
 }

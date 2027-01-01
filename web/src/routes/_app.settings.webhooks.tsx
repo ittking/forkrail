@@ -81,7 +81,7 @@ function Webhooks() {
       />
 
       {data.webhooks.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed px-6 py-12 text-center">
+        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed px-6 py-12 text-center">
           <WebhookIcon className="size-5 text-subtle" />
           <p className="text-sm text-muted-foreground">{tr('settings.noWebhooksYet')}</p>
         </div>
@@ -161,7 +161,7 @@ function WebhookCard({ w, now, onEdit, onDelete }: { w: Webhook; now: number; on
   }
 
   return (
-    <section className="overflow-hidden rounded-2xl bg-card shadow-card">
+    <section className="overflow-hidden rounded-xl bg-card shadow-card">
       <div className="flex items-start gap-3 px-5 py-4">
         <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-muted">
           <WebhookIcon className="size-4 text-muted-foreground" />

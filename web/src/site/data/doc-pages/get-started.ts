@@ -63,7 +63,7 @@ export const GET_STARTED_PAGES: DocPage[] = [
     "category": "Get started",
     "title": "Quickstart",
     "summary": "Install Orbit on one VPS, sign in, and deploy a preview before releasing to production.",
-    "description": "Set up a Linux VPS, verify the dashboard, and deploy and check your first Orbit project.",
+    "description": "Set up a Linux VPS, verify the dashboard, and deploy and check your first Orbit app.",
     "sections": [
       {
         "id": "before-you-start",
@@ -105,7 +105,7 @@ export const GET_STARTED_PAGES: DocPage[] = [
           },
           {
             "type": "p",
-            "text": "Run these from a project folder. Open the preview URL and check the build and runtime logs before running the production command."
+            "text": "Run these from an app folder. Open the preview URL and check the build and runtime logs before running the production command."
           },
           {
             "type": "code",
@@ -266,7 +266,7 @@ export const GET_STARTED_PAGES: DocPage[] = [
         "blocks": [
           {
             "type": "p",
-            "text": "The process starts when needed and can serve additional requests. Set the project’s limits under [Function settings](/docs/functions). CPU and memory are shared with the rest of the VPS; see [Busy times and builds](/docs/server-busy)."
+            "text": "The process starts when needed and can serve additional requests. Set the app’s limits under [Function settings](/docs/functions). CPU and memory are shared with the rest of the VPS; see [Busy times and builds](/docs/server-busy)."
           }
         ]
       },
@@ -278,7 +278,7 @@ export const GET_STARTED_PAGES: DocPage[] = [
             "type": "list",
             "items": [
               "The build service runs builds on the VPS by default. A GitHub repository can opt into [GitHub builds](/docs/server-busy#github).",
-              "Use [project disks and Postgres](/docs/server-data) for persistent application data and [resource monitoring](/docs/logs-and-observability#resources) to see how the server is doing."
+              "Use [app disks and Postgres](/docs/server-data) for persistent application data and [resource monitoring](/docs/logs-and-observability#resources) to see how the server is doing."
             ]
           }
         ]
@@ -299,7 +299,7 @@ export const GET_STARTED_PAGES: DocPage[] = [
     "slug": "moving-from-vercel",
     "category": "Get started",
     "title": "Moving from Vercel",
-    "summary": "Move one project at a time. Verify an Orbit preview, migrate the data, and switch the production domain only after the VPS is ready.",
+    "summary": "Move one app at a time. Verify an Orbit preview, migrate the data, and switch the production domain only after the VPS is ready.",
     "description": "Audit your Vercel configuration, migrate environment variables and data, test a preview, and plan the DNS cutover.",
     "sections": [
       {
@@ -314,7 +314,7 @@ export const GET_STARTED_PAGES: DocPage[] = [
       },
       {
         "id": "steps",
-        "title": "Move a project",
+        "title": "Move an app",
         "blocks": [
           {
             "type": "list",
@@ -352,7 +352,7 @@ export const GET_STARTED_PAGES: DocPage[] = [
     "slug": "vercel-differences",
     "category": "Get started",
     "title": "Differences from Vercel",
-    "summary": "Orbit supports familiar deployment and configuration workflows on a VPS you operate. Check the features that behave differently before moving a project.",
+    "summary": "Orbit supports familiar deployment and configuration workflows on a VPS you operate. Check the features that behave differently before moving an app.",
     "description": "Compare Git previews, routing, compute capacity, observability, and operation of a self-hosted VPS installation.",
     "sections": [
       {

@@ -75,7 +75,7 @@ export const DRAINS_PAGE: DocPage = {
   category: 'Monitor',
   title: 'Drains',
   seoTitle: 'Drains: send logs and analytics to your own endpoint',
-  summary: 'Send a project’s logs or Web Analytics events to your own HTTPS endpoint as they happen. Records use Vercel’s drain format, so receivers written for Vercel’s drains work unchanged.',
+  summary: 'Send an app’s logs or Web Analytics events to your own HTTPS endpoint as they happen. Records use Vercel’s drain format, so receivers written for Vercel’s drains work unchanged.',
   description: "Configure log and Web Analytics drains on an Orbit VPS. Review record formats, signing, delivery retries and limits.",
   sections: [
     {
@@ -84,7 +84,7 @@ export const DRAINS_PAGE: DocPage = {
       blocks: [
         {
           type: 'p',
-          text: 'A drain belongs to a project. It sends one type of data to one endpoint, within a few seconds of it happening, as HTTPS POST requests of up to 1 MB each.',
+          text: 'A drain belongs to an app. It sends one type of data to one endpoint, within a few seconds of it happening, as HTTPS POST requests of up to 1 MB each.',
         },
         {
           type: 'table',
@@ -103,7 +103,7 @@ export const DRAINS_PAGE: DocPage = {
         {
           type: 'steps',
           items: [
-            { title: 'Open the project’s settings', text: 'Go to **Settings → Drains** and choose **Add drain**.' },
+            { title: 'Open the app’s settings', text: 'Go to **Settings → Drains** and choose **Add drain**.' },
             { title: 'Choose the data', text: '**Logs** or **Web Analytics**.' },
             { title: 'Configure it', text: 'Pick the sources (for logs), the environments, and a sampling rate if you don’t need everything.' },
             { title: 'Set the destination', text: 'Your endpoint’s HTTPS URL, JSON or NDJSON, gzip if your endpoint takes it, and any headers it needs. Put an API key in a header rather than the URL: header values are kept encrypted.' },
@@ -181,7 +181,7 @@ export const DRAINS_PAGE: DocPage = {
             'Answer with any 2xx status within 15 seconds.',
             'A request that gets no answer, a 408, a 429 or a 5xx is sent again after 1 second, then after 5. After that it’s dropped and shown on the drain as failing.',
             'If your endpoint falls behind, up to 16 MB waits for it. Records past that are dropped and counted on the drain.',
-            'A drain whose endpoint is served by the same project sends nothing, so it can’t loop.',
+            'A drain whose endpoint is served by the same app sends nothing, so it can’t loop.',
             'Endpoints must be public: private and internal addresses are refused.',
           ],
         },
@@ -195,7 +195,7 @@ export const DRAINS_PAGE: DocPage = {
           type: 'table',
           headers: ['', 'Limit'],
           rows: [
-            ['Drains', `${MAX_DRAINS} a project`],
+            ['Drains', `${MAX_DRAINS} per app`],
             ['Custom headers', `${MAX_HEADERS} a drain`],
             ['Request size', 'Up to 1 MB'],
           ],

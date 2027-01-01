@@ -41,8 +41,12 @@ const ms = (param: string) => `fromUnixTimestamp64Milli({${param}:Int64}, 'UTC')
  * `since` (a param's name). `event` and `flag` keep the visitors who sent that
  * event, or whose events carried that flag, in the same window.
  */
+function projectPredicate(project: Params[string]) {
+  return Array.isArray(project) ? 'IN {project:Array(String)}' : '= {project:String}'
+}
+
 function conditions(filters: WebFilters, p: Params, since: string, skip: WebDimension[] = []) {
-  const scope = (a: string) => `${a}.project = {project:String} AND ({env:String} = 'all' OR ${a}.environment = {env:String}) AND ${a}.time >= ${ms(since)}`
+  const scope = (a: string) => `${a}.project ${projectPredicate(p.project)} AND ({env:String} = 'all' OR ${a}.environment = {env:String}) AND ${a}.time >= ${ms(since)}`
   const out = [scope('w')]
   for (const d of COLUMNS) {
     const v = filters[d]
@@ -76,7 +80,7 @@ function viewMatches(filters: WebFilters, p: Params) {
 
 const TOP_LIST = "SETTINGS max_rows_to_group_by = 200000, group_by_overflow_mode = 'any'"
 
-export async function webStats(project: string, range: WebRange, env: WebEnv, filters: WebFilters, now: number): Promise<WebStats> {
+export async function webStats(project: string | string[], range: WebRange, env: WebEnv, filters: WebFilters, now: number): Promise<WebStats> {
   const { bucketMs, count, from, previousFrom } = webWindow(range, now)
   const series: WebStats['series'] = Array.from({ length: count }, (_, i) => ({ t: from + i * bucketMs, visitors: 0, views: 0, bounce: null }))
   const empty: WebStats = {
@@ -115,7 +119,7 @@ export async function webStats(project: string, range: WebRange, env: WebEnv, fi
   const pairs = COLUMNS.map((d) => `('${d}', CAST(w.${d}, 'String'))`).join(', ')
 
   const [first, totals, points, sessions, lists, events, flags, properties] = await Promise.all([
-    query<{ t: number }>(`SELECT toUnixTimestamp64Milli(w.time) AS t FROM orbit.web_events AS w WHERE w.project = {project:String} ORDER BY w.time LIMIT 1`, {
+    query<{ t: number }>(`SELECT toUnixTimestamp64Milli(w.time) AS t FROM orbit.web_events AS w WHERE w.project ${projectPredicate(project)} ORDER BY w.time LIMIT 1`, {
       project,
     }),
     query<{ visitors: number; views: number; prev_visitors: number; prev_views: number }>(

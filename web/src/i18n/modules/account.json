@@ -236,8 +236,8 @@
     "应用磁盘即将用满"
   ],
   "notifyHint_app_disk_full": [
-    "Less than a tenth of a project’s own disk is left, and again when it’s full. It says how to make it larger.",
-    "项目的磁盘空间剩余不足十分之一时会通知，空间用尽时会再次通知，并提供扩容说明。"
+    "Less than a tenth of an app’s own disk is left, and again when it’s full. It says how to make it larger.",
+    "应用的磁盘空间剩余不足十分之一时会通知，空间用尽时会再次通知，并提供扩容说明。"
   ],
   "notifyLabel_backup_failed": [
     "Backup failed",
@@ -252,8 +252,8 @@
     "访问量过高"
   ],
   "notifyHint_app_busy": [
-    "The server had no time for some visitors of an app and asked them to try again. At most every six hours for each project.",
-    "服务器暂时无法处理应用的部分访问请求，已请访客重试。每个项目最多每六小时通知一次。"
+    "The server had no time for some visitors of an app and asked them to try again. At most every six hours for each app.",
+    "服务器暂时无法处理应用的部分访问请求，已请访客重试。每个应用最多每六小时通知一次。"
   ],
   "notifyLabel_overflow_failed": [
     "Other address doesn’t answer",
@@ -424,8 +424,8 @@
     "归档"
   ],
   "blurKind_p": [
-    "Projects",
-    "项目"
+    "Apps",
+    "应用"
   ],
   "blurHint_p": [
     "Names, titles, icons and screenshots",
@@ -504,8 +504,8 @@
     "演示数据"
   ],
   "demoDescription": [
-    "Show this dashboard to others while keeping its real names private. Project names, domains, addresses, people and repositories use the same made-up names each time, including in the address bar and tab titles. Requests, latency, errors and analytics stay real.",
-    "向他人展示控制台时隐藏真实名称。项目名称、域名、地址、人员和仓库都会使用固定的虚构名称，地址栏和标签页标题也会替换。请求、延迟、错误和分析数据仍是真实数据。"
+    "Show this dashboard to others while keeping its real names private. App names, domains, addresses, people and repositories use the same made-up names each time, including in the address bar and tab titles. Requests, latency, errors and analytics stay real.",
+    "向他人展示控制台时隐藏真实名称。应用名称、域名、地址、人员和仓库都会使用固定的虚构名称，地址栏和标签页标题也会替换。请求、延迟、错误和分析数据仍是真实数据。"
   ],
   "demoPersistence": [
     "Set for this browser. It stays on through reloads and new tabs until you turn it off here, with the tag in the top bar, or with H.",
@@ -600,8 +600,8 @@
     "所有页面（侧栏、菜单和对话框）"
   ],
   "blurProjectPage": [
-    "a project's {{page}} page",
-    "项目的{{page}}页面"
+    "an app's {{page}} page",
+    "应用的{{page}}页面"
   ],
   "blurDashboardPage": [
     "the {{page}} page",
@@ -680,8 +680,8 @@
     "人员"
   ],
   "demoKind_p": [
-    "Project",
-    "项目"
+    "App",
+    "应用"
   ],
   "demoKind_d": [
     "Domain",

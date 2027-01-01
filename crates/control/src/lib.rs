@@ -253,6 +253,8 @@ enum Request {
     GitFolders {
         repo: String,
         #[serde(default)]
+        workspace_repo: Option<[u64; 2]>,
+        #[serde(default)]
         branch: Option<String>,
     },
     /// Connect a project to a repository (`owner/name`): its pushes deploy from then on, `branch`
@@ -266,8 +268,9 @@ enum Request {
         root: Option<String>,
         #[serde(default)]
         workspace: bool,
+        workspace_guard: Option<connect::scoped::Guard>,
     },
-    GitDisconnect { project: String },
+    GitDisconnect { project: String, workspace_guard: Option<connect::scoped::Guard> },
     /// Make the install's GitHub App, on a server of one's own (elsewhere `orbit git setup`
     /// does, on its user's machine).
     GitApp {
@@ -332,6 +335,9 @@ enum Request {
         /// owner's push (connect::push_refused); without this, nobody's.
         #[serde(default)]
         pusher_role: Option<String>,
+        workspace_guard: Option<connect::scoped::Guard>,
+        #[serde(default)]
+        require_branch_head: bool,
     },
     /// A branch of a project's connected repository was deleted: its previews go, and its
     /// `<project>-git-<branch>` host with them.
@@ -568,6 +574,13 @@ pub async fn handle(ctx: &Ctx, payload: Value, request: &str) -> Value {
     }
 }
 
+fn reject_unscoped_workspace_git(project: &str, actor: Option<&str>) -> Result<()> {
+    if connect::scoped::project_id(project) || actor.is_some_and(|a| a.starts_with("workspace:")) {
+        anyhow::bail!("workspace Git requires a scoped request");
+    }
+    Ok(())
+}
+
 async fn run(ctx: &Ctx, request: Request, actor: Option<&str>, via: Via) -> Result<Value> {
     Ok(match request {
         Request::Promote { id, preview_env } => json!(deploy::promote(ctx, &id, preview_env, actor, via).await?),
@@ -657,14 +670,32 @@ async fn run(ctx: &Ctx, request: Request, actor: Option<&str>, via: Via) -> Resu
         Request::SourceList { id } => json!(source::list(ctx, &id).await?),
         Request::SourceFile { id, path } => json!(source::file(ctx, &id, &path).await?),
         Request::GitRepos { query, fresh } => json!(github(ctx).await?.repos(query.as_deref(), fresh).await?),
-        Request::GitFolders { repo, branch } => json!(github(ctx).await?.folders(&repo, branch.as_deref()).await?),
-        Request::GitConnect { project, repo, branch, root, workspace } => {
+        Request::GitFolders { repo, branch, workspace_repo } => {
             let api = github(ctx).await?;
-            let link = connect::connect(ctx, &api, Connect { project: project.clone(), repo, branch, root, workspace, actor: actor.map(str::to_owned) }).await?;
+            if let Some([repository_id, installation_id]) = workspace_repo {
+                let folders = api.workspace_folders(&repo, branch.as_deref(), repository_id, installation_id).await?;
+                json!({"workspace_repo": [repository_id, installation_id], "folders": folders})
+            } else {
+                json!(api.folders(&repo, branch.as_deref()).await?)
+            }
+        }
+        Request::GitConnect { project, repo, branch, root, workspace, workspace_guard } => {
+            let request = Connect { project: project.clone(), repo, branch, root, workspace, actor: actor.map(str::to_owned) };
+            let link = if let Some(guard) = &workspace_guard {
+                connect::scoped::connect(ctx, guard, request, async || github(ctx).await).await?
+            } else {
+                reject_unscoped_workspace_git(&project, actor)?;
+                connect::connect(ctx, github(ctx).await?.as_ref(), request).await?
+            };
             json!({"project": project, "git": link})
         }
-        Request::GitDisconnect { project } => {
-            let was = connect::disconnect(ctx, &project).await?;
+        Request::GitDisconnect { project, workspace_guard } => {
+            let was = if let Some(guard) = &workspace_guard {
+                Some(connect::scoped::disconnect(ctx, &project, guard, actor).await?)
+            } else {
+                reject_unscoped_workspace_git(&project, actor)?;
+                connect::disconnect(ctx, &project).await?
+            };
             json!({"project": project, "was": was.map(|link| link.repo)})
         }
         Request::GitApp { op } => {
@@ -676,6 +707,7 @@ async fn run(ctx: &Ctx, request: Request, actor: Option<&str>, via: Via) -> Resu
             if let Some(slug) = &framework {
                 Change { framework: Some(Some(slug.clone())), ..Default::default() }.check()?;
             }
+            reject_unscoped_workspace_git(&project, actor)?;
             let api = github(ctx).await?;
             let build = orbit_cli::build_settings::BuildSettings { build_command, install_command, output_directory };
             json!(connect::create(ctx, &api, Create { project, repo, branch, root, workspace, env, actor: actor.map(str::to_owned), framework, build }).await?)
@@ -688,32 +720,48 @@ async fn run(ctx: &Ctx, request: Request, actor: Option<&str>, via: Via) -> Resu
             json!({"id": id, "project": rec.project, "removed": true})
         }
         Request::ProjectNew { project, template } => json!(templates::create(ctx, templates::New { project, template, actor: actor.map(str::to_owned) }).await?),
-        Request::GitPush { project, repo_id, branch, sha, before, pusher, pusher_role } => {
-            let api = github(ctx).await?;
+        Request::GitPush { project, repo_id, branch, sha, before, pusher, pusher_role, workspace_guard, require_branch_head } => {
             // All zeros is how GitHub says a branch is new.
             let before = before.filter(|b| b.bytes().any(|c| c != b'0'));
             let pusher_role = pusher_role.filter(|r| matches!(r.as_str(), "owner" | "member" | "developer" | "viewer"));
             let push = Push { project: project.clone(), repo_id, branch, sha: Some(sha), before, pusher, hook: None, no_cache: false, webhook: true, pusher_role };
-            match connect::pushed(ctx, &api, push).await? {
+            let pushed = if let Some(guard) = &workspace_guard {
+                if !require_branch_head {
+                    anyhow::bail!("workspace Git push requires branch-head validation");
+                }
+                connect::scoped::push(ctx, guard, push, actor, async || github(ctx).await).await?
+            } else {
+                reject_unscoped_workspace_git(&project, actor)?;
+                if require_branch_head {
+                    anyhow::bail!("branch-head validation requires workspace Git authorization");
+                }
+                connect::pushed(ctx, github(ctx).await?.as_ref(), push).await?
+            };
+            match pushed {
                 Pushed::Started(started) => json!({"id": started.id, "project": started.project, "target": started.target, "urls": [started.url], "building": true}),
                 Pushed::Skipped(why) => json!({"project": project, "skipped": why}),
             }
         }
         Request::DeployHooks { op } => deploy_hooks::run(ctx, op, actor).await?,
         Request::DeployHook { project, id, secret, no_cache } => {
+            reject_unscoped_workspace_git(&project, actor)?;
             let api = github(ctx).await?;
             match deploy_hooks::trigger(ctx, &api, &project, &id, &secret, no_cache).await? {
                 Pushed::Started(started) => json!({"id": started.id, "project": started.project, "target": started.target, "urls": [started.url], "building": true}),
                 Pushed::Skipped(why) => json!({"project": project, "skipped": why}),
             }
         }
-        Request::GitBranchDeleted { project, repo_id, branch } => json!(connect::branch_deleted(ctx, &project, repo_id, &branch).await?),
+        Request::GitBranchDeleted { project, repo_id, branch } => {
+            reject_unscoped_workspace_git(&project, actor)?;
+            json!(connect::branch_deleted(ctx, &project, repo_id, &branch).await?)
+        }
         Request::GitPullRequest { project, repo_id, number, branch } => {
+            reject_unscoped_workspace_git(&project, actor)?;
             let api = github(ctx).await?;
             let said = connect::pull_request(ctx, &api, PullRequest { project: project.clone(), repo_id, number, branch }).await?;
             json!({"project": project, "number": number, "deployment": said})
         }
-        Request::Ping => json!({"account": ctx.install.account, "home_region": ctx.install.home_region, "version": env!("CARGO_PKG_VERSION")}),
+        Request::Ping => json!({"account": ctx.install.account, "home_region": ctx.install.home_region, "version": env!("CARGO_PKG_VERSION"), "workspace_git": u8::from(connect::scoped::enabled())}),
         // `sets_up`: picking a region that isn't set up sets it up (regions::check_ready), so the
         // dashboard lets it be saved; an older control refused it.
         Request::Regions => json!({"home_region": ctx.install.home_region, "regions": orbit_cli::regions::views(ctx).await?, "sets_up": true}),
@@ -770,7 +818,7 @@ async fn permitted(ctx: &Ctx, role: Option<&str>, request: &Request) -> Result<(
     // preview built from any branch, to receive owners' sign-ins), and whether it's there at all.
     if role != "owner" {
         let project = match request {
-            Request::Rollback { project, .. } | Request::ProjectDelete { project } | Request::ProjectRename { project, .. } | Request::GitDisconnect { project } => Some(project.clone()),
+            Request::Rollback { project, .. } | Request::ProjectDelete { project } | Request::ProjectRename { project, .. } | Request::GitDisconnect { project, .. } => Some(project.clone()),
             Request::Promote { id, .. } | Request::Remove { id } => match &record {
                 Some(r) => Some(r.project.clone()),
                 None => Some(deploy::record(ctx, id).await.map_err(|e| format!("{e:#}"))?.project),
@@ -826,6 +874,7 @@ async fn permitted(ctx: &Ctx, role: Option<&str>, request: &Request) -> Result<(
 async fn owners_domain(ctx: &Ctx, op: &DomainsOp) -> Result<(), String> {
     let (domain, to) = match op {
         DomainsOp::Add { domain, project, .. } => (domain, Some(project.as_str())),
+        DomainsOp::RemoveExpected { domain, expected_project } => (domain, Some(expected_project.as_str())),
         DomainsOp::Remove { domain } | DomainsOp::Update { domain, .. } => (domain, None),
         _ => return Ok(()),
     };
@@ -1039,9 +1088,9 @@ fn about(request: &Request) -> Value {
         Request::SourceList { id } => json!({"id": id}),
         Request::SourceFile { id, path } => json!({"id": id, "path": path}),
         Request::GitRepos { query, fresh } => json!({"query": query, "fresh": fresh}),
-        Request::GitFolders { repo, branch } => json!({"repo": repo, "branch": branch}),
-        Request::GitConnect { project, repo, branch, root, workspace } => json!({"project": project, "repo": repo, "branch": branch, "root": root, "workspace": workspace}),
-        Request::GitDisconnect { project } => json!({"project": project}),
+        Request::GitFolders { repo, branch, .. } => json!({"repo": repo, "branch": branch}),
+        Request::GitConnect { project, repo, branch, root, workspace, .. } => json!({"project": project, "repo": repo, "branch": branch, "root": root, "workspace": workspace}),
+        Request::GitDisconnect { project, .. } => json!({"project": project}),
         // Not GitHub's code, which is worth the app's keys until it's used.
         Request::GitApp { op: AppOp::Start { org, replace, .. } } => json!({"op": "start", "org": org, "replace": replace}),
         Request::GitApp { op: AppOp::Finish { replace, .. } } => json!({"op": "finish", "replace": replace}),
@@ -1053,7 +1102,7 @@ fn about(request: &Request) -> Value {
         Request::ProjectDelete { project } => json!({"project": project}),
         Request::ProjectRename { project, name } => json!({"project": project, "name": name}),
         Request::Remove { id } => json!({"id": id}),
-        Request::GitPush { project, repo_id, branch, sha, before, pusher, pusher_role } => {
+        Request::GitPush { project, repo_id, branch, sha, before, pusher, pusher_role, .. } => {
             json!({"project": project, "repo_id": repo_id, "branch": branch, "sha": sha, "before": before, "pusher": pusher, "pusher_role": pusher_role})
         }
         Request::GitBranchDeleted { project, repo_id, branch } => json!({"project": project, "repo_id": repo_id, "branch": branch}),

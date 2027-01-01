@@ -2,7 +2,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import { localizeError } from '#/i18n/errors'
 import { accountHead } from './_app.account'
 import { useState } from 'react'
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { Loader2, Mail, MailCheck } from 'lucide-react'
 import { toast } from 'sonner'
@@ -85,7 +85,7 @@ function KindsCard({ prefs }: { prefs: Prefs }) {
       description={t('account.notificationsChannels')}
       hint={
         !prefs.teamEmail ? (
-          <EmailOff owner={prefs.owner} />
+          <EmailOff />
         ) : prefs.email ? (
           t('account.emailGoesTo', { email: prefs.email })
         ) : (
@@ -132,17 +132,9 @@ function KindsCard({ prefs }: { prefs: Prefs }) {
   )
 }
 
-function EmailOff({ owner }: { owner: boolean }) {
+function EmailOff() {
   const { t } = useTranslation()
-  return owner ? (
-    <Trans
-      t={t}
-      i18nKey="account.emailOffOwnerServer"
-      components={{ settings: <Link to="/settings/email" className="font-medium text-foreground underline-offset-4 hover:underline" /> }}
-    />
-  ) : (
-    t('account.emailOffMember')
-  )
+  return t('account.emailOffMember')
 }
 
 /** Your verified address, and changing it: a link goes to the new one, which counts once you open it signed in. */
@@ -176,7 +168,7 @@ function AddressCard({ prefs }: { prefs: Prefs }) {
     <SettingCard
       title={t('account.emailAddress')}
       description={t('account.emailAddressHint')}
-      hint={off ? <EmailOff owner={prefs.owner} /> : undefined}
+      hint={off ? <EmailOff /> : undefined}
     >
       <div className={cn('flex max-w-2xl flex-col gap-3', off && 'opacity-60')}>
         {prefs.email && (

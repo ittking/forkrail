@@ -119,7 +119,7 @@ const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1
  */
 export function fixPrompt(input: FixInput, max = 12_000): string {
   const where = [
-    `Project: ${input.project}${input.framework && input.framework !== 'Other' ? ` (${input.framework})` : ''}`,
+    `App: ${input.project}${input.framework && input.framework !== 'Other' ? ` (${input.framework})` : ''}`,
     input.git ? `Repository: ${input.git.repo}, branch ${input.git.branch}, commit ${input.git.sha}` : null,
     `Deployment: ${input.id} (${input.target})`,
     input.failedStep ? `Failed at: ${input.failedStep}` : null,

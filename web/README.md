@@ -10,7 +10,7 @@
 <h1 align="center">Orbit dashboard</h1>
 
 <p align="center">
-  Manage your projects, team and resources on your own VPS with <a href="https://github.com/ittking/orbit">Orbit</a>.
+  Manage your apps, team and resources on your own VPS with <a href="https://github.com/ittking/orbit">Orbit</a>.
 </p>
 
 <p align="center">
@@ -34,27 +34,27 @@
 <br>
 
 <p align="center">
-  <img src="public/screens/projects.webp" alt="The orbit dashboard: a team's projects with their latest deployments, traffic and this month's usage" width="100%">
+  <img src="public/screens/projects.webp" alt="The orbit dashboard: a team's apps with their latest deployments, traffic and this month's usage" width="100%">
 </p>
 
 ## What's in it
 
 Everything you'd look for on a hosting platform, where you'd expect to find it:
 
-- **Projects and deployments.** Every project with its latest deployment and traffic. Each deployment with its build log, its source files and its own URL. Promote, redeploy or roll back from any of them.
+- **Apps and deployments.** Every app with its latest deployment and traffic. Each deployment with its build log, its source files and its own URL. Promote, redeploy or roll back from any of them.
 - **Logs.** Every request with what the app printed for it, filtered by status, path, region, cache result and more, or followed live.
 - **Observability.** Requests, errors, durations and cold starts per route, the outside APIs your apps call, middleware and the cache.
 - **Web Analytics.** Visitors, pages, referrers and custom events, without cookies.
 - **Firewall.** Custom rules, rate limits, IP blocks, bot challenges and attack mode, with the traffic each one stopped.
-- **Domains, environment variables, cron jobs, queues, workflows and Git.** Everything a project needs to go live, including deploy hooks and per-branch domains.
-- **Resources.** Track CPU, memory, disk and project traffic on your VPS.
+- **Domains, environment variables, cron jobs, queues, workflows and Git.** Everything an app needs to go live, including deploy hooks and per-branch domains.
+- **Resources.** Track CPU, memory, disk and app traffic on your VPS.
 - **Team.** GitHub sign-in, owners and members, notifications, email and webhooks.
 
 The same build serves the [public site](https://orbit.oopc.cc) and documentation when separate public and console origins are configured.
 
 <table>
   <tr>
-    <td width="50%"><img src="public/screens/deployments.webp" alt="A project's deployments"></td>
+    <td width="50%"><img src="public/screens/deployments.webp" alt="An app's deployments"></td>
     <td width="50%"><img src="public/screens/logs.webp" alt="Request logs"></td>
   </tr>
   <tr>
@@ -69,7 +69,7 @@ The [server installer](../docs/install.md) includes the dashboard. Use `sudo orb
 
 ## Develop
 
-You need Node.js 24 or newer.
+You need Node.js 24 or newer, Rust with cached dependencies and a [local SMTP configuration](docs/workspace-preview.md).
 
 ```bash
 npm ci
@@ -77,7 +77,7 @@ npm run dev:vps
 ```
 
 Open the [dashboard](http://127.0.0.1:3041), [site](http://127.0.0.1:3042) or [documentation](http://127.0.0.1:3042/docs).
-The two development servers bind to loopback and use seeded sample data. Stop them with Ctrl+C.
+The development servers use a loopback Rust backend, persistent SQLite storage and real email sign-in. Stop them with Ctrl+C.
 Run `npm run typecheck` and `npm test` before submitting changes.
 
 ## How it's built
@@ -86,7 +86,7 @@ TanStack Start (React 19, Vite, Nitro), Tailwind CSS 4 and shadcn/ui, with fonts
 
 | Path | What it is |
 |---|---|
-| `src/routes/` | File routes. `_app.*` are team pages, `_app.projects.$project.*` a project's, `_app.settings.*` the team settings. |
+| `src/routes/` | File routes. `_app.*` are team pages, `_app.projects.$project.*` an app's, `_app.settings.*` the team settings. |
 | `src/components/` | The pages' parts. `ui/` holds the shadcn/ui components. |
 | `src/lib/api.ts` | The server functions every page reads and every change goes through, with their input checks. |
 | `src/server/` | Server-only code: local state and metrics queries, sign-in, the control function, GitHub webhooks. |
@@ -94,7 +94,7 @@ TanStack Start (React 19, Vite, Nitro), Tailwind CSS 4 and shadcn/ui, with fonts
 | `src/site/` | orbit.oopc.cc's landing page and docs. |
 | `docs/design.md` | How the dashboard looks and works underneath, page by page. |
 
-Reads use the local Orbit store and logs. Mutations go through the control service, which checks permissions before changing a project.
+Reads use the local Orbit store and logs. Mutations go through the control service, which checks permissions before changing an app.
 
 ## Contributing
 

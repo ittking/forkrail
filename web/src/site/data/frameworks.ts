@@ -62,7 +62,7 @@ export const FRAMEWORK_GUIDES: FrameworkGuide[] = [
         blocks: [
           {
             type: 'p',
-            text: 'Orbit sets `VERCEL=1` at build time, so `@sveltejs/adapter-auto` selects the Vercel adapter automatically. Projects using `@sveltejs/adapter-vercel` keep their adapter. With `@sveltejs/adapter-static`, Orbit serves the static build directly from the router.',
+            text: 'Orbit sets `VERCEL=1` at build time, so `@sveltejs/adapter-auto` selects the Vercel adapter automatically. Apps using `@sveltejs/adapter-vercel` keep their adapter. With `@sveltejs/adapter-static`, Orbit serves the static build directly from the router.',
           },
           {
             type: 'code',
@@ -306,7 +306,7 @@ orbit deploy --memory 1024 --prod`,
             type: 'callout',
             tone: 'tip',
             title: 'Do not pin NITRO_PRESET=node-server',
-            body: 'Leave `nitro.preset` and `NITRO_PRESET` unset so Nitro selects its `vercel` preset. If a project explicitly pins `node-server`, orbit runs `.output/server/index.mjs` as a single server, but router-level `isr`, `routeRules`, and `/_vercel/image` will not run at the router.',
+            body: 'Leave `nitro.preset` and `NITRO_PRESET` unset so Nitro selects its `vercel` preset. If an app explicitly pins `node-server`, orbit runs `.output/server/index.mjs` as a single server, but router-level `isr`, `routeRules`, and `/_vercel/image` will not run at the router.',
           },
         ],
       },
@@ -316,7 +316,7 @@ orbit deploy --memory 1024 --prod`,
         blocks: [
           {
             type: 'p',
-            text: 'Set Nuxt runtime config values (`NUXT_*` and `NUXT_PUBLIC_*`) as project environment variables. Keep secrets out of the public prefix.',
+            text: 'Set Nuxt runtime config values (`NUXT_*` and `NUXT_PUBLIC_*`) as app environment variables. Keep secrets out of the public prefix.',
           },
           {
             type: 'code',
@@ -374,7 +374,7 @@ orbit deploy --prod`,
         blocks: [
           {
             type: 'p',
-            text: 'Include the `nitro()` plugin from `nitro/vite` alongside `tanstackStart()`. When orbit builds your project with `VERCEL=1`, Nitro v3 outputs a Web `fetch` Build Output with immutable Vite asset caching and `context.waitUntil` support.',
+            text: 'Include the `nitro()` plugin from `nitro/vite` alongside `tanstackStart()`. When orbit builds your app with `VERCEL=1`, Nitro v3 outputs a Web `fetch` Build Output with immutable Vite asset caching and `context.waitUntil` support.',
           },
           {
             type: 'code',
@@ -409,7 +409,7 @@ orbit deploy --prod`,
           },
           {
             type: 'p',
-            text: 'Set database connection strings and other service credentials as private project environment variables. Keep them out of client-side bundles.',
+            text: 'Set database connection strings and other service credentials as private app environment variables. Keep them out of client-side bundles.',
           },
         ],
       },
@@ -463,7 +463,7 @@ orbit deploy --prod`,
         blocks: [
           {
             type: 'p',
-            text: 'Any React Router 7 Vite project builds and deploys automatically. To use per-route `config` (`memory`, `maxDuration`) or match an existing Vercel setup verbatim, keep `vercelPreset()` in `react-router.config.ts`:',
+            text: 'Any React Router 7 Vite app builds and deploys automatically. To use per-route `config` (`memory`, `maxDuration`) or match an existing Vercel setup verbatim, keep `vercelPreset()` in `react-router.config.ts`:',
           },
           {
             type: 'code',
@@ -521,7 +521,7 @@ orbit deploy --prod`,
     shortNote: 'remix 2 · streaming loaders & actions',
     headline: 'Deploy Remix 2 on orbit',
     summary:
-      'Deploy Remix 2 Vite projects to your VPS with streaming loaders and actions, `vercelPreset()` route bundles, `vercel.json` routing and response caching at the router.',
+      'Deploy Remix 2 Vite apps to your VPS with streaming loaders and actions, `vercelPreset()` route bundles, `vercel.json` routing and response caching at the router.',
     status: 'Production ready',
     specs: {
       adapter: 'Vite plugin + optional vercelPreset() from @vercel/remix',
@@ -578,7 +578,7 @@ orbit deploy --prod`,
             type: 'callout',
             tone: 'warning',
             title: 'Vite required & Node runtime',
-            body: 'Classic Remix projects using `remix.config.js` without Vite, and routes specifying `runtime: \'edge\'`, are refused at build time. Migrate to the Remix Vite plugin and run routes on Node 24.',
+            body: 'Classic Remix apps using `remix.config.js` without Vite, and routes specifying `runtime: \'edge\'`, are refused at build time. Migrate to the Remix Vite plugin and run routes on Node 24.',
           },
         ],
       },
@@ -646,7 +646,7 @@ orbit deploy --prod`,
         blocks: [
           {
             type: 'p',
-            text: 'Any environment variable added to the project is available during `vite build` (so `import.meta.env.VITE_*` embeds cleanly per environment — Preview vs Production).',
+            text: 'Any environment variable added to the app is available during `vite build` (so `import.meta.env.VITE_*` embeds cleanly per environment — Preview vs Production).',
           },
           {
             type: 'code',
@@ -777,7 +777,7 @@ orbit logs my-next-app --app --follow`,
       adapter: 'None (native ASGI via uvicorn)',
       runtime: 'Python 3.13 (also 3.12 and 3.14)',
       detection: 'app.py / main.py / api/main.py or pyproject.toml',
-      memory: '640 MB default (adjustable per project)',
+      memory: '640 MB default (adjustable per app)',
     },
     capabilities: [
       { label: 'Concurrent ASGI', state: 'yes', detail: 'Concurrent requests share a warm Uvicorn worker' },
@@ -788,7 +788,7 @@ orbit logs my-next-app --app --follow`,
     sections: [
       {
         id: 'setup',
-        title: '1. Project layout & entrypoint',
+        title: '1. App layout & entrypoint',
         blocks: [
           {
             type: 'p',
@@ -893,7 +893,7 @@ orbit logs billing-api --app --follow`,
     capabilities: [
       { label: 'ASGI & WSGI', state: 'yes', detail: 'Native ASGI, or WSGI via a2wsgi (10 threads per worker)' },
       { label: 'collectstatic', state: 'yes', detail: 'Runs at build when STATIC_ROOT is set; router serves STATIC_URL' },
-      { label: 'Private environment variables', state: 'yes', detail: 'Supply SECRET_KEY and DATABASE_URL as project secrets' },
+      { label: 'Private environment variables', state: 'yes', detail: 'Supply SECRET_KEY and DATABASE_URL as app secrets' },
       { label: 'Cron management', state: 'yes', detail: 'Trigger maintenance endpoints from vercel.json schedules' },
     ],
     sections: [

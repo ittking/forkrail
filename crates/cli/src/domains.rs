@@ -54,6 +54,8 @@ pub enum DomainsOp {
         branch: Option<String>,
     },
     Remove { domain: String },
+    /// Remove only this project's route, atomically with the routing table update.
+    RemoveExpected { domain: String, expected_project: String },
     /// Change what a domain does: absent leaves it, null clears it (back to production).
     Update {
         domain: String,
@@ -78,6 +80,7 @@ impl DomainsOp {
             DomainsOp::Inspect { .. } => "inspect",
             DomainsOp::Add { .. } => "add",
             DomainsOp::Remove { .. } => "remove",
+            DomainsOp::RemoveExpected { .. } => "remove_expected",
             DomainsOp::Update { .. } => "update",
             DomainsOp::Check { .. } => "check",
         }
@@ -95,6 +98,7 @@ impl DomainsOp {
             DomainsOp::Inspect { domain }
             | DomainsOp::Add { domain, .. }
             | DomainsOp::Remove { domain }
+            | DomainsOp::RemoveExpected { domain, .. }
             | DomainsOp::Update { domain, .. }
             | DomainsOp::Check { domain } => Some(domain),
         }
@@ -105,6 +109,7 @@ impl DomainsOp {
         match self {
             DomainsOp::List { project } => project.as_deref(),
             DomainsOp::Add { project, .. } => Some(project),
+            DomainsOp::RemoveExpected { expected_project, .. } => Some(expected_project),
             _ => None,
         }
     }
@@ -168,6 +173,11 @@ pub async fn run(ctx: &Ctx, op: DomainsOp, actor: Option<&str>) -> Result<Value>
         DomainsOp::Inspect { domain } => json!(view(ctx, &normalize_host(&domain)).await?),
         DomainsOp::Add { domain, project, redirect, branch } => json!(add(ctx, &domain, &project, redirect, branch, actor).await?),
         DomainsOp::Remove { domain } => json!(remove(ctx, &domain).await?),
+        DomainsOp::RemoveExpected { domain, expected_project } => {
+            check_project(&expected_project)?;
+            remove_route(ctx, &normalize_host(&domain), Some(&expected_project)).await?;
+            json!({ "ok": true })
+        }
         DomainsOp::Update { domain, redirect, branch } => json!(update(ctx, &domain, redirect, branch).await?),
         DomainsOp::Check { domain } => json!(check(ctx, &domain).await?),
     })
@@ -238,10 +248,19 @@ pub async fn add(
 pub async fn remove(ctx: &Ctx, domain: &str) -> Result<View> {
     let domain = normalize_host(domain);
     let before = view(ctx, &domain).await?;
+    remove_route(ctx, &domain, None).await?;
+    Ok(before)
+}
+
+async fn remove_route(ctx: &Ctx, domain: &str, expected_project: Option<&str>) -> Result<()> {
     crate::edge::update_routes(ctx, |routes| {
             let mut routes = routes.unwrap_or_default();
-            check_platform_domain(&routes, &domain, None)?;
-            if !routes.domains.contains_key(&domain) {
+            check_platform_domain(&routes, domain, expected_project)?;
+            let holder = routes.domains.get(domain).map(|entry| entry.project.as_str());
+            if expected_project.is_some() && expected_project != holder {
+                return Ok(routes);
+            }
+            if holder.is_none() {
                 bail!("{domain} isn't a custom domain");
             }
             let pointing: Vec<&str> =
@@ -249,12 +268,16 @@ pub async fn remove(ctx: &Ctx, domain: &str) -> Result<View> {
             if !pointing.is_empty() {
                 bail!("{} redirect{} to {domain}: change or remove {} first", pointing.join(", "), if pointing.len() == 1 { "s" } else { "" }, if pointing.len() == 1 { "it" } else { "them" });
             }
-            routes.domains.remove(&domain);
-            routes.hosts.remove(&domain);
+            routes.domains.remove(domain);
+            if !expected_project.is_some_and(|expected| {
+                routes.hosts.get(domain).and_then(|id| routes.deployments.get(id)).is_some_and(|d| d.project != expected)
+            }) {
+                routes.hosts.remove(domain);
+            }
             Ok(routes)
         })
         .await?;
-    Ok(before)
+    Ok(())
 }
 
 pub async fn update(ctx: &Ctx, domain: &str, redirect: Option<Option<DomainRedirect>>, branch: Option<Option<String>>) -> Result<View> {
@@ -739,6 +762,10 @@ mod tests {
         let op: DomainsOp = serde_json::from_value(json!({"op": "add", "domain": "a.com", "project": "p", "redirect": {"to": "b.com"}})).unwrap();
         assert!(matches!(&op, DomainsOp::Add { redirect: Some(DomainRedirect { status: 308, .. }), .. }));
         assert!(op.changes() && !DomainsOp::List { project: None }.changes());
+        let op: DomainsOp = serde_json::from_value(json!({"op": "remove_expected", "domain": "a.com", "expected_project": "shop"})).unwrap();
+        assert_eq!(op.project(), Some("shop"));
+        assert!(op.changes());
+        assert!(serde_json::from_value::<DomainsOp>(json!({"op": "remove_expected", "domain": "a.com"})).is_err());
         assert!(serde_json::from_value::<DomainsOp>(json!({"op": "nuke"})).is_err());
     }
 }

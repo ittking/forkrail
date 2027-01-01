@@ -470,7 +470,7 @@ function SystemBypasses({ project }: { project: string }) {
     <Panel className="mt-6 overflow-hidden">
       <Heading
         title={t('fire.systemBypasses')}
-        tip="Addresses the limits above never block on this project: a partner’s servers, your own load tests, an uptime monitor. They apply at once. Your own rules and IP blocks still apply to them."
+        tip="Addresses the limits above never block on this app: a partner’s servers, your own load tests, an uptime monitor. They apply at once. Your own rules and IP blocks still apply to them."
       />
       {isError ? (
         <Unavailable error={error} compact />

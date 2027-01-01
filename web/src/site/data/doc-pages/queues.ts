@@ -31,7 +31,7 @@ export const QUEUES_PAGE: DocPage = {
             'Apps that use `@vercel/queue` or `workflow` need no changes and no keys.',
             'Consumer routes are private: visitors get a 404 from them.',
             "Delivery runs as an app request and appears in its logs.",
-            'A deployment only ever gets its own project’s messages.',
+            'A deployment only ever gets its own app’s messages.',
           ],
         },
       ],
@@ -112,9 +112,9 @@ export const QUEUES_PAGE: DocPage = {
         {
           type: 'list',
           items: [
-            'The **Workflows** page lists a project’s runs of the last 30 days. A run’s page shows each step with its tries, and can cancel it or run it again.',
+            'The **Workflows** page lists an app’s runs of the last 30 days. A run’s page shows each step with its tries, and can cancel it or run it again.',
             'A run’s data is kept until 7 days after it ends. A deployment that runs are still waiting on is kept until they end.',
-            'Deleting a project deletes its runs that haven’t ended.',
+            'Deleting an app deletes its runs that haven’t ended.',
           ],
         },
         {

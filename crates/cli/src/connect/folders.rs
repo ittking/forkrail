@@ -10,7 +10,8 @@
 //! folder of a site (`apps/web`, `web`, `frontend`), then any other site, then an API.
 
 use std::cmp::Reverse;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::io::{Cursor, Read, Write};
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
@@ -110,24 +111,84 @@ impl Api {
         tokio::time::timeout(PATIENCE, self.look(full_name, branch)).await.map_err(|_| anyhow::anyhow!("GitHub took too long to list {full_name}'s folders"))?
     }
 
-    async fn look(&self, full_name: &str, branch: Option<&str>) -> Result<Folders> {
+    /// Inspect a workspace repository only while both GitHub identities still match.
+    pub async fn workspace_folders(&self, full_name: &str, branch: Option<&str>, repository_id: u64, installation_id: u64) -> Result<Value> {
+        tokio::time::timeout(PATIENCE, self.inspect_workspace(full_name, branch, (repository_id, installation_id)))
+            .await
+            .map_err(|_| anyhow::anyhow!("GitHub took too long to inspect {full_name}'s folders"))?
+    }
+
+    async fn resolve_tree(&self, full_name: &str, branch: Option<&str>, expected: Option<(u64, u64)>) -> Result<(u64, String, String, String)> {
         let repo = self.find(full_name).await?;
+        if expected.is_some_and(|ids| ids != (repo.id, repo.installation_id)) {
+            bail!("workspace Git repository identity changed");
+        }
         let branch = branch.map(str::trim).filter(|b| !b.is_empty()).unwrap_or(&repo.default_branch).to_owned();
         check_branch(&branch)?;
         let token = self.token(repo.installation_id).await?;
         let Some(sha) = self.head(&token, repo.id, &branch).await? else { bail!("{full_name} has no branch {branch}") };
-        let key = (repo.id, sha.clone());
+        Ok((repo.id, token, branch, sha))
+    }
+
+    async fn inspect_workspace(&self, full_name: &str, branch: Option<&str>, expected: (u64, u64)) -> Result<Value> {
+        let (repo, token, branch, sha) = self.resolve_tree(full_name, branch, Some(expected)).await?;
+        let path = format!("/repositories/{repo}/git/trees/{}?recursive=1", encode_rev(&sha));
+        let mut tree: Tree = self.call(Method::GET, &path, &token, None).await.with_context(|| format!("listing {full_name}'s files"))?;
+        tree.tree.retain(|entry| safe_source_path(&entry.path));
+        let mut index = Index::of(&tree.tree);
+        index.local = true;
+        let scratch = source_scratch()?;
+        let read = scratch.path();
+        let mut files = SourceFiles::new(read);
+        self.read_for_inspection(&token, repo, index.inspection_manifests(), &mut files).await?;
+        self.read_for_inspection(&token, repo, index.entries(read), &mut files).await?;
+        let found = inspect_index(&index, &files, !tree.truncated).await?;
+        let mut result = serde_json::to_value(found)?;
+        result["branch"] = Value::String(branch);
+        result["sha"] = Value::String(sha);
+        Ok(result)
+    }
+
+    async fn read_for_inspection(&self, token: &str, repo: u64, entries: Vec<&Entry>, files: &mut SourceFiles<'_>) -> Result<()> {
+        #[derive(Deserialize)]
+        struct Blob {
+            content: String,
+        }
+        let jobs: Vec<_> = entries.into_iter().filter_map(|entry| files.plan(entry).map(|presence_only| (entry, presence_only))).collect();
+        let mut reads = futures_util::stream::iter(jobs.into_iter().map(|(entry, presence_only)| async move {
+            if presence_only {
+                return (entry, Some(Vec::new()));
+            }
+            let path = format!("/repositories/{repo}/git/blobs/{}", encode_rev(&entry.sha));
+            let data = self.call::<Blob>(Method::GET, &path, token, None).await.ok()
+                .and_then(|blob| STANDARD.decode(blob.content.split_ascii_whitespace().collect::<String>()).ok())
+                .filter(|data| data.len() as u64 == entry.size);
+            (entry, data)
+        })).buffer_unordered(READS_AT_ONCE);
+        while let Some((entry, data)) = reads.next().await {
+            if let Some(data) = data {
+                files.keep(entry, data)?;
+            } else {
+                files.skipped = true;
+            }
+        }
+        Ok(())
+    }
+
+    async fn look(&self, full_name: &str, branch: Option<&str>) -> Result<Folders> {
+        let (repo, token, branch, sha) = self.resolve_tree(full_name, branch, None).await?;
+        let key = (repo, sha.clone());
         let known = kept().lock().expect("folders").get(&key).filter(|(until, _)| *until > now_ms()).map(|(_, f)| f.clone());
         if let Some(found) = known {
             return Ok(Folders { branch, ..(*found).clone() });
         }
-        let path = format!("/repositories/{}/git/trees/{sha}?recursive=1", repo.id);
+        let path = format!("/repositories/{repo}/git/trees/{sha}?recursive=1");
         let tree: Tree = self.call(Method::GET, &path, &token, None).await.with_context(|| format!("listing {full_name}'s files"))?;
         let index = Index::of(&tree.tree);
         let files = TempDir::new("folders")?;
         // The manifests first: they say which folders' own code is worth reading.
-        self.read(&token, repo.id, index.manifests(), files.path()).await?;
-        self.read(&token, repo.id, index.entries(files.path()), files.path()).await?;
+        self.read(&token, repo, index.manifests(), files.path()).await?;
+        self.read(&token, repo, index.entries(files.path()), files.path()).await?;
         let apps = index.apps(files.path());
         let (folders, all) = index.folders();
         let found = Folders { branch, root: suggest(&apps, &index, files.path()), apps, folders, complete: all && !tree.truncated };
@@ -199,10 +260,20 @@ const MANIFESTS: [&str; 32] = [
     "server.js", "server.mjs", "server.cjs", "server.ts", "server.mts", "server.cts",
 ];
 
+// Used only with local archives. The GitHub picker keeps its existing candidate set.
+const SOURCE_MARKERS: &[&str] = &[
+    "index.html", "vercel.toml", "vercel.js", "vercel.mjs", "vercel.cjs", "vercel.ts", "vercel.mts",
+    "astro.config.js", "astro.config.ts", "astro.config.mjs", "astro.config.cjs", "astro.config.mts",
+    "vite.config.mjs", "vite.config.mts", "remix.config.cjs",
+];
+const WORKSPACE_FILES: &[&str] = &["pnpm-workspace.yaml", "turbo.json", "turbo.jsonc", "nx.json", "lerna.json"];
+const LOCKFILES: &[&str] = &["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb"];
+
 /// The repository's files by path, and its folders.
 struct Index<'a> {
     files: HashMap<&'a str, &'a Entry>,
     folders: Vec<&'a str>,
+    local: bool,
 }
 
 /// Whether a folder of this path is never an app's, nor worth showing: hidden (`.github`), or
@@ -230,7 +301,7 @@ impl<'a> Index<'a> {
         // A symbolic link (mode 120000) is a blob holding its target's path.
         let files = entries.clone().filter(|e| e.kind == "blob" && e.mode != "120000").map(|e| (e.path.as_str(), e)).collect();
         let folders = entries.filter(|e| e.kind == "tree" && !passed_over(&e.path)).map(|e| e.path.as_str()).collect();
-        Self { files, folders }
+        Self { files, folders, local: false }
     }
 
     fn has(&self, folder: &str, rel: &str) -> bool {
@@ -244,15 +315,41 @@ impl<'a> Index<'a> {
 
     /// The folders that may hold an app, the top one first and examples last: those with a file
     /// detection looks for.
-    fn candidates(&self) -> Vec<&'a str> {
-        let mut found: Vec<&str> = std::iter::once("").chain(self.folders.iter().copied().filter(|f| depth(f) <= DEPTH)).filter(|f| MANIFESTS.iter().any(|m| self.has(f, m))).collect();
+    fn candidates_all(&self) -> Vec<&'a str> {
+        let mut found: Vec<&str> = std::iter::once("").chain(self.folders.iter().copied().filter(|f| depth(f) <= DEPTH)).filter(|f| MANIFESTS.iter().chain(self.local.then_some(SOURCE_MARKERS).into_iter().flatten()).any(|m| self.has(f, m))).collect();
         found.sort_by_key(|f| (is_aside(f), depth(f), *f));
+        found
+    }
+
+    fn candidates(&self) -> Vec<&'a str> {
+        let mut found = self.candidates_all();
         found.truncate(MAX_LOOKED_AT);
         found
     }
 
+    fn app_config(&self, dir: &Path) -> Value {
+        if self.local {
+            crate::vercel::load_static_config(dir).ok().flatten().map_or(Value::Null, |(_, config)| config)
+        } else {
+            config(dir)
+        }
+    }
+
     fn manifests(&self) -> Vec<&'a Entry> {
         self.candidates().iter().flat_map(|f| MANIFESTS.iter().filter_map(|m| self.files.get(join(f, m).as_str()).copied())).collect()
+    }
+
+    fn inspection_manifests(&self) -> Vec<&'a Entry> {
+        let mut markers = BTreeSet::new();
+        for folder in self.candidates().into_iter().chain(std::iter::once("")) {
+            for ancestor in Path::new(folder).ancestors().filter_map(Path::to_str) {
+                for name in LOCKFILES.iter().chain(WORKSPACE_FILES).chain(["package.json", "Cargo.toml"].iter()) {
+                    markers.insert(join(ancestor, name));
+                }
+            }
+            markers.extend(SOURCE_MARKERS.iter().map(|name| join(folder, name)));
+        }
+        self.manifests().into_iter().chain(markers.iter().filter_map(|p| self.files.get(p.as_str()).copied())).collect()
     }
 
     /// The code that says whether a folder is an API: its entry, as backends.rs and native.rs look
@@ -282,7 +379,15 @@ impl<'a> Index<'a> {
         let mut apps: Vec<App> = self
             .candidates()
             .into_iter()
-            .filter_map(|folder| recognize(&read.join(folder)).map(|(framework, name)| App { folder: folder.to_owned(), framework, name }))
+            .filter_map(|folder| {
+                let dir = read.join(folder);
+                let config = self.app_config(&dir);
+                let recognized = recognize(&dir, &config).or_else(|| {
+                    (self.local && self.has(folder, "index.html") && !config.get("framework").is_some_and(Value::is_string))
+                        .then_some(("static", "Static HTML"))
+                });
+                recognized.map(|(framework, name)| App { folder: folder.to_owned(), framework, name })
+            })
             .filter(|app| {
                 let (parent, name) = app.folder.rsplit_once('/').unwrap_or(("", &app.folder));
                 let named = || called(name, &SERVERS).or(called(name, &SITES)).is_some_and(|(part, _)| !part || !holds_libraries(parent));
@@ -309,8 +414,8 @@ impl<'a> Index<'a> {
 
 /// What a build of `dir` would find it's made with, by Vercel's slug and its name, as `vercel::read`
 /// decides between a site and a server.
-fn recognize(dir: &Path) -> Option<(&'static str, &'static str)> {
-    match config(dir).get("framework") {
+fn recognize(dir: &Path, config: &Value) -> Option<(&'static str, &'static str)> {
+    match config.get("framework") {
         Some(Value::String(slug)) => return backends::all().into_iter().find(|(s, _, _)| s == slug).map(|(s, name, _)| (s, name)),
         // "Other".
         Some(Value::Null) => return None,
@@ -400,13 +505,17 @@ fn standing(app: &App) -> Option<(u8, Reverse<bool>, (bool, usize), usize, &str)
 /// The folder to fill in: the top one when it deploys as it is, else the likeliest app below it,
 /// else the top one all the same.
 fn suggest(apps: &[App], index: &Index<'_>, read: &Path) -> String {
-    let below = || apps.iter().filter(|a| !a.folder.is_empty()).filter_map(|a| standing(a).map(|s| (s, a))).min_by(|a, b| a.0.cmp(&b.0)).map(|(_, a)| a.folder.clone());
-    if deploys_from_the_top(apps, index, read) { String::new() } else { below().unwrap_or_default() }
+    if deploys_from_the_top(apps, index, read) { String::new() } else { suggest_below(apps) }
+}
+
+fn suggest_below(apps: &[App]) -> String {
+    apps.iter().filter(|a| !a.folder.is_empty()).filter_map(|a| standing(a).map(|s| (s, a))).min_by(|a, b| a.0.cmp(&b.0))
+        .map(|(_, a)| a.folder.clone()).unwrap_or_default()
 }
 
 fn deploys_from_the_top(apps: &[App], index: &Index<'_>, read: &Path) -> bool {
     // Someone set it up to deploy from there.
-    let config = config(read);
+    let config = index.app_config(read);
     if ["builds", "functions", "outputDirectory", "services", "experimentalServices"].iter().any(|k| config.get(k).is_some_and(|v| !v.is_null())) || config.get("framework").is_some_and(Value::is_string) {
         return true;
     }
@@ -424,7 +533,365 @@ fn deploys_from_the_top(apps: &[App], index: &Index<'_>, read: &Path) -> bool {
 
 fn is_workspace(index: &Index<'_>, read: &Path) -> bool {
     let package: Value = std::fs::read_to_string(read.join("package.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
-    package.get("workspaces").is_some() || ["pnpm-workspace.yaml", "turbo.json", "turbo.jsonc", "nx.json", "lerna.json"].iter().any(|f| index.has("", f))
+    package.get("workspaces").is_some() || WORKSPACE_FILES.iter().any(|f| index.has("", f))
+}
+
+const SOURCE_ZIP_BYTES: u64 = 16 << 20;
+const SOURCE_EXPANDED_BYTES: u64 = 128 << 20;
+const SOURCE_ZIP_ENTRIES: usize = 10_000;
+const SOURCE_PATHS: usize = 40_000;
+
+#[derive(Debug, Serialize)]
+pub struct SourceInspection {
+    root: String,
+    folders: Vec<String>,
+    complete: bool,
+    apps: Vec<App>,
+    details: BTreeMap<String, AppDetails>,
+}
+
+#[derive(Debug, Default, Serialize)]
+struct AppDetails {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    manager: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    build: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    install: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    output: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unsupported: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    invalid: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    workspace: Option<bool>,
+}
+
+fn safe_source_path(path: &str) -> bool {
+    safe(path) && path.len() <= 1024 && depth(path) <= 48
+        && !path.contains(':') && !path.chars().any(char::is_control)
+        && path.split('/').all(|part| !part.eq_ignore_ascii_case(".git") && !part.ends_with(['.', ' ']))
+}
+
+fn source_zip_count(bytes: &[u8]) -> Result<usize> {
+    // The dashboard emits a single-disk ZIP without ZIP64. Check its raw count as the ZIP
+    // reader indexes entries by name, which can otherwise hide duplicate central entries.
+    let end = bytes.len().checked_sub(22).context("invalid source ZIP")?;
+    let first = end.saturating_sub(65_535);
+    let read = |at| u16::from_le_bytes([bytes[at], bytes[at + 1]]);
+    let footer = (first..=end).rev().find(|&at| bytes[at..].starts_with(b"PK\x05\x06") && at + 22 + usize::from(read(at + 20)) == bytes.len())
+        .context("invalid source ZIP")?;
+    let count = usize::from(read(footer + 10));
+    if count == 0 || count > SOURCE_ZIP_ENTRIES || read(footer + 4) != 0 || read(footer + 6) != 0 || usize::from(read(footer + 8)) != count {
+        bail!("invalid source ZIP entry count");
+    }
+    Ok(count)
+}
+
+/// Only regular files and directories are indexed. Selected files are copied by central name
+/// into a private scratch directory; nothing from the repository is executed.
+pub async fn inspect_source_zip(input: impl Read) -> Result<SourceInspection> {
+    let mut bytes = Vec::new();
+    input.take(SOURCE_ZIP_BYTES + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > SOURCE_ZIP_BYTES {
+        bail!("source ZIP exceeds 16 MiB");
+    }
+    let count = source_zip_count(&bytes)?;
+    let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).context("invalid source ZIP")?;
+    if zip.len() != count || zip.has_overlapping_entries()? {
+        bail!("source ZIP has duplicate or overlapping entries");
+    }
+
+    let (mut entries, mut paths, mut directories) = (Vec::new(), HashMap::new(), BTreeSet::new());
+    let mut expanded = 0u64;
+    for n in 0..count {
+        let item = zip.by_index_data(n)?;
+        let name = std::str::from_utf8(item.name_raw()).context("source ZIP paths must be UTF-8")?;
+        let dir = name.ends_with('/');
+        let path = name.strip_suffix('/').unwrap_or(name);
+        let mode = item.unix_mode().unwrap_or_default() & 0o170000;
+        if !safe_source_path(path) || item.encrypted() || item.is_symlink()
+            || (mode != 0 && mode != if dir { 0o040000 } else { 0o100000 })
+            || (dir && item.size() != 0) || paths.insert(path.to_owned(), dir).is_some()
+        {
+            bail!("source ZIP contains an unsafe entry");
+        }
+        expanded = expanded.checked_add(item.size()).context("source ZIP expands beyond its limit")?;
+        if expanded > SOURCE_EXPANDED_BYTES {
+            bail!("source ZIP expands beyond 128 MiB");
+        }
+        if dir {
+            directories.insert(path.to_owned());
+        } else {
+            entries.push(Entry { path: path.to_owned(), kind: "blob".into(), mode: "100644".into(), sha: n.to_string(), size: item.size() });
+        }
+        directories.extend(path.match_indices('/').map(|(at, _)| path[..at].to_owned()));
+        if paths.len() + directories.len() > SOURCE_PATHS {
+            bail!("source ZIP contains too many paths");
+        }
+    }
+    if directories.iter().any(|dir| paths.get(dir) == Some(&false)) {
+        bail!("source ZIP has a file in place of a directory");
+    }
+    entries.extend(directories.into_iter().map(|path| Entry { path, kind: "tree".into(), mode: "040000".into(), sha: String::new(), size: 0 }));
+    let mut index = Index::of(&entries);
+    index.local = true;
+    let scratch = source_scratch()?;
+    let read = scratch.path();
+    let mut files = SourceFiles::new(read);
+    for file in index.inspection_manifests() {
+        files.keep_zip(&mut zip, file)?;
+    }
+    for file in index.entries(read) {
+        files.keep_zip(&mut zip, file)?;
+    }
+    inspect_index(&index, &files, true).await
+}
+
+async fn inspect_index(index: &Index<'_>, files: &SourceFiles<'_>, tree_complete: bool) -> Result<SourceInspection> {
+    let read = files.read;
+    let candidates = index.candidates();
+    let complete = tree_complete && !files.skipped && index.candidates_all().len() <= MAX_LOOKED_AT;
+    framework::SOURCE_ROOT.scope(read.to_path_buf(), async {
+        let mut apps = index.apps(read);
+        let (folders, all) = index.folders();
+        let mut details = BTreeMap::new();
+        for folder in std::iter::once("").chain(candidates.iter().copied().filter(|f| !f.is_empty())) {
+            let dir = read.join(folder);
+            let app = apps.iter().find(|app| app.folder == folder);
+            let (detail, evidence) = source_details(index, read, folder, &dir, app, files.invalid.contains(folder));
+            if app.is_none() && evidence {
+                apps.push(App { folder: folder.to_owned(), framework: "unknown", name: "Unknown" });
+            }
+            details.insert(folder.to_owned(), detail);
+        }
+        let mut selectable: Vec<App> = apps.iter().filter(|a| a.framework != "unknown" && !details.get(&a.folder).is_some_and(|d| d.invalid == Some(true) || d.unsupported == Some(true))).cloned().collect();
+        if selectable.is_empty() {
+            selectable.extend(apps.iter().filter(|a| a.framework == "unknown" && !details.get(&a.folder).is_some_and(|d| d.invalid == Some(true) || d.unsupported == Some(true))).cloned());
+        }
+        let root = if details.get("").is_some_and(|d| d.invalid == Some(true) || d.unsupported == Some(true)) {
+            suggest_below(&selectable)
+        } else {
+            suggest(&selectable, index, read)
+        };
+        if apps.is_empty() {
+            apps.push(App { folder: root.clone(), framework: "unknown", name: "Unknown" });
+        }
+        apps.sort_by(|a, b| a.folder.cmp(&b.folder));
+        Ok(SourceInspection { root, folders, complete: complete && all, apps, details })
+    }).await
+}
+
+fn source_scratch() -> Result<TempDir> {
+    let path = std::env::temp_dir().join(format!("orbit-source-inspection-{}", orbit_common::random_hex(12)));
+    let mut dir = std::fs::DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        dir.mode(0o700);
+    }
+    dir.create(&path)?;
+    Ok(TempDir::at(path))
+}
+
+struct SourceFiles<'a> {
+    read: &'a Path,
+    copied: HashSet<String>,
+    invalid: HashSet<String>,
+    skipped: bool,
+    count: usize,
+    bytes: u64,
+}
+
+impl<'a> SourceFiles<'a> {
+    fn new(read: &'a Path) -> Self {
+        Self { read, invalid: HashSet::new(), copied: HashSet::new(), skipped: false, count: 0, bytes: 0 }
+    }
+
+    fn plan(&mut self, entry: &Entry) -> Option<bool> {
+        if !self.copied.insert(entry.path.clone()) {
+            return None;
+        }
+        let name = entry.path.rsplit('/').next().unwrap_or_default();
+        let presence_only = LOCKFILES.contains(&name) || WORKSPACE_FILES.contains(&name) || name == "index.html"
+            || (crate::vercel::CONFIG_FILES.contains(&name) && !matches!(name, "vercel.json" | "vercel.toml"));
+        if !presence_only {
+            if entry.size > MAX_READ || self.count >= MAX_FILES || self.bytes + entry.size > MAX_TOGETHER {
+                self.skipped = true;
+                return None;
+            }
+            self.count += 1;
+            self.bytes += entry.size;
+        }
+        Some(presence_only)
+    }
+
+    fn keep_zip(&mut self, zip: &mut zip::ZipArchive<Cursor<Vec<u8>>>, entry: &Entry) -> Result<()> {
+        let Some(presence_only) = self.plan(entry) else { return Ok(()) };
+        let mut data = Vec::new();
+        if !presence_only {
+            zip.by_index(entry.sha.parse()?)?.take(entry.size + 1).read_to_end(&mut data)?;
+            if data.len() as u64 != entry.size {
+                bail!("source ZIP entry size does not match");
+            }
+        }
+        self.keep(entry, data)
+    }
+
+    fn keep(&mut self, entry: &Entry, mut data: Vec<u8>) -> Result<()> {
+        let (folder, name) = entry.path.rsplit_once('/').unwrap_or(("", &entry.path));
+        // The shared backend detector may open paths named by manifests. Remove unsafe
+        // references before handing it the scratch directory.
+        if name == "package.json" {
+            match serde_json::from_slice::<Value>(&data) {
+                Ok(mut value) if value.is_object() => {
+                    if value.get("main").and_then(Value::as_str).is_some_and(|p| !safe_source_path(p.trim_start_matches("./"))) {
+                        value.as_object_mut().expect("object").remove("main");
+                        self.invalid.insert(folder.to_owned());
+                        data = serde_json::to_vec(&value)?;
+                    }
+                }
+                _ => { self.invalid.insert(folder.to_owned()); }
+            }
+        } else if name == "pyproject.toml" {
+            match std::str::from_utf8(&data).ok().and_then(|text| toml::from_str::<toml::Table>(text).ok()) {
+                Some(mut value) => {
+                    let target = |name: &str, key: &str, field: &str, value: &mut toml::Table| {
+                        if let Some(table) = value.get_mut(name).and_then(|v| v.get_mut(key)).and_then(toml::Value::as_table_mut)
+                            && table.get(field).and_then(toml::Value::as_str).is_some_and(|s| {
+                                let module = s.split_once(':').map_or(s, |(module, _)| module).trim();
+                                !module.split('.').all(|part| !part.is_empty() && part.chars().all(|c| c.is_alphanumeric() || c == '_'))
+                            })
+                        {
+                            table.remove(field);
+                            return true;
+                        }
+                        false
+                    };
+                    if target("tool", "vercel", "entrypoint", &mut value) | target("project", "scripts", "app", &mut value) {
+                        self.invalid.insert(folder.to_owned());
+                        data.clear();
+                    }
+                }
+                None => { self.invalid.insert(folder.to_owned()); }
+            }
+        }
+        // Django may inspect the module named in a settings file. Only dotted module names
+        // are meaningful, and the shared detector assumes those values came from trusted input.
+        if name.ends_with(".py")
+            && let Ok(text) = std::str::from_utf8(&data)
+        {
+            let unsafe_setting = |line: &str| {
+                let line = line.trim_start();
+                ["ASGI_APPLICATION", "WSGI_APPLICATION"].iter().any(|key| {
+                    let Some(value) = line.strip_prefix(key).and_then(|s| s.trim_start().strip_prefix('=')) else { return false };
+                    let value = value.trim_start();
+                    let Some(quote) = value.chars().next().filter(|c| matches!(c, '\'' | '"')) else { return false };
+                    let Some((value, _)) = value[1..].split_once(quote) else { return false };
+                    !value.split('.').all(|part| !part.is_empty() && part.chars().all(|c| c.is_alphanumeric() || c == '_'))
+                })
+            };
+            if text.lines().any(unsafe_setting) {
+                self.invalid.insert(folder.to_owned());
+                data = text.lines().filter(|line| !unsafe_setting(line)).collect::<Vec<_>>().join("\n").into_bytes();
+            }
+        }
+        let path = self.read.join(&entry.path);
+        std::fs::create_dir_all(path.parent().context("source ZIP path has no parent")?)?;
+        std::fs::OpenOptions::new().write(true).create_new(true).open(path)?.write_all(&data)?;
+        Ok(())
+    }
+}
+
+fn source_details(index: &Index<'_>, read: &Path, folder: &str, dir: &Path, app: Option<&App>, invalid: bool) -> (AppDetails, bool) {
+    let mut detail = AppDetails { invalid: invalid.then_some(true), ..Default::default() };
+    let static_config = ["vercel.json", "vercel.toml"].iter().any(|name| index.has(folder, name));
+    let config_count = crate::vercel::CONFIG_FILES.iter().filter(|name| index.has(folder, name)).count();
+    let mut config = None;
+    if config_count > 1 {
+        detail.invalid = Some(true);
+    } else if static_config {
+        match crate::vercel::load_static_config(dir) {
+            Ok(found) => config = found.map(|(_, value)| value),
+            Err(_) => detail.invalid = Some(true),
+        }
+    }
+    let config = config.as_ref();
+    let slug = config.and_then(|c| c.get("framework"));
+    if slug.is_some_and(|v| !v.is_null() && !v.is_string()) {
+        detail.invalid = Some(true);
+    }
+    for (key, dest) in [("buildCommand", &mut detail.build), ("installCommand", &mut detail.install), ("outputDirectory", &mut detail.output)] {
+        if let Some(value) = config.and_then(|c| c.get(key)) {
+            match value.as_str().and_then(|s| crate::build_settings::clean(key, s).ok()) {
+                Some(value) => *dest = Some(value),
+                None if !value.is_null() => detail.invalid = Some(true),
+                None => {}
+            }
+        }
+    }
+    let package = |at: &Path| std::fs::read(at.join("package.json")).ok().and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
+    let workspace = dir.ancestors().take_while(|p| p.starts_with(read)).any(|at| {
+        let rel = at.strip_prefix(read).ok().and_then(Path::to_str).unwrap_or_default();
+        package(at).is_some_and(|p| p.get("workspaces").is_some())
+            || WORKSPACE_FILES.iter().any(|name| index.has(rel, name))
+            || std::fs::read_to_string(at.join("Cargo.toml")).ok().and_then(|s| toml::from_str::<toml::Table>(&s).ok()).is_some_and(|c| c.contains_key("workspace"))
+    });
+    detail.workspace = workspace.then_some(true);
+    let package = package(dir);
+    let has_build = package.as_ref().is_some_and(|p| ["build", "vercel-build", "now-build"].iter().any(|s| p.get("scripts").and_then(|v| v.get(s)).is_some_and(Value::is_string)));
+    let backend = app.and_then(|a| backends::preset(a.framework));
+    let node = package.is_some() || backend.is_some_and(|b| b.language == Language::Node)
+        || LOCKFILES.iter().any(|name| index.has(folder, name));
+    if node {
+        detail.manager = Some(framework::package_manager_name(dir));
+    }
+    let candidate = if backend.is_some() {
+        if backend.is_some_and(|b| b.language == Language::Node) && detail.install.is_none() {
+            detail.install = Some(framework::flat_install_command(dir));
+        }
+        Ok(None)
+    } else if detail.invalid.is_some() || (config_count != 0 && config.is_none()) {
+        Ok(None)
+    } else {
+        framework::detect(dir, config).and_then(|found| {
+            if found.is_none() && (has_build || detail.build.is_some() || detail.output.is_some()) {
+                framework::other(dir, config).map(Some)
+            } else {
+                Ok(found)
+            }
+        })
+    };
+    match candidate {
+        Ok(Some(found)) => {
+            detail.build = detail.build.or(found.build);
+            // A static preset such as Hugo may not use a package manager.
+            if node || detail.build.is_some() {
+                detail.install = detail.install.or(Some(found.install));
+            }
+            detail.output = detail.output.or((!found.output.is_empty()).then_some(found.output));
+        }
+        Err(error) => {
+            // Only the shared preset's explicit refusal, or a declared unknown preset, means
+            // unsupported. An absent entry or an unknown project is still a manual choice.
+            let refused = ["Jekyll isn't supported", "Middleman isn't supported", "Zola isn't supported",
+                "SolidStart before 1.0", "TanStack Start without Nitro isn't supported",
+                "Astro with a server", "Remix's classic compiler", "SvelteKit with a server"];
+            let reason = error.to_string();
+            if refused.iter().any(|prefix| reason.starts_with(prefix))
+                || slug.and_then(Value::as_str).is_some_and(|s| !framework::known_slug(s) && backends::preset(s).is_none())
+            {
+                detail.unsupported = Some(true);
+            }
+        }
+        Ok(None) => {}
+    }
+    if app.is_some_and(|a| a.framework == "static") && detail.build.is_none() && detail.output.is_none() {
+        detail.output = Some(".".to_owned());
+    }
+    let evidence = has_build || config_count != 0 || detail.invalid == Some(true) || detail.unsupported == Some(true);
+    (detail, evidence)
 }
 
 /// `orbit git folders`.
@@ -578,6 +1045,83 @@ mod tests {
         }
     }
 
+    fn source_zip(files: &[(&str, &str)]) -> Cursor<Vec<u8>> {
+        let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        for (name, text) in files {
+            writer.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+            writer.write_all(text.as_bytes()).unwrap();
+        }
+        let mut bytes = writer.finish().unwrap();
+        bytes.set_position(0);
+        bytes
+    }
+
+    #[tokio::test]
+    async fn source_zip_discovers_workspaces_and_applies_static_config() {
+        let zip = source_zip(&[
+            ("package.json", WORKSPACE),
+            ("pnpm-lock.yaml", "lockfileVersion: '9.0'"),
+            ("apps/web/package.json", VITE),
+            ("apps/web/vercel.toml", "framework = 'vite'\nbuildCommand = 'pnpm run compile'\noutputDirectory = 'site'"),
+            ("apps/web/src/main.ts", "throw new Error('must never run')"),
+            ("docs/index.html", "<h1>Docs</h1>"),
+            ("packages/ui/package.json", LIBRARY),
+        ]);
+        let found = inspect_source_zip(zip).await.unwrap();
+        assert_eq!(found.root, "apps/web");
+        assert_eq!(found.folders, ["apps", "apps/web", "apps/web/src", "docs", "packages", "packages/ui"]);
+        assert!(found.complete);
+        assert_eq!(found.apps.iter().map(|a| (a.folder.as_str(), a.framework)).collect::<Vec<_>>(), [("apps/web", "vite"), ("docs", "static")]);
+        let web = &found.details["apps/web"];
+        assert_eq!((web.manager, web.build.as_deref(), web.output.as_deref(), web.workspace), (Some("pnpm"), Some("pnpm run compile"), Some("site"), Some(true)));
+        assert_eq!(found.details["docs"].output.as_deref(), Some("."));
+    }
+
+    #[tokio::test]
+    async fn source_zip_distinguishes_unknown_invalid_and_explicitly_unsupported() {
+        let unknown = inspect_source_zip(source_zip(&[("README.md", "Notes"), ("vercel.ts", "throw new Error('must never run')")])).await.unwrap();
+        assert_eq!(unknown.apps[0].framework, "unknown");
+        assert_eq!(unknown.details[""].invalid, None);
+        assert_eq!(unknown.details[""].unsupported, None);
+
+        let bad = inspect_source_zip(source_zip(&[
+            ("vercel.json", r#"{"framework":"definitely-unsupported"}"#),
+            ("apps/invalid/package.json", "{"),
+            ("apps/web/package.json", VITE),
+        ])).await.unwrap();
+        assert_eq!(bad.root, "apps/web");
+        assert_eq!(bad.details[""].unsupported, Some(true));
+        assert_eq!(bad.details["apps/invalid"].invalid, Some(true));
+        assert_eq!(bad.details["apps/invalid"].unsupported, None);
+    }
+
+    #[tokio::test]
+    async fn source_zip_rejects_traversal_links_and_path_collisions() {
+        for paths in [
+            vec![("../escape", ""), ("index.html", "site")],
+            vec![("C:/index.html", "site")],
+            vec![("apps", ""), ("apps/index.html", "site")],
+        ] {
+            assert!(inspect_source_zip(source_zip(&paths)).await.is_err());
+        }
+        let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        writer.add_symlink("outside", "/etc/passwd", zip::write::SimpleFileOptions::default()).unwrap();
+        let bytes = writer.finish().unwrap().into_inner();
+        assert!(inspect_source_zip(bytes.as_slice()).await.is_err());
+        assert!(inspect_source_zip(std::io::repeat(0).take(SOURCE_ZIP_BYTES + 1)).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn source_zip_ignores_external_manifest_paths() {
+        let found = inspect_source_zip(source_zip(&[
+            ("package.json", r#"{"main":"/etc/passwd","dependencies":{"express":"5"}}"#),
+            ("apps/api/pyproject.toml", "[tool.vercel]\nentrypoint = '/etc/passwd:app'"),
+        ])).await.unwrap();
+        assert_eq!(found.details[""].invalid, Some(true));
+        assert_eq!(found.details["apps/api"].invalid, Some(true));
+        assert!(found.apps.iter().all(|app| app.framework == "unknown"));
+    }
+
     /// A stand-in for GitHub with one repository, `ada/shop`: a commit, its tree and its files,
     /// each by its path as its hash. Counts what's asked.
     async fn serve_github(files: Vec<(&'static str, &'static str)>, asked: Arc<Mutex<Vec<String>>>) -> u16 {
@@ -662,6 +1206,21 @@ mod tests {
         let before = asked.lock().unwrap().len();
         assert_eq!(api.folders("ada/shop", Some("main")).await.unwrap(), found);
         assert!(asked.lock().unwrap()[before..].iter().all(|p| !p.contains("/trees/") && !p.contains("/blobs/")));
+        // Workspace calls can use the same result only after checking both live identities.
+        let workspace = api.workspace_folders("ada/shop", None, 77, 11).await.unwrap();
+        assert_eq!(workspace["branch"], found.branch);
+        assert_eq!(workspace["sha"], "c0ffee");
+        assert_eq!(workspace["root"], found.root);
+        assert_eq!(workspace["apps"], serde_json::to_value(found.apps).unwrap());
+        assert_eq!(workspace["details"]["apps/web"]["manager"], "npm");
+        assert_eq!(workspace["details"]["apps/web"]["build"], "npm run build");
+        assert_eq!(workspace["details"]["apps/web"]["output"], "dist");
+        assert_eq!(workspace["details"]["apps/web"]["workspace"], true);
+        let before = asked.lock().unwrap().len();
+        for (repository, installation) in [(76, 11), (77, 12)] {
+            assert!(api.workspace_folders("ada/shop", None, repository, installation).await.is_err());
+        }
+        assert!(asked.lock().unwrap()[before..].iter().all(|p| !p.contains("/git/")));
         // No such branch, and a repository the app doesn't reach.
         assert!(format!("{:#}", api.folders("ada/shop", Some("nope")).await.unwrap_err()).contains("ada/shop has no branch nope"));
         assert!(api.folders("grace/notes", None).await.is_err());

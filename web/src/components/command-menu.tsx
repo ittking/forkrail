@@ -47,7 +47,7 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
           <CommandGroup heading={t('nav.projects')}>
             {projects.map((p) => (
               // Found by either name: the one it's shown by, or its id, which its addresses keep.
-              <CommandItem key={p.name} value={`project ${title(p.name)} ${p.name} ${p.domain}`} onSelect={run(() => navigate({ to: '/projects/$project', params: { project: p.name } }))}>
+              <CommandItem key={p.name} value={`app ${title(p.name)} ${p.name} ${p.domain}`} onSelect={run(() => navigate({ to: '/projects/$project', params: { project: p.name } }))}>
                 <ProjectLogo name={p.name} className="size-5 text-2xs" />
                 <span>{title(p.name)}</span>
                 <span className="truncate text-xs text-muted-foreground">{p.domain}</span>
@@ -65,7 +65,7 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
           </CommandGroup>
           <CommandSeparator />
           <CommandGroup heading={t('command.actions')}>
-            <CommandItem value={`action new project create ${t('projects.new', { lng: 'zh-CN' })}`} onSelect={run(() => navigate({ to: '/new' }))}>
+            <CommandItem value={`action new app create ${t('projects.new', { lng: 'zh-CN' })}`} onSelect={run(() => navigate({ to: '/new' }))}>
               <FolderPlus />
               {t('projects.new')}
             </CommandItem>

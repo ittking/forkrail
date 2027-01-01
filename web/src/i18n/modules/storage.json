@@ -80,8 +80,8 @@
     "创建存储空间"
   ],
   "dbEmptyDescription": [
-    "Postgres, Redis and SQLite, made in your own account at a provider, who bills it. Connect a project and its env vars are set, with the usual names, such as DATABASE_URL.",
-    "在你自己的服务商账户中创建 Postgres、Redis 或 SQLite 数据库，由服务商计费。连接项目后会自动设置 DATABASE_URL 等常用环境变量。"
+    "Postgres, Redis and SQLite, made in your own account at a provider, who bills it. Connect an app and its env vars are set, with the usual names, such as DATABASE_URL.",
+    "在你自己的服务商账户中创建 Postgres、Redis 或 SQLite 数据库，由服务商计费。连接应用后会自动设置 DATABASE_URL 等常用环境变量。"
   ],
   "dbBilledByProvider": [
     "Made in your own account at the provider, who bills it.",
@@ -132,8 +132,8 @@
     "取消"
   ],
   "folderPickerDescription": [
-    "Choose the folder with the app to deploy. For a monorepo, make one project for each app.",
-    "选择包含待部署应用的文件夹。如果一个仓库包含多个应用，请为每个应用分别创建项目。"
+    "Choose the folder with the app to deploy. In a monorepo, deploy each app separately.",
+    "选择包含待部署应用的文件夹。如果仓库包含多个应用，请分别创建。"
   ],
   "folderPickerIncomplete": [
     "Some folders aren't listed. Type the path instead if yours is missing.",
@@ -184,8 +184,8 @@
     "已连接 {{name}}"
   ],
   "edgeConnectedEnv": [
-    "{{env}} is set. Redeploy the project to read the store.",
-    "已设置 {{env}}。重新部署项目后即可读取存储中的数据。"
+    "{{env}} is set. Redeploy the app to read the store.",
+    "已设置 {{env}}。重新部署应用后即可读取存储中的数据。"
   ],
   "edgeSizeLimit": [
     "{{size}} of 1 MB",
@@ -196,8 +196,8 @@
     "（已读取 {{count}} 个存储空间）"
   ],
   "edgeLimits": [
-    "1 MB per store. A project can read up to {{count}} stores.",
-    "每个存储空间最多 1 MB。每个项目最多可读取 {{count}} 个存储空间。"
+    "1 MB per store. An app can read up to {{count}} stores.",
+    "每个存储空间最多 1 MB。每个应用最多可读取 {{count}} 个存储空间。"
   ],
   "runningLocally": [
     "Running locally?",
@@ -244,12 +244,12 @@
     "兼容 <code>@vercel/edge-config</code>。函数读取耗时不到一毫秒。"
   ],
   "edgeProjectsRead_one": [
-    "<projects/> reads this store. Redeploy the project after connecting.",
-    "<projects/> 读取此存储空间。连接后请重新部署项目。"
+    "<apps/> reads this store. Redeploy the app after connecting.",
+    "<apps/> 读取此存储空间。连接后请重新部署应用。"
   ],
   "edgeProjectsRead_other": [
-    "<projects/> read this store. Redeploy the projects after connecting.",
-    "<projects/> 读取此存储空间。连接后请重新部署项目。"
+    "<apps/> read this store. Redeploy the apps after connecting.",
+    "<apps/> 读取此存储空间。连接后请重新部署应用。"
   ],
   "edgeDeleteWithProjects": [
     "This deletes all items, versions and tokens and removes the environment variable from {{projects}}.",
@@ -260,8 +260,8 @@
     "修改存储空间"
   ],
   "edgeRedeployWithoutEnv": [
-    "Redeploy the project to remove the environment variable.",
-    "请重新部署项目以移除该环境变量。"
+    "Redeploy the app to remove the environment variable.",
+    "请重新部署应用以移除该环境变量。"
   ],
   "creating": [
     "Creating…",
@@ -336,20 +336,20 @@
     "正在加载…"
   ],
   "project": [
-    "Project",
-    "项目"
+    "App",
+    "应用"
   ],
   "connectProject": [
-    "Connect project",
-    "连接项目"
+    "Connect app",
+    "连接应用"
   ],
   "connectAProject": [
-    "Connect a project",
-    "连接项目"
+    "Connect an app",
+    "连接应用"
   ],
   "chooseProject": [
-    "Choose a project",
-    "选择项目"
+    "Choose an app",
+    "选择应用"
   ],
   "connect": [
     "Connect",
@@ -480,16 +480,16 @@
     "创建边缘配置存储"
   ],
   "edgeCreateHint": [
-    "Up to 1 MB of JSON. Connect it to a project to read it there.",
-    "可存储最多 1 MB 的 JSON。连接项目后即可在项目中读取。"
+    "Up to 1 MB of JSON. Connect it to an app to read it there.",
+    "可存储最多 1 MB 的 JSON。连接应用后即可在应用中读取。"
   ],
   "edgeMonthlyChanges": [
     "Changes this month",
     "本月更改次数"
   ],
   "edgeDeleteHint": [
-    "Its items, backups and tokens go, and connected projects lose its env var.",
-    "将删除条目、备份和令牌，并移除已连接项目中的环境变量。"
+    "Its items, backups and tokens go, and connected apps lose its env var.",
+    "将删除条目、备份和令牌，并移除已连接应用中的环境变量。"
   ],
   "edgeDeleteConfirm": [
     "Its items, versions and tokens go. This can’t be undone.",
@@ -501,11 +501,11 @@
   ],
   "edgeProjectsHint": [
     "Each gets an env var with the connection string. Redeploy after connecting.",
-    "每个项目都会获得包含连接字符串的环境变量。连接后请重新部署项目。"
+    "每个应用都会获得包含连接字符串的环境变量。连接后请重新部署应用。"
   ],
   "edgeNoProjects": [
-    "No project reads it yet.",
-    "暂无项目读取此存储空间。"
+    "No app reads it yet.",
+    "暂无应用读取此存储空间。"
   ],
   "edgeDisconnectConfirm": [
     "Its env var and read token go. Its running deployments keep their copy until the next one.",
@@ -556,20 +556,20 @@
     "ID 和连接字符串保持不变。"
   ],
   "filesConnectedEnv": [
-    "{{env}} is set. Redeploy the project to use the store.",
-    "已设置 {{env}}。重新部署项目后即可使用文件存储。"
+    "{{env}} is set. Redeploy the app to use the store.",
+    "已设置 {{env}}。重新部署应用后即可使用文件存储。"
   ],
   "permissionUploadFiles": [
     "uploading and changing files",
     "上传和更改文件"
   ],
   "filesProjectsToken_one": [
-    "<projects/> has its token. Redeploy the project after connecting.",
-    "<projects/> 已获得令牌。连接后请重新部署项目。"
+    "<apps/> has its token. Redeploy the app after connecting.",
+    "<apps/> 已获得令牌。连接后请重新部署应用。"
   ],
   "filesProjectsToken_other": [
-    "<projects/> have their tokens. Redeploy the projects after connecting.",
-    "<projects/> 已获得令牌。连接后请重新部署项目。"
+    "<apps/> have their tokens. Redeploy the apps after connecting.",
+    "<apps/> 已获得令牌。连接后请重新部署应用。"
   ],
   "filesQuickstartLocal": [
     "Works with <sdk>@vercel/blob</sdk>. For local development, run <cmd>orbit env pull</cmd>.",
@@ -660,8 +660,8 @@
     "环境变量前缀"
   ],
   "emptyProjects": [
-    "No project uses it yet.",
-    "暂无项目使用此存储。"
+    "No app uses it yet.",
+    "暂无应用使用此存储。"
   ],
   "public": [
     "Public",
@@ -673,15 +673,15 @@
   ],
   "redeployWithoutEnv": [
     "Redeploy it for its env vars to go.",
-    "请重新部署项目以移除其环境变量。"
+    "请重新部署应用以移除其环境变量。"
   ],
   "filesCreate": [
     "Create Files store",
     "创建文件存储"
   ],
   "filesCreateHint": [
-    "Connect it to a project and use @vercel/blob as it is.",
-    "连接项目后即可使用 @vercel/blob，无需修改用法。"
+    "Connect it to an app and use @vercel/blob as it is.",
+    "连接应用后即可使用 @vercel/blob，无需修改用法。"
   ],
   "filesAnyoneWithUrl": [
     "Anyone with a file’s URL can open it.",
@@ -712,8 +712,8 @@
     "私有，访问时需要令牌"
   ],
   "filesDeleteHint": [
-    "All its files and tokens go, and connected projects lose its env vars.",
-    "将删除所有文件和令牌，并移除已连接项目的环境变量。"
+    "All its files and tokens go, and connected apps lose its env vars.",
+    "将删除所有文件和令牌，并移除已连接应用的环境变量。"
   ],
   "filesDeleteConfirm": [
     "All its files and tokens go. This can’t be undone.",
@@ -785,11 +785,11 @@
   ],
   "filesProjectsHint": [
     "Each gets the token and API URL as env vars. Redeploy after connecting.",
-    "每个项目都会获得令牌和 API URL 对应的环境变量。连接后请重新部署。"
+    "每个应用都会获得令牌和 API URL 对应的环境变量。连接后请重新部署。"
   ],
   "filesDisconnectHint": [
     "Its token and env vars go. Its files stay in the store.",
-    "将移除该项目的令牌和环境变量。其文件仍保留在存储空间中。"
+    "将移除该应用的令牌和环境变量。其文件仍保留在存储空间中。"
   ],
   "filesConnectHint": [
     "Sets env vars for Production, Preview and Development.",
@@ -800,8 +800,8 @@
     "只能使用大写字母、数字和下划线"
   ],
   "filesTokensHint": [
-    "Read-write tokens, for using the store from outside your projects.",
-    "用于在项目之外访问此存储空间的读写令牌。"
+    "Read-write tokens, for using the store from outside your apps.",
+    "用于在应用之外访问此存储空间的读写令牌。"
   ],
   "filesTokenCreateHint": [
     "It reads and writes this store only. You see it once.",
@@ -908,8 +908,8 @@
     "此部署只需关联一次。{{provider}} 会按使用量向你的账户收费。可在“设置 → 集成”中取消关联。"
   ],
   "dbCreatedConnect": [
-    "{{name}} is ready. Choose a project to receive its environment variables, or connect one later from the database page.",
-    "{{name}} 已就绪。选择要接收环境变量的项目，也可以稍后在数据库页面连接。"
+    "{{name}} is ready. Choose an app to receive its environment variables, or connect one later from the database page.",
+    "{{name}} 已就绪。选择要接收环境变量的应用，也可以稍后在数据库页面连接。"
   ],
   "dbMadeInAccount": [
     "The database will use the plan on your {{provider}} account {{account}}.",
@@ -920,12 +920,12 @@
     "这也会用作 {{provider}} 中的数据库名称。"
   ],
   "providerProjectNameHint": [
-    "This is also the project name in {{provider}}.",
-    "这也会用作 {{provider}} 中的项目名称。"
+    "This is also the app name in {{provider}}.",
+    "这也会用作 {{provider}} 中的应用名称。"
   ],
   "dbEncryptedConnection": [
-    "Kept encrypted. Connected projects receive it as {{env}}.",
-    "连接字符串将加密保存。已连接项目会将其作为 {{env}} 接收。"
+    "Kept encrypted. Connected apps receive it as {{env}}.",
+    "连接字符串将加密保存。已连接应用会将其作为 {{env}} 接收。"
   ],
   "nearestServer": [
     "nearest this server",
@@ -1220,12 +1220,12 @@
     "关联账户"
   ],
   "dbProjectsWithVars_one": [
-    "<projects/> has its environment variables. Redeploy the project after connecting.",
-    "<projects/> 已获得环境变量。连接后请重新部署项目。"
+    "<apps/> has its environment variables. Redeploy the app after connecting.",
+    "<apps/> 已获得环境变量。连接后请重新部署应用。"
   ],
   "dbProjectsWithVars_other": [
-    "<projects/> have their environment variables. Redeploy the projects after connecting.",
-    "<projects/> 已获得环境变量。连接后请重新部署项目。"
+    "<apps/> have their environment variables. Redeploy the apps after connecting.",
+    "<apps/> 已获得环境变量。连接后请重新部署应用。"
   ],
   "dbNeonPoolApp": [
     "DATABASE_URL uses a connection pool for the app. Use {{direct}} for migrations.",
@@ -1276,12 +1276,12 @@
     "所有环境"
   ],
   "dbConnectedVars_one": [
-    "Set {{count}} environment variable for {{targets}}. Redeploy the project to use the database.",
-    "已为{{targets}}设置 {{count}} 个环境变量。重新部署项目后即可使用数据库。"
+    "Set {{count}} environment variable for {{targets}}. Redeploy the app to use the database.",
+    "已为{{targets}}设置 {{count}} 个环境变量。重新部署应用后即可使用数据库。"
   ],
   "dbConnectedVars_other": [
-    "Set {{count}} environment variables for {{targets}}. Redeploy the project to use the database.",
-    "已为{{targets}}设置 {{count}} 个环境变量。重新部署项目后即可使用数据库。"
+    "Set {{count}} environment variables for {{targets}}. Redeploy the app to use the database.",
+    "已为{{targets}}设置 {{count}} 个环境变量。重新部署应用后即可使用数据库。"
   ],
   "dbEnvDevelopment": [
     "<cmd>orbit env pull</cmd> downloads Development values to your machine. Developers can read Preview and Development values, so leave those environments unchecked to restrict access to members.",
@@ -1296,8 +1296,8 @@
     "请勿使用会暴露给浏览器的前缀（{{prefix}}）。"
   ],
   "dbConnectDialogHint": [
-    "The project receives environment variables for {{name}} in the environments you select.",
-    "项目将在你选中的环境中获得用于连接 {{name}} 的环境变量。"
+    "The app receives environment variables for {{name}} in the environments you select.",
+    "应用将在你选中的环境中获得用于连接 {{name}} 的环境变量。"
   ],
   "dbStillInAccount": [
     "It’s still in your {{provider}} account.",
@@ -1312,8 +1312,8 @@
     "靠近 {{region}}，{{provider}} 未在该区域提供服务"
   ],
   "dbRemoveHereHint": [
-    "Connected projects lose its environment variables. The database stays in your {{provider}} account.",
-    "将移除已连接项目的环境变量，数据库仍保留在你的 {{provider}} 账户中。"
+    "Connected apps lose its environment variables. The database stays in your {{provider}} account.",
+    "将移除已连接应用的环境变量，数据库仍保留在你的 {{provider}} 账户中。"
   ],
   "dbDeleteProviderHint": [
     "The database and all its data will be deleted at {{provider}}.",
@@ -1384,8 +1384,8 @@
     "无"
   ],
   "emptyDbProjects": [
-    "No project uses it.",
-    "没有项目使用此数据库。"
+    "No app uses it.",
+    "没有应用使用此数据库。"
   ],
   "notRemoved": [
     "Not removed",
@@ -1517,23 +1517,23 @@
   ],
   "dbProjectsHint": [
     "Each gets the connection as env vars, in the environments picked when it was connected. Redeploy after connecting.",
-    "每个项目都会在连接时选择的环境中收到数据库连接的环境变量。连接后请重新部署。"
+    "每个应用都会在连接时选择的环境中收到数据库连接的环境变量。连接后请重新部署。"
   ],
   "dbDisconnectHint": [
     "Its env vars for this database go. The database and its data stay.",
-    "将移除该项目用于连接数据库的环境变量。数据库及其数据会保留。"
+    "将移除该应用用于连接数据库的环境变量。数据库及其数据会保留。"
   ],
   "allProjectsConnected": [
-    "Every project is connected",
-    "所有项目均已连接"
+    "Every app is connected",
+    "所有应用均已连接"
   ],
   "environments": [
     "Environments",
     "环境"
   ],
   "authOn": [
-    "Enabled. Connected projects receive NEON_AUTH_BASE_URL.",
-    "已开启，已连接的项目中会设置 NEON_AUTH_BASE_URL"
+    "Enabled. Connected apps receive NEON_AUTH_BASE_URL.",
+    "已开启，已连接的应用中会设置 NEON_AUTH_BASE_URL"
   ],
   "group": [
     "Group",
@@ -1564,8 +1564,8 @@
     "删除数据库"
   ],
   "dbRemoveExternalHint": [
-    "Orbit forgets it and connected projects lose its env vars. The database itself isn’t touched.",
-    "Orbit 会移除该连接以及已连接项目的环境变量。数据库本身会保留。"
+    "Orbit forgets it and connected apps lose its env vars. The database itself isn’t touched.",
+    "Orbit 会移除该连接以及已连接应用的环境变量。数据库本身会保留。"
   ],
   "unlinkProviderHint": [
     "New databases can’t be made there until it’s linked again. Its databases and the env vars already set stay as they are.",

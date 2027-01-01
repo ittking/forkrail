@@ -22,6 +22,8 @@ use orbit_cli::publish::{self, Destination, Files};
 use orbit_cli::state::{self, DeploymentRecord, EnvNames, EnvTarget, Project, ROUTES_KEY, SETTINGS_KEY, Settings, Status, Target, Via};
 use orbit_cli::{api, buildlog, connect, domains, env as env_vars, git, github, install, login, observe, on_github, package, project, remote, report, storage};
 
+mod workspace;
+
 #[derive(Parser)]
 #[command(
     name = "orbit",
@@ -43,6 +45,14 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Inspect a normalized project ZIP from stdin without building it.
+    #[command(hide = true)]
+    InspectSourceZip,
+    /// Use a workspace with ORBIT_WORKSPACE, ORBIT_WORKSPACE_TOKEN and ORBIT_WORKSPACE_ORIGIN.
+    Workspace {
+        #[command(subcommand)]
+        command: workspace::Command,
+    },
     /// Sign this terminal in to an install, by its dashboard's address: a page opens where you
     /// approve it, signed in with GitHub. From then on deploy, ls, inspect, logs, promote, rollback,
     /// redeploy and cancel go through the dashboard as you, using your dashboard session.
@@ -1349,8 +1359,12 @@ fn targets(named: &[TargetArg], default: &[EnvTarget]) -> Vec<EnvTarget> {
 }
 
 fn main() {
-    // SAFETY: nothing else runs yet: tokio's threads start below.
-    unsafe { orbit_cli::place::adopt_server() };
+    let args: Vec<_> = std::env::args_os().collect();
+    let local_only = args.iter().skip(1).find(|arg| *arg != "--json").is_some_and(|arg| arg == "workspace" || arg == "inspect-source-zip");
+    if !local_only && !login::Workspace::configured() {
+        // SAFETY: nothing else runs yet: tokio's threads start below.
+        unsafe { orbit_cli::place::adopt_server() };
+    }
     let tell = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |panic| {
         // `orbit ls | head`: whoever read this has seen enough. (On Windows it's error 232.)
@@ -1360,12 +1374,12 @@ fn main() {
         }
         tell(panic)
     }));
-    start()
+    start(args)
 }
 
 #[tokio::main]
-async fn start() {
-    let args = deploy_by_default(std::env::args_os().collect(), |path| path.exists());
+async fn start(args: Vec<std::ffi::OsString>) {
+    let args = if login::Workspace::configured() { args } else { deploy_by_default(args, |path| path.exists()) };
     let cli = Cli::parse_from(args);
     let json = cli.json;
     if let Err(e) = run(cli).await {
@@ -1455,7 +1469,29 @@ async fn local_ctx(config: Result<aws_config::SdkConfig>, region: &str) -> Resul
     Ctx::connect(config?, region, bucket.as_deref()).await
 }
 
+fn workspace_command(command: Command) -> Result<workspace::Command> {
+    match command {
+        Command::Workspace { command } => Ok(command),
+        Command::Mcp => Ok(workspace::Command::Mcp),
+        Command::Whoami => Ok(workspace::Command::Whoami),
+        Command::Ls { project: None } => Ok(workspace::Command::Projects),
+        Command::Ls { project: Some(id) } => Ok(workspace::Command::Deployments { id }),
+        _ => bail!("this command is unavailable in workspace mode. See `orbit workspace --help`"),
+    }
+}
+
 async fn run(cli: Cli) -> Result<()> {
+    if matches!(cli.command, Command::InspectSourceZip) {
+        let found = connect::folders::inspect_source_zip(std::io::stdin().lock()).await?;
+        println!("{}", serde_json::to_string(&found)?);
+        return Ok(());
+    }
+    if let Some(config) = login::Workspace::from_env()? {
+        return workspace::run(config, workspace_command(cli.command)?).await;
+    }
+    if matches!(&cli.command, Command::Workspace { .. }) {
+        bail!("set ORBIT_WORKSPACE, ORBIT_WORKSPACE_TOKEN and ORBIT_WORKSPACE_ORIGIN for workspace access");
+    }
     // A folder deploy refuses (the home folder, say, where `orbit` alone deploys) is refused
     // before contacting the dashboard or the local store.
     if let Command::Deploy { dir, .. } = &cli.command {
@@ -1559,7 +1595,7 @@ async fn run(cli: Cli) -> Result<()> {
     let mut command = cli.command;
     resolve_project_name(&ctx, &mut command).await?;
     match command {
-        Command::Login { .. } | Command::Logout | Command::Mcp | Command::Agent { .. } | Command::Install { .. } | Command::Uninstall { .. } | Command::Upgrade { .. } | Command::ReleaseKey { .. } => {
+        Command::InspectSourceZip | Command::Workspace { .. } | Command::Login { .. } | Command::Logout | Command::Mcp | Command::Agent { .. } | Command::Install { .. } | Command::Uninstall { .. } | Command::Upgrade { .. } | Command::ReleaseKey { .. } => {
             unreachable!("handled before connecting to the local store")
         }
         Command::Whoami => {

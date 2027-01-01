@@ -1,7 +1,9 @@
 import { TEAM, TEAM_MORE } from './navigation'
 import { useTranslation } from 'react-i18next'
 import { LanguagePicker } from '#/i18n/provider'
-import { Suspense, type ReactNode } from 'react'
+import { SpaceSwitcher } from './space-switcher'
+import { spaceRequest, type SpaceView } from '#/lib/spaces'
+import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useRouterState } from '@tanstack/react-router'
 import { useQuery, useSuspenseQuery } from '#/lib/react-query'
 import {
@@ -251,6 +253,16 @@ function TeamName() {
 }
 
 function TeamSwitcher() {
+  const [view, setView] = useState<SpaceView>()
+  useEffect(() => {
+    if (document.documentElement.dataset.spaces === 'true') {
+      void spaceRequest<SpaceView>('view').then(setView).catch(() => {})
+    }
+  }, [])
+  return view ? <SpaceSwitcher view={view} /> : <InstanceSwitcher />
+}
+
+function InstanceSwitcher() {
   const { t } = useTranslation()
   const { data } = useQuery(q.shell())
   return (

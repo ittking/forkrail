@@ -235,7 +235,7 @@ async function encrypt(plain: string, context: Record<string, string>): Promise<
     return Buffer.from(out.CiphertextBlob).toString('base64')
   } catch (e) {
     const name = (e as { name?: string }).name
-    if (name === 'NotFoundException') throw new Error(`The local notification key (${NOTIFY_KEY}) is missing. Check the Orbit VPS installation.`)
+    if (name === 'NotFoundException') throw new Error(`The local notification key (${NOTIFY_KEY}) is missing. Check the Orbit installation.`)
     if (name === 'AccessDeniedException') throw new Error(`This dashboard may not encrypt with ${NOTIFY_KEY} yet: its role needs kms:Encrypt on that key.`)
     throw e
   }
@@ -266,7 +266,7 @@ export async function emailConfig(): Promise<EmailConfig> {
 /** Save how the install sends email. The other mode's settings are kept, so switching back finds them; a password left out keeps the saved one. */
 export async function saveEmail(input: EmailInput): Promise<EmailConfig> {
   await need('owner')
-  if (input.mode !== 'smtp' && input.mode !== 'off') throw new Error('Orbit VPS uses SMTP for email.')
+  if (input.mode !== 'smtp' && input.mode !== 'off') throw new Error('Orbit uses SMTP for email.')
   const { by } = await actor()
   const now = Date.now()
   const was = await get(keys.emailConfig)
@@ -294,12 +294,12 @@ export async function saveEmail(input: EmailInput): Promise<EmailConfig> {
 /** Compatibility handlers for callers that still expose the old SES settings. */
 export async function sesStatus(_domain: string): Promise<SesStatus> {
   await need('owner')
-  throw new Error('Orbit VPS uses SMTP for email.')
+  throw new Error('Orbit uses SMTP for email.')
 }
 
 export async function sesSetup(_domain: string): Promise<string[]> {
   await need('owner')
-  throw new Error('Orbit VPS uses SMTP for email.')
+  throw new Error('Orbit uses SMTP for email.')
 }
 
 /** A test email to `to`, or to the asker's own verified address. */

@@ -125,7 +125,7 @@ export const SERVER_PAGES: DocPage[] = [
     nav: 'Databases and disks',
     seoTitle: 'Postgres, disks and background workers on your server',
     summary: 'A server has things a serverless platform doesn’t: a Postgres next to your apps, a folder that stays, and programs that never stop.',
-    description: 'On your own server orbit has a built-in Postgres with pgvector, a disk per project for SQLite and uploads, and always-on programs set in vercel.json.',
+    description: 'On your own server orbit has a built-in Postgres with pgvector, a disk per app for SQLite and uploads, and always-on programs set in vercel.json.',
     sections: [
       {
         id: 'postgres',
@@ -150,15 +150,15 @@ export const SERVER_PAGES: DocPage[] = [
         id: 'disks',
         title: 'Files that stay',
         blocks: [
-          { type: 'p', text: 'What an app writes into its own folders or `/tmp` is gone with its next start, as on Vercel. For SQLite, uploads or anything else in files, give its project a disk:' },
+          { type: 'p', text: 'What an app writes into its own folders or `/tmp` is gone with its next start, as on Vercel. For SQLite, uploads or anything else in files, give its app a disk:' },
           { type: 'code', language: 'bash', code: 'orbit project my-app --disk 10     # 10 GB, at /data in the app' },
           {
             type: 'list',
             items: [
               'The folder is `/data`, and the variable `ORBIT_DISK` says so. It stays across deploys, rollbacks and restarts.',
               'The size is the most it can hold. Only what’s written takes room, and it can be made larger at any time, never smaller.',
-              'When less than a tenth is left, the owners get a notification and an email. The project’s page then has a button that makes the disk larger: the app starts again within seconds, and its files stay.',
-              'When the server’s own disk has no room for that, keep fewer old versions of your projects, or give the server a larger disk at your provider and restart it.',
+              'When less than a tenth is left, the owners get a notification and an email. The app’s page then has a button that makes the disk larger: the app starts again within seconds, and its files stay.',
+              'When the server’s own disk has no room for that, keep fewer old versions of your apps, or give the server a larger disk at your provider and restart it.',
               'Previews don’t touch production’s disk: they share another, of 2 GB at most.',
               'The nightly backup has SQLite databases as they were at one moment, even while the app writes.',
             ],
@@ -169,7 +169,7 @@ export const SERVER_PAGES: DocPage[] = [
         id: 'daemons',
         title: 'Programs that always run',
         blocks: [
-          { type: 'p', text: 'A queue’s worker, a bot, a consumer of a stream: name it under `daemons` in `vercel.json`, beside an app or in a project of its own.' },
+          { type: 'p', text: 'A queue’s worker, a bot, a consumer of a stream: name it under `daemons` in `vercel.json`, beside an app or in an app of its own.' },
           {
             type: 'code',
             language: 'json',
@@ -179,7 +179,7 @@ export const SERVER_PAGES: DocPage[] = [
           {
             type: 'list',
             items: [
-              'A program runs in the project as its build left it, with the project’s env vars and its Node.js or Python.',
+              'A program runs in the app as its build left it, with the app’s env vars and its Node.js or Python.',
               'Only production runs them, always the deployment that’s production. A deploy or a rollback starts its own and ends those of the one before, with a SIGTERM first.',
               'One that ends is started again, after 1 second, then 2, 4, 8 and so on up to a minute.',
               '`orbit logs my-app --program worker` shows what it prints.',
@@ -195,7 +195,7 @@ export const SERVER_PAGES: DocPage[] = [
     title: 'Busy times and builds',
     seoTitle: 'Busy times: priority, a line, and a second address',
     summary: 'What happens when an app has more visitors than the server has time for, which app goes first, how to send the extra ones to another address, and how many builds run at once.',
-    description: 'How a server running orbit deals with load: copies, a line, priority per project, another address for extra visitors, and builds at once or on GitHub.',
+    description: 'How a server running orbit deals with load: copies, a line, priority per app, another address for extra visitors, and builds at once or on GitHub.',
     sections: [
       {
         id: 'line',
@@ -210,14 +210,14 @@ export const SERVER_PAGES: DocPage[] = [
             language: 'bash',
             code: 'orbit project shop --priority high   # before other apps\norbit project blog --priority low    # after them\norbit project shop --wait 20         # up to 20 seconds in line',
           },
-          { type: 'p', text: 'With `--wait 0` nobody stands in line. Previews always come last. All of this applies within seconds, without a redeploy, and is also in the project’s Settings under Resources.' },
+          { type: 'p', text: 'With `--wait 0` nobody stands in line. Previews always come last. All of this applies within seconds, without a redeploy, and is also in the app’s Settings under Resources.' },
         ],
       },
       {
         id: 'overflow',
         title: 'Another address for the extra visitors',
         blocks: [
-          { type: 'p', text: 'If the same app also runs somewhere else, the visitors it has no time for can go there instead of standing in line. That can be any host: a second server, Vercel, Netlify. Say its address once, here or in the project’s Settings under Resources:' },
+          { type: 'p', text: 'If the same app also runs somewhere else, the visitors it has no time for can go there instead of standing in line. That can be any host: a second server, Vercel, Netlify. Say its address once, here or in the app’s Settings under Resources:' },
           {
             type: 'code',
             language: 'bash',
@@ -252,7 +252,7 @@ export const SERVER_PAGES: DocPage[] = [
         id: 'github',
         title: 'Build on GitHub’s machines',
         blocks: [
-          { type: 'p', text: 'A small server can leave its builds to GitHub, so its processor and memory only run the apps. Turn it on in the project’s Settings under Git, and add the workflow it shows to the repository.' },
+          { type: 'p', text: 'A small server can leave its builds to GitHub, so its processor and memory only run the apps. Turn it on in the app’s Settings under Git, and add the workflow it shows to the repository.' },
           {
             type: 'list',
             items: [
@@ -287,7 +287,7 @@ export const SERVER_PAGES: DocPage[] = [
             type: 'list',
             items: [
               '**One is made each night** while the apps go on. Those of the last seven days are kept, and one a week for the four weeks before. Once a week the newest is fetched and opened, as a test.',
-              '**In it** are projects with every version you could go back to, settings, secrets, domains, Files, Edge Config, queues, disks, Postgres, and who may sign in. Logs aren’t.',
+              '**In it** are apps with every version you could go back to, settings, secrets, domains, Files, Edge Config, queues, disks, Postgres, and who may sign in. Logs aren’t.',
             ],
           },
           {
@@ -405,7 +405,7 @@ export const SERVER_PAGES: DocPage[] = [
         blocks: [
           {
             type: 'p',
-            text: 'One address may have 256 connections open at a time, and a connection that never asks for anything ends after 20 seconds. The [firewall](/docs/firewall) in each project’s settings can do much more: rules, rate limits, challenges.',
+            text: 'One address may have 256 connections open at a time, and a connection that never asks for anything ends after 20 seconds. The [firewall](/docs/firewall) in each app’s settings can do much more: rules, rate limits, challenges.',
           },
         ],
       },

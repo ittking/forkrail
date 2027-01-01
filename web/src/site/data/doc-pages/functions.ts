@@ -5,7 +5,7 @@ export const FUNCTION_PAGES: DocPage[] = [
     "slug": "functions",
     "category": "Functions",
     "title": "Function and app settings",
-    "summary": "Set memory, request timeouts, app copies and busy-time behavior for a project on your VPS.",
+    "summary": "Set memory, request timeouts, app copies and busy-time behavior for an app on your VPS.",
     "description": "Configure Orbit app processes and request limits. Learn which settings apply immediately and which take effect on the next deployment.",
     "sections": [
       {
@@ -14,7 +14,7 @@ export const FUNCTION_PAGES: DocPage[] = [
         "blocks": [
           {
             "type": "p",
-            "text": "Open the project’s **Settings → Resources**, or inspect and change settings in the CLI."
+            "text": "Open the app’s **Settings → Resources**, or inspect and change settings in the CLI."
           },
           {
             "type": "code",
@@ -34,7 +34,7 @@ export const FUNCTION_PAGES: DocPage[] = [
               ],
               [
                 "Request timeout",
-                "Default: 300 seconds. Set the project timeout or use `maxDuration` for a function."
+                "Default: 300 seconds. Set the app timeout or use `maxDuration` for a function."
               ],
               [
                 "App copies",
@@ -54,7 +54,7 @@ export const FUNCTION_PAGES: DocPage[] = [
         "blocks": [
           {
             "type": "p",
-            "text": "For memory, the deploy’s `--memory` overrides matching `vercel.json` function settings, which override the project setting. A function’s `maxDuration` overrides the project timeout. Check the deployed values after changing project defaults."
+            "text": "For memory, the deploy’s `--memory` overrides matching `vercel.json` function settings, which override the app setting. A function’s `maxDuration` overrides the app timeout. Check the deployed values after changing app defaults."
           }
         ]
       },
@@ -274,7 +274,7 @@ export const FUNCTION_PAGES: DocPage[] = [
         "blocks": [
           {
             "type": "p",
-            "text": "Review the project’s request timeout and the server’s capacity before accepting long-lived connections. Client code should reconnect with backoff and recover its subscriptions."
+            "text": "Review the app’s request timeout and the server’s capacity before accepting long-lived connections. Client code should reconnect with backoff and recover its subscriptions."
           },
           {
             "type": "p",

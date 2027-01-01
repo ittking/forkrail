@@ -28,7 +28,7 @@ use tokio::sync::mpsc;
 use tokio::task::AbortHandle;
 
 use crate::agent::{self, DeployRequest, LogsQuery};
-use crate::api::Client;
+use crate::api::{Client, WorkspaceClient};
 use crate::domains::DomainsOp;
 use crate::fetch::Http;
 use crate::jobs_cli::{self, QueuesCommand, StatusArg, WorkflowsCommand};
@@ -58,8 +58,48 @@ const INSTRUCTIONS: &str = "Orbit hosts web apps: Next.js, Vite, Astro, React Ro
 - A drain sends a project's logs (or its Web Analytics events) to an HTTPS endpoint, signed with x-vercel-signature. `add_drain` answers its signing secret once: give it to the person for their endpoint, and don't write it into files.
 - `read_docs` reads the platform's documentation.";
 
+/// Relay stdio to the dashboard's stateless, read-only workspace MCP endpoint.
+pub async fn serve_workspace(client: &WorkspaceClient) -> Result<()> {
+    let mut lines = BufReader::new(tokio::io::stdin()).lines();
+    let mut stdout = tokio::io::stdout();
+    while let Some(line) = lines.next_line().await.context("reading MCP stdin")? {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let error = |id: Value, code: i64, message: &str| {
+            json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
+        };
+        let reply = match serde_json::from_str::<Value>(&line) {
+            Err(_) => error(Value::Null, -32700, "Invalid JSON"),
+            Ok(message) if message.get("jsonrpc").and_then(Value::as_str) != Some("2.0")
+                || !message.get("method").is_some_and(Value::is_string) =>
+            {
+                error(Value::Null, -32600, "Expected one JSON-RPC request")
+            }
+            Ok(message) => {
+                let id = message.get("id").cloned();
+                let response = client.mcp(&message).await;
+                let Some(id) = id.filter(|id| !id.is_null()) else { continue };
+                match response {
+                    Ok(Some(reply)) => reply,
+                    Ok(None) => error(id, -32000, "Workspace MCP did not answer"),
+                    Err(err) => error(id, -32000, &err.to_string()),
+                }
+            }
+        };
+        let mut line = serde_json::to_vec(&reply)?;
+        line.push(b'\n');
+        stdout.write_all(&line).await?;
+        stdout.flush().await?;
+    }
+    Ok(())
+}
+
 /// `orbit mcp`: serve until stdin closes.
 pub async fn serve() -> Result<()> {
+    if let Some(workspace) = login::Workspace::from_env()? {
+        return serve_workspace(&WorkspaceClient::new(workspace)?).await;
+    }
     let (out, mut outbox) = mpsc::unbounded_channel::<Value>();
     let writer = tokio::spawn(async move {
         let mut stdout = tokio::io::stdout();

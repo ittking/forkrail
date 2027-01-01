@@ -152,7 +152,7 @@ async function take(id: string, url: string): Promise<PagePreview> {
     }
     return { ...out, body: whole.slice(0, BODY_CAP), truncated: whole.length > BODY_CAP }
   }
-  return { ...out, error: 'Open the deployment to see the page. VPS previews show response bodies for APIs.' }
+  return { ...out, error: 'Open the deployment to see the page. API previews show the response body.' }
 }
 
 /**

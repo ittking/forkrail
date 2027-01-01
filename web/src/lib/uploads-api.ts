@@ -44,7 +44,7 @@ async function ask<T>(request: ControlRequest, who: { login: string; role: Role 
 async function ensureProject(project: string, isNew: boolean, who: { login: string; role: Role }): Promise<{ id: string; made: boolean } | { error: string }> {
   const st = await import('../server/state.ts')
   const found = await st.resolveProjectNow(project)
-  if (found && isNew) return { error: `A project named ${project} exists already. Choose another name, or deploy again to deploy to it.` }
+  if (found && isNew) return { error: `An app named ${project} exists already. Choose another name, or deploy again to deploy to it.` }
   if (found) return { id: found, made: false }
   const made = await ask<{ project?: string }>({ action: 'project_new', project }, who)
   st.refresh()
@@ -59,7 +59,7 @@ async function projectId(project: string): Promise<string> {
 
 function projectName(value: unknown): string {
   const project = typeof value === 'string' ? value : ''
-  if (!/^[a-z0-9-]{1,40}$/.test(project) || project.startsWith('-') || project.endsWith('-')) throw new Error('Not a valid project name')
+  if (!/^[a-z0-9-]{1,40}$/.test(project) || project.startsWith('-') || project.endsWith('-')) throw new Error('Not a valid app name')
   return project
 }
 

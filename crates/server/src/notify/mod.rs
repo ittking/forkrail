@@ -2,6 +2,7 @@
 //! Owners get operational alerts for low disk space and failed backups.
 
 mod mail;
+mod space_mail;
 mod words;
 
 pub use words::{APP_DISK_LOW, BACKUP_FAILED, DISK_LOW};
@@ -110,6 +111,7 @@ impl Notify {
         let done = match request["kind"].as_str().unwrap_or_default() {
             kind @ ("test_email" | "verify_email") => self.asked_email(kind == "test_email", request).await,
             "test_webhook" => self.asked_delivery(request).await,
+            "space_login" | "space_invite" => return self.space_mail(request).await,
             "ses_status" | "ses_setup" => Err(anyhow!("Amazon SES isn't a server's: use your provider's SMTP server")),
             kind => Err(anyhow!("nothing called {kind}")),
         };

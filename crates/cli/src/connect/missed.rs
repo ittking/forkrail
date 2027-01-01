@@ -117,7 +117,7 @@ impl Api {
         // Taken by every project that's connected to it?
         for key in ctx.store.list(PROJECTS_PREFIX).await? {
             let Some(project) = ctx.store.get_value::<Project>(&key).await? else { continue };
-            if project.git.as_ref().is_some_and(|link| link.repo_id == repo) && !deployed(ctx, &project, branch, after).await? {
+            if super::scoped::legacy(&project.name, project.git.as_ref()).is_ok() && project.git.as_ref().is_some_and(|link| link.repo_id == repo) && !deployed(ctx, &project, branch, after).await? {
                 return Ok(true);
             }
         }

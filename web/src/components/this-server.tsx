@@ -1,3 +1,4 @@
+import { useLoaderData } from '@tanstack/react-router'
 import type { TFunction } from 'i18next'
 import { localizeError } from '#/i18n/errors'
 import { useTranslation } from 'react-i18next'
@@ -40,14 +41,22 @@ function Share({ label, used, of, note, warn, bad }: { label: string; used: numb
   )
 }
 
-function CpuRing({ server }: { server: ServerNow }) {
+function ResourceRing({ label, note, percent, recent, warn, bad }: {
+  label: string
+  note: string
+  percent: number
+  recent: number[]
+  warn: number
+  bad: number
+}) {
   const { t } = useTranslation()
-  const pct = Math.min(100, Math.max(0, server.cpuPct))
-  const color = { chart: 'var(--series)', warning: 'var(--warning)', error: 'var(--error)' }[tone(pct / 100, 0.8, 0.95)]
-  const recent = server.cpu.filter((p) => p.t > server.at - 15 * 60_000).map((p) => p.cpu)
+  const pct = Math.min(100, Math.max(0, percent))
+  const color = { chart: 'var(--series)', warning: 'var(--warning)', error: 'var(--error)' }[tone(pct / 100, warn, bad)]
+  // Keep small changes visible without exaggerating disk fluctuations below a percentage point.
+  const floor = Math.max(0, Math.min(...recent) - 0.5)
   return (
-    <div className="flex items-center gap-5 border-b pb-4">
-      <div role="meter" aria-label={t('usage.cpu')} aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}
+    <div className="flex min-w-0 items-center gap-4">
+      <div role="meter" aria-label={label} aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}
         className="relative grid size-[76px] shrink-0 place-items-center">
         <svg aria-hidden="true" viewBox="0 0 76 76" fill="none" strokeWidth={7} className="absolute inset-0 size-full -rotate-90">
           <circle cx={38} cy={38} r={34} className="stroke-muted" />
@@ -59,14 +68,20 @@ function CpuRing({ server }: { server: ServerNow }) {
         <span className="tnum text-lg font-semibold tracking-tight">{Math.round(pct)}%</span>
       </div>
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-          <span className="text-sm font-medium">{t('usage.cpu')}</span>
-          <span className="text-xs text-muted-foreground">{t('usage.period')}</span>
-        </div>
-        {recent.length > 1 && <Sparkline values={recent} color={color} className="mt-2 h-7" />}
+        <p className="text-sm font-medium">{label}</p>
+        {recent.length > 1 && (
+          <Sparkline values={recent.map(value => value - floor)} color={color} label={label + ' · ' + t('usage.period')} className="my-1 h-8" />
+        )}
+        <p className="tnum text-xs text-muted-foreground">{note}</p>
       </div>
     </div>
   )
+}
+
+function CpuRing({ server }: { server: ServerNow }) {
+  const { t } = useTranslation()
+  const recent = server.cpu.filter(p => p.t > server.at - 15 * 60_000).map(p => p.cpu)
+  return <ResourceRing label={t('usage.cpu')} note={t('usage.period')} percent={server.cpuPct} recent={recent} warn={0.8} bad={0.95} />
 }
 
 function Shares({ s, compactCpu = false }: { s: ServerNow; compactCpu?: boolean }) {
@@ -77,6 +92,49 @@ function Shares({ s, compactCpu = false }: { s: ServerNow; compactCpu?: boolean 
       <Share label={t('usage.memory')} used={s.memUsed} of={s.memTotal} note={t('usage.used', { used: bytes(s.memUsed), total: bytes(s.memTotal) })} warn={0.85} bad={0.95} />
       <Share label={t('usage.disk')} used={s.diskUsed} of={s.diskTotal} note={t('usage.used', { used: bytes(s.diskUsed), total: bytes(s.diskTotal) })} warn={0.75} bad={0.9} />
     </>
+  )
+}
+
+export function ServerSummary() {
+  const { t, i18n } = useTranslation()
+  const { data, isError, isPending } = useQuery({ ...q.serverNow(), retry: false })
+  const zh = i18n.language.startsWith('zh')
+  if (isPending) return <div className="h-28 animate-pulse rounded-xl bg-muted" aria-busy="true" />
+  const server = data?.server
+  return (
+    <section className="space-y-4 rounded-xl border bg-card p-4">
+      <h2 className="text-sm font-semibold">{t('usage.server')}</h2>
+      {server ? (
+        <div className="@container">
+          <div className="grid gap-5 @3xl:grid-cols-3 @3xl:gap-0 @3xl:divide-x">
+            <div className="min-w-0 @3xl:pr-5"><CpuRing server={server} /></div>
+            {(['memory', 'disk'] as const).map(kind => {
+              const memory = kind === 'memory'
+              const used = memory ? server.memUsed : server.diskUsed
+              const total = memory ? server.memTotal : server.diskTotal
+              return (
+                <div key={kind} className="min-w-0 @3xl:px-5 last:pr-0">
+                  {total > 0 ? (
+                    <ResourceRing
+                      label={t('usage.' + kind)}
+                      note={t('usage.used', { used: bytes(used), total: bytes(total) })}
+                      percent={100 * used / total}
+                      recent={server.capacity?.map(sample => sample[kind]) ?? []}
+                      warn={memory ? 0.85 : 0.75}
+                      bad={memory ? 0.95 : 0.9}
+                    />
+                  ) : <p className="text-sm text-muted-foreground">{t('usage.' + kind)} —</p>}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      ) : (
+        <p role="status" className="text-sm text-muted-foreground">
+          {isError ? (zh ? '暂时无法获取服务器指标。' : 'Server metrics are temporarily unavailable.') : t('usage.empty')}
+        </p>
+      )}
+    </section>
   )
 }
 
@@ -96,7 +154,7 @@ export function ServerBox({ className }: { className?: string }) {
       >
         {t('usage.server')}
       </SectionTitle>
-      <Link to="/infrastructure" className="flex flex-col gap-4 rounded-2xl bg-card p-5 shadow-card outline-none transition-shadow hover:ring-1 hover:ring-foreground/20 focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      <Link to="/infrastructure" className="flex flex-col gap-4 rounded-xl bg-card p-5 shadow-card outline-none transition-shadow hover:ring-1 hover:ring-foreground/20 focus-visible:ring-[3px] focus-visible:ring-ring/50">
         {server ? <Shares s={server} compactCpu /> : <p className="text-sm text-muted-foreground">{t('usage.empty')}</p>}
       </Link>
     </section>
@@ -347,6 +405,11 @@ function Projects({ rows, room }: { rows: ServerProjectUse[]; room: ServerRoom |
 function Name({ project, room }: { project: string; room: ServerRoom | undefined }) {
   const { t } = useTranslation()
   const row = 'flex min-w-0 items-center gap-2.5 font-medium'
+  if (useLoaderData({ from: '__root__' })?.spaces) {
+    // Installation-wide usage includes projects the administrator hasn't joined.
+    // Do not turn an internal identifier into an unscoped project link.
+    return <span className={row}>{project === FILES ? t('metrics.files') : project}</span>
+  }
   if (project === FILES) {
     return (
       <Link to="/storage" className={cn(row, 'hover:underline')}>

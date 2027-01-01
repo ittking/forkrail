@@ -58,6 +58,13 @@ impl Rows {
     }
 }
 
+#[cfg(target_os = "macos")]
+#[path = "metrics_macos.rs"]
+mod darwin;
+#[cfg(target_os = "macos")]
+use darwin::read;
+
+#[cfg(not(target_os = "macos"))]
 /// Whatever can be read: a number that isn't there has no row.
 fn read(rows: &mut Rows, disk: &Path) {
     let file = |path: &str| std::fs::read_to_string(path).unwrap_or_default();

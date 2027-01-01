@@ -4,6 +4,9 @@ import { isIP } from 'node:net'
 
 export const isSample = process.env.ORBIT_DATA === 'sample'
 
+// The local-console backend runs control and storage without the Linux build runner.
+export const buildsUnavailable = () => process.env.ORBIT_LOCAL_CONSOLE === '1' && process.env.ORBIT_DATA !== 'sample'
+
 /** The store and logs bind to Orbit's host-side private address. Local development can use loopback. */
 export function isLocalServiceHost(host: string): boolean {
   const name = host.toLowerCase().replace(/^\[|\]$/g, '')

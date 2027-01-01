@@ -23,8 +23,8 @@ export const MAX_BUILD_SETTING = 256
 
 /** The fields in the order Vercel shows them, each with its vercel.json key. */
 export const BUILD_FIELDS: { key: BuildKey; label: string; file: string; about: string }[] = [
-  { key: 'buildCommand', label: 'Build Command', file: 'buildCommand', about: 'What builds the project. Empty runs no build.' },
-  { key: 'outputDirectory', label: 'Output Directory', file: 'outputDirectory', about: 'The folder the build leaves the site in, inside the project. Empty serves the project folder itself.' },
+  { key: 'buildCommand', label: 'Build Command', file: 'buildCommand', about: 'What builds the app. Empty runs no build.' },
+  { key: 'outputDirectory', label: 'Output Directory', file: 'outputDirectory', about: 'The folder the build leaves the site in, inside the app. Empty serves the app folder itself.' },
   { key: 'installCommand', label: 'Install Command', file: 'installCommand', about: 'What installs the dependencies. Empty installs nothing.' },
 ]
 
@@ -43,7 +43,7 @@ export function buildSettingProblem(key: BuildKey, value: string | null): string
   if (/[\u0000-\u001f\u007f-\u009f]/.test(v)) return `${label}: one line.`
   if (key === 'outputDirectory') {
     const dir = v.replace(/^(\.\/)+/, '').replace(/\/+$/, '')
-    if (dir.startsWith('/') || dir.split('/').includes('..')) return `${label}: a folder inside the project, such as dist.`
+    if (dir.startsWith('/') || dir.split('/').includes('..')) return `${label}: a folder inside the app, such as dist.`
   }
   return null
 }

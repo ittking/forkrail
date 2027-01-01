@@ -5,7 +5,9 @@ import { getCookie, getRequestHeader } from '@tanstack/react-start/server'
 import { useTranslation } from 'react-i18next'
 import { LanguageProvider } from '#/i18n/provider'
 import { cookie, detect, preference } from '#/i18n/detect'
-import { HeadContent, Scripts, createRootRouteWithContext, useMatches } from '@tanstack/react-router'
+import { SpaceShell } from '#/components/space-shell'
+import { instancePage } from '#/lib/instance-pages'
+import { Outlet, useRouterState, HeadContent, Scripts, createRootRouteWithContext, useMatches } from '@tanstack/react-router'
 import type { QueryClient } from '@tanstack/react-query'
 
 import { ThemeProvider, getThemeInitScript } from '#/lib/theme'
@@ -19,7 +21,7 @@ import appCss from '../styles.css?url'
 const initialLanguage = createServerFn({ method: 'GET' }).handler(async () => {
   const choice = preference(getCookie(cookie))
   const { publicOrigin, consoleOrigin, appsDomain } = await import('#/server/site')
-  return { publicOrigin, consoleOrigin, appsDomain, choice, locale: choice === 'auto' ? detect(getRequestHeader('accept-language')) : choice }
+  return { sidebarOpen: getCookie('sidebar_state') !== 'false', localConsole: process.env.ORBIT_LOCAL_CONSOLE === '1', spaces: process.env.ORBIT_SPACES === '1' || Boolean(process.env.ORBIT_ADMIN_EMAIL), previewMail: process.env.ORBIT_PREVIEW_MAIL === "1" && process.env.ORBIT_DATA === "sample", publicOrigin, consoleOrigin, appsDomain, choice, locale: choice === 'auto' ? detect(getRequestHeader('accept-language')) : choice }
 })
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
@@ -43,6 +45,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: 'icon', href: '/favicon.svg?v=4', type: 'image/svg+xml' },
     ],
   }),
+  component: RootOutlet,
   shellComponent: RootDocument,
   notFoundComponent: NotFoundPage,
 })
@@ -68,7 +71,7 @@ function Document({ children }: { children: React.ReactNode }) {
   )
   const scope = isSite ? 'site' : 'dashboard'
   return (
-    <html lang={i18n.language} data-place="server" data-orbit-initial={JSON.stringify(initial)} data-orbit-site={isSite ? "public" : "console"} suppressHydrationWarning>
+    <html lang={i18n.language} data-spaces={initial?.spaces ? 'true' : undefined} data-preview-mail={initial?.previewMail ? 'true' : undefined} data-place="server" data-orbit-initial={JSON.stringify(initial)} data-orbit-site={isSite ? "public" : "console"} suppressHydrationWarning>
       <head>
         {!isSite ? <DashboardHead /> : i18n.language === 'zh-CN' ? <ChineseSiteHead /> : <HeadContent />}
         <script dangerouslySetInnerHTML={{ __html: getThemeInitScript(scope) }} />
@@ -85,4 +88,13 @@ function Document({ children }: { children: React.ReactNode }) {
       </body>
     </html>
   )
+}
+
+function RootOutlet(){
+ const initial=Route.useLoaderData()
+ const path=useRouterState({select:s=>(s.resolvedLocation??s.location).pathname})
+ if(initial?.spaces&&(path==='/workspaces'||path.startsWith('/w/')||instancePage(path))){
+   return <SpaceShell open={initial.sidebarOpen} docs={initial.publicOrigin}><Outlet/></SpaceShell>
+ }
+ return <Outlet/>
 }

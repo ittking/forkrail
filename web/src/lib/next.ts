@@ -226,7 +226,7 @@ export function pathProblem(path: string): string | null {
 export function checkCacheOp(d: unknown): CacheOp {
   const o = (d && typeof d === 'object' ? d : {}) as Record<string, unknown>
   const project = typeof o.project === 'string' && /^[a-z0-9-]{1,40}$/.test(o.project) ? o.project : null
-  if (!project) throw new Error('Not a valid project')
+  if (!project) throw new Error('Not a valid app')
   const target = o.target === 'production' || o.target === 'preview' ? o.target : undefined
   if (o.target !== undefined && o.target !== null && !target) throw new Error('target: production or preview')
   if (o.op === 'list') return { op: 'list', project }

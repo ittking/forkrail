@@ -17,8 +17,8 @@ test("a value is refused where the control function would refuse it", () => {
   assert.match(buildSettingProblem('installCommand', 'npm ci\nrm -rf /')!, /one line/)
   assert.equal(buildSettingProblem('outputDirectory', './dist/'), null)
   assert.equal(buildSettingProblem('outputDirectory', ''), null)
-  assert.match(buildSettingProblem('outputDirectory', '../site')!, /inside the project/)
-  assert.match(buildSettingProblem('outputDirectory', '/etc')!, /inside the project/)
+  assert.match(buildSettingProblem('outputDirectory', '../site')!, /inside the app/)
+  assert.match(buildSettingProblem('outputDirectory', '/etc')!, /inside the app/)
 })
 
 test('settings go to the control function under its names, null for the framework’s own', () => {

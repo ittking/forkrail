@@ -33,8 +33,8 @@ export function PageSkeleton({ title, description, children, wide }: { title: Re
 export function ToolbarSkeleton({ className }: { className?: string }) {
   return (
     <div className={cn('mb-4 flex flex-wrap items-center gap-2', className)}>
-      <Skeleton className="h-9 min-w-[200px] flex-1 rounded-full" />
-      <Skeleton className="h-9 w-40 rounded-full" />
+      <Skeleton className="h-8 min-w-[200px] flex-1 rounded-lg" />
+      <Skeleton className="h-8 w-40 rounded-lg" />
     </div>
   )
 }
@@ -153,10 +153,10 @@ export function SettingsSkeleton({ cards = 2 }: { cards?: number }) {
           <div className="flex flex-col gap-3 p-5">
             <Bone className="h-4 w-36" />
             <Bone className="w-3/4 opacity-60" />
-            <Skeleton className="mt-2 h-9 w-full max-w-sm rounded-full" />
+            <Skeleton className="mt-2 h-8 w-full max-w-sm rounded-lg" />
           </div>
           <div className="flex justify-end border-t px-5 py-3">
-            <Skeleton className="h-8 w-16 rounded-full" />
+            <Skeleton className="h-7 w-16 rounded-md" />
           </div>
         </Panel>
       ))}
@@ -170,7 +170,7 @@ export function ObservabilitySkeleton() {
   return (
     <div className="flex flex-col gap-4" aria-busy="true" aria-label={t('shared.loading')}>
       <div className="flex items-center justify-between gap-3">
-        <Skeleton className="h-9 w-44 rounded-full" />
+        <Skeleton className="h-8 w-44 rounded-lg" />
         <Bone className="hidden w-64 opacity-60 sm:block" />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
@@ -198,7 +198,7 @@ export function ProjectCardsSkeleton({ count = 8 }: { count?: number }) {
   return (
     <div className="grid gap-3 @2xl:grid-cols-2" aria-busy="true" aria-label={t('projects.loading')}>
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="flex flex-col gap-4 rounded-2xl bg-card p-4 shadow-card">
+        <div key={i} className="flex flex-col gap-4 rounded-xl bg-card p-4 shadow-card">
           <div className="flex items-center gap-3">
             <Skeleton className="size-10 shrink-0 rounded-xl" />
             <div className="flex min-w-0 flex-1 flex-col gap-2">

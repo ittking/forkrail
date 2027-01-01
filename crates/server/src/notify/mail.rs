@@ -133,7 +133,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Talk<S> {
 }
 
 /// An address that a command and a header can have as it is.
-fn valid(address: &str) -> bool {
+pub(super) fn valid(address: &str) -> bool {
     let Some((name, domain)) = address.rsplit_once('@') else { return false };
     let plain = |c: char| !c.is_whitespace() && !c.is_control() && !"<>()[]\\,;:\"@".contains(c);
     address.len() <= 254 && !name.is_empty() && domain.contains('.') && address.is_ascii() && name.chars().all(plain) && domain.chars().all(|c| c.is_ascii_alphanumeric() || ".-".contains(c))

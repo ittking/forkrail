@@ -2,6 +2,13 @@
 
 [GitHub Releases](https://github.com/ittking/orbit/releases)列出已发布的版本及其资产。
 
+## 1.1.0
+
+- Add workspaces with email verification, scoped CLI, API and MCP access, GitHub token connections and source detection.
+- Add app and workspace statistics, monitoring and confirmed removal of apps and their dedicated resources.
+- Focus on self-hosted VPS installations and remove cloud deployment and credit accounting.
+- Configure the administrator email and [SMTP settings](web/docs/workspace-mail.md) before enabling workspace login.
+
 ## 1.0.0
 
 OOPC Orbit 的首个独立版本，面向 Ubuntu 24.04 x86_64。

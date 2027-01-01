@@ -17,7 +17,7 @@ export function ConnectedApps() {
   const { t: tr } = useTranslation()
   const dashboard = useDashboard()
   return (
-    <section className="overflow-hidden rounded-2xl bg-card shadow-card">
+    <section className="overflow-hidden rounded-xl bg-card shadow-card">
       <div className="border-b px-5 py-3.5">
         <h2 className="title">{tr('settings.connectedApps')}</h2>
         <p className="mt-1 text-sm text-muted-foreground">

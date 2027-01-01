@@ -286,7 +286,7 @@ export function CodeBlock({
     <div className={cn('overflow-hidden rounded-md border border-console-line/80 bg-console shadow-panel', className)}>
       {(title || tabs) && (
         <div className="flex items-center justify-between gap-3 border-b border-console-line/70 bg-console-bar/80 px-4 py-2">
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+          <div className="-m-1 flex items-center gap-2 overflow-x-auto scroll-px-1 p-1 no-scrollbar">
             {tabs ? (
               tabs.map((t, i) => (
                 <button

@@ -8,8 +8,8 @@
     "{{count}} 人"
   ],
   "allOfThisServerEncryptedTo": [
-    "All of this server, encrypted, to a bucket of yours each night: projects with the versions you can go back to, settings, secrets, domains, files, disks, databases and who may sign in.",
-    "每晚加密备份整台服务器至你的存储桶，包括项目及可回退版本、设置、密钥、域名、文件、磁盘、数据库和登录权限。"
+    "All of this server, encrypted, to a bucket of yours each night: apps with the versions you can go back to, settings, secrets, domains, files, disks, databases and who may sign in.",
+    "每晚加密备份整台服务器至你的存储桶，包括应用及可回退版本、设置、密钥、域名、文件、磁盘、数据库和登录权限。"
   ],
   "backups": [
     "Backups",
@@ -176,12 +176,12 @@
     "上次备份缺少"
   ],
   "oneProjectSDisk": [
-    "one project’s disk",
-    "一个项目的磁盘"
+    "one app’s disk",
+    "一个应用的磁盘"
   ],
   "projectsDisks": [
-    "{{v0}} projects’ disks",
-    "{{v0}} 个项目的磁盘"
+    "{{v0}} apps’ disks",
+    "{{v0}} 个应用的磁盘"
   ],
   "theNewestTryFailed": [
     "The newest try failed {{v0}}: {{v1}}",
@@ -490,8 +490,8 @@
     "GitHub 已创建应用，但密钥未送达。请先在 GitHub 上删除该应用，再重新连接。"
   ],
   "deletedTheAppOnGithubOr": [
-    "Deleted the app on GitHub, or want it under another account? Make a new one here. Connected projects need it installed again.",
-    "如果你在 GitHub 上删除了应用，或想换用其他账户，可以在这里重新创建。已连接的项目需要重新安装。"
+    "Deleted the app on GitHub, or want it under another account? Make a new one here. Connected apps need it installed again.",
+    "如果你在 GitHub 上删除了应用，或想换用其他账户，可以在这里重新创建。已连接的应用需要重新安装。"
   ],
   "everyPushToAConnectedRepository": [
     "Every push to a connected repository deploys: its main branch to production, other branches to previews. People on the team can sign in here with their GitHub accounts, too.",
@@ -554,8 +554,8 @@
     "区域"
   ],
   "whereYourFunctionsCanRunEach": [
-    "Where your functions can run. Each project picks from these in its settings.",
-    "函数可用的运行区域。各项目可以在设置中从下列区域选择。"
+    "Where your functions can run. Each app picks from these in its settings.",
+    "函数可用的运行区域。各应用可以在设置中从下列区域选择。"
   ],
   "moreRegionsAreComing": [
     "More regions are coming.",
@@ -598,8 +598,8 @@
     "团队网址"
   ],
   "yourTeamSAddressOnOrbit": [
-    "Your team's address on orbit. Changing it moves the dashboard URL; project domains stay as they are.",
-    "修改后，后台地址会改变，项目域名保持不变。"
+    "Your team's address on orbit. Changing it moves the dashboard URL; app domains stay as they are.",
+    "修改后，后台地址会改变，应用域名保持不变。"
   ],
   "lowercaseLettersDigitsAndDashes": [
     "Lowercase letters, digits and dashes.",
@@ -1062,12 +1062,12 @@
     "升级至 {{v0}}？"
   ],
   "theRouterBuildsAlertsAndThis": [
-    "The router, builds, alerts and this dashboard move to the new release, one at a time. Projects, deployments, domains and settings stay as they are.",
-    "路由器、构建服务、告警和后台将依次升级。项目、部署、域名和设置保持不变。"
+    "The router, builds, alerts and this dashboard move to the new release, one at a time. Apps, deployments, domains and settings stay as they are.",
+    "路由器、构建服务、告警和后台将依次升级。应用、部署、域名和设置保持不变。"
   ],
   "theRouterBuildsAndThisDashboard": [
-    "The router, builds and this dashboard move to the new release. Projects, deployments, domains and settings stay as they are.",
-    "路由器、构建服务和后台将升级。项目、部署、域名和设置保持不变。"
+    "The router, builds and this dashboard move to the new release. Apps, deployments, domains and settings stay as they are.",
+    "路由器、构建服务和后台将升级。应用、部署、域名和设置保持不变。"
   ],
   "afterwardsYouCanGoBackTo": [
     "Afterwards you can go back to",
@@ -1082,8 +1082,8 @@
     "回退至 {{v0}}"
   ],
   "runsSRouterBuildsAndDashboard": [
-    "Runs {{v0}}'s router, builds and dashboard again. Projects, deployments, domains and settings stay as they are.",
-    "重新运行 {{v0}} 版本的路由器、构建服务和后台。项目、部署、域名和设置保持不变。"
+    "Runs {{v0}}'s router, builds and dashboard again. Apps, deployments, domains and settings stay as they are.",
+    "重新运行 {{v0}} 版本的路由器、构建服务和后台。应用、部署、域名和设置保持不变。"
   ],
   "forWhenSomethingInTheNew": [
     "For when something in the new release doesn’t work for you. You can upgrade again afterwards.",
@@ -1294,12 +1294,12 @@
     "测试事件发送失败"
   ],
   "allProjects": [
-    "All projects",
-    "全部项目"
+    "All apps",
+    "全部应用"
   ],
   "projects": [
-    "{{v0}} projects: {{v1}}",
-    "{{v0}} 个项目，包括 {{v1}}"
+    "{{v0}} apps: {{v1}}",
+    "{{v0}} 个应用，包括 {{v1}}"
   ],
   "by374": [
     " by {{v0}}",
@@ -1410,32 +1410,32 @@
     "事件"
   ],
   "theServerNoProjectSentTo": [
-    "The server (no project: sent to every webhook that asks)",
-    "服务器事件（不关联项目，发送给所有订阅此事件的 Webhook）"
+    "The server (no app: sent to every webhook that asks)",
+    "服务器事件（不关联应用，发送给所有订阅此事件的 Webhook）"
   ],
   "chooseAtLeastOneEvent": [
     "Choose at least one event.",
     "请至少选择一个事件。"
   ],
   "projects404": [
-    "Projects",
-    "项目"
+    "Apps",
+    "应用"
   ],
   "allProjectsThoseMadeLaterToo": [
-    "All projects, those made later too",
-    "全部项目，包括后续创建的项目"
+    "All apps, those made later too",
+    "全部应用，包括后续创建的应用"
   ],
   "onlyTheProjectsChosen": [
-    "Only the projects chosen",
-    "仅选定项目"
+    "Only the apps chosen",
+    "仅选定应用"
   ],
   "findAProject": [
-    "Find a project",
-    "查找项目"
+    "Find an app",
+    "查找应用"
   ],
   "noProjectMatches": [
-    "No project matches.",
-    "未找到匹配的项目。"
+    "No app matches.",
+    "未找到匹配的应用。"
   ],
   "chosen": [
     "{{v0}} chosen.",
@@ -1675,8 +1675,8 @@
     "将 orbit 添加到 Claude Code 的命令"
   ],
   "addTheServerForEveryProject": [
-    "Add the server, for every project:",
-    "为所有项目添加服务器"
+    "Add the server, for every app:",
+    "为所有应用添加服务器"
   ],
   "orInstallThePluginWhichAdds": [
     "Or install the plugin, which adds skills and /orbit commands too:",
@@ -1731,8 +1731,8 @@
     "Pi 通过适配器连接 MCP 服务器。安装后重启 Pi"
   ],
   "addOrbitToConfigMcpMcp": [
-    "Add orbit to ~/.config/mcp/mcp.json (or .mcp.json in the project):",
-    "将 orbit 添加到 ~/.config/mcp/mcp.json 或项目中的 .mcp.json"
+    "Add orbit to ~/.config/mcp/mcp.json (or .mcp.json in the app):",
+    "将 orbit 添加到 ~/.config/mcp/mcp.json 或应用中的 .mcp.json"
   ],
   "claudeAndChatgptChats": [
     "Claude and ChatGPT chats",
@@ -1747,8 +1747,8 @@
     "在 Claude（claude.ai 或桌面应用）或 ChatGPT 中，使用此地址添加自定义连接器。其他支持登录远程 MCP 服务器的应用也适用。"
   ],
   "theAppOpensThisDashboardApprove": [
-    "The app opens this dashboard: approve it there. It deploys files it sends (up to 3 MB) or one of the templates, as a preview unless you ask for production. For a bigger project, use your terminal.",
-    "应用会打开此后台，请在这里授权。可部署发送的文件（最多 3 MB）或模板。默认部署至预览环境，除非指定生产环境。更大的项目请使用终端。"
+    "The app opens this dashboard: approve it there. It deploys files it sends (up to 3 MB) or one of the templates, as a preview unless you ask for production. For a bigger app, use your terminal.",
+    "应用会打开此后台，请在这里授权。可部署发送的文件（最多 3 MB）或模板。默认部署至预览环境，除非指定生产环境。更大的应用请使用终端。"
   ],
   "claudeCodeCanUseItWithout": [
     "Claude Code can use it without the CLI too:",
@@ -1839,8 +1839,8 @@
     "部署"
   ],
   "hook_Install": [
-    "The install (no project: sent to every webhook that asks)",
-    "安装环境（与项目无关，发送给所有订阅该事件的 Webhook）"
+    "The install (no app: sent to every webhook that asks)",
+    "安装环境（与应用无关，发送给所有订阅该事件的 Webhook）"
   ],
   "hook_deployment_created": [
     "Deployment created",

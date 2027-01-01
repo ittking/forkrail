@@ -37,7 +37,7 @@ import { redirectStatusLabel, versionViewHint, ConfirmDialog, HistoryPanel, Stag
 const MAX_FILE = 5 * 1024 * 1024
 
 
-export const REDIRECTS_DESCRIPTION = "Send old addresses to new ones, up to a million of them, before anything else in the project runs. Changes are staged until you publish them."
+export const REDIRECTS_DESCRIPTION = "Send old addresses to new ones, up to a million of them, before anything else in the app runs. Changes are staged until you publish them."
 
 export function RedirectsView({ project }: { project: string }) {
   const { t, i18n } = useTranslation()

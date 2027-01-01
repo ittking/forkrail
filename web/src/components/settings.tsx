@@ -51,7 +51,7 @@ export function SaveButton({ dirty, onClick, busy }: { dirty: boolean; onClick: 
 }
 
 const NAV_ITEM = cn(
-  'relative shrink-0 rounded-full border px-3.5 py-1.5 text-sm text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground',
+  'relative shrink-0 rounded-lg border px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground',
   'md:rounded-lg md:border-transparent md:px-3 md:hover:border-transparent md:hover:bg-muted',
   'before:absolute before:top-1/2 before:left-0 before:hidden before:h-4 before:w-[3px] before:-translate-y-1/2 before:rounded-r-full before:bg-signal-mark',
 )

@@ -49,7 +49,7 @@ export const MONITOR_PAGES: DocPage[] = [
           {
             type: 'list',
             items: [
-              '**Logs** (team or project): requests by default; switch to **All traffic** to include server functions and app output. Filter by status, type, method, domain, deployment, path or text, and open a request to see its timeline, function run, outgoing calls and output.',
+              '**Logs** (team or app): requests by default; switch to **All traffic** to include server functions and app output. Filter by status, type, method, domain, deployment, path or text, and open a request to see its timeline, function run, outgoing calls and output.',
               '**Observability**: charts for requests, functions (duration, memory, cold starts), middleware, cache hits and external APIs, over any time range.',
             ],
           },
@@ -108,7 +108,7 @@ export const MONITOR_PAGES: DocPage[] = [
         "blocks": [
           {
             "type": "p",
-            "text": "Open **Infrastructure** in the console to check CPU, memory, disk, uptime and load. Look at the disk breakdown and per-project request or transfer figures when diagnosing a busy server."
+            "text": "Open **Infrastructure** in the console to check CPU, memory, disk, uptime and load. Look at the disk breakdown and per-app request or transfer figures when diagnosing a busy server."
           },
           {
             "type": "p",
@@ -124,7 +124,7 @@ export const MONITOR_PAGES: DocPage[] = [
     title: 'Web Analytics',
     seoTitle: 'Web Analytics: cookieless visitors and page views',
     summary:
-      'View a project’s visitors, page views, bounce rate, pages, referrers, countries, devices and custom events without cookies. Orbit keeps the data on the VPS. Apps using `@vercel/analytics` can keep using it.',
+      'View an app’s visitors, page views, bounce rate, pages, referrers, countries, devices and custom events without cookies. Orbit keeps the data on the VPS. Apps using `@vercel/analytics` can keep using it.',
     description:
       "Enable cookieless Orbit Web Analytics for visitors, page views, bounce rate and custom events. Analytics data stays on the VPS.",
     sections: [
@@ -136,8 +136,8 @@ export const MONITOR_PAGES: DocPage[] = [
             type: 'steps',
             items: [
               {
-                title: 'Switch it on for the project',
-                text: 'Open the project’s **Analytics** page and choose **Enable**, or use the CLI. It applies within seconds, with no redeploy.',
+                title: 'Switch it on for the app',
+                text: 'Open the app’s **Analytics** page and choose **Enable**, or use the CLI. It applies within seconds, with no redeploy.',
                 code: 'orbit project my-site --analytics on      # off stops collecting; what was kept stays',
                 language: 'bash',
               },
@@ -178,8 +178,8 @@ track('signup', { plan: 'pro' })`,
           {
             type: 'list',
             items: [
-              '**No cookies.** A visitor is a hash of their address, browser and the project under a random salt that changes every UTC day. The same person counts as a new visitor the next day, and neither the address nor the browser string is kept.',
-              'Bots, headless browsers and scripts aren’t counted, nor are beacons from another project’s pages.',
+              '**No cookies.** A visitor is a hash of their address, browser and the app under a random salt that changes every UTC day. The same person counts as a new visitor the next day, and neither the address nor the browser string is kept.',
+              'Bots, headless browsers and scripts aren’t counted, nor are beacons from another app’s pages.',
               "Analytics data is stored on the VPS. Check retention and disk use as part of routine server maintenance.",
             ],
           },
@@ -229,14 +229,14 @@ track('signup', { plan: 'pro' })`,
           {
             type: 'steps',
             items: [
-              { title: 'Add a webhook', text: 'Team **Settings → Webhooks** (owners): an HTTPS URL, the events it wants, and all projects or chosen ones. Up to 20 per install.' },
+              { title: 'Add a webhook', text: 'Team **Settings → Webhooks** (owners): an HTTPS URL, the events it wants, and all apps or chosen ones. Up to 20 per install.' },
               { title: 'Keep the secret', text: 'It’s shown once, when the webhook is made. Use it to check signatures.' },
               { title: 'Send a test', text: '**Send test event** posts a `webhook.test` so you can check your endpoint.' },
             ],
           },
           {
             type: 'p',
-            text: 'Each event is one POST with Vercel’s body shape: `{ "id", "type", "createdAt", "payload", "region" }`, where `payload` has the deployment, its links, its target and the project. Check the `x-orbit-signature` header, the hex HMAC-SHA1 of the raw body with your secret:',
+            text: 'Each event is one POST with Vercel’s body shape: `{ "id", "type", "createdAt", "payload", "region" }`, where `payload` has the deployment, its links, its target and the app. Check the `x-orbit-signature` header, the hex HMAC-SHA1 of the raw body with your secret:',
           },
           {
             type: 'code',

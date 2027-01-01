@@ -110,7 +110,7 @@ const MAX_OP_BYTES = 2 * 1024 * 1024
 export function checkFirewallOp(d: unknown): { project: string; request: FirewallOp } {
   const o = (d && typeof d === 'object' ? d : {}) as Record<string, unknown>
   const r = (o.request && typeof o.request === 'object' ? o.request : {}) as Record<string, unknown>
-  if (typeof o.project !== 'string' || !PROJECT.test(o.project)) throw new Error('Not a valid project name')
+  if (typeof o.project !== 'string' || !PROJECT.test(o.project)) throw new Error('Not a valid app name')
   const op = FIREWALL_OPS.find((x) => x === r.op)
   if (!op) throw new Error(`op: one of ${FIREWALL_OPS.join(', ')}`)
   if (JSON.stringify(r).length > MAX_OP_BYTES) throw new Error('That change is too large to send at once: use `orbit firewall`')

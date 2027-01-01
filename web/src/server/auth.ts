@@ -1,3 +1,4 @@
+import { instancePage } from '../lib/instance-pages.ts'
 /*
  * Who is asking. Every request passes `gate` (from `src/start.ts`) before any
  * page or server function runs, and every server function asks `need` for the
@@ -606,6 +607,75 @@ export async function gate(request: Request, pathname: string, handlerType: stri
     if (!site.publicSite || !reading) return new Response('Not found\n', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } })
     const url = new URL(request.url)
     return redirect(`${site.publicOrigin}${url.pathname}${url.search}`, [], 308)
+  }
+  // Only this small API serves workspace sessions. The pre-existing global APIs and
+  // server functions have installation-wide authority and require a system administrator.
+  if (process.env.ORBIT_SPACES === '1' || process.env.ORBIT_ADMIN_EMAIL) {
+    const spaces = await import('./space-api.ts')
+    const hook=/^\/api\/workspaces\/([a-z0-9-]{1,40})\/deploy-hooks\/(prj-[0-9a-f]{32})\/([^/]+)\/([^/]+)$/.exec(pathname)
+    if(hook)return (await import('./space-automation.ts')).handleDeployHookCallback(request,hook[1],hook[2],hook[3],hook[4])
+    const gitEvent=/^\/api\/github\/workspaces\/([a-z0-9-]{1,40})\/(prj-[a-f0-9]{32})$/.exec(pathname)
+    if(gitEvent)return (await import('./space-git-webhook.ts')).handleSpaceGitWebhook(request,{slug:gitEvent[1],projectId:gitEvent[2]})
+    const machine = /^\/(api\/v1|mcp)\/workspaces\/([a-z0-9-]{1,40})$/.exec(pathname)
+    if (machine) return spaces.spaceMachine(request, machine[2], machine[1] === 'mcp')
+    if (pathname === '/api/spaces') return spaces.spaceApi(request)
+    if (pathname.startsWith('/api/v1/') || pathname === '/mcp' || pathname.startsWith('/mcp/') || pathname.startsWith('/oauth/')) return notFound()
+    if (pathname === '/sign-out' && request.method === 'POST') {
+      const clear = await spaces.logout(request)
+      const response = await signOut(request)
+      response.headers.append('set-cookie', clear)
+      return response
+    }
+    if (pathname === LINK_PATH && request.method === 'POST' && !sample) return finishLink(request)
+    if (pathname === '/sign-in') return reading ? null : notFound()
+    if (pathname === PASSWORD_PATH || pathname === '/auth/github' || pathname === '/settings/email') return notFound()
+    const session = await spaces.session(request)
+    if (pathname === CALLBACK_PATH && session && request.method === 'GET') {
+      return (await import('./space-grants.ts')).finishWorkspaceGit(request,session)
+    }
+    const isSpace = pathname === '/workspaces' || pathname.startsWith('/w/')
+    if (session) {
+      if (reading && isSpace && handlerType !== 'serverFn') {
+        if (pathname !== '/workspaces') {
+          const slug = pathname.split('/')[2]
+          if (!slug) return notFound()
+          try {
+            const {spaces: available} = await (await import('./space-directory.ts')).directory(session.userId)
+            if (!available.some(s => s.id === slug)) {
+              const legacy = available.find(s => s.slug === slug)
+              if (!legacy) return notFound()
+              return redirect('/w/' + legacy.id + pathname.slice(3 + slug.length) + new URL(request.url).search)
+            }
+          } catch { return notFound() }
+        }
+        return null
+      }
+      if (pathname === '/' && reading && new URL(request.url).searchParams.get('instance') !== '1') {
+        return redirect(await spaces.home(session.userId, session.last))
+      }
+      const { user, spaces: available } = await (await import('./space-directory.ts')).directory(session.userId)
+      // Existing GitHub installations may still use this landing URL. It never grants access.
+      if (handlerType !== 'serverFn' && reading && pathname === '/settings/git') {
+        const current = available.find(space => space.slug === session.last) ?? available[0]
+        if (!current) return redirect('/workspaces')
+        const page = current.role === 'owner' || current.role === 'admin' ? 'git' : 'dashboard'
+        return redirect('/w/' + current.id + '/' + page)
+      }
+      if (!user.admin) return notFound()
+      // Keep installation tools separate. An unscoped URL cannot identify a workspace
+      // by the most recent tab, especially when two spaces share a project name.
+      if (handlerType !== 'serverFn' && reading) {
+        if (pathname === '/' || pathname === '/settings') return redirect('/infrastructure')
+        if (pathname === '/settings/integrations') return redirect('/settings/deployments')
+        if (!instancePage(pathname) && !pathname.startsWith('/auth/')) return notFound()
+      }
+      identified.set(request, { viewer: { userId: null, githubId: null, login: user.email, name: user.name, avatar: null, role: 'owner', via: 'local' }, token: null })
+      return null
+    }
+    // A local emergency link cannot manufacture a workspace membership.
+    if (!isSpace && !sample && (await identify(request))?.viewer.role === 'owner') return null
+    if (handlerType === 'serverFn' || pathname.startsWith('/api/')) return Response.json({ error: 'unauthorized' }, {status:401})
+    return redirect('/sign-in?next=' + encodeURIComponent(pathname))
   }
   if (!enforced) return null
   const app = await github.app().catch((e) => {

@@ -1,3 +1,5 @@
+import { instancePage } from '#/lib/instance-pages'
+import { useLoaderData } from '@tanstack/react-router'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { Outlet, createFileRoute, useRouterState } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
@@ -75,6 +77,7 @@ export const Route = createFileRoute('/_app')({
  * panel fills the screen and the window scrolls.
  */
 function AppShell() {
+  const spaces = useLoaderData({from:'__root__'})?.spaces
   const { open, landing, view, blurNames } = Route.useLoaderData()
   // Where the page is, not where it's going: leaving the landing page for /docs or /compare, this
   // still renders until they're ready, and the location already says the new path. Read that, and
@@ -87,6 +90,7 @@ function AppShell() {
       </SiteShell>
     )
   }
+  if (spaces && instancePage(pathname)) return <Outlet/>
   return (
     <ViewModeProvider value={view} blurNames={blurNames}>
       <Dashboard open={open} />

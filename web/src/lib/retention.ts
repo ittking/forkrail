@@ -158,7 +158,7 @@ export function checkRetentionOp(d: unknown): RetentionOp {
     return { op, id: o.id }
   }
   const project = o.project === undefined || o.project === null ? undefined : typeof o.project === 'string' && PROJECT.test(o.project) ? o.project : null
-  if (project === null) throw new Error('Not a valid project name')
+  if (project === null) throw new Error('Not a valid app name')
   const scope = project ? { project } : {}
   switch (op) {
     case 'get':

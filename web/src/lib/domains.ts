@@ -93,7 +93,7 @@ export function checkDomainsOp(value: unknown): DomainsOp {
     return name
   }
   const project = () => {
-    if (typeof d.project !== 'string' || !PROJECT.test(d.project)) throw new Error('Not a valid project')
+    if (typeof d.project !== 'string' || !PROJECT.test(d.project)) throw new Error('Not a valid app')
     return d.project
   }
   const given = (v: unknown) => v !== undefined

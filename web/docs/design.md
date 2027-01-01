@@ -15,7 +15,7 @@ whole:
   JetBrains Mono for ids, paths and logs. All fonts are self-hosted from Fontsource.
 - **The logo** pairs a tilted orbital arc with a single satellite. The site
   and dashboard share `OrbitMark`, which follows the text colour on light and
-  dark surfaces. The favicon and the dashboard's own project tile use the
+  dark surfaces. The favicon and the dashboard's own app tile use the
   white arc and mint satellite on deep blue. Black and white SVGs are in
   `brand/`. The geometry and colours live in `brand/orbit-mark.json`, and
   `python3 deploy/macos/icon.py --all` regenerates the static assets from the
@@ -45,12 +45,12 @@ whole:
   divider's (`--input`). One lit (primary) action per page; the top bar's New
   is an outline. Small labels are one shape, `Tag` in `common.tsx` (plain,
   signal, success, warning, error), and choices side by side are `Segmented`.
-- **The projects page**: two cards to a row, each with the
-  project's logo, name and domain, then its last deployment (the commit, or
+- **The apps page**: two cards to a row, each with the
+  app's logo, name and domain, then its last deployment (the commit, or
   "Connect Git repository"; who deployed and when) and the last day's requests.
-  The pulse button opens errors, p95 and the ways into the project. A tag
+  The pulse button opens errors, p95 and the ways into the app. A tag
   shows only when something needs a look (building, a failed deployment, 1%
-  or more server errors). Ten projects show, then `LoadMore`.
+  or more server errors). Ten apps show, then `LoadMore`.
 - **Logos** (`project-logo.tsx`): a website shows its own favicon, an API the
   mark of its framework (`logos.tsx`, Simple Icons' paths). The favicon comes
   from `/api/icon/<project>?v=<production id>` (`server/icon.ts`): read from
@@ -59,7 +59,7 @@ whole:
   the database when there is one. An API's framework is the one its deployment
   recorded (`framework` in the record, written by the CLI since it detects
   FastAPI, Django, Flask, Express, Hono and others); a deployment from before
-  that is FastAPI when the project has answered `/openapi.json` (the hourly
+  that is FastAPI when the app has answered `/openapi.json` (the hourly
   rollup), and otherwise shows its runtime.
 - **Times** are "3d ago" for a week, then the date (`ago` in `format.ts`). No
   "deployed to production" phrases: a deployment has a status, a deployer and
@@ -81,7 +81,7 @@ whole:
     lit in the colour of its status. Search params, timing and external APIs
     are folded shut. Every fact row copies its value with a click and says so
     in place (`useCopy`); a click that ends a text selection copies nothing.
-- **Resources** shows host CPU, memory, disk, load and uptime alongside per-project measurements. The dashboard reads the local metrics store. Router samples record raw quantities, grouped by project and deployment. No prices or budgets apply.
+- **Resources** shows host CPU, memory, disk, load and uptime alongside per-project measurements. The dashboard reads the local metrics store. Router samples record raw quantities, grouped by app and deployment. No prices or budgets apply.
 - **The sidebar, collapsed,** is a 72 px rail: 40 px buttons with the mark
   alone in the middle (18 px), set in `styles.css` since the preset sizes them
   with important utilities. `_app.tsx` sets the rail's width and drops the
@@ -95,7 +95,7 @@ whole:
 Pick one on [ui.shadcn.com/create](https://ui.shadcn.com/create), then
 `npx shadcn@4.23.0 apply <code> --yes`. It rewrites the theme tokens at the
 top of `src/styles.css`, the fonts and every `src/components/ui/` file. Then
-repair what it gets wrong for this project:
+repair what it gets wrong for this app:
 
 - point the components back at `#/lib/utils`: it writes `import { cn } from "cn"`;
 - restore `src/lib/utils.ts`, which it overwrites (it holds `hashString`);
@@ -130,7 +130,7 @@ npm run typecheck
 
 ## Where the data comes from
 
-The console runs on the same VPS as the control service. The local store uses SQLite and files. Protocol adapters handle existing SDK calls inside Orbit's private network. State changes go through the control service and its role checks. In development, `ORBIT_DATA=sample` uses seeded fixtures.
+The console runs on the same VPS as the control service. The local store uses SQLite and files. Protocol adapters handle existing SDK calls inside Orbit's private network. State changes go through the control service and its role checks. The local console uses persistent storage. Isolated tests can opt into fixtures via `ORBIT_DATA=sample`.
 
 What isn't recorded anywhere yet: build logs (the CLI prints them in the
 terminal) and response bodies. Who deployed and from which commit are in each
@@ -140,8 +140,8 @@ connect Git. A name that is a member's (their GitHub username, or the name git
 had) is shown with their picture.
 Env var values never leave the server: pages get names and environments.
 
-"Send request" on a project's overview GETs that project's latest successful
-URL from the server, and only hosts that project answers on.
+"Send request" on an app's overview GETs that app's latest successful
+URL from the server, and only hosts that app answers on.
 
 Live views poll: logs every 2 s (Vector ships to ClickHouse every 2 s, so
 push would be no fresher). The logs page's chart, filter counts and search run
@@ -154,7 +154,7 @@ Pages never wait for data before they draw. A route's loader only starts its
 queries (`prefetchQuery`, not awaited), so a click shows the new page at once,
 with placeholders shaped like its content (`components/skeletons.tsx`) where
 data is still on its way, and a thin bar under the top bar. Sections that load
-separately fill in separately: a project's overview draws from S3 first, then
+separately fill in separately: an app's overview draws from S3 first, then
 its response preview and traffic numbers from ClickHouse. On a full page load
 the server streams the same placeholders first and the data after them
 (curl gets the whole page at once: TanStack treats it as a bot). Hovering a
@@ -167,14 +167,14 @@ The server caches everything stale-while-revalidate (`cached()` in
 `server/aws.ts`): after the first load a page gets the last answer at once
 while a fresh one loads behind it. Its first request warms the slow parts
 (credentials, S3 state, DNS checks, ClickHouse connections, the busiest
-queries). ClickHouse answers are gzipped, project files are re-read only when
+queries). ClickHouse answers are gzipped, app files are re-read only when
 their ETag changes, and the log filter counts are one query. From far away
 (about 300 ms to us-east-1), a cold start takes a few seconds and a warm page
 tens of milliseconds; the log search, which isn't cached, about a second.
 
 ## Changes
 
-Promote, instant rollback, redeploy, a project's function settings (memory,
+Promote, instant rollback, redeploy, an app's function settings (memory,
 max duration, concurrent compute) and its env vars (add, replace, remove, import a `.env`)
 go through the control library (`crates/control`) inside `orbit-server`, with
 `server/control.ts`. The dashboard's role (`orbit-dashboard`) can only read
@@ -193,10 +193,10 @@ Sample mode uses local fixtures for the dashboard. Live operations require the V
 
 ## Domains
 
-A project's custom domains (`components/domains-view.tsx`, the dialogs in
+An app's custom domains (`components/domains-view.tsx`, the dialogs in
 `components/dialogs.tsx`) are entries in `state/routes.json`'s `domains`: each
 serves production, follows a git branch's newest ready preview, or redirects
-to another of the project's domains, and `*.example.com` covers one label
+to another of the app's domains, and `*.example.com` covers one label
 below it. Adding, removing, changing what one does and Check again go through
 the control function's `domains` action (`domainsOp` in `lib/api.ts`,
 `crates/cli/src/domains.rs` in ittking/orbit); the CLI signed in sends the
@@ -236,9 +236,9 @@ done, every 30 s after, never in a background tab. Adding `example.com` offers
 
 ## Schedules
 
-A project's Schedules tab (`components/schedules-view.tsx`, one schedule's
+An app's Schedules tab (`components/schedules-view.tsx`, one schedule's
 page in `components/schedule-detail.tsx`) lists the requests its production
-deployment gets on a schedule: `crons` and `schedules` in the project's
+deployment gets on a schedule: `crons` and `schedules` in the app's
 config, read by the control function's `schedules` action (`list`), with each
 one's state and next runs. Run now, turning one on or off, and Disable all /
 Enable all are its other ops (`schedulesOp` in `lib/api.ts`,
@@ -252,13 +252,13 @@ schedule's last twelve runs for the list, and a week's figures, chart and
 runs for its page. A run counts as failed with no answer (status 0: it
 didn't start, `schedule_expired` or `schedule_gone`) or a status of 400 and
 up. A run asked for here is waited for every 3 s until its line arrives
-(`lib/schedule-runs.ts`). The logs page has a Schedule filter on a project's
+(`lib/schedule-runs.ts`). The logs page has a Schedule filter on an app's
 logs once its range has runs, and takes `?schedule=`, `?request=&at=` (opens
 that request), `?q=` and `?range=` from links.
 
 ## Workflows and queues
 
-A project's Workflows item (`components/workflows-view.tsx`) has two tabs.
+An app's Workflows item (`components/workflows-view.tsx`) has two tabs.
 Workflows lists the runs of the last 30 days of functions marked
 `'use workflow'` (the `workflow` package), each with a strip of its steps,
 and a run's page tells it step by step, with Cancel run and Run again.
@@ -281,7 +281,7 @@ sending again, cancelling and running again are a member's
 
 ## Firewall
 
-A project's Firewall tab has five pages (`components/firewall-*.tsx`, the
+An app's Firewall tab has five pages (`components/firewall-*.tsx`, the
 shapes and words in `lib/firewall.ts`). The window chosen on one (1 hour, 24
 hours, 7 days) carries to the others (`?range=`).
 
@@ -298,9 +298,9 @@ hours, 7 days) carries to the others (`?range=`).
 - **Blocked**: the requests the firewall answered (denied, challenged, rate
   limited, held, redirected), newest first, by action and rule; each opens in
   the logs.
-- **DDoS**: the routers' own limits, which stand in front of every project, so
+- **DDoS**: the routers' own limits, which stand in front of every app, so
   what they refused is counted across all of them (`mitigation` and `attack
-  detected` lines in `router_events`); attack mode; and the project's system
+  detected` lines in `router_events`); attack mode; and the app's system
   bypasses.
 - **Settings**: the editor. Custom rules in order (moved, turned on and off,
   added and changed in a dialog that shows the control function's refusal),
@@ -319,7 +319,7 @@ it, so the editor can be tried; its traffic is made up from a seed.
 ## Frameworks, the response cache and images
 
 Sites built with a framework (Next.js, SvelteKit, Astro, Nuxt, TanStack Start,
-React Router, Remix and the static presets) show it wherever a project or deployment
+React Router, Remix and the static presets) show it wherever an app or deployment
 says what it's built with: its mark and name (`BuiltWith`, `FrameworkName` in
 `components/logos.tsx`, by the name a deployment records: `lib/frameworks.ts`).
 The preset list (`lib/presets.ts`) is the CLI's, slug for slug.
@@ -348,7 +348,7 @@ The preset list (`lib/presets.ts`) is the CLI's, slug for slug.
   control function's `settings` (`skew_protection`, `skew_max_age_s`,
   `skew_threshold`, `skew_allowed_domains`), as `orbit project NAME
   --skew-protection …` does through `POST /api/v1/projects/<name>/settings`,
-  which answers with `skew`. A new project that never set it shows on: its
+  which answers with `skew`. A new app that never set it shows on: its
   first deployment turns it on (`lib/skew.ts`, `SKEW_ON_FOR_NEW_PROJECTS`).
 
 The sample data has five such sites (storefront, journal, outfitters, console,
@@ -373,12 +373,12 @@ made, from the build's manifest (`next.json`, crates/cli/src/next.rs
   deployment whose manifest can't be read shows its record's outline, as
   before. The manifest isn't published where this server reads yet
   (`nextManifest` in `server/state.ts`).
-- **Cache** (a project's sidebar, `components/cache-view.tsx`): what the cache
+- **Cache** (an app's sidebar, `components/cache-view.tsx`): what the cache
   did with requests over time (`requests.cache`: hit, stale, from the build,
   revalidated, miss, bypass), purging by tag, by path (the tag Next gives a
   path) or everything, with invalidate or delete, through the control
   function's `cache` action as `orbit cache` (anyone looks, a member
-  purges), the latest purges, and for a Next project what the routers keep for
+  purges), the latest purges, and for a Next app what the routers keep for
   production or the newest preview (pages, route handlers' answers, data
   cache, `'use cache'`), each with its tags (a click fills the purge), age and
   next revalidation. Nothing lists the routers' store for this server yet
@@ -404,18 +404,18 @@ server). Purges and keep-warm are kept in the sample server's memory
 
 ## Web Analytics
 
-A project's Analytics page (`lib/web-analytics.ts`) shows its visitors, page
+An app's Analytics page (`lib/web-analytics.ts`) shows its visitors, page
 views and bounce rate over a window, against the window as long before, with
 lists of pages, routes, hostnames, referrers, UTM parameters, countries,
 devices, browsers, operating systems, custom events (with their properties)
 and flags. Every row filters the page by itself (kept in the address, so a
 link shows the same) or copies its value; "online" is the visitors of the last
 three minutes. The numbers are read from ClickHouse's `web_events`
-(`server/web-analytics.ts`), which orbit's routers write for projects that
+(`server/web-analytics.ts`), which orbit's routers write for apps that
 have it on (crates/router/src/insights.rs). It's off until someone switches it
 on, on the page or in Settings → General. Until a page view comes in, the page
 shows the steps in one row (switch it on, add `@orbit/analytics`, load it
-for the project's framework, deploy) over the page as it will look, with
+for the app's framework, deploy) over the page as it will look, with
 made-up figures (`demoStats` in `server/web-analytics-sample.ts`); an app that
 already uses `@vercel/analytics` needs no change. The sidebar shows Analytics for websites, and for an API only once
 it's on.
@@ -498,16 +498,16 @@ own host in `state`, and production's callback passes GitHub's answer on to it.
 
 Use `ORBIT_DATA=sample` to work on the UI with test users and no production credentials.
 
-## New project
+## New app
 
-`/new` (`components/new-project.tsx`) has three ways in, and a projects page
-with no projects shows the same three with the templates.
+`/new` (`components/new-project.tsx`) has three ways in, and an apps page
+with no apps shows the same three with the templates.
 
 - **Git**: the last few repositories and their search; choosing one opens the
   import form (below).
 - **The terminal**: the CLI's install line and the two commands after it, and
   the coding agents, each copying its own setup (`lib/agents.ts`). "Create it
-  empty" makes a project with nothing deployed.
+  empty" makes an app with nothing deployed.
 - **Upload**: a folder or a zip, read in the browser (`lib/drop.ts`):
   `node_modules`, `.git`, build output and `.env` files are left out, ignore
   files are followed, and a `.env`'s values are offered as env vars. A site with
@@ -515,7 +515,7 @@ with no projects shows the same three with the templates.
   address for one zip of one exact size and SHA-256 (`lib/uploads-api.ts`) and
   puts it straight into storage; the bucket takes that from the dashboard's own
   address alone (its CORS rule `dashboard-uploads`, set by install and upgrade).
-  A new project's name must be free: the server refuses one that exists, whatever
+  A new app's name must be free: the server refuses one that exists, whatever
   the page knew.
 - **Templates** (`templates/`, `server/templates.ts`) are zipped by the server
   and deployed the same way.
@@ -526,7 +526,7 @@ means the framework preset's own; `vercel.json` wins over all of them.
 
 ## Git repositories
 
-A project deploys from a GitHub repository once one is connected in its
+An app deploys from a GitHub repository once one is connected in its
 settings (`components/git-repository.tsx`). The dashboard never talks to GitHub
 about repositories itself: the app's private key is out of its reach, and the
 control function (`crates/control`, `crates/cli/src/connect.rs` in the orbit
@@ -543,18 +543,18 @@ repo) does the asking.
   (`components/folder-picker.tsx`) lists every folder. When they can't be
   read the path is typed, as before.
 - `connectGitRepo` and `disconnectGitRepo`: `git_connect` and `git_disconnect`.
-  The link is kept on the project's file in S3 (`git`), read in
+  The link is kept on the app's file in S3 (`git`), read in
   `server/state.ts`. Connecting again with another branch or root changes those.
-- "Install on GitHub" goes to the app's installation page with the project as
+- "Install on GitHub" goes to the app's installation page with the app as
   `state`; GitHub returns to `/settings/git` (`routes/_app.settings.git.tsx`),
-  which sends the person back to that project's Git settings (or to New
-  project, for the state `_new`).
+  which sends the person back to that app's Git settings (or to New
+  app, for the state `_new`).
 - `createProjectFromRepo` (`components/import-repository.tsx`, on the New
-  project page): the control function's `project_create` makes the project
+  app page): the control function's `project_create` makes the app
   with its repository connected and its env vars set, and starts its production
   branch's first deployment; the page opens that build.
 - `server/pushes.ts`: a signed `push` delivery names a repository, a branch and
-  a commit. Every project connected to that repository gets a `git_push`, sent
+  a commit. Every app connected to that repository gets a `git_push`, sent
   without waiting for it (`controlLater`), so GitHub has its answer at once. The
   control function checks the connection itself and fetches the commit from
   GitHub, so nothing here decides what is built.
@@ -564,9 +564,9 @@ repo) does the asking.
   newest commit of a branch when anything calls it (GET or POST;
   `?buildCache=false` skips the build cache). The control function's
   `deploy_hooks` makes and removes them (a member's) and keeps only each
-  secret's SHA-256 in the project's file; the secret is shown once.
+  secret's SHA-256 in the app's file; the secret is shown once.
   `server/deploy-hooks.ts` answers a call outside the sign-in gate: it finds
-  the hook by comparing hashes in constant time, counts the project's calls in
+  the hook by comparing hashes in constant time, counts the app's calls in
   the dashboard's table (60 a clock hour, wrong secrets not counted), and asks
   the control function's `deploy_hook` with no role, as a push. The
   deployment records `via: 'hook'` and the hook's name. The CLI signed in uses
@@ -574,18 +574,18 @@ repo) does the asking.
 
 ## Layout
 
-- `src/routes/`: file routes. `_app.tsx` is the sidebar shell; `_app.*` are team pages, `_app.projects.$project.*` a project's, `_app.settings.*` the team settings.
+- `src/routes/`: file routes. `_app.tsx` is the sidebar shell; `_app.*` are team pages, `_app.projects.$project.*` an app's, `_app.settings.*` the team settings.
 - `src/components/ui/`: shadcn/ui components, added with `npx shadcn@4.23.0 add <name>`. The CLI writes `import { cn } from "cn"`; change it to `#/lib/utils`.
 - `src/components/app-sidebar.tsx`, `topbar.tsx`, `command-menu.tsx`: the shell, breadcrumb and ⌘K.
-- `src/components/track-map.tsx`: a project's deployments drawn as a railway line.
+- `src/components/track-map.tsx`: an app's deployments drawn as a railway line.
 - `src/components/charts.tsx`: hand-drawn SVG charts (no chart library).
 - `src/components/status.tsx`: the status dot and word, used for every status.
 - `src/components/response-preview.tsx`: one request and its answer, where a site would show a screenshot.
 - `src/styles.css`: the preset's tokens, then ours derived from them (surfaces, ink, canvas, signal, series, tints, status), light and dark, the type scale (12 / 13 / 15 px; no arbitrary sizes), `.display` and `.title`. Ours come after the preset's blocks, so `shadcn apply` leaves them alone.
-- `src/lib/recent.ts`: the sidebar's Recent list, the projects this browser opened last.
+- `src/lib/recent.ts`: the sidebar's Recent list, the apps this browser opened last.
 
 ## Public site and hosting
 
-The server installer deploys the dashboard as `orbit-web`. Use `ORBIT_PUBLIC_ORIGIN` and `ORBIT_CONSOLE_ORIGIN` for separate HTTPS sites. Keep them outside `ORBIT_APPS_DOMAIN`, the domain for hosted projects. See [installation](../../docs/install.md).
+The server installer deploys the dashboard as `orbit-web`. Use `ORBIT_PUBLIC_ORIGIN` and `ORBIT_CONSOLE_ORIGIN` for separate HTTPS sites. Keep them outside `ORBIT_APPS_DOMAIN`, the domain for hosted apps. See [installation](../../docs/install.md).
 
-Run `npm run dev:vps` in `web/` to work on the console at port 3041 and the public site at 3042 without production credentials.
+Run `npm run dev:vps` in `web/` to work on the console at port 3041 and the public site at 3042 with [local storage and email](workspace-preview.md).

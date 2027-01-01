@@ -38,10 +38,10 @@ export function localizedProjectNameProblem(name: string, taken: string[], t: TF
   if (!problem) return null
   switch (problem) {
     case 'Lowercase letters, digits and dashes, up to 40, not starting or ending with a dash.': return t('create.projectNameFormat')
-    case "It ends like a deployment's id (a dash and 8 hex digits), so its address could be another project's deployment.": return t('create.projectNameDeployment')
-    case "It holds -git-, which a branch's address has (<project>-git-<branch>), so it could be another project's branch.": return t('create.projectNameBranch')
+    case "It ends like a deployment's id (a dash and 8 hex digits), so its address could be another app's deployment.": return t('create.projectNameDeployment')
+    case "It holds -git-, which a branch's address has (<app>-git-<branch>), so it could be another app's branch.": return t('create.projectNameBranch')
     case `${name} is kept for the install's own addresses.`: return t('create.projectNameReserved', { name })
-    case `A project named ${name} exists already.`: return t('create.projectNameTaken', { name })
+    case `An app named ${name} exists already.`: return t('create.projectNameTaken', { name })
     default: return localizeError(problem, language)
   }
 }

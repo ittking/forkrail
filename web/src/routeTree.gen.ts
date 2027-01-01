@@ -18,6 +18,7 @@ import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as ServerRouteImport } from './routes/server'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as WorkspacesRouteImport } from './routes/workspaces'
 import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known.$'
 import { Route as AppIndexRouteImport } from './routes/_app.index'
 import { Route as AppAccountRouteImport } from './routes/_app.account'
@@ -43,6 +44,7 @@ import { Route as OauthAuthorizeRouteImport } from './routes/oauth.authorize'
 import { Route as OauthRegisterRouteImport } from './routes/oauth.register'
 import { Route as OauthRevokeRouteImport } from './routes/oauth.revoke'
 import { Route as OauthTokenRouteImport } from './routes/oauth.token'
+import { Route as WSplatRouteImport } from './routes/w.$'
 import { Route as AppAccountIndexRouteImport } from './routes/_app.account.index'
 import { Route as AppAccountDemoRouteImport } from './routes/_app.account.demo'
 import { Route as AppObservabilityIndexRouteImport } from './routes/_app.observability.index'
@@ -56,7 +58,6 @@ import { Route as AppSettingsIndexRouteImport } from './routes/_app.settings.ind
 import { Route as AppSettingsAgentsRouteImport } from './routes/_app.settings.agents'
 import { Route as AppSettingsBackupsRouteImport } from './routes/_app.settings.backups'
 import { Route as AppSettingsDeploymentsRouteImport } from './routes/_app.settings.deployments'
-import { Route as AppSettingsEmailRouteImport } from './routes/_app.settings.email'
 import { Route as AppSettingsGitRouteImport } from './routes/_app.settings.git'
 import { Route as AppSettingsHostingRouteImport } from './routes/_app.settings.hosting'
 import { Route as AppSettingsIntegrationsRouteImport } from './routes/_app.settings.integrations'
@@ -154,6 +155,11 @@ const SignInRoute = SignInRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkspacesRoute = WorkspacesRouteImport.update({
+  id: '/workspaces',
+  path: '/workspaces',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DotwellKnownSplatRoute = DotwellKnownSplatRouteImport.update({
@@ -281,6 +287,11 @@ const OauthTokenRoute = OauthTokenRouteImport.update({
   path: '/oauth/token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WSplatRoute = WSplatRouteImport.update({
+  id: '/w/$',
+  path: '/w/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppAccountIndexRoute = AppAccountIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -348,11 +359,6 @@ const AppSettingsBackupsRoute = AppSettingsBackupsRouteImport.update({
 const AppSettingsDeploymentsRoute = AppSettingsDeploymentsRouteImport.update({
   id: '/deployments',
   path: '/deployments',
-  getParentRoute: () => AppSettingsRoute,
-} as any)
-const AppSettingsEmailRoute = AppSettingsEmailRouteImport.update({
-  id: '/email',
-  path: '/email',
   getParentRoute: () => AppSettingsRoute,
 } as any)
 const AppSettingsGitRoute = AppSettingsGitRouteImport.update({
@@ -672,6 +678,7 @@ export interface FileRoutesByFullPath {
   '/server': typeof ServerRoute
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/workspaces': typeof WorkspacesRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/account': typeof AppAccountRouteWithChildren
   '/deployments': typeof AppDeploymentsRoute
@@ -693,6 +700,7 @@ export interface FileRoutesByFullPath {
   '/oauth/register': typeof OauthRegisterRoute
   '/oauth/revoke': typeof OauthRevokeRoute
   '/oauth/token': typeof OauthTokenRoute
+  '/w/$': typeof WSplatRoute
   '/compare/': typeof CompareIndexRoute
   '/docs/': typeof DocsIndexRoute
   '/frameworks/': typeof FrameworksIndexRoute
@@ -706,7 +714,6 @@ export interface FileRoutesByFullPath {
   '/settings/agents': typeof AppSettingsAgentsRoute
   '/settings/backups': typeof AppSettingsBackupsRoute
   '/settings/deployments': typeof AppSettingsDeploymentsRoute
-  '/settings/email': typeof AppSettingsEmailRoute
   '/settings/git': typeof AppSettingsGitRoute
   '/settings/hosting': typeof AppSettingsHostingRoute
   '/settings/integrations': typeof AppSettingsIntegrationsRoute
@@ -774,6 +781,7 @@ export interface FileRoutesByTo {
   '/server': typeof ServerRoute
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/workspaces': typeof WorkspacesRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/deployments': typeof AppDeploymentsRoute
   '/domains': typeof AppDomainsRoute
@@ -792,6 +800,7 @@ export interface FileRoutesByTo {
   '/oauth/register': typeof OauthRegisterRoute
   '/oauth/revoke': typeof OauthRevokeRoute
   '/oauth/token': typeof OauthTokenRoute
+  '/w/$': typeof WSplatRoute
   '/': typeof AppIndexRoute
   '/compare': typeof CompareIndexRoute
   '/docs': typeof DocsIndexRoute
@@ -805,7 +814,6 @@ export interface FileRoutesByTo {
   '/settings/agents': typeof AppSettingsAgentsRoute
   '/settings/backups': typeof AppSettingsBackupsRoute
   '/settings/deployments': typeof AppSettingsDeploymentsRoute
-  '/settings/email': typeof AppSettingsEmailRoute
   '/settings/git': typeof AppSettingsGitRoute
   '/settings/hosting': typeof AppSettingsHostingRoute
   '/settings/integrations': typeof AppSettingsIntegrationsRoute
@@ -872,6 +880,7 @@ export interface FileRoutesById {
   '/server': typeof ServerRoute
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/workspaces': typeof WorkspacesRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/_app/account': typeof AppAccountRouteWithChildren
   '/_app/deployments': typeof AppDeploymentsRoute
@@ -893,6 +902,7 @@ export interface FileRoutesById {
   '/oauth/register': typeof OauthRegisterRoute
   '/oauth/revoke': typeof OauthRevokeRoute
   '/oauth/token': typeof OauthTokenRoute
+  '/w/$': typeof WSplatRoute
   '/_app/': typeof AppIndexRoute
   '/compare/': typeof CompareIndexRoute
   '/docs/': typeof DocsIndexRoute
@@ -907,7 +917,6 @@ export interface FileRoutesById {
   '/_app/settings/agents': typeof AppSettingsAgentsRoute
   '/_app/settings/backups': typeof AppSettingsBackupsRoute
   '/_app/settings/deployments': typeof AppSettingsDeploymentsRoute
-  '/_app/settings/email': typeof AppSettingsEmailRoute
   '/_app/settings/git': typeof AppSettingsGitRoute
   '/_app/settings/hosting': typeof AppSettingsHostingRoute
   '/_app/settings/integrations': typeof AppSettingsIntegrationsRoute
@@ -978,6 +987,7 @@ export interface FileRouteTypes {
     | '/server'
     | '/sign-in'
     | '/sitemap.xml'
+    | '/workspaces'
     | '/.well-known/$'
     | '/account'
     | '/deployments'
@@ -999,6 +1009,7 @@ export interface FileRouteTypes {
     | '/oauth/register'
     | '/oauth/revoke'
     | '/oauth/token'
+    | '/w/$'
     | '/compare/'
     | '/docs/'
     | '/frameworks/'
@@ -1012,7 +1023,6 @@ export interface FileRouteTypes {
     | '/settings/agents'
     | '/settings/backups'
     | '/settings/deployments'
-    | '/settings/email'
     | '/settings/git'
     | '/settings/hosting'
     | '/settings/integrations'
@@ -1080,6 +1090,7 @@ export interface FileRouteTypes {
     | '/server'
     | '/sign-in'
     | '/sitemap.xml'
+    | '/workspaces'
     | '/.well-known/$'
     | '/deployments'
     | '/domains'
@@ -1098,6 +1109,7 @@ export interface FileRouteTypes {
     | '/oauth/register'
     | '/oauth/revoke'
     | '/oauth/token'
+    | '/w/$'
     | '/'
     | '/compare'
     | '/docs'
@@ -1111,7 +1123,6 @@ export interface FileRouteTypes {
     | '/settings/agents'
     | '/settings/backups'
     | '/settings/deployments'
-    | '/settings/email'
     | '/settings/git'
     | '/settings/hosting'
     | '/settings/integrations'
@@ -1177,6 +1188,7 @@ export interface FileRouteTypes {
     | '/server'
     | '/sign-in'
     | '/sitemap.xml'
+    | '/workspaces'
     | '/.well-known/$'
     | '/_app/account'
     | '/_app/deployments'
@@ -1198,6 +1210,7 @@ export interface FileRouteTypes {
     | '/oauth/register'
     | '/oauth/revoke'
     | '/oauth/token'
+    | '/w/$'
     | '/_app/'
     | '/compare/'
     | '/docs/'
@@ -1212,7 +1225,6 @@ export interface FileRouteTypes {
     | '/_app/settings/agents'
     | '/_app/settings/backups'
     | '/_app/settings/deployments'
-    | '/_app/settings/email'
     | '/_app/settings/git'
     | '/_app/settings/hosting'
     | '/_app/settings/integrations'
@@ -1282,6 +1294,7 @@ export interface RootRouteChildren {
   ServerRoute: typeof ServerRoute
   SignInRoute: typeof SignInRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  WorkspacesRoute: typeof WorkspacesRoute
   DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
   CliLoginRoute: typeof CliLoginRoute
   CompareSlugRoute: typeof CompareSlugRoute
@@ -1293,6 +1306,7 @@ export interface RootRouteChildren {
   OauthRegisterRoute: typeof OauthRegisterRoute
   OauthRevokeRoute: typeof OauthRevokeRoute
   OauthTokenRoute: typeof OauthTokenRoute
+  WSplatRoute: typeof WSplatRoute
   CompareIndexRoute: typeof CompareIndexRoute
   DocsIndexRoute: typeof DocsIndexRoute
   FrameworksIndexRoute: typeof FrameworksIndexRoute
@@ -1367,6 +1381,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workspaces': {
+      id: '/workspaces'
+      path: '/workspaces'
+      fullPath: '/workspaces'
+      preLoaderRoute: typeof WorkspacesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.well-known/$': {
@@ -1544,6 +1565,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OauthTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/w/$': {
+      id: '/w/$'
+      path: '/w/$'
+      fullPath: '/w/$'
+      preLoaderRoute: typeof WSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app/account/': {
       id: '/_app/account/'
       path: '/'
@@ -1633,13 +1661,6 @@ declare module '@tanstack/react-router' {
       path: '/deployments'
       fullPath: '/settings/deployments'
       preLoaderRoute: typeof AppSettingsDeploymentsRouteImport
-      parentRoute: typeof AppSettingsRoute
-    }
-    '/_app/settings/email': {
-      id: '/_app/settings/email'
-      path: '/email'
-      fullPath: '/settings/email'
-      preLoaderRoute: typeof AppSettingsEmailRouteImport
       parentRoute: typeof AppSettingsRoute
     }
     '/_app/settings/git': {
@@ -2066,7 +2087,6 @@ interface AppSettingsRouteChildren {
   AppSettingsAgentsRoute: typeof AppSettingsAgentsRoute
   AppSettingsBackupsRoute: typeof AppSettingsBackupsRoute
   AppSettingsDeploymentsRoute: typeof AppSettingsDeploymentsRoute
-  AppSettingsEmailRoute: typeof AppSettingsEmailRoute
   AppSettingsGitRoute: typeof AppSettingsGitRoute
   AppSettingsHostingRoute: typeof AppSettingsHostingRoute
   AppSettingsIntegrationsRoute: typeof AppSettingsIntegrationsRoute
@@ -2080,7 +2100,6 @@ const AppSettingsRouteChildren: AppSettingsRouteChildren = {
   AppSettingsAgentsRoute: AppSettingsAgentsRoute,
   AppSettingsBackupsRoute: AppSettingsBackupsRoute,
   AppSettingsDeploymentsRoute: AppSettingsDeploymentsRoute,
-  AppSettingsEmailRoute: AppSettingsEmailRoute,
   AppSettingsGitRoute: AppSettingsGitRoute,
   AppSettingsHostingRoute: AppSettingsHostingRoute,
   AppSettingsIntegrationsRoute: AppSettingsIntegrationsRoute,
@@ -2276,6 +2295,7 @@ const rootRouteChildren: RootRouteChildren = {
   ServerRoute: ServerRoute,
   SignInRoute: SignInRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  WorkspacesRoute: WorkspacesRoute,
   DotwellKnownSplatRoute: DotwellKnownSplatRoute,
   CliLoginRoute: CliLoginRoute,
   CompareSlugRoute: CompareSlugRoute,
@@ -2287,6 +2307,7 @@ const rootRouteChildren: RootRouteChildren = {
   OauthRegisterRoute: OauthRegisterRoute,
   OauthRevokeRoute: OauthRevokeRoute,
   OauthTokenRoute: OauthTokenRoute,
+  WSplatRoute: WSplatRoute,
   CompareIndexRoute: CompareIndexRoute,
   DocsIndexRoute: DocsIndexRoute,
   FrameworksIndexRoute: FrameworksIndexRoute,

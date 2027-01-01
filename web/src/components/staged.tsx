@@ -162,7 +162,7 @@ export function StagedBar({ project, set, versions, may, why }: { project: strin
     </span>
   )
   return (
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl border border-signal-line bg-signal-soft px-5 py-3.5">
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-xl border border-signal-line bg-signal-soft px-5 py-3.5">
       <div className="flex min-w-0 items-start gap-3">
         <CircleDot className="mt-0.5 size-4 shrink-0 text-signal-ink" />
         <div className="min-w-0">

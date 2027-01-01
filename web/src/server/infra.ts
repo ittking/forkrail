@@ -53,6 +53,21 @@ export async function hosts(): Promise<Host[]> {
   )
 }
 
+export async function capacitySeries() {
+  return query<{ router: string; memory: number; disk: number }>(
+    `SELECT h.router AS router, toUnixTimestamp(toStartOfMinute(h.time)) AS minute,
+            100 * (1 - argMaxIf(h.value, h.time, h.name = 'memory_available_bytes')
+              / greatest(argMaxIf(h.value, h.time, h.name = 'memory_total_bytes'), 1)) AS memory,
+            100 * argMaxIf(h.value, h.time, h.name = 'filesystem_used_bytes')
+              / greatest(argMaxIf(h.value, h.time, h.name = 'filesystem_total_bytes'), 1) AS disk
+     FROM orbit.host_metrics AS h
+     WHERE h.time >= now() - INTERVAL 15 MINUTE
+       AND (h.name IN ('memory_available_bytes', 'memory_total_bytes')
+         OR (h.name IN ('filesystem_used_bytes', 'filesystem_total_bytes') AND h.tags['mountpoint'] = '/'))
+     GROUP BY router, minute HAVING uniqExact(h.name) = 4 ORDER BY minute`,
+  )
+}
+
 export async function cpuSeries(): Promise<{ router: string; t: number; cpu: number }[]> {
   return query(
     `SELECT m.router AS router, m.t AS t, 1 - sumIf(m.used, m.mode IN ('idle', 'iowait')) / greatest(sum(m.used), 1e-9) AS cpu

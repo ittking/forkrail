@@ -66,7 +66,11 @@ export function table(): string {
   return TABLE_NAME
 }
 
-const db = () => client(DynamoDBClient)
+const previewDb = {
+  send: (async (command: { constructor: { name: string }; input: unknown }) =>
+    (await import('./preview-table.ts')).send(command)) as DynamoDBClient['send'],
+}
+const db = () => process.env.ORBIT_DATA === 'sample' && process.env.ORBIT_SPACES === '1' ? previewDb : client(DynamoDBClient)
 
 /* ── items as plain objects ──────────────────────────────────── */
 

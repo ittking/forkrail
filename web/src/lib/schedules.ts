@@ -20,7 +20,7 @@ export function checkSchedulesOp(d: unknown): SchedulesOp {
   const o = (d && typeof d === 'object' ? d : {}) as Record<string, unknown>
   const op = SCHEDULE_OPS.find((x) => x === o.op)
   if (!op) throw new Error(`op: one of ${SCHEDULE_OPS.join(', ')}`)
-  if (typeof o.project !== 'string' || !PROJECT.test(o.project)) throw new Error('Not a valid project name')
+  if (typeof o.project !== 'string' || !PROJECT.test(o.project)) throw new Error('Not a valid app name')
   const project = o.project
   const key = o.key === undefined || o.key === null ? undefined : typeof o.key === 'string' && SCHEDULE_KEY.test(o.key) ? o.key : null
   if (key === null) throw new Error('Not a valid schedule key')

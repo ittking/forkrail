@@ -1,6 +1,6 @@
 # OOPC Orbit
 
-Orbit 是面向个人、团队和公司的开源 VPS 项目管理平台。用一台 VPS 部署多个应用，统一管理域名、证书、成员权限、日志和备份。资源页展示实际使用量，无需云账号或订阅。当前支持 **Ubuntu 24.04 x86_64**。
+Orbit 是面向个人、团队和公司的开源 VPS 应用管理平台。用一台 VPS 部署多个应用，统一管理域名、证书、成员权限、日志和备份。资源页展示实际使用量，无需云账号或订阅。当前支持 **Ubuntu 24.04 x86_64**。
 
 [官网](https://orbit.oopc.cc) · [管理后台](https://console.orbit.oopc.cc) · [安装说明](docs/install.md) · [部署指南](docs/deploying.md) · [English quickstart](#english-quickstart)
 
@@ -22,7 +22,7 @@ Orbit 是面向个人、团队和公司的开源 VPS 项目管理平台。用一
    orbit deploy .
    ```
 
-4. **发布生产版本。** 验证预览并设置好生产环境变量后，运行 `orbit deploy . --prod`。例如，项目 `shop` 的默认生产域名为 `shop.apps.oopc.cc`。查看日志和回滚的步骤见[部署指南](docs/deploying.md)。
+4. **发布生产版本。** 验证预览并设置好生产环境变量后，运行 `orbit deploy . --prod`。例如，应用 `shop` 的默认生产域名为 `shop.apps.oopc.cc`。查看日志和回滚的步骤见[部署指南](docs/deploying.md)。
 
 自行安装时，请将登录地址换成该实例的管理后台。官网 `orbit.oopc.cc` 用于公开页面和安装入口，管理后台位于 `console.orbit.oopc.cc`，`apps.oopc.cc` 是应用基准域。
 
@@ -40,7 +40,7 @@ Orbit 是面向个人、团队和公司的开源 VPS 项目管理平台。用一
 
 ## English quickstart
 
-Orbit is a self-hosted platform for personal and team projects on a VPS. Manage deployments, domains, logs, backups and resource usage from a single dashboard. The server targets **Ubuntu 24.04 x86_64**. To set up a fresh instance, follow the [installation guide](docs/install.md#install-in-english) and use the server installer at [`/server`](https://orbit.oopc.cc/server). If you already have access to an Orbit instance, run these commands in your app directory.
+Orbit is a self-hosted platform for personal and team apps on a VPS. Manage deployments, domains, logs, backups and resource usage from a single dashboard. The server targets **Ubuntu 24.04 x86_64**. To set up a fresh instance, follow the [installation guide](docs/install.md#install-in-english) and use the server installer at [`/server`](https://orbit.oopc.cc/server). If you already have access to an Orbit instance, run these commands in your app directory.
 
 ```sh
 curl -fsSL https://orbit.oopc.cc/install | sh

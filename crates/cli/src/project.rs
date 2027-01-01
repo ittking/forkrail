@@ -607,7 +607,6 @@ pub async fn delete(ctx: &Ctx, project: &str) -> Result<Deleted> {
     .await;
     lock.release(ctx).await;
     done?;
-    crate::disks::remove(project).await;
     log(&format!(
         "deleted {project}: {} deployment{}, {} domain{}, {}{} env var value{}, {} stored file{}",
         out.deployments,
@@ -747,6 +746,8 @@ async fn remove_everything(
     }
     // Its Next.js deployments' cache seeds (`nextseed.rs`), in every region.
     out.files += crate::nextseed::remove(ctx, &ids, &regions.iter().cloned().collect::<Vec<_>>()).await;
+    // Keep the project record for retries if the helper cannot remove a disk.
+    crate::disks::remove(project).await?;
     ctx.store.delete(&state::project_key(project)).await?;
     Ok(())
 }

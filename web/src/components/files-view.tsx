@@ -840,7 +840,7 @@ function Tokens({ store, may, now }: { store: FilesDetail; may: boolean; now: nu
       ) : (
         <ul>
           {store.tokens.map((token) => {
-            const project = token.label.startsWith('Project ') && own.has(token.label.slice(8))
+            const project = token.label.startsWith('App ') && own.has(token.label.slice(8))
             return (
               <li key={token.id} className="flex items-center gap-3 border-b px-5 py-3 text-sm last:border-0">
                 <span className="font-medium">{token.label}</span>

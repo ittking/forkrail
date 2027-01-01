@@ -9,7 +9,7 @@ export const REFERENCE_PAGES: DocPage[] = [
     summary:
       "Common Orbit CLI commands for your VPS. Run `orbit help COMMAND` for a command’s full options.",
     description:
-      "Deploy projects, configure domains and storage, inspect logs and administer an Orbit VPS from the terminal.",
+      "Deploy apps, configure domains and storage, inspect logs and administer an Orbit VPS from the terminal.",
     sections: [
       {
         id: 'install-the-cli',
@@ -55,13 +55,13 @@ export const REFERENCE_PAGES: DocPage[] = [
             headers: ['Command', 'Does'],
             rows: [
               ['`orbit [DIR]`, `orbit deploy [DIR]`', 'Deploy a preview of the folder (the current one by default). `--prod` for production. With no command, orbit deploys, as `vercel` does.'],
-              ['`orbit ls [PROJECT]`', 'List projects, or a project’s deployments.'],
+              ['`orbit ls [PROJECT]`', 'List apps, or an app’s deployments.'],
               ['`orbit inspect ID`', 'Show a deployment’s record. `--logs` for its build log; with `--json`, `--wait SECONDS` waits for its build to end.'],
               ['`orbit promote ID`', 'Make a deployment production. `--allow-preview-env` promotes a preview whose env vars differ from production’s.'],
               ['`orbit rollback [PROJECT]`', 'Point production back at the previous production deployment, or `--to ID`.'],
               ['`orbit redeploy ID`', 'Make a deployment again with today’s env vars and settings. `--prod`, `--skip-domain`, `--no-cache`.'],
               ['`orbit cancel ID`', 'Stop a build.'],
-              ['`orbit rm ID`', 'Remove a deployment that isn’t production. `rm --project NAME` deletes a whole project.'],
+              ['`orbit rm ID`', 'Remove a deployment that isn’t production. `rm --project NAME` deletes a whole app.'],
               ['`orbit retention`', 'How long deployments are kept: `show`, `set`, `sweep`.'],
               ['`orbit restore ID`', 'Bring a deleted deployment back, within 30 days.'],
               ['`orbit curl URL -- ARGS`', 'curl a protected deployment as a team member.'],
@@ -73,7 +73,7 @@ export const REFERENCE_PAGES: DocPage[] = [
             headers: ['Option', 'Does'],
             rows: [
               ['`--prod`', 'Deploy to production.'],
-              ['`--project NAME`', 'The project. Defaults to the folder’s name.'],
+              ['`--project NAME`', 'The app. Defaults to the folder’s name.'],
               ['`--memory MB`', "Memory for this deployment only, subject to the VPS’s capacity."],
               ['`--skip-domain`', 'With `--prod`: build production but leave your domains on the current deployment (a staged release).'],
               ['`--no-cache`', 'Build without the build cache.'],
@@ -84,16 +84,16 @@ export const REFERENCE_PAGES: DocPage[] = [
       },
       {
         id: 'projects',
-        title: 'Projects and functions',
+        title: 'Apps and functions',
         blocks: [
           {
             type: 'table',
             headers: ['Command', 'Does'],
             rows: [
-              ['`orbit project NAME`', 'Show a project’s settings, or change them with the options below.'],
+              ['`orbit project NAME`', 'Show an app’s settings, or change them with the options below.'],
             ],
           },
-          { type: 'h3', id: 'project-options', text: 'project options' },
+          { type: 'h3', id: 'project-options', text: 'app options' },
           {
             type: 'table',
             headers: ['Option', 'Does'],
@@ -104,7 +104,7 @@ export const REFERENCE_PAGES: DocPage[] = [
               ["`--auto-assign-domains true|false`", 'Whether production deploys move your domains (off for staged releases).'],
               ['`--skew-protection on|off`', 'Skew protection, with `--skew-max-age`, `--skew-threshold`, `--skew-allowed-domains`.'],
               ['`--analytics on|off`', 'Web Analytics.'],
-              ['`--rename NEW`', 'Rename the project.'],
+              ['`--rename NEW`', 'Rename the app.'],
             ],
           },
         ],
@@ -122,12 +122,12 @@ export const REFERENCE_PAGES: DocPage[] = [
               ['`orbit env run -- CMD`', 'Run a command with Development’s variables, writing no file: `orbit env run -- next dev`.'],
               ['`orbit domains add DOMAIN PROJECT`', 'Add a custom domain. `--redirect OTHER --status 308`, or `--branch BRANCH` to follow a branch.'],
               ['`orbit domains ls|inspect|check|update|rm`', 'List, inspect, check DNS, change or remove domains.'],
-              ['`orbit schedules ls|run|enable|disable|sync`', 'A project’s cron schedules (alias `crons`).'],
+              ['`orbit schedules ls|run|enable|disable|sync`', 'An app’s cron schedules (alias `crons`).'],
               ['`orbit deploy-hooks ls|create|rm`', 'Secret URLs that build a branch. `create --branch BRANCH`.'],
-              ['`orbit git setup|status|repos|connect|disconnect|deploy`', 'The install’s GitHub App, and connecting a project to a repository.'],
+              ['`orbit git setup|status|repos|connect|disconnect|deploy`', 'The install’s GitHub App, and connecting an app to a repository.'],
               ['`orbit db link neon|supabase|prisma|upstash|turso`', 'Link your own account at a database provider, with a key made there (read from stdin). `unlink` forgets it.'],
               ['`orbit db create postgres|redis|sqlite NAME --partner P`', "Create a database in the linked provider account. Use `--url` to add one you already run."],
-              ['`orbit db ls|show|url|connect|disconnect|rename|rm`', 'Databases, and their env vars on a project: `connect DB PROJECT`, with the names Vercel’s integrations write.'],
+              ['`orbit db ls|show|url|connect|disconnect|rename|rm`', 'Databases, and their env vars on an app: `connect DB PROJECT`, with the names Vercel’s integrations write.'],
               ['`orbit files create NAME [--private]`', 'Make a Files store, for `@vercel/blob` as it is. `connect STORE PROJECT` sets `BLOB_READ_WRITE_TOKEN` there.'],
               ['`orbit files stores|ls|put|rm|token|rename|delete`', 'Stores, and their files: `ls STORE [PREFIX] -r`, `put STORE FILE --pathname P`, `rm STORE PATHNAME…`.'],
               ['`orbit edge-config create NAME [--file F]`', 'Make an Edge Config store, for `@vercel/edge-config` as it is. `connect STORE PROJECT` sets `EDGE_CONFIG` there.'],
@@ -149,7 +149,7 @@ export const REFERENCE_PAGES: DocPage[] = [
               ['`orbit routes ls|add|update|rm|move|enable|disable|test`', 'Routing rules. `add NAME --src --src-syntax --action --dest --status --has --missing`.'],
               ['`orbit routes publish|discard|versions|restore|import|export`', 'Publish staged rules, or go back to a version.'],
               ['`orbit cache invalidate|dangerously-delete -p PROJECT --tag TAGS`', 'Purge by tag. `--target production|preview`, `--revalidation-deadline-seconds`.'],
-              ['`orbit cache purge -p PROJECT`', 'Invalidate everything the project cached.'],
+              ['`orbit cache purge -p PROJECT`', 'Invalidate everything the app cached.'],
               ['`orbit cache ls PROJECT`', 'The latest purges.'],
             ],
           },
@@ -163,17 +163,17 @@ export const REFERENCE_PAGES: DocPage[] = [
             type: 'table',
             headers: ['Command', 'Does'],
             rows: [
-              ['`orbit firewall show|test|diff|publish|discard|versions|rollback PROJECT`', 'Look at, test and publish a project’s firewall. `--install` for the install’s own.'],
+              ['`orbit firewall show|test|diff|publish|discard|versions|rollback PROJECT`', 'Look at, test and publish an app’s firewall. `--install` for the install’s own.'],
               ['`orbit firewall rule add|rm|on|off|move`', 'Custom rules: `--if`, `--and`, `--or`, `--then`, `--for`, rate limit options.'],
               ['`orbit firewall ip add|rm`', 'IP blocks.'],
               ['`orbit firewall attack-mode PROJECT --for 1h|6h|24h`', 'Challenge every visitor. `--off` to stop.'],
               ['`orbit firewall group ls|add|rename|rm|put`', 'Groups of custom rules.'],
               ['`orbit firewall defaults ls|on|off PROJECT [RULE]`', 'The [default rules](/docs/firewall#default-rules): all of them, or one.'],
-              ['`orbit firewall system-bypass add|rm`, `mitigations`, `limits`, `pause`, `resume`', 'DDoS mitigations and their exceptions. `limits --project` for one project’s own.'],
+              ['`orbit firewall system-bypass add|rm`, `mitigations`, `limits`, `pause`, `resume`', 'DDoS mitigations and their exceptions. `limits --project` for one app’s own.'],
               ['`orbit firewall enable|disable`, `import FILE`', 'Turn custom rules on or off, or import a Vercel firewall configuration.'],
               ['`orbit protection show|set PROJECT`', 'Deployment protection: `--scope`, `--members`, `--trusted-ips`, `--exceptions`, `--options-paths`, `--sign-out`.'],
               ['`orbit protection bypass add|rm PROJECT`', 'Bypass secrets for automation. `--env` also sets `ORBIT_AUTOMATION_BYPASS_SECRET`.'],
-              ['`orbit protection default SCOPE`', 'The default scope for every project (owners).'],
+              ['`orbit protection default SCOPE`', 'The default scope for every app (owners).'],
               ['`orbit login [URL]`, `logout`, `whoami`', 'Sign a terminal in or out and check its identity. Use your install’s console URL. If you omit it, Orbit uses the last console you signed in to or prompts for an address.'],
             ],
           },
@@ -203,7 +203,7 @@ export const REFERENCE_PAGES: DocPage[] = [
             headers: ['Command', 'Does'],
             rows: [
               ['`orbit mcp`', 'Serve [coding agents](/docs/agents) over MCP on stdin and stdout, as whoever is signed in. Agents start it: `claude mcp add orbit -- orbit mcp`.'],
-              ['`orbit agent init [DIR]`', 'Write the project’s name and how it deploys into `AGENTS.md`, and make `CLAUDE.md` import it. `--project NAME`.'],
+              ['`orbit agent init [DIR]`', 'Write the app’s name and how it deploys into `AGENTS.md`, and make `CLAUDE.md` import it. `--project NAME`.'],
             ],
           },
         ],
@@ -280,7 +280,7 @@ export const REFERENCE_PAGES: DocPage[] = [
         blocks: [
           {
             type: 'p',
-            text: 'Any one of `vercel.json`, `vercel.toml`, `vercel.ts`, `vercel.mts`, `vercel.js`, `vercel.mjs` or `vercel.cjs` works; two in one project stops the deploy, as on Vercel. A `vercel.ts` runs with Node when the project is read, and its `config` export (or default export) is used.',
+            text: 'Any one of `vercel.json`, `vercel.toml`, `vercel.ts`, `vercel.mts`, `vercel.js`, `vercel.mjs` or `vercel.cjs` works; two in one app stops the deploy, as on Vercel. A `vercel.ts` runs with Node when the app is read, and its `config` export (or default export) is used.',
           },
           {
             type: 'code',
@@ -305,7 +305,7 @@ export const config: VercelConfig = {
             rows: [
               ['`buildCommand`, `installCommand`, `outputDirectory`, `framework`', 'As on Vercel.', '[Deploy](/docs/deploy)'],
               ['`functions`', "Set `memory`, `maxDuration`, `includeFiles`, `excludeFiles` and the language `runtime` where supported. Apps run on the VPS’s architecture.", '[Function settings](/docs/functions)'],
-              ['`crons`, `schedules`', 'Up to 100 a project; `schedules` targets a `path`.', '[Cron jobs](/docs/cron-schedules)'],
+              ['`crons`, `schedules`', 'Up to 100 per app; `schedules` targets a `path`.', '[Cron jobs](/docs/cron-schedules)'],
               ['`redirects`, `rewrites`, `headers`, `cleanUrls`, `trailingSlash`, `routes`', 'Vercel’s patterns, order and limits.', '[Redirects and rewrites](/docs/routing)'],
               ['`bulkRedirectsPath`', 'CSV, JSON or JSONL, up to 1,000,000.', '[Bulk redirects](/docs/routing#bulk-redirects)'],
               ['`images`', 'Vercel’s shape.', '[Image Optimization](/docs/image-optimization)'],
@@ -343,7 +343,7 @@ export const config: VercelConfig = {
               '`schedules` that target anything but a `path`.',
               'In `routes`: `env` (in a route or a transform), `locale`, `middlewarePath`, and `handle: rewrite` or `resource`.',
               'Function settings other than the ones listed above.',
-              "Keys that do not fit the project, such as `outputDirectory` on an API.",
+              "Keys that do not fit the app, such as `outputDirectory` on an API.",
             ],
           },
         ],
@@ -428,7 +428,7 @@ export const config: VercelConfig = {
               ],
               [
                 "Deploy hooks",
-                "5 a project, 60 calls an hour"
+                "5 per app, 60 calls an hour"
               ]
             ]
           }
@@ -443,8 +443,8 @@ export const config: VercelConfig = {
             headers: ['Limit', 'orbit'],
             rows: [
               ['Items in each `vercel.json` routing key', '2,048, as on Vercel'],
-              ['Bulk redirects', '1,000,000 a project, as on Vercel'],
-              ['Cron schedules', '100 a project'],
+              ['Bulk redirects', '1,000,000 per app, as on Vercel'],
+              ['Cron schedules', '100 per app'],
               ['Cached function answer', '10 MB'],
               ['ISR page', '20 MB'],
               ['Router disk cache', '2 GB per router'],
@@ -497,7 +497,7 @@ export const config: VercelConfig = {
             type: 'table',
             headers: ['Status', 'Code', 'What happened, and what to do'],
             rows: [
-              ['404', '`DEPLOYMENT_NOT_FOUND`', 'No deployment answers on this host. Check the domain is added to a project and its DNS points at your install.'],
+              ['404', '`DEPLOYMENT_NOT_FOUND`', 'No deployment answers on this host. Check the domain is added to an app and its DNS points at your install.'],
               ['404', '`NOT_FOUND`', 'The deployment has nothing at this path. Add the file or route, or a `404.html`.'],
               ['401', '`DEPLOYMENT_PROTECTED`', 'Deployment protection is on and the client has no access. Sign in, or send a [bypass secret](/docs/deployment-protection#automation).'],
               ['403', '`FORBIDDEN`', 'A firewall rule denied the request (`x-orbit-mitigated: deny`). Check the Firewall page’s Blocked tab.'],
@@ -511,7 +511,7 @@ export const config: VercelConfig = {
               ['504', '`FUNCTION_INVOCATION_TIMEOUT`', 'The function ran past its max duration. Raise [max duration](/docs/functions#max-duration), or move long work to a background job.'],
               ['500', '`MIDDLEWARE_INVOCATION_FAILED`', 'Middleware threw. Look at the request’s output in Logs.'],
               ['504', '`MIDDLEWARE_INVOCATION_TIMEOUT`', 'Middleware didn’t start answering within its time (25 seconds by default). Do less in middleware, or set its max duration.'],
-              ['508', '`INFINITE_LOOP_DETECTED`', 'A request called the same project more than 5 levels deep, or over 1,000 times. Check rewrites and fetches that call your own site.'],
+              ['508', '`INFINITE_LOOP_DETECTED`', 'A request called the same app more than 5 levels deep, or over 1,000 times. Check rewrites and fetches that call your own site.'],
               ['504', '`ROUTER_EXTERNAL_TARGET_ERROR`', 'An external rewrite didn’t answer within 120 seconds. Check the other site.'],
               ['400', '`INVALID_IMAGE_OPTIMIZE_REQUEST`', 'An image request’s `url`, `w` or `q` isn’t allowed by `images`. Add the width to `sizes`, or the host to `remotePatterns`.'],
               ['416', '`RANGE_NOT_SATISFIABLE`', 'A `Range` lies outside the file. Request a range within the file.'],

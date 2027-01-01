@@ -27,7 +27,7 @@ export default defineConfig({
         })
       },
     },
-    nitro({ rolldownConfig: { onwarn: (warning, warn) => void (QUIET.has(warning.code ?? '') || warn(warning)) } }),
+    nitro({ plugins: ['./server/plugins/pat-poll.ts'], rolldownConfig: { onwarn: (warning, warn) => void (QUIET.has(warning.code ?? '') || warn(warning)) } }),
     tailwindcss(),
     tanstackStart(),
     viteReact(),

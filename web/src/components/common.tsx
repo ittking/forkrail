@@ -122,7 +122,7 @@ const TAG = {
 
 export function Tag({ tone = 'plain', className, children, ...props }: { tone?: keyof typeof TAG } & React.ComponentProps<'span'>) {
   return (
-    <span className={cn('inline-flex h-[22px] shrink-0 items-center gap-1 rounded-full border px-2 text-xs font-medium whitespace-nowrap [&>svg]:size-3.5', TAG[tone], className)} {...props}>
+    <span className={cn('inline-flex h-[22px] shrink-0 items-center gap-1 rounded-sm border px-2 text-xs font-medium whitespace-nowrap [&>svg]:size-3.5', TAG[tone], className)} {...props}>
       {children}
     </span>
   )
@@ -151,7 +151,7 @@ export function Segmented<T extends string>({
       value={value}
       onValueChange={(v) => v && onChange(v as T)}
       aria-label={label}
-      className={cn('inline-flex h-9 shrink-0 items-center gap-0.5 rounded-full border border-input bg-card p-[3px]', className)}
+      className={cn('inline-flex h-8 shrink-0 items-center gap-0.5 rounded-lg bg-muted p-0.5', className)}
     >
       {options.map((o) => (
         <ToggleGroupPrimitive.Item
@@ -159,7 +159,7 @@ export function Segmented<T extends string>({
           value={o.value}
           aria-label={o.title}
           title={o.title}
-          className="inline-flex h-full min-w-8 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=on]:bg-foreground/8 data-[state=on]:text-foreground dark:data-[state=on]:bg-foreground/12 [&_svg]:size-4"
+          className="inline-flex h-full min-w-8 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:inset-ring-2 focus-visible:inset-ring-ring data-[state=on]:bg-background data-[state=on]:text-foreground [&_svg]:size-4"
         >
           {o.label}
           {o.count != null && <span className="tnum text-xs font-normal text-subtle">{o.count}</span>}
@@ -253,7 +253,7 @@ export function NotFoundPage() {
       <p className="display text-5xl text-subtle">404</p>
       <h1 className="mt-3 text-xl font-semibold">{t('shared.missing')}</h1>
       <p className="mt-2 text-sm text-muted-foreground">{t('shared.check')}</p>
-      <a href="/" className="mt-6 inline-flex h-9 items-center rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/88">
+      <a href="/" className="mt-6 inline-flex h-8 items-center rounded-lg bg-primary px-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/88">
         {t('shared.back')}
       </a>
     </div>

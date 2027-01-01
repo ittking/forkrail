@@ -10,7 +10,7 @@ export const DEPLOY_PAGES: DocPage[] = [
     summary:
       "`orbit` uploads a folder to your VPS, builds it and prints a preview URL. Add `--prod` to deploy to production.",
     description:
-      'How orbit deploy works: previews and production, where builds run, build limits, the build cache, build logs, local and prebuilt builds, and project names.',
+      'How orbit deploy works: previews and production, where builds run, build limits, the build cache, build logs, local and prebuilt builds, and app names.',
     sections: [
       {
         id: 'deploy-a-folder',
@@ -38,7 +38,7 @@ orbit --memory 1024`,
           },
           {
             type: 'p',
-            text: "The first deployment creates the project. The CLI prints a deployment URL. Production deploys normally move the project’s main and custom domains to the new deployment. Address formats depend on [server DNS settings](/docs/server#addresses).",
+            text: "The first deployment creates the app. The CLI prints a deployment URL. Production deploys normally move the app’s main and custom domains to the new deployment. Address formats depend on [server DNS settings](/docs/server#addresses).",
           },
           {
             type: 'p',
@@ -57,7 +57,7 @@ orbit --memory 1024`,
           {
             "type": "list",
             "items": [
-              "The VPS builds for its own processor architecture. Orbit uses the [runtime versions](/docs/languages) selected by the project.",
+              "The VPS builds for its own processor architecture. Orbit uses the [runtime versions](/docs/languages) selected by the app.",
               "Files excluded by `.gitignore` and `.vercelignore`, dependencies, build output and local environment files stay behind. See [Limits](/docs/limits#builds).",
               "Build slots and memory depend on the server and the resources its apps leave. See [Builds at once](/docs/server-busy#builds)."
             ]
@@ -69,7 +69,7 @@ orbit --memory 1024`,
           },
           {
             type: 'p',
-            text: 'After a successful build, the builder keeps the project’s dependencies (`node_modules`, installed Python requirements, Go and Cargo caches, and Next.js’s `.next/cache`) and restores them on the next build. The install command still runs every time, as on Vercel, and has little left to do. Production builds use production’s cache; previews use the previews’ (or production’s until there is one). A cache is rebuilt from scratch after 30 days.',
+            text: 'After a successful build, the builder keeps the app’s dependencies (`node_modules`, installed Python requirements, Go and Cargo caches, and Next.js’s `.next/cache`) and restores them on the next build. The install command still runs every time, as on Vercel, and has little left to do. Production builds use production’s cache; previews use the previews’ (or production’s until there is one). A cache is rebuilt from scratch after 30 days.',
           },
           {
             type: 'code',
@@ -104,7 +104,7 @@ orbit --memory 1024`,
         blocks: [
           {
             type: "p",
-            text: "Deploy project sources with the CLI or dashboard. For connected repositories, [GitHub builds](/docs/server-busy#github) can move the build off the VPS. The signed-in deploy command expects sources, so do not pass local or prebuilt deploy flags."
+            text: "Deploy app sources with the CLI or dashboard. For connected repositories, [GitHub builds](/docs/server-busy#github) can move the build off the VPS. The signed-in deploy command expects sources, so do not pass local or prebuilt deploy flags."
           }
         ],
       },
@@ -114,7 +114,7 @@ orbit --memory 1024`,
         blocks: [
           {
             type: 'p',
-            text: 'The package is your project folder minus `.git`, `.vercel`, `node_modules`, virtual environments, `__pycache__`, `.DS_Store`, every `.env*` file and whatever `.vercelignore` lists (gitignore syntax, the same file Vercel reads). Use `.vercelignore` to keep test scripts and fixtures out:',
+            text: 'The package is your app folder minus `.git`, `.vercel`, `node_modules`, virtual environments, `__pycache__`, `.DS_Store`, every `.env*` file and whatever `.vercelignore` lists (gitignore syntax, the same file Vercel reads). Use `.vercelignore` to keep test scripts and fixtures out:',
           },
           {
             type: 'code',
@@ -123,32 +123,32 @@ orbit --memory 1024`,
           },
           {
             type: 'p',
-            text: 'Each deploy also keeps a copy of the project’s own source for the dashboard’s **Source** view (without dependencies, build output or files whose names suggest secrets, such as `*.pem` and `.npmrc`).',
+            text: 'Each deploy also keeps a copy of the app’s own source for the dashboard’s **Source** view (without dependencies, build output or files whose names suggest secrets, such as `*.pem` and `.npmrc`).',
           },
         ],
       },
       {
         id: 'project-names',
-        title: 'Project names',
+        title: 'App names',
         blocks: [
           {
             type: 'list',
             items: [
               'Lowercase letters, digits and dashes. The name becomes the production host: `<project>.<your domain>`.',
               '`www`, `api`, `app`, `docs`, `dashboard`, `admin`, `status` and `mail` are reserved.',
-              'Names ending in a dash and 8 hex digits, or containing `-git-`, are refused, because they would look like another project’s deployment or branch URL.',
-              'Rename a project with `orbit project <name> --rename <new>` or under Settings → General. Its URLs, functions and logs keep the first name.',
+              'Names ending in a dash and 8 hex digits, or containing `-git-`, are refused, because they would look like another app’s deployment or branch URL.',
+              'Rename an app with `orbit project <name> --rename <new>` or under Settings → General. Its URLs, functions and logs keep the first name.',
             ],
           },
         ],
       },
       {
         id: 'new-project-dashboard',
-        title: 'New projects from the dashboard',
+        title: 'New apps from the dashboard',
         blocks: [
           {
             type: 'p',
-            text: '**New project** in the dashboard makes a project three ways: import a GitHub repository (see [Deploy from GitHub](/docs/deploy-from-github)), give it a name only and deploy it from a terminal, or start from a template (FastAPI or a plain Node.js server) that builds and deploys to production at once.',
+            text: '**New app** in the dashboard makes an app three ways: import a GitHub repository (see [Deploy from GitHub](/docs/deploy-from-github)), give it a name only and deploy it from a terminal, or start from a template (FastAPI or a plain Node.js server) that builds and deploys to production at once.',
           },
         ],
       },
@@ -160,7 +160,7 @@ orbit --memory 1024`,
     title: 'Deploy from GitHub',
     seoTitle: 'Deploy from GitHub: preview URLs for every branch',
     summary:
-      'Connect a project to a GitHub repository and every push deploys: the production branch to production, every other branch to a preview with its own URL and a pull request comment.',
+      'Connect an app to a GitHub repository and every push deploys: the production branch to production, every other branch to a preview with its own URL and a pull request comment.',
     description:
       'Connect orbit to GitHub: a preview for every branch, branch URLs, pull request comments, monorepos, skipping builds with ignoreCommand, and deploy hooks.',
     sections: [
@@ -173,7 +173,7 @@ orbit --memory 1024`,
             items: [
               {
                 title: 'Give your install’s GitHub App access',
-                text: 'Open the project’s **Settings → Git**. The first time, **Install on GitHub** takes you to GitHub, where you pick the account and either all repositories or only the ones you choose.',
+                text: 'Open the app’s **Settings → Git**. The first time, **Install on GitHub** takes you to GitHub, where you pick the account and either all repositories or only the ones you choose.',
               },
               {
                 title: 'Connect the repository',
@@ -181,13 +181,13 @@ orbit --memory 1024`,
               },
               {
                 title: 'Check the production branch and root directory',
-                text: 'The production branch is the repository’s default branch unless you change it. Set the root directory if the project lives in a subfolder of a monorepo.',
+                text: 'The production branch is the repository’s default branch unless you change it. Set the root directory if the app lives in a subfolder of a monorepo.',
               },
             ],
           },
           {
             type: 'p',
-            text: 'Or start from the repository: **New project → Import**, name the project, pick the branch and root directory, paste any environment variables, and click **Deploy**. The production branch builds at once and you land on its build log.',
+            text: 'Or start from the repository: **New app → Import**, name the app, pick the branch and root directory, paste any environment variables, and click **Deploy**. The production branch builds at once and you land on its build log.',
           },
           {
             type: 'code',
@@ -196,7 +196,7 @@ orbit --memory 1024`,
             code: `orbit git repos                                # what the app can read
 orbit git connect shop acme/shop               # pushes to the default branch go to production
 orbit git connect shop acme/mono --branch release --root apps/shop
-orbit git connect shop acme/shop --create      # make the project from the repo and deploy it
+orbit git connect shop acme/shop --create      # create the app from the repo and deploy it
 orbit git deploy shop                          # deploy the production branch's newest commit now
 orbit git disconnect shop`,
           },
@@ -209,7 +209,7 @@ orbit git disconnect shop`,
           {
             type: 'list',
             items: [
-              'GitHub sends a signed webhook to your dashboard. orbit fetches that commit’s files and builds them in your builder exactly like `orbit deploy`, with the project’s environment variables and build cache.',
+              'GitHub sends a signed webhook to your dashboard. orbit fetches that commit’s files and builds them in your builder exactly like `orbit deploy`, with the app’s environment variables and build cache.',
               'The commit gets a status, `orbit/<project>`: pending while it builds, then a link to the deployment or to the failed build’s log.',
               'GitHub is told about the deployment itself, which puts **View deployment** on the pull request.',
               'Two pushes to the production branch close together both build. If the older one finishes last, production stays on the newer one.',
@@ -228,7 +228,7 @@ orbit git disconnect shop`,
           },
           {
             type: 'p',
-            text: 'Every open pull request gets one comment per connected project, updated as the build goes: building, ready with the branch URL, failed with the step and a link to the log, canceled or skipped.',
+            text: 'Every open pull request gets one comment per connected app, updated as the build goes: building, ready with the branch URL, failed with the step and a link to the log, canceled or skipped.',
           },
           {
             type: 'p',
@@ -242,7 +242,7 @@ orbit git disconnect shop`,
         blocks: [
           {
             type: 'p',
-            text: 'Connect one repository to several projects, each with its own root directory (`apps/web`, `services/api`). A push builds all of them.',
+            text: 'Connect one repository to several apps, each with its own root directory (`apps/web`, `services/api`). A push builds all of them.',
           },
           {
             type: 'p',
@@ -250,7 +250,7 @@ orbit git disconnect shop`,
           },
           {
             type: 'p',
-            text: '**Include files outside the root directory in the build** (under the root directory, on the import form and in **Settings → General**) sends the whole repository to the build, so the app can use the workspace’s lockfile and shared packages. It’s on for new projects with a root directory.',
+            text: '**Include files outside the root directory in the build** (under the root directory, on the import form and in **Settings → General**) sends the whole repository to the build, so the app can use the workspace’s lockfile and shared packages. It’s on for new apps with a root directory.',
           },
           {
             type: 'list',
@@ -320,7 +320,7 @@ curl -X POST "https://dashboard.example.com/api/deploy-hooks/shop/<secret>?build
           {
             type: 'list',
             items: [
-              'A project can have 5 hooks, called 60 times an hour in all; beyond that the answer is `429` with `retry-after`.',
+              'An app can have 5 hooks, called 60 times an hour in all; beyond that the answer is `429` with `retry-after`.',
               'Calling a hook again for the same commit cancels the build it started before.',
               'Only the secret’s SHA-256 is stored. Anyone with the URL can deploy the branch, so treat it like a password.',
             ],
@@ -417,7 +417,7 @@ curl -X POST "https://dashboard.example.com/api/deploy-hooks/shop/<secret>?build
               },
               {
                 title: 'Ask it to deploy',
-                text: 'A chat has no folder, so it sends the files with `deploy_files` (at most 3 MB in all) or starts from a template with `deploy_template`: a preview unless you ask for production. For a bigger project, deploy from your terminal.',
+                text: 'A chat has no folder, so it sends the files with `deploy_files` (at most 3 MB in all) or starts from a template with `deploy_template`: a preview unless you ask for production. For a bigger app, deploy from your terminal.',
               },
             ],
           },
@@ -454,15 +454,15 @@ curl -X POST "https://dashboard.example.com/api/deploy-hooks/shop/<secret>?build
               ['`get_deployment`', 'A deployment’s status and URLs. `wait_seconds` waits for a build to end; a failed one comes with its last log lines.'],
               ['`get_build_logs`', 'A deployment’s build log, the last lines or all of it.'],
               ['`get_runtime_logs`', 'Requests and what the app printed: by time, status, path, text or request ID.'],
-              ['`list_projects`, `list_deployments`', 'The team’s projects, and a project’s deployments.'],
+              ['`list_projects`, `list_deployments`', 'The team’s apps, and an app’s deployments.'],
               ['`promote`, `rollback`, `redeploy`, `cancel_deployment`', 'Make a deployment production, put the previous production back, build one again, or stop a build. Redeploying production needs `production: true`.'],
               ['`list_env`, `set_env`, `remove_env`', 'Env vars per environment. Values are never read back.'],
               ['`list_domains`, `get_domain`, `add_domain`', 'Domains and the DNS records they need.'],
-              ['`list_databases`, `create_database`, `connect_database`', 'Databases at the providers you linked under **Settings → Integrations**. Connecting one writes its env vars into the project; the agent never sees them.'],
+              ['`list_databases`, `create_database`, `connect_database`', 'Databases at the providers you linked under **Settings → Integrations**. Connecting one writes its env vars into the app; the agent never sees them.'],
               ['`list_storage`, `create_files_store`, `connect_files_store`', 'Files stores, for `@vercel/blob`.'],
               ['`create_edge_config`, `set_edge_config_items`, `connect_edge_config`', 'Edge Configs, for `@vercel/edge-config`. A changed item is live within seconds.'],
-              ['`get_firewall`, `list_drains`', 'A project’s [firewall](/docs/firewall) and [log drains](/docs/drains). The CLI’s server can also set the default rules and change drains.'],
-              ['`list_queue_topics`, `get_queue_topic`, `resend_queue_messages`', 'A project’s [queues](/docs/queues), and the messages given up on.'],
+              ['`get_firewall`, `list_drains`', 'An app’s [firewall](/docs/firewall) and [log drains](/docs/drains). The CLI’s server can also set the default rules and change drains.'],
+              ['`list_queue_topics`, `get_queue_topic`, `resend_queue_messages`', 'An app’s [queues](/docs/queues), and the messages given up on.'],
               ['`list_workflow_runs`, `get_workflow_run`, `cancel_workflow_run`, `rerun_workflow_run`', '[Workflow](/docs/queues#workflows) runs, step by step.'],
               ['`whoami`, `login`', 'Who the agent acts as; sign in with a link you open.'],
               ['`deploy_files`, `deploy_template`', 'For chat apps (above): deploy files the app sends, or start from a template.'],
@@ -496,11 +496,11 @@ curl -X POST "https://dashboard.example.com/api/deploy-hooks/shop/<secret>?build
       },
       {
         id: 'agents-md',
-        title: 'Tell the project’s agents how it deploys',
+        title: 'Tell the app’s agents how it deploys',
         blocks: [
           {
             type: 'p',
-            text: 'Run this in the project’s folder. It writes a short section into `AGENTS.md` (read by Codex, Cursor, Copilot and others) with the project’s name, previews first, the tools and the commands, and makes `CLAUDE.md` import it for Claude Code. Every agent session then deploys to the same project.',
+            text: 'Run this in the app’s folder. It writes a short section into `AGENTS.md` (read by Codex, Cursor, Copilot and others) with the app’s name, previews first, the tools and the commands, and makes `CLAUDE.md` import it for Claude Code. Every agent session then deploys to the same app.',
           },
           { type: 'code', language: 'bash', code: 'orbit agent init --project my-shop' },
           {
@@ -566,7 +566,7 @@ curl -X POST "https://dashboard.example.com/api/deploy-hooks/shop/<secret>?build
           },
           {
             type: 'p',
-            text: "Each deployment has its own build output and routing configuration. Moving production to an eligible deployment changes routing without a rebuild. Files written to a project disk and external databases are separate from deployment rollback.",
+            text: "Each deployment has its own build output and routing configuration. Moving production to an eligible deployment changes routing without a rebuild. Files written to an app disk and external databases are separate from deployment rollback.",
           },
         ],
       },
@@ -580,7 +580,7 @@ curl -X POST "https://dashboard.example.com/api/deploy-hooks/shop/<secret>?build
             rows: [
               ['**Instant rollback**', 'Undo a bad release', 'Production moves back to an earlier production deployment exactly as it was: code, environment variables and settings. Live in about five seconds.'],
               ['**Promote**', 'Put a deployment live', 'A production deployment goes live instantly. A preview whose environment variables differ from production’s is published again with production’s first.'],
-              ['**Redeploy**', 'Pick up changed env vars or settings', 'A new deployment with the project’s current environment variables and settings, rebuilt from its source.'],
+              ['**Redeploy**', 'Pick up changed env vars or settings', 'A new deployment with the app’s current environment variables and settings, rebuilt from its source.'],
             ],
           },
           {
@@ -645,11 +645,11 @@ orbit deploy --prod --skip-domain`,
         blocks: [
           {
             type: 'p',
-            text: 'Like Vercel’s Deployment Retention, each kind of deployment has a period: **canceled**, **errored**, **preview** and **production**, 30 days each unless you change it (from `1d` up to ten years, or `unlimited`). Set the install’s default under Team Settings → Deployments, and a project’s own under its Settings → Deployments.',
+            text: 'Like Vercel’s Deployment Retention, each kind of deployment has a period: **canceled**, **errored**, **preview** and **production**, 30 days each unless you change it (from `1d` up to ten years, or `unlimited`). Set the install’s default under Team Settings → Deployments, and an app’s own under its Settings → Deployments.',
           },
           {
             type: 'p',
-            text: 'Some deployments are kept whatever their age: production, the project’s 10 newest, its 20 newest ready production deployments and 20 newest ready previews, the last 5 that served production (rollback targets), anything still building, the newest preview of every branch that still exists, and anything a domain points at.',
+            text: 'Some deployments are kept whatever their age: production, the app’s 10 newest, its 20 newest ready production deployments and 20 newest ready previews, the last 5 that served production (rollback targets), anything still building, the newest preview of every branch that still exists, and anything a domain points at.',
           },
           {
             type: 'code',
@@ -666,7 +666,7 @@ orbit retention sweep --project my-app         # list what a run would delete; -
           },
           {
             type: 'p',
-            text: "An individually deleted deployment can be restored within 30 days. Deleting a whole project also removes its deployment history and settings. Back up any application data you need before deleting a project. Previously written request logs follow [log retention](/docs/logs-and-observability#retention).",
+            text: "An individually deleted deployment can be restored within 30 days. Deleting a whole app also removes its deployment history and settings. Back up any application data you need before deleting an app. Previously written request logs follow [log retention](/docs/logs-and-observability#retention).",
           },
           {
             type: 'code',
@@ -677,7 +677,7 @@ orbit rm --project my-app          # delete a whole project (asks for the name)`
           },
           {
             type: 'p',
-            text: 'Project deletion removes its deployments, functions, deployment files, schedules, environment variables and domain assignments.',
+            text: 'App deletion removes its deployments, functions, deployment files, schedules, environment variables and domain assignments.',
           },
         ],
       },
@@ -699,11 +699,11 @@ orbit rm --project my-app          # delete a whole project (asks for the name)`
         blocks: [
           {
             type: 'p',
-            text: 'Run `orbit deploy` in the project. orbit finds the framework in `package.json` (or `vercel.json`’s `framework`, or the project’s setting), installs dependencies with your lockfile’s package manager, and runs the build with Vercel’s build variables. A framework with a server writes Vercel’s Build Output (`.vercel/output`) through its own adapter, and orbit deploys that.',
+            text: 'Run `orbit deploy` in the app. orbit finds the framework in `package.json` (or `vercel.json`’s `framework`, or the app’s setting), installs dependencies with your lockfile’s package manager, and runs the build with Vercel’s build variables. A framework with a server writes Vercel’s Build Output (`.vercel/output`) through its own adapter, and orbit deploys that.',
           },
           {
             type: 'table',
-            headers: ['Framework', 'Status', 'What the project needs'],
+            headers: ['Framework', 'Status', 'What the app needs'],
             rows: [
               ['SvelteKit', 'Production ready', '`@sveltejs/adapter-vercel` or `adapter-auto`. With `adapter-static` it’s a static site.'],
               ['Astro', 'Production ready', '`@astrojs/vercel` for a server; nothing for a static site.'],
@@ -739,7 +739,7 @@ orbit rm --project my-app          # delete a whole project (asks for the name)`
             type: 'list',
             items: [
               '**Images** is Image Optimization (`/_vercel/image`). See [Image Optimization](/docs/image-optimization).',
-              '**Middleware** is the project’s `middleware.ts` or `vercel.json` `proxy`. See [Routing Middleware](/docs/middleware).',
+              '**Middleware** is the app’s `middleware.ts` or `vercel.json` `proxy`. See [Routing Middleware](/docs/middleware).',
               '**ISR** pages are kept by the router and shared by every worker. See [Caching and ISR](/docs/caching).',
             ],
           },
@@ -765,7 +765,7 @@ orbit rm --project my-app          # delete a whole project (asks for the name)`
               'Route rules are answered by the router before the function wakes: `redirect`, `headers`, `proxy`, `isr` and Nuxt’s `swr`.',
               'Static files are served before the function with Nitro’s cache headers (a year, `immutable`, for hashed assets).',
               'Nitro 3’s `scheduledTasks` become cron jobs, as on Vercel. Nitro 2’s (Nuxt 4) don’t; use `crons` in `vercel.json`.',
-              'A project that pins the `node-server` preset runs as one server, and the build warns that route rules and ISR then run inside it. Remove the pin to get Vercel’s behavior.',
+              'An app that pins the `node-server` preset runs as one server, and the build warns that route rules and ISR then run inside it. Remove the pin to get Vercel’s behavior.',
             ],
           },
         ],
@@ -776,7 +776,7 @@ orbit rm --project my-app          # delete a whole project (asks for the name)`
         blocks: [
           {
             type: 'p',
-            text: 'With `vercelPreset()`, routes whose `config` (`memory`, `maxDuration`) differ get their own function bundle; without it one function serves every route. SPA mode (`ssr: false`) is a static site. pnpm and Yarn projects install into a flat `node_modules`. Routes on the Edge runtime are refused: remove `runtime: "edge"` to run them on Node.',
+            text: 'With `vercelPreset()`, routes whose `config` (`memory`, `maxDuration`) differ get their own function bundle; without it one function serves every route. SPA mode (`ssr: false`) is a static site. pnpm and Yarn apps install into a flat `node_modules`. Routes on the Edge runtime are refused: remove `runtime: "edge"` to run them on Node.',
           },
         ],
       },
@@ -786,7 +786,7 @@ orbit rm --project my-app          # delete a whole project (asks for the name)`
         blocks: [
           {
             type: 'p',
-            text: 'Next.js 13.5 to 16 (App Router and Pages Router) builds and deploys with nothing added to your project. orbit is tested with Next.js’s own deployment test suite, the one Next.js runs against Vercel.',
+            text: 'Next.js 13.5 to 16 (App Router and Pages Router) builds and deploys with nothing added to your app. orbit is tested with Next.js’s own deployment test suite, the one Next.js runs against Vercel.',
           },
           {
             type: 'list',
@@ -891,7 +891,7 @@ orbit rm --project my-app          # delete a whole project (asks for the name)`
     nav: 'APIs and languages',
     seoTitle: 'Deploy Python, Node.js, Go and Rust APIs',
     summary:
-      'APIs deploy with no configuration, the way Vercel finds them: orbit detects the framework, the entry file and the language version from your project.',
+      'APIs deploy with no configuration, the way Vercel finds them: orbit detects the framework, the entry file and the language version from your app.',
     description:
       'Deploy FastAPI, Flask, Django, Express, Hono, Fastify, NestJS, Go and Rust APIs on orbit: entry files, language versions, api/ functions and handler shapes.',
     sections: [
@@ -941,7 +941,7 @@ def hello():
               '**Entry:** the first of `app`, `index`, `server`, `src/app`, `src/index`, `src/server` (NestJS: `src/main`) with a `.js`, `.mjs`, `.cjs`, `.ts`, `.mts` or `.cts` extension that imports the framework, else `package.json`’s `main`.',
               'The app may listen on `PORT` or export itself (`export default app`); both work, as on Vercel.',
               "**Version:** Orbit reads `engines.node`. Supported major versions are Node.js 24 (default) and 22.",
-              'Dependencies install with the project’s package manager, and its `vercel-build` or `build` script runs. TypeScript is bundled with esbuild.',
+              'Dependencies install with the app’s package manager, and its `vercel-build` or `build` script runs. TypeScript is bundled with esbuild.',
             ],
           },
           {
@@ -972,7 +972,7 @@ export default app`,
               'Node handlers take both of Vercel’s shapes: `export default function handler(req, res)` with `req.query`, `req.body`, `res.json()` and friends, or Web handlers like `export function GET(request)` returning a `Response`.',
               'Python files that define `app` (ASGI or WSGI) or a `handler` class are functions; other `.py` files are modules.',
               'Files and folders starting with `_` or `.` aren’t functions.',
-              'Every function in a project runs on one language’s runtime. Node and Python functions in the same project, or functions beside a server, are refused for now.',
+              'Every function in an app runs on one language’s runtime. Node and Python functions in the same app, or functions beside a server, are refused for now.',
             ],
           },
           {
@@ -1047,7 +1047,7 @@ export default app`,
         blocks: [
           {
             type: 'p',
-            text: 'In the dashboard, open the project’s **Environment variables** page. You can paste a whole `.env` file into the key field to fill in many at once. From the CLI, values come from stdin or a prompt and are never printed:',
+            text: 'In the dashboard, open the app’s **Environment variables** page. You can paste a whole `.env` file into the key field to fill in many at once. From the CLI, values come from stdin or a prompt and are never printed:',
           },
           {
             type: 'code',
@@ -1125,7 +1125,7 @@ orbit env run -- npm run dev                 # run a command with the values, no
               ['`VERCEL_BRANCH_URL`', 'The branch URL of a branch preview'],
               ['`VERCEL_PROJECT_PRODUCTION_URL`', 'The production host'],
               ['`VERCEL_REGION`', 'A compatibility value where present. It does not select where a VPS deployment runs.'],
-              ['`VERCEL_DEPLOYMENT_ID`, `VERCEL_PROJECT_ID`, `VERCEL_PROJECT_NAME`', 'The deployment’s id and the project’s name'],
+              ['`VERCEL_DEPLOYMENT_ID`, `VERCEL_PROJECT_ID`, `VERCEL_PROJECT_NAME`', 'The deployment’s id and the app’s name'],
               ['`VERCEL_GIT_COMMIT_SHA`, `_REF`, `_MESSAGE`, `_AUTHOR_NAME`, `_REPO_OWNER`, `_REPO_SLUG`, `_PULL_REQUEST_ID`', 'The commit, for deployments made from Git'],
               ["`ORBIT_ENV`, `ORBIT_URL`, `ORBIT_DEPLOYMENT_ID`, `ORBIT_PROJECT_NAME`", 'orbit’s own names for the main ones'],
             ],
@@ -1183,7 +1183,7 @@ orbit env run -- npm run dev                 # run a command with the values, no
         blocks: [
           {
             type: 'p',
-            text: 'Open the project’s **Domains** page, or use the CLI. `add` prints the DNS records the domain needs.',
+            text: 'Open the app’s **Domains** page, or use the CLI. `add` prints the DNS records the domain needs.',
           },
           {
             type: 'code',
@@ -1252,7 +1252,7 @@ orbit domains rm shop.example.com`,
           {
             type: 'list',
             items: [
-              '**Redirects:** a domain can redirect (301, 302, 307 or 308) to another of the project’s domains, keeping the path and query. The dashboard offers the `www` pair whenever you add an apex domain.',
+              '**Redirects:** a domain can redirect (301, 302, 307 or 308) to another of the app’s domains, keeping the path and query. The dashboard offers the `www` pair whenever you add an apex domain.',
               '**Branches:** a domain with `--branch staging` serves the newest ready preview of that branch, like its branch URL, and moves with each push. It answers 404 until the branch has a ready preview.',
               '**Wildcards:** `*.example.com` covers one label below the domain.',
             ],
@@ -1325,7 +1325,7 @@ orbit domains rm shop.example.com`,
               '`crons`: a GET to `path`, in UTC, within the minute.',
               '`schedules`: a named schedule with its own IANA `timezone` (UTC by default), `requestMethod` (`GET` or `POST`, POST by default) and `jitter` (1 to 15 minutes; the run starts somewhere in that window).',
               'Expressions have five fields (minute, hour, day of month, month, day of week with Sunday = 0) using digits, `*`, `,`, `-` and `/`. Names like `MON` aren’t accepted.',
-              'Up to 100 a project, both keys together. Frameworks that define crons (Nitro 3’s `scheduledTasks`) are merged in.',
+              'Up to 100 per app, both keys together. Frameworks that define crons (Nitro 3’s `scheduledTasks`) are merged in.',
             ],
           },
         ],

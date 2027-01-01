@@ -28,6 +28,70 @@ use crate::fetch::Http;
 pub const TOKEN_ENV: &str = "ORBIT_TOKEN";
 pub const API_ENV: &str = "ORBIT_API";
 
+const WORKSPACE_ENV: [&str; 3] = ["ORBIT_WORKSPACE", "ORBIT_WORKSPACE_TOKEN", "ORBIT_WORKSPACE_ORIGIN"];
+
+/// Credentials for the workspace endpoints only. Neither persisted nor printable.
+pub struct Workspace {
+    pub(crate) slug: String,
+    pub(crate) token: String,
+    pub(crate) origin: String,
+}
+
+impl Workspace {
+    pub fn configured() -> bool {
+        WORKSPACE_ENV.iter().any(|name| std::env::var_os(name).is_some())
+    }
+
+    pub fn from_env() -> Result<Option<Self>> {
+        Self::resolve(|name| std::env::var_os(name))
+    }
+
+    fn resolve(env: impl Fn(&str) -> Option<std::ffi::OsString>) -> Result<Option<Self>> {
+        let values = WORKSPACE_ENV.map(env);
+        if values.iter().all(Option::is_none) {
+            return Ok(None);
+        }
+        let required = |index: usize| {
+            values[index].as_deref().and_then(std::ffi::OsStr::to_str).filter(|s| !s.is_empty())
+                .with_context(|| format!("set {} for workspace access", WORKSPACE_ENV[index]))
+        };
+        let (slug, token, origin) = (required(0)?, required(1)?, required(2)?);
+        let alnum = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit();
+        if slug.len() > 40 || !alnum(slug.as_bytes()[0]) || !alnum(slug.as_bytes()[slug.len() - 1])
+            || !slug.bytes().all(|b| alnum(b) || b == b'-')
+        {
+            bail!("invalid ORBIT_WORKSPACE slug");
+        }
+        if !token.strip_prefix("ow_").is_some_and(|s| lower_hex(s, 64)) {
+            bail!("invalid ORBIT_WORKSPACE_TOKEN");
+        }
+        let invalid_origin = || anyhow::anyhow!("ORBIT_WORKSPACE_ORIGIN must be an HTTPS origin or an IPv4 loopback HTTP origin");
+        let uri: hyper::Uri = origin.parse().map_err(|_| invalid_origin())?;
+        let authority = uri.authority().ok_or_else(invalid_origin)?;
+        let host = authority.host();
+        let loopback = host.parse::<std::net::Ipv4Addr>().is_ok_and(|ip| ip.is_loopback());
+        if host.is_empty() || authority.as_str().contains('@') || origin.contains('#')
+            || (authority.as_str() != host && uri.port_u16().is_none())
+            || uri.path() != "/" || uri.query().is_some()
+            || !(uri.scheme_str() == Some("https") || (uri.scheme_str() == Some("http") && loopback))
+        {
+            return Err(invalid_origin());
+        }
+        Ok(Some(Self { slug: slug.into(), token: token.into(), origin: origin.trim_end_matches('/').into() }))
+    }
+}
+
+pub(crate) fn lower_hex(value: &str, len: usize) -> bool {
+    value.len() == len && value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+pub(crate) fn require_instance_mode() -> Result<()> {
+    if Workspace::configured() {
+        bail!("instance commands are disabled when workspace variables are set");
+    }
+    Ok(())
+}
+
 /// A login, as it's kept.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Saved {
@@ -47,6 +111,7 @@ pub fn path() -> Option<PathBuf> {
 
 /// The saved login, if there is one.
 pub fn load() -> Result<Option<Saved>> {
+    require_instance_mode()?;
     let Some(path) = path() else { return Ok(None) };
     match std::fs::read(&path) {
         Ok(bytes) => Ok(Some(serde_json::from_slice(&bytes).with_context(|| format!("reading {}", path.display()))?)),
@@ -253,6 +318,7 @@ pub async fn poll(pending: &Pending) -> Result<Option<(Saved, String)>> {
 
 /// `orbit login [URL]`.
 pub async fn login(url: Option<String>, no_browser: bool) -> Result<()> {
+    require_instance_mode()?;
     let api = match dashboard_for(url)? {
         Some(api) => api,
         None => ask_dashboard()?,
@@ -287,6 +353,7 @@ pub async fn login(url: Option<String>, no_browser: bool) -> Result<()> {
 
 /// `orbit logout`: end the token at the dashboard, then forget it here.
 pub async fn logout() -> Result<()> {
+    require_instance_mode()?;
     let Some(saved) = load()? else {
         log("this terminal isn't signed in");
         return Ok(());
@@ -348,5 +415,35 @@ mod tests {
     fn refusals_are_read() {
         assert_eq!(refusal(403, br#"{"error":"the login was refused in the dashboard","code":"denied"}"#), "the login was refused in the dashboard");
         assert_eq!(refusal(502, b"<html>bad gateway</html>"), "it answered HTTP 502");
+    }
+}
+
+
+#[cfg(test)]
+mod workspace_tests {
+    use super::*;
+
+    fn credentials(slug: &str, token: &str, origin: &str) -> Result<Option<Workspace>> {
+        Workspace::resolve(|name| WORKSPACE_ENV.iter().position(|key| name == *key).map(|i| [slug, token, origin][i].into()))
+    }
+
+    #[test]
+    fn workspace_credentials_fail_closed() {
+        assert!(Workspace::resolve(|_| None).unwrap().is_none());
+        for present in WORKSPACE_ENV {
+            assert!(Workspace::resolve(|name| (name == present).then(|| "".into())).is_err());
+        }
+        let token = format!("ow_{}", "01".repeat(32));
+        let config = credentials("my-space", &token, "https://console.example.test/").unwrap().unwrap();
+        assert_eq!(config.slug, "my-space");
+        assert_eq!(config.origin, "https://console.example.test");
+        assert!(credentials("demo", &token, "http://127.0.0.1:3000").is_ok());
+        for slug in ["../demo", "Demo", "demo-", "-demo", "demo%2Fother", ""] {
+            assert!(credentials(slug, &token, "https://console.example.test").is_err());
+        }
+        for origin in ["https://console.example.test/test", "https://console.example.test?", "https://console.example.test/#x", "https://user@console.example.test", "http://console.example.test", "console.example.test"] {
+            assert!(credentials("demo", &token, origin).is_err(), "{origin}");
+        }
+        assert!(credentials("demo", "global-token", "https://console.example.test").is_err());
     }
 }

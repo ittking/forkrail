@@ -22,7 +22,7 @@ import { cn } from '#/lib/utils'
 import { AgentLogo, CopyChip, INSTALL, Line, StepText, useDashboard } from './agents-ui'
 import { ConnectedAppList } from './connected-apps'
 
-const CARD = 'overflow-hidden rounded-2xl bg-card shadow-card'
+const CARD = 'overflow-hidden rounded-xl bg-card shadow-card'
 
 export function AgentsSettings() {
   return (

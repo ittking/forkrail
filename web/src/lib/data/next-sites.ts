@@ -262,7 +262,7 @@ export const NEXT_SITES: Record<string, NextSite> = {
       manifest: HANDBOOK,
       server: 'standalone',
       warnings: [
-        'warning: Next.js 14.2.35 optimizes images in its standalone server only when the project installs `sharp` (nextjs.org/docs/messages/sharp-missing-in-production); this one doesn\'t, so /_next/image answers the images as they are. Add `sharp` to the project\'s dependencies',
+        'warning: Next.js 14.2.35 optimizes images in its standalone server only when the app installs `sharp` (nextjs.org/docs/messages/sharp-missing-in-production); this one doesn\'t, so /_next/image answers the images as they are. Add `sharp` to the app\'s dependencies',
       ],
     },
   },

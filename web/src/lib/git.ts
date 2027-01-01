@@ -36,10 +36,10 @@ export const RESERVED_PROJECT_NAMES: readonly string[] = ['www', 'api', 'app', '
 export function projectNameProblem(name: string, taken: string[]): string | null {
   if (!name) return null
   if (!/^[a-z0-9-]{1,40}$/.test(name) || name.startsWith('-') || name.endsWith('-')) return 'Lowercase letters, digits and dashes, up to 40, not starting or ending with a dash.'
-  if (/-[0-9a-f]{8}$/.test(name)) return "It ends like a deployment's id (a dash and 8 hex digits), so its address could be another project's deployment."
-  if (name.includes('-git-')) return "It holds -git-, which a branch's address has (<project>-git-<branch>), so it could be another project's branch."
+  if (/-[0-9a-f]{8}$/.test(name)) return "It ends like a deployment's id (a dash and 8 hex digits), so its address could be another app's deployment."
+  if (name.includes('-git-')) return "It holds -git-, which a branch's address has (<app>-git-<branch>), so it could be another app's branch."
   if (RESERVED_PROJECT_NAMES.includes(name)) return `${name} is kept for the install's own addresses.`
-  if (taken.includes(name)) return `A project named ${name} exists already.`
+  if (taken.includes(name)) return `An app named ${name} exists already.`
   return null
 }
 

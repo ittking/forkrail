@@ -84,7 +84,7 @@ function Members() {
         </SettingCard>
       )}
 
-      <section className="overflow-hidden rounded-2xl bg-card shadow-card">
+      <section className="overflow-hidden rounded-xl bg-card shadow-card">
         <div className="border-b px-5 py-3.5">
           <h2 className="title">
             {tr('settings.people', { count: data.members.length })}

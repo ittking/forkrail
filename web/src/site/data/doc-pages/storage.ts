@@ -23,7 +23,7 @@ export const STORAGE_PAGE: DocPage = {
       blocks: [
         {
           type: 'p',
-          text: 'Make a store on the dashboard’s **Storage** page, then connect it to the projects that use it. Connecting writes the env vars your code reads. Redeploy the project for the running app to get them.',
+          text: 'Make a store on the dashboard’s **Storage** page, then connect it to the apps that use it. Connecting writes the env vars your code reads. Redeploy the app for the running app to get them.',
         },
         {
           type: 'table',
@@ -46,7 +46,7 @@ export const STORAGE_PAGE: DocPage = {
       blocks: [
         {
           type: 'p',
-          text: 'A Files store is public or private. Anyone with a file’s URL can read it from a public store. A private one needs the store’s token or a presigned URL. Files are served from `storage.<your domain>`. Connecting a project sets `BLOB_READ_WRITE_TOKEN`.',
+          text: 'A Files store is public or private. Anyone with a file’s URL can read it from a public store. A private one needs the store’s token or a presigned URL. Files are served from `storage.<your domain>`. Connecting an app sets `BLOB_READ_WRITE_TOKEN`.',
         },
         {
           type: 'code',
@@ -64,8 +64,8 @@ export const STORAGE_PAGE: DocPage = {
             'Client uploads, multipart uploads, presigned URLs, `ttlDays` and `optimizeImage` work as they do on Vercel.',
             'One request takes up to 5 GB. Put bigger files with `multipart: true`.',
             'HTML files are served as downloads, and types that can hold script, such as SVG, in a sandbox, so a file can’t act as a page of your domain.',
-            'For a second store in one project, connect it with a prefix: `--prefix AVATARS` sets `AVATARS_READ_WRITE_TOKEN`, which you pass to the SDK as `token`.',
-            'A project named `storage`, or a custom domain at `storage.<your domain>`, has to go before you can make the first store.',
+            'For a second store in one app, connect it with a prefix: `--prefix AVATARS` sets `AVATARS_READ_WRITE_TOKEN`, which you pass to the SDK as `token`.',
+            'An app named `storage`, or a custom domain at `storage.<your domain>`, has to go before you can make the first store.',
           ],
         },
         {
@@ -80,7 +80,7 @@ export const STORAGE_PAGE: DocPage = {
       blocks: [
         {
           type: 'p',
-          text: 'An Edge Config is a small set of JSON values. Each Node function keeps a copy, so a read is a lookup in memory. A change reaches functions within seconds, with no redeploy. Connecting a project sets `EDGE_CONFIG`.',
+          text: 'An Edge Config is a small set of JSON values. Each Node function keeps a copy, so a read is a lookup in memory. A change reaches functions within seconds, with no redeploy. Connecting an app sets `EDGE_CONFIG`.',
         },
         {
           type: 'code',
@@ -95,7 +95,7 @@ export const STORAGE_PAGE: DocPage = {
         {
           type: 'list',
           items: [
-            'A store holds up to 10,000 items and 1 MB. A project’s functions can read 3 stores.',
+            'A store holds up to 10,000 items and 1 MB. An app’s functions can read 3 stores.',
             'Older versions are kept: `orbit edge-config restore flags VERSION` goes back to one.',
             'Python and other languages, builds and your own computer read it over HTTPS with its connection string: `orbit edge-config token flags`.',
             'For Vercel-compatible Edge Config API calls, use `/api/v1/edge-config` on your Orbit console origin and authenticate with an Orbit token.',
@@ -129,8 +129,8 @@ export const STORAGE_PAGE: DocPage = {
         {
           type: 'list',
           items: [
-            'A project gets the names Vercel’s integrations write, such as `DATABASE_URL`, `POSTGRES_URL` or `KV_REST_API_URL`. One added by its connection string sets only `DATABASE_URL` or `REDIS_URL`.',
-            'For a second database in one project, connect it with a prefix: `--prefix REPORTS` sets `REPORTS_DATABASE_URL`.',
+            'An app gets the names Vercel’s integrations write, such as `DATABASE_URL`, `POSTGRES_URL` or `KV_REST_API_URL`. One added by its connection string sets only `DATABASE_URL` or `REDIS_URL`.',
+            'For a second database in one app, connect it with a prefix: `--prefix REPORTS` sets `REPORTS_DATABASE_URL`.',
             "Orbit stores provider keys encrypted on the VPS and does not show the saved values again.",
             'Removing a database here leaves it at its provider, unless you ask to delete it there too.',
           ],

@@ -117,7 +117,7 @@ const failed = {
 test('the prompt carries the error, the failing lines and where the app came from', () => {
   const p = fixPrompt(failed)
   assert.match(p, /^My deployment on Orbit failed\. Find the cause and fix it\./)
-  assert.match(p, /Project: listings \(TanStack Start\)/)
+  assert.match(p, /App: listings \(TanStack Start\)/)
   assert.match(p, /Repository: acme\/listings, branch main, commit 8f4ac3e/)
   assert.match(p, /Deployment: a1b2c3d4 \(preview\)/)
   assert.match(p, /Failed at: Building/)

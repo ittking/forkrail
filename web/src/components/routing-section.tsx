@@ -41,7 +41,7 @@ export function TabHeader({ title, description, actions }: { title?: ReactNode; 
  * (`TanStack Start's routes[2]`), so a count is never shown apart from what made it.
  */
 export function ruleOrigin(rule: string, t?: TFunction): { name: string; from: string } {
-  if (rule === 'project bulk redirects') return { name: t?.('routing.bulkRedirects') ?? 'Bulk redirects', from: t?.('routing.project') ?? 'Project' }
+  if (rule === 'app bulk redirects') return { name: t?.('routing.bulkRedirects') ?? 'Bulk redirects', from: t?.('routing.project') ?? 'App' }
   const own = /^project rule "(.*)"$/.exec(rule)
   if (own) return { name: own[1], from: t?.('routing.routingRules') ?? 'Routing rules' }
   if (rule === 'bulk redirects') return { name: t?.('routing.bulkRedirects') ?? 'Bulk redirects', from: 'vercel.json' }
@@ -97,7 +97,7 @@ export function RoutingOverview({ project }: { project: string }) {
   const top = trafficData?.rules ?? []
   // A framework's routes come with its build, not its vercel.json: named when one of them answered
   // today, or when the deployment has routes and a framework but its vercel.json has none.
-  const answeredBy = top.map((row) => ruleOrigin(row.rule).from).find((source) => !['vercel.json', 'Project', 'Routing rules', 'Domains'].includes(source))
+  const answeredBy = top.map((row) => ruleOrigin(row.rule).from).find((source) => !['vercel.json', 'App', 'Routing rules', 'Domains'].includes(source))
   const frameworkRoutes = answeredBy ?? (d?.routing && !ownRules && d.framework ? d.framework : null)
   const hasFunction = !!d && d.runtime !== 'static'
   const r = liveState(hydrated ? redirects.data : undefined, 'redirects', t, i18n.language)

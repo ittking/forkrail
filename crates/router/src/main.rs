@@ -563,6 +563,7 @@ fn dashboard_key() -> std::collections::BTreeMap<String, String> {
     let (Some(id), Some(secret)) = (set("ORBIT_DASHBOARD_KEY_ID"), set("ORBIT_DASHBOARD_KEY")) else { return Default::default() };
     let shared = [
         "AWS_REGION", "AWS_ENDPOINT_URL", "ORBIT_BASE_DOMAIN",
+        "ORBIT_SPACES", "ORBIT_WORKSPACE_GIT", "ORBIT_ADMIN_EMAIL", "ORBIT_SPACE_CREATE", "ORBIT_REGISTRATION",
         orbit_common::install::PUBLIC_ORIGIN_ENV, orbit_common::install::CONSOLE_ORIGIN_ENV, orbit_common::install::APPS_DOMAIN_ENV,
     ].into_iter().filter_map(|name| Some((name.to_owned(), set(name)?)));
     shared.chain([("AWS_ACCESS_KEY_ID".to_owned(), id), ("AWS_SECRET_ACCESS_KEY".to_owned(), secret), ("ORBIT_SERVER".to_owned(), "1".to_owned())]).collect()

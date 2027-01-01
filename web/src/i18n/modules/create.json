@@ -1,11 +1,11 @@
 {
   "newProjectPageTitle": [
-    "New project – orbit",
-    "新建项目 – orbit"
+    "New app – orbit",
+    "新建应用 – orbit"
   ],
   "newProject": [
-    "New project",
-    "新建项目"
+    "New app",
+    "新建应用"
   ],
   "newProjectIntro": [
     "Import a Git repository, deploy from your terminal, or upload a folder. Your vercel.json works as it is.",
@@ -92,16 +92,16 @@
     "查看者"
   ],
   "cliCanDeploy": [
-    "deploy, promote and roll back any project",
-    "部署任意项目、将部署提升到生产环境以及回滚"
+    "deploy, promote and roll back any app",
+    "部署任意应用、将部署提升到生产环境以及回滚"
   ],
   "cliCanPreview": [
-    "deploy previews of any project, and read its deployments and logs. It can’t deploy to production, promote or roll back",
-    "为任意项目部署预览版本并查看部署和日志。它无法部署到生产环境、提升部署或回滚"
+    "deploy previews of any app, and read its deployments and logs. It can’t deploy to production, promote or roll back",
+    "为任意应用部署预览版本并查看部署和日志。它无法部署到生产环境、提升部署或回滚"
   ],
   "cliCanRead": [
-    "list projects and deployments, and read build logs. It can’t deploy",
-    "列出项目和部署并查看构建日志。它无法部署"
+    "list apps and deployments, and read build logs. It can’t deploy",
+    "列出应用和部署并查看构建日志。它无法部署"
   ],
   "cliPermission": [
     "Say yes only if <terminal>your own terminal</terminal> shows this code. It will act as <account>{{account}}</account>, {{role}} of this team. It can {{permissions}}. You can sign it out under Account at any time.",
@@ -180,16 +180,16 @@
     "任何人都可以用这个名称注册应用。只有在你刚刚从该应用发起请求时才继续连接。"
   ],
   "oauthCanMember": [
-    "deploy, promote and roll back any project, set env vars and add domains",
-    "部署任意项目、将部署提升到生产环境、回滚、设置环境变量和添加域名"
+    "deploy, promote and roll back any app, set env vars and add domains",
+    "部署任意应用、将部署提升到生产环境、回滚、设置环境变量和添加域名"
   ],
   "oauthCanDeveloper": [
-    "deploy previews of any project, change their env vars, and read deployments and logs. It can’t change production",
-    "为任意项目部署预览版本、修改预览环境变量并查看部署和日志。它无法更改生产环境"
+    "deploy previews of any app, change their env vars, and read deployments and logs. It can’t change production",
+    "为任意应用部署预览版本、修改预览环境变量并查看部署和日志。它无法更改生产环境"
   ],
   "oauthCanViewer": [
-    "list projects and deployments, and read their logs. It can’t deploy",
-    "列出项目和部署并查看日志。它无法部署"
+    "list apps and deployments, and read their logs. It can’t deploy",
+    "列出应用和部署并查看日志。它无法部署"
   ],
   "oauthMissingClient": [
     "The app didn’t say who it is (no client_id).",
@@ -344,20 +344,20 @@
     "最多 40 个字符，仅限小写字母、数字和连字符，且首尾不能使用连字符。"
   ],
   "projectNameDeployment": [
-    "It ends like a deployment’s ID (a dash and 8 hex digits), so its address could be another project’s deployment.",
-    "此名称的结尾与部署 ID 相同（连字符加 8 位十六进制数字），地址可能与其他项目的部署冲突。"
+    "It ends like a deployment’s ID (a dash and 8 hex digits), so its address could be another app’s deployment.",
+    "此名称的结尾与部署 ID 相同（连字符加 8 位十六进制数字），地址可能与其他应用的部署冲突。"
   ],
   "projectNameBranch": [
-    "It contains -git-, which is used in branch addresses (<project>-git-<branch>), so its address could be another project’s branch.",
-    "名称包含分支地址使用的 -git-（<project>-git-<branch>），地址可能与其他项目的分支冲突。"
+    "It contains -git-, which is used in branch addresses (<app>-git-<branch>), so its address could be another app’s branch.",
+    "名称包含分支地址使用的 -git-（<app>-git-<branch>），地址可能与其他应用的分支冲突。"
   ],
   "projectNameReserved": [
     "{{name}} is reserved for this installation’s own addresses.",
     "{{name}} 保留给此实例自身的地址。"
   ],
   "projectNameTaken": [
-    "A project named {{name}} already exists.",
-    "名为 {{name}} 的项目已存在。"
+    "An app named {{name}} already exists.",
+    "名为 {{name}} 的应用已存在。"
   ],
   "membersOnly": [
     "Your role is {{role}}. Only members can perform this action: {{action}}. A team owner can make you a member.",
@@ -408,8 +408,8 @@
     "关闭"
   ],
   "project": [
-    "Project",
-    "项目"
+    "App",
+    "应用"
   ],
   "branch": [
     "Branch",
@@ -436,8 +436,8 @@
     "正在添加…"
   ],
   "chooseProject": [
-    "Choose a project",
-    "选择项目"
+    "Choose an app",
+    "选择应用"
   ],
   "domainEditDescription": [
     "Changes within seconds. Its DNS records stay the same.",
@@ -477,7 +477,7 @@
   ],
   "domainTaken": [
     "{{domain}} belongs to {{project}}. Remove it there first.",
-    "{{domain}} 属于 {{project}}。请先在该项目中移除此域名。"
+    "{{domain}} 属于 {{project}}。请先在该应用中移除此域名。"
   ],
   "domainAddFailed": [
     "{{domain}} wasn’t added",
@@ -564,8 +564,8 @@
     "{{domains}} 已重定向到此域名，因此此域名不能再重定向。"
   ],
   "importPermission": [
-    "create a project from a repository",
-    "从仓库创建项目"
+    "create an app from a repository",
+    "从仓库创建应用"
   ],
   "repoListFailed": [
     "The repositories couldn't be listed: {{error}}",
@@ -580,8 +580,8 @@
     "更换"
   ],
   "projectName": [
-    "Project name",
-    "项目名称"
+    "App name",
+    "应用名称"
   ],
   "productionBranch": [
     "Production branch",
@@ -680,8 +680,8 @@
     "已创建 {{name}}，但首次部署未启动"
   ],
   "projectAddressHint": [
-    "The project’s address keeps this name. You can change its display name later.",
-    "此名称将永久用于项目地址。显示名称以后仍可更改。"
+    "The app’s address keeps this name. You can change its display name later.",
+    "此名称将永久用于应用地址。显示名称以后仍可更改。"
   ],
   "findingApp": [
     "Finding your app…",
@@ -696,8 +696,8 @@
     "已在此处找到应用。你可以浏览并选择其他文件夹。"
   ],
   "rootDefault": [
-    "Leave blank if the project is at the root of the repository.",
-    "如果项目位于仓库根目录，请留空。"
+    "Leave blank if the app is at the root of the repository.",
+    "如果应用位于仓库根目录，请留空。"
   ],
   "envKeyLabel": [
     "Variable {{index}} key",
@@ -780,8 +780,8 @@
     "接下来让智能体部署。它会上传文件夹、等待构建完成并返回网址。默认部署到预览环境，你也可以让它部署到生产环境。"
   ],
   "uploadProject": [
-    "Upload your project",
-    "上传项目"
+    "Upload your app",
+    "上传应用"
   ],
   "uploadHint": [
     "Drop a folder or a .zip file to build it here without Git or a terminal.",
@@ -792,8 +792,8 @@
     "重新选择"
   ],
   "dropProject": [
-    "Drag your project’s folder or a .zip here",
-    "将项目文件夹或 .zip 文件拖到这里"
+    "Drag your app’s folder or a .zip here",
+    "将应用文件夹或 .zip 文件拖到这里"
   ],
   "dropHint": [
     "Your browser reads the files and sends only your source. The node_modules and .git folders, build output and .env files stay on your computer. The build installs its own dependencies.",
@@ -836,8 +836,8 @@
     "使用 macOS 或 Linux？"
   ],
   "emptyProjectLink": [
-    "Your first deployment creates the project. To configure it first, <create>create an empty project</create>.",
-    "首次部署会自动创建项目。若要提前配置，可以先<create>创建空项目</create>。"
+    "Your first deployment creates the app. To configure it first, <create>create an empty app</create>.",
+    "首次部署会自动创建应用。若要提前配置，可以先<create>创建空应用</create>。"
   ],
   "copyAgentSetup": [
     "Copy {{agent}}’s setup",
@@ -912,12 +912,12 @@
     "部署失败"
   ],
   "uploadExisting": [
-    "{{name}} is one of your projects. The deployment will go there.",
-    "{{name}} 是已有项目。本次将部署到该项目。"
+    "{{name}} is one of your apps. The deployment will go there.",
+    "{{name}} 是已有应用。本次将部署到该应用。"
   ],
   "uploadNew": [
-    "New project at {{name}}.{{domain}}",
-    "新项目地址为 {{name}}.{{domain}}"
+    "New app at {{name}}.{{domain}}",
+    "新应用地址为 {{name}}.{{domain}}"
   ],
   "uploadHomeMissing": [
     "There’s no index.html. Choose the page people see first.",
@@ -949,43 +949,43 @@
   ],
   "projectDeployCommand": [
     "Deploy to it with {{command}}.",
-    "运行 {{command}} 即可部署到此项目。"
+    "运行 {{command}} 即可部署到此应用。"
   ],
   "projectAddressExample": [
     "The address will be <name>.{{domain}}",
     "地址将是 <name>.{{domain}}"
   ],
   "templateNew": [
-    "New project from {{template}}",
-    "使用 {{template}} 新建项目"
+    "New app from {{template}}",
+    "使用 {{template}} 新建应用"
   ],
   "templateNewGeneric": [
-    "New project from a template",
-    "从模板新建项目"
+    "New app from a template",
+    "从模板新建应用"
   ],
   "templateDescription": [
     "Its files are built and deployed to production now. The deployment’s Source shows them.",
     "立即构建模板文件并部署到生产环境。你可以在部署的源代码页面查看这些文件。"
   ],
   "emptyProjectTitle": [
-    "Create an empty project",
-    "创建空项目"
+    "Create an empty app",
+    "创建空应用"
   ],
   "emptyProjectDescription": [
     "Set its env vars, domains and settings, then deploy to it by its name.",
-    "设置环境变量、域名和项目配置后，即可按名称部署到此项目。"
+    "设置环境变量、域名和应用配置后，即可按名称部署到此应用。"
   ],
   "createProject": [
-    "Create project",
-    "创建项目"
+    "Create app",
+    "创建应用"
   ],
   "choosePage": [
     "Choose a page",
     "选择页面"
   ],
   "projectCreatePermission": [
-    "create a project",
-    "创建项目"
+    "create an app",
+    "创建应用"
   ],
   "uploadStatic": [
     "Static site",
@@ -1164,8 +1164,8 @@
     "{{domain}} 是公共后缀（例如 co.uk），无法注册为域名。"
   ],
   "domainOwnHost": [
-    "{{domain}} is under {{base}}, where this installation already assigns project addresses.",
-    "{{domain}} 位于 {{base}} 下，此实例已使用该域名分配项目地址。"
+    "{{domain}} is under {{base}}, where this installation already assigns app addresses.",
+    "{{domain}} 位于 {{base}} 下，此实例已使用该域名分配应用地址。"
   ],
   "teamUrl": [
     "URL",

@@ -63,6 +63,7 @@ use crate::vercel;
 /// A repository's folders, and the app in them, for the import form (connect/folders.rs).
 pub mod folders;
 pub mod missed;
+pub mod scoped;
 
 /// The whole commit, before selecting a project or applying its ignore files. Directories
 /// count here too. The build's filtered source has its own limits (source.rs).
@@ -753,6 +754,7 @@ async fn link_to(api: &Api, repo: &str, branch: Option<&str>, root: Option<&str>
         repo_id: repo.id,
         repo: repo.full_name,
         installation_id: repo.installation_id,
+        workspace_id: None,
         production_branch: branch,
         root,
         workspace,
@@ -765,11 +767,13 @@ async fn link_to(api: &Api, repo: &str, branch: Option<&str>, root: Option<&str>
 /// Connect a project to a repository the app reaches. Pushes deploy from then on.
 pub async fn connect(ctx: &Ctx, api: &Api, c: Connect) -> Result<GitLink> {
     check_project(&c.project)?;
-    project_record(ctx, &c.project).await?;
+    scoped::legacy(&c.project, None)?;
+    scoped::legacy(&c.project, project_record(ctx, &c.project).await?.git.as_ref())?;
     let link = link_to(api, &c.repo, c.branch.as_deref(), c.root.as_deref(), c.workspace, c.actor).await?;
     ctx.store
         .update::<Project, _>(&state::project_key(&c.project), |current| {
             let mut p = current.with_context(|| format!("no project {}", c.project))?;
+            scoped::legacy(&c.project, p.git.as_ref())?;
             let mut link = link.clone();
             // The same repository with another branch or folder: connected when it was, by who did.
             if let Some(was) = p.git.as_ref().filter(|was| was.repo_id == link.repo_id) {
@@ -786,10 +790,12 @@ pub async fn connect(ctx: &Ctx, api: &Api, c: Connect) -> Result<GitLink> {
 /// Disconnect a project from its repository; what it was connected to. Its deployments stay.
 pub async fn disconnect(ctx: &Ctx, project: &str) -> Result<Option<GitLink>> {
     check_project(project)?;
+    scoped::legacy(project, None)?;
     let mut was = None;
     ctx.store
         .update::<Project, _>(&state::project_key(project), |current| {
             let mut p = current.with_context(|| format!("no project {project}"))?;
+            scoped::legacy(project, p.git.as_ref())?;
             was = p.git.take();
             Ok(p)
         })
@@ -845,6 +851,7 @@ pub struct Created {
 /// project stays whatever fails, and the answer says what didn't happen: it is never taken back,
 /// which the control function's role couldn't do (it deletes no project file).
 pub async fn create(ctx: &Ctx, api: &Api, c: Create) -> Result<Created> {
+    scoped::legacy(&c.project, None)?;
     check_project(&c.project)?;
     env_vars::check_new(&c.env)?;
     // Kept as the build reads them, refused before anything is made.
@@ -965,6 +972,11 @@ pub enum Pushed {
 /// pull requests say so in the project's comment. A branch the project's `vercel.json` turns off
 /// (`git.deploymentEnabled`) gets no deployment and nothing said on GitHub, as on Vercel.
 pub async fn pushed(ctx: &Ctx, api: &Api, push: Push) -> Result<Pushed> {
+    scoped::legacy(&push.project, None)?;
+    push_with(ctx, api, push, None).await
+}
+
+async fn push_with(ctx: &Ctx, api: &Api, push: Push, auth: Option<&scoped::Authorized<'_>>) -> Result<Pushed> {
     check_project(&push.project)?;
     check_branch(&push.branch)?;
     for sha in push.sha.iter().chain(&push.before) {
@@ -974,11 +986,20 @@ pub async fn pushed(ctx: &Ctx, api: &Api, push: Push) -> Result<Pushed> {
     }
     let project = project_record(ctx, &push.project).await?;
     let refused = push.webhook.then(|| push_refused(&project, push.pusher_role.as_deref())).flatten();
+    if let Some(auth) = auth {
+        auth.active_link(&project, &push.project)?;
+        auth.recheck().await?;
+    } else {
+        scoped::legacy(&push.project, project.git.as_ref())?;
+    }
     let Some(link) = project.git else { bail!("{} has no connected repository", push.project) };
     if link.repo_id != push.repo_id {
         bail!("{} is connected to {}, not to the repository pushed to", push.project, link.repo);
     }
-    let token = api.token(link.installation_id).await?;
+    let token = match auth {
+        Some(auth) => auth.token(api).await?,
+        None => api.token(link.installation_id).await?,
+    };
     if let Some(why) = refused {
         // Said on the commit, so whoever pushed sees why nothing deployed.
         if let Some(sha) = &push.sha
@@ -991,12 +1012,19 @@ pub async fn pushed(ctx: &Ctx, api: &Api, push: Push) -> Result<Pushed> {
     // A branch by its full name: a bare one could be a tag of the same name, which branch
     // protection doesn't cover, taking the production branch's place.
     let rev = push.sha.clone().unwrap_or_else(|| format!("heads/{}", push.branch));
-    let Some(commit) = api.commit(&token, link.repo_id, &rev).await.with_context(|| format!("reading commit {rev}"))? else {
-        bail!("{} has no commit {rev}", link.repo);
+    let commit = if let Some(auth) = auth {
+        if auth.branch_tip(api, &token, &push.branch).await?.as_deref() != Some(&rev) {
+            return Ok(Pushed::Skipped("the push is no longer at the branch tip".into()));
+        }
+        api.commit(&token, link.repo_id, &rev).await?.filter(|commit| commit.sha == rev)
+            .context("workspace Git commit identity changed")?
+    } else {
+        api.commit(&token, link.repo_id, &rev).await.with_context(|| format!("reading commit {rev}"))?
+            .with_context(|| format!("{} has no commit {rev}", link.repo))?
     };
     // A paused project builds nothing, however the build was asked for: the commit says why.
     if let Some(why) = remote::paused_why(ctx, &push.project).await? {
-        if let Err(e) = api.set_status(&token, link.repo_id, &commit.sha, &push.project, "error", &why, None).await {
+        if auth.is_none() && let Err(e) = api.set_status(&token, link.repo_id, &commit.sha, &push.project, "error", &why, None).await {
             eprintln!("warning: {e:#}");
         }
         return Ok(Pushed::Skipped(why));
@@ -1029,11 +1057,16 @@ pub async fn pushed(ctx: &Ctx, api: &Api, push: Push) -> Result<Pushed> {
         github_deployment: None,
         deploy_hook: push.hook.clone(),
     };
+    if let Some(auth) = auth {
+        auth.recheck().await?;
+    }
     let built = match remote::reserve(ctx, reserve).await {
-        Ok(reserved) => build(ctx, api, &token, &link, &push, &commit, &reserved, git, deployer).await,
+        Ok(reserved) => build(ctx, api, &token, &link, &push, &commit, &reserved, git, deployer, auth).await,
         Err(e) => Err(e),
     };
     match built {
+        Ok(Built::Started(started, _)) | Ok(Built::Stopped(started)) if auth.is_some() => Ok(Pushed::Started(started)),
+        Err(error) if auth.is_some() => Err(error),
         Ok(Built::Started(started, github_deployment)) => {
             let what = if started.target == Target::Production { "Building for production" } else { "Building a preview" };
             let page = page_of(&settings, &push.project, &started.id);
@@ -1061,6 +1094,7 @@ pub async fn pushed(ctx: &Ctx, api: &Api, push: Push) -> Result<Pushed> {
             }
             Ok(Pushed::Started(started))
         }
+        Ok(Built::Stale) => Ok(Pushed::Skipped("the push is no longer at the branch tip".into())),
         Ok(Built::Off) => Ok(Pushed::Skipped(format!("{}'s vercel.json turns deployments off for pushes to {} (git.deploymentEnabled)", push.project, push.branch))),
         Err(e) => {
             let why = format!("Couldn't start: {e:#}");
@@ -1079,6 +1113,7 @@ enum Built {
     Started(Started, Option<u64>),
     /// The project's `vercel.json` at this commit turns pushes to the branch off.
     Off,
+    Stale,
     /// Canceled (by a newer push) before its build was sent.
     Stopped(Started),
 }
@@ -1092,7 +1127,7 @@ fn page_of(settings: &Settings, project: &str, id: &str) -> Option<String> {
 /// that commit says pushes to the branch don't deploy: then the deployment recorded for it goes.
 /// If the build can't be sent, the deployment ends as failed, saying why.
 #[allow(clippy::too_many_arguments)]
-async fn build(ctx: &Ctx, api: &Api, token: &str, link: &GitLink, push: &Push, commit: &Commit, reserved: &remote::Reserved, git: GitCommit, deployer: Option<String>) -> Result<Built> {
+async fn build(ctx: &Ctx, api: &Api, token: &str, link: &GitLink, push: &Push, commit: &Commit, reserved: &remote::Reserved, git: GitCommit, deployer: Option<String>, auth: Option<&scoped::Authorized<'_>>) -> Result<Built> {
     let fetched = async {
         let tmp = TempDir::new("push")?;
         let top = api.fetch(token, link.repo_id, &commit.sha, tmp.path()).await?;
@@ -1130,13 +1165,41 @@ async fn build(ctx: &Ctx, api: &Api, token: &str, link: &GitLink, push: &Push, c
     if remote::was_stopped(ctx, reserved).await.unwrap_or(false) {
         return Ok(Built::Stopped(reserved.started()));
     }
+    if let Some(auth) = auth {
+        let current = async {
+            let project = project_record(ctx, &push.project).await?;
+            auth.active_link(&project, &push.project)?;
+            if project.git.as_ref() != Some(link) {
+                bail!("workspace Git connection changed");
+            }
+            let head = auth.branch_tip(api, token, &push.branch).await?;
+            auth.recheck().await?;
+            Ok::<_, anyhow::Error>(head.as_deref() == Some(&commit.sha))
+        }.await;
+        match current {
+            Ok(true) => {}
+            Ok(false) => {
+                remote::forget(ctx, reserved).await?;
+                return Ok(Built::Stale);
+            }
+            Err(error) => {
+                remote::abandon(ctx, reserved, "workspace Git authorization changed before launch").await;
+                return Err(error);
+            }
+        }
+    }
     // GitHub's deployment before the build, so the record holds its id from the start. Without one
     // (an app made before it asked for deployments, GitHub failing) the commit's status still says it all.
-    let github_deployment = match api.create_deployment(token, link.repo_id, &commit.sha, &push.project, target).await {
-        Ok(id) => Some(id),
-        Err(e) => {
-            eprintln!("warning: {e:#}");
-            None
+    let github_deployment = if auth.is_some() {
+        // Workspace tokens only read the authorized repository.
+        None
+    } else {
+        match api.create_deployment(token, link.repo_id, &commit.sha, &push.project, target).await {
+            Ok(id) => Some(id),
+            Err(e) => {
+                eprintln!("warning: {e:#}");
+                None
+            }
         }
     };
     let start = Start {
@@ -1379,6 +1442,10 @@ async fn to_say(ctx: &Ctx, id: &str) -> Result<Option<ToSay>> {
     let project = project_record(ctx, &rec.project).await?;
     // Disconnected since: the commit keeps the status it had.
     let Some(link) = project.git.clone() else { return Ok(None) };
+    // The legacy completion reporter has no workspace authorization context.
+    if scoped::legacy(&rec.project, Some(&link)).is_err() {
+        return Ok(None);
+    }
     let settings = ctx.store.settings().await?;
     let page = page_of(&settings, &rec.project, id);
     let Some(stands) = standing(&rec, &project, &settings) else { return Ok(None) };
@@ -1432,10 +1499,12 @@ pub struct PullRequest {
 /// its branch stands (later pushes keep it up to date). The deployment it says, or `None` when
 /// the branch has none yet, or the pull request isn't an open one of that branch.
 pub async fn pull_request(ctx: &Ctx, api: &Api, pr: PullRequest) -> Result<Option<String>> {
+    scoped::legacy(&pr.project, None)?;
     check_project(&pr.project)?;
     check_branch(&pr.branch)?;
     let project = project_record(ctx, &pr.project).await?;
     let Some(link) = project.git.clone() else { bail!("{} has no connected repository", pr.project) };
+    scoped::legacy(&pr.project, Some(&link))?;
     if link.repo_id != pr.repo_id {
         bail!("{} is connected to {}, not to the pull request's repository", pr.project, link.repo);
     }
@@ -1469,10 +1538,12 @@ pub struct Cleaned {
 /// them. Kept: anything that is or has been production (a preview that was promoted is a rollback
 /// target), and deployments made by hand from a checkout of the branch, which nobody pushed.
 pub async fn branch_deleted(ctx: &Ctx, project_name: &str, repo_id: u64, branch: &str) -> Result<Cleaned> {
+    scoped::legacy(project_name, None)?;
     check_project(project_name)?;
     check_branch(branch)?;
     let project = project_record(ctx, project_name).await?;
     let Some(link) = project.git.clone() else { bail!("{project_name} has no connected repository") };
+    scoped::legacy(project_name, Some(&link))?;
     if link.repo_id != repo_id {
         bail!("{project_name} is connected to {}, not to the repository the branch was in", link.repo);
     }

@@ -9,6 +9,7 @@ import unittest
 
 import artifacts as a
 import remote
+import brand
 
 
 class ReleaseTests(unittest.TestCase):
@@ -16,6 +17,20 @@ class ReleaseTests(unittest.TestCase):
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
         self.root = Path(work.name)
+
+    def test_nested_archive_non_utf8_paths_are_scanned(self):
+        for content in (b'safe', b'fork' + b'rail'):
+            archive = io.BytesIO()
+            with tarfile.open(fileobj=archive, mode='w:gz', format=tarfile.GNU_FORMAT) as tar:
+                entry = tarfile.TarInfo('lib/invalid-\udcff')
+                entry.size = len(content)
+                tar.addfile(entry, io.BytesIO(content))
+            archive.seek(0)
+            if content == b'safe':
+                brand.check('pack!nested.tgz', archive)
+            else:
+                with self.assertRaisesRegex(ValueError, 'Legacy reference'):
+                    brand.check('pack!nested.tgz', archive)
 
     def test_installers_pin_the_release_key(self):
         for mode, source in [('server-installer', a.HERE.parent / 'server/install.sh'),

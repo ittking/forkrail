@@ -91,7 +91,7 @@ export type ControlRequest =
   | { action: 'source_list'; id: string }
   | { action: 'source_file'; id: string; path: string }
   | { action: 'git_repos'; query?: string; fresh?: boolean }
-  | { action: 'git_folders'; repo: string; branch?: string }
+  | { action: 'git_folders'; repo: string; branch?: string; workspace_repo?: [number,number] }
   | { action: 'git_connect'; project: string; repo: string; branch?: string; root?: string; workspace?: boolean }
   | { action: 'git_disconnect'; project: string }
   | { action: 'git_app'; op: 'start'; state: string; org?: string; replace: boolean }
@@ -380,7 +380,7 @@ export async function controlLater(request: ControlRequest, actor: string): Prom
  */
 export async function control<T = unknown>(request: ControlRequest, actor: string, via: AskedVia | null = 'dashboard', role?: string): Promise<ControlResult<T>> {
   if (request.action === 'regions' || (request.action === 'settings' && (request.regions !== undefined || request.keep_warm !== undefined))) {
-    return { ok: false, code: 'unsupported', error: 'Orbit VPS deploys to this server and does not configure cloud regions or warm functions.' }
+    return { ok: false, code: 'unsupported', error: 'Cloud regions and warm functions are not supported.' }
   }
   const payload = JSON.stringify({ ...request, actor, ...(via ? { via } : {}), ...(role ? { role } : {}) })
   const out = await client(LambdaClient).send(new InvokeCommand({ FunctionName: FUNCTION, Payload: new TextEncoder().encode(payload) }))

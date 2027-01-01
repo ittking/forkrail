@@ -18,15 +18,15 @@ export const ROUTING_PAGES: DocPage[] = [
         blocks: [
           {
             type: 'p',
-            text: 'Every request to a project goes through the same steps. The project’s **Routing** page in the dashboard draws them for your project, with links to each.',
+            text: 'Every request to an app goes through the same steps. The app’s **Routing** page in the dashboard draws them for your app, with links to each.',
           },
           {
             type: 'list',
             ordered: true,
             items: [
               'The [firewall](/docs/firewall) and [deployment protection](/docs/deployment-protection).',
-              '[Bulk redirects](#bulk-redirects): the project’s own, then the deployment’s.',
-              '[Routing rules](#routing-rules), the project’s rules that change without a redeploy.',
+              '[Bulk redirects](#bulk-redirects): the app’s own, then the deployment’s.',
+              '[Routing rules](#routing-rules), the app’s rules that change without a redeploy.',
               'The deployment’s `vercel.json`: `cleanUrls` and `trailingSlash`, then `redirects`, then `headers`.',
               '[Middleware](/docs/middleware), on the paths it matches.',
               'The deployment’s files, then its `rewrites`, then its functions.',
@@ -40,7 +40,7 @@ export const ROUTING_PAGES: DocPage[] = [
         blocks: [
           {
             type: 'p',
-            text: 'Every routing key of `vercel.json` works as it does on Vercel, for APIs, websites and static sites alike: `redirects`, `rewrites`, `headers`, `cleanUrls`, `trailingSlash`, and the older `routes`. A `vercel.toml` or `vercel.ts` works in its place (one of them per project).',
+            text: 'Every routing key of `vercel.json` works as it does on Vercel, for APIs, websites and static sites alike: `redirects`, `rewrites`, `headers`, `cleanUrls`, `trailingSlash`, and the older `routes`. A `vercel.toml` or `vercel.ts` works in its place (one of them per app).',
           },
           {
             type: 'code',
@@ -135,7 +135,7 @@ export const ROUTING_PAGES: DocPage[] = [
         blocks: [
           {
             type: 'p',
-            text: 'For thousands of plain path-to-URL redirects, such as an old site’s pages, use bulk redirects: up to 1,000,000 a project, looked up in under a microsecond. Each has a `source` (a path, or a full URL to match one host), a `destination`, and optionally `permanent`, `statusCode`, `caseSensitive` and `preserveQueryParams`.',
+            text: 'For thousands of plain path-to-URL redirects, such as an old site’s pages, use bulk redirects: up to 1,000,000 per app, looked up in under a microsecond. Each has a `source` (a path, or a full URL to match one host), a `destination`, and optionally `permanent`, `statusCode`, `caseSensitive` and `preserveQueryParams`.',
           },
           { type: 'h3', id: 'bulk-at-deploy', text: 'With the deployment' },
           {
@@ -155,10 +155,10 @@ https://old.example.com/blog,/blog,true`,
               },
             ],
           },
-          { type: 'h3', id: 'bulk-per-project', text: 'Per project, without a redeploy' },
+          { type: 'h3', id: 'bulk-per-project', text: 'Per app, without a redeploy' },
           {
             type: 'p',
-            text: 'Keep them on the project instead, under **Routing → Bulk redirects** or with `orbit redirects`. Changes are staged as a new version and route nothing until you publish; publishing reaches every router within seconds, and older versions can be restored.',
+            text: 'Keep them on the app instead, under **Routing → Bulk redirects** or with `orbit redirects`. Changes are staged as a new version and route nothing until you publish; publishing reaches every router within seconds, and older versions can be restored.',
           },
           {
             type: 'code',
@@ -180,7 +180,7 @@ orbit redirects publish my-site                 # or: discard, versions, restore
         blocks: [
           {
             type: 'p',
-            text: 'Routing rules are the project’s own rewrites, redirects and header changes, kept outside any deployment, so they apply to every deployment at once and change without a redeploy. Each matches a path (exactly, by a pattern like `/blog/:slug`, or by a regex), optionally a host, header, cookie or query, and then:',
+            text: 'Routing rules are the app’s own rewrites, redirects and header changes, kept outside any deployment, so they apply to every deployment at once and change without a redeploy. Each matches a path (exactly, by a pattern like `/blog/:slug`, or by a regex), optionally a host, header, cookie or query, and then:',
           },
           {
             type: 'list',
@@ -223,7 +223,7 @@ orbit routes publish my-site`,
               ['Items in each `vercel.json` routing key', '2,048 (Vercel’s)'],
               ['Length of a source or destination', '4,096 characters'],
               ['Conditions in one `has` or `missing`', '16'],
-              ['Bulk redirects per project', '1,000,000'],
+              ['Bulk redirects per app', '1,000,000'],
               ['Bulk redirect import through a sign-in', '5 MB'],
               ['External rewrite starts answering', '120 seconds'],
             ],
@@ -249,7 +249,7 @@ orbit routes publish my-site`,
         blocks: [
           {
             type: 'p',
-            text: 'Put a `middleware.ts` or `middleware.js` at the project’s root. Its `config.matcher` says which paths it runs on; without one it runs on every path.',
+            text: 'Put a `middleware.ts` or `middleware.js` at the app’s root. Its `config.matcher` says which paths it runs on; without one it runs on every path.',
           },
           {
             type: 'code',
@@ -300,7 +300,7 @@ export default function middleware(request: Request) {
             items: [
               'Middleware beside a Python API or a single Node server (Express, Nitro’s `node-server`): the deploy refuses it for now. It works beside static sites, Node functions in `api/`, and framework builds.',
               'Middleware written in Python, and `vercel.json`’s `skipMiddlewareRequestBody`.',
-              'A root `middleware.ts` in a Next.js project: Next.js brings its own, as on Vercel.',
+              'A root `middleware.ts` in a Next.js app: Next.js brings its own, as on Vercel.',
             ],
           },
         ],
@@ -411,7 +411,7 @@ export default function middleware(request: Request) {
             items: [
               '**Invalidate**: tagged answers are served once more as `STALE` while they’re made again. This is the safe default.',
               '**Delete**: tagged answers are made again while the next visitor waits. Many paths at once can flood your functions, so prefer invalidate.',
-              '`*` purges everything the project’s deployments cached.',
+              '`*` purges everything the app’s deployments cached.',
             ],
           },
           {
@@ -522,7 +522,7 @@ orbit cache ls my-site           # the latest purges`,
     summary:
       'A page loaded before a deploy keeps talking to the deployment that served it, so its scripts, data requests and server actions don’t break.',
     description:
-      'Skew protection keeps open browser tabs on the deployment that served them. On by default for new orbit projects, free, for Next.js, SvelteKit and Nuxt.',
+      'Skew protection keeps open browser tabs on the deployment that served them. On by default for new orbit apps, free, for Next.js, SvelteKit and Nuxt.',
     sections: [
       {
         id: 'what-it-does',
@@ -544,7 +544,7 @@ orbit cache ls my-site           # the latest purges`,
         blocks: [
           {
             type: 'p',
-            text: "Skew protection defaults to on for new projects after their first successful build. Change it in **Settings → Advanced → Skew Protection**, or from the CLI.",
+            text: "Skew protection defaults to on for new apps after their first successful build. Change it in **Settings → Advanced → Skew Protection**, or from the CLI.",
           },
           {
             type: 'code',
@@ -569,7 +569,7 @@ orbit project my-site --skew-allowed-domains app.example.com   # other sites who
             items: [
               'A page load or refresh: those always get the newest deployment.',
               'A request from another site, unless it’s one of the allowed domains (up to 12).',
-              'A deployment older than the maximum age, older than the threshold, deleted, or from another project.',
+              'A deployment older than the maximum age, older than the threshold, deleted, or from another app.',
               'A preview on a production address, so production names never serve preview code.',
             ],
           },

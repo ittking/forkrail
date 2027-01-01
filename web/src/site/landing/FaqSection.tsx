@@ -37,7 +37,7 @@ export function FaqSection() {
       a: tx('You operate the VPS and control its data, backups, DNS and capacity. Orbit supplies the deployment tools, router and dashboard.'),
     },
     {
-      q: tx('How do I move an existing project?'),
+      q: tx('How do I move an existing app?'),
       a: tx('Connect the repository and deploy. orbit reads your vercel.json and framework settings as they are. Check the preview, then point your domain.'),
     },
   ]

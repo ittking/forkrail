@@ -10,7 +10,7 @@ use std::path::Path;
 use anyhow::{Context, Result, bail};
 use orbit_common::boxes::{self, DISK_FOLDER, DiskUse, Job, PREVIEWS_GB};
 
-use crate::deploy::{Ctx, warn};
+use crate::deploy::Ctx;
 use crate::state::{Project, project_key};
 
 /// The helper listens there on the server itself. A command that reaches a server's store from
@@ -47,14 +47,13 @@ pub async fn follow(ctx: &Ctx, project: &str, gb: Option<u32>) -> Result<()> {
 }
 
 /// A deleted project's go with it.
-pub async fn remove(project: &str) {
-    let Some(helper) = helper() else { return };
+pub async fn remove(project: &str) -> Result<()> {
+    let Some(helper) = helper() else { return Ok(()) };
     for production in [true, false] {
         let name = boxes::disk_name(project, production);
-        if let Err(e) = boxes::ask(helper, &Job::RemoveDisk { name: name.clone() }).await {
-            warn(&format!("the disk {name} is still there: {e}"));
-        }
+        boxes::ask(helper, &Job::RemoveDisk { name: name.clone() }).await.map_err(anyhow::Error::msg).with_context(|| format!("removing disk {name}"))?;
     }
+    Ok(())
 }
 
 /// Every disk of the server's, and how full; none from elsewhere.

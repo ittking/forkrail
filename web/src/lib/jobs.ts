@@ -163,7 +163,7 @@ export function checkJobsOp(d: unknown): JobsOp {
   const o = (d && typeof d === 'object' ? d : {}) as Record<string, unknown>
   const op = OPS.find((x) => x === o.op)
   if (!op) throw new Error(`op: one of ${OPS.join(', ')}`)
-  const project = text(o, 'project', PROJECT, 'project name')
+  const project = text(o, 'project', PROJECT, 'app name')
   switch (op) {
     case 'runs':
     case 'topics':

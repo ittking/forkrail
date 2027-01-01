@@ -486,20 +486,34 @@ pub async fn run(ctx: &Ctx, team: Option<u64>, op: FilesOp, actor: Option<&str>)
         }
         FilesOp::Delete { id } => {
             let store = read_store(ctx, &id, team).await?;
-            // Its files first, while its entry still lets control's token in.
-            let api = Api::new(ctx, &id).await?;
+            // The loopback console has a store but no Files router. Use the same
+            // two store-scoped prefixes as files_api::empty, after checking ownership.
             let mut deleted = 0u64;
-            let mut emptied = false;
-            for _ in 0..EMPTY_CALLS {
-                let answer = api.call(Method::POST, "/_empty", Some(json!({}))).await?;
-                deleted += answer["deleted"].as_u64().unwrap_or(0);
-                if answer["more"].as_bool() != Some(true) {
-                    emptied = true;
-                    break;
+            if std::env::var_os("ORBIT_LOCAL_DIR").is_some() && ctx.config.endpoint_url().is_some_and(|url| url.starts_with("http://127.0.0.1:")) {
+                for prefix in [format!("{}{id}/", wire::OBJECT_PREFIX), format!("files/_ttl/{id}/")] {
+                    let keys = ctx.store.bucket_list(&prefix).await?;
+                    if !prefix.starts_with("files/_ttl/") {
+                        deleted = keys.len() as u64;
+                    }
+                    for key in keys {
+                        ctx.store.delete(&key).await?;
+                    }
                 }
-            }
-            if !emptied {
-                bail!("{deleted} files deleted from {id} so far: there are more, delete it again");
+            } else {
+                // Its files first, while its entry still lets control's token in.
+                let api = Api::new(ctx, &id).await?;
+                let mut emptied = false;
+                for _ in 0..EMPTY_CALLS {
+                    let answer = api.call(Method::POST, "/_empty", Some(json!({}))).await?;
+                    deleted += answer["deleted"].as_u64().unwrap_or(0);
+                    if answer["more"].as_bool() != Some(true) {
+                        emptied = true;
+                        break;
+                    }
+                }
+                if !emptied {
+                    bail!("{deleted} files deleted from {id} so far: there are more, delete it again");
+                }
             }
             for c in &store.projects {
                 remove_env(ctx, &c.project, &c.env()).await?;

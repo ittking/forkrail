@@ -55,7 +55,7 @@ export const COMPARISONS: ComparisonSummary[] = [
       {"category": "Deployment workflow", "feature": "Production rollback", "orbit": "Switch back to a retained deployment from the dashboard or CLI", "orbitState": "yes", "competitor": "Promote or roll back through Vercel’s deployment tools", "competitorState": "yes"},
       {"category": "Frameworks and config", "feature": "Existing Vercel configuration", "orbit": "Supports vercel.json routing and compatible framework adapters", "orbitState": "yes", "competitor": "Uses vercel.json and Vercel framework adapters", "competitorState": "yes"},
       {"category": "Monitoring and safety", "feature": "VPS resource monitoring", "orbit": "Inspect CPU and memory alongside request traffic and logs", "orbitState": "yes", "competitor": "Platform observability for apps running on the service", "competitorState": "partial"},
-      {"category": "Monitoring and safety", "feature": "Deployment access", "orbit": "Protect preview deployments and manage team access", "orbitState": "yes", "competitor": "Deployment Protection and project access controls", "competitorState": "yes"},
+      {"category": "Monitoring and safety", "feature": "Deployment access", "orbit": "Protect preview deployments and manage team access", "orbitState": "yes", "competitor": "Deployment Protection and app access controls", "competitorState": "yes"},
     ],
     chooseOrbit: [
       "You want to run applications, logs and builds on your own VPS.",
@@ -93,7 +93,7 @@ export const COMPARISONS: ComparisonSummary[] = [
     ],
     chooseCompetitor: [
       "You want managed hosting for your sites.",
-      "Your projects depend on Netlify-specific workflows or services.",
+      "Your apps depend on Netlify-specific workflows or services.",
     ],
   },
   {

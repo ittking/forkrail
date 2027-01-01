@@ -226,7 +226,7 @@ function ProjectNameCard({ project, title, base }: { project: string; title?: st
     : problem.startsWith('Lowercase letters') ? t('project.nameInvalid')
     : problem.startsWith('It ends') ? t('project.nameDeploymentSuffix')
     : problem.startsWith('It holds') ? t('project.nameBranchSuffix')
-    : problem.startsWith('A project named') ? t('project.nameTaken', { name: typed })
+    : problem.startsWith('An app named') ? t('project.nameTaken', { name: typed })
     : t('project.nameReserved', { name: typed }))
   const dirty = typed !== current
   // `<name>.<base>` is offered with a new name only, and not for the id, whose address it is already.

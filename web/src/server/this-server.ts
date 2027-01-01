@@ -12,14 +12,15 @@ import { need } from './auth.ts'
 import { cached, cachedBy } from './aws.ts'
 import { askServer } from './backups.ts'
 import { query } from './clickhouse.ts'
-import { cpuSeries, hosts } from './infra.ts'
+import { capacitySeries, cpuSeries, hosts } from './infra.ts'
 
 const DAY = 86_400_000
 
 /** The server's last quarter of an hour, and its processor over the last hour. Null while nothing has been measured. */
 export const serverNow = cached(10_000, async (): Promise<ServerNow | null> => {
-  const [[h], series] = await Promise.all([hosts(), cpuSeries()])
-  if (!h) return null
+  const [[h], series, capacity] = await Promise.all([hosts(), cpuSeries(), capacitySeries().catch(() => [])])
+  // A single cumulative counter sample has no CPU delta yet. Wait for the next poll.
+  if (!h || h.seconds <= 0) return null
   return {
     cpuPct: h.cpu_busy * 100,
     memUsed: Math.max(0, h.mem_total - h.mem_available),
@@ -29,7 +30,8 @@ export const serverNow = cached(10_000, async (): Promise<ServerNow | null> => {
     load: [h.load1, h.load5, h.load15],
     uptimeS: h.uptime,
     at: h.latest,
-    cpu: series.map((s) => ({ t: s.t, cpu: s.cpu * 100 })),
+    capacity: capacity.filter(row => row.router === h.router).map(({ memory, disk }) => ({ memory, disk })),
+    cpu: series.filter(row => row.router === h.router).map((s) => ({ t: s.t, cpu: s.cpu * 100 })),
   }
 })
 

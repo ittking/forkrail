@@ -67,6 +67,7 @@ impl Client {
     }
 
     pub fn new(saved: &Saved) -> Result<Self> {
+        crate::login::require_instance_mode()?;
         Ok(Self { http: Http::new()?, base: saved.api.trim_end_matches('/').to_owned(), authorization: format!("Bearer {}", saved.token) })
     }
 
@@ -126,6 +127,120 @@ impl Client {
     pub async fn post<T: DeserializeOwned>(&self, path: &str, body: Value) -> Result<T> {
         self.once(Method::POST, path, Some(&body)).await
     }
+}
+
+pub const WORKSPACE_ZIP_MAX: usize = 16 * 1024 * 1024;
+pub const WORKSPACE_JSON_MAX: usize = 8192;
+
+pub struct WorkspaceClient {
+    http: Http,
+    workspace: crate::login::Workspace,
+}
+
+impl WorkspaceClient {
+    pub fn new(workspace: crate::login::Workspace) -> Result<Self> {
+        Ok(Self { http: Http::new()?, workspace })
+    }
+
+    fn url(&self, mcp: bool) -> String {
+        workspace_url(&self.workspace, mcp)
+    }
+
+    pub async fn call(&self, action: &str, data: serde_json::Map<String, Value>) -> Result<Value> {
+        let payload = workspace_payload(action, data)?.to_string();
+        if payload.len() > WORKSPACE_JSON_MAX {
+            bail!("workspace API request exceeds 8 KiB");
+        }
+        self.api_request("application/json", Bytes::from(payload), None).await
+    }
+
+    pub async fn upload(&self, id: &str, body: Bytes) -> Result<Value> {
+        workspace_project_id(id)?;
+        if body.is_empty() || body.len() > WORKSPACE_ZIP_MAX {
+            bail!("workspace ZIP must be between 1 byte and 16 MiB");
+        }
+        self.api_request("application/zip", body, Some(id)).await
+    }
+
+    async fn api_request(&self, content_type: &str, body: Bytes, project: Option<&str>) -> Result<Value> {
+        let authorization = format!("Bearer {}", self.workspace.token);
+        let mut headers = vec![
+            ("authorization", authorization.as_str()), ("content-type", content_type),
+            ("accept", "application/json"),
+        ];
+        if let Some(id) = project {
+            headers.push(("x-orbit-project", id));
+        }
+        let (status, body) = self.http.exchange(Method::POST, &self.url(false), &headers, Some(body)).await
+            .map_err(|_| anyhow::anyhow!("could not reach the workspace API"))?;
+        if (200..300).contains(&status) {
+            return serde_json::from_slice(&body).map_err(|_| anyhow::anyhow!("invalid JSON from the workspace API"));
+        }
+        let error = serde_json::from_slice::<Value>(&body).ok();
+        let code = error.as_ref().and_then(|v| v.get("error")).and_then(Value::as_str)
+            .filter(|code| !code.is_empty() && code.len() <= 48 && !code.starts_with("ow_")
+                && code.bytes().all(|b| b.is_ascii_lowercase() || b == b'_'))
+            .map(str::to_owned);
+        let message = code.as_ref().map_or_else(|| format!("workspace API returned HTTP {status}"), |code| format!("workspace API returned {code} (HTTP {status})"));
+        Err(Refused { status, code, message }.into())
+    }
+
+    pub(crate) async fn mcp(&self, message: &Value) -> Result<Option<Value>> {
+        let authorization = format!("Bearer {}", self.workspace.token);
+        let headers = [
+            ("authorization", authorization.as_str()), ("content-type", "application/json"),
+            ("accept", "application/json, text/event-stream"),
+        ];
+        let payload = message.to_string();
+        if payload.len() > WORKSPACE_JSON_MAX {
+            bail!("workspace MCP request exceeds 8 KiB");
+        }
+        let (status, body) = self.http.exchange(Method::POST, &self.url(true), &headers, Some(Bytes::from(payload))).await
+            .map_err(|_| anyhow::anyhow!("could not reach the workspace MCP endpoint"))?;
+        if matches!(status, 202 | 204) && body.is_empty() {
+            return Ok(None);
+        }
+        if !(200..300).contains(&status) {
+            bail!("workspace MCP returned HTTP {status}");
+        }
+        let reply: Value = serde_json::from_slice(&body).map_err(|_| anyhow::anyhow!("invalid JSON from workspace MCP"))?;
+        if reply.get("jsonrpc").and_then(Value::as_str) != Some("2.0") || reply.get("id") != message.get("id")
+            || (reply.get("result").is_some() == reply.get("error").is_some())
+        {
+            bail!("invalid reply from workspace MCP");
+        }
+        Ok(Some(reply))
+    }
+}
+
+fn workspace_url(workspace: &crate::login::Workspace, mcp: bool) -> String {
+    let prefix = if mcp { "/mcp/workspaces/" } else { "/api/v1/workspaces/" };
+    format!("{}{prefix}{}", workspace.origin, workspace.slug)
+}
+
+pub fn workspace_project_id(id: &str) -> Result<()> {
+    if !id.strip_prefix("prj-").is_some_and(|s| crate::login::lower_hex(s, 32)) {
+        bail!("expected an internal project ID (prj- followed by 32 lowercase hex digits)");
+    }
+    Ok(())
+}
+
+fn workspace_payload(action: &str, mut data: serde_json::Map<String, Value>) -> Result<Value> {
+    if action.is_empty() || action.len() > 64
+        || !action.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    {
+        bail!("invalid workspace action");
+    }
+    if ["action", "slug", "space", "spaceId", "workspace", "workspaceId"].iter().any(|key| data.contains_key(*key)) {
+        bail!("workspace action and scope cannot be set in the JSON payload");
+    }
+    let project_required = matches!(action, "deployments" | "deleteProject");
+    let project_optional = matches!(action, "git" | "analytics" | "insights" | "storage" | "releases" | "config" | "hosts" | "automation" | "network");
+    if project_required || (project_optional && data.contains_key("id")) {
+        workspace_project_id(data.get("id").and_then(Value::as_str).unwrap_or_default())?;
+    }
+    data.insert("action".into(), Value::String(action.into()));
+    Ok(Value::Object(data))
 }
 
 /* ── who, and what there is ──────────────────────────────────── */
@@ -911,6 +1026,34 @@ mod tests {
         assert!(checked_id("a1b2c3d4").is_ok());
         for bad in ["", "a1b2c3d", "../whoami", "A1B2C3D4", "a1b2c3d4/log"] {
             assert!(checked_id(bad).is_err(), "{bad}");
+        }
+    }
+}
+
+
+#[cfg(test)]
+mod workspace_tests {
+    use super::*;
+
+    #[test]
+    fn workspace_urls_stay_scoped() {
+        let config = crate::login::Workspace {
+            slug: "demo".into(), token: "unused".into(), origin: "https://console.example.test".into(),
+        };
+        assert_eq!(workspace_url(&config, false), "https://console.example.test/api/v1/workspaces/demo");
+        assert_eq!(workspace_url(&config, true), "https://console.example.test/mcp/workspaces/demo");
+    }
+
+    #[test]
+    fn workspace_payload_enforces_scope_and_project_ids() {
+        let id = format!("prj-{}", "a1".repeat(16));
+        let data = serde_json::Map::from_iter([("id".into(), json!(id))]);
+        assert_eq!(workspace_payload("deployments", data).unwrap(), json!({"action":"deployments","id":id}));
+        assert!(workspace_payload("deployments", serde_json::Map::new()).is_err());
+        assert!(workspace_payload("projects", serde_json::Map::from_iter([("slug".into(), json!("elsewhere"))])).is_err());
+        assert!(workspace_payload("view", serde_json::Map::from_iter([("action".into(), json!("override"))])).is_err());
+        for invalid in ["my-project", "prj-1", "prj-ABCDEFABCDEFABCDEFABCDEFABCDEFAB", "prj-../elsewhere"] {
+            assert!(workspace_project_id(invalid).is_err());
         }
     }
 }

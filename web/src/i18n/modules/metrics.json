@@ -112,8 +112,8 @@
     "扩容至 {{size}} GB"
   ],
   "serverUsageDesc": [
-    "See the server’s load and how much each project uses.",
-    "查看服务器负载和各项目的资源用量。"
+    "See the server’s load and how much each app uses.",
+    "查看服务器负载和各应用的资源用量。"
   ],
   "serverUpLoad": [
     "Up {{uptime}}. Load {{load}}.",
@@ -128,12 +128,12 @@
     "处理器过去一小时的使用率"
   ],
   "byProject": [
-    "By project",
-    "按项目"
+    "By app",
+    "按应用"
   ],
   "serverProjectsDesc": [
-    "Processor is all the time the app took of it, its starts too. Running is how long the app’s copies were awake, and Memory what one of them held meanwhile. Disk is the versions kept, and the project’s own disk.",
-    "处理器时间包含应用启动。运行时间是应用副本保持运行的时长，内存是单个副本在运行期间占用的内存。磁盘包括保留的版本和项目自己的磁盘。"
+    "Processor is all the time the app took of it, its starts too. Running is how long the app’s copies were awake, and Memory what one of them held meanwhile. Disk is the versions kept, and the app’s own disk.",
+    "处理器时间包含应用启动。运行时间是应用副本保持运行的时长，内存是单个副本在运行期间占用的内存。磁盘包括保留的版本和应用自己的磁盘。"
   ],
   "period": [
     "Period",
@@ -173,23 +173,23 @@
   ],
   "checkRestFine": [
     "The rest is fine",
-    "其余项目正常"
+    "其余应用正常"
   ],
   "checkAllFine": [
     "All is well",
-    "所有项目正常"
+    "所有应用正常"
   ],
   "diskVersions": [
-    "Versions of projects",
-    "项目版本"
+    "Versions of apps",
+    "应用版本"
   ],
   "diskStatic": [
     "Static files, shared by versions",
     "版本间共享的静态文件"
   ],
   "diskProjects": [
-    "Projects’ own disks",
-    "项目专用磁盘"
+    "Apps’ own disks",
+    "应用专用磁盘"
   ],
   "databases": [
     "Databases",
@@ -208,8 +208,8 @@
     "磁盘占用"
   ],
   "diskBreakdownDesc": [
-    "{{used}} of {{total}} is used. How long a project keeps its old versions is in its settings, under Deployments.",
-    "已使用 {{used}}，共 {{total}}。可在项目的「设置 → 部署」中设置旧版本的保留期限。"
+    "{{used}} of {{total}} is used. How long an app keeps its old versions is in its settings, under Deployments.",
+    "已使用 {{used}}，共 {{total}}。可在应用的「设置 → 部署」中设置旧版本的保留期限。"
   ],
   "running": [
     "Running",

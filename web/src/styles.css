@@ -5,6 +5,7 @@
 @import '@fontsource-variable/oxanium';
 @import '@fontsource-variable/jetbrains-mono';
 @import './site/site.css';
+@import './console-theme.css';
 
 @custom-variant dark (&:is(.dark *));
 /* The visitor's computer and the install command shown (src/site/platform.ts). */

@@ -1,5 +1,5 @@
 import { installCommand, siteOriginFrom } from '#/site/links'
-import { useMatches } from '@tanstack/react-router'
+import { useLoaderData, useMatches } from '@tanstack/react-router'
 import { localizeError } from '#/i18n/errors'
 import { useTranslation } from 'react-i18next'
 import { useEffect, useState } from 'react'
@@ -33,6 +33,17 @@ const PICKUP_MS = 90_000
 type Asked = { op: UpgradeOp['op']; at: number }
 
 function UpdatesPage() {
+  const { i18n } = useTranslation()
+  const zh = i18n.language.startsWith('zh')
+  if (useLoaderData({ from: '__root__' })?.localConsole) {
+    return <SettingCard title={zh ? '本地开发版' : 'Local development build'}
+      description={zh ? '当前运行本地源码，未启用自动更新。修改前端后页面会自动刷新。' : 'Running from source with automatic updates disabled. Frontend changes reload automatically.'}
+      hint={zh ? '修改 Rust 后端后，请在 web 目录重新运行 npm run dev:vps。' : 'After editing Rust, restart npm run dev:vps in the web directory.'} />
+  }
+  return <VpsUpdates />
+}
+
+function VpsUpdates() {
   const { t: tr } = useTranslation()
   const client = useQueryClient()
   const [asked, setAsked] = useState<Asked | null>(null)

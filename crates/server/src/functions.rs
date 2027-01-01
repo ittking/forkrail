@@ -94,7 +94,15 @@ impl Functions for Own {
             }
             notify::FUNCTION if matches!(part, Part::Control | Part::Dashboard) => {
                 let notify = self.notify.clone();
-                Some(Box::pin(async move { Ok(notify.answer(&serde_json::from_slice(&payload).unwrap_or_default()).await.to_string().into_bytes()) }))
+                let runtime = tokio::runtime::Handle::current();
+                Some(Box::pin(async move {
+                    tokio::task::spawn_blocking(move || {
+                        let request = serde_json::from_slice(&payload).unwrap_or_default();
+                        runtime.block_on(notify.answer(&request)).to_string().into_bytes()
+                    })
+                    .await
+                    .map_err(|e| json!({"errorType": "Orbit.Notify", "errorMessage": e.to_string()}))
+                }))
             }
             // Control has seen that an owner asked.
             UPGRADER_FUNCTION if part == Part::Control => {

@@ -70,7 +70,7 @@ export const agentsFor = (dashboard: string): Agent[] => [
     copy: 'claude mcp add orbit --scope user -- orbit mcp',
     copied: 'the command that adds orbit to Claude Code',
     steps: [
-      { text: 'Add the server, for every project:', code: 'claude mcp add orbit --scope user -- orbit mcp' },
+      { text: 'Add the server, for every app:', code: 'claude mcp add orbit --scope user -- orbit mcp' },
       { text: 'Or install the plugin, which adds skills and /orbit commands too:', code: '/plugin marketplace add ittking/orbit\n/plugin install orbit@orbit' },
     ],
   },
@@ -103,7 +103,7 @@ export const agentsFor = (dashboard: string): Agent[] => [
     copy: 'opencode mcp add orbit --global -- orbit mcp',
     copied: 'the command that adds orbit to OpenCode',
     steps: [
-      { text: 'Add the server, for every project:', code: 'opencode mcp add orbit --global -- orbit mcp' },
+      { text: 'Add the server, for every app:', code: 'opencode mcp add orbit --global -- orbit mcp' },
       { text: 'Or in opencode.json:', code: json((s) => ({ mcp: { servers: { orbit: { type: 'local', command: [s.command, ...s.args] } } } })) },
     ],
   },
@@ -126,7 +126,7 @@ export const agentsFor = (dashboard: string): Agent[] => [
     copied: 'the command that gives Pi MCP servers; then add orbit to ~/.config/mcp/mcp.json',
     steps: [
       { text: 'Pi reaches MCP servers through an adapter. Install it, then restart Pi:', code: 'pi install npm:pi-mcp-adapter' },
-      { text: 'Add orbit to ~/.config/mcp/mcp.json (or .mcp.json in the project):', code: MCP_SERVERS },
+      { text: 'Add orbit to ~/.config/mcp/mcp.json (or .mcp.json in the app):', code: MCP_SERVERS },
     ],
   },
   {
@@ -138,7 +138,7 @@ export const agentsFor = (dashboard: string): Agent[] => [
     copied: 'the MCP server’s address to add as a connector',
     steps: [
       { text: 'In Claude (claude.ai or the desktop app) or ChatGPT, add a custom connector with this address. Any app that connects to remote MCP servers with a sign-in works the same way:', code: remoteOf(dashboard) },
-      { text: 'The app opens this dashboard: approve it there. It deploys files it sends (up to 3 MB) or one of the templates, as a preview unless you ask for production. For a bigger project, use your terminal.' },
+      { text: 'The app opens this dashboard: approve it there. It deploys files it sends (up to 3 MB) or one of the templates, as a preview unless you ask for production. For a bigger app, use your terminal.' },
       { text: 'Claude Code can use it without the CLI too:', code: `claude mcp add --transport http orbit ${remoteOf(dashboard)}` },
     ],
   },
@@ -190,7 +190,7 @@ export const agentsFor = (dashboard: string): Agent[] => [
     logo: gemini,
     copy: 'gemini mcp add --scope user orbit orbit mcp',
     copied: 'the command that adds orbit to Gemini CLI',
-    steps: [{ text: 'Add the server, for every project:', code: 'gemini mcp add --scope user orbit orbit mcp' }],
+    steps: [{ text: 'Add the server, for every app:', code: 'gemini mcp add --scope user orbit orbit mcp' }],
   },
   {
     id: 'vscode',

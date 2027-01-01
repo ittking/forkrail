@@ -27,22 +27,22 @@ export const SECURITY_PAGES: DocPage[] = [
         blocks: [
           {
             type: 'p',
-            text: 'Every project has a firewall in front of all its deployments and domains, and the install has one in front of every project. It runs in the routers before anything else: before deployment protection, redirects, files and functions.',
+            text: 'Every app has a firewall in front of all its deployments and domains, and the install has one in front of every app. It runs in the routers before anything else: before deployment protection, redirects, files and functions.',
           },
           {
             type: 'list',
             ordered: true,
             items: [
               '**System mitigations**, always on, refuse floods from a single address.',
-              'The **install’s firewall**, which owners manage, runs for every project.',
+              'The **install’s firewall**, which owners manage, runs for every app.',
               '**Attack mode**, when it’s on, challenges every visitor.',
-              'The project’s **IP blocks**, then its **custom rules**, in order.',
-              'The project’s **default rules**, which refuse the paths bots probe for secrets.',
+              'The app’s **IP blocks**, then its **custom rules**, in order.',
+              'The app’s **default rules**, which refuse the paths bots probe for secrets.',
             ],
           },
           {
             type: 'p',
-            text: 'Every change is a draft until you publish it. Publishing reaches every router within about a second, every version is kept, and any version can be made live again. The project’s **Firewall** page has tabs for Overview, Traffic, Blocked, DDoS and Rule Settings.',
+            text: 'Every change is a draft until you publish it. Publishing reaches every router within about a second, every version is kept, and any version can be made live again. The app’s **Firewall** page has tabs for Overview, Traffic, Blocked, DDoS and Rule Settings.',
           },
         ],
       },
@@ -175,7 +175,7 @@ export async function POST(request: Request) {
         blocks: [
           {
             type: 'p',
-            text: 'IP blocks run before the custom rules: an address or range, on one host, every subdomain (`*.example.com`) or every host of the project, with `deny`, `log` or `bypass`.',
+            text: 'IP blocks run before the custom rules: an address or range, on one host, every subdomain (`*.example.com`) or every host of the app, with `deny`, `log` or `bypass`.',
           },
           {
             type: 'code',
@@ -191,12 +191,12 @@ orbit firewall show my-api    # rules, IP blocks and their ids`,
         blocks: [
           {
             type: 'p',
-            text: 'Bots try the same paths on every site, looking for secrets left behind, such as `/.env`, `/.git/config` and `/backup.zip`. A working site never serves these, so the default rules refuse them with a **403** before they reach your app. A new project has them on from its first deployment. A project from before them keeps working as it did until a member turns them on.',
+            text: 'Bots try the same paths on every site, looking for secrets left behind, such as `/.env`, `/.git/config` and `/backup.zip`. A working site never serves these, so the default rules refuse them with a **403** before they reach your app. A new app has them on from its first deployment. An app from before them keeps working as it did until a member turns them on.',
           },
           {
             type: 'list',
             items: [
-              'They run after the project’s IP blocks and custom rules, so a rule that redirects or bypasses answers first. A bypass skips them for its own project only.',
+              'They run after the app’s IP blocks and custom rules, so a rule that redirects or bypasses answers first. A bypass skips them for its own app only.',
               'They look at the path only, decoded and in any case, never at the query or the body.',
               'A refused request doesn’t hold its address: the next one is checked like any other. Its log line names the rule by its id, such as `default_env_files`.',
               'Members and owners turn them on or off, all at once or one by one, under **Firewall → Rule Settings → Default rules**. That applies at once, with no publish.',
@@ -210,7 +210,7 @@ orbit firewall show my-api    # rules, IP blocks and their ids`,
             type: 'code',
             language: 'bash',
             code: `orbit firewall defaults ls my-app
-orbit firewall defaults on my-app                # all of them, for a project from before them
+orbit firewall defaults on my-app                # all of them, for an existing app
 orbit firewall defaults off my-app env_files     # one rule; without one, all of them
 orbit firewall defaults on my-app script_files   # one that's off by default`,
           },
@@ -222,7 +222,7 @@ orbit firewall defaults on my-app script_files   # one that's off by default`,
         blocks: [
           {
             type: 'p',
-            text: 'Under attack, turn on attack mode from the Firewall page’s button or the CLI. It challenges every visitor to the project for 1, 6 or 24 hours, and applies at once.',
+            text: 'Under attack, turn on attack mode from the Firewall page’s button or the CLI. It challenges every visitor to the app for 1, 6 or 24 hours, and applies at once.',
           },
           {
             type: 'code',
@@ -241,7 +241,7 @@ orbit firewall defaults on my-app script_files   # one that's off by default`,
         blocks: [
           {
             type: 'p',
-            text: "The router applies these mitigations before traffic reaches a project:",
+            text: "The router applies these mitigations before traffic reaches an app:",
           },
           {
             type: 'list',
@@ -252,7 +252,7 @@ orbit firewall defaults on my-app script_files   # one that's off by default`,
           },
           {
             type: 'p',
-            text: 'A **system bypass** leaves an address you trust alone, such as a partner’s servers (up to 100). A busy API can have its own limits, up to 4,096 connections and 200,000 requests in 10 seconds per address: members and owners set them on the project’s **Firewall → DDoS** tab, and a limit left unset stays the install’s. Owners change the install’s limits, or pause the mitigations for 24 hours.',
+            text: 'A **system bypass** leaves an address you trust alone, such as a partner’s servers (up to 100). A busy API can have its own limits, up to 4,096 connections and 200,000 requests in 10 seconds per address: members and owners set them on the app’s **Firewall → DDoS** tab, and a limit left unset stays the install’s. Owners change the install’s limits, or pause the mitigations for 24 hours.',
           },
           {
             type: 'code',
@@ -291,7 +291,7 @@ orbit firewall import my-api vercel-firewall.json    # a configuration exported 
           },
           {
             type: 'p',
-            text: 'Anyone in the team can look and test. Members and owners change a project’s firewall; owners change the install’s (`--install`). Each request’s log line records what the firewall did and which rule decided.',
+            text: 'Anyone in the team can look and test. Members and owners change an app’s firewall; owners change the install’s (`--install`). Each request’s log line records what the firewall did and which rule decided.',
           },
         ],
       },
@@ -322,14 +322,14 @@ orbit firewall import my-api vercel-firewall.json    # a configuration exported 
           },
           {
             type: 'p',
-            text: 'Set it under the project’s **Settings → Deployment Protection**, or from the CLI. Owners can set the default for every project that has no setting of its own. A fresh install starts with protection off.',
+            text: 'Set it under the app’s **Settings → Deployment Protection**, or from the CLI. Owners can set the default for every app that has no setting of its own. A fresh install starts with protection off.',
           },
           {
             type: 'code',
             language: 'bash',
             code: `orbit protection show my-app
 orbit protection set my-app --scope standard --members on
-orbit protection default standard     # owners: every project without its own setting`,
+orbit protection default standard     # owners: every app without its own setting`,
           },
           {
             type: 'p',
@@ -374,7 +374,7 @@ orbit protection default standard     # owners: every project without its own se
             type: 'code',
             language: 'bash',
             code: `orbit protection bypass add my-app --env
-# --env also makes it the project's ORBIT_AUTOMATION_BYPASS_SECRET (and VERCEL_AUTOMATION_BYPASS_SECRET)
+# --env also makes it the app's ORBIT_AUTOMATION_BYPASS_SECRET (and VERCEL_AUTOMATION_BYPASS_SECRET)
 
 curl -H "x-orbit-protection-bypass: $SECRET" https://my-app-git-feature.example.com/
 orbit curl https://my-app-git-feature.example.com/ -- -i   # the CLI adds access for you`,
@@ -433,10 +433,10 @@ orbit curl https://my-app-git-feature.example.com/ -- -i   # the CLI adds access
             type: 'table',
             headers: ['Role', 'Can'],
             rows: [
-              ['Owner', "Manage projects and deployments, add or remove members, change roles, edit team settings and view server infrastructure."],
-              ['Member', 'Deploy, promote, roll back, redeploy, cancel, change settings and env vars, connect repositories and make projects.'],
+              ['Owner', "Manage apps and deployments, add or remove members, change roles, edit team settings and view server infrastructure."],
+              ['Member', 'Deploy, promote, roll back, redeploy, cancel, change settings and env vars, connect repositories and make apps.'],
               ['Developer', 'Deploy previews (from a terminal or by pushing), redeploy and cancel them, and change previews’ env vars. Nothing that touches production.'],
-              ['Viewer', "View project information such as deployments, logs and environment variable names. Cannot make changes."],
+              ['Viewer', "View app information such as deployments, logs and environment variable names. Cannot make changes."],
             ],
           },
           {
@@ -497,7 +497,7 @@ orbit whoami`,
           { type: 'h3', id: 'ci-tokens', text: 'In CI' },
           {
             type: 'p',
-            text: 'For a machine nobody sits at, set `ORBIT_TOKEN` (the token from a login) and `ORBIT_API` (the dashboard’s address) as environment variables instead of signing in. For most projects, [deploying from GitHub](/docs/deploy-from-github) needs no token at all.',
+            text: 'For a machine nobody sits at, set `ORBIT_TOKEN` (the token from a login) and `ORBIT_API` (the dashboard’s address) as environment variables instead of signing in. For most apps, [deploying from GitHub](/docs/deploy-from-github) needs no token at all.',
           },
           {
             type: 'code',

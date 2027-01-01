@@ -15,6 +15,7 @@ export type NotifierRequest =
   | { kind: 'test_email'; to: string }
   | { kind: 'verify_email'; to: string; link: string; name: string }
   | { kind: 'test_webhook'; webhook: string }
+  | { kind: 'space_login' | 'space_invite'; to: string; value: string; locale: string }
 
 const NOTIFIER_UNAVAILABLE = "The Orbit VPS notification service is unavailable. Check that the Orbit server service is running."
 

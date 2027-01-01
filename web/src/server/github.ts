@@ -68,7 +68,13 @@ export function challengeOf(verifier: string) {
 
 /** Where to send someone to sign in. */
 export function authorizeUrl(a: App, redirectUri: string, state: string, verifier: string) {
-  const q = new URLSearchParams({ client_id: a.client_id, redirect_uri: redirectUri, state, code_challenge: challengeOf(verifier), code_challenge_method: 'S256' })
+  const q = new URLSearchParams({
+    client_id: a.client_id,
+    redirect_uri: redirectUri,
+    state,
+    code_challenge: challengeOf(verifier),
+    code_challenge_method: 'S256',
+  })
   return `${GITHUB}/login/oauth/authorize?${q}`
 }
 
@@ -78,16 +84,32 @@ function profileOf(u: { id: number; login: string; name?: string | null; avatar_
 
 /** Finish a sign-in: trade GitHub's code for a token, ask who it's for, and drop the token. */
 export async function whoSignedIn(a: App, code: string, redirectUri: string, verifier: string): Promise<Profile> {
+  const access_token = await exchangeCode(a, code, redirectUri, verifier)
+  return fetchProfile(access_token)
+}
+
+async function exchangeCode(a: App, code: string, redirectUri: string, verifier: string) {
   const answer = await fetch(`${GITHUB}/login/oauth/access_token`, {
     method: 'POST',
     headers: { accept: 'application/json', 'content-type': 'application/json' },
-    body: JSON.stringify({ client_id: a.client_id, client_secret: await clientSecret(), code, redirect_uri: redirectUri, code_verifier: verifier }),
+    body: JSON.stringify({
+      client_id: a.client_id,
+      client_secret: await clientSecret(),
+      code,
+      redirect_uri: redirectUri,
+      code_verifier: verifier,
+    }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   })
   const token = (await answer.json().catch(() => ({}))) as { access_token?: string; error?: string; error_description?: string }
-  if (!answer.ok || !token.access_token) throw new Error(`GitHub refused the sign-in: ${token.error_description ?? token.error ?? `HTTP ${answer.status}`}`)
+  if (!answer.ok || !token.access_token)
+    throw new Error(`GitHub refused the sign-in: ${token.error_description ?? token.error ?? `HTTP ${answer.status}`}`)
+  return token.access_token
+}
+
+async function fetchProfile(accessToken: string) {
   const me = await fetch(`${API}/user`, {
-    headers: { accept: 'application/vnd.github+json', authorization: `Bearer ${token.access_token}`, 'user-agent': 'orbit-dashboard' },
+    headers: { accept: 'application/vnd.github+json', authorization: `Bearer ${accessToken}`, 'user-agent': 'orbit-dashboard' },
     signal: AbortSignal.timeout(TIMEOUT_MS),
   })
   if (!me.ok) throw new Error(`GitHub didn't say who signed in: HTTP ${me.status}`)
@@ -114,7 +136,12 @@ export async function lookup(login: string): Promise<(Profile & { organization: 
   let answer = a ? await ask(`Basic ${Buffer.from(`${a.client_id}:${await clientSecret()}`).toString('base64')}`) : await ask()
   if (a && answer.status === 401) answer = await ask()
   if (answer.status === 404) return null
-  if (!answer.ok) throw new Error(answer.status === 403 || answer.status === 429 ? 'GitHub is limiting look-ups from here for now: try again in a few minutes' : `GitHub answered HTTP ${answer.status}`)
+  if (!answer.ok)
+    throw new Error(
+      answer.status === 403 || answer.status === 429
+        ? 'GitHub is limiting look-ups from here for now: try again in a few minutes'
+        : `GitHub answered HTTP ${answer.status}`,
+    )
   const user = (await answer.json()) as { id: number; login: string; name?: string | null; avatar_url?: string | null; type?: string }
   return { ...profileOf(user), organization: user.type === 'Organization' }
 }
@@ -122,7 +149,46 @@ export async function lookup(login: string): Promise<(Profile & { organization: 
 /** Whether `body` was signed by GitHub with the app's webhook secret (`x-hub-signature-256`). */
 export async function signedByGithub(body: string, signature: string | null): Promise<boolean> {
   if (!signature?.startsWith('sha256=')) return false
-  const want = Buffer.from(createHmac('sha256', await webhookSecret()).update(body).digest('hex'))
+  const want = Buffer.from(
+    createHmac('sha256', await webhookSecret())
+      .update(body)
+      .digest('hex'),
+  )
   const got = Buffer.from(signature.slice('sha256='.length))
   return want.length === got.length && timingSafeEqual(want, got)
+}
+
+// Only expose repositories the signed-in person can administer. Never persist the OAuth token.
+export async function workspaceRepositories(a: App, code: string, uri: string, verifier: string) {
+  const token = await exchangeCode(a, code, uri, verifier)
+  const signal = AbortSignal.timeout(30000)
+  async function pages<T>(path: string, field: string): Promise<T[]> {
+    const result: T[] = []
+    for (let page = 1; ; page++) {
+      const response = await fetch(API + path + '?per_page=100&page=' + page, {
+        headers: { accept: 'application/vnd.github+json', authorization: 'Bearer ' + token, 'user-agent': 'orbit-dashboard' },
+        signal,
+        redirect: 'error',
+      })
+      if (!response.ok) throw Error('unavailable')
+      const items = (await response.json())[field]
+      if (!Array.isArray(items)) throw Error('unavailable')
+      result.push(...items)
+      if (items.length < 100) return result
+    }
+  }
+  const installs = await pages<{ id: number; app_id: number; suspended_at: string | null }>('/user/installations', 'installations')
+  const repos = []
+  for (const installation of installs) {
+    if (installation.app_id !== a.id || installation.suspended_at || !Number.isSafeInteger(installation.id)) continue
+    const rows = await pages<{ id: number; full_name: string; permissions?: { admin: boolean }; default_branch?: string }>(
+      '/user/installations/' + installation.id + '/repositories',
+      'repositories',
+    )
+    for (const r of rows) {
+      if (r.permissions?.admin !== true || !Number.isSafeInteger(r.id) || !r.full_name) continue
+      repos.push({ repository: r.full_name, repositoryId: r.id, installationId: installation.id, branch: r.default_branch || 'main' })
+    }
+  }
+  return repos
 }

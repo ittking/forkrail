@@ -105,12 +105,12 @@ export function checkFilesOp(d: unknown): FilesOp {
     case 'token_delete':
       return { op, id, token: text(o, 'token', TOKEN_ID, 'token id') }
     case 'connect': {
-      const project = text(o, 'project', PROJECT, 'project name')
+      const project = text(o, 'project', PROJECT, 'app name')
       const prefix = o.prefix === undefined || o.prefix === null || o.prefix === '' ? undefined : text(o, 'prefix', PREFIX, 'prefix: uppercase letters, digits and _')
       return prefix ? { op, id, project, prefix } : { op, id, project }
     }
     case 'disconnect':
-      return { op, id, project: text(o, 'project', PROJECT, 'project name') }
+      return { op, id, project: text(o, 'project', PROJECT, 'app name') }
     case 'browse': {
       const out: FilesOp = { op, id }
       if (typeof o.prefix === 'string' && o.prefix) {

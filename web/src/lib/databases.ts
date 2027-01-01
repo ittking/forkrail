@@ -402,7 +402,7 @@ export function checkDbOp(d: unknown): DbOp {
     case 'rename':
       return { op, id, name: text(o, 'name', NAME, 'name: 1 to 64 lowercase letters, digits, _ and -') }
     case 'connect': {
-      const project = text(o, 'project', PROJECT, 'project name')
+      const project = text(o, 'project', PROJECT, 'app name')
       const prefix = o.prefix === undefined || o.prefix === null || o.prefix === '' ? undefined : text(o, 'prefix', PREFIX, 'prefix: uppercase letters, digits and _')
       if (prefix && prefixProblem(prefix)) throw new Error(`prefix: ${prefixProblem(prefix)}`)
       let targets: EnvTarget[] | undefined
@@ -413,6 +413,6 @@ export function checkDbOp(d: unknown): DbOp {
       return { op, id, project, ...(prefix ? { prefix } : {}), ...(targets ? { targets } : {}) }
     }
     case 'disconnect':
-      return { op, id, project: text(o, 'project', PROJECT, 'project name') }
+      return { op, id, project: text(o, 'project', PROJECT, 'app name') }
   }
 }

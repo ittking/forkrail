@@ -576,6 +576,7 @@ export type ServerNow = {
   uptimeS: number
   /** When it was last measured. */
   at: number
+  capacity?: { memory: number; disk: number }[]
   /** The processor's use over the last hour, by the minute, in per cent. */
   cpu: { t: number; cpu: number }[]
 }

@@ -65,7 +65,10 @@ test('only recognized error messages change, retaining literal parameter values'
   const message = "my-$&-test isn't a branch name"
   assert.equal(localizeError(message, 'en'), message)
   assert.equal(localizeError(message, 'zh-CN'), 'my-$&-test 不是有效的分支名')
-  assert.equal(localizeError('Not a valid project name', 'zh-CN'), '项目名称无效')
+  assert.equal(localizeError('Not a valid project name', 'zh-CN'), '应用名称无效')
+  assert.equal(localizeError('Not a valid app name', 'zh-CN'), '应用名称无效')
+  assert.equal(localizeError('no project my-project', 'en'), 'no app my-project')
+  assert.equal(localizeError('An app named shop exists already.', 'zh-CN'), '名为 shop 的应用已存在。')
   for (const raw of ['unknown upstream error', 'log\n' + message, '']) assert.equal(localizeError(raw, 'zh-CN'), raw)
 })
 

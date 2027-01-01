@@ -1,8 +1,8 @@
 /** Shared types and validation for deploy hooks, notifications, email and webhooks. */
 
 import type { DeployHooksOp } from '../server/control'
-import { ipv4, privateV4, privateV6 } from './addresses'
-import { validBranch } from './domains'
+import { ipv4, privateV4, privateV6 } from './addresses.ts'
+import { validBranch } from './domains.ts'
 
 /* ── deploy hooks ────────────────────────────────────────────── */
 
@@ -21,7 +21,7 @@ export function checkDeployHooksOp(d: unknown): DeployHooksOp {
   const o = (d && typeof d === 'object' ? d : {}) as Record<string, unknown>
   const op = DEPLOY_HOOK_OPS.find((x) => x === o.op)
   if (!op) throw new Error(`op: one of ${DEPLOY_HOOK_OPS.join(', ')}`)
-  if (typeof o.project !== 'string' || !PROJECT.test(o.project)) throw new Error('Not a valid project name')
+  if (typeof o.project !== 'string' || !PROJECT.test(o.project)) throw new Error('Not a valid app name')
   const project = o.project
   if (op === 'list') return { op, project }
   if (op === 'remove') {
@@ -52,9 +52,9 @@ export const NOTIFY_KINDS: { type: NotifyType; label: string; what: string; owne
   { type: 'certificate_failed', label: 'Certificate renewal failed', what: "A custom domain's certificate couldn't be renewed and will run out.", owners: true },
   { type: 'attack_detected', label: 'Attack detected', what: "The routers' own limits started refusing an address that floods them.", owners: true },
   { type: 'server_full', label: 'Server’s disk nearly full', what: 'Less than a tenth of the server’s disk is left, or too little for a build.', owners: true },
-  { type: 'app_disk_full', label: 'An app’s disk nearly full', what: 'Less than a tenth of a project’s own disk is left, and again when it’s full. It says how to make it larger.', owners: true },
+  { type: 'app_disk_full', label: 'An app’s disk nearly full', what: 'Less than a tenth of an app’s own disk is left, and again when it’s full. It says how to make it larger.', owners: true },
   { type: 'backup_failed', label: 'Backup failed', what: 'The nightly backup wasn’t made, or the weekly test couldn’t open it.', owners: true },
-  { type: 'app_busy', label: 'Too many visitors', what: 'The server had no time for some visitors of an app and asked them to try again. At most every six hours for each project.', owners: true },
+  { type: 'app_busy', label: 'Too many visitors', what: 'The server had no time for some visitors of an app and asked them to try again. At most every six hours for each app.', owners: true },
   { type: 'overflow_failed', label: 'Other address doesn’t answer', what: 'Visitors went to an app’s other address in a busy moment, and it couldn’t answer. They wait in line on this server instead.', owners: true },
 ]
 /** Historical billing alerts have no settings or target in the VPS dashboard. */
@@ -197,7 +197,7 @@ export type Sent = { ok: true; messageId?: string } | { ok: false; error: string
 export type WebhookGroup = 'Deployments' | 'Install'
 export const WEBHOOK_GROUPS: { group: WebhookGroup; label: string }[] = [
   { group: 'Deployments', label: 'Deployments' },
-  { group: 'Install', label: 'The install (no project: sent to every webhook that asks)' },
+  { group: 'Install', label: 'The install (no app: sent to every webhook that asks)' },
 ]
 /** Kept in step with what the sender knows (crates/server/src/notify/words.rs `EVENTS`; crates/server/src/notify on a server). */
 export const WEBHOOK_EVENTS: { value: string; label: string; group: WebhookGroup; project: boolean }[] = [
@@ -256,7 +256,7 @@ export function checkWebhookInput(d: unknown): WebhookInput {
   if (o.projects === 'all') projects = 'all'
   else {
     const chosen = Array.isArray(o.projects) ? [...new Set(o.projects)] : []
-    if (!chosen.length || chosen.length > 200 || !chosen.every((p) => typeof p === 'string' && PROJECT.test(p))) throw new Error('Choose all projects, or at least one')
+    if (!chosen.length || chosen.length > 200 || !chosen.every((p) => typeof p === 'string' && PROJECT.test(p))) throw new Error('Choose all apps, or at least one')
     projects = (chosen as string[]).sort()
   }
   return { url, events, projects }

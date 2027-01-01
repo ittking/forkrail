@@ -12,7 +12,7 @@ import type { Role } from '../server/auth'
 import type { ActRequest, ActResult, ControlResult, DeployHookCreated, DeployHooksOp, DomainView, DomainsOp, FirewallOp, RedirectsOp, Renamed, RoutesOp, SchedulesOp } from '../server/control'
 import type { LineFilters, LogFilters, Member, Range } from './data/types'
 import { serverUsageDays } from './server-usage'
-import { DOMAIN_LOOKS, checkDomainsOp, validDomain } from './domains'
+import { DOMAIN_LOOKS, checkDomainsOp } from './domains'
 import { DB_LOOKS, type DatabaseDetail, type DbList, type DbOp, checkDbOp } from './databases'
 import { EDGE_CONFIG_LOOKS, type EdgeConfigDetail, type EdgeConfigOp, type EdgeConfigStore, type EdgeConfigVersion, checkEdgeConfigOp } from './edge-config'
 import { FILES_LOOKS, type FilesDetail, type FilesOp, type FilesStore, checkFilesOp } from './files'
@@ -25,7 +25,6 @@ import {
   NOTIFICATION_ID,
   WEBHOOK_ID,
   checkDeployHooksOp,
-  checkEmailInput,
   checkWebhookInput,
   cleanEmail,
   deployHookUrl,
@@ -105,7 +104,7 @@ export const fetchProject = createServerFn({ method: 'GET' })
  */
 export const fetchPreview = createServerFn({ method: 'GET' })
   .validator((d: { project: string; id?: string }) => ({
-    project: checked(d.project, PROJECT, 'project name'),
+    project: checked(d.project, PROJECT, 'app name'),
     id: d.id === undefined ? undefined : checked(d.id, DEPLOYMENT_ID, 'deployment id'),
   }))
   .handler(async ({ data }) => {
@@ -1276,7 +1275,7 @@ export const disconnectGitRepo = createServerFn({ method: 'POST' })
  */
 /** A new project's name, by the rules the control function holds it to too (crates/cli deploy.rs `check_project`). */
 function newName(name: unknown): string {
-  const project = checked(name, PROJECT, 'project name')
+  const project = checked(name, PROJECT, 'app name')
   const problem = projectNameProblem(project, [])
   if (problem) throw new Error(problem)
   return project
@@ -1331,7 +1330,7 @@ export const newProject = createServerFn({ method: 'POST' })
  */
 export const deleteProject = createServerFn({ method: 'POST' })
   .validator((d: { project: string; confirm: string }) => {
-    const project = checked(d.project, PROJECT, 'project name')
+    const project = checked(d.project, PROJECT, 'app name')
     if (d.confirm !== project) throw new Error(`type ${project} to delete it`)
     return { project }
   })
@@ -1507,38 +1506,6 @@ export const sendVerifyEmail = createServerFn({ method: 'POST' })
 export const verifyNotifyEmail = createServerFn({ method: 'POST' })
   .validator((d: { token: string }) => ({ token: typeof d.token === 'string' ? d.token.slice(0, 200) : '' }))
   .handler(async ({ data }) => (await notify()).verify(data.token))
-
-/** How the install sends email: an owner's to see and change. The SMTP password never comes back. */
-export const fetchEmailConfig = createServerFn({ method: 'GET' }).handler(async () => ({ now: Date.now(), config: await (await notify('owner')).emailConfig() }))
-
-export const saveEmailConfig = createServerFn({ method: 'POST' })
-  .validator((d: unknown) => checkEmailInput(d))
-  .handler(async ({ data }) => (await notify('owner')).saveEmail(data))
-
-function domainOf(d: { domain: string }) {
-  const domain = typeof d.domain === 'string' ? d.domain.trim().toLowerCase() : ''
-  if (!validDomain(domain)) throw new Error('Not a domain')
-  return { domain }
-}
-
-/** What SES says of the From address's domain (through the sender function). */
-export const fetchSesStatus = createServerFn({ method: 'GET' })
-  .validator(domainOf)
-  .handler(async ({ data }) => (await notify('owner')).sesStatus(data.domain))
-
-export const setupSes = createServerFn({ method: 'POST' })
-  .validator(domainOf)
-  .handler(async ({ data }) => ({ tokens: await (await notify('owner')).sesSetup(data.domain) }))
-
-/** A test email to `to`, or the owner's own verified address. */
-export const sendTestEmail = createServerFn({ method: 'POST' })
-  .validator((d: { to?: string }) => {
-    if (d.to === undefined || d.to === '') return { to: null }
-    const to = cleanEmail(d.to)
-    if (!to) throw new Error('Not an email address')
-    return { to }
-  })
-  .handler(async ({ data }) => (await notify('owner')).testEmail(data.to))
 
 /* ── a server's backups, an owner's ──────────────────────────── */
 
@@ -1884,8 +1851,6 @@ export const q = {
   /** The bell's: asked again every minute while the page is visible. */
   notifications: () => queryOptions({ queryKey: ['notifications'], queryFn: () => fetchNotifications(), refetchInterval: 60_000, refetchIntervalInBackground: false, staleTime: 30_000 }),
   notifyPrefs: () => queryOptions({ queryKey: ['notify-prefs'], queryFn: () => fetchNotifyPrefs() }),
-  emailConfig: () => queryOptions({ queryKey: ['email-config'], queryFn: () => fetchEmailConfig() }),
-  sesStatus: (domain: string) => queryOptions({ queryKey: ['ses-status', domain], queryFn: () => fetchSesStatus({ data: { domain } }), staleTime: 30_000, retry: false }),
   builds: () => queryOptions({ queryKey: ['builds-at-once'], queryFn: () => fetchBuilds(), refetchInterval: 10_000, refetchIntervalInBackground: false }),
   disk: (project: string) => queryOptions({ queryKey: ['disk', project], queryFn: () => fetchDisk({ data: { project } }) }),
   backups: () => queryOptions({ queryKey: ['backups'], queryFn: () => fetchBackups(), refetchInterval: (query) => (query.state.data?.working ? 2_000 : 60_000), refetchIntervalInBackground: false }),
