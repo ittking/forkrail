@@ -16,7 +16,6 @@ import { ROUTE_KINDS, type NextServer, type NextBuild, type NextRoute, type Next
 import { buildWarnings, useBuildLog } from '#/lib/build'
 import { bytes } from '#/lib/format'
 import { cn } from '#/lib/utils'
-import { onServer } from '#/lib/place'
 import { Button } from '#/components/ui/button'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '#/components/ui/input-group'
 import { Detail, Segmented, Tag } from './common'
@@ -63,7 +62,7 @@ export function NextOverview({ d, b, section }: { d: Deployment; b: NextBuild; s
   const { t } = useTranslation()
   const log = useBuildLog(d.id, d.hasBuildLog !== false)
   const warnings = log.data ? buildWarnings(log.data.lines) : []
-  const runtime = t(onServer ? 'deploy.appInSentence' : 'deploy.functionInSentence')
+  const runtime = t('deploy.appInSentence')
   const middleware = t(b.middleware?.runtime === 'nodejs' ? 'deploy.proxyInSentence' : 'deploy.middlewareInSentence')
   return section({
     id: 'next',
@@ -87,9 +86,9 @@ export function NextOverview({ d, b, section }: { d: Deployment; b: NextBuild; s
             </span>
           </Detail>
           <Detail label={t('nav.cache')}>
-            {b.ownCacheHandler ? t('deploy.ownCacheHandler') : t(onServer ? 'deploy.sharedAppCache' : 'deploy.sharedWorkerCache')}
+            {b.ownCacheHandler ? t('deploy.ownCacheHandler') : t('deploy.sharedAppCache')}
             <span className="block text-xs text-muted-foreground">
-              {b.ownCacheHandler ? t('deploy.ownCacheHandlerHint') : t(onServer ? 'deploy.routerCache' : 'deploy.regionalRouterCache')}
+              {b.ownCacheHandler ? t('deploy.ownCacheHandlerHint') : t('deploy.routerCache')}
             </span>
           </Detail>
           <Detail label={t('deploy.staticFiles')}>
@@ -97,7 +96,7 @@ export function NextOverview({ d, b, section }: { d: Deployment; b: NextBuild; s
               {b.staticFiles.files.toLocaleString('en-US')} · {bytes(b.staticFiles.bytes)}
             </span>
             <span className="block text-xs text-muted-foreground">
-              {b.staticFiles.throughFunction ? t('deploy.staticThroughRuntime', { count: b.staticFiles.throughFunction, runtime, middleware }) : t(onServer ? 'deploy.staticServerHint' : 'deploy.staticCloudHint')}
+              {b.staticFiles.throughFunction ? t('deploy.staticThroughRuntime', { count: b.staticFiles.throughFunction, runtime, middleware }) : t('deploy.staticServerHint')}
             </span>
           </Detail>
           <Detail label="next.config">
@@ -273,8 +272,8 @@ export function NextMiddleware({ b }: { b: NextBuild }) {
   const { t } = useTranslation()
   const m = b.middleware
   if (!m) return null
-  const runtime = t(onServer ? 'deploy.appInSentence' : 'deploy.functionInSentence')
-  const router = t(onServer ? 'deploy.routerInSentence' : 'deploy.routersInSentence')
+  const runtime = t('deploy.appInSentence')
+  const router = t('deploy.routerInSentence')
   const everything = m.matchers.length === 0 || m.matchers.some((x) => x.source === null && /^\^?\/\.\*\$?$/.test(x.regexp))
   return (
     <div>
@@ -325,7 +324,7 @@ export function NextImagesView({ b }: { b: NextBuild }) {
     <dl className="grid gap-x-6 gap-y-5 p-5 md:grid-cols-2">
       <Detail label={t('deploy.optimizer')}>
         {i.loader === 'default' ? t('deploy.nextOwnOptimizer') : t('deploy.projectImageLoader', { loader: i.loader })}
-        <span className="block text-xs text-muted-foreground">{i.loader === 'default' ? t(onServer ? 'deploy.imageApp' : 'deploy.imageFunction') : t('deploy.projectImageLoaderHint')}</span>
+        <span className="block text-xs text-muted-foreground">{i.loader === 'default' ? t('deploy.imageApp') : t('deploy.projectImageLoaderHint')}</span>
       </Detail>
       <Detail label={t('deploy.formats')}>
         {i.formats.length ? i.formats.map(FORMAT).join(', ') : t('deploy.originalImageFormats')}

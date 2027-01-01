@@ -1,21 +1,8 @@
-/*
- * The operator's Infrastructure page: each router's host metrics (as
- * `orbit routers` reads them), the accelerator, each region's functions and
- * their limit, the analytics box and certificates. Read-only calls only, and
- * only to orbit's own resources (fleet.ts).
- */
-
-import { LambdaClient, GetAccountSettingsCommand } from '@aws-sdk/client-lambda'
-import { CloudWatchClient, GetMetricStatisticsCommand } from '@aws-sdk/client-cloudwatch'
-
-import type { HostSeries, Infrastructure, Machine, Region, Router } from '../lib/data/types.ts'
-import { T4G } from '../lib/capacity.ts'
-import { REGION_PLACES } from '../lib/world.ts'
-import { HOME_REGION, cached, client } from './aws.ts'
+/* VPS host and service metrics from the local log store, plus the server's certificates. */
+import type { Infrastructure, Router } from '../lib/data/types.ts'
+import { cached } from './aws.ts'
 import { query } from './clickhouse.ts'
-import { diskGbMonth, machineHour } from './prices.ts'
-import { accelerator, machines, regions } from './fleet.ts'
-import { certificates, routesNow, settings } from './state.ts'
+import { certificates } from './state.ts'
 
 type Host = {
   router_region: string
@@ -99,7 +86,7 @@ async function services(): Promise<{ router: string; cgroup: string; cpu: number
        FROM orbit.host_metrics AS h
        WHERE h.time >= now() - INTERVAL 15 MINUTE AND h.name LIKE 'cgroup%'
          AND h.tags['cgroup'] LIKE '%.service'
-         AND (h.tags['cgroup'] LIKE '%orbit%' OR h.tags['cgroup'] LIKE '%amazon-ssm-agent%' OR h.tags['cgroup'] LIKE '%systemd-journald%')
+         AND (h.tags['cgroup'] LIKE '%orbit%' OR h.tags['cgroup'] LIKE '%systemd-journald%')
        GROUP BY router, cgroup, name
      ) AS s
      GROUP BY router, cgroup HAVING cpu > 0 OR mem > 0`,
@@ -111,62 +98,6 @@ async function traffic(): Promise<{ router_region: string; rps: number }[]> {
     `SELECT r.router_region AS router_region, sum(r.requests) / 900 AS rps
      FROM orbit.requests_1m AS r WHERE r.minute >= now() - INTERVAL 15 MINUTE GROUP BY router_region`,
   )
-}
-
-/**
- * Each region's functions: how many of its apps' are deployed there, how many
- * of the account's are running at once, and the most that may. That limit is a
- * region's own, and it's shared with whatever else the account runs there.
- */
-const lambda = cached(60_000, async () =>
-  Promise.all(
-    (await regions()).map(async (region) => {
-      const lc = client(LambdaClient, region)
-      const [account, functions, now10, peak, s] = await Promise.all([
-        lc.send(new GetAccountSettingsCommand({})),
-        // The apps' functions there, from the routing table. Not ListFunctions: it answers every
-        // function of the account with its environment variables, and this role has no business
-        // reading other workloads' secrets.
-        routesNow().then((routes) => {
-          const names = new Set<string>()
-          for (const d of Object.values(routes.deployments)) {
-            if (d.function && ((d.region ?? HOME_REGION) === region || (d.replicas && region in d.replicas))) names.add(d.function)
-          }
-          return names.size
-        }),
-        concurrency(region, 10 * 60_000, 60),
-        concurrency(region, 24 * 60 * 60_000, 3600),
-        settings().catch(() => null),
-      ])
-      return {
-        region: region as Region,
-        concurrencyNow: now10,
-        concurrencyPeak24h: peak,
-        limit: account.AccountLimit?.ConcurrentExecutions ?? 0,
-        functions,
-        codeBytes: account.AccountUsage?.TotalCodeSize,
-        codeLimitBytes: account.AccountLimit?.TotalCodeSize,
-        // Lambda has no API for it: what deploys were last refused, kept in the settings.
-        memoryLimitMb: s?.memory_limits?.[region],
-      }
-    }),
-  ),
-)
-
-/** The most of the account's functions running at once in the region over the window. */
-async function concurrency(region: string, windowMs: number, period: number) {
-  const end = new Date()
-  const res = await client(CloudWatchClient, region).send(
-    new GetMetricStatisticsCommand({
-      Namespace: 'AWS/Lambda',
-      MetricName: 'ConcurrentExecutions',
-      StartTime: new Date(end.getTime() - windowMs),
-      EndTime: end,
-      Period: period,
-      Statistics: ['Maximum'],
-    }),
-  )
-  return Math.max(0, ...(res.Datapoints ?? []).map((d) => d.Maximum ?? 0))
 }
 
 /**
@@ -187,44 +118,34 @@ const analytics = cached(60_000, async () => {
 })
 
 export async function infrastructure(): Promise<Infrastructure> {
-  const [hs, series, svc, tr, inst, acc, lam, an, certs] = await Promise.all([
+  const [hs, series, svc, tr, an, certs] = await Promise.all([
     hosts(),
     cpuSeries(),
     services(),
     traffic(),
-    machines().catch(() => new Map()),
-    accelerator().catch(() => null),
-    lambda().catch(() => []),
     analytics().catch(() => null),
     certificates().catch(() => []),
   ])
-  const routers: Router[] = hs.map((h) => {
-    const i = inst.get(h.router)
+  const routers = hs.map((h): Router => {
     const all = svc.filter((s) => s.router === h.router)
     // Only what runs all the time: a service is in every reading, a timer's job in one or two.
     const most = Math.max(0, ...all.map((s) => s.samples))
     const mine = all.filter((s) => s.samples >= most / 2)
     const blue = mine.filter((s) => s.cgroup.includes('orbit-router@blue')).reduce((a, s) => a + s.cpu, 0)
     const green = mine.filter((s) => s.cgroup.includes('orbit-router@green')).reduce((a, s) => a + s.cpu, 0)
-    const pts: HostSeries[] = series.filter((s) => s.router === h.router).map((s) => ({ t: s.t, cpu: s.cpu * 100, mem: 0, rps: 0, netMbps: 0 }))
+    const pts = series.filter((s) => s.router === h.router).map((s) => ({ t: s.t, cpu: s.cpu * 100 }))
     const name = (c: string) => c.replace(/^.*\//, '').replace(/\.service$/, '').replace(/\\x40/g, '@')
     return {
-      region: h.router_region as Region,
+      region: h.router_region,
       instance: h.router,
-      type: i?.type ?? '',
-      ip: i?.ip ?? '',
       color: green > blue ? 'green' : 'blue',
-      version: '',
       uptimeS: h.uptime,
       cpuPct: h.cpu_busy * 100,
       memPct: (1 - h.mem_available / Math.max(1, h.mem_total)) * 100,
       load: [h.load1, h.load5, h.load15],
       rps: tr.find((t) => t.router_region === h.router_region)?.rps ?? 0,
-      tunnels: h.tcp_established,
-      workers: 0,
-      certs: certs.length,
-      dial: acc?.dials.get(h.router_region)?.dial ?? 100,
-      healthy: Date.now() - h.latest < 2 * 60_000 && (acc?.dials.get(h.router_region)?.healthy ?? true),
+      tcpConnections: h.tcp_established,
+      healthy: Date.now() - h.latest < 2 * 60_000,
       series: pts,
       services: mine
         .map((s) => ({ name: name(s.cgroup), cpuPct: s.cpu * 100, memMb: s.mem / 1048576 }))
@@ -232,13 +153,10 @@ export async function infrastructure(): Promise<Infrastructure> {
       diskPct: (h.disk_used / Math.max(1, h.disk_total)) * 100,
       netInMbps: (h.rx * 8) / 1e6,
       netOutMbps: (h.tx * 8) / 1e6,
-    } as Router
+    }
   })
   return {
     routers,
-    accelerator: acc
-      ? { name: acc.name, ips: acc.ips, ports: acc.ports, healthCheck: acc.healthCheck, status: acc.status }
-      : { name: 'orbit', ips: [], ports: '', healthCheck: '', status: 'in-progress' },
     analytics: {
       ok: !!an,
       version: an ? `ClickHouse ${an.version}` : 'ClickHouse',
@@ -248,24 +166,6 @@ export async function infrastructure(): Promise<Infrastructure> {
       totalRows: an?.total_rows ?? 0,
       lagS: an?.lag_s ?? null,
     },
-    lambda: lam,
     certificates: certs,
-    machines: [...inst.values()].filter((m) => m.state === 'running').map(machineView),
-    regionOptions: Object.keys(REGION_PLACES).map((region) => ({ region, hourly: machineHour('t4g.small', region) })),
-  }
-}
-
-/** A machine with the sizes of its family it could move to (t4g, the one priced here), smallest first. */
-function machineView(m: { id: string; region: string; name: string; type: string; diskGb: number | null }): Machine {
-  const [family] = m.type.split('.')
-  return {
-    id: m.id,
-    region: m.region,
-    name: m.name,
-    type: m.type,
-    diskGb: m.diskGb,
-    hourly: machineHour(m.type, m.region),
-    diskGbMonth: diskGbMonth(m.region),
-    sizes: family === 't4g' ? T4G.map((t) => ({ ...t, hourly: machineHour(t.type, m.region) })) : [],
   }
 }

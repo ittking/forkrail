@@ -1,6 +1,6 @@
 //! `orbit protection …` and `orbit curl`: a project's deployment protection
 //! (protection.rs). Signed in, each op goes
-//! through the dashboard's API as you; with `--aws`, straight to the install.
+//! through the dashboard's API when signed in, or directly on the VPS.
 
 use anyhow::{Context, Result, bail};
 use clap::{Subcommand, ValueEnum};
@@ -78,7 +78,7 @@ pub enum ProtectionCommand {
         scope: ScopeArg,
     },
     /// Give the install its signing key (`--rotate`: a new one) and the dashboard's address.
-    /// With `--aws` only.
+    /// Run on the VPS as root.
     Setup {
         /// The dashboard's origin, `https://orbit-web.example.com`.
         #[arg(long)]
@@ -176,7 +176,7 @@ pub async fn run(via: Via<'_>, command: ProtectionCommand) -> Result<()> {
             eprintln!("==> projects without settings of their own: {}", ProtectionScope::from(scope).name());
         }
         ProtectionCommand::Setup { login, rotate } => {
-            let Via::Aws(ctx) = via else { bail!("setting up the signing key needs the install's AWS credentials: add --aws") };
+            let Via::Aws(ctx) = via else { bail!("set up the signing key on your Orbit VPS as root") };
             let said = protection::setup(ctx, login, rotate).await?;
             eprintln!("==> {}", json!(said));
         }

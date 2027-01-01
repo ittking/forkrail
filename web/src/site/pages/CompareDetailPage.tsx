@@ -157,7 +157,7 @@ export function CompareDetailPage({ slug }: { slug?: string }) {
 
       {/* Which one fits */}
       <FrameSection>
-        <SectionIntro eyebrow={tx("Which one fits")} title={tx("An honest recommendation.")} lead={tx(`Both are good choices. Here is when each one is the better pick.`)} />
+        <SectionIntro eyebrow={tx("Which one fits")} title={tx("Which workflow fits your team?")} lead={tx(`Decide how much of the server and deployment process your team wants to operate.`)} />
       </FrameSection>
       <FrameSection inner="p-0">
         <div className="grid grid-cols-1 md:grid-cols-2">
@@ -184,11 +184,11 @@ export function CompareDetailPage({ slug }: { slug?: string }) {
         <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
           <div>
             <h2 className="font-heading text-2xl text-foreground">{tx("Try it with the repo you already have.")}</h2>
-            <p className="mt-2 text-[15px] text-muted-foreground">{tx("Free and open source, in your own AWS account.")}</p>
+            <p className="mt-2 text-[15px] text-muted-foreground">{tx("Install open-source Orbit on your own VPS.")}</p>
           </div>
           <div className="flex flex-wrap gap-3">
             <Button asChild size="lg" className="group h-11 px-5 text-[14px]">
-              <Link to="/docs/quickstart">
+              <Link to="/docs/server">
                 {tx("Get started")}
                 <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
               </Link>

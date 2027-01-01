@@ -1,7 +1,7 @@
 //! `orbit queues …` and `orbit workflows …`: a project's queue topics and workflow runs, as
 //! the dashboard's Workflows page shows them, and its Send again, Cancel run and Run again
-//! (jobs.rs). Signed in, each op goes through the dashboard's API as you (`POST jobs`); with
-//! `--aws`, straight to the install.
+//! (jobs.rs). Signed in, each op goes through the dashboard's API as you (`POST jobs`). On the VPS it can also
+//! run directly.
 
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};

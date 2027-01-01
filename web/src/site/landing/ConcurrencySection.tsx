@@ -18,7 +18,7 @@ function Side({ shared }: { shared: boolean }) {
     <div className={cn('group/side relative px-5 py-10 sm:px-10 sm:py-12', !shared && 'border-b border-border lg:border-r lg:border-b-0')}>
       <div className="flex items-baseline justify-between gap-4">
         <div className={cn('font-mono text-[11.5px] font-medium tracking-[0.08em] uppercase', shared ? 'text-signal-ink' : 'text-subtle')}>
-          {shared ? tx('On orbit') : tx('Typical serverless')}
+          {shared ? tx('Concurrent requests') : tx('One request per worker')}
         </div>
         <div className="font-mono text-[11.5px] text-subtle">{tx("10 requests, same moment")}</div>
       </div>
@@ -41,7 +41,7 @@ function Side({ shared }: { shared: boolean }) {
                 <rect key={i} x={336 + (i % 5) * 19} y={i < 5 ? 103 : 125} width="9" height="9" rx="1.5" fill="var(--signal-mark)" />
               ))}
               <text x="379" y="165" textAnchor="middle" className="fill-signal-ink font-mono text-[10px]">
-                {tx("1 function")}
+                {tx("1 worker")}
               </text>
             </g>
           </g>
@@ -55,24 +55,12 @@ function Side({ shared }: { shared: boolean }) {
               </g>
             ))}
             <text x="380" y={y(4) + 14} className="fill-subtle font-mono text-[10px]">
-              {tx("10 functions")}
+              {tx("10 workers")}
             </text>
           </g>
         )}
       </svg>
 
-      <dl className="mt-8 grid grid-cols-3 border-t border-border">
-        {[
-          [shared ? '1' : '10', tx('functions running')],
-          [shared ? '1' : '10', tx('functions billed')],
-          [shared ? '1' : '≤ 10', tx('cold starts')],
-        ].map(([n, label], i) => (
-          <div key={label} className={cn('pt-5', i > 0 && 'border-l border-border pl-4 sm:pl-6')}>
-            <dd className={cn('display-num text-[2.1rem] leading-none', shared ? 'text-foreground' : 'text-subtle')}>{n}</dd>
-            <dt className="mt-2 text-[12.5px] text-muted-foreground">{label}</dt>
-          </div>
-        ))}
-      </dl>
     </div>
   )
 }
@@ -84,8 +72,8 @@ export function ConcurrencySection() {
       <FrameSection>
         <SectionIntro
           eyebrow={tx("Concurrent compute")}
-          title={tx("Ten requests at once. One function billed.")}
-          lead={tx("On most serverless platforms, each request that arrives at the same time starts a function of its own, and every one is billed while it waits. orbit sends up to ten requests to the same warm function, so an API that mostly waits on a database or another API pays for one.")}
+          title={tx("One warm worker can handle concurrent requests.")}
+          lead={tx("When a worker can handle requests concurrently, overlapping calls can share the same process. This is useful when an API spends much of its time waiting for a database or another service.")}
         />
       </FrameSection>
       <FrameSection inner="p-0">
@@ -95,10 +83,10 @@ export function ConcurrencySection() {
         </div>
         <div className="border-t border-border px-5 py-5 sm:px-10">
           <Link
-            to="/docs/concurrent-compute"
+            to="/docs/functions"
             className="group inline-flex items-center gap-1.5 text-sm font-medium text-signal-ink transition-opacity hover:opacity-80"
           >
-            {tx("How concurrent compute works")}
+            {tx("Configure app processes")}
             <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
           </Link>
         </div>

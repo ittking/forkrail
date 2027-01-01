@@ -6,7 +6,7 @@ type Key = keyof typeof catalog
 type Values = Record<string, string>
 type Notice = Pick<Notification, 'type' | 'title' | 'body' | 'project'>
 
-// Match only literal templates from words.rs and lib.mjs. The stored fields
+// Match only literal templates from words.rs. The stored fields
 // can contain arbitrary user text. Keep opaque captures unchanged.
 const templates = new Map(Object.entries(catalog).map(([key, [english]]) => [key, english.split(/{{([a-z]+)}}/i)]))
 
@@ -37,7 +37,6 @@ function endsWith(text: string, suffix: string): [string, string] {
   return text.endsWith(suffix) ? [text.slice(0, -suffix.length), suffix] : [text, '']
 }
 
-const months = ['month1', 'month2', 'month3', 'month4', 'month5', 'month6', 'month7', 'month8', 'month9', 'month10', 'month11', 'month12', 'thisMonth'] as const
 const steps = ['stepPreparing', 'stepInstalling', 'stepBuilding', 'stepPackaging', 'stepPublishing'] as const
 
 export function localizeNotice(n: Notice, t: TFunction, language: string): Pick<Notice, 'title' | 'body'> {
@@ -115,7 +114,7 @@ export function localizeNotice(n: Notice, t: TFunction, language: string): Pick<
       const attack = (values: Values) => /^(?:[\d,]+)$/.test(values.refused) && (!values.addresses || /^\d+$/.test(values.addresses)) && (!values.blocked || /^, and blocked \d+$/.test(values.blocked))
         ? { ...values, blocked: part('attackBlocked', values.blocked) }
         : null
-      for (const key of ['attackSeveralServer', 'attackSeveralCloud', 'attackServer', 'attackCloud'] as const) {
+      for (const key of ['attackSeveralServer', 'attackServer'] as const) {
         const candidate = render('attackTitle', key, attack)
         if (candidate && candidate.body !== body) { result = candidate; break }
         result = candidate ?? result
@@ -155,79 +154,6 @@ export function localizeNotice(n: Notice, t: TFunction, language: string): Pick<
       break
     case 'backup_failed':
       result = render('backupTitle', 'backupBody', (v) => v.reason && !v.reason.startsWith(': ') ? null : { ...v, reason: diagnostic(v.reason) })
-      break
-    case 'budget_reached': {
-      const projectBudget = (v: Values) => {
-        const paused = match('projectBudgetPaused', v.next, v)
-        const warned = match('projectBudgetWarning', v.next, v)
-        return !paused && !warned ? null : { ...v, month: phrase(months, v.month), next: say(paused ? 'projectBudgetPaused' : 'projectBudgetWarning', v) }
-      }
-      const teamBudget = (v: Values) => {
-        const next = phrase(['teamBudgetPaused', 'teamBudgetWarning'], v.next)
-        return next === v.next ? null : { ...v, month: phrase(months, v.month), next }
-      }
-      result = render('projectBudgetReached', 'projectBudgetBody', projectBudget, project) ??
-        render('projectBudgetPercent', 'projectBudgetBody', projectBudget, project) ??
-        render('teamBudgetReached', 'teamBudgetBody', teamBudget) ??
-        render('teamBudgetPercent', 'teamBudgetBody', teamBudget)
-      break
-    }
-    case 'project_paused': {
-      const pause = (v: Values, titleValues: Values) => {
-        const [reason, guard] = endsWith(v.reason, catalog.pausedByGuard[0])
-        const team = match('pausedTeamReason', reason)
-        const own = match('pausedProjectReason', reason)
-        const other = phrase(['pausedOtherReason'], reason)
-        if (!team && !own && other === reason) return null
-        const cause = v.cause ? match('pausedCause', v.cause) : null
-        if (v.cause && !cause) return null
-        let projects = v.projects ?? ''
-        const count = /^\d+$/.test(titleValues.count) ? Number(titleValues.count) : 0
-        if (count > 6) {
-          const remaining = String(count - 6)
-          const [shown, more] = endsWith(projects, ` and ${remaining} more`)
-          if (!more) return null
-          projects = say('pausedMore', { projects: shown, remaining })
-        }
-        return {
-          ...v,
-          projects,
-          reason: (team ? say('pausedTeamReason', team) : own ? say('pausedProjectReason', own) : other) + phrase(['pausedByGuard'], guard),
-          cause: cause ? say('pausedCause', cause) : '',
-        }
-      }
-      result = render('pausedTitle', 'pausedBody', pause, project) ?? render('pausedManyTitle', 'pausedManyBody', pause)
-      break
-    }
-    case 'spend_fast': {
-      const detailed = render('fastTitle', 'fastBodyWithCause', undefined, project)
-      result = detailed && detailed.body !== body ? detailed : render('fastTitle', 'fastBody', undefined, project)
-      break
-    }
-    case 'spend_blind': {
-      result = render('billTitle', 'billBody', (v) => ({ ...v, date: phrase(['yesterday'], v.date) })) ??
-        render('staleTitle', 'staleBody') ??
-        render('uncountedTitle', 'uncountedBody', undefined, project)
-      const region = match('blindTitle', title)
-      if (region) {
-        // The two fallback regions are intentionally different in the producer.
-        const shown = match('blindBody', body, { region: region.region === 'a router' ? 'one region' : region.region })
-        let extra = shown?.extra ?? ''
-        let minutes = ''
-        const duration = /^ for \d+ minutes/.exec(extra)
-        if (duration) {
-          minutes = part('blindMinutes', duration[0])
-          extra = extra.slice(duration[0].length)
-        }
-        const error = extra ? match('blindError', extra) : null
-        result = { title: say('blindTitle', region), body: shown && (!extra || error) ? say('blindBody', { ...shown, extra: minutes + (error ? say('blindError', error) : '') }) : body }
-      }
-      const bill = match('billTitle', title)
-      if (bill?.date === 'yesterday' && result) result.title = say('billTitle', { date: say('yesterday') })
-      break
-    }
-    case 'budget_raised':
-      result = render('raisedTitle', 'raisedBody', (v) => ({ ...v, month: phrase(months, v.month) }))
       break
   }
 

@@ -1,7 +1,6 @@
 // orbit-image: Image Optimization's resizer (Vercel's `/_vercel/image`). The router checks each
 // request as Vercel does (crates/common/src/images.rs), keeps what this makes, and invokes it only
-// on a miss: it's never reachable from the internet (deploy/install/image.yaml lets the routers'
-// role alone invoke it). Given a source and what to make of it, it resizes and re-encodes it as
+// on a miss. Only the router can invoke it. It resizes and re-encodes the image as
 // Next.js's optimizer does, which Vercel's follows: turned by its EXIF orientation, scaled to the
 // width without enlarging, AVIF quality scaled to look like WebP's, PNG to a palette. What Vercel
 // doesn't optimize (anything but JPEG, PNG and WebP, and animations) is passed on as it is.
@@ -171,8 +170,8 @@ export async function transform(buffer, { width, quality, type }) {
 // The fetch elsewhere goes anywhere on the internet, never to this machine or a private network:
 // the Lambda runtime API listens on 127.0.0.1:9001 over plain HTTP. Every name is resolved here,
 // refused if any of its addresses is private, and connected to at the address checked, so a name
-// can't change its answer in between (deploy/screenshot's guard, pinned). The ranges match the
-// notifier's webhook guard (deploy/notify/lib.mjs), IPv6 embeddings included: an address written
+// can't change its answer in between (the previous preview service's guard, pinned). The ranges match the
+// notifier's webhook guard (crates/server/src/notify/mod.rs), IPv6 embeddings included: an address written
 // as IPv6 is checked as the IPv4 address it stands for.
 const privateV4 = (a, b, c) =>
   a === 0 || a === 10 || a === 127 || a >= 224 ||

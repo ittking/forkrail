@@ -7,8 +7,7 @@
  */
 
 export type Region = 'us-east-1' | 'us-west-1'
-/** `static`: a website with no function, its files served by the routers. */
-/** The Lambda runtime a deployment runs on (`provided.al2023`: a Go or Rust program), or `static` for a site with no function. */
+/** Deployment runtime identifier. `provided.al2023` identifies a native binary and `static` a file-only site. */
 export type Runtime = 'python3.12' | 'python3.13' | 'python3.14' | 'nodejs22.x' | 'nodejs24.x' | 'provided.al2023' | 'static'
 export type Target = 'production' | 'preview'
 /** Where an environment variable applies. */
@@ -208,7 +207,7 @@ export type Deployment = {
   memoryMb: number
   maxDurationS: number
   concurrent: boolean
-  /** Lambda version per region. */
+  /** Published deployment version per region, where recorded. */
   versions: Partial<Record<Region, string>>
   packageBytes: number
   /** The preview this was promoted from, if any. */
@@ -333,12 +332,6 @@ export type FunctionSettings = {
   keepWarm: import('../next').KeepWarm
   /** Where its functions run. Absent from a server older than function regions. */
   regions?: RegionSettings
-  /**
-   * The most memory the AWS account lets a function have where this project runs, when that's
-   * less than orbit asks for (a new account starts at 512 MB): deployments get at most this
-   * until AWS raises it. Null or absent when there's no such limit.
-   */
-  memoryLimitMb?: number | null
   /**
    * On a server of one's own: the most copies of a deployment that run at once (null: one for each
    * processor), which applies within seconds, the size of the disk its apps keep files on (null:
@@ -572,123 +565,6 @@ export type Observability = {
 
 export type Range = '1h' | '24h' | '7d'
 
-/** What a usage item is measured in. Fixed items are measured in days; a `mixed` one adds up different things, so only its cost says anything. */
-export type UsageUnit = 'gb-hours' | 'invocations' | 'gb' | 'days' | 'requests' | 'images' | 'operations' | 'mixed'
-
-/** One project's part of a usage item, month to date. */
-export type ProjectUsage = { project: string; quantity: number; usd: number }
-
-/**
- * What an item is made of, when it's opened: a fixed item's machines, disks
- * and addresses; a transfer item's destinations. The parts add up to the item.
- */
-export type UsagePart = {
-  label: string
-  detail?: string
-  /** The price in words: "$0.005 an hour". */
-  rate?: string
-  /** How much was used, in the item's unit; a fixed part has none. */
-  quantity?: number
-  /** How much was used in the part's own words, where its unit isn't the item's: "12,300 requests". */
-  used?: string
-  /** A fixed part's cost for the whole month. */
-  monthly?: number
-  /** Month to date. */
-  usd: number
-}
-
-/**
- * One line of the bill, named for what it does, not for what runs it: function
- * duration, data transfer, request routing. Usage items grow with traffic and
- * split by project; fixed items cost the same every day and are shared.
- */
-export type UsageItem = {
-  key: string
-  label: string
-  group: 'functions' | 'transfer' | 'content' | 'storage' | 'database' | 'platform'
-  fixed: boolean
-  unit: UsageUnit
-  /** The price in words: "$0.048 per GB-hour". */
-  rate: string
-  /** One plain line on what it is. */
-  about: string
-  /** Month to date. */
-  quantity: number
-  usd: number
-  /** Per day of `Usage.days`; zero for days that haven't come. */
-  daily: number[]
-  dailyQuantity: number[]
-  /** Biggest first; empty for fixed items. */
-  projects: ProjectUsage[]
-  /**
-   * What the item would have come to with concurrent compute off, a worker for every
-   * request, the way functions are usually billed. Only function duration and
-   * invocations have it, and only when there is something to compare.
-   */
-  alone?: { quantity: number; usd: number }
-  parts?: UsagePart[]
-  /** A fixed item's price for the whole month, when what's running is known. */
-  monthly?: number
-}
-
-/** Environment scope for usage filtering. */
-export type UsageEnv = 'all' | 'production' | 'preview'
-
-/** Query parameters for fetching a billing period / date range from the server. */
-export type UsagePeriodQuery = {
-  /** Calendar month (`YYYY-MM`), rolling window (`7d`, `14d`, `30d`), or `custom` with `from`/`to`. Omitted = current billing month. */
-  period?: string
-  /** Custom range start (`YYYY-MM-DD`, UTC, inclusive). */
-  from?: string
-  /** Custom range end (`YYYY-MM-DD`, UTC, inclusive). */
-  to?: string
-}
-
-/** Query parameters for filtering the Usage page. */
-export type UsageQuery = UsagePeriodQuery & {
-  /** Environment filter (`all` when omitted). */
-  env?: UsageEnv
-  /** Selected project ids (empty/omitted = all projects). */
-  projects?: string[]
-}
-
-/**
- * Compact per-(project, env, item) daily metered usage carried on a period's
- * `Usage` response so selecting projects or Production/Preview filters
- * instantaneously on the client with zero extra server or ClickHouse calls.
- * `env: 'all'` marks items split by project but not environment (e.g. live S3 storage).
- */
-export type UsageSlice = {
-  project: string
-  env: 'production' | 'preview' | 'all'
-  item: string
-  dailyQuantity: number[]
-  daily: number[]
-}
-
-/** Per-(project, env) "without concurrent compute" totals for savings tooltips when filtered. */
-export type UsageAloneSlice = {
-  project: string
-  env: 'production' | 'preview'
-  durationGbHours: number
-  invocations: number
-}
-
-/** One project's metered usage across all items in the selected period and environment. */
-export type UsageProjectBreakdown = {
-  project: string
-  usd: number
-  functionsUsd: number
-  transferUsd: number
-  otherUsd: number
-  productionUsd: number
-  previewUsd: number
-  /** Daily metered cost aligned to `Usage.days`. */
-  daily: number[]
-  /** Non-zero items for this project, costliest first. */
-  items: { key: string; label: string; group: UsageItem['group']; unit: UsageUnit; quantity: number; usd: number }[]
-}
-
 /** A server of one's own as it's doing now (server/this-server.ts): shares over the last quarter of an hour, sizes in bytes. */
 export type ServerNow = {
   cpuPct: number
@@ -722,141 +598,30 @@ export type ServerRoom = {
 /** What `orbit server doctor` finds (crates/cli/src/doctor.rs in ittking/orbit). `at` is in seconds. */
 export type CheckUp = { at: number; version: string; found: { level: 'ok' | 'note' | 'fail'; name: string; said: string; todo?: string }[] }
 
-export type Usage = {
-  /** The period start and end (ms, UTC). */
-  from: number
-  to: number
-  daysInMonth: number
-  /** When costs start counting: the period's start, or the first day with traffic in the first month. */
-  since: number
-  /** The start of every day of the period (UTC); for the current month, days to come are included. */
-  days: number[]
-  /** At list price: the free allowances are taken off apart (`free`). */
-  items: UsageItem[]
-  /** The free allowances these projects got this month, each taken off the items it covers. */
-  free?: FreeAllowance[]
-  /** Whether the rest of the account's use could be read: when it couldn't, it's taken as none. */
-  freeKnown?: boolean
-  /** The tax the account's bill adds, as a share of what it charges (0.149), when it could be read. */
-  taxRate?: number
-  /** What the account's own bill has for the month so far, before tax: everything in the account, not only orbit. */
-  accountUsd?: number
-  /** Whether the selected period is the current billing month (shows pace & team budget). */
-  isCurrentMonth?: boolean
-  /** Whether the selected period has already ended (no partial "today" bar). */
-  complete?: boolean
-  /** Active environment filter. */
-  env?: UsageEnv
-  /** Active project filter (empty when all projects are included). */
-  selectedProjects?: string[]
-  /** Every project with metered cost in this period & environment (before project filtering), for the project picker. */
-  allProjects?: { project: string; usd: number }[]
-  /** Metered usage total across all projects & environments in this period, for share context when scoped. */
-  allUsageUsd?: number
-  /** The fixed cost and the platform's own use, shared by every project: excluded when scoped to specific projects or an environment. */
-  sharedFixedUsd?: number
-  /** Per-project metered breakdown for the selected scope, costliest first. */
-  projects?: UsageProjectBreakdown[]
-  /** Compact per-(project, env, item) daily slices for instant client-side filtering. */
-  slices?: UsageSlice[]
-  /** Per-(project, env) "without concurrent compute" totals for instant client-side savings calculation. */
-  aloneSlices?: UsageAloneSlice[]
-}
-
-/** What a free allowance is counted in. */
-export type AllowanceUnit = 'gb-hours' | 'invocations' | 'requests' | 'gb' | 'hours' | 'alarms' | 'metrics' | 'checks' | 'gb-months'
-
-/**
- * Some use is free every month. It's the account's: the bill takes it off the
- * month's first use, whoever's it is, so these projects get their share of
- * each day's use until it runs out, and whatever else runs in the account
- * gets the rest.
- */
-export type FreeAllowance = {
-  key: string
-  label: string
-  /** How much is free, in words: "400,000 GB-seconds a month". */
-  about: string
-  unit: AllowanceUnit
-  /** Free a month, in `unit`. */
-  limit: number
-  /** These projects' use so far, free or not. */
-  used: number
-  /** How much of that was free. */
-  free: number
-  /** What the rest of the account had of it so far; null when that couldn't be read. */
-  others: number | null
-  /** What's still unused this month. */
-  left: number
-  /** Taken off so far, in dollars, and by day of `Usage.days`. */
-  usd: number
-  daily: number[]
-  /** What it takes off the bill's items so far, by their key. */
-  byItem: Record<string, number>
-  /** What it should take off this month at the pace so far. */
-  monthUsd: number
-}
-
-export type HostSeries = { t: number; cpu: number; mem: number; rps: number; netMbps: number }
-
 export type Router = {
-  region: Region
+  region: string
   instance: string
-  type: string
-  ip: string
   color: 'blue' | 'green'
-  version: string
   uptimeS: number
   cpuPct: number
   memPct: number
   load: [number, number, number]
   rps: number
-  tunnels: number
-  workers: number
-  certs: number
-  dial: number
+  tcpConnections: number
   healthy: boolean
-  diskPct?: number
-  netInMbps?: number
-  netOutMbps?: number
-  series: HostSeries[]
+  diskPct: number
+  netInMbps: number
+  netOutMbps: number
+  series: { t: number; cpu: number }[]
   services: { name: string; cpuPct: number; memMb: number }[]
 }
 
 export type Infrastructure = {
   routers: Router[]
-  accelerator: { name: string; ips: string[]; ports: string; healthCheck: string; status: 'deployed' | 'in-progress' }
-  /** `ok` is false when the store didn't answer: the figures are then empty, not zero. */
+  /** `ok` is false when the local log store did not answer. */
   analytics: { ok: boolean; version: string; diskUsedGb: number; diskGb: number; storedGb: number; totalRows: number; lagS: number | null }
-  /**
-   * One entry per region: the limit on functions running at once is a region's, and so is the count deployed.
-   * `codeBytes` is the account's function code stored there and `codeLimitBytes` what it may store (absent when not read).
-   * `memoryLimitMb` is the most memory one function may have there, when the account allows less than orbit asks for (a new account).
-   */
-  lambda: { region: Region; concurrencyNow: number; concurrencyPeak24h: number; limit: number; functions: number; codeBytes?: number; codeLimitBytes?: number; memoryLimitMb?: number }[]
   certificates: { name: string; domains: number; expiresAt: number; issuer: string }[]
-  /** The install's machines (routers, the analytics box), with the sizes each could move to and their price. */
-  machines?: Machine[]
-  /** Regions a router could be added in, with a router machine's (t4g.small) hour there; null where it isn't priced. */
-  regionOptions?: { region: string; hourly: number | null }[]
 }
-
-/** A machine the install runs, as the Capacity tab shows it. `hourly` is null where the price table has no figure. */
-export type Machine = {
-  id: string
-  region: string
-  /** Its `Name` tag: orbit-router, orbit-analytics. */
-  name: string
-  type: string
-  diskGb: number | null
-  hourly: number | null
-  /** A gp3 disk's GB for a month in its region. */
-  diskGbMonth: number | null
-  /** The sizes of its family it could be, smallest first, its own among them. */
-  sizes: MachineSize[]
-}
-
-export type MachineSize = { type: string; vcpu: number; memGb: number; hourly: number | null }
 
 /**
  * The Infrastructure page's Live traffic tab: public requests over the last
@@ -899,8 +664,7 @@ export type SharedEnvVar = EnvVar & { projects: string[] }
 export type Team = {
   slug: string
   name: string
-  /** Where the team's apps run: the team's own AWS account, or orbit's (later). */
-  hosting: { /** `server`: a server of one's own (server/place.ts). */ kind: 'own-aws' | 'server' | 'orbit-cloud'; profile: string; regions: Region[] }
+  hosting: { kind: 'server' }
   createdAt: number
 }
 

@@ -33,7 +33,6 @@ import { ago, bytes, compactFor, dateTime, useNow } from '#/lib/format'
 import { changesProjects, useRole } from '#/lib/roles'
 import { cn } from '#/lib/utils'
 import { askDrains, q } from '#/lib/api'
-import { say } from '#/lib/place'
 import {
   DRAINS_DOCS,
   ENVIRONMENTS,
@@ -603,7 +602,7 @@ function DrainEditor({ project, drain, onClose, onSaved }: { project: string; dr
           </Step>
         </form>
         <SheetFooter className="flex-row items-center justify-between gap-3 border-t bg-muted/40 px-6 py-4">
-          <p className={cn('min-w-0 text-xs text-muted-foreground', tried && problem && 'text-error')}>{tried && problem ? problem : drain ? say(t('workflow.changesReachRouters'), t('workflow.changesTakeEffect')) : t('workflow.testAfterAdding')}</p>
+          <p className={cn('min-w-0 text-xs text-muted-foreground', tried && problem && 'text-error')}>{tried && problem ? problem : drain ? t('workflow.changesTakeEffect') : t('workflow.testAfterAdding')}</p>
           <div className="flex shrink-0 gap-2">
             <Button type="button" variant="outline" onClick={onClose} disabled={working}>
               {t('workflow.cancel')}

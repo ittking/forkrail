@@ -3,7 +3,7 @@
 //! Configuration (environment variables):
 //! - `ORBIT_LISTEN`: plain HTTP for the tester (load tests, the default pool), default
 //!   `127.0.0.1:8080`: this machine only, whatever its firewall lets through. A test router
-//!   reached from the tester's own machine sets `0.0.0.0:8080` (`deploy/aws/router-init.sh`), and
+//!   reached from the tester's own machine sets `0.0.0.0:8080` (`deploy/server/setup.sh`), and
 //!   its security group opens it to the tester's IP only
 //! - `ORBIT_TLS_LISTEN`: HTTPS for everyone, e.g. `0.0.0.0:443`; off by default. TLS 1.2 and
 //!   1.3, h2 and http/1.1, with the base domain's wildcard certificate (see `certs.rs`). It starts
@@ -75,7 +75,7 @@
 //!   process's own and logged with entry `schedule`. The tester's port takes a message from this
 //!   machine at `POST /_orbit/schedule-run`, for tests
 //! - `ORBIT_QUEUE_URL`: Queues' SQS queue (`orbit-queue`, see `queue.rs` and
-//!   `deploy/install/queues.yaml`), with `ORBIT_QUEUE_BUCKET` (bodies over 192 KB),
+//!   `crates/server/src/setup.rs`), with `ORBIT_QUEUE_BUCKET` (bodies over 192 KB),
 //!   `ORBIT_QUEUE_TABLE` (idempotency keys, default `orbit-queue`) and
 //!   `ORBIT_QUEUE_SCHEDULER_ROLE` (the role Scheduler puts messages due later on the queue as);
 //!   `ORBIT_QUEUE=memory` keeps all of it in the process instead, for tests. Unset refuses apps'
@@ -83,7 +83,7 @@
 //!   queue's region, so `maxConcurrency` is counted in one place); `ORBIT_QUEUE_POLLERS` (2)
 //!   long polls at once and `ORBIT_QUEUE_INFLIGHT` (1000) deliveries at once, at most
 //! - `ORBIT_WORKFLOW_TABLE`: Workflows' DynamoDB table (`orbit-workflows`, see `workflow.rs`
-//!   and `deploy/install/queues.yaml`), in this router's region or `ORBIT_WORKFLOW_REGION`;
+//!   and `crates/server/src/setup.rs`), in this router's region or `ORBIT_WORKFLOW_REGION`;
 //!   `ORBIT_QUEUE=memory` keeps it in the process. Unset refuses the World's calls
 //! - `ORBIT_TUNNEL_LISTEN`: listener workers dial into, default `0.0.0.0:7443`; a comma-separated
 //!   list takes the first that's free, so two routers can run at once during a restart
@@ -100,10 +100,6 @@
 //!   (`replicas` in its table entry) runs its version there; one that isn't runs in the nearest
 //!   region it was published in (its project's function regions), with workers dialling back
 //!   across regions
-//! - `ORBIT_HOME_REGION`: the region of deployments whose table entry names none (those from
-//!   before regions were recorded); the router's own region when unset
-//! - `ORBIT_FUNCTION`: a Lambda function for the default pool, which serves hosts the table
-//!   doesn't have. Deployments run on Lambda, each at its own version.
 //! - `ORBIT_RUNTIME_BIN`: path to the runtime binary, to run workers as local processes instead:
 //!   the default pool runs the app the router's environment names (`ORBIT_APP_DIR`,
 //!   `ORBIT_APP_ENTRY`, or echo), and each deployment the app its table entry's `env` names
@@ -114,10 +110,8 @@
 //!   boxes go to swap at once). Workers dial the tunnel at the boxes' side of the server, so
 //!   `ORBIT_TUNNEL_LISTEN` and `ORBIT_TUNNEL_ADDR` are `198.18.0.1:7443`
 //! - `ORBIT_DEFAULT_POOL`: `0` turns the default pool off, so unknown hosts get 404
-//!   `DEPLOYMENT_NOT_FOUND`. Without `ORBIT_FUNCTION` or `ORBIT_RUNTIME_BIN` there's none
-//! - `ORBIT_MAX_WORKERS`: workers open at once across all pools, or `none` (the default): as
-//!   many as the account's Lambda concurrency allows. Past that, Lambda throttles and the router
-//!   backs off
+//!   `DEPLOYMENT_NOT_FOUND`. Only local development has a default pool.
+//! - `ORBIT_MAX_WORKERS`: maximum simultaneous workers across all pools.
 //! - `ORBIT_POOL_MAX_WORKERS`: workers open at once per pool, or `none` (the default); a table
 //!   entry's `max_workers` overrides it. Requests beyond a cap wait for a slot, then get 503
 //! - `ORBIT_MAX_DURATION_SECS`: the default pool's maxDuration, default 300: a request
@@ -217,22 +211,6 @@
 //!   or the shared key in SSM (`ORBIT_CHALLENGE_KEY_PARAM`), `ORBIT_CHALLENGE_BITS` (default
 //!   18). Attack mode lets verified crawlers by (`bots.rs`; `ORBIT_BOTS=0` fetches no lists,
 //!   `ORBIT_BOTS_DIR` keeps them)
-//! - CloudFront in front of the routers (see `front.rs`), off unless one of these is set:
-//!   `ORBIT_CLOUDFRONT_SECRET` (the distribution's origin secret, 32+ characters) or
-//!   `ORBIT_CLOUDFRONT_SECRET_PARAM` (the SSM parameter holding it). A request with the secret
-//!   from CloudFront's origin-facing addresses is the viewer's (address, host, JA4), is priced at
-//!   CloudFront's rates, and its connection stays open while idle for `front::IDLE`
-//! - What CloudFront may keep of the routers' answers (see `edge_cache.rs`), off unless
-//!   `ORBIT_EDGE_CACHE` is `all` or names projects (commas between): a deployment's files and
-//!   the answers whose own headers ask for it are then kept at CloudFront for those projects, and
-//!   every other answer through CloudFront is marked `private`. Unset, every answer through
-//!   CloudFront is marked `private` (nothing is kept there, whatever the app's headers say);
-//!   answers that don't come through CloudFront are never changed
-//! - CloudFront's real-time log stream (see `edge_stream.rs`), off unless `ORBIT_EDGE_STREAM`
-//!   names the Kinesis stream (its name or ARN; `ORBIT_EDGE_STREAM_REGION` where that isn't the
-//!   table's, `ORBIT_EDGE_STREAM_SAMPLE` the log configuration's rate, default 100): one router
-//!   reads it and counts the requests CloudFront answered without a router (its cache, its
-//!   redirects, its own errors) for each host's project
 //! - Projects' drains (see `drains.rs`): on a router with a base domain whose table is in S3, a
 //!   project's logs and Web Analytics events go to the HTTPS endpoints its drains name, within
 //!   seconds; `ORBIT_DRAINS=off` sends nothing
@@ -282,22 +260,7 @@
 //! - `ORBIT_HANDSHAKE_START`: `1` starts a worker at a visitor's TLS handshake when the host's
 //!   deployment would otherwise start cold for the request that follows (see `early.rs`); off by
 //!   default
-//! - Spend budgets (see `budgets.rs`): checked every second against each project's month to date;
-//!   a paused project answers 503 `DEPLOYMENT_PAUSED` and its workers are stopped. Pauses go to
-//!   control's queue, `ORBIT_SPEND_QUEUE`, which records them and sets the function's reserved
-//!   concurrency to 0; thresholds and fast spending to the events queue (`ORBIT_EVENTS_QUEUE`).
-//!   `ORBIT_SPEND_BLIND_FACTOR` (default: the number of regions with a router, at least 2): how
-//!   many times over this router's own spend counts while ClickHouse can't be read. A router with a base domain publishes its month to date
-//!   every 5 minutes to `state/spend/<region>.json` in the routing table's bucket, for the guard
-//!   (crates/guard) to hold AWS's own numbers against; every router reads `state/spend/own.json`
-//!   as often, what the guard counted of orbit's own costs (storage, the tables, control), and
-//!   adds it to the team's spend
-//! - The spend ledger (see `spend.rs`): what each project costs, counted as it's spent at AWS's
-//!   list price (`orbit_common::prices`): function time accrued every second while a worker is
-//!   open, invocations, visitors' bytes as the kernel counted them on each connection (by the
-//!   visitor's zone), tunnel bytes, S3 requests. Sent to ClickHouse's `usage` table every 10 s
-//!   with the sink (spilled to disk while it's away). The image optimizer's invocations are billed
-//!   at `ORBIT_IMAGE_MEMORY_MB` (default 2048, its stack's default)
+//! - Resource counters: execution time, requests and network transfer by project.
 //! - The loop guard (see `loops.rs`): a function's calls back to its own install carry the mark of
 //!   the request they were made for, and past `ORBIT_LOOP_MAX_DEPTH` such calls in a chain
 //!   (default 5) the router answers 508 `INFINITE_LOOP_DETECTED` (outcome `loop`), as Vercel does;
@@ -323,13 +286,12 @@
 //! Restarts without a gap: the public listeners are bound with `SO_REUSEPORT`, so the new router
 //! binds them beside the old one, and tells systemd it's ready (`Type=notify`) once all of them are
 //! up, HTTPS included. Only then is the old one stopped; its listeners close at once and it drains
-//! in the background. `deploy/aws/test-env.sh` runs the two as `orbit-router@blue` and
-//! `orbit-router@green`.
+//! in the background.
 
 mod acme;
 mod bots;
 mod boxes;
-mod budgets;
+mod availability;
 mod buffers;
 mod builds;
 mod cache;
@@ -347,7 +309,6 @@ mod files;
 mod files_api;
 mod files_bucket;
 mod files_presign;
-mod edge_stream;
 mod ending;
 mod events;
 mod firewall;
@@ -359,7 +320,6 @@ mod insights;
 mod ja4;
 mod keepwarm;
 mod logs;
-mod link;
 mod load;
 mod loops;
 mod moved;
@@ -383,7 +343,7 @@ mod shield;
 mod sink;
 mod skew;
 mod spawner;
-mod spend;
+mod usage;
 mod statics;
 mod tls;
 mod tunnel;
@@ -420,7 +380,7 @@ use crate::certs::Certs;
 use crate::pool::{Pool, PoolConfig, WorkerBudget};
 use crate::proxy::{Entry, Proxy};
 use crate::registry::{Backend, Registry, Source};
-use crate::spawner::{INVOKE_TIMEOUT, Lambdas, Spawner};
+use crate::spawner::Spawner;
 
 pub type BoxError = Box<dyn std::error::Error + Send + Sync>;
 
@@ -556,44 +516,6 @@ async fn challenger_from_env() -> Result<challenge::Challenger, BoxError> {
     })
 }
 
-/// CloudFront in front of the routers (`front.rs`): off without a secret. A parameter named but
-/// unreadable stops the start (the router it would replace keeps serving), since every request
-/// through CloudFront would otherwise reach no app.
-async fn front_from_env() -> Result<front::Front, BoxError> {
-    let secret = match (std::env::var("ORBIT_CLOUDFRONT_SECRET"), std::env::var("ORBIT_CLOUDFRONT_SECRET_PARAM")) {
-        (Ok(secret), _) => secret,
-        (Err(_), Ok(name)) if !name.trim().is_empty() => {
-            let out = ssm_client().await.get_parameter().name(name.trim()).with_decryption(true).send().await.map_err(|e| format!("CloudFront secret {name}: {}", aws_sdk_ssm::error::DisplayErrorContext(&e)))?;
-            out.parameter.and_then(|p| p.value).ok_or_else(|| format!("CloudFront secret {name}: no value"))?
-        }
-        _ => return Ok(front::Front::default()),
-    };
-    Ok(front::Front::new(&secret).ok_or("ORBIT_CLOUDFRONT_SECRET: at least 32 printable characters")?)
-}
-
-/// This server's private key at Orbit Cloud (`link.rs`).
-async fn cloud_key() -> Result<String, String> {
-    let name = orbit_common::install::CLOUD_KEY_PARAM;
-    let out = ssm_client().await.get_parameter().name(name).with_decryption(true).send().await.map_err(|e| format!("{name}: {}", aws_sdk_ssm::error::DisplayErrorContext(&e)))?;
-    out.parameter.and_then(|p| p.value).ok_or_else(|| format!("{name}: no value"))
-}
-
-/// Settings for Lambda clients, in the router's own region.
-async fn lambda_config() -> aws_config::SdkConfig {
-    aws_config::defaults(BehaviorVersion::latest())
-            .timeout_config(
-                TimeoutConfig::builder()
-                    .connect_timeout(Duration::from_secs(5))
-                    .read_timeout(INVOKE_TIMEOUT)
-                    .operation_timeout(INVOKE_TIMEOUT)
-                    .build(),
-            )
-            // A retried invoke would start a second worker; the scheduler spawns again if needed.
-            .retry_config(RetryConfig::disabled())
-            .load()
-            .await
-}
-
 /// In `ORBIT_STATE_REGION`, where the routing table, the certificates and the token are kept.
 fn in_state_region(loader: ConfigLoader) -> ConfigLoader {
     match std::env::var("ORBIT_STATE_REGION") {
@@ -610,24 +532,6 @@ async fn ssm_client() -> aws_sdk_ssm::Client {
     aws_sdk_ssm::Client::new(&config)
 }
 
-/// For the install's CloudFront log stream (`edge_stream.rs`), in `region` or the table's.
-async fn kinesis_client(region: Option<String>) -> aws_sdk_kinesis::Client {
-    let loader = in_state_region(aws_config::defaults(BehaviorVersion::latest()));
-    let loader = match region {
-        Some(region) => loader.region(Region::new(region)),
-        None => loader,
-    };
-    let config = loader
-        .timeout_config(
-            TimeoutConfig::builder()
-                .connect_timeout(Duration::from_secs(3))
-                .operation_timeout(Duration::from_secs(10))
-                .build(),
-        )
-        .load()
-        .await;
-    aws_sdk_kinesis::Client::new(&config)
-}
 
 async fn s3_client() -> aws_sdk_s3::Client {
     let config = in_state_region(aws_config::defaults(BehaviorVersion::latest()))
@@ -671,13 +575,9 @@ fn boxes_helper() -> Option<String> {
 
 /// The routing table's source, how workers start, and the default pool, from the environment.
 async fn registry_from_env(template: PoolConfig, base_domain: Option<String>) -> Result<Arc<Registry>, BoxError> {
-    let function = std::env::var("ORBIT_FUNCTION").ok();
     let runtime_bin = std::env::var("ORBIT_RUNTIME_BIN").ok().map(PathBuf::from);
     let routes = std::env::var("ORBIT_ROUTES").ok();
-    if function.is_none() && runtime_bin.is_none() && routes.is_none() {
-        return Err("set ORBIT_ROUTES, ORBIT_FUNCTION or ORBIT_RUNTIME_BIN".into());
-    }
-    let backend = match (&function, runtime_bin) {
+    let backend = match runtime_bin {
         _ if let Some(helper) = boxes_helper() => Backend::Boxes(
             boxes::Boxes::start(
                 boxes::Settings {
@@ -691,22 +591,14 @@ async fn registry_from_env(template: PoolConfig, base_domain: Option<String>) ->
             )
             .await?,
         ),
-        (None, Some(bin)) => Backend::Local(bin),
-        _ => Backend::Lambda(Lambdas::new(lambda_config().await, std::env::var("ORBIT_HOME_REGION").ok())),
+        Some(bin) => Backend::Local(bin),
+        None => return Err("configure ORBIT_BOXES for a VPS or ORBIT_RUNTIME_BIN for a local run".into()),
     };
-    // The spend ledger prices bytes by this router's region: made before anything is counted, and
-    // the first read of the table below is.
-    spend::init(match &backend {
-        Backend::Lambda(lambdas) => &lambdas.here,
-        Backend::Local(_) | Backend::Boxes(_) => "",
-    });
-    let default_pool = match (&backend, function) {
-        _ if env_or("ORBIT_DEFAULT_POOL", "1") == "0" => None,
-        (Backend::Lambda(lambdas), Some(function)) => {
-            Some(Spawner::Lambda { client: lambdas.client(&lambdas.here), function, qualifier: None })
-        }
-        (Backend::Local(bin), _) => Some(Spawner::Local { bin: bin.clone(), env: Vec::new(), isolated: false }),
-        (Backend::Lambda(_), None) | (Backend::Boxes(_), _) => None,
+    usage::init("");
+    let default_pool = match &backend {
+        Backend::Local(bin) if env_or("ORBIT_DEFAULT_POOL", "1") != "0" =>
+            Some(Spawner::Local { bin: bin.clone(), env: Vec::new(), isolated: false }),
+        _ => None,
     }
     .map(|spawner| Pool::new(template.clone(), spawner));
     if let Some(pool) = &default_pool {
@@ -1134,15 +1026,15 @@ async fn serve(listener: TcpListener, kind: Listener, proxy: Arc<Proxy>, tls: Op
             },
         };
         let _ = tcp.set_nodelay(true);
-        // The spend ledger reads what the kernel counted on it (`spend.rs`): a schedule's run, from
+        // The resource counters reads what the kernel counted on it (`usage.rs`): a schedule's run, from
         // this machine to itself, costs nothing, nor does CloudFront's (its requests are priced
         // one by one).
         let meter = match kind {
             Listener::Plain(Entry::Schedule) => None,
             _ if edge => None,
             _ => {
-                let zone = proxy.geo.lookup(peer.ip().to_canonical()).country.as_deref().and_then(orbit_common::prices::Zone::of_country);
-                Some(spend::ledger().client(wire::hold(&tcp), zone))
+                let zone = proxy.geo.lookup(peer.ip().to_canonical()).country.as_deref().and_then(orbit_common::meters::Zone::of_country);
+                Some(usage::ledger().client(wire::hold(&tcp), zone))
             }
         };
         let wire = proxy::socket::Wire(std::os::fd::AsRawFd::as_raw_fd(&tcp));
@@ -1218,17 +1110,17 @@ async fn serve(listener: TcpListener, kind: Listener, proxy: Arc<Proxy>, tls: Op
 }
 
 /// What an open connection counts as while it's open: one of its address's (`shield.rs`), and bytes
-/// on the spend ledger (`spend.rs`). Both end with its last holder: its own task, or the WebSocket
+/// on the resource counters (`usage.rs`). Both end with its last holder: its own task, or the WebSocket
 /// that took it over, since the HTTP server is done with a connection as soon as it's upgraded.
 pub struct Standing {
     admitted: std::sync::Mutex<Option<shield::Conn>>,
-    meter: Option<Arc<spend::Conn>>,
+    meter: Option<Arc<usage::Conn>>,
 }
 
 impl Drop for Standing {
     fn drop(&mut self) {
         if let Some(meter) = &self.meter {
-            meter.close(spend::ledger());
+            meter.close(usage::ledger());
         }
     }
 }
@@ -1325,7 +1217,7 @@ async fn connection<IO>(
     finish: tokio::sync::watch::Receiver<bool>,
     ja4: Option<Arc<str>>,
     early: Option<early::Expected>,
-    meter: Option<Arc<spend::Conn>>,
+    meter: Option<Arc<usage::Conn>>,
     edge: bool,
     wire: proxy::socket::Wire,
     standing: &Arc<Standing>,
@@ -1606,6 +1498,15 @@ fn start_pages(proxy: &Arc<Proxy>, cache: Arc<cache::ResponseCache>, routers: to
 #[tokio::main]
 async fn main() -> Result<(), BoxError> {
     let _log_guard = init_logging()?;
+    if std::env::var_os("ORBIT_FUNCTION").is_some() {
+        return Err("ORBIT_FUNCTION is unsupported. Set ORBIT_BOXES or ORBIT_RUNTIME_BIN".into());
+    }
+    if boxes_helper().is_some() || std::env::var("ORBIT_ROUTES").is_ok_and(|v| v.starts_with("s3://")) {
+        let endpoint = std::env::var("AWS_ENDPOINT_URL").unwrap_or_default();
+        if endpoint.trim_end_matches('/') != "http://198.18.0.1:9003" {
+            return Err("the VPS router requires Orbit's local store at http://198.18.0.1:9003".into());
+        }
+    }
     if moved::instead().await? {
         return Ok(());
     }
@@ -1613,9 +1514,6 @@ async fn main() -> Result<(), BoxError> {
     let _ = rustls::crypto::ring::default_provider().install_default();
     if let Some(queue) = std::env::var("ORBIT_EVENTS_QUEUE").ok().filter(|q| !q.is_empty()) {
         events::start(queue).await;
-    }
-    if let Some(queue) = std::env::var("ORBIT_SPEND_QUEUE").ok().filter(|q| !q.is_empty()) {
-        events::start_spend(queue).await;
     }
 
     // A sink that can't start isn't worth a router that can't: lines then go to the log, as before.
@@ -1680,26 +1578,8 @@ async fn main() -> Result<(), BoxError> {
         base_domain.clone(),
     )
     .await?;
-    // The spend ledger (made in `registry_from_env`), before any worker starts.
-    tokio::spawn(spend::ledger().clone().run());
-    // Every router with its table in S3 reads orbit's own costs as the guard counted them; a
-    // public one (with a base domain) also publishes its month to date for the guard.
-    let files = match state_bucket() {
-        Some(bucket) => Some(budgets::Files { client: s3_client().await, bucket, publish: base_domain.is_some().then(|| format!("state/spend/{}.json", registry.here())) }),
-        None => None,
-    };
-    tokio::spawn(budgets::budgets().run(registry.clone(), files));
-    // CloudFront's real-time log stream, where the install has one: the requests CloudFront
-    // answers without a router (its cache, its redirects, its own errors), counted from its lines.
-    if let Some(stream) = edge_stream::Config::from_env().map_err(|e| -> BoxError { e.into() })? {
-        match state_bucket() {
-            Some(bucket) => {
-                let kinesis = kinesis_client(stream.region.clone()).await;
-                tokio::spawn(edge_stream::run(stream, registry.clone(), s3_client().await, bucket, kinesis));
-            }
-            None => warn!("ORBIT_EDGE_STREAM is set, but the routing table isn't in S3 (ORBIT_ROUTES): the stream's lease is kept beside it, so it isn't read"),
-        }
-    }
+    // The resource counters (made in `registry_from_env`), before any worker starts.
+    tokio::spawn(usage::ledger().clone().run());
     // Projects' drains (drains.rs), on a public router whose table is in S3 (unless
     // `ORBIT_DRAINS=off`).
     if let (Some(bucket), Some(_), false) = (state_bucket(), base_domain.as_ref(), env_or("ORBIT_DRAINS", "on") == "off") {
@@ -1724,7 +1604,6 @@ async fn main() -> Result<(), BoxError> {
     // requests reach its function is settled with its pool (`routers.rs`).
     let directory = routers_from_env(&registry, &tunnel_addr).await?;
     registry.set_routers(directory.get());
-    budgets::budgets().set_routers(directory.get().by_region.len());
     // The response cache, made before the tunnel so functions' purges reach it.
     let cache = cache_from_env(&directory.get()).await?;
     {
@@ -1735,7 +1614,6 @@ async fn main() -> Result<(), BoxError> {
             while known.changed().await.is_ok() {
                 let routers = known.borrow_and_update().clone();
                 registry.set_routers(routers.clone());
-                budgets::budgets().set_routers(routers.by_region.len());
                 if let Some(link) = &link {
                     link.set_peers(routers.peers());
                 }
@@ -1832,19 +1710,8 @@ async fn main() -> Result<(), BoxError> {
     if env_or("ORBIT_BOTS", "1") != "0" {
         tokio::spawn(proxy.bots.clone().follow(PathBuf::from(env_or("ORBIT_BOTS_DIR", bots::DEFAULT_DIR))));
     }
-    proxy.front = Arc::new(front_from_env().await?);
-    if proxy.front.enabled() {
-        info!("CloudFront in front: requests with its secret are their viewers'");
-        tokio::spawn(proxy.front.clone().follow(PathBuf::from(env_or("ORBIT_BOTS_DIR", bots::DEFAULT_DIR))));
-    }
     proxy.edge_cache = edge_cache::switch().clone();
-    let edge_cache = proxy.edge_cache.set(&env_or(edge_cache::ENV, ""));
-    match (proxy.edge_cache.on(), proxy.front.enabled()) {
-        (true, true) => info!("what CloudFront keeps is the routers' to say: {edge_cache}; every other answer through it is marked private"),
-        (true, false) => warn!("{} is set, but CloudFront isn't in front (no secret): nothing comes through it", edge_cache::ENV),
-        (false, true) => info!("{} is off: CloudFront keeps nothing, every answer through it is marked private", edge_cache::ENV),
-        (false, false) => {}
-    }
+    proxy.edge_cache.set("");
     // The firewall follows the routing table; the first configurations are in force before any
     // listener opens, so a restart never lets through what the firewall refuses.
     if let Some(statics) = proxy.statics.clone() {
@@ -1876,7 +1743,7 @@ async fn main() -> Result<(), BoxError> {
         }
     };
     match workflow::Workflows::from_env(&proxy.registry.here()).await {
-        Some(store) => workflow::init(workflow::Workflows::new(store, &proxy.registry.here(), spend::ledger().clone())),
+        Some(store) => workflow::init(workflow::Workflows::new(store, &proxy.registry.here(), usage::ledger().clone())),
         None => info!("ORBIT_WORKFLOW_TABLE unset: workflows' calls are refused"),
     }
     let proxy = Arc::new(proxy);
@@ -1888,8 +1755,6 @@ async fn main() -> Result<(), BoxError> {
         start_pages(&proxy, cache, directory.subscribe());
     }
     let (stop_tx, stop) = watch::channel(false);
-    // The live link to Orbit Cloud, for as long as the table says that there is one (`link.rs`).
-    tokio::spawn(link::keep(proxy.registry.cloud.changes(), proxy.registry.cloud.clock.clone(), cloud_key, stop.clone()));
     let mut servers = Vec::new();
     servers.push(tokio::spawn(serve(schedule_listener, Listener::Plain(Entry::Schedule), proxy.clone(), None, stop.clone())));
     match std::env::var("ORBIT_SCHEDULE_QUEUE").ok().filter(|q| !q.is_empty()) {
@@ -1952,7 +1817,6 @@ async fn main() -> Result<(), BoxError> {
             tokio::spawn(certs.clone().maintain(renew_rx));
         }
         tokio::spawn(certs.clone().maintain_domains(proxy.registry.domains()));
-        tokio::spawn(certs.clone().keep_connected(proxy.registry.cloud.changes()));
         let (loaded_tx, loaded_rx) = tokio::sync::oneshot::channel::<()>();
         if address.is_some() {
             let own = own_listen.as_deref().and_then(|listen| {
@@ -2084,8 +1948,8 @@ async fn main() -> Result<(), BoxError> {
         Ok(()) => info!("drained"),
         Err(_) => warn!(timeout_s = timeout.as_secs(), "drain timed out; dropping what's left"),
     }
-    // The last of the spend ledger's counts go with the sink's last batch.
-    spend::ledger().finish();
+    // The last of the resource counters's counts go with the sink's last batch.
+    usage::ledger().finish();
     if let Some(log_sink) = log_sink {
         log_sink.finish().await;
     }

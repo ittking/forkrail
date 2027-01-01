@@ -106,7 +106,6 @@ ORBIT_STATE_REGION=us-east-1
 ORBIT_HOME_REGION=us-east-1
 ORBIT_ROUTES=s3://orbit-artifacts-000000000000/state/routes.json
 ORBIT_EVENTS_QUEUE=$QUEUES/orbit-events
-ORBIT_SPEND_QUEUE=$QUEUES/orbit-spend
 ORBIT_SCHEDULE_QUEUE=$QUEUES/orbit-schedules
 ORBIT_QUEUE_URL=$QUEUES/orbit-queue
 ORBIT_QUEUE_BUCKET=orbit-queue-000000000000-us-east-1
@@ -135,5 +134,5 @@ R
   [ "$domain" = orbit.internal ] || [ -z "$inside" ] || echo "ORBIT_DNS_LISTEN=$inside:53"
 } > "$ETC/router.env.new" && mv "$ETC/router.env.new" "$ETC/router.env"
 # For `orbit` on the server itself, as root.
-{ part_env CONTROL; platform_env; echo "ORBIT_AWS=1"; echo "ORBIT_SERVER=1"; } > "$ETC/cli.env.new" && mv "$ETC/cli.env.new" "$ETC/cli.env"
+{ part_env CONTROL; platform_env; echo "ORBIT_SERVER=1"; } > "$ETC/cli.env.new" && mv "$ETC/cli.env.new" "$ETC/cli.env"
 umask 022

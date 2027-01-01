@@ -2,7 +2,7 @@
 """Make the shared base every box runs on, `base.tgz`: Amazon Linux 2023 with Node 24 and Python
 3.13, taken from AWS's own Lambda images on Docker Hub (the same as on public.ecr.aws), so a
 package runs on a server as it runs on Lambda; and the builds' tools, as the builder's image has
-them (deploy/aws/builder.sh): the everyday commands (tar, git, find ...), both languages in one
+them (deploy/server/tools.py): the everyday commands (tar, git, find ...), both languages in one
 folder, pnpm and yarn, and a script for each tool that a server gets with the first build that needs
 it (tools.py). Needs Python 3.14 or the `zstd` command.
 
@@ -24,7 +24,7 @@ import tarfile
 import threading
 import urllib.request
 
-sys.path.insert(0, f"{os.path.dirname(os.path.abspath(__file__))}/../aws/builder")
+sys.path.insert(0, f"{os.path.dirname(os.path.abspath(__file__))}/builder")
 import layers  # noqa: E402
 
 DOCKER = "registry-1.docker.io"

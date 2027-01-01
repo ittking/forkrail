@@ -23,10 +23,6 @@
     "Cloud SQLite from Turso, with a database per app or per user.",
     "由 Turso 提供的云端 SQLite，每个应用或每位用户可拥有单独的数据库。"
   ],
-  "kindDescEdgeFunctions": [
-    "Flags, switches and settings your functions read instantly.",
-    "让函数即时读取功能标志、开关和设置。"
-  ],
   "kindDescEdgeApps": [
     "Flags, switches and settings your apps read instantly.",
     "让应用即时读取功能标志、开关和设置。"
@@ -699,10 +695,6 @@
     "It can’t be changed later.",
     "创建后无法更改。"
   ],
-  "filesPaused": [
-    "Files are paused and won’t be served while this installation is at its spend limit.",
-    "已暂停。达到此部署的支出上限时，将停止提供文件。"
-  ],
   "filesUrl": [
     "Files URL",
     "文件 URL"
@@ -942,10 +934,6 @@
   "nearestInstallation": [
     "nearest this installation",
     "离此部署最近"
-  ],
-  "dbChooseRegionAws": [
-    "Choose the region nearest your functions for faster queries. The region can’t be changed later.",
-    "请选择离函数最近的区域以加快查询速度。区域一经选择便无法更改。"
   ],
   "dbChooseRegionServer": [
     "Choose the region nearest this server for faster queries. The region can’t be changed later.",
@@ -1354,10 +1342,6 @@
   "integrationsHintServer": [
     "This server creates databases in your accounts with these providers. Each provider bills your account directly. Credentials are encrypted on this server and never shown again.",
     "此服务器会在你的服务商账户中创建数据库。各服务商直接向对应账户收费。凭据加密保存在此服务器上，且不会再次显示。"
-  ],
-  "integrationsHintAws": [
-    "This installation creates databases in your accounts with these providers. Each provider bills your account directly. Credentials are encrypted in your AWS account and never shown again.",
-    "此部署会在你的服务商账户中创建数据库。各服务商直接向对应账户收费。凭据加密保存在你的 AWS 账户中，且不会再次显示。"
   ],
   "providerLinkedAt": [
     "linked {{when}}",

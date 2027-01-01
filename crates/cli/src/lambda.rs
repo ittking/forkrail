@@ -16,7 +16,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::time::{Duration, Instant};
 
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use aws_sdk_lambda::error::DisplayErrorContext;
 use aws_sdk_lambda::primitives::Blob;
 use aws_sdk_lambda::types::{Environment, FunctionCode, LastUpdateStatus, LayerVersionContentInput, Runtime, State};
@@ -25,10 +25,7 @@ use orbit_common::{codecache, envfile};
 pub use orbit_common::install::{FUNCTION_PREFIX, PROJECT_TAG, TAG_KEY, TAG_VALUE, function_name};
 
 /// Lambda's maximum, 30 minutes since November 2026 (15 before). The router hands a worker off at
-/// 13 minutes for requests; a WebSocket open on it keeps it until the socket's own end, at most the
-/// function's maxDuration (15 minutes) after it opened, so the invocation outlives the socket. An
-/// account or region that refuses it gets the limit it names (`timeout_limit`), and its sockets
-/// close by the invocation's end instead.
+/// Default invocation timeout for the local function store.
 const TIMEOUT_S: i32 = 1800;
 const WAIT_LIMIT: Duration = Duration::from_secs(300);
 
@@ -64,45 +61,31 @@ impl Lambda {
         }
     }
 
-    /// Makes the function; returns the memory it got (`fit`).
+    /// Makes the function; returns the configured memory.
     pub async fn create(&self, name: &str, project: &str, cfg: &Config, bucket: &str, key: &str, layers: &[String]) -> Result<u32> {
         let tags = HashMap::from([(TAG_KEY.to_owned(), TAG_VALUE.to_owned()), (PROJECT_TAG.to_owned(), project.to_owned())]);
         let code = FunctionCode::builder().s3_bucket(bucket).s3_key(key).build();
-        let mut tries = 0;
-        let mut memory = cfg.memory_mb;
-        let mut timeout = TIMEOUT_S;
-        loop {
-            let created = self
-                .client
-                .create_function()
-                .function_name(name)
-                .description(format!("orbit project {project}"))
-                .runtime(Runtime::from(cfg.runtime.as_str()))
-                // Required, and unused: the exec wrapper starts in place of the runtime's bootstrap.
-                .handler("unused")
-                .role(&cfg.role_arn)
-                .architectures(crate::place::architecture())
-                .memory_size(memory as i32)
-                .timeout(timeout)
-                .environment(environment(&cfg.env))
-                .kms_key_arn(&cfg.kms_key_arn)
-                .set_layers(Some(layers.to_vec()))
-                .code(code.clone())
-                .set_tags(Some(tags.clone()))
-                .send()
-                .await;
-            match created {
-                Ok(_) => return Ok(memory),
-                Err(e) if let Some(cap) = fit(name, memory, &DisplayErrorContext(&e).to_string()) => memory = cap,
-                Err(e) if let Some(cap) = timeout_limit(&DisplayErrorContext(&e).to_string()).filter(|cap| *cap < timeout) => timeout = cap,
-                // A role created moments ago takes a few seconds before Lambda can assume it.
-                Err(e) if tries < 10 && DisplayErrorContext(&e).to_string().contains("cannot be assumed") => {
-                    tries += 1;
-                    tokio::time::sleep(Duration::from_secs(3)).await;
-                }
-                Err(e) => bail!("creating {name}: {}", DisplayErrorContext(&e)),
-            }
-        }
+        let memory = i32::try_from(cfg.memory_mb).context("memory limit is too large")?;
+        self.client
+            .create_function()
+            .function_name(name)
+            .description(format!("orbit project {project}"))
+            .runtime(Runtime::from(cfg.runtime.as_str()))
+            // Required, and unused: the exec wrapper starts in place of the runtime's bootstrap.
+            .handler("unused")
+            .role(&cfg.role_arn)
+            .architectures(crate::place::architecture())
+            .memory_size(memory)
+            .timeout(TIMEOUT_S)
+            .environment(environment(&cfg.env))
+            .kms_key_arn(&cfg.kms_key_arn)
+            .set_layers(Some(layers.to_vec()))
+            .code(code)
+            .set_tags(Some(tags))
+            .send()
+            .await
+            .map_err(|e| anyhow::anyhow!("creating {name}: {}", DisplayErrorContext(&e)))?;
+        Ok(cfg.memory_mb)
     }
 
     /// New code; then `update_config`.
@@ -122,34 +105,26 @@ impl Lambda {
     }
 
     /// The configuration that goes with new code. `layers` replaces the function's: none takes
-    /// off a sealed env file an earlier deployment had. Returns the memory it got (`fit`).
+    /// off a sealed env file an earlier deployment had. Returns the configured memory.
     async fn update_config(&self, name: &str, cfg: &Config, layers: &[String]) -> Result<u32> {
         // Until the code update lands, the configuration can't change.
         self.wait(name).await?;
-        let mut memory = cfg.memory_mb;
-        let mut timeout = TIMEOUT_S;
-        loop {
-            let updated = self
-                .client
-                .update_function_configuration()
-                .function_name(name)
-                .runtime(Runtime::from(cfg.runtime.as_str()))
-                .handler("unused")
-                .role(&cfg.role_arn)
-                .memory_size(memory as i32)
-                .timeout(timeout)
-                .environment(environment(&cfg.env))
-                .kms_key_arn(&cfg.kms_key_arn)
-                .set_layers(Some(layers.to_vec()))
-                .send()
-                .await;
-            match updated {
-                Ok(_) => return Ok(memory),
-                Err(e) if let Some(cap) = fit(name, memory, &DisplayErrorContext(&e).to_string()) => memory = cap,
-                Err(e) if let Some(cap) = timeout_limit(&DisplayErrorContext(&e).to_string()).filter(|cap| *cap < timeout) => timeout = cap,
-                Err(e) => bail!("updating {name}'s configuration: {}", DisplayErrorContext(&e)),
-            }
-        }
+        let memory = i32::try_from(cfg.memory_mb).context("memory limit is too large")?;
+        self.client
+            .update_function_configuration()
+            .function_name(name)
+            .runtime(Runtime::from(cfg.runtime.as_str()))
+            .handler("unused")
+            .role(&cfg.role_arn)
+            .memory_size(memory)
+            .timeout(TIMEOUT_S)
+            .environment(environment(&cfg.env))
+            .kms_key_arn(&cfg.kms_key_arn)
+            .set_layers(Some(layers.to_vec()))
+            .send()
+            .await
+            .map_err(|e| anyhow::anyhow!("updating {name}'s configuration: {}", DisplayErrorContext(&e)))?;
+        Ok(cfg.memory_mb)
     }
 
     /// Encrypt `$LATEST`'s environment with `kms_key_arn`, leaving everything else as it is.
@@ -274,10 +249,8 @@ impl Lambda {
     }
 
     /// Make `$LATEST` the package at `bucket`/`key` with `cfg`, creating the function if need be,
-    /// and publish it as a version, which is returned with the memory it got (less than `cfg`'s
-    /// only where the account allows less, `fit`). `code_sha256` is the package's base64 SHA-256:
-    /// a function left with other code (another deploy at the same time) is an error. A Node app's
-    /// version gets the layer version `code_cache`, the project's code cache, if Lambda takes it.
+    /// and publish it as a version. Returns the version and the configured memory.
+    /// Check the stored package hash before publishing so another deploy cannot substitute its code.
     #[allow(clippy::too_many_arguments)]
     pub async fn publish_package(
         &self,
@@ -287,7 +260,6 @@ impl Lambda {
         (bucket, key): (&str, &str),
         code_sha256: &str,
         description: &str,
-        code_cache: Option<&str>,
     ) -> Result<(String, u32)> {
         let exists = self.check(name, project).await?;
         // A sealed env file's layer takes seconds to publish: it goes up while the code does.
@@ -312,24 +284,11 @@ impl Lambda {
             (Err(e), _) => return Err(e),
         };
         let layers: Vec<String> = layer.iter().map(|(arn, _)| arn.clone()).collect();
-        let entry = cfg.env.get("ORBIT_APP_ENTRY").map(String::as_str).unwrap_or_default();
-        let code_cache = code_cache.filter(|_| crate::codecache::node_app(&cfg.runtime, entry));
         let published = async {
-            let configure = |layers: Vec<String>| async move {
-                if exists { self.update_config(name, cfg, &layers).await } else { self.create(name, project, cfg, bucket, key, &layers).await }
-            };
-            let memory = match code_cache {
-                Some(cache) => match configure(layers.iter().cloned().chain([cache.to_owned()]).collect()).await {
-                    Ok(memory) => memory,
-                    // Gone, or too big beside the package: it starts as it would without. Why
-                    // goes to the operator's log only, in Lambda's words.
-                    Err(e) => {
-                        crate::deploy::log(&format!("{name}: published without its code cache"));
-                        eprintln!("{name}: the code cache {cache} wasn't taken: {e:#}");
-                        configure(layers.clone()).await?
-                    }
-                },
-                None => configure(layers.clone()).await?,
+            let memory = if exists {
+                self.update_config(name, cfg, &layers).await?
+            } else {
+                self.create(name, project, cfg, bucket, key, &layers).await?
             };
             let (revision, settled) = self.wait(name).await?;
             if settled != code_sha256 {
@@ -534,57 +493,9 @@ fn environment(env: &BTreeMap<String, String>) -> Environment {
     Environment::builder().set_variables(Some(env.iter().map(|(k, v)| (k.clone(), v.clone())).collect())).build()
 }
 
-/// The most memory this account lets a function have, from Lambda's refusal of more ("'MemorySize'
-/// value failed to satisfy constraint: Member must have value less than or equal to 512"), however
-/// it's passed on (CloudFormation quotes it). New accounts start low, and AWS raises the limit as
-/// the account gets used; no API says what it is.
-pub fn memory_limit(said: &str) -> Option<u32> {
-    let lower = said.to_ascii_lowercase();
-    let at = lower.find("memorysize")?;
-    let rest = lower[at..].split("less than or equal to ").nth(1)?;
-    rest.chars().take_while(char::is_ascii_digit).collect::<String>().parse().ok().filter(|cap| (128..10_240).contains(cap))
-}
-
-/// Lambda's refusal of a timeout over what it takes there (`Timeout: value must be less than or
-/// equal to 900`): that limit, to try again with.
-pub fn timeout_limit(said: &str) -> Option<i32> {
-    let lower = said.to_ascii_lowercase();
-    let at = lower.find("timeout")?;
-    let rest = lower[at..].split("less than or equal to ").nth(1)?;
-    rest.chars().take_while(char::is_ascii_digit).collect::<String>().parse().ok().filter(|cap| (60..TIMEOUT_S).contains(cap))
-}
-
-/// A refusal of `asked` MB for the account's lower limit: that limit, to try again with, said in
-/// the log. None for any other refusal.
-fn fit(name: &str, asked: u32, said: &str) -> Option<u32> {
-    let cap = memory_limit(said).filter(|cap| *cap < asked)?;
-    crate::deploy::log(&format!(
-        "{name}: this AWS account lets each function use up to {cap} MB for now, so it gets {cap} MB instead of {asked}. AWS raises the limit as the account gets used"
-    ));
-    Some(cap)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn reads_the_accounts_memory_limit() {
-        assert_eq!(memory_limit("Resource handler returned message: \"'MemorySize' value failed to satisfy constraint: Member must have value less than or equal to 512 (Service: Lambda, Status Code: 400"), Some(512));
-        assert_eq!(memory_limit("ValidationException: 1 validation error detected: Value '4096' at 'memorySize' failed to satisfy constraint: Member must have value less than or equal to 3008"), Some(3008));
-        assert_eq!(memory_limit("Timeout: value must be less than or equal to 900"), None);
-        assert_eq!(timeout_limit("1 validation error detected: Value '1800' at 'timeout' failed to satisfy constraint: Member must have value less than or equal to 900"), Some(900));
-        assert_eq!(timeout_limit("Timeout: value must be less than or equal to 900"), Some(900));
-        assert_eq!(timeout_limit("MemorySize: value must be less than or equal to 3008"), None);
-        assert_eq!(memory_limit("The role defined for the function cannot be assumed by Lambda."), None);
-        // Lambda's own most is no account limit.
-        assert_eq!(memory_limit("'MemorySize' value failed to satisfy constraint: Member must have value less than or equal to 10240"), None);
-        // Only a limit below what was asked is tried again.
-        let said = "'MemorySize' value failed to satisfy constraint: Member must have value less than or equal to 512";
-        assert_eq!(fit("f", 640, said), Some(512));
-        assert_eq!(fit("f", 512, said), None);
-        assert_eq!(fit("f", 640, "AccessDenied"), None);
-    }
 
     #[test]
     fn env_layers() {

@@ -24,8 +24,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use bytes::Bytes;
-use orbit_common::prices::Meter;
-use crate::spend::Owner;
+use orbit_common::meters::Meter;
+use crate::usage::Owner;
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::body::Incoming;
 use hyper::{Method, Request, Response, StatusCode};
@@ -79,9 +79,9 @@ pub fn init(workflows: Arc<Workflows>) {
 
 pub struct Workflows {
     store: Store,
-    /// The router's AWS region, for spend.
+    /// The router's AWS region, for measure.
     region: String,
-    ledger: Arc<crate::spend::Ledger>,
+    ledger: Arc<crate::usage::Ledger>,
 }
 
 pub enum Store {
@@ -146,7 +146,7 @@ struct Query {
     desc: bool,
 }
 
-/// What the World says a write was, for the logs: never trusted for spend.
+/// What the World says a write was, for the logs: never trusted for measure.
 #[derive(Debug, Clone, Default, Deserialize)]
 struct Info {
     #[serde(default)]
@@ -233,7 +233,7 @@ fn is_event(pk: &str, sk: &str) -> bool {
 }
 
 impl Workflows {
-    pub fn new(store: Store, region: &str, ledger: Arc<crate::spend::Ledger>) -> Arc<Self> {
+    pub fn new(store: Store, region: &str, ledger: Arc<crate::usage::Ledger>) -> Arc<Self> {
         Arc::new(Self { store, region: region.to_owned(), ledger })
     }
 
@@ -257,7 +257,7 @@ impl Workflows {
         Some(Store::Aws(Box::new(AwsStore { dynamodb: aws_sdk_dynamodb::Client::new(&config), table })))
     }
 
-    fn spend(&self, scope: &Scope, meter: Meter, quantity: u64) {
+    fn measure(&self, scope: &Scope, meter: Meter, quantity: u64) {
         if quantity > 0 {
             self.ledger.add(&Owner::new(&scope.project, &scope.deployment, &self.region), meter, None, quantity);
         }
@@ -302,7 +302,7 @@ impl Workflows {
                 let keys: Vec<(String, String)> = get.keys.iter().map(|k| (format!("{prefix}{}", k.pk), k.sk.clone())).collect();
                 let items = self.store.get(&keys).await.map_err(ApiError::unavailable)?;
                 let read: u64 = items.iter().map(|i| i.as_ref().map_or(1, |i| units(i.v.len() as u64 + ITEM_OVERHEAD, READ_UNIT))).sum();
-                self.spend(scope, Meter::TableReads, read);
+                self.measure(scope, Meter::TableReads, read);
                 Ok(serde_json::json!({ "items": items }))
             }
             "query" => {
@@ -314,7 +314,7 @@ impl Workflows {
                 let limit = query.limit.unwrap_or(1000).clamp(1, MAX_QUERY);
                 let (items, more) = self.store.query(&query, limit).await.map_err(ApiError::unavailable)?;
                 let bytes: u64 = items.iter().map(|i| i.v.len() as u64 + ITEM_OVERHEAD).sum();
-                self.spend(scope, Meter::TableReads, units(bytes, READ_UNIT).max(1));
+                self.measure(scope, Meter::TableReads, units(bytes, READ_UNIT).max(1));
                 Ok(serde_json::json!({ "items": items, "more": more }))
             }
             "write" => {
@@ -324,8 +324,8 @@ impl Workflows {
                     #[serde(default)]
                     info: Info,
                 }
-                if let Some(why) = crate::budgets::paused(&scope.project) {
-                    return Err(ApiError { status: StatusCode::FORBIDDEN, message: format!("This project is paused ({}): its workflows wait until it runs again.", why.name()) });
+                if let Some(why) = crate::availability::paused(&scope.project) {
+                    return Err(ApiError { status: StatusCode::FORBIDDEN, message: format!("This project is paused ({}): its workflows wait until it runs again.", why) });
                 }
                 let write: Write = serde_json::from_value(parse("write")?).map_err(|e| ApiError::bad(format!("write: {e}")))?;
                 if write.ops.is_empty() {
@@ -363,17 +363,17 @@ impl Workflows {
                 let ops: Vec<Op> = write.ops.into_iter().map(|o| Op { pk: format!("{prefix}{}", o.pk), ..o }).collect();
                 let result = self.store.write(&ops, unix_s()).await;
                 // A transaction that fails still costs its units.
-                self.spend(scope, Meter::TableWrites, units_written);
+                self.measure(scope, Meter::TableWrites, units_written);
                 result?;
-                self.spend(scope, Meter::WorkflowEvents, events);
-                self.spend(scope, Meter::WorkflowBytes, bytes);
+                self.measure(scope, Meter::WorkflowEvents, events);
+                self.measure(scope, Meter::WorkflowBytes, bytes);
                 if let Some(run) = started {
                     // Listed under the project while it goes, with its deployment (the World's
                     // word, which reaches only this project's list), else the caller.
                     let deployment = if orbit_common::routes::valid_id(&write.info.deployment) { write.info.deployment.clone() } else { scope.deployment.clone() };
                     let put = Op { pk: orbit_common::queue::waiting_runs(&scope.project), sk: run, v: Some(deployment), del: false, cond: None };
                     let listed = self.store.write(std::slice::from_ref(&put), unix_s()).await;
-                    self.spend(scope, Meter::TableWrites, 2);
+                    self.measure(scope, Meter::TableWrites, 2);
                     if let Err(e) = listed {
                         warn!(project = %scope.project, run = %put.sk, error = ?e, "workflow: listing a run as waiting failed");
                     }
@@ -433,11 +433,11 @@ impl Workflows {
                     // It's no longer waiting on its deployment. The list is the project's, so only a
                     // run of this environment's, one with its head here, takes itself off it.
                     let head = self.store.get(&[(format!("{prefix}{pk}"), HEAD.to_owned())]).await.map_err(ApiError::unavailable)?;
-                    self.spend(scope, Meter::TableReads, 1);
+                    self.measure(scope, Meter::TableReads, 1);
                     if head.first().is_some_and(Option::is_some) {
                         let gone = Op { pk: waiting.0, sk: waiting.1, v: None, del: true, cond: None };
                         self.store.write(std::slice::from_ref(&gone), now).await?;
-                        self.spend(scope, Meter::TableWrites, 2);
+                        self.measure(scope, Meter::TableWrites, 2);
                     }
                 } else {
                     extra.push(waiting);
@@ -446,11 +446,11 @@ impl Workflows {
                 for partition in &run.partitions {
                     kept.add(self.store.retime(&format!("{prefix}{partition}"), &[], until, now).await.map_err(ApiError::unavailable)?);
                 }
-                self.spend(scope, Meter::TableReads, units(kept.bytes, READ_UNIT).max(1));
-                self.spend(scope, Meter::TableWrites, kept.items);
+                self.measure(scope, Meter::TableReads, units(kept.bytes, READ_UNIT).max(1));
+                self.measure(scope, Meter::TableWrites, kept.items);
                 if call == "finish" {
                     // What the run kept, from each item's first write until it goes.
-                    self.spend(scope, Meter::WorkflowStorageMbH, kept.byte_seconds_until(until) / 3_600_000_000);
+                    self.measure(scope, Meter::WorkflowStorageMbH, kept.byte_seconds_until(until) / 3_600_000_000);
                 }
                 Ok(serde_json::json!({ "ok": true }))
             }
@@ -829,7 +829,7 @@ mod tests {
     use super::*;
 
     fn workflows() -> Arc<Workflows> {
-        Workflows::new(Store::Memory(MemoryStore::default()), "us-east-1", Arc::new(crate::spend::Ledger::new("us-east-1".into())))
+        Workflows::new(Store::Memory(MemoryStore::default()), "us-east-1", Arc::new(crate::usage::Ledger::new("us-east-1".into())))
     }
 
     fn scope(project: &str, environment: &str) -> Scope {
@@ -900,9 +900,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn spend_counts_events_bytes_and_what_a_run_kept() {
+    async fn usage_counts_events_bytes_and_what_a_run_kept() {
         let w = workflows();
-        let s = scope("wf-spend", "production");
+        let s = scope("wf-measure", "production");
         let events: Vec<serde_json::Value> = (1..=3).map(|i| serde_json::json!({ "pk": "run/r1", "sk": format!("e/{i:012}"), "v": "x".repeat(1000), "if": "absent" })).collect();
         let mut ops = events;
         ops.push(serde_json::json!({ "pk": "run/r1", "sk": "h", "v": "head", "if": "absent" }));
@@ -910,7 +910,7 @@ mod tests {
         let rows = std::cell::RefCell::new(Vec::new());
         let of = |meter: Meter| {
             rows.borrow_mut().extend(w.ledger.flush());
-            rows.borrow().iter().filter(|r| &*r.project == "wf-spend" && r.meter == meter).map(|r| r.quantity).sum::<u64>()
+            rows.borrow().iter().filter(|r| &*r.project == "wf-measure" && r.meter == meter).map(|r| r.quantity).sum::<u64>()
         };
         assert_eq!(of(Meter::WorkflowEvents), 3);
         assert_eq!(of(Meter::WorkflowBytes), 3004);

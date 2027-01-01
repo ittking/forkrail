@@ -1,14 +1,11 @@
 /**
  * What a deployment shows at its address, for its project's overview and its
- * own page: a picture of the page for HTML (headless Chromium in the
- * `orbit-screenshot` function, deploy/screenshot), the answer itself for
- * anything else (an API's JSON). Production is opened at the project's own
+ * own page: the response body for an API, or a link to open an HTML page. Production is opened at the project's own
  * address, `<project>.<base>/`; any other deployment at its own host.
  *
  * Each deployment is looked at once, the first time its page is opened, and
- * kept in S3 under `previews/<project>/<id>` (the JSON, and the JPEG beside
- * it): a deployment never changes, so it's never asked again. A look that
- * failed (no answer, no screenshot function yet) is tried again after
+ * kept in the VPS store under `previews/<project>/<id>`. A look that
+ * failed is tried again after
  * RETRY_MS. A protected host is opened with a five-minute token of the
  * dashboard's own; one that only trusted addresses may open answers 404.
  *
@@ -19,22 +16,12 @@
  * minutes is the routers catching up: looked at again after SOON_MS, never
  * kept.
  */
-import { spawn } from 'node:child_process'
-import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda'
-
 import type { PagePreview } from '../lib/data/types.ts'
-import { client, getBytes, getJson, putObject } from './aws.ts'
-import { onServer } from './place.ts'
+import { getBytes, getJson, putObject } from './aws.ts'
 import { hostAccess, previewToken } from './protection.ts'
 import * as st from './state.ts'
 import { reached } from '../lib/ports.ts'
 
-const FUNCTION = 'orbit-screenshot'
-/**
- * Development only: deploy/screenshot/index.mjs, run with Node and this Mac's
- * Chrome (ORBIT_SCREENSHOT_CHROME) in place of the function.
- */
-const LOCAL_CMD = process.env.ORBIT_SCREENSHOT_CMD
 /** A look that failed is tried again after this long. */
 const RETRY_MS = 10 * 60_000
 /** A deployment is looked at this long after it ended, once the routers have its routing table. */
@@ -107,7 +94,7 @@ export async function pagePreview(project: string, id?: string): Promise<PagePre
     look = (async (): Promise<PagePreview | 'soon'> => {
       const kept = await getJson<PagePreview>(`${key}.json`).catch(() => null)
       if (kept && fresh(kept)) return kept
-      const taken = await take(project, d.id, url).catch((e): PagePreview => ({ deployment: d.id, url, finalUrl: url, status: 0, ms: 0, bytes: 0, contentType: '', at: Date.now(), body: null, image: false, error: (e as Error).message }))
+      const taken = await take(d.id, url).catch((e): PagePreview => ({ deployment: d.id, url, finalUrl: url, status: 0, ms: 0, bytes: 0, contentType: '', at: Date.now(), body: null, image: false, error: (e as Error).message }))
       // The routers hadn't loaded the new routing table: neither kept nor shown, and looked at again soon.
       if (taken.gate === 'DEPLOYMENT_NOT_FOUND' && since < NEW_MS) {
         recent.set(key, { preview: taken, until: Date.now() + SOON_MS, soon: true })
@@ -129,7 +116,7 @@ export async function previewImage(project: string, id: string): Promise<Buffer 
   return getBytes(`${keyOf(project, id)}.jpg`)
 }
 
-async function take(project: string, id: string, url: string): Promise<PagePreview> {
+async function take(id: string, url: string): Promise<PagePreview> {
   const host = new URL(url).host
   const access = await hostAccess(host).catch(() => null)
   const token = access?.auth && access.ready ? await previewToken(access).catch(() => null) : null
@@ -153,7 +140,7 @@ async function take(project: string, id: string, url: string): Promise<PagePrevi
   const gate = res.headers.get('x-orbit-mitigated') ?? (res.status < 500 ? res.headers.get('x-orbit-error') : null)
   if (gate) out.gate = gate
   if (access?.ip) out.note = 'Only trusted addresses may open this deployment, so what it answers others is shown.'
-  // A redirect elsewhere is the screenshot function's to follow: it checks every address it opens.
+  // A redirect to another host can only be opened by the visitor.
   if (!elsewhere && !/text\/html|application\/xhtml/.test(type)) {
     let whole = buf.toString('utf8')
     if (type.includes('json')) {
@@ -165,14 +152,7 @@ async function take(project: string, id: string, url: string): Promise<PagePrevi
     }
     return { ...out, body: whole.slice(0, BODY_CAP), truncated: whole.length > BODY_CAP }
   }
-  const shot = await screenshot(url, token).catch((e) => ({ ok: false as const, error: (e as Error).message }))
-  if (!shot.ok) return { ...out, error: shot.error }
-  try {
-    await putObject(`${keyOf(project, id)}.jpg`, Buffer.from(shot.image, 'base64'), 'image/jpeg')
-  } catch (e) {
-    return { ...out, error: `The screenshot couldn't be kept: ${(e as Error).message}` }
-  }
-  return { ...out, image: true, title: shot.title || undefined, finalUrl: shot.finalUrl || out.finalUrl }
+  return { ...out, error: 'Open the deployment to see the page. VPS previews show response bodies for APIs.' }
 }
 
 /**
@@ -223,41 +203,6 @@ async function readCapped(res: Response, cap: number): Promise<Buffer> {
 /** What went wrong with a request: `fetch` itself says only that it failed. */
 function why(e: unknown): string {
   const { message, cause } = e as Error & { cause?: { code?: string; message?: string } }
-  if (cause?.code && /CERT|SELF_SIGNED|UNABLE_TO/.test(cause.code)) return onServer ? "its certificate isn't a real one yet" : `its certificate isn't trusted (${cause.code})`
+  if (cause?.code && /CERT|SELF_SIGNED|UNABLE_TO/.test(cause.code)) return "its certificate isn't a real one yet"
   return cause?.message ? `${message} (${cause.message})` : message
-}
-
-type Shot = { ok: true; image: string; title?: string; finalUrl?: string } | { ok: false; error: string }
-
-/** The screenshot function's answer for `url`. */
-async function screenshot(url: string, token: string | null): Promise<Shot> {
-  if (onServer) return { ok: false, error: 'It answers with a web page: open it to see it. This server takes no pictures of pages.' }
-  const event = { url, ...(token ? { cookie: { name: TOKEN_COOKIE, value: token } } : {}) }
-  if (LOCAL_CMD) return local(event)
-  const lambda = client(LambdaClient)
-  try {
-    const out = await lambda.send(new InvokeCommand({ FunctionName: FUNCTION, Payload: Buffer.from(JSON.stringify(event)) }))
-    const text = Buffer.from(out.Payload ?? []).toString('utf8')
-    if (out.FunctionError) return { ok: false, error: `The screenshot function failed: ${text.slice(0, 300)}` }
-    return JSON.parse(text) as Shot
-  } catch (e) {
-    const name = (e as { name?: string }).name
-    if (name === 'ResourceNotFoundException' || name === 'AccessDeniedException') return { ok: false, error: `Page previews need the ${FUNCTION} function: deploy/aws/screenshot.sh release` }
-    throw e
-  }
-}
-
-function local(event: object): Promise<Shot> {
-  return new Promise((resolve) => {
-    const child = spawn(process.execPath, [LOCAL_CMD!, JSON.stringify(event)], { stdio: ['ignore', 'pipe', 'inherit'] })
-    let text = ''
-    child.stdout.on('data', (b) => (text += b))
-    child.on('close', () => {
-      try {
-        resolve(JSON.parse(text) as Shot)
-      } catch {
-        resolve({ ok: false, error: `${LOCAL_CMD} gave no answer` })
-      }
-    })
-  })
 }

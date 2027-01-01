@@ -18,7 +18,6 @@ import type { LucideIcon } from 'lucide-react'
 import { q } from '#/lib/api'
 import type { RoutingVersions } from '#/lib/routing'
 import { cn } from '#/lib/utils'
-import { onServer } from '#/lib/place'
 import { Panel, PanelHeader, Tag, runtimeLabel, sectionLink } from './common'
 import { routingCount } from './routing-view'
 import { counted } from './staged'
@@ -209,13 +208,13 @@ export function RoutingOverview({ project }: { project: string }) {
             key: 'cache',
             icon: Database,
             title: t('routing.serverCache'),
-            description: t(onServer ? 'routing.serverCacheStep' : 'routing.serverCacheAwsStep'),
+            description: t('routing.serverCacheStep'),
             requests: steps.cache ?? 0,
           },
           {
             key: 'function',
             icon: SquareFunction,
-            title: t(onServer ? 'routing.app' : 'routing.function'),
+            title: t('routing.app'),
             description: d ? <>{runtimeLabel(d.runtime, d.framework, t)}{d.framework && <> · {d.framework}</>}{' · '}{t('routing.fallbackStep')}</> : t('routing.fallbackStep'),
             requests: steps.function ?? 0,
           },

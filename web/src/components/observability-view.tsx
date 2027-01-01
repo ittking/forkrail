@@ -7,7 +7,6 @@ import { keepPreviousData, useQuery, useSuspenseQuery } from '#/lib/react-query'
 import { q } from '#/lib/api'
 import type { Range } from '#/lib/data/types'
 import { bytes, compactFor, flag, ms, msFrom0, num, pct, rate } from '#/lib/format'
-import { onServer, say } from '#/lib/place'
 import { cn } from '#/lib/utils'
 import { BarList, Legend, Lines, StackedColumns } from './charts'
 import { LoadMore, Panel, PanelHeader } from './common'
@@ -116,7 +115,7 @@ export function ObservabilityView({ project, range }: { project?: string; range:
         {!all && <LoadMore className="border-t py-3" shown={Math.min(TABLE_ROWS, obs.routes.length)} total={obs.routes.length} onMore={() => setAll(true)} />}
       </Panel>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-2">
         <Panel>
           <PanelHeader title={t('observe.countries')} />
           <div className="p-2">
@@ -134,14 +133,6 @@ export function ObservabilityView({ project, range }: { project?: string; range:
             />
           </div>
         </Panel>
-        {!onServer && (
-          <Panel>
-            <PanelHeader title={t('observe.regions')} description={t('observe.whereFunctionsRan')} />
-            <div className="p-2">
-              <BarList format={compact} items={obs.regions.map((s) => ({ key: s.key, label: <span className="font-mono text-xs">{s.label}</span>, value: s.value }))} />
-            </div>
-          </Panel>
-        )}
         <Panel>
           <PanelHeader title={t('observe.externalApis')} description={t('observe.externalHosts')} />
           <div className="p-2">
@@ -177,20 +168,20 @@ function ColdStarts({ project, range }: { project?: string; range: Range }) {
   const share = ran ? (s.totals.cold / ran) * 100 : 0
   return (
     <MetricCard
-      title={say(t('observe.coldStarts'), t('observe.waitedForApp'))}
+      title={t('observe.waitedForApp')}
       value={ran ? pct(share, share && share < 0.1 ? 2 : 1) : '—'}
       sub={
         s.totals.cold
-          ? t(onServer ? 'observe.appWaitBreakdown' : 'observe.functionWaitBreakdown', { cold: num(s.totals.cold), total: compact(ran), p50: ms(s.totals.coldP50Ms), p95: ms(s.totals.coldP95Ms) })
-          : say(t('observe.noNewWorkerWait'), t('observe.appAlreadyAvailable'))
+          ? t('observe.appWaitBreakdown', { cold: num(s.totals.cold), total: compact(ran), p50: ms(s.totals.coldP50Ms), p95: ms(s.totals.coldP95Ms) })
+          : t('observe.appAlreadyAvailable')
       }
     >
       <StackedColumns format={compact}
         points={s.series.map((p) => ({ t: p.t, values: [p.cold] }))}
-        series={[{ key: 'cold', label: say(t('observe.coldStarts'), t('observe.waitedForStart')), color: 'var(--series)' }]}
+        series={[{ key: 'cold', label: t('observe.waitedForStart'), color: 'var(--series)' }]}
         bucketMs={s.bucketMs}
         height={200}
-        unit={t(onServer ? 'observe.waitedRequestUnit' : 'observe.coldStartUnit')}
+        unit={t('observe.waitedRequestUnit')}
       />
     </MetricCard>
   )

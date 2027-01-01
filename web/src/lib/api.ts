@@ -10,8 +10,8 @@ import { createServerFn } from '@tanstack/react-start'
 
 import type { Role } from '../server/auth'
 import type { ActRequest, ActResult, ControlResult, DeployHookCreated, DeployHooksOp, DomainView, DomainsOp, FirewallOp, RedirectsOp, Renamed, RoutesOp, SchedulesOp } from '../server/control'
-import type { LineFilters, LogFilters, Member, Range, UsagePeriodQuery, UsageQuery } from './data/types'
-import { normalizeUsagePeriodQuery, normalizeUsageQuery } from './usage'
+import type { LineFilters, LogFilters, Member, Range } from './data/types'
+import { serverUsageDays } from './server-usage'
 import { DOMAIN_LOOKS, checkDomainsOp, validDomain } from './domains'
 import { DB_LOOKS, type DatabaseDetail, type DbList, type DbOp, checkDbOp } from './databases'
 import { EDGE_CONFIG_LOOKS, type EdgeConfigDetail, type EdgeConfigOp, type EdgeConfigStore, type EdgeConfigVersion, checkEdgeConfigOp } from './edge-config'
@@ -57,7 +57,6 @@ import { RUNS_PAGE, SCHEDULE_KEY, SCHEDULE_LOOKS, checkSchedulesOp, detailWindow
 import type { RedirectsPage, RoutingSet, RoutingVersions, RulesList } from './routing'
 import { type InstallRetention, type ProjectRetention, type RetentionOp, checkRetentionOp, installWide, looksOnly } from './retention'
 import { CACHE_LOOKS, KEEP_WARM, type CacheOp, type CachePurge, type KeepWarmSetting, checkCacheOp } from './next'
-import { SPEND_LOOKS, type SpendOp, type SpendView, checkSpendOp } from './spend'
 import { type UpgradeOp, checkUpgradeOp } from './updates'
 import { WEB_RANGE_DEFAULT, type WebEnv, type WebFilters, type WebRange, isWebEnv, isWebRange, webFilters } from './web-analytics'
 
@@ -452,13 +451,6 @@ export const saveAnalytics = createServerFn({ method: 'POST' })
     return r
   })
 
-export const fetchUsage = createServerFn({ method: 'GET' })
-  .validator((d?: UsageQuery) => normalizeUsageQuery(d))
-  .handler(async ({ data }) => {
-    const now = Date.now()
-    return { now, usage: await (await source()).usage(now, data) }
-  })
-
 /** On a server of one's own: how busy it is, for everyone who can see its projects. */
 export const fetchServerNow = createServerFn({ method: 'GET' }).handler(async () => {
   await source()
@@ -472,7 +464,7 @@ export const fetchServerNow = createServerFn({ method: 'GET' }).handler(async ()
 
 /** On a server of one's own: what each project used of it in the last `days` days. */
 export const fetchServerUsage = createServerFn({ method: 'GET' })
-  .validator((d: { days: number }) => ({ days: Math.min(30, Math.max(1, Math.round(Number(d.days)) || 30)) }))
+  .validator((d: { days: number }) => ({ days: serverUsageDays(d.days) }))
   .handler(async ({ data }) => {
     await source()
     if (SAMPLE) {
@@ -524,8 +516,7 @@ export const fetchSettings = createServerFn({ method: 'GET' })
     const s = await (await source()).settings(data.project, now)
     if (!s) return null
     // A server's projects can be built on GitHub's machines, by a workflow that names this server.
-    const { onServer } = await import('../server/place.ts')
-    const workflow = onServer && s.project.git ? workflowFile((await import('../server/deploy-hooks.ts')).currentOrigin(), process.arch) : null
+    const workflow = s.project.git ? workflowFile((await import('../server/deploy-hooks.ts')).currentOrigin(), process.arch) : null
     return { now, workflow, ...s }
   })
 
@@ -550,8 +541,7 @@ export const fetchShell = createServerFn({ method: 'GET' }).handler(async () => 
   const people = t.members.map((m) => ({ handle: m.handle, name: m.name, avatar: m.avatar ?? null }))
   // Where this dashboard is, for the commands and addresses its pages show (`orbit login …`, the MCP server's).
   const [{ getRequest }, { originOf }] = await Promise.all([import('@tanstack/react-start/server'), import('../server/auth.ts')])
-  const { onServer } = await import('../server/place.ts')
-  return { now: Date.now(), team: t.team, teams: [t.team], user, people, sample: src.sample, /** On a server of one's own, not AWS (server/place.ts). */ server: onServer, dashboard: originOf(getRequest()) }
+  return { now: Date.now(), team: t.team, teams: [t.team], user, people, sample: src.sample, server: true, dashboard: originOf(getRequest()) }
 })
 
 export const fetchDomains = createServerFn({ method: 'GET' })
@@ -634,9 +624,9 @@ export const renameTeam = createServerFn({ method: 'POST' })
 
 /** How people come in here, for the sign-in page alone: it's drawn on the server, before anyone is signed in. */
 export const fetchSignInWays = createServerFn({ method: 'GET' }).handler(async () => {
-  const [{ onServer }, github] = await Promise.all([import('../server/place.ts'), import('../server/github.ts')])
-  const [app, passwords] = onServer ? await Promise.all([github.app().catch(() => null), (await import('../server/accounts.ts')).anyPasswords().catch(() => true)]) : [true, false]
-  return { server: onServer, github: !!app, passwords }
+  const [github, accounts] = await Promise.all([import('../server/github.ts'), import('../server/accounts.ts')])
+  const [app, passwords] = await Promise.all([github.app().catch(() => null), accounts.anyPasswords().catch(() => true)])
+  return { server: true, github: !!app, passwords }
 })
 
 /** Your own account: who you are here, and where you're signed in. */
@@ -948,29 +938,6 @@ export async function askRetention<T>(request: RetentionOp): Promise<T> {
   return r.result as T
 }
 
-/* ── spend ───────────────────────────────────────────────────── */
-
-/**
- * Spend protection as the routers apply it: the install's budget and every
- * project's, what's paused, and the month's metered spend (server/spend.ts).
- * Anyone signed in may look, as Usage is anyone's.
- */
-export const fetchSpend = createServerFn({ method: 'GET' }).handler(async () => (await source()).spend(Date.now()))
-
-/**
- * One op through the control function (crates/cli/src/spend.rs): a budget set
- * or removed, a project kept running when the install's budget is reached,
- * projects paused or resumed. Looking is anyone's, every change an owner's;
- * the function checks again.
- */
-export const spendOp = createServerFn({ method: 'POST' })
-  .validator((d: SpendOp) => checkSpendOp(d))
-  .handler(async ({ data }) => {
-    const src = await source(SPEND_LOOKS.includes(data.op) ? 'viewer' : 'owner')
-    const viewer = await asker()
-    return (await src.spendOp(data, viewer.login, viewer.role)) as ControlResult<Json>
-  })
-
 /* ── updates ─────────────────────────────────────────────────── */
 
 /**
@@ -1002,13 +969,6 @@ export const upgradeOp = createServerFn({ method: 'POST' })
 export async function askUpgrade(request: UpgradeOp): Promise<void> {
   const r = await upgradeOp({ data: request })
   if (!r.ok) throw new Error(r.error)
-}
-
-/** Ask `spendOp` and have the settings after it, or its refusal as an error. */
-export async function askSpend(request: SpendOp): Promise<SpendView> {
-  const r = await spendOp({ data: request })
-  if (!r.ok) throw new Error(r.error)
-  return r.result as unknown as SpendView
 }
 
 /**
@@ -1181,7 +1141,6 @@ export const saveFunctionSettings = createServerFn({ method: 'POST' })
   .validator((d: { project: string; memoryMb?: number | null; maxDurationS?: number | null; concurrent?: boolean | null; maxInflight?: number | null; copies?: number | null; diskGb?: number | null; busy?: Partial<Busy>; framework?: string | null; build?: BuildSettings }) => ({
     project: checked(d.project, PROJECT, 'project'),
     memoryMb: setting(d.memoryMb, 128, 10_240, 'Memory'),
-    // A server's limit; the control function holds an install on AWS to Lambda's.
     maxDurationS: setting(d.maxDurationS, 1, maxDurationLimit(true), 'Max duration'),
     concurrent: d.concurrent === undefined || d.concurrent === null || typeof d.concurrent === 'boolean' ? d.concurrent : undefined,
     maxInflight: setting(d.maxInflight, MAX_INFLIGHT.MIN, MAX_INFLIGHT.MAX, 'Requests per instance'),
@@ -1791,20 +1750,6 @@ export const q = {
       refetchIntervalInBackground: false,
       structuralSharing: newer((d: Awaited<ReturnType<typeof fetchWebOnline>>) => d.at),
     }),
-  /**
-   * Keyed only by period (`period`, `from`, `to`): environment and project filters run
-   * instantaneously on the client against the period's slices, with zero server round-trips.
-   */
-  usage: (query?: UsagePeriodQuery) => {
-    const norm = normalizeUsagePeriodQuery(query)
-    return queryOptions({
-      queryKey: ['usage', norm.period ?? '', norm.from ?? '', norm.to ?? ''],
-      queryFn: () => fetchUsage({ data: norm }),
-      staleTime: norm.period && norm.period !== '7d' && norm.period !== '14d' && norm.period !== '30d' && norm.period !== 'custom' ? 30 * 60_000 : 60_000,
-    })
-  },
-  /** Every 15 s, as the routers' ledger fills: the banner on every page, Settings → Spend and Usage share it. A change through `spendOp` invalidates ['spend']. */
-  spend: () => queryOptions({ queryKey: ['spend'], queryFn: () => fetchSpend(), refetchInterval: 15_000, refetchIntervalInBackground: false, staleTime: 10_000 }),
   serverNow: () => queryOptions({ queryKey: ['server-now'], queryFn: () => fetchServerNow(), refetchInterval: 15_000 }),
   serverRoom: () => queryOptions({ queryKey: ['server-room'], queryFn: () => fetchServerRoom(), staleTime: 300_000 }),
   checkUp: () => queryOptions({ queryKey: ['check-up'], queryFn: () => fetchCheckUp({ data: { again: false } }), staleTime: 300_000 }),

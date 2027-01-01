@@ -23,7 +23,7 @@ pub mod kept;
 pub mod loops;
 pub mod own_cert;
 pub mod ports;
-pub mod prices;
+pub mod meters;
 #[cfg(feature = "rules")]
 pub mod next;
 pub mod nextcache;
@@ -364,7 +364,7 @@ pub const TUNNEL_CONNECTION_WINDOW: u32 = 16 << 20;
 pub const FUNCTION_HEADER: &str = "x-orbit-function";
 
 /// On every answer a router sends out through CloudFront: tags that CloudFront keeps with a copy
-/// it stores (its distribution is told this header's name, `deploy/aws/cloudfront.sh tags`), so
+/// it stores (its distribution is told this header's name, `deploy/server/setup.sh tags`), so
 /// every stored copy of a project's, or of one deployment's, is dropped with one call, however
 /// many there are and whatever their URLs: [`project_tag`] and [`deployment_tag`], with a comma
 /// between. A pause, a resume and a deploy purge by them (`crates/cli/src/edge.rs`), so nothing
@@ -384,7 +384,7 @@ pub fn deployment_tag(id: &str) -> String {
 }
 
 /// The request headers CloudFront keeps a stored copy apart by, besides the viewer's host, the
-/// path and the whole query string (its cache policy, `deploy/aws/cloudfront.sh cache`; with the
+/// path and the whole query string (its cache policy, `deploy/server/setup.sh cache`; with the
 /// host that makes ten, the most a policy takes). An answer that differs by one of these is
 /// stored once for each value; one that differs by anything else a request carries isn't stored
 /// at CloudFront at all (the router's `edge_cache.rs`). `accept` and `origin`: what an answer

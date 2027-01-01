@@ -8,7 +8,7 @@ export const MONITOR_PAGES: DocPage[] = [
     nav: 'Logs and observability',
     seoTitle: 'Request logs, app output and observability',
     summary:
-      'Every request, its function run, your app’s output and its outgoing calls, kept in your own account and searchable from the dashboard or the CLI.',
+      'Search request logs and app output from the console or CLI. Monitor CPU, memory, disk and other resources on your VPS.',
     description:
       'Search orbit request logs and app output, follow them live, trace one request, and chart traffic, latency, cold starts, cache hits and external APIs.',
     sections: [
@@ -18,7 +18,7 @@ export const MONITOR_PAGES: DocPage[] = [
         blocks: [
           {
             type: 'p',
-            text: 'The routers log every request and send it to the analytics store, a ClickHouse server in your own AWS account. Nothing goes to a third party.',
+            text: "The router records requests through the local log store on the VPS. Use a [drain](/docs/drains) if you need to send supported records to an external system.",
           },
           {
             type: 'table',
@@ -29,7 +29,6 @@ export const MONITOR_PAGES: DocPage[] = [
               ['Your app’s output', 'stdout and stderr, tagged with the request they belong to.'],
               ['Outgoing requests', 'Each HTTP call your app makes while serving a request: host, path, status, duration and size. Timed for Python (requests, httpx, aiohttp, urllib, curl_cffi) and Node (fetch, `node:http`) without changing your code.'],
               ['Problems', 'Retries, crashes, timeouts, cut-off responses and upstream failures.'],
-              ['A copy in S3', 'Every 10 minutes, as JSON lines, in the install’s artifacts bucket under `logs/router/`.'],
             ],
           },
           {
@@ -52,7 +51,6 @@ export const MONITOR_PAGES: DocPage[] = [
             items: [
               '**Logs** (team or project): requests by default; switch to **All traffic** to include server functions and app output. Filter by status, type, method, domain, deployment, path or text, and open a request to see its timeline, function run, outgoing calls and output.',
               '**Observability**: charts for requests, functions (duration, memory, cold starts), middleware, cache hits and external APIs, over any time range.',
-              '**Usage**: everything the install costs you, by item, project and day. What’s fixed is apart from what grows with use, and function duration and invocations show what Concurrent compute saved.',
             ],
           },
         ],
@@ -64,20 +62,13 @@ export const MONITOR_PAGES: DocPage[] = [
           {
             type: 'code',
             language: 'bash',
-            code: `orbit logs my-api                              # the last hour's requests, newest last
-orbit logs my-api --status 5xx --since 1d
-orbit logs my-api --path /search -f            # follow: new requests every 2 seconds
-orbit logs my-api --request 1f3a9c0d2e4b5a6c   # one request in full, with its output
-orbit logs my-api --app --level error --since 6h   # your app's output; --search TEXT
-orbit stats my-api --since 7d                  # status, latency, cold starts, busiest paths
-orbit usage --since 30d                        # requests, GB-seconds, transfer and cost per project
-orbit usage my-api --daily`,
+            code: "orbit logs my-api --since 1h\norbit logs my-api --status 5xx --since 1d\norbit logs my-api --path /search -f\norbit logs my-api --request 1f3a9c0d2e4b5a6c\norbit logs my-api --app --level error --since 6h\norbit routers\nsudo orbit server doctor",
           },
           {
             type: 'table',
             headers: ['Option', 'Does', 'Default'],
             rows: [
-              ['`--since`, `--until`', 'Time range: `30s`, `15m`, `2h`, `7d` or a UTC time', 'Last hour (`stats`: 24 hours, `usage`: 30 days)'],
+              ['`--since`, `--until`', 'Time range: `30s`, `15m`, `2h`, `7d` or a UTC time', "Last hour for request logs"],
               ['`--status`', 'A class (`5xx`) or a code (`404`)', 'All'],
               ['`--path`, `--host`', 'Paths starting with, or one hostname', 'All'],
               ['`-n`, `--limit`', 'The newest N rows, at most 5,000', '100'],
@@ -102,14 +93,28 @@ orbit usage my-api --daily`,
         ],
       },
       {
-        id: 'cost',
-        title: 'Cost',
+        id: "retention",
+        title: "Log retention",
         blocks: [
           {
             type: 'p',
-            text: 'Logs are part of the install’s fixed cost: the analytics server (about $0.90 a day with its 50 GB disk) and the S3 copy. Request logs, function runs and app output have no expiry set, and the S3 copy is kept too. There’s no per-GB log charge and no log drain to pay for.',
+            text: "By default, the VPS log store retains up to 30 days and 5 GiB. Old data can disappear sooner as the disk limit is reached. Export records you need to keep longer.",
           },
         ],
+      },
+      {
+        "id": "resources",
+        "title": "VPS resource monitoring",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Open **Infrastructure** in the console to check CPU, memory, disk, uptime and load. Look at the disk breakdown and per-project request or transfer figures when diagnosing a busy server."
+          },
+          {
+            "type": "p",
+            "text": "Run `orbit routers` for a terminal overview. On the VPS, `sudo orbit server doctor` checks service health and gives next steps for issues it detects. See [Busy times and builds](/docs/server-busy) before changing resource limits."
+          }
+        ]
       },
     ],
   },
@@ -119,9 +124,9 @@ orbit usage my-api --daily`,
     title: 'Web Analytics',
     seoTitle: 'Web Analytics: cookieless visitors and page views',
     summary:
-      'Visitors, page views, bounce rate, pages, referrers, countries, devices and custom events per project, without cookies, kept in your own account. Apps using `@vercel/analytics` need no change.',
+      'View a project’s visitors, page views, bounce rate, pages, referrers, countries, devices and custom events without cookies. Orbit keeps the data on the VPS. Apps using `@vercel/analytics` can keep using it.',
     description:
-      'Turn on orbit Web Analytics: cookieless visitors, page views, bounce rate and custom events, compatible with @vercel/analytics, kept in your AWS account.',
+      "Enable cookieless Orbit Web Analytics for visitors, page views, bounce rate and custom events. Analytics data stays on the VPS.",
     sections: [
       {
         id: 'turn-on',
@@ -175,152 +180,12 @@ track('signup', { plan: 'pro' })`,
             items: [
               '**No cookies.** A visitor is a hash of their address, browser and the project under a random salt that changes every UTC day. The same person counts as a new visitor the next day, and neither the address nor the browser string is kept.',
               'Bots, headless browsers and scripts aren’t counted, nor are beacons from another project’s pages.',
-              'Everything is kept on the analytics server in your AWS account for 13 months.',
+              "Analytics data is stored on the VPS. Check retention and disk use as part of routine server maintenance.",
             ],
           },
           {
             type: 'p',
             text: 'Because no cookie or personal data is stored on the visitor’s device, many sites can run it without a consent banner. Check what your own rules require.',
-          },
-        ],
-      },
-      {
-        id: 'cost',
-        title: 'Cost and differences from Vercel',
-        blocks: [
-          {
-            type: 'p',
-            text: 'Analytics adds no AWS resources: page views go through the routers and into the analytics server you already run. Each beacon counts as a request in the project’s usage, a few hundred bytes of transfer.',
-          },
-          {
-            type: 'table',
-            headers: ['', 'orbit', 'Vercel'],
-            rows: [
-              ['Price', 'No charge beyond the beacons’ transfer', 'Per event, by plan'],
-              ['Where data lives', 'Your AWS account', 'Vercel'],
-              ['Kept', '13 months', 'By plan'],
-              ['Speed Insights', 'Not collected: its script loads and does nothing', 'Collected'],
-            ],
-          },
-        ],
-      },
-    ],
-  },
-  {
-    slug: 'spend-budgets',
-    category: 'Monitor',
-    title: 'Spend limits and budgets',
-    nav: 'Spend limits',
-    seoTitle: 'Spend limits: pause a project at its budget',
-    summary:
-      'orbit counts what each project costs as it’s spent and pauses a project the moment it reaches its budget, so a bug, a loop or a flood can’t run up your AWS bill.',
-    description:
-      'Set monthly spend budgets in orbit: what is counted, how projects pause within a second at 503 DEPLOYMENT_PAUSED, alerts at 50, 75 and 100%, and how to resume.',
-    sections: [
-      {
-        id: 'set-a-budget',
-        title: 'Set a budget',
-        blocks: [
-          {
-            type: 'p',
-            text: 'Budgets are monthly, in dollars, for the calendar month in UTC. Every install has a team budget, which starts at **$20**; a project can also have its own, which counts toward both. Set them under team **Settings → Spend Management**, or:',
-          },
-          {
-            type: 'code',
-            language: 'bash',
-            code: `orbit spend show                          # the budgets, and what's paused
-orbit spend budget 200                    # the team budget: $200 a month
-orbit spend budget 50 --project my-api    # my-api's own budget
-orbit spend no-budget my-api              # only the team budget applies to it again
-orbit spend exempt my-dashboard           # keeps running when the team budget is reached`,
-          },
-          {
-            type: 'p',
-            text: 'While nobody has set the team budget, a month that ends at 90% or more of it raises the next month’s a step, so a growing site isn’t paused by the starting value.',
-          },
-        ],
-      },
-      {
-        id: 'whats-counted',
-        title: 'What’s counted',
-        blocks: [
-          {
-            type: 'p',
-            text: 'Spend is counted at AWS’s list price, in the units AWS bills, every few seconds. Free tier allowances aren’t taken off, since they belong to the whole account, so the figure errs high.',
-          },
-          {
-            type: 'list',
-            items: [
-              'Function time at the function’s memory, start-up included, and each invocation.',
-              'Bytes to and from visitors, as the router counted them on the wire.',
-              'Bytes between the routers and your functions, and between regions.',
-              'What your functions send to the internet themselves.',
-              'Builds, image resizes, warm-ups and S3 requests.',
-            ],
-          },
-          {
-            type: 'p',
-            text: 'Fixed costs (the router, the analytics server, keys) aren’t in a budget: they’re known in advance and the same every month. Services your app calls with its own IAM role (a database, queues) aren’t seen either; the Usage page shows them from AWS’s bill.',
-          },
-        ],
-      },
-      {
-        id: 'at-a-budget',
-        title: 'What happens at a budget',
-        blocks: [
-          {
-            type: 'p',
-            text: 'Within about a second of reaching a budget (ten for spend in another region):',
-          },
-          {
-            type: 'list',
-            items: [
-              'Every host of the project answers `503 DEPLOYMENT_PAUSED`: no function runs and no file is served. At the team budget, that’s every project except those kept running with `spend exempt`.',
-              'Work in flight is stopped, and Lambda is told to refuse the project’s function (its reserved concurrency is set to 0).',
-              'No build of it starts.',
-            ],
-          },
-          {
-            type: 'p',
-            text: 'Owners hear at 50%, 75% and 100% of each budget, then at each further 100%, and when a project spends more than 10% of its monthly budget in an hour. Each alert names what spent most: the kind of cost, the path and the client’s network. Alerts go to the dashboard’s bell, email if set up, and [webhooks](/docs/notifications).',
-          },
-          {
-            type: 'callout',
-            tone: 'note',
-            title: 'A second line of defence',
-            body: 'A separate guard reads AWS’s own numbers every 5 minutes and pauses a project if the routers somehow didn’t. The installer also creates an AWS Budget of $150 a month that emails you, as a backstop for anything outside orbit.',
-          },
-        ],
-      },
-      {
-        id: 'resume',
-        title: 'Resume a project',
-        blocks: [
-          {
-            type: 'p',
-            text: 'A paused project stays paused until someone resumes it, even when a new month starts. Raise the budget first: a project still at or over its budget is paused again within a second.',
-          },
-          {
-            type: 'code',
-            language: 'bash',
-            code: `orbit spend resume                  # every paused project
-orbit spend resume my-api           # just my-api
-orbit spend resume --keep shop      # all but shop (say, the one under attack)
-orbit spend pause my-api            # pause by hand`,
-          },
-          {
-            type: 'p',
-            text: 'Owners change budgets and pause or resume; everyone in the team can see them.',
-          },
-        ],
-      },
-      {
-        id: 'vs-vercel',
-        title: 'Differences from Vercel',
-        blocks: [
-          {
-            type: 'p',
-            text: 'On Vercel, Spend Management is a Pro plan setting that can pause production deployments when you reach an amount. On orbit every install has a budget from the start, counted every few seconds; it pauses previews and production alike and stops work already in flight. It covers what your AWS resources cost, since there is no plan and no included usage.',
           },
         ],
       },
@@ -333,9 +198,9 @@ orbit spend pause my-api            # pause by hand`,
     nav: 'Notifications and webhooks',
     seoTitle: 'Deployment webhooks, email and notifications',
     summary:
-      'Get told when a deployment fails, a budget is reached or an attack starts: in the dashboard’s bell, by email through your own provider, or as signed webhooks.',
+      "Receive deployment failures, certificate renewal failures and attack alerts in the console; configure SMTP for email and webhooks for supported events.",
     description:
-      'Set up orbit webhooks for deployment, budget and attack events, with HMAC signatures and retries, plus email through Amazon SES or SMTP.',
+      "Configure Orbit notification preferences, SMTP email and signed webhooks for deployment and operational events.",
     sections: [
       {
         id: 'events',
@@ -351,10 +216,6 @@ orbit spend pause my-api            # pause by hand`,
               ['`deployment.canceled`', 'A deployment was canceled.'],
               ['`deployment.promoted`', 'Production moved to a deployment.'],
               ['`deployment.rollback`', 'Production rolled back to a deployment.'],
-              ['`budget.reached`', 'Spend reached 50, 75 or 100% of a budget.'],
-              ['`budget.raised`', 'The default team budget grew for next month.'],
-              ['`spend.paused`', 'A project was paused at its budget.'],
-              ['`spend.fast`', 'A project spent over 10% of its monthly budget in an hour.'],
               ['`attack.detected`', 'The system mitigations are refusing an attack.'],
               ['`domain.certificate.renew.failed`', 'A custom domain’s certificate failed to renew.'],
             ],
@@ -417,13 +278,12 @@ export async function POST(request: Request) {
             type: 'table',
             headers: ['Provider', 'Setup'],
             rows: [
-              ['Amazon SES', 'In your install’s account. The dashboard can add the From domain and lists its three DKIM records for your DNS. A new AWS account starts in SES’s sandbox (mail reaches only verified addresses) until you request production access in the SES console.'],
-              ['SMTP', 'Any other provider (Resend, Postmark, SendGrid, Mailgun, Google Workspace, your own server): host, port 587 (STARTTLS) or 465 (TLS), user name and password. Port 25 is blocked by Lambda.'],
+              ['SMTP', "Enter the SMTP host, port 587 (STARTTLS) or 465 (TLS), username and password. Make sure the VPS can reach the provider’s port."],
             ],
           },
           {
             type: 'p',
-            text: '**Send test email** shows what the provider answered. SES costs $0.10 per 1,000 emails.',
+            text: "Use **Send test email** to verify that the VPS can send through your SMTP provider.",
           },
         ],
       },
@@ -435,7 +295,7 @@ export async function POST(request: Request) {
             type: 'list',
             items: [
               'A **failed deployment** goes to whoever made it, if they’re a member (the GitHub user who pushed or who pressed the button), else to the owners.',
-              'A **certificate renewal failure**, an **attack** and **budget alerts** go to the owners.',
+              "Owners receive **certificate renewal failures**, **attack alerts** and server health notices such as failed backups.",
               'Each person chooses, under **My notifications**, which kinds reach their bell and their email, and confirms their email address there.',
               'Notifications are kept for a year.',
             ],

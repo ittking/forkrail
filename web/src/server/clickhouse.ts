@@ -4,12 +4,6 @@
  * The address and the self-signed certificate are in `state/analytics/`; the
  * certificate is pinned by its SHA-256, the password comes from SSM.
  *
- * On orbit the box admits only the routers, so the connection goes through
- * the router (egress `analytics`): the runtime listens at
- * ORBIT_EGRESS_ANALYTICS and the router connects on to the box. TLS and the
- * pinned certificate stay end to end. Those connections close when the router
- * retires the worker, so a kept-alive one may be gone after a pause; a query
- * that fails on one is sent again on a new one.
  */
 
 import https from 'node:https'
@@ -17,6 +11,7 @@ import { X509Certificate } from 'node:crypto'
 import { gunzipSync } from 'node:zlib'
 
 import { cached, getJson, getObject, secret } from './aws.ts'
+import { isLocalServiceHost } from './place.ts'
 
 type Endpoint = { public_ip: string; private_ip?: string; https_port: number; reader_user?: string; database?: string }
 
@@ -29,16 +24,12 @@ const connection = cached(10 * 60_000, async () => {
   if (!endpoint) throw new Error('No analytics box: state/analytics/endpoint.json is missing')
   if (!pem) throw new Error('No certificate for the analytics box: state/analytics/ca.pem is missing')
   const pinned = new X509Certificate(pem).fingerprint256
-  // Through the router on orbit; inside the VPC the private address; from outside, the public one.
-  const egress = process.env.ORBIT_EGRESS_ANALYTICS?.split(':')
-  const host = egress
-    ? egress[0]
-    : process.env.ORBIT_CLICKHOUSE_PRIVATE
-      ? (endpoint.private_ip ?? endpoint.public_ip)
-      : endpoint.public_ip
+  const address = endpoint.private_ip ?? endpoint.public_ip
+  if (!isLocalServiceHost(address)) throw new Error('The Orbit VPS log store must use a local address.')
+  const host = address.toLowerCase() === 'localhost' ? '127.0.0.1' : address.replace(/^\[|\]$/g, '')
   return {
     host,
-    port: egress ? Number(egress[1]) : endpoint.https_port,
+    port: endpoint.https_port,
     database: endpoint.database ?? 'orbit',
     authorization: `Basic ${Buffer.from(`${endpoint.reader_user ?? 'reader'}:${password}`).toString('base64')}`,
     agent: new https.Agent({
@@ -111,10 +102,7 @@ async function attempt<T>(sql: string, params: Params): Promise<T[]> {
     req.on('error', (e: NodeJS.ErrnoException) => {
       if (req.reusedSocket && (e.code === 'ECONNRESET' || e.code === 'EPIPE')) return reject(Object.assign(e, { stale: true }))
       if (e.code !== 'ECONNREFUSED' && e.code !== 'ETIMEDOUT') return reject(e)
-      const hint = process.env.ORBIT_EGRESS_ANALYTICS
-        ? 'Does the router have the analytics egress target (ORBIT_EGRESS)?'
-        : 'Is this machine allowed? deploy/aws/analytics.sh allow-me'
-      reject(new Error(`Can't reach the analytics box (${e.code}). ${hint}`))
+      reject(new Error(`Can't reach the local Orbit log store (${e.code}). Check that the VPS log service is running.`))
     })
     req.end(sql)
   })

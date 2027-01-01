@@ -1,20 +1,11 @@
-/*
- * The dashboard's changes go through orbit's control function
- * (crates/control, deploy/install/control.yaml), never straight to AWS: this
- * server's role may only read, and invoke that one function. It does a fixed
- * list of things with the CLI's own code, under a role this server doesn't have.
- *
- * Env var values pass through here on their way in and are never logged,
- * returned or kept.
- */
+/* The dashboard sends mutations to the VPS's own control process. Payloads can contain secrets. */
 
 import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda'
 import type { CacheOp } from '../lib/next.ts'
 
-import { HOME_REGION, credentials } from './aws.ts'
+import { client } from './aws.ts'
 import type { ProtectionOp } from './protection.ts'
 import type { RetentionOp } from '../lib/retention.ts'
-import type { SpendOp } from '../lib/spend.ts'
 import type { DbOp } from '../lib/databases.ts'
 import type { EdgeConfigOp } from '../lib/edge-config.ts'
 import type { FilesOp } from '../lib/files.ts'
@@ -23,14 +14,7 @@ import type { UpgradeOp } from '../lib/updates.ts'
 import type { QueuesOp, WorkflowsOp } from '../lib/jobs.ts'
 import type { Role } from './accounts.ts'
 
-const FUNCTION = process.env.ORBIT_CONTROL_FUNCTION ?? 'orbit-control'
-
-/**
- * Never retried: a redeploy whose answer was lost may still have published,
- * and a second one would publish again. A publish can wait for another of the
- * same project, so the answer may take minutes.
- */
-const lambda = new LambdaClient({ region: HOME_REGION, credentials, maxAttempts: 1, requestHandler: { requestTimeout: 14 * 60_000 } })
+const FUNCTION = 'orbit-control'
 
 export type Target = 'production' | 'preview'
 /** Where an env var applies: a deployment's target, or Development, which no deployment uses (`orbit env pull`). */
@@ -152,8 +136,6 @@ export type ControlRequest =
   | ({ action: 'retention' } & RetentionOp)
   /** A project's response cache: its latest purges, or a purge by tag (crates/cli/src/purge.rs `CacheOp`). */
   | ({ action: 'cache' } & CacheOp)
-  /** Spend protection: the install's budget, projects' own, pauses and resumes (crates/cli/src/spend.rs `SpendOp`); an owner's but `get`. */
-  | ({ action: 'spend' } & SpendOp)
   /** Databases at providers in the install's own accounts there, and connecting projects to them (crates/cli/src/databases.rs `DbOp`). */
   | ({ action: 'databases' } & DbOp)
   /** Edge Config stores (crates/cli/src/edge_config.rs): anyone looks; changes, read tokens and connections are a member's. */
@@ -380,39 +362,13 @@ export type Changed = {
 export type ActResult = { ok: true; result: Changed } | { ok: false; error: string; code?: string; keys?: string[] }
 
 /**
- * Development only, never read on Lambda: a command that answers one request
- * from stdin (`target/debug/orbit-control --once`), in place of the function
- * on AWS, for trying a change to it before it's released.
- */
-const LOCAL = process.env.AWS_LAMBDA_FUNCTION_NAME ? undefined : process.env.ORBIT_CONTROL_CMD
-
-async function local(command: string, payload: string): Promise<string> {
-  const { spawn } = await import('node:child_process')
-  return new Promise((resolve, reject) => {
-    const child = spawn(command, ['--once'], { stdio: ['pipe', 'pipe', 'inherit'] })
-    let out = ''
-    child.stdout.on('data', (chunk) => (out += chunk))
-    child.on('error', reject)
-    child.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(`${command} --once exited ${code}`))))
-    child.stdin.end(payload)
-  })
-}
-
-/**
  * Hand the control function something to do without waiting for it (Lambda's
  * asynchronous invoke): for a push, whose build is started after GitHub has its
  * answer. What it did is in its own log, and in the deployment it makes.
  */
 export async function controlLater(request: ControlRequest, actor: string): Promise<void> {
   const payload = JSON.stringify({ ...request, actor })
-  if (LOCAL) {
-    void local(LOCAL, payload).then(
-      (text) => console.log(`control (local): ${text.trim().slice(0, 500)}`),
-      (e) => console.error(`control (local): ${(e as Error).message}`),
-    )
-    return
-  }
-  await lambda.send(new InvokeCommand({ FunctionName: FUNCTION, InvocationType: 'Event', Payload: new TextEncoder().encode(payload) }))
+  await client(LambdaClient).send(new InvokeCommand({ FunctionName: FUNCTION, InvocationType: 'Event', Payload: new TextEncoder().encode(payload) }))
 }
 
 /**
@@ -423,9 +379,11 @@ export async function controlLater(request: ControlRequest, actor: string): Prom
  * (a deploy hook, as a push).
  */
 export async function control<T = unknown>(request: ControlRequest, actor: string, via: AskedVia | null = 'dashboard', role?: string): Promise<ControlResult<T>> {
+  if (request.action === 'regions' || (request.action === 'settings' && (request.regions !== undefined || request.keep_warm !== undefined))) {
+    return { ok: false, code: 'unsupported', error: 'Orbit VPS deploys to this server and does not configure cloud regions or warm functions.' }
+  }
   const payload = JSON.stringify({ ...request, actor, ...(via ? { via } : {}), ...(role ? { role } : {}) })
-  if (LOCAL) return JSON.parse(await local(LOCAL, payload)) as ControlResult<T>
-  const out = await lambda.send(new InvokeCommand({ FunctionName: FUNCTION, Payload: new TextEncoder().encode(payload) }))
+  const out = await client(LambdaClient).send(new InvokeCommand({ FunctionName: FUNCTION, Payload: new TextEncoder().encode(payload) }))
   const text = out.Payload ? new TextDecoder().decode(out.Payload) : ''
   if (out.FunctionError) {
     let message = text

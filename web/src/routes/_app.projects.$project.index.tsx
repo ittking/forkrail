@@ -20,9 +20,9 @@ import { TrackMap } from '#/components/track-map'
 import { Button } from '#/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '#/components/ui/dropdown-menu'
 import { q } from '#/lib/api'
-import { ago, bytes, compactFor, countryName, dateTime, flag, ms, num, pct, useNow, rate } from '#/lib/format'
+import { ago, bytes, compactFor, countryName, dateTime, flag, ms, num, useNow, rate } from '#/lib/format'
 import type { Deployment } from '#/lib/data/types'
-import { DASHBOARD_PROJECT, onServer } from '#/lib/place'
+import { DASHBOARD_PROJECT } from '#/lib/place'
 import { cn } from '#/lib/utils'
 
 export const Route = createFileRoute('/_app/projects/$project/')({
@@ -30,7 +30,7 @@ export const Route = createFileRoute('/_app/projects/$project/')({
   // from ClickHouse, and the preview once production is known, filling in on their own.
   loader: ({ context, params }) => {
     void context.queryClient.prefetchQuery(q.observability(params.project, '24h'))
-    if (onServer) void context.queryClient.prefetchQuery(q.functionStats(params.project, '24h'))
+    void context.queryClient.prefetchQuery(q.functionStats(params.project, '24h'))
   },
   component: ProjectOverview,
 })
@@ -87,12 +87,6 @@ function Overview({ name }: { name: string }) {
                 </>
               )}
               <BuiltWith runtime={project.runtime} framework={prod.framework} />
-              {!onServer && (
-                <>
-                  <span aria-hidden className="h-3.5 w-px bg-input" />
-                  <span>{project.regions.join(', ')}</span>
-                </>
-              )}
             </p>
           </div>
         </div>
@@ -127,7 +121,7 @@ function Overview({ name }: { name: string }) {
         </div>
       </div>
 
-      {onServer && <DiskNotice project={name} className="mb-8" />}
+      <DiskNotice project={name} className="mb-8" />
       {building && <Building name={name} d={building} now={now} />}
 
       <section aria-labelledby="day-title" className="mb-8">
@@ -215,7 +209,7 @@ function Overview({ name }: { name: string }) {
                     <GithubMark className="size-4 shrink-0 text-muted-foreground" />
                     <span className="truncate">{project.git.repo}</span>
                   </Link>
-                ) : onServer && name === DASHBOARD_PROJECT ? (
+                ) : name === DASHBOARD_PROJECT ? (
                   t('deploy.orbitItself')
                 ) : (
                   <Link to="/projects/$project/settings" params={{ project: name }} hash="git" className="flex w-fit items-center gap-1.5 font-medium text-signal-ink underline-offset-4 hover:underline">
@@ -230,28 +224,19 @@ function Overview({ name }: { name: string }) {
                   {prod.git && <span className="ml-2">{prod.git.repo}</span>}
                 </span>
               </Detail>
-              <Detail label={t(onServer ? 'deploy.resources' : 'deploy.function')}>
+              <Detail label={t('deploy.resources')}>
                 {prod.runtime === 'static' ? (
                   <>
                     {t('deploy.none')}
-                    <span className="mt-0.5 block text-xs text-muted-foreground">{prod.staticFiles ? t(onServer ? 'deploy.staticFileCountServer' : 'deploy.staticFileCountCloud', { count: prod.staticFiles.files }) : t(onServer ? 'deploy.staticServedAsIs' : 'deploy.staticServedByRouters')}</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">{prod.staticFiles ? t('deploy.staticFileCountServer', { count: prod.staticFiles.files }) : t('deploy.staticServedAsIs')}</span>
                   </>
                 ) : (
                   <>
-                    {t(onServer ? 'deploy.maxMemoryAndDuration' : 'deploy.memoryAndDuration', { memory: prod.memoryMb, seconds: prod.maxDurationS })}
-                    <span className="mt-0.5 block text-xs text-muted-foreground">{t(onServer ? 'deploy.memoryAndTimeout' : prod.concurrent ? 'deploy.concurrentCompute' : 'deploy.oneRequestPerWorker')}</span>
+                    {t('deploy.maxMemoryAndDuration', { memory: prod.memoryMb, seconds: prod.maxDurationS })}
+                    <span className="mt-0.5 block text-xs text-muted-foreground">{t('deploy.memoryAndTimeout')}</span>
                   </>
                 )}
               </Detail>
-              {!onServer && (
-                <Detail label={t('deploy.regions')}>
-                  {Object.keys(prod.versions).map((region) => (
-                    <span key={region} className="block">
-                      {region}
-                    </span>
-                  ))}
-                </Detail>
-              )}
             </dl>
             <div className={PREVIEW_FRAME}>
               <Suspense fallback={<PreviewSkeleton />}>
@@ -261,7 +246,7 @@ function Overview({ name }: { name: string }) {
           </Panel>
           <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             <Info className="size-3.5 shrink-0" />
-            {onServer && name === DASHBOARD_PROJECT ? (
+            {name === DASHBOARD_PROJECT ? (
               t('deploy.dashboardUpgrade')
             ) : (
               <>
@@ -535,11 +520,9 @@ function Last24Hours({ name, site }: { name: string; site: boolean }) {
       />
       <Stat className="px-5 py-4 @2xl:border-l" label={t('deploy.p75Duration')} value={ms(obs.totals.p75Ms)} sub={`p95 ${ms(obs.totals.p95Ms)} · p50 ${ms(obs.totals.p50Ms)}`} />
       {site ? (
-        <Stat className="border-l px-5 py-4" label={t('deploy.dataSent')} value={bytes(obs.totals.bytesOut)} sub={t(onServer ? 'deploy.dataFromFiles' : 'deploy.dataFromRouters')} />
-      ) : onServer ? (
-        <MemoryStat name={name} />
+        <Stat className="border-l px-5 py-4" label={t('deploy.dataSent')} value={bytes(obs.totals.bytesOut)} sub={t('deploy.dataFromFiles')} />
       ) : (
-        <Stat className="border-l px-5 py-4" label={t('deploy.coldStarts')} value={pct(obs.totals.coldPct, 1)} sub={t('deploy.functionRequestsShare')} />
+        <MemoryStat name={name} />
       )}
     </div>
   )

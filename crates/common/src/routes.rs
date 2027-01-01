@@ -56,10 +56,6 @@ pub struct Routes {
     /// The install's system mitigations: paused or not, and the addresses they leave alone.
     #[serde(default, skip_serializing_if = "Mitigations::is_empty")]
     pub mitigations: Mitigations,
-    /// Spend protection's install budget (C15). None: no install budget is enforced (a router
-    /// says so), so a router never pauses what an older table didn't ask it to.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub spend: Option<InstallSpend>,
     /// Edge Config stores by id (`crate::edge_config`): the version in force and who may read it
     /// from outside. Routers from before it ignore it.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -91,78 +87,6 @@ pub struct Routes {
     pub unknown: crate::unknown::Unknown,
 }
 
-/// The install's monthly spend budget: usage-based spend in the calendar month (UTC), at list
-/// price, fixed costs left out. At it, every project not `exempt` is paused (`docs/deploying.md`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct InstallSpend {
-    /// This month's budget, in nano-dollars.
-    pub budget_n: i64,
-    /// The default nobody has set: a month that ends at 90% or more of it raises the next
-    /// month's (`docs/spend-protection.md`). Setting a budget turns it off.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub auto: bool,
-    /// The last month (`YYYYMM`) whose end was looked at for the default's step: each is once.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub stepped: Option<u32>,
-    /// What a newer orbit wrote here that this one doesn't know: written back as it was.
-    #[serde(flatten)]
-    pub unknown: crate::unknown::Unknown,
-}
-
-/// A project's spend settings (C15): its own monthly budget, and whether it's paused.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ProjectSpend {
-    /// This month's budget in nano-dollars; None: only the install's applies.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub budget_n: Option<i64>,
-    /// Paused, until a person resumes it: no function runs and no file is served for any of its
-    /// hosts. Set by control when a budget is reached (or by hand).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub paused: Option<SpendPause>,
-    /// Not paused when the install's budget is reached (the dashboard, so the install can still
-    /// be managed); its own budget still applies.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub exempt: bool,
-    /// What its builds cost this month: control adds each as it ends (the routers don't see
-    /// builds), and every router counts it toward the project's budgets and the install's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub builds: Option<BuildSpend>,
-    /// What a newer orbit wrote here that this one doesn't know: written back as it was.
-    #[serde(flatten)]
-    pub unknown: crate::unknown::Unknown,
-}
-
-/// A month's builds of a project.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct BuildSpend {
-    /// `202611`: another month's count is last month's, and counts for nothing now.
-    pub month: u32,
-    /// Nano-dollars, at list price (the builder's memory for as long as it ran).
-    pub cost_n: i64,
-    /// The last builds counted (deployment id and builder), so a notice delivered twice counts once.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub counted: Vec<String>,
-}
-
-impl ProjectSpend {
-    /// What its builds cost in `month`.
-    pub fn builds_n(&self, month: u32) -> i64 {
-        self.builds.as_ref().filter(|b| b.month == month).map_or(0, |b| b.cost_n)
-    }
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SpendPause {
-    /// When (RFC 3339).
-    pub at: String,
-    /// `project_budget`, `install_budget` or `manual`.
-    pub reason: String,
-    /// The function's reserved concurrency before the pause set it to 0 (the dashboard's reserve,
-    /// `deploy/aws/reserve.sh`), put back on resume; none, the function goes back to the shared
-    /// pool.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reserved: Option<u32>,
-}
 
 /// Bypasses of the system mitigations an install or project may have, as Vercel allows 25.
 pub const MAX_SYSTEM_BYPASS: usize = 100;
@@ -354,9 +278,9 @@ pub struct ProjectRouting {
     /// Routers from before it ignore it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub keep_warm: Option<KeepWarm>,
-    /// Its spend budget and pause (C15). Routers from before it ignore it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub spend: Option<ProjectSpend>,
+    /// Stop this project's traffic and workers without deleting a deployment.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub paused: bool,
     /// Its Web Analytics, which the routers collect (the router's `insights.rs`). None: never
     /// set, so off, as on Vercel: the script is an empty one and beacons are dropped. Routers
     /// from before it ignore it.
@@ -476,7 +400,7 @@ impl ProjectRouting {
             && self.skew.is_none()
             && self.purges.is_empty()
             && self.keep_warm.is_none()
-            && self.spend.is_none()
+            && !self.paused
             && self.analytics.is_none()
             && self.default_rules.is_none()
             && self.shield.is_none()

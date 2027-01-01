@@ -263,10 +263,6 @@
     "Protection isn’t set up",
     "尚未设置部署保护"
   ],
-  "protectionNeedKeyAws": [
-    "This install has no signing key yet, so nobody can sign in to its protected deployments. An owner can run {{command}}.",
-    "此实例尚未配置签名密钥，暂时无法登录受保护的部署。所有者可以运行 {{command}}。"
-  ],
   "protectionNeedKeyServer": [
     "This install has no signing key yet, so nobody can sign in to its protected deployments. Run {{command}} on the server to set one up.",
     "此实例尚未配置签名密钥，暂时无法登录受保护的部署。请在服务器上运行 {{command}} 来配置密钥。"
@@ -291,17 +287,9 @@
     "Sign in to view",
     "登录后查看"
   ],
-  "protectionGithubOrPassword": [
-    "Sign in with GitHub or enter the password to open this deployment.",
-    "请使用 GitHub 登录或输入密码以打开此部署。"
-  ],
   "protectionSignInOrPassword": [
     "Sign in or enter the password to open this deployment.",
     "请登录或输入密码以打开此部署。"
-  ],
-  "protectionGithubOnly": [
-    "Sign in with the GitHub account on this team to open this deployment.",
-    "请使用此团队中的 GitHub 账户登录以打开此部署。"
   ],
   "protectionServerOnly": [
     "Sign in with your account on this server to open this deployment.",
@@ -318,10 +306,6 @@
   "protectionSignIn": [
     "Sign in",
     "登录"
-  ],
-  "protectionContinueGithub": [
-    "Continue with GitHub",
-    "使用 GitHub 继续"
   ],
   "protectionOr": [
     "or",
@@ -386,30 +370,6 @@
   "permissionViewer": [
     "viewer",
     "查看者"
-  ],
-  "hostingAws": [
-    "Lambda, routers and logs run in an account you own. You pay AWS directly.",
-    "Lambda、路由器和日志均在你自己的 AWS 账户中运行。费用直接支付给 AWS。"
-  ],
-  "hostingCloud": [
-    "We run it in our AWS account, at AWS prices. Move to your own any time.",
-    "我们在自己的 AWS 账户中运行应用，按 AWS 价格计费。你可以随时迁移到自己的账户。"
-  ],
-  "createTeamTitle": [
-    "Create a team",
-    "创建团队"
-  ],
-  "createTeamDescription": [
-    "A team has its own projects, members, domains and bill.",
-    "每个团队都有自己的项目、成员、域名和账单。"
-  ],
-  "teamName": [
-    "Team name",
-    "团队名称"
-  ],
-  "hostingLabel": [
-    "Where its apps run",
-    "应用托管位置"
   ],
   "production": [
     "Production",
@@ -680,8 +640,8 @@
     "仅限字母、数字和下划线，且不能以数字开头。"
   ],
   "envKeyReserved": [
-    "Kept for the platform: AWS_LAMBDA_*, ORBIT_*, PATH, HOME, TZ and the like.",
-    "此名称由平台保留，例如 AWS_LAMBDA_*、ORBIT_*、PATH、HOME 和 TZ。"
+    "Kept for the platform: ORBIT_*, PATH, HOME, TZ and the like.",
+    "此名称由平台保留，例如 ORBIT_*、PATH、HOME 和 TZ。"
   ],
   "envKeyRequired": [
     "A value needs a key.",

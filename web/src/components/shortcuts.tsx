@@ -9,14 +9,14 @@ import { toggleWatched } from './demo'
 /**
  * Single-key shortcuts: M folds the sidebar, T flips light/dark, B goes back,
  * H turns demo values and blur off (or back on), P opens all projects. Inside a project the page keys open that project's
- * page; elsewhere the team's. Usage has no project page, so U is always the team's.
+ * page; elsewhere the team's. U opens the server’s resources from any page.
  */
 export const SHORTCUTS = {
   '/': 'P',
   '/deployments': 'D',
   '/logs': 'L',
   '/observability': 'O',
-  '/usage': 'U',
+  '/infrastructure': 'U',
   '/settings': 'S',
 } as const
 

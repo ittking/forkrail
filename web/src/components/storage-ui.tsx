@@ -12,7 +12,6 @@ import { Check, Copy, Database, Eye, EyeOff, Feather, Folder, SlidersHorizontal,
 
 import { Segmented } from '#/components/common'
 import { cn } from '#/lib/utils'
-import { onServer } from '#/lib/place'
 
 /** Files and Edge Config are the install's own; Postgres, Redis and SQLite are databases at providers (databases-view.tsx). */
 export type StoreKind = 'files' | 'edge-config' | 'postgres' | 'redis' | 'sqlite'
@@ -20,7 +19,7 @@ export type StoreKind = 'files' | 'edge-config' | 'postgres' | 'redis' | 'sqlite
 /** Each kind's name, mark, colour and one line on what it's for. */
 export const STORE_KINDS: Record<StoreKind, { label: string; icon: ComponentType<{ className?: string }>; tone: string; labelKey?: string; textKey: string }> = {
   files: { label: 'Files', labelKey: 'storage.kindFiles', icon: Folder, tone: 'oklch(0.64 0.17 248)', textKey: 'storage.kindDescFiles' },
-  'edge-config': { label: 'Edge Config', labelKey: 'storage.kindEdgeConfig', icon: SlidersHorizontal, tone: 'oklch(0.68 0.14 168)', textKey: onServer ? 'storage.kindDescEdgeApps' : 'storage.kindDescEdgeFunctions' },
+  'edge-config': { label: 'Edge Config', labelKey: 'storage.kindEdgeConfig', icon: SlidersHorizontal, tone: 'oklch(0.68 0.14 168)', textKey: 'storage.kindDescEdgeApps' },
   postgres: { label: 'Postgres', icon: Database, tone: 'oklch(0.64 0.12 212)', textKey: 'storage.kindDescPostgres' },
   redis: { label: 'Redis', icon: Zap, tone: 'oklch(0.74 0.15 118)', textKey: 'storage.kindDescRedis' },
   sqlite: { label: 'SQLite', icon: Feather, tone: 'oklch(0.7 0.1 185)', textKey: 'storage.kindDescSqlite' },
@@ -48,13 +47,12 @@ export function StoreIcon({ kind, size = 'md', className }: { kind: StoreKind; s
   )
 }
 
-/** Ready, or paused by spend protection. */
-export function StoreStatus({ paused }: { paused?: boolean }) {
+export function StoreStatus() {
   const { t } = useTranslation()
   return (
-    <span className={cn('inline-flex items-center gap-1.5 text-sm', paused ? 'text-warning' : 'text-foreground')}>
-      <span className={cn('size-2 rounded-full', paused ? 'bg-warning' : 'bg-success')} />
-      {paused ? t('storage.paused') : t('status.ready')}
+    <span className="inline-flex items-center gap-1.5 text-sm text-foreground">
+      <span className="size-2 rounded-full bg-success" />
+      {t('status.ready')}
     </span>
   )
 }

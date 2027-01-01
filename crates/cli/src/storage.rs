@@ -118,8 +118,6 @@ pub async fn records(ctx: &Ctx, ids: &[String]) -> Result<Vec<DeploymentRecord>>
 /// went. Nothing here fails what called it: a file that can't be deleted stays, and `orbit
 /// sweep` finds it later.
 pub async fn release(ctx: &Ctx, project: &str, removed: &[DeploymentRecord], kept: &[String]) -> usize {
-    // Their own code caches (codecache.rs), in every region they ran in.
-    crate::codecache::remove(ctx, removed).await;
     // A Next.js deployment's cache seed (`nextseed.rs`) is its own: gone with it, in every region.
     let seeds = match ctx.store.settings().await {
         Ok(settings) => {

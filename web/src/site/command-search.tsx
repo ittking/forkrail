@@ -22,11 +22,10 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
   const other = siteContent(current === siteContent('en') ? 'zh-CN' : 'en')
   const tx = useSiteText()
   const CLI_SHORTCUTS = [
-    { cmd: 'orbit --prod', desc: 'Build, warm workers, and ship to production', to: '/docs/quickstart' },
-    { cmd: 'orbit rollback <project>', desc: 'Instant rollback (~5 seconds) to previous deployment', to: '/docs/deployments-and-rollbacks' },
-    { cmd: 'orbit logs <project> --app --follow', desc: 'Live tail ClickHouse request & console logs', to: '/docs/logs-and-observability' },
+    { cmd: 'orbit --prod', desc: 'Build and deploy to production', to: '/docs/quickstart' },
+    { cmd: 'orbit rollback <project>', desc: 'Roll back to a retained deployment', to: '/docs/deployments-and-rollbacks' },
+    { cmd: 'orbit logs <project> --app --follow', desc: 'Follow application logs as they arrive', to: '/docs/logs-and-observability' },
     { cmd: 'orbit firewall import <project> vercel-firewall.json', desc: 'Import Vercel firewall configuration verbatim', to: '/docs/firewall' },
-    { cmd: 'orbit spend show', desc: 'Inspect metered AWS spend against monthly budgets', to: '/docs/spend-budgets' },
     { cmd: 'orbit login <dashboard-url>', desc: 'Authenticate terminal through your team GitHub sign-in', to: '/docs/team-and-sign-in' },
     { cmd: 'orbit protection bypass add <project> --env', desc: 'Let tests and monitors into protected previews', to: '/docs/deployment-protection' },
     { cmd: 'orbit cache invalidate -p <project> --tag <tags>', desc: 'Purge cached pages and answers by tag', to: '/docs/caching' },
@@ -86,13 +85,13 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
                 key={page.slug}
                 value={`doc:${page.slug}`}
                 keywords={[page.category, siteText(page.category), ...[page, other.DOC_PAGES[i]].flatMap((p) =>
-                  [p.title, p.nav ?? '', p.summary, ...p.sections.map((s) => s.title)])]}
+                  [p.title, p.nav ?? '', p.summary, siteText(p.summary), ...p.sections.map((s) => s.title)])]}
                 onSelect={() => go(docHref(page.slug))}
               >
                 <BookOpen className="size-4 shrink-0 text-signal-ink" />
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-medium text-foreground">{page.title}</div>
-                  <div className="truncate text-xs text-muted-foreground">{page.summary.replaceAll('`', '')}</div>
+                  <div className="truncate text-xs text-muted-foreground">{tx(page.summary).replaceAll('`', '')}</div>
                 </div>
                 <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-subtle">{tx(page.category)}</span>
               </CommandItem>
@@ -120,7 +119,7 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
           </CommandGroup>
 
           <CommandGroup heading={tx("Comparisons")}>
-            <CommandItem value="compare overview vercel netlify aws" keywords={['All Comparisons Overview', siteText('All Comparisons Overview')]} onSelect={() => go('/compare')}>
+            <CommandItem value="compare overview vercel netlify vps" keywords={['All Comparisons Overview', siteText('All Comparisons Overview')]} onSelect={() => go('/compare')}>
               <GitCompare className="size-4 shrink-0 text-signal-ink" />
               <span className="font-medium">{tx("All Comparisons Overview")}</span>
             </CommandItem>

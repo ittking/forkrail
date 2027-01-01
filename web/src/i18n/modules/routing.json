@@ -1207,10 +1207,6 @@
     "Server cache",
     "服务器缓存"
   ],
-  "serverCacheAwsStep": [
-    "Pages and answers the routers keep. A hit never reaches the function.",
-    "路由器缓存的页面和响应。命中时无需运行函数。"
-  ],
   "serverCacheStep": [
     "Pages and answers the router keeps. A hit never reaches the app.",
     "路由器缓存的页面和响应。命中时无需运行应用。"
@@ -2275,10 +2271,6 @@
     "purge path",
     "清除路径缓存"
   ],
-  "cachedShareAws": [
-    "Out of {{total}} requests, without running a function",
-    "共 {{total}} 个请求，无需运行函数"
-  ],
   "cachedShareServer": [
     "Out of {{total}} requests, without running the app",
     "共 {{total}} 个请求，无需运行应用"
@@ -2306,10 +2298,6 @@
   "purgeServerDescription": [
     "The router keeps responses so it can serve them without running the app. Purge by tag, by path, or clear everything.",
     "路由器缓存响应，无需运行应用即可返回。可按标签或路径清除，也可清除全部。"
-  ],
-  "purgeAwsDescription": [
-    "Routers keep responses so they can serve them without running a function. Purge by tag, by path, or clear everything.",
-    "路由器缓存响应，无需运行函数即可返回。可按标签或路径清除，也可清除全部。"
   ],
   "purgeNextDescription": [
     "The cache holds pages, HTTP responses and Next.js data. Purge by tag (revalidateTag), by path (revalidatePath), or clear everything.",
@@ -2350,10 +2338,6 @@
   "purgeTagList_other": [
     "tags {{items}}",
     "标签 {{items}}"
-  ],
-  "purgeDeleteAws": [
-    "Content is rebuilt while the visitor waits. Deleting many paths at once can overload the functions.",
-    "访问者需要等待内容重新生成。同时删除许多路径可能导致函数过载。"
   ],
   "purgeDeleteServer": [
     "Content is rebuilt while the visitor waits. Deleting many paths at once can overload the app.",
@@ -2490,10 +2474,6 @@
   "cacheStorePreview": [
     "Newest preview <id>{{id}}</id> and its environment’s data cache",
     "最新预览部署 <id>{{id}}</id> 及该环境的数据缓存"
-  ],
-  "storeNotListedAws": [
-    "Routers keep this deployment’s pages on their own disks. This instance doesn’t list them yet, but you can still purge them.",
-    "路由器将此部署的页面保存在各自的磁盘上。此实例暂不显示这些页面，仍可清除缓存。"
   ],
   "storeNotListedServer": [
     "The router keeps this deployment’s pages on its disk. This instance doesn’t list them yet, but you can still purge them.",

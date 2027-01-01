@@ -85,7 +85,7 @@ pub struct Own;
 /// are nothing to this one's app, and one without a port was never set here.
 pub fn take_own(headers: &mut HeaderMap, port: u16) {
     let sent: Vec<HeaderValue> = headers.get_all(COOKIE).iter().cloned().collect();
-    if !sent.iter().any(|v| v.as_bytes().windows(8).any(|w| w == b"orbit")) {
+    if !sent.iter().any(|v| v.as_bytes().windows(b"orbit".len()).any(|w| w == b"orbit")) {
         return;
     }
     headers.remove(COOKIE);
@@ -125,7 +125,7 @@ pub fn name_own(headers: &mut HeaderMap, port: u16) {
 /// Take the dashboard's cookies out of a request to another project.
 pub fn strip_dashboards(headers: &mut HeaderMap) {
     let sent: Vec<HeaderValue> = headers.get_all(COOKIE).iter().cloned().collect();
-    if !sent.iter().any(|v| v.as_bytes().windows(8).any(|w| w == b"orbit")) {
+    if !sent.iter().any(|v| v.as_bytes().windows(b"orbit".len()).any(|w| w == b"orbit")) {
         return;
     }
     headers.remove(COOKIE);
@@ -166,6 +166,12 @@ fn name_of(cookie: &[u8]) -> std::borrow::Cow<'_, str> {
     String::from_utf8_lossy(cookie.split(|&b| b == b'=').next().unwrap_or_default())
 }
 
+#[cfg(all(test, not(target_os = "linux")))]
+pub fn asked_for(_: &TcpStream) -> Option<u16> {
+    panic!("reading a redirected port requires Linux")
+}
+
+#[cfg(any(target_os = "linux", not(test)))]
 /// Which of the server's ports a box asked for on a connection that came to `OWN_PORT`: the kernel
 /// knows, which sent it there. `None` for any other connection.
 pub fn asked_for(tcp: &TcpStream) -> Option<u16> {

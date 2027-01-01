@@ -1,7 +1,7 @@
 //! `orbit upgrade` on a server of one's own, as root, or its dashboard's Upgrade and Go back
 //! buttons, for which the helper runs the same command. What changes the server is the release's own
 //! setup.sh, through install.sh; here the release is found and its signature checked, and how it
-//! goes is written where the dashboard shows it (state/upgrade.json, as an install on AWS has it).
+//! goes is written where the dashboard shows it (state/upgrade.json).
 //!
 //! A server keeps the files of the release it runs and of the one before (setup.sh). Going back sets
 //! that one up again; a new one that doesn't start is undone the same way, by setup.sh itself.

@@ -1,7 +1,6 @@
 {
-  "monthly_usd": 0,
   "min_cli": "1.0.0",
   "notes": [
-    "First OOPC Orbit release for Ubuntu 24.04 on Linux x86_64."
+    "Self-hosted VPS edition for Ubuntu 24.04 on Linux x86_64."
   ]
 }

@@ -1,5 +1,4 @@
-//! What people are told of an event, in the bell and by email: `deploy/notify/lib.mjs` in the same
-//! words, for the kinds that a server has.
+//! Notifications for dashboard and email delivery.
 
 use serde_json::Value;
 

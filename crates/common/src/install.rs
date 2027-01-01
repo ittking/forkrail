@@ -1,6 +1,5 @@
-//! One orbit install: the names everything in it is found by. An install lives in one AWS
-//! account, with its state in a bucket in its home region; every other name follows from those, so
-//! the CLI, the router and the setup scripts agree by using these instead of their own literals.
+//! Shared names for the CLI, control service and router. SDK requests use
+//! the VPS store's private address. Resource identifiers use its local namespace.
 
 pub const PUBLIC_ORIGIN_ENV: &str = "ORBIT_PUBLIC_ORIGIN";
 pub const CONSOLE_ORIGIN_ENV: &str = "ORBIT_CONSOLE_ORIGIN";
@@ -106,7 +105,7 @@ pub const RELEASE_KEY: &str = "state/release.json";
 pub const UPGRADE_KEY: &str = "state/upgrade.json";
 /// The last upgrade request the upgrader refused before anything changed (crates/cli/src/install/upgrade.rs `refused`), for the dashboard.
 pub const REFUSED_KEY: &str = "state/upgrade-refused.json";
-/// The install's upgrader (deploy/install/upgrade.yaml): control's code, run with the rights an
+/// The install's upgrader (crates/server/src/functions.rs): control's code, run with the rights an
 /// upgrade needs, started by control when an owner presses Upgrade in the dashboard.
 pub const UPGRADER_FUNCTION: &str = "orbit-upgrade";
 pub const PROJECTS_PREFIX: &str = "state/projects/";
@@ -121,12 +120,6 @@ pub const CLOUDFLARE_TOKEN_PARAM: &str = "/orbit/cloudflare-api-token";
 /// The routers' shared key for the firewall's challenge passes: 32 random bytes as hex
 /// (SecureString), made by `test-env.sh push` if missing.
 pub const CHALLENGE_KEY_PARAM: &str = "/orbit/router/challenge-key";
-/// The secret a CloudFront distribution in front of the routers sends them (the router's
-/// `front.rs`): made by `deploy/aws/cloudfront.sh`, read only where `ORBIT_CLOUDFRONT_SECRET_PARAM`
-/// names it.
-pub const CLOUDFRONT_SECRET_PARAM: &str = "/orbit/router/cloudfront-secret";
-/// A server's own private key at Orbit Cloud (`connected`), which it opens its live link with.
-pub const CLOUD_KEY_PARAM: &str = "/orbit/router/cloud-key";
 /// The routers' shared key for their link, over which pages go between them (the router's
 /// `cache/peers.rs`): 32 random bytes as hex (SecureString), made by `test-env.sh push` if missing.
 pub const PEER_KEY_PARAM: &str = "/orbit/router/peer-key";
@@ -135,21 +128,21 @@ pub const PEER_KEY_PARAM: &str = "/orbit/router/peer-key";
 /// ([`env_branch_dir`]).
 pub const ENV_PARAM_PREFIX: &str = "/orbit/env/";
 /// The KMS key that encrypts env var values, in every region with functions
-/// (deploy/install/secrets.yaml): the parameters, and the functions' environments.
+/// (deploy/server/setup.sh): the parameters, and the functions' environments.
 pub const ENV_KEY_ALIAS: &str = "alias/orbit-env";
 
 /// The dashboard's own parameters. Its secrets among them are SecureStrings under
 /// [`ENV_KEY_ALIAS`], and the dashboard's role may decrypt what's under this prefix and nothing
-/// else (deploy/aws/dashboard.sh), so a project's env var values stay out of its reach.
+/// else (deploy/server/web.sh), so a project's env var values stay out of its reach.
 pub const WEB_PARAM_PREFIX: &str = "/orbit/web/";
-/// The password of the dashboard's Postgres user (deploy/aws/analytics.sh postgres makes it).
+/// The password of the dashboard's Postgres user (deploy/server/setup.sh postgres makes it).
 pub const POSTGRES_PASSWORD_PARAM: &str = "/orbit/web/postgres";
 /// The install's GitHub App, for signing in: its OAuth client secret, and the secret GitHub signs
 /// webhooks with.
 pub const GITHUB_CLIENT_SECRET_PARAM: &str = "/orbit/web/github-client-secret";
 pub const GITHUB_WEBHOOK_SECRET_PARAM: &str = "/orbit/web/github-webhook-secret";
 /// Who owns the install, as GitHub accounts (plain JSON, not a secret): they can always sign in,
-/// and only someone with the AWS account can change the list (`orbit owners`).
+/// and only the VPS administrator can change the list (`orbit owners`).
 pub const OWNERS_PARAM: &str = "/orbit/web/owners";
 /// The GitHub App itself (plain JSON: id, slug, client id, addresses), which the dashboard reads.
 pub const GITHUB_APP_PARAM: &str = "/orbit/github/app";
@@ -201,7 +194,7 @@ pub fn cancel_key(id: &str) -> String {
 }
 
 /// Where the install says where its project files and deployment records are kept
-/// (`orbit state mode`): in the bucket, or in its table (deploy/install/state.yaml). Missing,
+/// (`orbit state mode`): in the bucket, or in its table (deploy/server/setup.sh). Missing,
 /// the bucket.
 pub const STORE_KEY: &str = "state/store.json";
 /// The table that holds project files and deployment records, one item each, and the KMS key it's
@@ -259,11 +252,11 @@ pub const FUNCTION_PREFIX: &str = "orbit-app-";
 /// that sees it uploads every static file of its build instead of skipping those already there.
 pub const SWEEP_KEY: &str = "state/sweep.json";
 
-/// The dashboard's own table (deploy/install/web.yaml): its sign-ins, and what it keeps per project
+/// The dashboard's own table (deploy/server/setup.sh): its sign-ins, and what it keeps per project
 /// (a protection password, bypass names, share links under `protection#<project>`).
 pub const WEB_TABLE: &str = "orbit-web";
 
-/// The dashboard's own project (deploy/aws/dashboard.sh): never deleted from the dashboard or the CLI.
+/// The dashboard's own project (deploy/server/web.sh): never deleted from the dashboard or the CLI.
 pub const DASHBOARD_PROJECT: &str = "orbit-web";
 
 /// Where the dashboard keeps a deployment's page preview: `previews/<project>/<id>.json` and `.jpg`.
@@ -276,8 +269,7 @@ pub fn function_name(project: &str) -> String {
     format!("{FUNCTION_PREFIX}{project}")
 }
 
-/// The builder (deploy/install/builder.yaml): the Lambda function remote builds run in, and the
-/// SNS topic Lambda reports each build's end to, which the control function listens on.
+/// Internal service that submits one isolated build.
 pub const BUILDER_FUNCTION: &str = "orbit-builder";
 /// On a server of one's own, what only it has is asked of this one: its backups (crates/server).
 pub const SERVER_FUNCTION: &str = "orbit-server";
@@ -286,25 +278,12 @@ pub const SERVER_FUNCTION: &str = "orbit-server";
 pub const BUILDER_LARGE_FUNCTION: &str = "orbit-builder-large";
 /// The queue events go to (what happens to deployments, attacks, certificates), and the function
 /// that takes them from it: to the team's webhooks, its members' notifications and their email
-/// (deploy/install/notify.yaml, deploy/notify).
+/// through the local notifier.
 pub const EVENTS_QUEUE: &str = "orbit-events";
-/// The queue of projects to pause for their spending (deploy/install/control.yaml).
-pub const SPEND_QUEUE: &str = "orbit-spend";
 pub const NOTIFY_FUNCTION: &str = "orbit-notify";
 pub const BUILDS_TOPIC: &str = "orbit-builds";
 
-/// orbit's own functions besides the builders, which run for the team but outside any router:
-/// control (deploys, promotes, the dashboard's actions), the notifier, the spend guard, and the
-/// one that activates the cost allocation tag. The guard counts their time toward the team budget.
 pub const CONTROL_FUNCTION: &str = "orbit-control";
-pub const GUARD_FUNCTION: &str = "orbit-guard";
-pub const COST_TAGS_FUNCTION: &str = "orbit-cost-tags";
-pub const OWN_FUNCTIONS: [&str; 4] = [CONTROL_FUNCTION, NOTIFY_FUNCTION, GUARD_FUNCTION, COST_TAGS_FUNCTION];
-/// The registry the builder's images are kept in (deploy/aws/builder.sh).
-pub const BUILDER_REPOSITORY: &str = "orbit-builder";
-/// What the guard counted of orbit's own costs this month, from AWS's numbers (storage, the
-/// tables, its own functions): the routers and the dashboard add it to the team's spend.
-pub const OWN_SPEND_KEY: &str = "state/spend/own.json";
 
 /// A remote build's source as the CLI uploaded it, by content: what the project's ignore files
 /// leave, encrypted under the env key (it may hold a committed `.env`). Kept for rebuilds.
@@ -387,7 +366,7 @@ impl Install {
         format!("https://sqs.{}.{domain}/{}/{}", self.home_region, self.account, crate::queue::LINE)
     }
 
-    /// The bucket that holds large queue messages and those given up on (deploy/install/queues.yaml).
+    /// The bucket that holds large queue messages and those given up on (crates/server/src/setup.rs).
     pub fn queue_bucket(&self) -> String {
         format!("{}-{}-{}", crate::queue::LINE, self.account, self.home_region)
     }

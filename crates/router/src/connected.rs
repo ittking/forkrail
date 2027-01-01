@@ -35,7 +35,6 @@ use http_body_util::BodyExt;
 use hyper::body::{Body, Frame};
 use hyper::header::{ACCEPT_ENCODING, CACHE_CONTROL, HeaderMap, HeaderName, HeaderValue, PRAGMA};
 use hyper::{Request, Response};
-use tokio::sync::watch;
 
 use crate::BoxError;
 use crate::pool::Pool;
@@ -70,7 +69,6 @@ const EDGES: [&str; 22] = [
 pub struct Cloud {
     now: ArcSwapOption<Connected>,
     /// The same, for whoever waits for a change (`link.rs`).
-    changes: watch::Sender<Option<Arc<Connected>>>,
     /// Passes proven lately, and until when each is good: every router of Cloud's shows the same one
     /// for a minute.
     proven: ArcSwap<Vec<(String, For, u64)>>,
@@ -85,7 +83,7 @@ impl Default for Cloud {
         for cidr in EDGES.iter().filter_map(|cidr| Cidr::parse(cidr).ok()) {
             edges.insert(cidr, ());
         }
-        Self { now: ArcSwapOption::empty(), changes: watch::channel(None).0, proven: ArcSwap::default(), clock: Arc::default(), edges }
+        Self { now: ArcSwapOption::empty(), proven: ArcSwap::default(), clock: Arc::default(), edges }
     }
 }
 
@@ -133,12 +131,8 @@ impl Cloud {
         let connected = connected.cloned().map(Arc::new);
         self.now.store(connected.clone());
         self.proven.store(Arc::default());
-        self.changes.send_replace(connected);
     }
 
-    pub fn changes(&self) -> watch::Receiver<Option<Arc<Connected>>> {
-        self.changes.subscribe()
-    }
 
     /// Whether a connection from `ip` may be Cloud's, and so carry many visitors. Others send from
     /// Cloudflare's addresses too: it's Cloud's once it asks for this server's own name (`is_front`).

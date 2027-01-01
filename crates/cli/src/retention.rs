@@ -25,7 +25,7 @@
 //! good: a deleted Lambda version can't come back.
 //!
 //! The policy runs after every publish (`deploy::prune`) and once a day for every project, from
-//! EventBridge Scheduler through the control function (deploy/install/retention.yaml). `plan` is
+//! EventBridge Scheduler through the local controller. `plan` is
 //! the dry run: what a policy, the one in force or one proposed, would delete now, and why the rest
 //! stays.
 
@@ -987,7 +987,7 @@ pub async fn set_policy(ctx: &Ctx, project: Option<&str>, change: &PolicyChange,
     }
 }
 
-/// What the dashboard, the API and `--aws` ask of retention (control's action `retention`).
+/// What the dashboard API and local CLI ask of retention (control's action `retention`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum RetentionOp {

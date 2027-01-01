@@ -138,14 +138,8 @@ async fn purge(mut stream: TunnelStream, hello: PurgeHello, registry: &Registry,
         (Ok(_), None) => PurgeReply { ok: true, error: None },
         (Ok(asked), Some(cache)) => {
             let (op, tags) = (asked.op, asked.tags.len());
-            let everything = !asked.src_images && asked.tags.iter().any(|t| t == orbit_common::purge::ALL);
             match tokio::time::timeout(PURGE_TIMEOUT, cache.purge_from_function(&project, &environment, asked)).await {
                 Ok(Ok(marks)) => {
-                    // What CloudFront kept of the project goes with it (`edge_cache.rs`): a purge
-                    // by tags is the routers' alone, as no tagged answer is kept there.
-                    if everything {
-                        crate::edge_cache::purged(crate::edge_cache::switch(), &project);
-                    }
                     info!(worker = %worker_id, %project, %environment, op = op.as_str(), tags, marks, ms = started.elapsed().as_millis() as u64, "purge");
                     PurgeReply { ok: true, error: None }
                 }
@@ -220,7 +214,7 @@ async fn worker(mut stream: TunnelStream, preface: Preface, accepted_at: Instant
         ended = conn => if let Err(e) = ended {
             warn!(worker = %worker_id, error = %e, "tunnel error");
         },
-        // Its project is paused (`budgets.rs`): the connection goes now, in flight or not, so the
+        // Its project is paused (`availability.rs`): the connection goes now, in flight or not, so the
         // worker's runtime returns its invocation.
         () = stop.notified() => {
             if let Some(kill) = kill {

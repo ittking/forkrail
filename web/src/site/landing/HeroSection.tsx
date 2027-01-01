@@ -1,117 +1,57 @@
 import { useSiteText } from '#/site/localize'
-import { useEffect, useState } from 'react'
 import { Link } from '#/site/router'
-import { ArrowRight } from 'lucide-react'
+import { ArrowDown, ArrowRight, GitBranch, RadioTower, Server } from 'lucide-react'
 import { BrandBackdrop } from '#/site/landing/Backdrop'
 import { FrameSection } from '#/site/landing/Frame'
 import { InstallActions } from '#/site/landing/InstallActions'
-import { Screenshot } from '#/site/landing/Screenshot'
-
-/* ── The platform name in the headline changes every few seconds (the one thing that moves by itself) ── */
-
-const WORDS = ['Vercel.', 'Netlify.', 'Render.', 'Railway.', 'Heroku.', 'Northflank.']
-/** What screen readers hear in place of the moving word. */
-const SPOKEN = 'Vercel, Netlify, Render, Railway, Heroku and Northflank.'
-const WORD_MS = 2800
-
-function RotatingWord() {
-  const tx = useSiteText()
-  const [index, setIndex] = useState(0)
-
-  useEffect(() => {
-    const id = window.setInterval(() => setIndex((i) => (i + 1) % WORDS.length), WORD_MS)
-    return () => window.clearInterval(id)
-  }, [])
-
-  return (
-    <span className="relative inline-grid align-bottom">
-      {WORDS.map((w) => (
-        <span key={tx(w)} aria-hidden="true" className="invisible [grid-area:1/1]">
-          {tx(w)}
-        </span>
-      ))}
-      <span className="sr-only">{tx(SPOKEN)}</span>
-      <span aria-hidden="true" className="relative overflow-hidden pb-[0.08em] [grid-area:1/1]">
-        {/* a new key remounts the word, which slides up into place (site.css) */}
-        <span key={WORDS[index]} className="site-word block text-left text-signal-ink">
-          {tx(WORDS[index])}
-        </span>
-      </span>
-    </span>
-  )
-}
-
-/** The short facts beside the headline. */
 
 export function HeroSection() {
   const tx = useSiteText()
-  const SPEC = [
-    [tx('Price'), tx('Free and open source')],
-    [tx('Runs in'), tx('Your own AWS account')],
-    [tx('Billing'), tx('From AWS, at cost')],
-    [tx('Deploys'), tx('git push, previews, rollbacks')],
+  const flow = [
+    { icon: GitBranch, label: tx('Your repository'), note: tx('Push from GitHub or deploy from the CLI.') },
+    { icon: Server, label: tx('Orbit on your VPS'), note: tx('Builds, the router, app processes and logs run on your server.') },
+    { icon: RadioTower, label: tx('Your domains'), note: tx('Preview and production URLs with automatic TLS.') },
   ]
 
   return (
-    <FrameSection
-      topRule={false}
-      className="-mt-16 overflow-hidden"
-      inner="px-5 pt-28 pb-0 sm:px-10 sm:pt-32"
-      backdrop={<BrandBackdrop />}
-    >
-      <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-end">
-        <div className="lg:col-span-8">
-          <Link
-            to="/docs/quickstart"
-            className="group inline-flex items-center gap-2.5 font-mono text-[11.5px] font-medium tracking-[0.08em] text-muted-foreground uppercase transition-colors hover:text-foreground"
-          >
-            <span className="size-2 rounded-[2px] bg-signal-mark" />
-            {tx("Public beta")}
-            <ArrowRight className="size-3 transition-transform group-hover:translate-x-0.5" />
-          </Link>
-
-          {/* lg:-mr-10 lets the headline use the empty gutter beside it, so "to Northflank." still fits on the first line */}
-          <h1 className="font-statement mt-5 text-[clamp(2rem,3.9vw,3.1rem)] leading-[1.1] text-foreground lg:-mr-10">
-            {tx("The true alternative to")} <RotatingWord />
-            <br />
-            <span className="text-muted-foreground">{tx("Open source, on your own AWS.")}</span>
+    <FrameSection topRule={false} className="-mt-16 overflow-hidden" inner="px-5 pt-28 pb-12 sm:px-10 sm:pt-32 sm:pb-16" backdrop={<BrandBackdrop />}>
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center lg:gap-12">
+        <div className="min-w-0 lg:col-span-7">
+          <div className="inline-flex items-center gap-2 font-mono text-xs tracking-wide text-signal-ink uppercase">
+            <span className="size-2 rounded-sm bg-signal-mark" />
+            {tx('Open-source VPS hosting')}
+          </div>
+          <h1 className="font-statement mt-5 max-w-[15ch] text-[clamp(2.4rem,5.6vw,4.6rem)] leading-[1.03] text-foreground">
+            {tx('Deploy websites and APIs on your own VPS.')}
           </h1>
-
-          <p className="mt-5 max-w-[54ch] text-base leading-relaxed text-muted-foreground sm:text-[17px]">
-            {tx("Git deploys, preview URLs, instant rollbacks, a firewall and spend limits for your websites and APIs, running in your AWS account. AWS bills you directly, with nothing added.")}
+          <p className="mt-5 max-w-[52ch] text-base leading-relaxed text-muted-foreground sm:text-[17px]">
+            {tx('Go from a Git push to a preview URL. Ship to production, roll back a release, and monitor CPU, memory, and traffic from one dashboard.')}
           </p>
-
-          <InstallActions
-            className="mt-8"
-            more={
-              <Link to="/docs/quickstart" className="group inline-flex items-center gap-1.5 transition-colors hover:text-foreground">
-                {tx("Quickstart")}
-                <ArrowRight className="size-3 transition-transform group-hover:translate-x-0.5" />
-              </Link>
-            }
-          />
+          <InstallActions className="mt-8" more={
+            <Link to="/docs/server" className="group inline-flex items-center gap-1.5 transition-colors hover:text-foreground">
+              {tx('VPS setup guide')}
+              <ArrowRight className="size-3 transition-transform group-hover:translate-x-0.5" />
+            </Link>
+          } />
         </div>
 
-        <dl className="hidden border-t border-l border-border lg:col-span-4 lg:block">
-          {SPEC.map(([k, v]) => (
-            <div key={k} className="grid grid-cols-[88px_1fr] border-r border-b border-border bg-background/40 px-4 py-3 text-[13px] backdrop-blur-sm">
-              <dt className="font-mono text-[11.5px] tracking-[0.04em] text-subtle uppercase">{k}</dt>
-              <dd className="text-foreground">{v}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-
-      {/* The product, right under the headline, cut off by the next section's rule */}
-      <div className="group/hero relative mt-12 max-h-[300px] overflow-hidden sm:mt-14 sm:max-h-[560px]">
-        <Screenshot
-          src="/screens/projects.webp"
-          alt={tx("The orbit dashboard: projects for the Acme team with their domains, latest commits, traffic and this month's usage")}
-          url="dashboard.acme.dev/projects"
-          priority
-          className="rounded-b-none border-b-0 transition-transform duration-500 ease-out group-hover/hero:-translate-y-1.5"
-        />
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-background" />
+        <figure className="rounded-xl border border-border bg-background/75 p-5 backdrop-blur-sm sm:p-6 lg:col-span-5">
+          <figcaption className="mb-5 font-mono text-xs tracking-wide text-subtle uppercase">{tx('From code to production')}</figcaption>
+          <ol>
+            {flow.map(({ icon: Icon, label, note }, index) => (
+              <li key={label}>
+                {index > 0 && <ArrowDown aria-hidden="true" className="my-2 ml-5 size-4 text-subtle" />}
+                <div className={index === 1 ? 'flex gap-3 rounded-md border border-signal-line bg-signal-soft px-3 py-3.5' : 'flex gap-3 rounded-md border border-border bg-card px-3 py-3.5'}>
+                  <Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-signal-ink" />
+                  <div>
+                    <div className="font-heading text-base text-foreground">{label}</div>
+                    <p className="mt-1 text-sm text-muted-foreground">{note}</p>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </figure>
       </div>
     </FrameSection>
   )

@@ -18,14 +18,12 @@ import type {
   Domain,
   EnvVar,
   Infrastructure,
-  Machine,
   LogRow,
   Member,
   Observability,
   OutgoingCall,
   Project,
   ProjectSummary,
-  ProjectUsage,
   Range,
   PagePreview,
   Region,
@@ -39,17 +37,8 @@ import type {
   StartType,
   StaticAssets,
   Team,
-  Usage,
-  UsageAloneSlice,
-  UsageItem,
-  UsageProjectBreakdown,
-  UsageQuery,
-  UsageSlice,
 } from './types'
-import { USAGE_ITEMS, daysInCalendarMonthOf, filterUsage, resolveUsageWindow } from '../usage'
 import type { EmailConfig, Notification, SesStatus, Webhook, WebhookDelivery } from '../notify'
-import { freeAllowances, type AccountUse, type Meter } from '../allowances'
-import { T4G } from '../capacity'
 import { NEXT_ROUTES, NEXT_SITES, type NextSite } from './next-sites'
 
 /* ── seeded randomness ───────────────────────────────────────── */
@@ -154,7 +143,7 @@ export const STAGED_SAMPLE = 'pricing'
 
 /**
  * Sites built with frameworks, as orbit deploys them: the framework's own
- * adapter writes its output, which becomes several functions in one Lambda,
+ * adapter writes its output, which includes request handlers,
  * prerendered pages the routers keep, images resized on demand, middleware.
  */
 /** Where the sample sites' pages ask for resized images (the routers answer it, as the path frameworks write). */
@@ -576,8 +565,6 @@ export function getDeployment(project: string, id: string, now: number): Deploym
 }
 
 const BUILD_CYCLE = 150_000
-const isTestProject = (name: string) => TEST_SPECS.some((s) => s.name === name)
-
 /** The steps a deployment goes through, with how long each takes (0: skipped). */
 function stepPlan(d: Deployment): { name: string; ms: number }[] {
   const r = rng(`build:${d.id}`)
@@ -615,7 +602,6 @@ function stepPlan(d: Deployment): { name: string; ms: number }[] {
     ['Upload', promote ? 0 : 1_200 + r() * 2_500],
     ['Publish version', promote ? 0 : 4_000 + r() * 6_000],
   ]
-  if (!isTestProject(d.project)) steps.push(['Replicate to us-west-1', promote ? 0 : 3_000 + r() * 4_000])
   steps.push(['Route', 400 + r() * 900])
   return steps.map(([name, ms]) => ({ name, ms: Math.round(ms) }))
 }
@@ -671,10 +657,10 @@ export function buildOf(d: Deployment, now: number): { steps: BuildStep[]; lines
     const lines = SITES[d.project]?.build ?? ['$ npm run build']
     lines.forEach((line, i) => at(2, 0.05 + (i / lines.length) * 0.85, line, 'muted'))
     at(3, 0.3, `Package: ${(d.packageBytes / 1024 / 1024).toFixed(1)} MB zip, ${d.memoryMb} MB for its functions`)
-    at(4, 0.1, `Publishing orbit-app-${d.project} in us-east-1`)
-    at(4, 0.5, `Version ${d.versions['us-east-1'] ?? 'next'} is live in us-east-1`)
+    at(4, 0.1, `Publishing orbit-app-${d.project} on this server`)
+    at(4, 0.5, `Version ${d.versions['us-east-1'] ?? 'next'} is live on this server`)
   } else if (promote) {
-    at(0, 0.6, `Promoting ${d.promotedFrom}: no build, its Lambda versions as they are`)
+    at(0, 0.6, `Promoting ${d.promotedFrom}: reusing the existing build`)
   } else if (SITES[d.project]) {
     const site = SITES[d.project]
     const o = site.outline
@@ -705,9 +691,8 @@ export function buildOf(d: Deployment, now: number): { steps: BuildStep[]; lines
     at(3, 0.3, `Package: ${(d.packageBytes / 1024 / 1024).toFixed(1)} MB zip, ${d.memoryMb} MB for its functions (the most any asks for)`)
     if (d.status === 'canceled') at(3, 0.39, 'Canceled by maya', 'warn')
     at(4, 0.2, `static files: ${d.staticFiles?.files ?? 0} uploaded, and the routing program`)
-    at(5, 0.1, `Publishing orbit-app-${d.project} in us-east-1`)
-    at(5, 0.95, `Version ${d.versions['us-east-1'] ?? 'next'} is live in us-east-1`)
-    if (!isTestProject(d.project)) at(6, 0.9, `Version ${d.versions['us-west-1'] ?? 'next'} is live in us-west-1`)
+    at(5, 0.1, `Publishing orbit-app-${d.project} on this server`)
+    at(5, 0.95, `Version ${d.versions['us-east-1'] ?? 'next'} is live on this server`)
   } else if (STATIC_SAMPLES.has(d.project)) {
     at(0, 0.8, 'vercel.json: cleanUrls, 3 redirects, 1 rewrite; framework Vite, output dist')
     if (failAt === 0) at(0, 0.9, `Error: ${d.error}`, 'error')
@@ -726,8 +711,7 @@ export function buildOf(d: Deployment, now: number): { steps: BuildStep[]; lines
     at(2, 0.8, 'routing rules: 9 (cleanUrls, redirects, rewrites)')
     if (d.status === 'canceled') at(2, 0.39, 'Canceled by maya', 'warn')
     at(3, 0.2, 'static files: 24 objects uploaded')
-    at(3, 0.9, `routing rules: in us-east-1${isTestProject(d.project) ? '' : ', us-west-1'}`)
-    if (!isTestProject(d.project)) at(4, 0.9, 'Static files and rules are in us-west-1')
+    at(3, 0.9, 'Routing rules published on this server')
   } else {
     at(0, 0.8, `vercel.json: memory ${d.memoryMb} MB, maxDuration ${d.maxDurationS} s, concurrent compute`)
     if (failAt === 0) at(0, 0.9, `Error: ${d.error}`, 'error')
@@ -741,12 +725,11 @@ export function buildOf(d: Deployment, now: number): { steps: BuildStep[]; lines
     }
     at(2, 0.1, `Package: ${(d.packageBytes / 1024 / 1024).toFixed(1)} MB zip, sha256 ${d.source.packageSha}`)
     if (d.status === 'canceled') at(2, 0.39, 'Canceled by maya', 'warn')
-    at(3, 0.1, `Uploading to s3://orbit-artifacts-us-east-1/${d.project}/${d.source.packageSha}.zip`)
-    at(4, 0.05, `Publishing orbit-app-${d.project} in us-east-1`)
+    at(3, 0.1, `Uploading ${d.source.packageSha}.zip to this server`)
+    at(4, 0.05, `Publishing orbit-app-${d.project} on this server`)
     at(4, 0.6, 'Smoke test: a fresh worker starts the app and answers GET /')
     if (failAt === 4) at(4, 0.79, `Error: ${d.error}`, 'error')
-    else at(4, 0.95, `Version ${d.versions['us-east-1'] ?? 'next'} is live in us-east-1, app listening after ${(0.6 + r() * 0.5).toFixed(2)} s`)
-    if (!isTestProject(d.project)) at(5, 0.9, `Version ${d.versions['us-west-1'] ?? 'next'} is live in us-west-1`)
+    else at(4, 0.95, `Version ${d.versions['us-east-1'] ?? 'next'} is live on this server, app listening after ${(0.6 + r() * 0.5).toFixed(2)} s`)
   }
   const routeStep = plan.length - 1
   at(routeStep, 0.2, `Routing ${d.url}`)
@@ -1246,475 +1229,44 @@ export function observability(project: string | undefined, range: Range, now: nu
   }
 }
 
-/* ── usage and cost ──────────────────────────────────────────── */
-
-/** What each fixed item is made of, as a 30-day month prices it: label, detail, price, a month. */
-const FIXED_PARTS: Record<string, [string, string, string, number][]> = {
-  routing: [
-    ['Router in us-east-1', 'Machine, t4g.small', '$0.0168 an hour', 12.1],
-    ['Router in us-east-1', 'Public address, 203.0.113.11', '$0.005 an hour', 3.6],
-    ['Router in us-east-1', 'Disk, 8 GB', '$0.08 per GB a month', 0.64],
-    ['Router in us-west-1', 'Machine, t4g.small', '$0.02 an hour', 14.4],
-    ['Router in us-west-1', 'Public address, 203.0.113.12', '$0.005 an hour', 3.6],
-    ['Router in us-west-1', 'Disk, 8 GB', '$0.096 per GB a month', 0.76],
-  ],
-  network: [
-    ['Global network', 'Entry points around the world', '$0.025 an hour', 18],
-    ['Global network', 'Public address, 203.0.113.10', '$0.005 an hour', 3.6],
-    ['Global network', 'Public address, 203.0.113.20', '$0.005 an hour', 3.6],
-  ],
-  logs: [
-    ['Logs and metrics store', 'Machine, t4g.medium', '$0.0336 an hour', 24.19],
-    ['Logs and metrics store', 'Public address, 203.0.113.30', '$0.005 an hour', 3.6],
-    ['Logs and metrics store', 'Disk, 50 GB', '$0.08 per GB a month', 4],
-  ],
-  upkeep: [
-    ['Encryption keys', 'Key for env var values, us-east-1', '$1 a month', 1],
-    ['Encryption keys', 'Key for env var values, us-west-1', '$1 a month', 1],
-    ['Health checks', 'listings.acme.dev, with HTTPS and latency', '$2.5 a month', 2.5],
-    ['Alarms', 'orbit-5xx', '$0.1 a month', 0.1],
-    ['Alarms', 'orbit-health-listings.acme.dev', '$0.1 a month', 0.1],
-    ['Metrics the alarms watch', 'Requests', '$0.3 a month', 0.3],
-    ['Metrics the alarms watch', 'Errors5xx', '$0.3 a month', 0.3],
-    ['Metrics the alarms watch', 'P95', '$0.3 a month', 0.3],
-  ],
-}
-
-/** What an install does in the background each day: label, detail, price, how much, of what, and its cost. */
-const BACKGROUND: [string, string, string, number, string, number][] = [
-  ['Watching the queues', "orbit's own queues being asked for work, day and night", '$0.40 per million', 52_000, 'requests', 0.0208],
-  ["orbit's own logs", "What its own functions write down, not your projects' logs", '$0.50 per GB', 9, 'MB', 0.0044],
-  ['Opening its own settings', 'About 15 requests an hour to the encryption keys', '$3.00 per million', 360, 'requests', 0.0011],
-  ['Audit trail', 'A record of each change to your projects and deployments', '$1.00 per million', 940, 'events', 0.0009],
-  ['Reading your bill', 'For the free use and the tax on this page, once a day', '$0.01 a question', 2, 'requests', 0.02],
-]
-/** What an install keeps and reads: label, detail, price, and its share of the item's quantity and cost. */
-const STORED: Record<string, [string, string, string, number, number][]> = {
-  storage: [
-    ['Kept in us-east-1', "Deployments' function code, 2,184 files", '$0.023 per GB a month', 0.46, 0.46],
-    ['Kept in us-east-1', 'Files your apps store, 1,320 files', '$0.023 per GB a month', 0.24, 0.24],
-    ['Kept in us-east-1', "Sites' static files, 6,412 files", '$0.023 per GB a month', 0.13, 0.13],
-    ['Kept in us-east-1', "Deployments' source, 418 files", '$0.023 per GB a month', 0.09, 0.09],
-    ['Kept in us-east-1', 'Request log archive, 96 files', '$0.023 per GB a month', 0.08, 0.08],
-  ],
-  'storage-requests': [
-    ['Storage reads', '', 'From $0.40 per million', 0.55, 0.15],
-    ['Files read', '', 'From $0.40 per million', 0.14, 0.04],
-    ['Storage writes', '', 'From $5.00 per million', 0.21, 0.69],
-    ['Files written and listed', '', 'From $5.00 per million', 0.02, 0.07],
-    ['Env vars opened', 'Once for each worker that starts', '$3.00 per million', 0.08, 0.05],
-  ],
-}
-const num1 = (n: number) => Math.round(n).toLocaleString('en-US')
-
-const round6 = (v: number) => (v === 0 ? 0 : Math.round(v * 1e6) / 1e6)
-
-export function usage(now: number, query?: UsageQuery): Usage {
-  const w = resolveUsageWindow(query, now)
-  const { from, to, days, daysInMonth, isCurrentMonth, complete } = w
-
-  const price = (key: string) => USAGE_ITEMS.find((i) => i.key === key)!.price
-  /** Fraction of day `t` inside `[from, to]`. */
-  const part = (t: number) => (t >= to ? 0 : Math.max(0, Math.min(1, (Math.min(to, t + DAY) - t) / DAY)))
-  const dayParts = days.map(part)
-  const elapsedDays = Math.max(0.05, dayParts.reduce((a, b) => a + b, 0))
-  const dayScale = days.map((t, d) => {
-    const p = dayParts[d]
-    if (p <= 0) return 0
-    const dow = new Date(t).getUTCDay()
-    const weekend = dow === 0 || dow === 6 ? 0.8 : 1.07
-    const r = rng(`daily:${t}`)()
-    return (0.84 + r * 0.34) * weekend * p
-  })
-  const dayScaleSum = dayScale.reduce((a, b) => a + b, 0) || 1
-  const monthIdx = (new Date(from).getUTCFullYear() - 2026) * 12 + new Date(from).getUTCMonth()
-  const monthTrend = Math.max(0.72, Math.min(1.12, 1 + (monthIdx - 11) * 0.055))
-
-  const meteredSpecs = USAGE_ITEMS.filter((i) => !i.fixed && i.group !== 'database')
-  const slices: UsageSlice[] = []
-  const aloneSlices: UsageAloneSlice[] = []
-
-  const projectRows = listProjects(now).map((p) => {
-    const spec = specOf(p.name)!
-    const r = rng(`usage:${p.name}`)
-    const weight = (baseMs(p.name) / 350) * (0.85 + r() * 0.3) * monthTrend
-    const baseInvDiv = 6 + r() * 6
-    const baseBuildsPerDay = (0.05 + r() * 0.25) / 30
-    const baseStorageGb = 0.12 + r() * 0.55
-    const basePreviewShare = p.kind === 'test' ? 0.28 + r() * 0.14 : SITES[p.name] ? 0.11 + r() * 0.08 : 0.05 + r() * 0.07
-    const hasImages = !!SITES[p.name]?.outline.images
-    const sitePages = SITES[p.name]?.pages.length ?? 0
-
-    const prodDailyQty: Record<string, number[]> = {}
-    const prevDailyQty: Record<string, number[]> = {}
-    for (const s of meteredSpecs) {
-      prodDailyQty[s.key] = days.map(() => 0)
-      prevDailyQty[s.key] = days.map(() => 0)
-    }
-
-    let prodTotalUsd = 0
-    let prevTotalUsd = 0
-    const totalDailyUsd = days.map(() => 0)
-
-    days.forEach((t, d) => {
-      const f = dayParts[d]
-      if (f <= 0) return
-      const dr = rng(`usage:${p.name}:${t}`)
-      const dow = new Date(t).getUTCDay()
-      const weekend = dow === 0 || dow === 6 ? 0.78 : 1.08
-      const burst = dr() > 0.91 ? 1.48 : 1
-      const mult = (0.78 + dr() * 0.44) * weekend * burst * f
-      const requests = spec.perDay * mult
-      const dayUsd = requests * 0.000051 * weight * Math.sqrt(p.memoryMb / 768)
-      const invocations = requests / baseInvDiv
-      const outGb = (dayUsd * 0.3) / (price('transfer') + price('network-transfer') + price('origin-transfer') * 1.04)
-      const gbHours = Math.max(0, dayUsd * 0.7 - invocations * price('invocations')) / price('duration')
-      const builds = baseBuildsPerDay * (0.6 + dr() * 1.2) * f
-      const storage = baseStorageGb * (f / daysInCalendarMonthOf(t))
-      const jobs = p.kind === 'test' ? 0 : requests * 0.06
-      const sent = (dayUsd * 0.02) / price('function-transfer')
-      const between = outGb * 0.08
-      const reads = requests * 0.22 + invocations
-      const images = hasImages ? spec.perDay * 0.18 * 0.15 * mult : 0
-      const imageCacheReads = hasImages ? spec.perDay * 0.18 * 0.85 * mult : 0
-      const looked = sitePages ? spec.perDay * (0.3 + sitePages * 0.08) * mult : 0
-      const cacheReads = looked * 0.94
-      const cacheWrites = (looked * 0.07) / 9
-
-      const prevShare = Math.min(0.6, Math.max(0.015, basePreviewShare * (dow === 0 || dow === 6 ? 0.55 : 1.15) * (0.7 + dr() * 0.6)))
-      const prodShare = 1 - prevShare
-      const buildPrevShare = Math.min(0.75, Math.max(0.2, prevShare * 2.4))
-
-      const add = (key: string, totalQty: number, pShare = prodShare, pvShare = prevShare) => {
-        const pq = totalQty * pShare
-        const vq = totalQty * pvShare
-        prodDailyQty[key][d] = pq
-        prevDailyQty[key][d] = vq
-        const each = price(key)
-        const pu = pq * each
-        const vu = vq * each
-        prodTotalUsd += pu
-        prevTotalUsd += vu
-        totalDailyUsd[d] += pu + vu
-      }
-      add('duration', gbHours)
-      add('invocations', invocations)
-      add('builds', builds, 1 - buildPrevShare, buildPrevShare)
-      add('transfer', outGb)
-      add('network-transfer', outGb)
-      add('origin-transfer', outGb * 1.04)
-      add('storage', storage, 0.78, 0.22)
-      add('jobs', jobs)
-      add('function-transfer', sent)
-      add('region-transfer', between)
-      add('storage-requests', reads)
-      if (hasImages) {
-        add('images', images)
-        add('image-cache-reads', imageCacheReads)
-      }
-      if (sitePages) {
-        add('cache-reads', cacheReads)
-        add('cache-writes', cacheWrites)
-      }
-    })
-
-    for (const s of meteredSpecs) {
-      const pSum = prodDailyQty[s.key].reduce((a, b) => a + b, 0)
-      if (pSum > 0) {
-        slices.push({
-          project: p.name,
-          env: 'production',
-          item: s.key,
-          dailyQuantity: prodDailyQty[s.key].map(round6),
-          daily: prodDailyQty[s.key].map((q) => round6(q * s.price)),
-        })
-      }
-      const vSum = prevDailyQty[s.key].reduce((a, b) => a + b, 0)
-      if (vSum > 0) {
-        slices.push({
-          project: p.name,
-          env: 'preview',
-          item: s.key,
-          dailyQuantity: prevDailyQty[s.key].map(round6),
-          daily: prevDailyQty[s.key].map((q) => round6(q * s.price)),
-        })
-      }
-    }
-
-    const prodDur = prodDailyQty.duration.reduce((a, b) => a + b, 0)
-    const prodInv = prodDailyQty.invocations.reduce((a, b) => a + b, 0)
-    if (prodDur > 0 || prodInv > 0) aloneSlices.push({ project: p.name, env: 'production', durationGbHours: round6(prodDur / 0.68), invocations: Math.round(prodInv * 9) })
-    const prevDur = prevDailyQty.duration.reduce((a, b) => a + b, 0)
-    const prevInv = prevDailyQty.invocations.reduce((a, b) => a + b, 0)
-    if (prevDur > 0 || prevInv > 0) aloneSlices.push({ project: p.name, env: 'preview', durationGbHours: round6(prevDur / 0.68), invocations: Math.round(prevInv * 9) })
-
-    const allDailyQty: Record<string, number[]> = Object.fromEntries(
-      meteredSpecs.map((s) => [s.key, days.map((_, d) => prodDailyQty[s.key][d] + prevDailyQty[s.key][d])]),
-    )
-    const allEnvUsd = prodTotalUsd + prevTotalUsd
-
-    return {
-      project: p.name,
-      prodTotalUsd,
-      prevTotalUsd,
-      allEnvUsd,
-      totalDailyUsd,
-      allDailyQty,
-    }
-  })
-
-  const allUsageUsd = projectRows.reduce((a, p) => a + p.allEnvUsd, 0)
-  const allProjects = projectRows
-    .map((p) => ({ project: p.project, usd: p.allEnvUsd }))
-    .sort((a, b) => b.usd - a.usd || a.project.localeCompare(b.project))
-
-  // Compute shared fixed + database items. Monthly prices are prorated per UTC day using each day's actual calendar month length (28–31).
-  const fixedAndDbItems: UsageItem[] = USAGE_ITEMS.filter((i) => FIXED_PARTS[i.key] || i.group === 'database').map(({ price: listed, ...spec }) => {
-    const each = spec.fixed ? FIXED_PARTS[spec.key].reduce((a, p) => a + p[3], 0) : listed
-    if (spec.fixed) {
-      spec.rate = `$${each.toFixed(2)} a month`
-      const dailyQuantity = dayParts
-      const quantity = dailyQuantity.reduce((a, b) => a + b, 0)
-      const monthFrac = days.map((t, d) => dailyQuantity[d] / daysInCalendarMonthOf(t))
-      const totalFrac = monthFrac.reduce((a, b) => a + b, 0)
-      const daily = monthFrac.map((f) => each * f)
-      const parts = (FIXED_PARTS[spec.key] ?? []).map(([label, detail, rate, monthly]) => ({
-        label,
-        detail,
-        rate,
-        monthly,
-        usd: monthly * totalFrac,
-      }))
-      return { ...spec, quantity, usd: each * totalFrac, daily, dailyQuantity, projects: [], parts, monthly: each }
-    }
-    if (spec.key === 'running') {
-      const parts = BACKGROUND.map(([label, detail, rate, perDay, unit, usdPerDay]) => ({ label, detail, rate, quantity: 0, used: `${num1(perDay * elapsedDays)} ${unit}`, usd: usdPerDay * elapsedDays }))
-      const perDay = BACKGROUND.reduce((a, p) => a + p[5], 0)
-      const daily = dayParts.map((p) => perDay * p)
-      return { ...spec, quantity: 0, usd: perDay * elapsedDays, daily, dailyQuantity: days.map(() => 0), projects: [], parts }
-    }
-    const requests = spec.key === 'database-requests'
-    const quantity = requests ? 60_000 * elapsedDays * monthTrend : 0.0005
-    const dailyQuantity = requests ? dayScale.map((s) => (quantity * s) / dayScaleSum) : dayParts.map((p) => (p > 0 ? quantity : 0))
-    const daily = requests ? dailyQuantity.map((q) => q * (0.75 * each + 0.25 * each * 5)) : days.map((t, d) => (quantity * each * dayParts[d]) / daysInCalendarMonthOf(t))
-    const usd = daily.reduce((a, b) => a + b, 0)
-    const parts = requests
-      ? [
-          { label: 'Reads', detail: 'The dashboard and deploys reading records, a unit for each 4 KB', rate: '$0.125 per million', quantity: quantity * 0.75, usd: quantity * 0.75 * each },
-          { label: 'Writes', detail: 'Deploys and changes writing records and their indexes, a unit for each 1 KB', rate: '$0.625 per million', quantity: quantity * 0.25, usd: quantity * 0.25 * each * 5 },
-        ]
-      : [
-          { label: 'Records', detail: '302 records and their indexes', rate: '$0.25 per GB a month', quantity, usd: (usd * 0.25) / 0.45 },
-          { label: 'Backups', detail: 'Any second of the last 35 days can be restored', rate: '$0.20 per GB a month', quantity, usd: (usd * 0.2) / 0.45 },
-        ]
-    return { ...spec, quantity, usd, daily, dailyQuantity, projects: [], parts }
-  })
-  const sharedFixedUsd = fixedAndDbItems.reduce((a, i) => a + i.usd, 0)
-
-  const meteredItems: UsageItem[] = meteredSpecs.map(({ price: each, ...spec }) => {
-    const dailyQuantity = days.map(() => 0)
-    const projects: ProjectUsage[] = []
-    for (const p of projectRows) {
-      const dq = p.allDailyQty[spec.key]
-      let qty = 0
-      for (let d = 0; d < days.length; d++) {
-        dailyQuantity[d] += dq[d]
-        qty += dq[d]
-      }
-      if (qty > 0) projects.push({ project: p.project, quantity: qty, usd: qty * each })
-    }
-    projects.sort((a, b) => b.usd - a.usd || b.quantity - a.quantity)
-    const quantity = projects.reduce((a, p) => a + p.quantity, 0)
-    const daily = dailyQuantity.map((q) => q * each)
-    const item: UsageItem = { ...spec, quantity, usd: quantity * each, daily, dailyQuantity, projects }
-    if (STORED[spec.key] && quantity > 0)
-      item.parts = STORED[spec.key].map(([label, detail, rate, q, usd]) => ({ label, detail: detail || undefined, rate, quantity: quantity * q, usd: item.usd * usd }))
-    if (spec.key === 'cache-reads' && quantity > 0) {
-      const [stale, prerender] = [Math.round(quantity * 0.075), Math.round(quantity * 0.011)]
-      item.parts = [
-        { label: 'Fresh', detail: '86% of the requests the cache looked at', rate: 'No charge', quantity: quantity - stale - prerender, usd: 0 },
-        { label: 'Stale', detail: 'Served at once while the page was made again behind it', rate: 'No charge', quantity: stale, usd: 0 },
-        { label: "The build's pages", detail: 'Served until a function made the page', rate: 'No charge', quantity: prerender, usd: 0 },
-      ]
-    }
-    return item
-  })
-
-  const durationItem = meteredItems.find((i) => i.key === 'duration')
-  const invocationsItem = meteredItems.find((i) => i.key === 'invocations')
-  if (durationItem && durationItem.usd > 0) durationItem.alone = { quantity: durationItem.quantity / 0.68, usd: durationItem.usd / 0.68 }
-  if (invocationsItem && invocationsItem.usd > 0) invocationsItem.alone = { quantity: invocationsItem.quantity * 9, usd: invocationsItem.usd * 9 }
-
-  const items: UsageItem[] = USAGE_ITEMS.flatMap((spec) => {
-    const found = meteredItems.find((i) => i.key === spec.key) ?? fixedAndDbItems.find((i) => i.key === spec.key)
-    return found ? [found] : []
-  })
-
-  const projectBreakdowns: UsageProjectBreakdown[] = projectRows
-    .map((p) => {
-      let functionsUsd = 0
-      let transferUsd = 0
-      let otherUsd = 0
-      const pItems: UsageProjectBreakdown['items'] = []
-      for (const spec of meteredSpecs) {
-        const qty = p.allDailyQty[spec.key].reduce((a, b) => a + b, 0)
-        if (qty <= 0) continue
-        const u = qty * spec.price
-        if (spec.group === 'functions') functionsUsd += u
-        else if (spec.group === 'transfer') transferUsd += u
-        else otherUsd += u
-        pItems.push({ key: spec.key, label: spec.label, group: spec.group, unit: spec.unit, quantity: qty, usd: u })
-      }
-      pItems.sort((a, b) => b.usd - a.usd || b.quantity - a.quantity)
-      return {
-        project: p.project,
-        usd: p.allEnvUsd,
-        functionsUsd,
-        transferUsd,
-        otherUsd,
-        productionUsd: p.prodTotalUsd,
-        previewUsd: p.prevTotalUsd,
-        daily: p.totalDailyUsd,
-        items: pItems,
-      }
-    })
-    .filter((p) => p.usd > 0 || p.items.length > 0)
-    .sort((a, b) => b.usd - a.usd || a.project.localeCompare(b.project))
-
-  const fullMeters: Record<string, Meter> = {}
-  const fullMeter = (key: string, keys: string[]) => {
-    const mine = days.map((_, d) =>
-      projectRows.reduce((a, p) => a + keys.reduce((s, k) => s + p.allDailyQty[k][d], 0), 0),
-    )
-    const costs: Record<string, number[]> = {}
-    for (const k of keys) {
-      const each = price(k)
-      costs[k] = days.map((_, d) => projectRows.reduce((a, p) => a + p.allDailyQty[k][d] * each, 0))
-    }
-    fullMeters[key] = { mine, costs }
-  }
-  fullMeter('function-time', ['duration', 'builds'])
-  fullMeter('invocations', ['invocations'])
-  fullMeter('transfer', ['transfer', 'function-transfer'])
-  // Of a queue's price per operation, the message requests' part is what's free; so is watching the queues.
-  const messages = days.map((_, d) => projectRows.reduce((a, p) => a + p.allDailyQty.jobs[d] * 3, 0))
-  fullMeters['queue-requests'] = {
-    mine: messages.map((q, d) => q + BACKGROUND[0][3] * dayParts[d]),
-    costs: { jobs: messages.map((q) => q * 0.4e-6), running: dayParts.map((p) => BACKGROUND[0][5] * p) },
-  }
-  const hours = dayParts.map((p) => 48 * p)
-  fullMeters.machines = { mine: hours, costs: { routing: hours.map((h) => h * 0.0184) } }
-  const elsewhere: Record<string, number> = { 'function-time': 0.4, invocations: 2_000, transfer: 1.2 }
-  const through = complete ? to : Math.floor((now - DAY) / DAY) * DAY
-  const account: AccountUse = {
-    through,
-    days: days
-      .filter((t) => t < through)
-      .map((day, d) => ({ day, use: Object.fromEntries(Object.entries(fullMeters).map(([k, m]) => [k, { quantity: m.mine[d] + (elsewhere[k] ?? 0), cost: 0 }])) })),
-  }
-  const free = freeAllowances(fullMeters, account, { from, to, since: from, daysInMonth })
-
-  const base: Usage = {
-    from,
-    to,
-    daysInMonth,
-    since: from,
-    days,
-    items,
-    free,
-    freeKnown: true,
-    taxRate: 0.15,
-    accountUsd: w.kind === 'month' ? items.reduce((a, i) => a + i.usd, 0) - free.reduce((a, f) => a + f.usd, 0) + 1.84 : undefined,
-    isCurrentMonth,
-    complete,
-    env: 'all',
-    selectedProjects: [],
-    allProjects,
-    allUsageUsd,
-    sharedFixedUsd,
-    projects: projectBreakdowns,
-    slices,
-    aloneSlices,
-  }
-  return query?.env || query?.projects?.length ? filterUsage(base, query.env, query.projects) : base
-}
-
 /* ── infrastructure ──────────────────────────────────────────── */
 
 export function infrastructure(now: number): Infrastructure {
-  const mk = (region: Region, instance: string, ip: string, share: number): Infrastructure['routers'][number] => {
-    const r = rng(`router:${region}`)
-    const series = Array.from({ length: 60 }, (_, i) => {
-      const t = Math.floor(now / MIN) * MIN - (59 - i) * MIN
-      const rr = rng(`host:${region}:${t}`)
-      const rps = 2.1 * share * diurnal(t) * (0.8 + rr() * 0.4)
-      return { t, cpu: 3 + rps * 1.6 + rr() * 2.5, mem: 41 + rr() * 3, rps, netMbps: rps * 0.38 + rr() * 0.2 }
-    })
-    const last = series[series.length - 1]
-    return {
-      region,
-      instance,
-      type: 't4g.small',
-      ip,
+  const r = rng('router:vps')
+  const series = Array.from({ length: 60 }, (_, i) => {
+    const t = Math.floor(now / MIN) * MIN - (59 - i) * MIN
+    const rr = rng(`host:vps:${t}`)
+    return { t, cpu: 3 + 2.1 * diurnal(t) * (0.8 + rr() * 0.4) * 1.6 + rr() * 2.5 }
+  })
+  const cpuPct = series[series.length - 1].cpu
+  const rps = 2.1 * diurnal(now)
+  return {
+    routers: [{
+      region: 'local',
+      instance: 'orbit-vps',
       color: r() < 0.5 ? 'blue' : 'green',
-      version: '6f8d2e1',
-      // Restarted (blue/green) by the last push, about a day ago.
-      uptimeS: Math.round((26 * HOUR + (hash(region) % 90) * MIN + (now % HOUR)) / 1000),
-      cpuPct: last.cpu,
-      memPct: last.mem,
+      uptimeS: Math.round((26 * HOUR + (now % HOUR)) / 1000),
+      cpuPct,
+      memPct: 37.5,
       load: [0.08 + r() * 0.2, 0.07 + r() * 0.15, 0.06 + r() * 0.1],
-      rps: last.rps,
-      tunnels: Math.round(4 + last.rps * 1.5),
-      workers: Math.round(3 + last.rps * 1.2),
-      certs: region === 'us-east-1' ? 38 : 38,
-      dial: 100,
+      rps,
+      tcpConnections: Math.round(4 + rps * 1.5),
       healthy: true,
+      diskPct: 30,
+      netInMbps: rps * 0.1,
+      netOutMbps: rps * 0.38,
       series,
       services: [
-        { name: 'orbit-router', cpuPct: last.cpu * 0.62, memMb: 96 + r() * 20 },
-        { name: 'orbit-vector', cpuPct: last.cpu * 0.21, memMb: 142 + r() * 30 },
-        { name: 'amazon-ssm-agent', cpuPct: 0.3, memMb: 38 },
+        { name: 'orbit-router', cpuPct: cpuPct * 0.62, memMb: 96 + r() * 20 },
+        { name: 'orbit-vector', cpuPct: cpuPct * 0.21, memMb: 142 + r() * 30 },
         { name: 'systemd-journald', cpuPct: 0.1, memMb: 21 },
       ],
-    }
-  }
-  return {
-    routers: [mk('us-east-1', 'i-0a1b2c3d4e5f60718', '203.0.113.11', 0.72), mk('us-west-1', 'i-0b2c3d4e5f6071829', '203.0.113.12', 0.28)],
-    accelerator: { name: 'orbit', ips: ['203.0.113.10', '203.0.113.20'], ports: 'TCP 80, 443', healthCheck: 'HTTP :80 /_orbit/health every 10 s', status: 'deployed' },
+    }],
     analytics: { ok: true, version: 'ClickHouse 26.8.9.10', diskUsedGb: 6.8, diskGb: 50, storedGb: 0.84, totalRows: 41_870_000, lagS: 2.1 },
-    lambda: [
-      { region: 'us-east-1', concurrencyNow: 7, concurrencyPeak24h: 41, limit: 400, functions: 47, codeBytes: 9.9 * 2 ** 30, codeLimitBytes: 300 * 2 ** 30 },
-      { region: 'us-west-1', concurrencyNow: 2, concurrencyPeak24h: 12, limit: 400, functions: 40, codeBytes: 8.1 * 2 ** 30, codeLimitBytes: 300 * 2 ** 30 },
-    ],
-    machines: [
-      sampleMachine('i-0a1b2c3d4e5f60718', 'us-east-1', 'orbit-router', 't4g.small', 20),
-      sampleMachine('i-0b2c3d4e5f6071829', 'us-west-1', 'orbit-router', 't4g.small', 20),
-      sampleMachine('i-0c3d4e5f607182930', 'us-east-1', 'orbit-analytics', 't4g.medium', 50),
-    ],
-    regionOptions: [
-      ['us-east-2', 0.0168], ['us-west-2', 0.0168], ['ca-central-1', 0.0184], ['eu-central-1', 0.0192], ['eu-west-1', 0.0184], ['eu-west-2', 0.0188],
-      ['ap-south-1', 0.0112], ['ap-southeast-1', 0.0212], ['ap-southeast-2', 0.0212], ['ap-northeast-1', 0.0216], ['sa-east-1', 0.0268],
-    ].map(([region, hourly]) => ({ region: region as string, hourly: hourly as number })),
     certificates: [
       { name: '*.apps.oopc.cc', domains: 2, expiresAt: monthStart(now) + 81 * DAY, issuer: "Let's Encrypt R13" },
       { name: '*.acme.dev', domains: 2, expiresAt: monthStart(now) + 84 * DAY, issuer: "Let's Encrypt R12" },
     ],
-  }
-}
-
-/** A machine with its family's sizes, priced as server/costs.ts prices them. */
-function sampleMachine(id: string, region: string, name: string, type: string, diskGb: number): Machine {
-  const small = region === 'us-west-1' ? 0.02 : 0.0168
-  const times: Record<string, number> = { small: 1, medium: 2, large: 4, xlarge: 8, '2xlarge': 16 }
-  return {
-    id,
-    region,
-    name,
-    type,
-    diskGb,
-    hourly: small * times[type.split('.')[1]],
-    diskGbMonth: region === 'us-west-1' ? 0.096 : 0.08,
-    sizes: T4G.map((t) => ({ ...t, hourly: small * times[t.type.split('.')[1]] })),
   }
 }
 
@@ -1967,7 +1519,7 @@ export function team(): Team {
   return {
     slug: 'acme',
     name: 'Acme',
-    hosting: { kind: 'own-aws', profile: 'orbit', regions: ['us-east-1', 'us-west-1'] },
+    hosting: { kind: 'server' },
     createdAt: Date.UTC(2026, 10, 3, 10),
   }
 }
@@ -2622,34 +2174,6 @@ export function notifications(now: number): Notification[] {
         project: 'listings',
       },
       false,
-    ),
-    // The notifier's words (deploy/notify/lib.mjs `message`).
-    make(
-      7,
-      {
-        type: 'spend_fast',
-        title: 'Fast spending: journal',
-        body: 'journal spent $16.20 in the last hour, more than 10% of its monthly budget of $150.00. Nothing is paused for this; the budget still pauses it if reached.',
-        link: '/settings/spend',
-        project: 'journal',
-      },
-      false,
-    ),
-    make(
-      3 * 60,
-      {
-        type: 'project_paused',
-        title: 'Paused: bookings',
-        body: 'bookings is paused because its monthly budget of $5.00 is reached ($5.00 spent): no function runs and no file is served, so nothing more is spent. Raise the budget, then resume in Settings → Spend.',
-        link: '/settings/spend',
-        project: 'bookings',
-      },
-      false,
-    ),
-    make(
-      5 * 60,
-      { type: 'budget_reached', title: '75% of budget: storefront', body: "$15.02 of storefront's budget of $20.00 for November is spent (75%). At 100% storefront is paused.", link: '/settings/spend', project: 'storefront' },
-      true,
     ),
     make(3 * 60 + 12, { type: 'attack_detected', title: 'Attack detected', body: '198.51.100.180 sent 9,812 requests in 10 seconds and is blocked for 10 minutes.', link: '/projects/search/firewall/ddos', project: null }, true),
     make(26 * 60, { type: 'certificate_failed', title: 'Certificate renewal failed: shop.example.com', body: "The domain's DNS doesn't point here any more, so Let's Encrypt couldn't check it. The certificate runs out in 12 days.", link: '/projects/docs/domains', project: 'docs' }, true),

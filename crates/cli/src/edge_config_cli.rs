@@ -1,6 +1,6 @@
 //! `orbit edge-config …`: the install's Edge Config stores (edge_config.rs). Signed in, each op
-//! goes through the dashboard's API as you (`POST /api/v1/edge-config/op`); with `--aws`, straight
-//! to the install. A store is named by its id (`ecfg_…`) or its name.
+//! goes through the dashboard API (`POST /api/v1/edge-config/op`). It can also run directly
+//! on the VPS. A store is named by its id (`ecfg_…`) or its name.
 
 use std::path::PathBuf;
 

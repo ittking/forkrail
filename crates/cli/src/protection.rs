@@ -6,7 +6,7 @@
 //! names, share links. The dashboard signs access tokens with the install's key
 //! (`KEY_PARAM`), whose public half `setup` puts in the table.
 //!
-//! The same ops serve the CLI (`--aws`), the control function (the dashboard) and the dashboard's
+//! The same ops serve the CLI on the VPS, the control function (the dashboard) and the dashboard's
 //! API (the CLI signed in): `run`.
 
 use anyhow::{Context, Result, bail};
@@ -359,14 +359,14 @@ fn public_of(pem: &str) -> Result<String> {
 }
 
 /// A team member's access token for `host`, for an hour: what `orbit curl` sends, made with
-/// the install's own key (AWS credentials that may read it; signed in, the dashboard makes it).
+/// the VPS's signing key. For signed-in terminals, the dashboard makes the token.
 pub async fn member_token(ctx: &Ctx, host: &str) -> Result<String> {
     // On a server without a domain, a port of its address.
     let settings = ctx.store.settings().await?;
     let host = normalize_host(&Ports::named(settings.ports.as_ref(), host));
     let routes = ctx.store.get_value::<Routes>(ROUTES_KEY).await?.unwrap_or_default();
     let project = project_of(&routes, &host).with_context(|| format!("{host} isn't a host of this install"))?;
-    let pem = Secrets::new(ctx).get_secret(KEY_PARAM).await?.context("no signing key yet: `orbit --aws protection setup`")?;
+    let pem = Secrets::new(ctx).get_secret(KEY_PARAM).await?.context("no signing key yet: run `sudo orbit protection setup` on the VPS")?;
     let now = crate::state::now_ms() / 1000;
     sign(&pem, &json!({"aud": host, "project": project, "via": "member", "sub": "cli", "iat": now, "exp": now + 3600}))
 }
@@ -410,7 +410,7 @@ pub fn print_view(v: &View) {
     }
     println!("  bypass secrets {}", p.bypass.len());
     if !v.ready {
-        println!("\n  not set up: run `{}` (until then a protected URL lets in only bypass secrets and trusted ways)", crate::place::say("orbit --aws protection setup --login https://<dashboard>", "orbit upgrade"));
+        println!("\n  On the VPS, run `sudo orbit protection setup --login https://<dashboard>`. Until setup completes, protected URLs only accept bypass secrets and trusted access.");
     }
 }
 

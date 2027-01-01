@@ -8,11 +8,10 @@ import { ArrowDownLeft, ArrowRightLeft, Boxes, Braces, CalendarClock, Check, Che
 import { LOG_RANGES, fetchLines, fetchLogs, packKnown, q, tailLogs, type LogRange, type LogWindow } from '#/lib/api'
 import { servedBy, type LogFacet, type LogFilters } from '#/lib/data/fixtures'
 import { RAN_CODE, type Deployment, type LineFacet, type LineFilters, type LogLine, type LogView } from '#/lib/data/types'
-import { onServer, say } from '#/lib/place'
 
 /** What answered a request, in words (the `served` facet). */
 const makeServedLabels = (t: TFunction): Record<string, string> => ({
-  function: say(t('observe.function'), t('observe.app')),
+  function: t('observe.app'),
   static: t('observe.staticFile'),
   cache: t('observe.responseCache'),
   image: t('observe.imageOptimization'),
@@ -75,12 +74,12 @@ const makeCacheLabels = (t: TFunction): Record<string, string> => ({
   peer: t('observe.cachePeer'),
 })
 const makeCacheHelp = (t: TFunction): Record<string, string> => ({
-  HIT: say(t('observe.cacheHitCloud'), t('observe.cacheHitServer')),
+  HIT: t('observe.cacheHitServer'),
   STALE: t('observe.cacheStaleHint'),
-  PRERENDER: say(t('observe.cachePrerenderCloud'), t('observe.cachePrerenderServer')),
-  MISS: t(onServer ? 'observe.cacheMissServer' : 'observe.cacheMissCloud'),
+  PRERENDER: t('observe.cachePrerenderServer'),
+  MISS: t('observe.cacheMissServer'),
   REVALIDATED: t('observe.cacheRevalidatedHint'),
-  BYPASS: t(onServer ? 'observe.cacheBypassServer' : 'observe.cacheBypassCloud'),
+  BYPASS: t('observe.cacheBypassServer'),
   background: t('observe.cacheBackgroundHint'),
   peer: t('observe.cachePeerHint'),
 })
@@ -178,7 +177,7 @@ function merge(old: LogRow[], added: LogRow[], updates: LogUpdate[]) {
   return [...fresh, ...rows].sort((a, b) => b.time - a.time).slice(0, MAX_ROWS)
 }
 
-const makeStartLabels = (t: TFunction): Record<string, string> => ({ warm: say(t('observe.warm'), t('observe.running')), thaw: say(t('observe.quickStart'), t('observe.woken')), cold: say(t('observe.coldStart'), t('observe.started')) })
+const makeStartLabels = (t: TFunction): Record<string, string> => ({ warm: t('observe.running'), thaw: t('observe.woken'), cold: t('observe.started') })
 const makeRegionNames = (t: TFunction): Record<string, string> => ({ 'us-east-1': t('observe.virginia'), 'us-west-1': t('observe.california'), 'eu-central-1': t('observe.frankfurt') })
 const statusClass = (v: string) => statusTone(v === '2xx' ? 200 : v === '3xx' ? 301 : v === '4xx' ? 404 : 500)
 
@@ -721,7 +720,7 @@ export function LogsExplorer({ project, start, embedded, onView }: { project?: s
               (f) =>
                 !(project && f.teamOnly) &&
                 !(f.projectOnly && !project) &&
-                !(f.key === 'region' && onServer) &&
+                f.key !== 'region' &&
                 !((f.projectOnly || f.whenUsed) && !s?.facets[f.key]?.length && !facets[f.key]?.length) &&
                 !(f.whenVaried && (s?.facets[f.key]?.length ?? 0) < 2 && !facets[f.key]?.length),
             ).map((f) => (
@@ -825,7 +824,7 @@ export function LogsExplorer({ project, start, embedded, onView }: { project?: s
                         <span className="w-8 shrink-0 font-mono text-2xs font-medium text-muted-foreground">{r.method}</span>
                         <RequestPath r={r} />
                         {view === 'requests' && r.outcome === 'cache' && (
-                          <span className="inline-flex shrink-0 items-center gap-1 self-center text-2xs text-muted-foreground" title={t(onServer ? 'observe.cachedServerTip' : 'observe.cachedFunctionTip', { status: r.cache ? ` (${r.cache})` : '' })}>
+                          <span className="inline-flex shrink-0 items-center gap-1 self-center text-2xs text-muted-foreground" title={t('observe.cachedServerTip', { status: r.cache ? ` (${r.cache})` : '' })}>
                             <Database className="size-3.5 text-success" />
                             <span className="hidden sm:inline">{t('observe.cached')}</span>
                           </span>
@@ -1277,7 +1276,7 @@ function LinesTable({ lines, project, title, openLine, onOpen }: { lines: Lines;
             <>
               <p className="text-sm font-medium">{projectName ? t('observe.noProjectOutput', { project: projectName }) : t('observe.noOutput')}</p>
               <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-                {t(onServer ? 'observe.appLogHint' : 'observe.functionLogHint')}
+                {t('observe.appLogHint')}
               </p>
             </>
           )}
@@ -1612,7 +1611,6 @@ function RequestFacts({ row, showProject }: { row: LogRow; showProject: boolean 
   const cacheHelp = makeCacheHelp(t)
   const cacheLabels = makeCacheLabels(t)
   const skewLabels = makeSkewLabels(t)
-  const regionNames = makeRegionNames(t)
   const r = useWholeRequest(row)
   const ref = useQuery(q.projectNames()).data?.find((p) => p.name === r.project)
   // The project's limits are known for its production deployment; a preview may have its own.
@@ -1665,7 +1663,7 @@ function RequestFacts({ row, showProject }: { row: LogRow; showProject: boolean 
       <Route r={r} start={start} />
       <Coupling />
 
-      <Stop icon={image ? <ImageIcon /> : <SquareFunction />} title={servedBy(r.outcome) === 'function' ? say(t('observe.function'), t('observe.app')) : (servedLabels[servedBy(r.outcome)] ?? t('observe.router'))}>
+      <Stop icon={image ? <ImageIcon /> : <SquareFunction />} title={servedBy(r.outcome) === 'function' ? t('observe.app') : (servedLabels[servedBy(r.outcome)] ?? t('observe.router'))}>
         {servedBy(r.outcome) !== 'function' && (
           <Fact k={t('observe.servedBy')} copy={r.outcome}>
             {servedLabels[servedBy(r.outcome)]} <span className="ml-1 font-mono text-xs text-muted-foreground">{r.outcome}</span>
@@ -1736,11 +1734,6 @@ function RequestFacts({ row, showProject }: { row: LogRow; showProject: boolean 
           <Fact k={t('observe.start')} copy={start}>
             {start ?? '—'}
             {start && r.queueMs >= 1 && <span className="ml-2 text-xs text-muted-foreground">{t('observe.waitedDuration', { duration: ms(r.queueMs) })}</span>}
-          </Fact>
-        )}
-        {!onServer && (
-          <Fact k={t('observe.region')} copy={r.region}>
-            {regionNames[r.region] ?? r.region} <span className="ml-1 font-mono text-xs text-muted-foreground">{r.region}</span>
           </Fact>
         )}
         {!away && (
@@ -1885,21 +1878,12 @@ function Outcome({ tone, title, meta, copy: text }: { tone: keyof typeof TONE; t
   )
 }
 
-/** The router and the function a request went through, by where they are; on a server of one's own both are on it. */
-function useRouteWords(r: LogRow): { router: string; routerNote: string; place?: string; note?: string; meta?: string } {
+/** Where the router sent the request, including the app's overflow address. */
+function useRouteWords(r: LogRow): { router: string; routerNote: string; place?: string; note?: string } {
   const { t } = useTranslation()
-  const regionNames = makeRegionNames(t)
-  if (onServer) {
-    // One that the server had no time for may have run at the project's other address (Settings → Resources).
-    const served = servedBy(r.outcome)
-    return { router: t('observe.router'), routerNote: t('observe.thisServer'), ...(served === 'overflow' ? { place: t('observe.theApp'), note: t('observe.itsOtherAddress') } : served === 'function' && r.region ? { place: t('observe.theApp'), note: t('observe.thisServer') } : {}) }
-  }
-  return {
-    router: regionNames[r.routerRegion] ?? r.routerRegion,
-    routerNote: t('observe.routerRegion', { region: r.routerRegion }),
-    ...(r.region ? { place: regionNames[r.region] ?? r.region, note: t('observe.functionRegion', { region: r.region }) } : {}),
-    meta: r.routerRegion,
-  }
+  // One that the server had no time for may have run at the project's other address (Settings → Resources).
+  const served = servedBy(r.outcome)
+  return { router: t('observe.router'), routerNote: t('observe.thisServer'), ...(served === 'overflow' ? { place: t('observe.theApp'), note: t('observe.itsOtherAddress') } : served === 'function' && r.region ? { place: t('observe.theApp'), note: t('observe.thisServer') } : {}) }
 }
 
 /**
@@ -1914,19 +1898,19 @@ function Route({ r, start }: { r: LogRow; start: string | null }) {
   const country = known ? countryLabel(r.country, i18n.language) : ''
   const city = r.city && r.city !== '-' && r.city !== 'Unknown' ? r.city : ''
   const place = [city, country].filter(Boolean).join(i18n.language === 'zh-CN' ? '，' : ', ')
-  const { router, routerNote, place: ran, note: ranNote, meta } = useRouteWords(r)
+  const { router, routerNote, place: ran, note: ranNote } = useRouteWords(r)
   return (
-    <Stop icon={<Waypoints />} title={meta ? t('observe.receivedInRegion', { region: router }) : t('observe.receivedByServer')} meta={meta} copy={meta}>
+    <Stop icon={<Waypoints />} title={t('observe.receivedByServer')}>
       <div className="relative px-2 pt-4 pb-3">
         <span aria-hidden className="route-lamp absolute top-[27px] left-[calc(100%/6)] size-1.5 rounded-full bg-signal-mark" />
         <ol className="grid grid-cols-3">
           <Station name={city.split(',')[0] || country || t('observe.unknownPlace')} note={city ? country : t('observe.caller')} copy={place || null} leg={r.entry === 'tester' ? t('observe.port8080') : 'HTTPS'}>
             {known ? <span className="text-sm leading-none">{flag(r.country)}</span> : <Globe className="size-3.5 text-muted-foreground" />}
           </Station>
-          <Station name={router} note={routerNote} copy={meta ?? null} leg={start ?? undefined} lit>
+          <Station name={router} note={routerNote} copy={null} leg={start ?? undefined} lit>
             <Logo className="size-3.5" />
           </Station>
-          <Station name={ran ?? say(t('observe.noFunction'), t('observe.appNotAsked'))} note={ranNote ?? t('observe.answeredByRouter')} copy={(meta && r.region) || null} last>
+          <Station name={ran ?? t('observe.appNotAsked')} note={ranNote ?? t('observe.answeredByRouter')} copy={null} last>
             <SquareFunction className="size-3.5 text-muted-foreground" />
           </Station>
         </ol>
@@ -1952,20 +1936,20 @@ function Route({ r, start }: { r: LogRow; start: string | null }) {
  */
 function RunRoute({ r, start }: { r: LogRow; start: string | null }) {
   const { t } = useTranslation()
-  const { router, routerNote, place: ran, note: ranNote, meta } = useRouteWords(r)
+  const { router, routerNote, place: ran, note: ranNote } = useRouteWords(r)
   const manual = !!r.scheduleRun?.startsWith('manual-')
   return (
-    <Stop icon={<Waypoints />} title={meta ? t('observe.runInRegion', { region: router }) : t('observe.runByServer')} meta={meta} copy={meta}>
+    <Stop icon={<Waypoints />} title={t('observe.runByServer')}>
       <div className="relative px-2 pt-4 pb-3">
         <span aria-hidden className="route-lamp absolute top-[27px] left-[calc(100%/6)] size-1.5 rounded-full bg-signal-mark" />
         <ol className="grid grid-cols-3">
           <Station name={manual ? t('observe.runNow') : t('observe.schedule')} note={manual ? t('observe.askedFor') : t('observe.onTime')} copy={r.schedule ?? null} leg={t('observe.schedule')}>
             <CalendarClock className="size-3.5 text-signal-mark" />
           </Station>
-          <Station name={router} note={routerNote} copy={meta ?? null} leg={start ?? undefined} lit>
+          <Station name={router} note={routerNote} copy={null} leg={start ?? undefined} lit>
             <Logo className="size-3.5" />
           </Station>
-          <Station name={ran ?? t('observe.didNotStart')} note={ranNote ?? t('observe.noRequestSent')} copy={(meta && r.region) || null} last>
+          <Station name={ran ?? t('observe.didNotStart')} note={ranNote ?? t('observe.noRequestSent')} copy={null} last>
             <SquareFunction className="size-3.5 text-muted-foreground" />
           </Station>
         </ol>
@@ -2130,8 +2114,8 @@ function Waterfall({ r, span }: { r: LogRow; span: number }) {
   const { t } = useTranslation()
   const bar = (from: number, len: number) => ({ left: `${(from / span) * 100}%`, width: `${Math.max(0.8, (len / span) * 100)}%` })
   const items: { label: string; from: number; len: number; color: string }[] = [
-    { label: r.startKnown === false ? t('observe.waiting') : r.start === 'cold' ? say(t('observe.coldStart'), t('observe.starting')) : r.start === 'thaw' ? say(t('observe.quickStart'), t('observe.waking')) : t('observe.queue'), from: 0, len: r.queueMs, color: 'var(--neutral)' },
-    { label: say(t('observe.function'), t('observe.app')), from: r.queueMs, len: r.workerMs, color: 'var(--series)' },
+    { label: r.startKnown === false ? t('observe.waiting') : r.start === 'cold' ? t('observe.starting') : r.start === 'thaw' ? t('observe.waking') : t('observe.queue'), from: 0, len: r.queueMs, color: 'var(--neutral)' },
+    { label: t('observe.app'), from: r.queueMs, len: r.workerMs, color: 'var(--series)' },
     ...r.outgoing.map((o) => ({ label: o.host.replace(/^www\./, ''), from: o.at, len: o.ms, color: o.status >= 400 || o.status === 0 ? 'var(--error)' : 'var(--tint-teal)' })),
   ]
   return (

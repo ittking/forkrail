@@ -20,7 +20,6 @@ import { q } from '#/lib/api'
 import { ACTION_META, type FwOverview, type FwRange, FW_RANGES, STOPPED, TRAFFIC_ACTIONS, type TrafficAction, noCounts, ruleLabel, untilSeconds } from '#/lib/firewall'
 import { ago, clock, compactFor, dateTime, num } from '#/lib/format'
 import { cn } from '#/lib/utils'
-import { say } from '#/lib/place'
 import { StackedColumns } from './charts'
 import { Panel, sectionLink } from './common'
 import { TopRows, TopRowsSkeleton } from './firewall-rows'
@@ -120,7 +119,7 @@ function RequestPath({ project, range, data, picker, onAttackMode }: { project: 
       did: t('fire.refusedLower'),
       lamp: shield.data && shield.data.totals.requests + shield.data.totals.connections > 0 ? 'deny' : null,
       to: 'ddos',
-      title: say(t('fire.routerLimitsStage'), t('fire.serverLimitsStage')),
+      title: t('fire.serverLimitsStage'),
     },
     { key: 'attack', icon: Zap, name: t('fire.attackMode'), state: attack.on ? t('fire.onRemaining', { duration: left }) : t('fire.off'), tone: attack.on ? 'warning' : 'plain', figure: data ? sumOf(by.attack) : null, did: t('fire.challengedLower'), lamp: loudest(by.attack), onClick: onAttackMode },
     { key: 'ip', icon: Ban, name: t('fire.ipBlocks'), state: config ? (config.ips.length ? t('fire.ipBlocksSet', { count: num(config.ips.length) }) : t('fire.none')) : '', tone: 'plain', figure: data ? sumOf(by.ip) : null, did: t('fire.matchedLower'), lamp: loudest(by.ip), to: 'settings' },
@@ -358,7 +357,7 @@ function Alerts({ project, range, onAttackMode }: { project: string; range: FwRa
       key: 'episodes',
       icon: Siren,
       tone: 'error',
-      title: episodes.length === 1 ? say(t('fire.attackOnRouters'), t('fire.attackOnServer')) : t(say('fire.attacksOnRouters', 'fire.attacksOnServer'), { count: num(episodes.length) }),
+      title: episodes.length === 1 ? t('fire.attackOnServer') : t('fire.attacksOnServer', { count: num(episodes.length) }),
       meta: t('fire.latestRefused', { when: ago(e.time, shield.data!.now, i18n.language), count: compact(e.refused) }),
       to: 'ddos',
     })

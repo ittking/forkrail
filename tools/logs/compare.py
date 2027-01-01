@@ -14,7 +14,7 @@ to /stop: for running the dashboard's own code against it.
 import argparse, base64, http.server, json, math, os, random, re, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCHEMA = os.path.join(HERE, "../../deploy/aws/clickhouse/schema.sql")
+SCHEMA = os.path.join(HERE, "../../crates/logs/src/schema.sql")
 # Each store's own: its version, its files, its hash of a line, how late it's asked.
 OWN = {"version", "stored", "disk_free", "h", "lag_s"}
 APPROXIMATE = re.compile(r"quantile|uniq|topK|TDigest", re.I)
@@ -98,7 +98,7 @@ def rows(n, seed, now):
             fields = {"ip": r.choice(clients), "refused": r.randrange(500), "blocks": r.randrange(5), "addresses": r.randrange(50), "lines_dropped": r.randrange(9), "calls_dropped": r.randrange(4), "requests": r.randrange(900), "connections": r.randrange(90), "kind": pick(("requests", 1), ("connections", 1)), "project": p}
             out["router_events"].append({"time": t, "level": pick(("INFO", 70), ("WARN", 30)), "target": "orbit_router::shield", "message": message, **where, "fields": json.dumps(fields)})
         for meter in r.sample(["requests", "gb_second_ns", "inter_region_bytes", "tunnel_bytes", "egress_bytes", "edge_log_lines"], 1 if r.random() < 0.5 else 0):
-            out["usage"].append({"time": int(t), "project": p, "deployment": d, "region": "us-east-1", **where, "meter": meter, "zone": pick(("", 60), ("us", 20), ("eu", 20)), "quantity": r.randrange(10**7), "cost_n": r.randrange(-1000, 10**6)})
+            out["usage"].append({"time": int(t), "project": p, "deployment": d, "region": "us-east-1", **where, "meter": meter, "zone": pick(("", 60), ("us", 20), ("eu", 20)), "quantity": r.randrange(10**7)})
         if r.random() < 0.3:
             event = r.random() < 0.15
             out["web_events"].append({"time": round(t, 3), "kind": "event" if event else "view", "project": p, "deployment": d, "environment": q["environment"], "host": q["host"], "path": r.choice(paths[:20]), "route": "", "referrer": pick(("", 50), ("google.com", 30), ("news.example.org", 20)), "utm_source": pick(("", 80), ("x", 20)),

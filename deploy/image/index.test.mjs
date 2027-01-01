@@ -1,4 +1,4 @@
-// `deploy/aws/image.sh test`: the resizer against a folder laid out like the bucket.
+// `node --test index.test.mjs`: the resizer against a folder laid out like the bucket.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdtemp, readFile, writeFile, mkdir } from 'node:fs/promises'
@@ -142,7 +142,7 @@ test('the fetch elsewhere refuses this machine and private networks before conne
   for (const ip of ['127.0.0.1', '10.1.2.3', '172.16.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', '::ffff:127.0.0.1']) {
     assert.equal(isPrivate(ip), true, ip)
   }
-  // The rest of the special ranges, IPv6 embeddings included (as deploy/notify blocks).
+  // The rest of the special ranges, IPv6 embeddings included (as crates/server/src/notify blocks).
   for (const ip of [
     '192.0.0.192', '192.0.2.9', '192.88.99.1', '198.18.0.5', '198.51.100.9', '203.0.113.9', '224.0.0.1',
     '::', 'fe80::1', 'ff02::1', '100::1', '2001:db8::1', '2001::1', '2002:a9fe:a9fe::1',

@@ -1,6 +1,6 @@
 //! The router's own log as rows of the log store, on a server where nothing else reads it
 //! (`ORBIT_LOG_ROWS=1`): what Vector makes of the router's files on AWS
-//! (deploy/aws/vector/vector.yaml), made at once and sent with the apps' lines (`sink.rs`).
+//! (crates/logs/src/schema.sql), made at once and sent with the apps' lines (`sink.rs`).
 //!
 //! Requests, invocations and web events are rows of their own tables and nowhere else: a journal
 //! with every request in it would cost more than the requests. Everything else is a row of

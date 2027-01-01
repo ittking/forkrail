@@ -1,17 +1,9 @@
 //! `orbit`: deploy a directory as an immutable deployment, promote it, roll back, and manage
-//! env vars, all in your own AWS account. State lives in S3 (`state/` in the artifact bucket);
+//! env vars, all on your VPS. The local store keeps state under `state/`;
 //! the router reads `state/routes.json`.
 //!
-//! The install is found from `--profile` and `--region` (the home region), then `AWS_PROFILE` and
-//! `ORBIT_HOME_REGION`, then what `orbit link` saved (config.rs); without a profile, the AWS
-//! SDK's default credentials, and without a region us-east-1. The bucket is
-//! `orbit-artifacts-<account>` unless `ORBIT_BUCKET` or the saved settings name another.
-//! Deployments are also published in the regions `orbit regions add` names.
-//!
-//! Someone without AWS credentials signs in to the install's dashboard instead (`orbit login`,
-//! login.rs): deploy, ls, inspect, logs, promote, rollback, redeploy and cancel then go through the
-//! install's API as that person (api.rs). `--aws`, `--profile` or ORBIT_AWS=1 use AWS
-//! credentials although signed in.
+//! A signed-in terminal uses its VPS dashboard API. Root can manage a VPS locally
+//! through the private store configured by the installer.
 
 use std::io::{IsTerminal, Read};
 use std::path::PathBuf;
@@ -19,8 +11,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use aws_config::{BehaviorVersion, Region};
-use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
-use orbit_common::install::Install;
+use clap::{CommandFactory, Parser, Subcommand, ValueEnum};
 use orbit_common::routes::Routes;
 use orbit_cli::build::{self, Build};
 use orbit_cli::deploy::{self, Ctx, DeployArgs, PreviewEnv, Redeploy, log, project_record};
@@ -28,31 +19,18 @@ use orbit_cli::jobs_cli::{QueuesCommand, WorkflowsCommand};
 use orbit_cli::progress::Progress;
 use orbit_cli::project::Change;
 use orbit_cli::publish::{self, Destination, Files};
-use orbit_cli::secrets::Secrets;
-use orbit_cli::state::{self, DeploymentRecord, EnvNames, EnvTarget, LegacyEnv, Project, ROUTES_KEY, SETTINGS_KEY, Settings, Status, Target, Via};
-use orbit_cli::{api, buildlog, config, connect, domains, env as env_vars, git, github, install, login, observe, on_github, package, project, regions, remote, report, storage};
+use orbit_cli::state::{self, DeploymentRecord, EnvNames, EnvTarget, Project, ROUTES_KEY, SETTINGS_KEY, Settings, Status, Target, Via};
+use orbit_cli::{api, buildlog, connect, domains, env as env_vars, git, github, install, login, observe, on_github, package, project, remote, report, storage};
 
 #[derive(Parser)]
 #[command(
     name = "orbit",
     version,
-    about = "Deploy Vercel-style apps to your own AWS account or your own server",
+    about = "Deploy Vercel-style apps to your own VPS",
     override_usage = "orbit [OPTIONS] [DIR]\n       orbit [OPTIONS] <COMMAND>",
     after_help = "With no command, orbit deploys, as vercel does: `orbit` deploys a preview of this folder, `orbit DIR` one of DIR, and `orbit --prod` or `orbit DIR --prod` production. A folder named like a command is deployed as `orbit ./NAME`. `orbit deploy --help` lists deploy's options."
 )]
 struct Cli {
-    /// AWS profile; defaults to AWS_PROFILE, then the one `orbit link` saved, then the AWS SDK's
-    /// default credentials.
-    #[arg(long, global = true)]
-    profile: Option<String>,
-    /// The install's home region, where its state is; defaults to ORBIT_HOME_REGION, then the
-    /// one `orbit link` saved, then us-east-1.
-    #[arg(long, global = true)]
-    region: Option<String>,
-    /// Use this machine's AWS credentials although it's signed in (`orbit login`): the install's
-    /// administrator's way. --profile and ORBIT_AWS=1 do the same.
-    #[arg(long, global = true)]
-    aws: bool,
     /// Answer in JSON on stdout, for scripts and coding agents: one document, and on failure
     /// `{"status": "error", "reason", "message", ...}` with exit code 1. Through a login
     /// (`orbit login`), for whoami, ls, inspect, deploy, redeploy, promote, rollback, cancel,
@@ -67,7 +45,7 @@ struct Cli {
 enum Command {
     /// Sign this terminal in to an install, by its dashboard's address: a page opens where you
     /// approve it, signed in with GitHub. From then on deploy, ls, inspect, logs, promote, rollback,
-    /// redeploy and cancel go through the dashboard as you, and need no AWS credentials.
+    /// redeploy and cancel go through the dashboard as you, using your dashboard session.
     Login {
         /// The install's dashboard, `https://dashboard.example.com`, or `orbit` for the OOPC console;
         /// the one last signed in to if not given.
@@ -87,58 +65,30 @@ enum Command {
         #[command(subcommand)]
         command: AgentCommand,
     },
-    /// Install orbit on a server of your own (VPS) or in your AWS account. It asks which, checks
-    /// first, and changes nothing until the checks pass.
-    ///
-    /// On a server: an Ubuntu 24.04 or Debian 12 machine (or newer) with 1 GB of memory, over your SSH.
-    /// Run again, it brings the server up to this CLI's release.
-    ///
-    /// In an AWS account: from nothing, and it continues where it stopped when run again. An account
-    /// holds one install; one already there is finished or left alone, never installed twice.
-    #[command(after_help = "Say where it goes, and it doesn't ask:\n  orbit install server            a server of yours; it asks for the address\n  orbit install root@203.0.113.7  that server\n  orbit install here              this very machine, if it runs Linux\n  orbit install aws               your AWS account")]
+    /// Install Orbit on Ubuntu 24.04 or Debian 12 (or newer) with at least 1 GB of memory.
+    /// Run it over SSH, or use `here` on the Linux server itself.
+    #[command(after_help = "Examples:\n  orbit install root@203.0.113.7\n  orbit install here")]
     Install {
-        /// Where: server, aws, here, or your server as ssh takes it (root@203.0.113.7).
+        /// An SSH destination, such as root@203.0.113.7, or `here`. If omitted, ask in the terminal.
         #[arg(value_name = "WHERE")]
         place: Option<String>,
-        /// The domain apps get names under: <project>.DOMAIN, and the dashboard dashboard.DOMAIN.
-        /// For AWS its DNS must be on Cloudflare. A server needs none.
+        /// Domain under which Orbit creates addresses for apps and the dashboard.
         #[arg(long)]
         domain: Option<String>,
-        /// Where alerts are mailed (budgets, certificates), on AWS; none if not given.
-        #[arg(long)]
-        email: Option<String>,
-        /// Only run the checks; change nothing.
+        /// Only run the checks.
         #[arg(long)]
         check: bool,
-        /// Don't ask, on AWS: take the flags, ORBIT_CLOUDFLARE_TOKEN and the defaults.
-        #[arg(long)]
-        yes: bool,
-        /// Ask in the terminal, never open a browser.
-        #[arg(long)]
-        terminal: bool,
-        /// Install from this folder's release (a server: this file's) instead of downloading this version's. The Mac app
-        /// passes its environment on, so `open --env ORBIT_RELEASE=DIR Orbit.app` does the same.
-        #[arg(long, env = "ORBIT_RELEASE", value_name = "DIR")]
+        /// Install from a local server release archive.
+        #[arg(long, env = "ORBIT_RELEASE", value_name = "FILE")]
         release: Option<PathBuf>,
-        /// For a server: connect it to Orbit Cloud afterwards, with the code from there.
-        #[arg(long, hide = true, value_name = "CODE")]
-        cloud: Option<String>,
     },
-    /// Delete everything `orbit install` made in the account: the router, the analytics box,
-    /// the apps and their data, the dashboard, the bucket, the secrets and the DNS records it made.
-    /// An install set up by hand is refused. On a server of one's own, as root: take orbit off
-    /// it, with its apps, their data, settings and logs.
+    /// Remove Orbit, its apps, data, settings and logs from this server as root.
     Uninstall {
         /// Don't ask for the domain (on a server, its name) to confirm.
         #[arg(long)]
         yes: bool,
     },
-    /// Update orbit in an AWS account `orbit install` installed it in to this CLI's release:
-    /// shows what changes and what it costs, then updates the router (the running one serves until
-    /// the new one answers), the functions, the log server and the dashboard (last), each put back
-    /// if it doesn't answer. Owners can do the same from the dashboard (Settings > Updates) once
-    /// it's on a release that has it. Run again, it carries on where it stopped. On a server of
-    /// one's own, as root: bring it up to the newest release, or --back to the one before.
+    /// As root on the VPS, install a signed Orbit release or roll back the last upgrade.
     Upgrade {
         /// Go back to the release that ran before the last upgrade.
         #[arg(long)]
@@ -149,9 +99,8 @@ enum Command {
         /// Don't ask before changing anything.
         #[arg(long)]
         yes: bool,
-        /// Upgrade to this folder's release (deploy/aws/bundle.sh) instead of this CLI's. On a
-        /// server: to this file (deploy/server/pack.sh) instead of the newest.
-        #[arg(long, value_name = "DIR")]
+        /// Upgrade from a local release archive (deploy/server/pack.sh).
+        #[arg(long, value_name = "FILE")]
         release: Option<PathBuf>,
         /// On a server: go to this version, not the newest.
         #[arg(long, value_name = "VERSION")]
@@ -167,11 +116,11 @@ enum Command {
         #[command(subcommand)]
         command: ReleaseKeyCommand,
     },
-    /// Who this terminal is signed in as, or which AWS account it reaches.
+    /// Who this terminal is signed in as.
     Whoami,
     /// Deploy DIR: a preview, or production with --prod. The source is uploaded and built in the
-    /// install's builder, signed in (`orbit login`) or with AWS credentials; --local builds on
-    /// this machine (AWS credentials only). It's what orbit does with no command: `orbit`,
+    /// VPS builder, through `orbit login` or directly on the VPS. On the VPS, --local builds
+    /// in the current terminal. It's what orbit does with no command: `orbit`,
     /// `orbit DIR`, `orbit --prod`.
     Deploy {
         #[arg(default_value = ".")]
@@ -181,18 +130,15 @@ enum Command {
         /// Defaults to the directory's name.
         #[arg(long)]
         project: Option<String>,
-        /// Memory size in MB (128-10240) for this deployment only, in every region it runs in.
+        /// Memory limit in MB for this deployment, from 128 MB up to the VPS memory.
         /// Without it: vercel.json's, then the project's setting (`orbit project NAME
         /// --memory`, or the dashboard's Functions settings), then 640.
-        #[arg(long, value_parser = clap::value_parser!(u32).range(128..=10_240))]
+        #[arg(long, value_parser = clap::value_parser!(u32).range(128..))]
         memory: Option<u32>,
-        /// Concurrent compute: true packs many requests onto each worker; false runs one request
-        /// per worker, as classic Lambda does, so requests in flight at once get their own
-        /// environments and outbound IPs. Defaults to vercel.json's `fluid`, then the project's
-        /// setting, then true. Also `--fluid`.
+        /// Compatibility flag. Applications on the VPS always handle requests concurrently.
         #[arg(long, alias = "fluid", value_name = "BOOL", action = clap::ArgAction::Set)]
         concurrent: Option<bool>,
-        /// The runtime binary for Linux arm64, for a build on this machine (implies --local). Not
+        /// The runtime binary for the VPS CPU, for a build on this machine (implies --local). Not
         /// read from ORBIT_BOOTSTRAP here, so a shell with it set still builds in the builder.
         #[arg(long)]
         bootstrap: Option<PathBuf>,
@@ -216,12 +162,11 @@ enum Command {
         /// `<project>-<id>` host, to be checked there, and `orbit promote <id>` puts it live.
         #[arg(long, requires = "prod")]
         skip_domain: bool,
-        /// Build in the install's builder (the default): the source is uploaded, built on Lambda's
-        /// own Linux and Python, and published from there, with the log shown here and in the
+        /// Build and publish in the VPS builder (the default), with the log shown here and in the
         /// dashboard as it's written. Closing this terminal doesn't stop it.
         #[arg(long, conflicts_with_all = ["prebuilt", "bootstrap", "local"])]
         remote: bool,
-        /// Build on this machine instead. Needs the install's AWS credentials; --prebuilt and
+        /// Build in the VPS terminal instead. --prebuilt and
         /// --bootstrap imply it.
         #[arg(long)]
         local: bool,
@@ -239,7 +184,7 @@ enum Command {
     /// Stop a deployment building in the install's builder.
     Cancel { id: String },
     /// Build DIR into the folder --out, ready for `orbit publish`: deploy's build, without
-    /// publishing. With --request nothing is read from AWS, so it runs anywhere.
+    /// publishing. With --request it can build away from the VPS.
     Build {
         #[arg(default_value = ".")]
         dir: PathBuf,
@@ -272,7 +217,7 @@ enum Command {
     Publish {
         out: PathBuf,
         /// As deploy's --memory.
-        #[arg(long, value_parser = clap::value_parser!(u32).range(128..=10_240))]
+        #[arg(long, value_parser = clap::value_parser!(u32).range(128..))]
         memory: Option<u32>,
         /// As deploy's --concurrent (also `--fluid`).
         #[arg(long, alias = "fluid", value_name = "BOOL", action = clap::ArgAction::Set)]
@@ -295,25 +240,14 @@ enum Command {
         /// name back undoes it.
         #[arg(long, value_name = "NAME")]
         rename: Option<String>,
-        /// Memory in MB for its next deployments (128-10240), or `default`. On a server it's the
-        /// most that a copy of the app may take, up to all the server has. A deployment's
+        /// Memory limit in MB for future deployments, from 128 MB up to the VPS memory, or `default`. A deployment's
         /// vercel.json wins over it, and deploy's --memory over both.
         #[arg(long, value_name = "MB|default", value_parser = parse_setting::<u32>)]
         memory: Option<Setting<u32>>,
-        /// How long a request may run, in seconds (1-900, on a server up to 86400), or `default`.
+        /// How long a request may run, in seconds (1-86400), or `default`.
         /// vercel.json's maxDuration wins over it.
         #[arg(long, value_name = "SECONDS|default", value_parser = parse_setting::<u64>)]
         max_duration: Option<Setting<u64>>,
-        /// Concurrent compute (true) or one request per worker (false), or `default`. vercel.json's
-        /// `fluid` wins over it, and deploy's --concurrent over both. Also `--fluid`.
-        #[arg(long, alias = "fluid", value_name = "BOOL|default", value_parser = parse_setting::<bool>)]
-        concurrent: Option<Setting<bool>>,
-        /// With concurrent compute on, the most requests one worker takes at once (2-50), or
-        /// `default` (the router's, 10). Lower keeps fewer requests on each environment and its
-        /// outbound IP; more workers start as traffic needs. Applies within seconds to its
-        /// deployments that run concurrent compute, without a redeploy.
-        #[arg(long, value_name = "N|default", value_parser = parse_setting::<u32>)]
-        max_inflight: Option<Setting<u32>>,
         /// On a server: the most copies of the app that run at once (1-64), or `default`: up to
         /// one for each processor. The first takes every visitor, and another starts when it has
         /// kept its processor busy. 1 for an app that keeps what visitors share in its memory.
@@ -338,20 +272,6 @@ enum Command {
         /// deploy, with its own way to the app's database.
         #[arg(long, value_name = "https://ADDRESS|off", value_parser = parse_overflow)]
         overflow: Option<Setting<String>>,
-        /// The regions its functions run in, comma-separated, by AWS's or Vercel's names
-        /// (`us-east-1,eu-central-1` or `iad1,fra1`), or `default` for none: where production runs
-        /// now, the home region for a new project. The router nearest each visitor runs the nearest
-        /// of them; no router is needed there. vercel.json's `regions` wins over it.
-        #[arg(long, value_delimiter = ',', value_name = "REGIONS|default")]
-        regions: Option<Vec<String>>,
-        /// An IAM role by name or ARN, so the app can call AWS without keys in its env vars, or
-        /// `default` for the shared orbit-worker role.
-        #[arg(long)]
-        role: Option<String>,
-        /// Egress targets, comma-separated (`analytics`), or `none`. Each router maps names to
-        /// addresses it reaches (ORBIT_EGRESS_TARGETS); the app gets ORBIT_EGRESS_<NAME>=host:port.
-        #[arg(long, value_delimiter = ',')]
-        egress: Option<Vec<String>>,
         /// Its framework preset, by Vercel's name for it (`flask`, `django`, `express`, `hono`,
         /// `go`, `rust`, `vite`, …), or `auto` to find it from the project's files. vercel.json's
         /// `framework` wins over it.
@@ -393,12 +313,6 @@ enum Command {
         /// (`app.example.com`, `*.example.com` one label deep, `*` for any), at most 12, or `none`.
         #[arg(long, value_delimiter = ',', value_name = "DOMAINS|none")]
         skew_allowed_domains: Option<Vec<String>>,
-        /// Environments the routers keep ready per region for its production deployment, so a
-        /// request after a quiet spell doesn't wait for a cold start: 0 keeps none, `auto` as many
-        /// as it had in use at once at its busiest in the last day (at least 1), `default` is off (0).
-        /// Applies within seconds, without a redeploy.
-        #[arg(long, value_name = "N|auto|default", value_parser = parse_setting::<orbit_common::routes::KeepWarm>)]
-        keep_warm: Option<Setting<orbit_common::routes::KeepWarm>>,
         /// Web Analytics: `on` counts page views and events from pages that load the script
         /// (`@vercel/analytics`, `@orbit/analytics` or a script tag); `off`, the default, keeps
         /// nothing. Applies within seconds, without a redeploy.
@@ -447,9 +361,6 @@ enum Command {
     },
     /// List projects, or one project's deployments.
     Ls { project: Option<String> },
-    /// Check that the account has a orbit install, then save the profile and home region used
-    /// (--profile, --region) so later commands needn't name them.
-    Link,
     /// Show a deployment's record.
     Inspect {
         id: String,
@@ -527,9 +438,7 @@ enum Command {
     /// redeploy needed, and to later deploys.
     Limits {
         project: String,
-        /// Workers at once per deployment (1-1000), or `default` for no cap of its own: as many
-        /// as the account's Lambda concurrency allows. A worker takes up to 10 requests, or one
-        /// with concurrent compute off.
+        /// Copies at once per deployment, or `default` to scale up to one per VPS processor.
         #[arg(long, value_name = "N|default", value_parser = parse_max_workers)]
         max_workers: Option<MaxWorkers>,
     },
@@ -588,11 +497,6 @@ enum Command {
         #[command(subcommand)]
         command: DeployHooksCommand,
     },
-    /// Spend protection: the install's monthly budget, projects' own, and what's paused.
-    Spend {
-        #[command(subcommand)]
-        command: orbit_cli::spend_cli::SpendCommand,
-    },
     /// Databases: Postgres, Redis and SQLite made at Neon, Supabase, Prisma Postgres, Upstash or
     /// Turso in your own account there, or any other by its connection string, and connected to
     /// your projects.
@@ -642,18 +546,6 @@ enum Command {
         #[arg(last = true)]
         args: Vec<String>,
     },
-    /// Regions with a router besides the home region (--region), and where projects' functions
-    /// run. A project picks its own function regions: `orbit project NAME --regions`.
-    Regions {
-        #[command(subcommand)]
-        command: RegionsCommand,
-    },
-    /// Where project files and deployment records are kept: the bucket, or the install's table
-    /// (deploy/install/state.yaml), and moving them from one to the other.
-    State {
-        #[command(subcommand)]
-        command: StateCommand,
-    },
     /// A project's requests, newest last, from the analytics store: time (UTC), status, ms, the
     /// router's region, path, how many app lines each request wrote, and its id. With --app, the
     /// app's output instead; with --request, one request in full with its output.
@@ -696,16 +588,15 @@ enum Command {
         #[arg(long)]
         program: Option<String>,
     },
-    /// A project's traffic: requests by status, latency, workers and cold starts, billed time,
-    /// regions, by hour (or day), and the busiest paths. Public HTTPS requests only.
+    /// A project's traffic: requests by status, latency, app starts, runtime and busiest paths,
+    /// by hour or by day. Public HTTPS requests only.
     Stats {
         project: String,
         /// How far back: 2h, 24h, 7d, or a UTC time.
         #[arg(long, default_value = "24h")]
         since: String,
     },
-    /// What each project used and about what it cost on AWS, against an estimate of Vercel's price
-    /// for the same traffic. Public HTTPS requests only.
+    /// Each project's CPU time, runtime and traffic from public HTTPS requests.
     Usage {
         /// One project; default all.
         project: Option<String>,
@@ -717,7 +608,7 @@ enum Command {
         daily: bool,
     },
     /// Each router instance: CPU, memory, disk, network, connections and requests, and what the
-    /// router and Vector themselves use. From the analytics store.
+    /// router and server processes use. From the analytics store.
     Routers {
         /// How far back: 15m, 1h, 1d, or a UTC time.
         #[arg(long, default_value = "15m")]
@@ -802,17 +693,6 @@ enum ServerCommand {
         #[arg(long, value_name = "NUMBER|auto", value_parser = parse_at_once)]
         at_once: Option<Setting<u16>>,
     },
-    /// Connect this server to Orbit Cloud, with the code from there: projects of your team can then run
-    /// here, with Cloud in front of them for when this server is full or can't be reached. What's on
-    /// it stays as it is.
-    #[command(hide = true)]
-    Connect {
-        #[arg(value_name = "CODE")]
-        code: String,
-    },
-    /// Take this server back from Orbit Cloud. The projects from there run on at Cloud.
-    #[command(hide = true)]
-    Disconnect,
     /// Look whether everything on this server is well, and say what to do where it isn't: its services,
     /// memory, disk, network, certificates, backups, and what keeps the system safe. Changes nothing.
     Doctor,
@@ -878,12 +758,6 @@ fn build_setting(value: String) -> Option<String> {
     Some(value).filter(|v| v.trim() != "default")
 }
 
-/// `--regions`: the names given, or `default` (None) for no setting: where production runs.
-fn regions_setting(names: Vec<String>) -> Option<Vec<String>> {
-    let names: Vec<String> = names.into_iter().map(|n| n.trim().to_owned()).filter(|n| !n.is_empty()).collect();
-    (!(names.is_empty() || names.iter().any(|n| n == "default"))).then_some(names)
-}
-
 #[derive(Subcommand)]
 enum AgentCommand {
     /// Tell the coding agents that work in DIR how it deploys: a section in AGENTS.md (read by
@@ -896,45 +770,6 @@ enum AgentCommand {
         /// The project's name; the one AGENTS.md names already, else the folder's.
         #[arg(long)]
         project: Option<String>,
-    },
-}
-
-#[derive(Subcommand)]
-enum RegionsCommand {
-    /// The regions with a router or functions, how many deployments have a version in each, and
-    /// how many projects pick each.
-    Ls,
-    /// A router runs in REGION: send it the files (static files, routing rules) of every
-    /// deployment production may use (production and its rollback targets), and of every deploy
-    /// from now on. Functions run there for projects that pick it. Run it again to retry any that
-    /// failed.
-    Add {
-        // Not `region`, which would clash with the global --region (the home region).
-        #[arg(value_name = "REGION")]
-        name: String,
-        /// Previews too.
-        #[arg(long)]
-        all: bool,
-    },
-    /// No router in REGION any more: stop sending it deployments' files. Projects that pick it
-    /// keep their functions there.
-    Rm {
-        #[arg(value_name = "REGION")]
-        name: String,
-    },
-    /// Make REGION ready for functions: its code bucket and env var key. Picking it for a project
-    /// (in the dashboard, or `orbit project NAME --regions`) does the same.
-    Setup {
-        #[arg(value_name = "REGION")]
-        name: String,
-    },
-    /// Publish just the deployments ID... in REGION, functions and files, whatever regions their
-    /// project picks: a preview to try there, say.
-    Copy {
-        #[arg(value_name = "REGION")]
-        name: String,
-        #[arg(required = true)]
-        ids: Vec<String>,
     },
 }
 
@@ -1009,31 +844,6 @@ enum GitCommand {
         project: String,
         #[arg(long)]
         branch: Option<String>,
-    },
-}
-
-#[derive(Subcommand)]
-enum StateCommand {
-    /// Where they're kept now, and how many there are in the bucket and in the table.
-    Status,
-    /// Keep them in MODE from now on: `s3` (the bucket only), `mirror` (the bucket is read, and
-    /// every write is copied to the table) or `dynamodb` (the table is read; the bucket keeps a
-    /// copy of every write unless --no-s3-copy). Refused when a change would lose writes.
-    Mode {
-        mode: orbit_cli::table::Mode,
-        /// With `dynamodb`: stop copying writes to the bucket. Going back is then refused.
-        #[arg(long)]
-        no_s3_copy: bool,
-        /// Change it even though the bucket and the table differ.
-        #[arg(long)]
-        force: bool,
-    },
-    /// Copy every project file and deployment record the table doesn't have yet (in `mirror`).
-    Migrate,
-    /// Compare the bucket with the table; --repair makes the one not read like the one read.
-    Check {
-        #[arg(long)]
-        repair: bool,
     },
 }
 
@@ -1479,13 +1289,6 @@ enum EnvCommand {
         #[arg(last = true, required = true)]
         command: Vec<String>,
     },
-    /// Move env var values out of project files into SSM (one SecureString each, under the
-    /// install's KMS key), and encrypt every project function's environment with that key. Safe
-    /// to run again.
-    Migrate {
-        /// Only this project, and only its function.
-        project: Option<String>,
-    },
 }
 
 /// `--max-workers`: a number, or `default` to clear it.
@@ -1546,9 +1349,6 @@ fn targets(named: &[TargetArg], default: &[EnvTarget]) -> Vec<EnvTarget> {
 }
 
 fn main() {
-    if let Some(end) = orbit_cli::askpass::asked() {
-        std::process::exit(end);
-    }
     // SAFETY: nothing else runs yet: tokio's threads start below.
     unsafe { orbit_cli::place::adopt_server() };
     let tell = std::panic::take_hook();
@@ -1566,8 +1366,7 @@ fn main() {
 #[tokio::main]
 async fn start() {
     let args = deploy_by_default(std::env::args_os().collect(), |path| path.exists());
-    let command = if orbit_cli::place::on_server() { on_a_server(Cli::command()) } else { Cli::command() };
-    let cli = Cli::from_arg_matches(&command.get_matches_from(args)).unwrap_or_else(|e| e.exit());
+    let cli = Cli::parse_from(args);
     let json = cli.json;
     if let Err(e) = run(cli).await {
         if json {
@@ -1577,17 +1376,6 @@ async fn start() {
         }
         std::process::exit(1);
     }
-}
-
-/// `cli` as its help shows it on a server of one's own: without what only an install on AWS has.
-fn on_a_server(cli: clap::Command) -> clap::Command {
-    const AWS_COMMANDS: [&str; 5] = ["install", "link", "regions", "state", "spend"];
-    const AWS_FLAGS: [&str; 3] = ["profile", "region", "aws"];
-    const LAMBDA_SETTINGS: [&str; 6] = ["concurrent", "max_inflight", "regions", "role", "egress", "keep_warm"];
-    let cli = AWS_COMMANDS.iter().fold(cli, |cli, name| cli.mut_subcommand(name, |c| c.hide(true)));
-    let cli = AWS_FLAGS.iter().fold(cli, |cli, flag| cli.mut_arg(flag, |a| a.hide(true)));
-    cli.about("Deploy Vercel-style apps to this server")
-        .mut_subcommand("project", |project| LAMBDA_SETTINGS.iter().fold(project, |c, setting| c.mut_arg(setting, |a| a.hide(true))))
 }
 
 /// Deploy is the command when none is named, as with `vercel`: `orbit` deploys a preview of
@@ -1601,7 +1389,7 @@ fn on_a_server(cli: clap::Command) -> clap::Command {
 fn deploy_by_default(mut args: Vec<std::ffi::OsString>, is_there: impl Fn(&std::path::Path) -> bool) -> Vec<std::ffi::OsString> {
     let cli = Cli::command();
     let Some(deploy) = cli.find_subcommand("deploy") else { return args };
-    // The global flags, and whether each takes a value (`--profile NAME`, not `--aws`).
+    // The global flags, and whether each takes a value.
     let globals: Vec<(&str, bool)> = cli.get_arguments().filter_map(|a| Some((a.get_long()?, a.get_action().takes_values()))).collect();
     let mut i = 1;
     let deploys = loop {
@@ -1613,7 +1401,6 @@ fn deploy_by_default(mut args: Vec<std::ffi::OsString>, is_there: impl Fn(&std::
                 break deploy.get_arguments().any(|a| a.get_long() == Some(name));
             };
             i += if *takes_value && !flag.contains('=') { 2 } else { 1 };
-            // `orbit --profile` with no name: clap's to say so.
             if i > args.len() {
                 break false;
             }
@@ -1630,13 +1417,51 @@ fn deploy_by_default(mut args: Vec<std::ffi::OsString>, is_there: impl Fn(&std::
     args
 }
 
+/// Require a literal address. The VPS installer binds its store to 198.18.0.1:9003.
+fn local_endpoint(endpoint: &str) -> Result<String> {
+    const STORE: &str = "http://198.18.0.1:9003";
+    let endpoint = endpoint.trim_end_matches('/');
+    if endpoint == STORE {
+        return Ok(STORE.to_owned());
+    }
+    if let Some(address) = endpoint.strip_prefix("http://")
+        && let Ok(address) = address.parse::<std::net::SocketAddr>()
+        && address.ip().is_loopback() && address.port() != 0
+    {
+        return Ok(format!("http://{address}"));
+    }
+    bail!("AWS_ENDPOINT_URL must point to the local Orbit store ({STORE} or an HTTP loopback address)");
+}
+
+/// Use only the endpoint and local credentials written by VPS setup.
+async fn local_config(region: &str) -> Result<aws_config::SdkConfig> {
+    let value = |name| std::env::var(name).ok().filter(|v| !v.is_empty()).context("missing VPS store settings in /etc/orbit/cli.env");
+    let endpoint = local_endpoint(&value("AWS_ENDPOINT_URL")?)?;
+    let id = value("AWS_ACCESS_KEY_ID")?;
+    let secret = value("AWS_SECRET_ACCESS_KEY")?;
+    Ok(aws_config::defaults(BehaviorVersion::latest())
+        .region(Region::new(region.to_owned()))
+        // The explicit URL takes precedence over service-specific endpoint environment variables.
+        .endpoint_url(endpoint)
+        .use_fips(false)
+        .use_dual_stack(false)
+        .credentials_provider(aws_credential_types::Credentials::new(id, secret, None, None, "orbit"))
+        .retry_config(aws_config::retry::RetryConfig::standard().with_max_attempts(8).with_initial_backoff(Duration::from_millis(500)).with_max_backoff(Duration::from_secs(3)))
+        .load().await)
+}
+
+async fn local_ctx(config: Result<aws_config::SdkConfig>, region: &str) -> Result<Ctx> {
+    let bucket = std::env::var("ORBIT_BUCKET").ok().filter(|v| !v.is_empty());
+    Ctx::connect(config?, region, bucket.as_deref()).await
+}
+
 async fn run(cli: Cli) -> Result<()> {
     // A folder deploy refuses (the home folder, say, where `orbit` alone deploys) is refused
-    // before anything is asked of AWS or the dashboard.
+    // before contacting the dashboard or the local store.
     if let Command::Deploy { dir, .. } = &cli.command {
         deploy::project_dir(dir)?;
     }
-    // A build from a request file needs nothing from AWS, not even credentials.
+    // A build from a request file can run without a VPS connection.
     if let Command::Build { request: Some(request), dir, out, bootstrap, python, no_cache, prebuilt, .. } = cli.command {
         let text = std::fs::read(&request).with_context(|| format!("reading {}", request.display()))?;
         let request: build::Request = serde_json::from_slice(&text).with_context(|| format!("{} isn't a build request", request.display()))?;
@@ -1644,59 +1469,30 @@ async fn run(cli: Cli) -> Result<()> {
     }
     match &cli.command {
         Command::Login { url, no_browser } => return login::login(url.clone(), *no_browser).await,
-        Command::Install { place, domain, email, check, yes, terminal, release, cloud } => {
-            if (cli.region.is_some() || cli.profile.is_some()) && place.as_deref().is_some_and(|place| place != "aws") {
-                bail!("--region and --profile are for an install on AWS (`orbit install aws`)");
-            }
-            if cloud.is_some() && place.as_deref() == Some("aws") {
-                bail!("--cloud is for a server of your own (`orbit install server`)");
-            }
-            if cloud.as_deref().is_some_and(|code| !orbit_cli::server_install::whole_code(code)) {
-                bail!("that isn't a whole code: copy the command from Orbit Cloud again");
-            }
-            let place = match place.as_deref() {
-                None if orbit_cli::place::on_server() => bail!("orbit runs on this server already: `orbit upgrade` brings it up to date"),
-                Some("aws") if orbit_cli::place::on_server() => bail!("this server has orbit, and its settings: run `orbit install aws` on your computer"),
-                None => None,
-                Some("aws") => Some(install::page::Place::Aws),
-                Some("server" | "vps") => Some(install::page::Place::Server),
-                Some(server) => {
-                    if email.is_some() || *yes || *terminal {
-                        bail!("--email, --yes and --terminal are for an install on AWS");
+        Command::Install { place, domain, check, release } => {
+            let server = match place.as_deref() {
+                Some("aws") => bail!("Orbit installs on a VPS. Use `orbit install USER@ADDRESS` or `orbit install here`"),
+                None | Some("server" | "vps") => {
+                    if !std::io::stdin().is_terminal() {
+                        bail!("say where to install Orbit: `orbit install USER@ADDRESS` or `orbit install here`");
                     }
-                    let options = orbit_cli::server_install::Options { server: server.to_owned(), domain: domain.clone(), check_only: *check, release: release.clone(), for_move: false, cloud: cloud.clone() };
-                    return match server {
-                        "here" if install::HERE => orbit_cli::server_install::install_here(options).await,
-                        "here" => bail!("orbit runs on Linux, so it can't go on this computer. `orbit install server` sets up a server of yours"),
-                        _ => orbit_cli::server_install::install(options).await,
-                    };
+                    eprint!("SSH destination (e.g. root@203.0.113.7): ");
+                    let mut server = String::new();
+                    std::io::stdin().read_line(&mut server)?;
+                    server.trim().to_owned()
                 }
+                Some(server) => server.to_owned(),
             };
-            let options = install::Options {
-                place,
-                profile: cli.profile.clone(),
-                region: cli.region.clone(),
-                domain: domain.clone(),
-                email: email.clone(),
-                check_only: *check,
-                yes: *yes,
-                terminal: *terminal,
-                release: release.clone(),
-                cloud: cloud.clone(),
+            let options = orbit_cli::server_install::Options { server, domain: domain.clone(), check_only: *check, release: release.clone(), for_move: false };
+            return match options.server.as_str() {
+                "here" if cfg!(target_os = "linux") => orbit_cli::server_install::install_here(options).await,
+                "here" => bail!("Orbit runs on Linux. Install it on your VPS with `orbit install USER@ADDRESS`"),
+                _ => orbit_cli::server_install::install(options).await,
             };
-            return install::install(options).await;
         }
         Command::Uninstall { yes } if orbit_cli::place::on_server() => return orbit_cli::server_install::uninstall(*yes).await,
-        Command::Uninstall { yes } => {
-            let options = install::uninstall::Options { profile: cli.profile.clone(), region: cli.region.clone(), yes: *yes };
-            return install::uninstall::uninstall(options).await;
-        }
-        // On a server it asks its store too, below.
-        Command::Upgrade { .. } if orbit_cli::place::on_server() => {}
-        Command::Upgrade { to: Some(_), .. } => bail!("--to is for a server of your own: an install on AWS goes to this CLI's release"),
-        Command::Upgrade { back, check, yes, release, .. } => {
-            let options = install::upgrade::Options { profile: cli.profile.clone(), back: *back, check: *check, yes: *yes, release: release.clone() };
-            return install::upgrade::upgrade(options).await;
+        Command::Uninstall { .. } | Command::Upgrade { .. } if !orbit_cli::place::on_server() => {
+            bail!("run this command on your Orbit VPS as root");
         }
         Command::Server { .. } if !orbit_cli::place::on_server() => bail!("this is for a server of your own: run it there, as root"),
         Command::ReleaseKey { command: ReleaseKeyCommand::New { dir } } => return install::sign::new_key(dir),
@@ -1706,110 +1502,73 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Agent { command: AgentCommand::Init { dir, project } } => return agent_init(dir, project.as_deref(), cli.json),
         _ => {}
     }
-    // Signed in, the commands the install's API serves go through it, as that person: nothing
-    // here then needs AWS credentials. An administrator's own credentials are used when asked for.
-    let direct = cli.aws || cli.profile.is_some() || std::env::var("ORBIT_AWS").is_ok_and(|v| !v.is_empty() && v != "0");
-    let signed_in = if direct { None } else { login::resolve(|name| std::env::var(name).ok(), login::load()?)? };
+    let signed_in = login::resolve(|name| std::env::var(name).ok(), login::load()?)?;
     let doctor = matches!(cli.command, Command::Server { command: ServerCommand::Doctor });
     if cli.json && !doctor {
-        if direct {
-            bail!("--json is answered through a login (`orbit login`), not with AWS credentials");
-        }
         let Some(saved) = &signed_in else {
             return Err(api::Refused { status: 401, code: Some("sign_in".into()), message: "this terminal isn't signed in: `orbit login`".into() }.into());
         };
         return as_json(&api::Client::new(saved)?, cli.command).await;
     }
+    let local_build = orbit_cli::place::on_server()
+        && matches!(cli.command, Command::Deploy { local: true, .. } | Command::Deploy { prebuilt: true, .. } | Command::Deploy { bootstrap: Some(_), .. });
     if let Some(saved) = &signed_in
+        && !local_build
         && through_api(&cli.command)
     {
         return via_api(&api::Client::new(saved)?, cli.command).await;
     }
-    let resolved = config::resolve(cli.profile, cli.region, |name| std::env::var(name).ok(), &config::load()?);
-    let mut loader = aws_config::defaults(BehaviorVersion::latest()).region(Region::new(resolved.region.clone()));
-    if let Some(profile) = &resolved.profile {
-        loader = loader.profile_name(profile);
+    if !orbit_cli::place::on_server() {
+        if signed_in.is_some() {
+            bail!("run this command on your Orbit VPS as root");
+        }
+        let hint = login::last().map_or_else(|| "`orbit login https://<your dashboard>`".to_owned(), |url| format!("`orbit login` to sign in to {url} again"));
+        bail!("this terminal isn't signed in: {hint}");
     }
-    // A browser sign-in (`aws login`, or the installer's) is refreshed where it began.
-    if let Some(provider) = orbit_cli::aws_signin::pinned(resolved.profile.as_deref()) {
-        loader = loader.credentials_provider(provider);
-    }
-    if orbit_cli::place::on_server() {
-        // The store is one program there, back a second or two after an upgrade or a restart.
-        loader = loader.retry_config(aws_config::retry::RetryConfig::standard().with_max_attempts(8).with_initial_backoff(Duration::from_millis(500)).with_max_backoff(Duration::from_secs(3)));
-    }
-    let config = loader.load().await;
+    let region = orbit_common::install::DEFAULT_HOME_REGION;
+    let config = local_config(region).await;
     if let Command::Upgrade { back, check, release, to, by, .. } = cli.command {
         // Nor may what there is work here.
-        let ctx = Ctx::connect(config, &resolved.region, None).await.ok();
+        let ctx = local_ctx(config, region).await.ok();
         let options = orbit_cli::server_upgrade::Options { check_only: check, back, release, to, by };
         return orbit_cli::server_upgrade::upgrade(ctx.as_ref(), &options).await;
     }
     if doctor {
         // As here: a store that doesn't answer is something to say.
-        let ctx = Ctx::connect(config, &resolved.region, None).await.ok();
+        let ctx = local_ctx(config, region).await.ok();
         return orbit_cli::doctor::doctor(ctx.as_ref(), cli.json).await;
     }
     #[cfg(unix)]
     if let Command::Server { command: ServerCommand::Move { undo: true, .. } } = cli.command {
         // Its store is started first.
         orbit_cli::server_move::undo().await?;
-        return orbit_cli::server_move::undone(Ctx::connect(config, &resolved.region, None).await.ok().as_ref()).await;
+        return orbit_cli::server_move::undone(local_ctx(config, region).await.ok().as_ref()).await;
     }
     if let Command::Server { command: ServerCommand::Restore { from, at, name, list, domain, yes } } = cli.command {
         // What's there may not work any more: that's what a backup is for.
-        let ctx = Ctx::connect(config, &resolved.region, None).await.ok();
+        let ctx = local_ctx(config, region).await.ok();
         return orbit_cli::server_care::restore(ctx.as_ref(), &orbit_cli::server_care::Restore { from, at, name, list, domain, yes }).await;
     }
-    let ctx = Ctx::connect(config, &resolved.region, resolved.bucket.as_deref()).await.map_err(|e| {
-        if orbit_cli::place::on_server() {
-            #[cfg(unix)]
-            if let Some(to) = orbit_cli::server_move::moved_to() {
-                return anyhow::anyhow!("this server's apps have moved to {to}: run it there. `orbit server move --undo` starts them here again");
-            }
-            return anyhow::anyhow!("Orbit's own store doesn't answer on this server, and `orbit server doctor` says why: {e}");
+    let ctx = local_ctx(config, region).await.map_err(|e| {
+        #[cfg(unix)]
+        if let Some(to) = orbit_cli::server_move::moved_to() {
+            return anyhow::anyhow!("this server's apps have moved to {to}: run it there. `orbit server move --undo` starts them here again");
         }
-        if signed_in.is_none() && !direct && resolved.profile.is_none() {
-            let login = login::last().map_or_else(|| "`orbit login https://<your dashboard>`".to_owned(), |api| format!("`orbit login` signs it in to {api} again"));
-            // The SDK's own words for it are twenty lines.
-            let aws = if e.to_string().contains("no credentials found") { "this computer has none".to_owned() } else { format!("this computer's didn't work: {e}") };
-            return anyhow::anyhow!("this terminal isn't signed in: {login}\nAn install on AWS works without that, with AWS credentials, and {aws}\nFor those: aws login, aws sso login, or a profile's name with --profile; `orbit link` saves it");
-        }
-        let who = resolved.profile.as_deref().map_or_else(|| "the default AWS credentials".to_owned(), |p| format!("AWS profile {p}"));
-        let hint = match (&signed_in, login::load().ok().flatten()) {
-            (Some(_), _) => "\nthis command isn't served through a login yet: it needs the install's own AWS credentials",
-            (None, None) if !direct => "\nwithout AWS credentials: `orbit login https://<the install's dashboard>` signs this terminal in instead",
-            _ => "",
-        };
-        anyhow::anyhow!("{who}: {e}\nsign in again (aws login, aws sso login), or name another profile with --profile; `orbit link` saves it{hint}")
+        anyhow::anyhow!("Orbit's own store doesn't answer on this server. Run `orbit server doctor` for details: {e:#}")
     })?;
-
-    // An install that needs a newer CLI says so before anything is read or written.
-    install::upgrade::refuse_older_cli(&ctx.config, &ctx.install.bucket).await?;
     let mut command = cli.command;
     resolve_project_name(&ctx, &mut command).await?;
     match command {
         Command::Login { .. } | Command::Logout | Command::Mcp | Command::Agent { .. } | Command::Install { .. } | Command::Uninstall { .. } | Command::Upgrade { .. } | Command::ReleaseKey { .. } => {
-            unreachable!("answered before AWS was asked")
+            unreachable!("handled before connecting to the local store")
         }
         Command::Whoami => {
-            let Install { account, home_region, bucket, .. } = &ctx.install;
-            let with = resolved.profile.as_deref().map_or_else(|| "the default AWS credentials".to_owned(), |p| format!("AWS profile {p}"));
-            match orbit_cli::place::on_server() {
-                true => println!("root on this server, whose install it reaches"),
-                false => println!("AWS account {account} with {with}: the install in {home_region}, s3://{bucket}"),
-            }
-            match login::load()? {
-                Some(saved) if direct => println!("also signed in to {} as {} (not used: AWS credentials were asked for)", saved.api, saved.login),
-                Some(saved) => println!("also signed in to {} as {}", saved.api, saved.login),
-                None => println!("not signed in to a dashboard (`orbit login`)"),
-            }
+            println!("Local administrator on this Orbit VPS");
             Ok(())
         }
-        Command::Link => link(&ctx, &resolved).await,
         // Built in the builder unless asked for this machine (--local), or given what only a
         // local build uses (--prebuilt, --bootstrap).
-        Command::Deploy { no_wait: true, .. } => bail!("--no-wait goes through a login (`orbit login`): with AWS credentials a deploy waits for its build"),
+        Command::Deploy { no_wait: true, .. } => bail!("--no-wait goes through a login (`orbit login`): a direct deploy on the VPS waits for its build"),
         Command::Deploy { dir, prod, project, memory, concurrent, same_source, skip_domain, no_cache, logs, local: false, prebuilt: false, bootstrap: None, .. } => {
             remote::deploy(&ctx, remote::RemoteDeploy { dir, prod, project, memory, concurrent, same_source, skip_domain, no_cache, logs }).await
         }
@@ -1846,30 +1605,22 @@ async fn run(cli: Cli) -> Result<()> {
             let opts = publish::Options { memory, concurrent, skip_domain, same_source, redeploy_of: None, no_cache: false };
             publish::publish(&ctx, &dest, Files::Folder(&out), &built, &opts, started).await.map(|_| ())
         }
-        Command::Project { project, rename, memory, max_duration, concurrent, max_inflight, copies, disk, priority, wait, overflow, regions, role, egress, framework, build_command, install_command, output_directory, auto_assign_domains, skew_protection, skew_max_age, skew_threshold, skew_allowed_domains, keep_warm, analytics, build_on } => {
-            let egress = egress.map(|names| {
-                names.into_iter().map(|n| n.trim().to_owned()).filter(|n| !n.is_empty() && n != "none").collect::<Vec<_>>()
-            });
+        Command::Project { project, rename, memory, max_duration, copies, disk, priority, wait, overflow, framework, build_command, install_command, output_directory, auto_assign_domains, skew_protection, skew_max_age, skew_threshold, skew_allowed_domains, analytics, build_on } => {
             let change = Change {
                 memory_mb: memory.map(|s| s.0),
                 max_duration_s: max_duration.map(|s| s.0),
-                concurrent: concurrent.map(|s| s.0),
-                max_inflight: max_inflight.map(|s| s.0),
                 copies: copies.map(|s| s.0),
                 disk_gb: disk.map(|s| s.0),
                 busy: orbit_cli::busy::Change { priority: priority.map(Some), wait_s: wait.map(|s| s.0), overflow: overflow.map(|s| s.0) },
-                role: role.map(|r| Some(r).filter(|r| r != "default")),
-                egress,
                 framework: framework.map(|f| Some(f.trim().to_owned()).filter(|f| f != "auto" && !f.is_empty())),
                 build_command: build_command.map(build_setting),
                 install_command: install_command.map(build_setting),
                 output_directory: output_directory.map(build_setting),
                 auto_assign_domains: auto_assign_domains.map(|s| s.0),
                 skew: skew_change(skew_protection, skew_max_age, skew_threshold, skew_allowed_domains),
-                keep_warm: keep_warm.map(|s| s.0),
                 analytics,
-                regions: regions.map(regions_setting),
                 builds_on_github: build_on,
+                ..Default::default()
             };
             let project = project::resolve(&ctx, &project).await?;
             if let Some(name) = rename {
@@ -1931,9 +1682,7 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Env { command } => env(DomainsVia::Aws(&ctx), command).await,
         Command::Limits { project, max_workers } => deploy::limits(&ctx, &project, max_workers.map(|m| m.0)).await,
         Command::Git { command: GitCommand::Setup { from: Some(file), .. } } => github::setup_from(&ctx, &file).await,
-        Command::Git { command: GitCommand::Setup { org, owner, name, callbacks, replace, from: None } } => {
-            github::setup(&ctx, github::Setup { org, owner, name, callbacks, replace, opened_by_page: false }).await
-        }
+        Command::Git { command: GitCommand::Setup { from: None, .. } } => github::setup(&ctx).await,
         Command::Git { command: GitCommand::Status } => github::status(&ctx).await,
         Command::Git { command: GitCommand::Repos { query } } => connect::print_repos(&ctx, query.as_deref()).await,
         Command::Git { command: GitCommand::Folders { repo, branch } } => connect::folders::print(&ctx, &repo, branch.as_deref()).await,
@@ -2000,7 +1749,6 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Schedules { command } => schedules_command(DomainsVia::Aws(&ctx), command).await,
         Command::DeployHooks { command } => deploy_hooks_command(DomainsVia::Aws(&ctx), command).await,
         Command::Protection { command } => orbit_cli::protection_cli::run(orbit_cli::routing_cli::Via::Aws(&ctx), command).await,
-        Command::Spend { command } => orbit_cli::spend_cli::run(orbit_cli::routing_cli::Via::Aws(&ctx), command).await,
         Command::Db { command } => orbit_cli::databases_cli::run(orbit_cli::routing_cli::Via::Aws(&ctx), command).await,
         Command::EdgeConfig { command } => orbit_cli::edge_config_cli::run(orbit_cli::routing_cli::Via::Aws(&ctx), command).await,
         Command::Files { command } => orbit_cli::files_cli::run(orbit_cli::routing_cli::Via::Aws(&ctx), command).await,
@@ -2010,21 +1758,6 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Curl { url, args } => orbit_cli::protection_cli::curl(orbit_cli::routing_cli::Via::Aws(&ctx), &url, &args).await,
         Command::Firewall { command } => orbit_cli::firewall_cli::run(orbit_cli::routing_cli::Via::Aws(&ctx), command).await,
         Command::Cache { command } => orbit_cli::purge::run_cli(orbit_cli::routing_cli::Via::Aws(&ctx), command).await,
-        Command::Regions { command: RegionsCommand::Ls } => regions::list(&ctx).await,
-        Command::Regions { command: RegionsCommand::Add { name, all } } => regions::add(&ctx, &name, all).await,
-        Command::Regions { command: RegionsCommand::Rm { name } } => regions::remove(&ctx, &name).await,
-        Command::Regions { command: RegionsCommand::Copy { name, ids } } => regions::copy(&ctx, &name, &ids).await,
-        Command::Regions { command: RegionsCommand::Setup { name } } => regions::setup(&ctx, &name).await,
-        Command::State { command: StateCommand::Status } => orbit_cli::state_store::status(&ctx).await,
-        Command::State { command: StateCommand::Mode { mode, no_s3_copy, force } } => orbit_cli::state_store::set_mode(&ctx, mode, !no_s3_copy, force).await,
-        Command::State { command: StateCommand::Migrate } => orbit_cli::state_store::migrate(&ctx).await,
-        Command::State { command: StateCommand::Check { repair } } => {
-            if orbit_cli::state_store::check(&ctx, repair).await?.none() || repair {
-                Ok(())
-            } else {
-                bail!("they differ: `orbit state check --repair` makes the one not read like the one read")
-            }
-        }
         Command::Logs { project, since, until, status, path, host, limit, follow, request, app, search, level, program } => {
             let args = observe::LogsArgs { project, since, until, status, path, host, limit, follow, request, app, search, level, program };
             let ports = ctx.store.settings().await?.ports;
@@ -2042,8 +1775,6 @@ async fn run(cli: Cli) -> Result<()> {
             ServerCommand::Move { to: Some(to), release, .. } => orbit_cli::server_move::move_to(&ctx, orbit_cli::server_move::Move { to, release }).await,
             #[cfg(unix)]
             ServerCommand::Github => orbit_cli::server_move::github(&ctx).await,
-            ServerCommand::Connect { code } => orbit_cli::server_care::connect(&ctx, &code).await,
-            ServerCommand::Disconnect => orbit_cli::server_care::disconnect(&ctx).await,
             ServerCommand::Builds { at_once } => orbit_cli::server_care::builds(&ctx, at_once.map(|s| s.0)).await,
             _ => unreachable!("answered before"),
         },
@@ -2056,6 +1787,9 @@ async fn run(cli: Cli) -> Result<()> {
 
 /// Whether the install's API serves a command, for someone signed in.
 fn through_api(command: &Command) -> bool {
+    if matches!(command, Command::Protection { command: orbit_cli::protection_cli::ProtectionCommand::Setup { .. } }) {
+        return false;
+    }
     matches!(
         command,
         Command::Whoami
@@ -2073,7 +1807,6 @@ fn through_api(command: &Command) -> bool {
             | Command::Schedules { .. }
             | Command::DeployHooks { .. }
             | Command::Protection { .. }
-            | Command::Spend { .. }
             | Command::Db { .. }
             | Command::EdgeConfig { .. }
             | Command::Files { .. }
@@ -2087,7 +1820,7 @@ fn through_api(command: &Command) -> bool {
             | Command::Project { .. }
             | Command::Retention { .. }
             | Command::Restore { .. }
-    ) || matches!(command, Command::Env { command } if !matches!(command, EnvCommand::Migrate { .. }))
+    ) || matches!(command, Command::Env { .. })
 }
 
 /// Deleting a project can't be undone: its name is typed again first, unless `yes`.
@@ -2112,7 +1845,7 @@ async fn via_api(client: &api::Client, command: Command) -> Result<()> {
     match command {
         Command::Whoami => api::whoami(client).await,
         Command::Deploy { local, prebuilt, .. } if local || prebuilt => {
-            bail!("building on this machine isn't served through a login yet. Without --local{} the source is uploaded and built in the install's builder; with the install's AWS credentials, add --aws", if prebuilt { " and --prebuilt" } else { "" })
+            bail!("run a local build on the Orbit VPS. Omit --local{} to upload the source and build with the VPS builder", if prebuilt { " and --prebuilt" } else { "" })
         }
         Command::Deploy { dir, prod, project, memory, concurrent, same_source, skip_domain, no_cache, logs, no_wait: false, .. } => {
             api::deploy(client, remote::RemoteDeploy { dir, prod, project, memory, concurrent, same_source, skip_domain, no_cache, logs }).await
@@ -2156,7 +1889,6 @@ async fn via_api(client: &api::Client, command: Command) -> Result<()> {
         Command::Retention { command, project } => retention_command(DomainsVia::Api(client), command, project).await,
         Command::Restore { id } => restore_command(DomainsVia::Api(client), id).await,
         Command::Protection { command } => orbit_cli::protection_cli::run(orbit_cli::routing_cli::Via::Api(client), command).await,
-        Command::Spend { command } => orbit_cli::spend_cli::run(orbit_cli::routing_cli::Via::Api(client), command).await,
         Command::Db { command } => orbit_cli::databases_cli::run(orbit_cli::routing_cli::Via::Api(client), command).await,
         Command::EdgeConfig { command } => orbit_cli::edge_config_cli::run(orbit_cli::routing_cli::Via::Api(client), command).await,
         Command::Files { command } => orbit_cli::files_cli::run(orbit_cli::routing_cli::Via::Api(client), command).await,
@@ -2167,27 +1899,22 @@ async fn via_api(client: &api::Client, command: Command) -> Result<()> {
         Command::Firewall { command } => orbit_cli::firewall_cli::run(orbit_cli::routing_cli::Via::Api(client), command).await,
         Command::Cache { command } => orbit_cli::purge::run_cli(orbit_cli::routing_cli::Via::Api(client), command).await,
         Command::Env { command } => env(DomainsVia::Api(client), command).await,
-        Command::Project { project, rename, memory, max_duration, concurrent, max_inflight, copies, disk, priority, wait, overflow, regions, role, egress, framework, build_command, install_command, output_directory, auto_assign_domains, skew_protection, skew_max_age, skew_threshold, skew_allowed_domains, keep_warm, analytics, build_on } => {
+        Command::Project { project, rename, memory, max_duration, copies, disk, priority, wait, overflow, framework, build_command, install_command, output_directory, auto_assign_domains, skew_protection, skew_max_age, skew_threshold, skew_allowed_domains, analytics, build_on } => {
             let change = Change {
                 memory_mb: memory.map(|s| s.0),
                 max_duration_s: max_duration.map(|s| s.0),
-                concurrent: concurrent.map(|s| s.0),
-                max_inflight: max_inflight.map(|s| s.0),
                 copies: copies.map(|s| s.0),
                 disk_gb: disk.map(|s| s.0),
                 busy: orbit_cli::busy::Change { priority: priority.map(Some), wait_s: wait.map(|s| s.0), overflow: overflow.map(|s| s.0) },
-                role: role.map(|r| Some(r).filter(|r| r != "default")),
-                egress: egress.map(|_| Vec::new()),
                 framework: framework.map(|f| Some(f.trim().to_owned()).filter(|f| f != "auto" && !f.is_empty())),
                 build_command: build_command.map(build_setting),
                 install_command: install_command.map(build_setting),
                 output_directory: output_directory.map(build_setting),
                 auto_assign_domains: auto_assign_domains.map(|s| s.0),
                 skew: skew_change(skew_protection, skew_max_age, skew_threshold, skew_allowed_domains),
-                keep_warm: keep_warm.map(|s| s.0),
                 analytics,
-                regions: regions.map(regions_setting),
                 builds_on_github: build_on,
+                ..Default::default()
             };
             if let Some(name) = rename {
                 let r = api::rename_project(client, &project, &name).await?;
@@ -2323,29 +2050,13 @@ async fn build_into(
     Ok(())
 }
 
-/// Save how to reach the install, once its bucket is found in the account.
-async fn link(ctx: &Ctx, resolved: &config::Resolved) -> Result<()> {
-    let Install { account, home_region, bucket, .. } = &ctx.install;
-    ctx.store.s3.head_bucket().bucket(bucket).send().await.map_err(|e| {
-        anyhow::anyhow!(
-            "no orbit install found in account {account}, {home_region}: s3://{bucket}: {}",
-            aws_sdk_s3::error::DisplayErrorContext(&e)
-        )
-    })?;
-    let saved = config::Config { profile: resolved.profile.clone(), region: Some(home_region.clone()), bucket: resolved.bucket.clone() };
-    let path = config::save(&saved)?;
-    let profile = resolved.profile.as_deref().map_or_else(|| "the default AWS credentials".to_owned(), |p| format!("AWS profile {p}"));
-    println!("linked: account {account}, home region {home_region}, s3://{bucket}, with {profile}");
-    println!("saved in {}", path.display());
-    Ok(())
-}
-
-/// The runtime built for Lambda, next to this binary's target directory.
+/// The Linux runtime built for the target VPS processor.
 fn default_bootstrap() -> PathBuf {
-    let relative = "aarch64-unknown-linux-gnu/release/orbit-runtime";
-    let beside_exe = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.parent()?.join(relative)));
-    let in_cwd = PathBuf::from("target").join(relative);
-    beside_exe.into_iter().chain([in_cwd]).find(|p| p.is_file()).unwrap_or_else(|| PathBuf::from("target").join(relative))
+    let target = format!("{}-unknown-linux-gnu", orbit_cli::place::processor().machine);
+    let relative = std::path::Path::new(&target).join("release/orbit-runtime");
+    let beside_exe = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.parent()?.join(&relative)));
+    let in_cwd = PathBuf::from("target").join(&relative);
+    beside_exe.into_iter().chain([in_cwd]).find(|p| p.is_file()).unwrap_or_else(|| PathBuf::from("target").join(&relative))
 }
 
 async fn list_projects(ctx: &Ctx) -> Result<()> {
@@ -2498,7 +2209,7 @@ async fn dashboard(ctx: &Ctx, url: Option<String>) -> Result<()> {
     Ok(())
 }
 
-/// `orbit env …`, with the install's AWS credentials or through a login (all but `migrate`).
+/// `orbit env …`, on the VPS or through its dashboard API.
 async fn env(via: DomainsVia<'_>, command: EnvCommand) -> Result<()> {
     let pulled = |project: Option<String>, environment: Option<TargetArg>, branch: Option<String>| async move {
         let target = match (environment, branch.as_deref()) {
@@ -2570,10 +2281,6 @@ async fn env(via: DomainsVia<'_>, command: EnvCommand) -> Result<()> {
             let pulled = pulled(project, environment, git_branch).await?;
             std::process::exit(orbit_cli::dotenv::run(&pulled, &command)?);
         }
-        EnvCommand::Migrate { project } => match via {
-            DomainsVia::Aws(ctx) => migrate_env(ctx, project.as_deref()).await,
-            DomainsVia::Api(_) => bail!("`env migrate` needs the install's AWS credentials: add --aws"),
-        },
     }
 }
 
@@ -2624,80 +2331,6 @@ fn applies(targets: &[EnvTarget], branch: Option<&str>) -> &'static str {
     }
 }
 
-/// `orbit env migrate`: each project's values into SSM, then the project file without them;
-/// then every project function's `$LATEST` environment encrypted with its region's key (published
-/// versions keep theirs until the next deploy). Values are never printed.
-async fn migrate_env(ctx: &Ctx, only: Option<&str>) -> Result<()> {
-    let store = Secrets::new(ctx);
-    let mut moved = 0;
-    let keys = match only {
-        Some(project) => vec![state::project_key(project)],
-        None => ctx.store.list(orbit_common::install::PROJECTS_PREFIX).await?,
-    };
-    for key in keys {
-        let Some(p) = ctx.store.get_value::<Project>(&key).await? else { continue };
-        let LegacyEnv::Values { production, preview } = &p.legacy_env else {
-            // Nothing to move, but an old `env` map, even an empty one, would let an older orbit
-            // deploy the project as if it had no env vars: write the notice in its place.
-            let raw = ctx.store.get_value::<serde_json::Value>(&key).await?;
-            if raw.as_ref().is_some_and(|r| !r["env"].is_string()) {
-                ctx.store.update::<Project, _>(&key, |current| current.context("the project file went away")).await?;
-                log(&format!("{}: no values; the notice written", p.name));
-            }
-            continue;
-        };
-        // Every value is in SSM before the file loses any.
-        for (target, values) in [(Target::Production, production), (Target::Preview, preview)] {
-            store.put_all(&p.name, target, values).await?;
-        }
-        ctx.store
-            .update::<Project, _>(&key, |current| {
-                let mut c = current.context("the project file went away")?;
-                if c.legacy_env != p.legacy_env && c.legacy_env.has_values() {
-                    bail!("{}'s env vars changed while they were being moved; run `orbit env migrate` again", p.name);
-                }
-                c.env_names.production.extend(production.keys().cloned());
-                c.env_names.preview.extend(preview.keys().cloned());
-                c.legacy_env = LegacyEnv::Moved;
-                Ok(c)
-            })
-            .await?;
-        log(&format!("{}: moved {} production and {} preview values", p.name, production.len(), preview.len()));
-        moved += 1;
-    }
-    log(&format!("{moved} projects had values to move"));
-
-    let settings = ctx.store.settings().await?;
-    let mut regions = vec![ctx.install.home_region.clone()];
-    regions.extend(settings.regions.iter().filter(|r| **r != ctx.install.home_region).cloned());
-    for region in &regions {
-        let kms_key = ctx.env_key(region).await?;
-        let lambda = ctx.lambda_in(region);
-        let functions = match only {
-            Some(project) => vec![orbit_cli::lambda::function_name(project)],
-            None => lambda.project_functions().await?,
-        };
-        let mut encrypted = 0;
-        for name in &functions {
-            let project = name.strip_prefix(orbit_common::install::FUNCTION_PREFIX).unwrap_or(name);
-            match lambda.check(name, project).await {
-                Ok(true) => {}
-                // Not published in this region.
-                Ok(false) => continue,
-                Err(e) => {
-                    eprintln!("warning: {e:#}; left as it is");
-                    continue;
-                }
-            }
-            if lambda.encrypt_latest(name, &kms_key).await? {
-                encrypted += 1;
-            }
-        }
-        log(&format!("{region}: {encrypted} of {} functions' $LATEST newly encrypted with {kms_key}", functions.len()));
-    }
-    Ok(())
-}
-
 /// An env value from stdin, without echoing it. A trailing newline is dropped.
 fn read_value(key: &str) -> Result<String> {
     let value = if std::io::stdin().is_terminal() {
@@ -2717,33 +2350,17 @@ fn read_value(key: &str) -> Result<String> {
 /// created, so it can be set up before its first deploy.
 async fn project_settings(ctx: &Ctx, name: &str, change: &Change) -> Result<()> {
     let p = project::update(ctx, name, change, true).await?;
-    let on_server = orbit_cli::place::on_server();
-    if on_server {
-        println!("{}", project::on_server_lines(p.memory_mb, p.max_duration_s, p.max_workers, p.disk_gb));
-        println!("{}", orbit_cli::busy::get(ctx, name).await?.lines());
-    } else {
-        let or_default = |v: Option<String>, default: &str| v.unwrap_or_else(|| format!("default ({default})"));
-        println!("memory:       {}", or_default(p.memory_mb.map(|m| format!("{m} MB")), "640 MB"));
-        println!("maxDuration:  {}", or_default(p.max_duration_s.map(|s| format!("{s} s")), "300 s"));
-        println!("concurrent:   {}", or_default(p.concurrent.map(|f| f.to_string()), "true"));
-        println!("per worker:   {}", or_default(p.max_inflight.map(|n| format!("up to {n} requests at once")), "up to 10"));
-        let home = &ctx.install.home_region;
-        println!("regions:      {}", if p.regions.is_empty() { format!("default (where production runs; {} for a new project)", regions::describe(std::slice::from_ref(home))) } else { regions::describe(&p.regions) });
-        println!("role:         {}", ctx.install.role_arn(p.role.as_deref()));
-        println!("egress:       {}", if p.egress.is_empty() { "none".to_owned() } else { p.egress.join(", ") });
-    }
+    println!("{}", project::on_server_lines(p.memory_mb, p.max_duration_s, p.max_workers, p.disk_gb));
+    println!("{}", orbit_cli::busy::get(ctx, name).await?.lines());
     println!("framework:    {}", p.framework.as_deref().unwrap_or("auto (found from the project's files)"));
     for (label, value) in p.build_settings().shown() {
         println!("{label:<14}{value}");
     }
-    if on_server && p.git.is_some() {
+    if p.git.is_some() {
         println!("build on:     {}", on_github::words(p.builds_on_github));
     }
     println!("auto-assign:  {}", api::auto_assign_words(p.auto_assigns_domains()));
     println!("skew:         {}", orbit_cli::skew::describe(&orbit_cli::skew::get(ctx, name).await?));
-    if !on_server {
-        println!("keep warm:    {}", orbit_cli::warm::keep_words(orbit_cli::warm::keep_get(ctx, name).await?));
-    }
     println!("analytics:    {}", orbit_cli::web_analytics::words(orbit_cli::web_analytics::get(ctx, name).await?));
     if change.analytics.is_some() {
         log(orbit_cli::web_analytics::NOTE);
@@ -2762,10 +2379,6 @@ async fn project_settings(ctx: &Ctx, name: &str, change: &Change) -> Result<()> 
         log("skew protection applies at once; builds and apps are told it's on (VERCEL_SKEW_PROTECTION_ENABLED) from the next deploy");
         return Ok(());
     }
-    if change.only_keep_warm() {
-        log(orbit_cli::warm::KEEP_NOTE);
-        return Ok(());
-    }
     if change.only_caps() {
         return Ok(());
     }
@@ -2774,7 +2387,7 @@ async fn project_settings(ctx: &Ctx, name: &str, change: &Change) -> Result<()> 
         return Ok(());
     }
     if !change.is_empty() {
-        log(project::next_deploy_note(on_server));
+        log(project::next_deploy_note());
     }
     Ok(())
 }
@@ -2803,7 +2416,7 @@ async fn fill_project_settings(ctx: &Ctx) -> Result<()> {
 mod tests {
     use super::*;
 
-    // A command's own option under a global option's name (`--json`, `--aws`, ...) shares that
+    // A command's own option under a global option's name (`--json`) shares that
     // option's value: the command then crashes (another type) or is answered as the global one.
     #[test]
     fn no_command_reuses_a_global_options_name() {
@@ -2866,14 +2479,42 @@ mod tests {
     }
 
     #[test]
-    fn a_servers_help_leaves_out_what_only_aws_has() {
-        let mut cli = on_a_server(Cli::command());
-        let help = cli.render_long_help().to_string();
-        assert!(help.contains("sign-in") && !help.contains("--profile") && !help.contains("  regions "), "{help}");
-        let project = cli.find_subcommand_mut("project").unwrap().render_long_help().to_string();
-        assert!(project.contains("--copies") && !project.contains("--concurrent") && !project.contains("--role"), "{project}");
-        // Hidden, not gone: asked for, it still says what it is.
-        assert!(on_a_server(Cli::command()).try_get_matches_from(["orbit", "regions", "ls"]).is_ok());
+    fn the_vps_store_endpoint_cannot_point_outside_this_machine() {
+        for allowed in ["http://198.18.0.1:9003", "http://127.0.0.1:9003/", "http://[::1]:9003"] {
+            assert!(local_endpoint(allowed).is_ok(), "{allowed}");
+        }
+        for refused in [
+            "https://sts.amazonaws.com", "http://10.0.0.2:9003", "http://198.18.0.2:9003",
+            "http://198.18.0.1:9999", "http://localhost:9003", "http://[::ffff:192.0.2.1]:9003",
+            "http://127.0.0.1:9003@remote.example", "http://127.0.0.1:9003/path",
+        ] {
+            assert!(local_endpoint(refused).is_err(), "{refused}");
+        }
+    }
+
+    #[test]
+    fn cli_accepts_vps_commands_and_rejects_removed_cloud_commands() {
+        for args in [
+            &["install", "root@203.0.113.7", "--check"][..],
+            &["install", "here"][..],
+            &["upgrade", "--yes", "--back"][..],
+            &["server", "doctor"][..],
+        ] {
+            assert!(Cli::try_parse_from([&["orbit"][..], args].concat()).is_ok(), "{args:?}");
+        }
+        let setup = Cli::try_parse_from(["orbit", "protection", "setup"]).unwrap();
+        assert!(!through_api(&setup.command));
+        for args in [
+            &["--profile", "work", "ls"][..],
+            &["--aws", "ls"][..],
+            &["--region", "us-east-1", "ls"][..],
+            &["spend"][..],
+            &["regions", "ls"][..],
+            &["state", "status"][..],
+            &["server", "connect", "code"][..],
+        ] {
+            assert!(Cli::try_parse_from([&["orbit"][..], args].concat()).is_err(), "{args:?}");
+        }
     }
 
     #[test]
@@ -2883,15 +2524,11 @@ mod tests {
         assert!(matches!(parsed("orbit --prod"), Ok(Command::Deploy { prod: true, .. })));
         assert!(matches!(parsed("orbit --prod app"), Ok(Command::Deploy { prod: true, ref dir, .. }) if dir.as_os_str() == "app"));
         assert!(matches!(parsed("orbit --project shop --prod"), Ok(Command::Deploy { prod: true, project: Some(ref p), .. }) if p == "shop"));
-        // After the global flags, with or without their values.
-        let cli = Cli::try_parse_from(args("orbit --profile work --aws --region=eu-central-1 --prod")).unwrap();
-        assert!(cli.aws && cli.profile.as_deref() == Some("work") && cli.region.as_deref() == Some("eu-central-1"));
-        assert!(matches!(cli.command, Command::Deploy { prod: true, .. }));
+        assert!(matches!(parsed("orbit --json --prod"), Ok(Command::Deploy { prod: true, .. })));
         // Commands, help, version and flags deploy doesn't have are left as they were.
-        for line in ["orbit deploy --prod", "orbit ls", "orbit --help", "orbit --version", "orbit --profile work ls", "orbit --frobnicate"] {
+        for line in ["orbit deploy --prod", "orbit ls", "orbit --help", "orbit --version", "orbit --frobnicate"] {
             assert_eq!(args(line), line.split(' ').map(std::ffi::OsString::from).collect::<Vec<_>>(), "{line}");
         }
-        assert!(matches!(parsed("orbit --profile work ls"), Ok(Command::Ls { .. })));
     }
 
     #[test]
@@ -2907,10 +2544,7 @@ mod tests {
         let preview = |dir: &str| Some((dir.to_owned(), false, None));
         // `orbit` alone: a preview of this folder, with or without global flags before.
         assert_eq!(deployed("orbit"), preview("."));
-        assert_eq!(deployed("orbit --aws"), preview("."));
-        let cli = Cli::try_parse_from(args("orbit --profile work --region eu-central-1")).unwrap();
-        assert!(cli.profile.as_deref() == Some("work") && cli.region.as_deref() == Some("eu-central-1"));
-        assert!(matches!(cli.command, Command::Deploy { prod: false, ref dir, .. } if dir.as_os_str() == "."));
+        assert_eq!(deployed("orbit --json"), preview("."));
         // A folder that's there, or written as a path (deploy says if it's missing).
         assert_eq!(deployed("orbit ."), preview("."));
         assert_eq!(deployed("orbit .."), preview(".."));
@@ -2918,7 +2552,6 @@ mod tests {
         assert_eq!(deployed("orbit ./missing"), preview("./missing"));
         assert_eq!(deployed("orbit /srv/app"), preview("/srv/app"));
         assert_eq!(deployed("orbit README.md"), preview("README.md"));
-        assert_eq!(deployed("orbit --profile work app"), preview("app"));
         // Deploy's flags after the folder, or before it.
         assert_eq!(deployed("orbit app --prod"), Some(("app".into(), true, None)));
         assert_eq!(deployed("orbit --prod app"), Some(("app".into(), true, None)));
@@ -2935,9 +2568,6 @@ mod tests {
         assert!(unchanged("orbit lss"));
         let error = Cli::try_parse_from(args("orbit lss")).err().unwrap();
         assert_eq!(error.kind(), clap::error::ErrorKind::InvalidSubcommand);
-        // A global flag missing its value is clap's to report too.
-        assert!(unchanged("orbit --profile"));
-        assert!(Cli::try_parse_from(args("orbit --profile")).is_err());
     }
 
     #[test]
@@ -2948,13 +2578,6 @@ mod tests {
         };
         assert_eq!(deploy("--concurrent"), Some(false));
         assert_eq!(deploy("--fluid"), Some(false));
-        let project = |flag: &str, value: &str| match Cli::try_parse_from(["orbit", "project", "harbor", flag, value]).unwrap().command {
-            Command::Project { concurrent, .. } => concurrent.map(|s| s.0),
-            _ => unreachable!(),
-        };
-        assert_eq!(project("--concurrent", "false"), Some(Some(false)));
-        assert_eq!(project("--fluid", "true"), Some(Some(true)));
-        assert_eq!(project("--concurrent", "default"), Some(None));
     }
 
     #[test]
@@ -2997,44 +2620,20 @@ mod tests {
         assert_eq!(command, ["next", "dev", "-p", "3001"]);
         assert!(Cli::try_parse_from(["orbit", "env", "run"]).is_err(), "run needs a command");
         assert!(Cli::try_parse_from(["orbit", "env", "add", "shop", "KEY", "-e", "staging"]).is_err());
-        // Through a login: everything but `migrate`, and the project's settings.
-        assert!(through_api(&parse(&["pull"])) && through_api(&parse(&["ls", "shop"])) && !through_api(&parse(&["migrate"])));
+        // Through a login: environment commands and project settings.
+        assert!(through_api(&parse(&["pull"])) && through_api(&parse(&["ls", "shop"])));
         assert!(through_api(&Cli::try_parse_from(["orbit", "project", "shop", "--memory", "512"]).unwrap().command));
     }
 
     #[test]
-    fn deploy_memory_is_within_lambdas_limits() {
+    fn deploy_memory_has_a_vps_minimum_without_a_cloud_ceiling() {
         let memory = |mb: &str| match Cli::try_parse_from(["orbit", "deploy", "--memory", mb]).map(|c| c.command) {
             Ok(Command::Deploy { memory, .. }) => memory,
             _ => None,
         };
         assert_eq!((memory("128"), memory("768"), memory("10240")), (Some(128), Some(768), Some(10_240)));
         assert!(Cli::try_parse_from(["orbit", "deploy", "--memory", "64"]).is_err());
-        assert!(Cli::try_parse_from(["orbit", "publish", "out", "--memory", "10241"]).is_err());
-    }
-
-    #[test]
-    fn region_arguments_leave_the_home_region_alone() {
-        let cli = Cli::try_parse_from(["orbit", "regions", "add", "us-west-1"]).unwrap();
-        assert_eq!(cli.region, None);
-        assert!(matches!(cli.command, Command::Regions { command: RegionsCommand::Add { ref name, all: false } } if name == "us-west-1"));
-        let cli = Cli::try_parse_from(["orbit", "--region", "eu-central-1", "regions", "copy", "us-west-1", "a1b2c3d4"]).unwrap();
-        assert_eq!(cli.region.as_deref(), Some("eu-central-1"));
-        assert!(matches!(cli.command, Command::Regions { command: RegionsCommand::Copy { ref name, .. } } if name == "us-west-1"));
-        let cli = Cli::try_parse_from(["orbit", "regions", "setup", "eu-central-1"]).unwrap();
-        assert!(matches!(cli.command, Command::Regions { command: RegionsCommand::Setup { ref name } } if name == "eu-central-1"));
-    }
-
-    #[test]
-    fn project_regions() {
-        let regions = |args: &[&str]| match Cli::try_parse_from([&["orbit", "project", "api"], args].concat()).unwrap().command {
-            Command::Project { regions, .. } => regions.map(regions_setting),
-            _ => panic!("not project"),
-        };
-        assert_eq!(regions(&["--regions", "iad1,fra1"]), Some(Some(vec!["iad1".to_owned(), "fra1".to_owned()])));
-        assert_eq!(regions(&["--regions", "us-east-1, eu-central-1"]), Some(Some(vec!["us-east-1".to_owned(), "eu-central-1".to_owned()])));
-        assert_eq!(regions(&["--regions", "default"]), Some(None));
-        assert_eq!(regions(&[]), None);
+        assert!(Cli::try_parse_from(["orbit", "publish", "out", "--memory", "10241"]).is_ok());
     }
 
     // `--json` is the global option, and no firewall command is answered through it: the default

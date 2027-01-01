@@ -1,6 +1,5 @@
 /*
- * Project files and deployment records in the install's table (deploy/install/state.yaml,
- * crates/cli/src/table.rs), once `state/store.json` says it's the one read. One item per file:
+ * Project files and deployment records in the install's table (crates/cli/src/table.rs), once `state/store.json` says it's the one read. One item per file:
  * `pk` is its key in the bucket without `state/` and `.json`, `doc` its JSON, `v` a number every
  * write adds one to. This server may only read it: the table's own policy refuses it any write.
  *
@@ -25,10 +24,10 @@ export const storeConfig = cached(30_000, async (): Promise<StoreConfig> => ({ .
 
 /**
  * A laptop's dev server can read another table than the install says, a test one, with
- * ORBIT_STORE='{"mode":"dynamodb","table":"orbit-state-test"}'. Never on Lambda.
+ * ORBIT_STORE='{"mode":"dynamodb","table":"orbit-state-test"}'.
  */
 function override(): Partial<StoreConfig> | null {
-  const text = process.env.AWS_LAMBDA_FUNCTION_NAME ? '' : (process.env.ORBIT_STORE ?? '')
+  const text = process.env.ORBIT_STORE ?? ''
   return text ? (JSON.parse(text) as Partial<StoreConfig>) : null
 }
 

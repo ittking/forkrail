@@ -1,9 +1,4 @@
-/*
- * Settings → Resources, on a server of one's own: what a project's app may take of the server. It
- * runs there as any program does, so what Lambda needs settings for isn't here: every running copy
- * takes visitors together, and there are no regions, no cold starts and no price by the size.
- */
-
+/** The resources a project’s app can use on this server. */
 import { useTranslation } from 'react-i18next'
 import { useEffect, useState } from 'react'
 import { RotateCcw } from 'lucide-react'
@@ -89,7 +84,7 @@ export function ServerResourceCards({ project, f, server, runtime }: { project: 
         </div>
       )}
 
-      <FunctionMemoryCard f={f} production={prod} busy={saving === 'Memory limit'} onSave={(memoryMb) => void save('Memory limit', { memoryMb })} />
+      <FunctionMemoryCard f={f} server={server} production={prod} busy={saving === 'Memory limit'} onSave={(memoryMb) => void save('Memory limit', { memoryMb })} />
 
       <SettingCard
         title={t('project.serverCopies')}

@@ -30,7 +30,6 @@ import { type EdgeConfigConnected, type EdgeConfigDetail, type EdgeConfigStore, 
 import { ago, bytes, num, useNow } from '#/lib/format'
 import { changesProjects, membersOnly, useRole } from '#/lib/roles'
 import { cn } from '#/lib/utils'
-import { onServer } from '#/lib/place'
 
 /** How an app reads `key`, with Vercel's SDK. */
 const snippet = (key: string) => `import { get } from '@vercel/edge-config'
@@ -264,7 +263,7 @@ function Quickstart({ store, may, onConnect }: { store: EdgeConfigDetail; may: b
         <Step n={3} title={t('storage.readIt')}>
           <CodeTabs key={made?.id ?? 'none'} secret={made?.token} tabs={tabs} />
           <p className="mt-3 text-xs text-muted-foreground">
-            <Trans t={t} i18nKey={onServer ? "storage.edgeWorksWithApps" : "storage.edgeWorksWithFunctions"} components={{ code: <span className="font-mono" /> }} />
+            <Trans t={t} i18nKey="storage.edgeWorksWithApps" components={{ code: <span className="font-mono" /> }} />
             {may && !made && (
               <>
                 {' '}
@@ -388,7 +387,7 @@ function ItemsEditor({ store, may }: { store: EdgeConfigDetail; may: boolean }) 
       await askEdgeConfig({ op: 'replace', id: store.id, items: parsed.items, base: base.digest })
       setBase({ digest: base.digest, text })
       await client.invalidateQueries({ queryKey: ['edge-config'] })
-      toast.success(t('storage.saved'), { description: t(onServer ? 'storage.edgeReadInApps' : 'storage.edgeReadInFunctions') })
+      toast.success(t('storage.saved'), { description: t('storage.edgeReadInApps') })
     } catch (e) {
       toast.error(t('storage.notSaved'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
     } finally {
@@ -603,7 +602,7 @@ function Tokens({ store, may, now }: { store: EdgeConfigDetail; may: boolean; no
     <Panel>
       <PanelHeader
         title={t('storage.edgeReadTokens')}
-        description={t(onServer ? 'storage.edgeTokensApps' : 'storage.edgeTokensFunctions')}
+        description={t('storage.edgeTokensApps')}
         actions={
           may && (
             <Button size="sm" variant="outline" onClick={() => setLabel('')}>
@@ -702,7 +701,7 @@ function Versions({ store, may }: { store: EdgeConfigDetail; may: boolean }) {
     try {
       await askEdgeConfig({ op: 'restore', id: store.id, digest })
       await client.invalidateQueries({ queryKey: ['edge-config'] })
-      toast.success(t('storage.restored'), { description: t(onServer ? 'storage.edgeReadInApps' : 'storage.edgeReadInFunctions') })
+      toast.success(t('storage.restored'), { description: t('storage.edgeReadInApps') })
     } catch (e) {
       toast.error(t('storage.notRestored'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
       return false

@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 
 use orbit_common::files::TOKEN_KEY_PARAM;
-use orbit_common::install::{CHALLENGE_KEY_PARAM, CLICKHOUSE_BUILDLOG_PARAM, CLICKHOUSE_READER_PARAM, CLOUDFLARE_TOKEN_PARAM, CLOUDFRONT_SECRET_PARAM, CLOUD_KEY_PARAM, EVENTS_QUEUE, GITHUB_APP_PARAM, PEER_KEY_PARAM, ROUTES_KEY, SPEND_QUEUE, STATE_TABLE, WEB_TABLE};
+use orbit_common::install::{CHALLENGE_KEY_PARAM, CLICKHOUSE_BUILDLOG_PARAM, CLICKHOUSE_READER_PARAM, CLOUDFLARE_TOKEN_PARAM, EVENTS_QUEUE, GITHUB_APP_PARAM, PEER_KEY_PARAM, ROUTES_KEY, STATE_TABLE, WEB_TABLE};
 use orbit_common::{codecache, queue, schedules};
 use hyper::Method;
 use serde_json::Value;
@@ -46,8 +46,8 @@ impl Part {
             Self::Router if bucket.starts_with("orbit-queue-") => matches!(does, Does::Get | Does::Put) && key.starts_with("queue/"),
             Self::Router if !ours => false,
             Self::Router => match does {
-                Does::Get => key == ROUTES_KEY || under(&["static/", "images/", "files/", "state/certs/", "state/acme/", "state/spend/", "state/routers/", "state/insights/"]),
-                Does::Put => under(&["images/", "files/", "state/certs/", "state/acme/", "state/spend/", "state/routers/", "state/insights/salts/"]),
+                Does::Get => key == ROUTES_KEY || under(&["static/", "images/", "files/", "state/certs/", "state/acme/", "state/drain-tests/", "state/routers/", "state/insights/"]),
+                Does::Put => under(&["images/", "files/", "state/certs/", "state/acme/", "state/drain-tests/", "state/routers/", "state/insights/salts/"]),
                 Does::Delete => under(&["images/files.", "files/", "state/acme/", "state/insights/salts/"]),
                 Does::List => true,
             },
@@ -83,7 +83,7 @@ impl Part {
                 let to = text("QueueUrl").trim_end_matches('/').rsplit('/').next().unwrap_or_default();
                 self == Self::Router
                     && match operation {
-                        "SendMessage" => [queue::LINE, EVENTS_QUEUE, SPEND_QUEUE, codecache::QUEUE].contains(&to),
+                        "SendMessage" => [queue::LINE, EVENTS_QUEUE, codecache::QUEUE].contains(&to),
                         "ReceiveMessage" | "DeleteMessage" | "DeleteMessageBatch" | "ChangeMessageVisibility" | "GetQueueAttributes" => [queue::LINE, schedules::QUEUE].contains(&to),
                         _ => false,
                     }
@@ -106,7 +106,7 @@ impl Part {
     fn may_read(self, name: &str) -> bool {
         match self {
             Self::Control | Self::Test => true,
-            Self::Router => [CLOUDFLARE_TOKEN_PARAM, CHALLENGE_KEY_PARAM, PEER_KEY_PARAM, CLOUDFRONT_SECRET_PARAM, CLOUD_KEY_PARAM, TOKEN_KEY_PARAM].contains(&name),
+            Self::Router => [CLOUDFLARE_TOKEN_PARAM, CHALLENGE_KEY_PARAM, PEER_KEY_PARAM, TOKEN_KEY_PARAM].contains(&name),
             Self::Dashboard => [CLICKHOUSE_READER_PARAM, CLICKHOUSE_BUILDLOG_PARAM, GITHUB_APP_PARAM].contains(&name) || name.starts_with("/orbit/web/"),
         }
     }

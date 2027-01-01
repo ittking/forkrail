@@ -1,7 +1,7 @@
 //! `orbit drains …`: a project's drains (drains.rs), which send its logs or its Web Analytics
 //! events to an HTTPS endpoint of yours within seconds, in Vercel's shapes and with its signature.
-//! Signed in, each op goes through the dashboard's API as you (`POST /api/v1/projects/<p>/drains`);
-//! with `--aws`, straight to the install. A drain is named by its id or its name. Header values,
+//! Signed in, each op goes through the dashboard's API as you (`POST /api/v1/projects/<p>/drains`).
+//! On the VPS it can also run directly. A drain is named by its id or its name. Header values,
 //! which often hold an API key, can be read from stdin, so the shell's history doesn't keep them.
 
 use std::io::{IsTerminal, Read};

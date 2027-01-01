@@ -21,7 +21,7 @@
 //!   deliveries, until `maxDeliveries` or the message's retention ends it. A consumer's
 //!   `maxConcurrency` is counted here: messages over it wait (`PARKED_PER_GROUP`), then go back on
 //!   the line for about as long as the wait ahead of them.
-//! - **Counting.** Every call to SQS, S3, DynamoDB and Scheduler is in the project's spend, and the
+//! - **Counting.** Every call to SQS, S3, DynamoDB and Scheduler is in the project's measure, and the
 //!   operations Vercel would count are in `queue_operations` for Usage. Sends and what happens to
 //!   a message besides its deliveries are rows of `queue_events`; deliveries are requests in the
 //!   access log, with entry `queue`.
@@ -38,7 +38,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use bytes::Bytes;
 use orbit_common::PurgeHello;
-use orbit_common::prices::Meter;
+use orbit_common::meters::Meter;
 use orbit_common::queue::{self as q, Consumer, Envelope};
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::body::Incoming;
@@ -54,7 +54,7 @@ use tracing::{debug, info, warn};
 use crate::BoxError;
 use crate::queue_line::{Line, Received};
 use crate::registry::Registry;
-use crate::spend::Owner;
+use crate::usage::Owner;
 
 /// On a delivery's request to the loopback listener: the token naming it.
 pub const DELIVERY_HEADER: &str = "x-orbit-delivery";
@@ -195,7 +195,7 @@ pub struct Queues {
     addr: SocketAddr,
     line: Line,
     key: hmac::Key,
-    /// The router's AWS region (spend) and Vercel's name for it (`ce-vqsregion`).
+    /// The router's AWS region (measure) and Vercel's name for it (`ce-vqsregion`).
     region: String,
     code: &'static str,
     /// Token → delivery, from sending a delivery's request until the proxy takes it.
@@ -230,13 +230,13 @@ impl Queues {
         self.pending.lock().unwrap().remove(token)
     }
 
-    fn spend(&self, project: &str, deployment: &str, meter: Meter, quantity: u64) {
-        crate::spend::ledger().add(&Owner::new(project, deployment, &self.region), meter, None, quantity);
+    fn measure(&self, project: &str, deployment: &str, meter: Meter, quantity: u64) {
+        crate::usage::ledger().add(&Owner::new(project, deployment, &self.region), meter, None, quantity);
     }
 
     /// SQS requests for a request of `bytes` of payload.
     fn sqs(&self, project: &str, deployment: &str, bytes: usize) {
-        self.spend(project, deployment, Meter::QueueRequests, (bytes as u64).div_ceil(SQS_CHUNK).max(1));
+        self.measure(project, deployment, Meter::QueueRequests, (bytes as u64).div_ceil(SQS_CHUNK).max(1));
     }
 
     fn event(&self, env: &Envelope, consumer: &str, event: &str, detail: &str, deliveries: u32) {
@@ -472,8 +472,8 @@ impl Queues {
 
     async fn send_call(&self, req: Request<Incoming>, scope: &Scope, topic: &str) -> Response<Full<Bytes>> {
         let result = async {
-            if let Some(why) = crate::budgets::paused(&scope.project) {
-                return Err(paused(why.name()));
+            if let Some(why) = crate::availability::paused(&scope.project) {
+                return Err(paused(why));
             }
             let (headers, body) = Self::read_body(req).await?;
             let outgoing = Outgoing::read(&headers, body)?;
@@ -488,8 +488,8 @@ impl Queues {
     }
 
     async fn batch_call(&self, req: Request<Incoming>, scope: &Scope, topic: &str) -> Response<Full<Bytes>> {
-        if let Some(why) = crate::budgets::paused(&scope.project) {
-            return paused(why.name()).response();
+        if let Some(why) = crate::availability::paused(&scope.project) {
+            return paused(why).response();
         }
         let (headers, body) = match Self::read_body(req).await {
             Ok(read) => read,
@@ -531,17 +531,17 @@ impl Queues {
             ops *= 2;
             let until = now / 1000 + out.retention_s.min(IDEMPOTENCY_MAX_S);
             let claimed = self.line.claim(&format!("{project}/{}/{topic}/{key}", scope.environment), &id, until).await;
-            self.spend(project, from, Meter::TableWrites, 1);
+            self.measure(project, from, Meter::TableWrites, 1);
             match claimed {
                 Ok(None) => {}
                 Ok(Some(first)) => {
-                    self.spend(project, from, Meter::QueueOperations, ops);
+                    self.measure(project, from, Meter::QueueOperations, ops);
                     return Ok(first);
                 }
                 Err(e) => return Err(ApiError::internal(e)),
             }
         }
-        self.spend(project, from, Meter::QueueOperations, ops);
+        self.measure(project, from, Meter::QueueOperations, ops);
         let consumers: Vec<&Consumer> = target.consumers.iter().filter(|c| c.takes(topic)).collect();
         let mut env = Envelope {
             v: 1,
@@ -590,7 +590,7 @@ impl Queues {
         if out.body.len() > inline_max {
             let key = format!("queue/{project}/{id}");
             self.line.keep(&key, out.body.clone()).await.map_err(ApiError::internal)?;
-            self.spend(project, from, Meter::S3Put, 1);
+            self.measure(project, from, Meter::S3Put, 1);
             env.s = Some(key);
         } else {
             env.b = Some(STANDARD.encode(&out.body));
@@ -614,7 +614,7 @@ impl Queues {
             let at = later.nb / 1000 - SCHEDULER_LATE_S;
             let name = schedule_name(&later.i, &later.g, later.n + later.h);
             self.line.later(&name, at, &body).await?;
-            self.spend(&env.p, deployment, Meter::SchedulerRuns, 1);
+            self.measure(&env.p, deployment, Meter::SchedulerRuns, 1);
             // Scheduler sends it to SQS by when it's due; `arrived` holds it for what's left.
             self.sqs(&env.p, deployment, body.len());
             return Ok(());
@@ -645,7 +645,7 @@ impl Queues {
         };
         let done = self.line.done(&receipt.q).await;
         self.sqs(&receipt.p, &receipt.d, 1);
-        self.spend(&receipt.p, &receipt.d, Meter::QueueOperations, 1);
+        self.measure(&receipt.p, &receipt.d, Meter::QueueOperations, 1);
         match done {
             Ok(()) => {
                 if let Some(active) = self.active.lock().unwrap().get(&receipt.k) {
@@ -676,7 +676,7 @@ impl Queues {
         };
         let hidden = self.line.hide(&receipt.q, change.visibility_timeout_seconds).await;
         self.sqs(&receipt.p, &receipt.d, 1);
-        self.spend(&receipt.p, &receipt.d, Meter::QueueOperations, 1);
+        self.measure(&receipt.p, &receipt.d, Meter::QueueOperations, 1);
         match hidden {
             Ok(()) => {
                 if let Some(active) = self.active.lock().unwrap().get(&receipt.k) {
@@ -848,7 +848,7 @@ impl Queues {
                 return;
             }
         };
-        // Taking it is the project's spend, as SQS bills it.
+        // Taking it is the project's measure, as SQS bills it.
         self.sqs(&env.p, &env.d, m.body.len());
         let now = unix_ms();
         let made = env.n + m.receives.saturating_sub(1);
@@ -878,7 +878,7 @@ impl Queues {
             self.let_go(&m, &env, "gave_up", "maxDeliveries reached", made).await;
             return;
         }
-        if crate::budgets::paused(&env.p).is_some() {
+        if crate::availability::paused(&env.p).is_some() {
             let _ = self.line.hide(&m.receipt, PAUSED_WAIT_S).await;
             self.sqs(&env.p, &env.d, 1);
             return;
@@ -948,7 +948,7 @@ impl Queues {
                 let _ = self.line.hide(&m.receipt, 30).await;
                 return;
             }
-            self.spend(&env.p, &env.d, Meter::S3Put, 1);
+            self.measure(&env.p, &env.d, Meter::S3Put, 1);
         }
         self.done(m, env).await;
         self.event(env, &env.g, event, detail, made);
@@ -996,7 +996,7 @@ impl Queues {
             },
             (None, Some(key)) => match self.line.fetch(key).await {
                 Ok(body) => {
-                    self.spend(&env.p, &env.d, Meter::S3Get, 1);
+                    self.measure(&env.p, &env.d, Meter::S3Get, 1);
                     body
                 }
                 Err(e) => {
@@ -1008,7 +1008,7 @@ impl Queues {
             (None, None) => Bytes::new(),
         };
         let ops = q::operations(body.len() as u64) * if consumer.max_concurrency.is_some() { 2 } else { 1 };
-        self.spend(&env.p, &env.d, Meter::QueueOperations, ops);
+        self.measure(&env.p, &env.d, Meter::QueueOperations, ops);
         let k = orbit_common::random_hex(8);
         let handle = self.seal(&Receipt { p: env.p.clone(), d: env.d.clone(), t: env.t.clone(), g: env.g.clone(), i: env.i.clone(), k: k.clone(), q: received.receipt.clone() });
         let active = Arc::new(Active::default());

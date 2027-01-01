@@ -1,12 +1,5 @@
-//! What happens on this server, told to its people: a notification in the dashboard's bell, an
-//! email where they have a verified address and the server's email is set up, and a post to each
-//! webhook that asks for it. On AWS a function of its own does it (deploy/notify, in JavaScript,
-//! with Lambda's libraries there); this is the same in the process that's here anyway, on the same
-//! items of the dashboard's table, so its pages work with either. `deploy/notify/index.mjs` says
-//! what the items are.
-//!
-//! What differs: there's no Amazon SES here, nothing is spent, so there's no word of budgets, and
-//! two kinds are a server's own: that its disk fills up, and that a backup failed.
+//! The VPS sends dashboard, SMTP and webhook notifications from its local queue.
+//! Owners get operational alerts for low disk space and failed backups.
 
 mod mail;
 mod words;
@@ -476,7 +469,7 @@ mod tests {
         assert!(!wants(&hook(json!(["deployment.error"]), json!(["blog"])), &event));
         assert!(!wants(&hook(json!(["deployment.created"]), json!("all")), &event));
         assert!(wants(&hook(json!(["server.disk.low"]), json!(["blog"])), &json!({"type": "server.disk.low", "payload": {}})), "what's no project's is for all");
-        // What deploy/notify signs it with.
+        // What crates/server/src/notify signs it with.
         assert_eq!(sign("{\"a\":1}", "secret"), "f8446672f033e4b2beafc5ca3a71eafcd2cafb6e");
     }
 

@@ -81,78 +81,7 @@ whole:
     lit in the colour of its status. Search params, timing and external APIs
     are folded shut. Every fact row copies its value with a click and says so
     in place (`useCopy`); a click that ends a text selection copies nothing.
-- **Usage** is orbit's cost alone, in orbit's words (`lib/usage.ts`):
-  function duration and invocations, data transfer, storage, and the fixed
-  costs. Whoever runs the install pays for all of it, so nothing it costs may be
-  missing: a new kind of cost gets an item, or a part of one. No AWS or other
-  platforms' names on it. The page
-  (`components/usage-page.tsx`, its search in `lib/usage-search.ts`) is one
-  figure, under it how it splits (usage, fixed costs with their price a month,
-  what was free, tax) and the usage budget, one chart (the cost, or an item's
-  use; by item or by project; a day at a time or adding up) and one breakdown
-  (by item, project or day). A row is one line, and nothing is explained that the
-  row itself says. The whole install's figure is everything at list price, less
-  what's free every month, plus tax; a selection's (some projects, or one
-  environment) is what those used at list price, since the rest is shared.
-  `/usage?item=<key>` opens one item: its days, the projects behind it and what
-  it's made of. Function duration and invocations carry what they would have
-  cost with concurrent compute off, a worker for every request
-  (`UsageItem.alone`, only the requests a function answered): hovering their
-  rows shows what it saved (`components/saved-tip.tsx`, the dotted line under a
-  cost says there's something), and so do their pages. The projects page's card
-  has the same figure, a bar of usage and fixed costs, the items that cost the
-  most (`monthCost`) and the same hover.
-  `billPace` is the one "on pace for" figure, here and on the projects page:
-  what grows with traffic runs on at its rate so far, what's fixed at its
-  monthly price. The fixed items are added up from what is running
-  (`server/fleet.ts`, priced in `server/costs.ts`): each machine, its disk and
-  its public address, and the accelerator with its two addresses, each counted
-  from the day it started; an item's page lists them (`UsageItem.parts`).
-  Anything else tagged for orbit and left running shows as "Other machines".
-  Data transfer and global network transfer use the accelerator's own byte
-  counts (bodies plus headers, encryption and handshakes), shared out to
-  projects by requests; without them they fall back to the bodies in the
-  request logs. Origin transfer is what the routers counted on each worker's
-  connection (`tunnel_bytes_in` and `tunnel_bytes_out` in `invocations_1h`,
-  read from the kernel when a worker ends: bodies, headers, encryption, and
-  the functions' log lines and call reports), from the first hour that has a
-  count; hours before it, and a database without the columns
-  (`hasTunnelColumns`), use the request and response bodies. Its page lists
-  each direction. Disk sizes need `ec2:DescribeVolumes` on the role.
-  What the routers count as it's spent and nothing else sees is read from their
-  ledger (`usage_1h`, `lib/ledger.ts` says which meter is on which item): what
-  functions send out themselves, traffic between regions, the CDN, queues and
-  workflows, storage and key requests, and data transfer from the ledger's first
-  hour, at each region's price. A meter `lib/ledger.ts` doesn't know still
-  counts, under "Background work", so a new one is never left out.
-  More items are read from the account, each left out when the role can't read
-  it. "Stored files" (`server/storage.ts`) is each region's bucket
-  at its daily size, with what it's made of now from a listing of the keys (by
-  kind of file, and by project where the folder names one), plus the builder's
-  images. "Builds and actions" is the run time of orbit's own functions.
-  "Background work" (`server/background.ts`) is what an install uses whether or
-  not anyone visits: its queues being watched, its own logs, the audit trail,
-  extra processor time, and reading the bill. "Keys and monitoring" is the fixed
-  small change: encryption keys, the health check, alarms and the metrics they
-  watch. Parts that share a name are shown under it (`Parts` in the usage page),
-  before the item's projects. What Files stores cost (kept, sent, read and
-  written) are parts of the same items, shared by the projects; a store with too
-  many files to list is sized from the bucket's own daily figure
-  (`server/held.ts`). Prices that differ by region
-  are in `server/prices.ts`, for every region the installer offers. A line under
-  the breakdown has the account's own bill so far, to hold the page against.
-- **Spend** (Team settings → Spend, `components/spend.tsx`) is spend
-  protection's: the routers count every cost as it's spent, at list price,
-  and pause a project the moment a budget is reached. The page reads the
-  settings from the routing table and the month from the routers' ledger
-  (`usage_1h`, `server/spend.ts`), and changes go through the control
-  function's `spend` action (owners only). A project is shown paused when the
-  table records it, or when its own budget or the install's is reached and the
-  routers have paused it but control hasn't recorded it yet. Every page has a
-  banner while anything is paused, a paused project's pages say why, and Usage
-  has the metered month against the budget under its figure (it differs from the
-  bill: no fixed cost, no free allowances, no tax). The notifier's spend notices are
-  owners' (`lib/notify.ts`).
+- **Resources** shows host CPU, memory, disk, load and uptime alongside per-project measurements. The dashboard reads the local metrics store. Router samples record raw quantities, grouped by project and deployment. No prices or budgets apply.
 - **The sidebar, collapsed,** is a 72 px rail: 40 px buttons with the mark
   alone in the middle (18 px), set in `styles.css` since the preset sizes them
   with important utilities. `_app.tsx` sets the rail's width and drops the
@@ -194,34 +123,14 @@ vega with Public Sans on taupe (`b2BpzvfWq`).
 ## Develop
 
 ```sh
-npm install
-npm run dev        # http://localhost:3040
+npm ci
+npm run dev:vps
 npm run typecheck
 ```
 
-The orbit platform (router, runtime, CLI, the AWS scripts) is a separate
-repo, [ittking/orbit](https://github.com/ittking/orbit). This one is
-usually checked out inside it as `web/`, which that repo ignores; it reads the
-same S3 state and ClickHouse tables the CLI does, and needs nothing else from it.
-
 ## Where the data comes from
 
-Every page reads the server functions in `src/lib/api.ts`, which answer from
-orbit itself (`src/server/live.ts`). Reads go straight to AWS; changes go
-through orbit's control function (below):
-
-| Page | Source |
-|---|---|
-| Projects, deployments, domains, env names | The CLI's state in S3: `state/routes.json`, `state/projects/*.json`, `state/deployments/*.json`, `state/certs/*/cert.pem` and `status.json` (`server/state.ts`), and DNS lookups for custom domains |
-| Logs, observability, usage, response preview | ClickHouse on the analytics box as `reader`, the CLI's queries and prices (`server/metrics.ts`) |
-| Infrastructure (operator only, from the user menu) | ClickHouse `host_metrics`, plus EC2, Global Accelerator, Lambda and CloudWatch, read-only (`server/infra.ts`) |
-| A deployment's Source | The project's own files the deploy kept (or an older API's, from its package), read one file at a time by the control function (`server/control.ts`) |
-
-It needs what the CLI needs: an `aws login --profile orbit` session (or
-`ORBIT_AWS_PROFILE`), and this machine's address allowed on the analytics
-box (`deploy/aws/analytics.sh allow-me` in ittking/orbit). If either is missing the page says
-so. `ORBIT_DATA=sample npm run dev` runs on seeded sample data
-instead (`server/sample.ts`, `lib/data/fixtures.ts`), with a "Sample data" badge.
+The console runs on the same VPS as the control service. The local store uses SQLite and files. Protocol adapters handle existing SDK calls inside Orbit's private network. State changes go through the control service and its role checks. In development, `ORBIT_DATA=sample` uses seeded fixtures.
 
 What isn't recorded anywhere yet: build logs (the CLI prints them in the
 terminal) and response bodies. Who deployed and from which commit are in each
@@ -267,8 +176,7 @@ tens of milliseconds; the log search, which isn't cached, about a second.
 
 Promote, instant rollback, redeploy, a project's function settings (memory,
 max duration, concurrent compute) and its env vars (add, replace, remove, import a `.env`)
-go through orbit's control function, `orbit-control` (`crates/control`
-and `deploy/install/control.yaml` in ittking/orbit), with
+go through the control library (`crates/control`) inside `orbit-server`, with
 `server/control.ts`. The dashboard's role (`orbit-dashboard`) can only read
 and invoke that function; the function holds the rights to publish and to
 decrypt env values, runs the CLI's own code, never returns a value, and logs
@@ -281,9 +189,7 @@ first: publish its build again with production's variables (the default), or
 run production with the preview's. Redeploy publishes the deployment's build
 again with today's env vars and settings; it doesn't build again.
 
-Controls that don't work yet (a second team, renaming or deleting a project,
-regions per project, new projects, orbit Cloud) are disabled and marked
-Soon. With `ORBIT_DATA=sample`, changes are refused.
+Sample mode uses local fixtures for the dashboard. Live operations require the VPS control service.
 
 ## Domains
 
@@ -316,7 +222,7 @@ domain, `server/state.ts` works out two things, shown apart:
 
 When DNS has become right and the router's last look said invalid or pending,
 the server asks the control function for a `check` itself (as `dashboard`, at
-most every 30 s a domain, and only on Lambda or with `ORBIT_CONTROL_CMD`),
+most every 30 s a domain, and when the control service is available),
 so the certificate follows within seconds. Check again asks the same.
 
 The records (`server/domain-records.ts`, as the CLI computes them): the
@@ -368,7 +274,7 @@ no I/O so the tests run them. `server/jobs.ts` reads, and asks the control
 function for what changes: `queues` (`gave_up`, `resend`) and `workflows`
 (`cancel`, `rerun`, on the deployment the run ran on). One op type for all of
 it (`lib/jobs.ts` `JobsOp`, `jobsOp` in `lib/jobs-api.ts`); the CLI signed in
-sends the same ops to `POST /api/v1/jobs`, and `orbit --aws queues …`
+sends the same ops to `POST /api/v1/jobs`, and `orbit queues …`
 makes the same reads itself (`crates/cli/src/jobs.rs`). Anyone looks;
 sending again, cancelling and running again are a member's
 (`server/roles.ts`). A run's data is kept until 7 days after it ends.
@@ -483,9 +389,7 @@ made, from the build's manifest (`next.json`, crates/cli/src/next.rs
   moment of the last day, none the routers' default of 1), saved through
   the control function's `settings` (`keep_warm`), as `orbit project NAME
   --keep-warm` does through `POST /api/v1/projects/<name>/settings`, whose GET
-  answers `keep_warm`. Its monthly cost at production's memory
-  (`lib/keep-warm.ts`), and what the keeper is doing now once routers report
-  it (`keepWarmState`).
+  answers `keep_warm`.
 - **Observability → Worker starts**: requests a function answered by how they
   got their worker (`requests.start`), how long the cold ones waited
   (`queue_ms`), and the environments started (`invocations`). These queries
@@ -522,12 +426,7 @@ the sample server's memory, so the guide can be tried on the other sites.
 
 ## Notifications, email and webhooks
 
-The sender function, `orbit-notify` (`deploy/notify` in ittking/orbit),
-does every sending: notifications, verification links, webhook deliveries. It
-writes what the pages read into the dashboard's table (`server/web-table.ts`
-lists the items), and the dashboard asks it for tests and what SES says
-(`server/notifier.ts`, a synchronous invoke). Without it the pages say it
-isn't installed yet.
+The notification worker in `crates/server/src/notify` handles in-app notifications, verification links, SMTP and signed webhook deliveries. The dashboard reads the local table through `server/web-table.ts`.
 
 - **The bell** (`components/notifications.tsx`): the person's newest 50
   notifications, read every minute while the page is visible; it shows the
@@ -538,9 +437,7 @@ isn't installed yet.
   person's address, which counts once they open the link sent to it, signed
   in, within 24 hours (only its token's SHA-256 is kept). The link's page asks
   for the check itself, so a mail scanner fetching it changes nothing.
-- **Settings → Email** (owners): off, Amazon SES in the install's own account
-  (with its identity, DKIM records and sandbox, and a button that sets the
-  domain up), or any SMTP server. **Settings → Webhooks** (owners, 20 at most):
+- **Settings → Email** (owners) configures SMTP. **Settings → Webhooks** supports up to 20
   signed POSTs for deployments, attacks and certificates, each with its recent
   deliveries and a test. The SMTP password and each webhook's secret are
   encrypted here with KMS (`alias/orbit-notify`, which this server's role
@@ -553,9 +450,7 @@ restart starts over, and nothing is sent.
 
 ## Accounts
 
-People sign in with GitHub, through the install's own GitHub App (`orbit git
-setup` in ittking/orbit makes it; `docs/deploying.md` there has the user's
-side). The pieces:
+The server owner creates a one-time link with `sudo orbit sign-in`. GitHub integration is optional. The following modules handle access.
 
 - `server/auth.ts`: the gate every request passes (`src/start.ts`), the
   sign-in flow (`/auth/github`, `/auth/github/callback`, `/sign-out`), and
@@ -574,11 +469,8 @@ side). The pieces:
   parameters), its client and webhook secrets (SecureStrings under
   `/orbit/web/`, which the dashboard's role may decrypt and nothing else of
   the key), GitHub's web flow with PKCE, and username look-ups.
-- `server/web-table.ts`: the dashboard's own DynamoDB table, `orbit-web`
-  (`deploy/install/web.yaml` in ittking/orbit: on demand, its own key,
-  35 days of point-in-time recovery, deletion protection, and a resource
-  policy that admits only the dashboard's role and the install's
-  administrators). Every item has a `pk` and an `sk`; sessions and tokens also
+- `server/web-table.ts` reads the dashboard's local table, `orbit-web`.
+  Every item has a `pk` and an `sk`. Sessions and tokens also
   carry `uid`, which puts them in the `by-user` index. A change of more than
   one item is one `TransactWriteItems`, whose conditions come from what was
   just read; the SDK retries it with the same idempotency token, so nothing
@@ -604,13 +496,7 @@ keeps its SHA-256. Each worker remembers a session for 30 seconds. GitHub sends
 people back only to addresses the app lists, so a preview deployment puts its
 own host in `state`, and production's callback passes GitHub's answer on to it.
 
-On a laptop there's no gate (you are the install's first owner, or
-`ORBIT_DEV_LOGIN`) unless `ORBIT_AUTH=github` asks for one. To try the
-whole flow, point `ORBIT_GITHUB_URL` and `ORBIT_GITHUB_API_URL` at a
-stand-in for GitHub and `ORBIT_WEB_TABLE` at a table of your own (shaped like
-`deploy/install/web.yaml`'s), so the install's table is never touched. A dev
-server that still sets `ORBIT_POSTGRES_SCHEMA` without `ORBIT_WEB_TABLE`
-is refused, so it can't write its stand-in people into the real table.
+Use `ORBIT_DATA=sample` to work on the UI with test users and no production credentials.
 
 ## New project
 
@@ -686,12 +572,6 @@ repo) does the asking.
   deployment records `via: 'hook'` and the hook's name. The CLI signed in uses
   `GET` and `POST /api/v1/projects/<project>/deploy-hooks`.
 
-To try it without GitHub,
-`ORBIT_CONTROL_CMD=../target/debug/orbit-control` (never read on Lambda)
-runs the control function from a orbit checkout in place of the one on AWS,
-given `ORBIT_GITHUB_API_URL`, `ORBIT_GITHUB_APP` and
-`ORBIT_GITHUB_PRIVATE_KEY_FILE` for a stand-in GitHub.
-
 ## Layout
 
 - `src/routes/`: file routes. `_app.tsx` is the sidebar shell; `_app.*` are team pages, `_app.projects.$project.*` a project's, `_app.settings.*` the team settings.
@@ -704,38 +584,8 @@ given `ORBIT_GITHUB_API_URL`, `ORBIT_GITHUB_APP` and
 - `src/styles.css`: the preset's tokens, then ours derived from them (surfaces, ink, canvas, signal, series, tints, status), light and dark, the type scale (12 / 13 / 15 px; no arbitrary sizes), `.display` and `.title`. Ours come after the preset's blocks, so `shadcn apply` leaves them alone.
 - `src/lib/recent.ts`: the sidebar's Recent list, the projects this browser opened last.
 
-## Public site
+## Public site and hosting
 
-apps.oopc.cc's landing page, docs and comparisons live in this app too (`src/site/`, routes `docs.*`, `compare.*`, and `/` on the site's host), on a host of their own. They are **off by default**: a self-hosted dashboard stays private and never shows orbit's own pages (they answer 404). `DASHBOARD_PUBLIC_SITE=<host>` on the dashboard's project turns them on for that host (apps.oopc.cc uses `orbit.oopc.cc`; several, comma-separated). On that host `/` is the landing page and the site's pages are anyone's; anything else there (sign-in, the dashboard) moves to the dashboard's own address, the GitHub App's callback host, where everything works as before. On the dashboard's address the site's pages move to the site's host (`server/site.ts`, the gate in `server/auth.ts`, `lib/site-view.ts`).
+The server installer deploys the dashboard as `orbit-web`. Use `ORBIT_PUBLIC_ORIGIN` and `ORBIT_CONSOLE_ORIGIN` for separate HTTPS sites. Keep them outside `ORBIT_APPS_DOMAIN`, the domain for hosted projects. See [installation](../../docs/install.md).
 
-The site keeps its own colours (Terrain: deep pine and lime, pale sage in light) scoped to `.site` in `src/site/site.css`, with the dashboard's token names, so the dashboard's own look is untouched. T switches light and dark on its pages. Its screenshots of the dashboard are `public/screens/*.webp` (sample data). Locally: `ORBIT_DATA=sample DASHBOARD_PUBLIC_SITE=127.0.0.1:3040 npm run dev` shows the site on 127.0.0.1 and the dashboard on localhost.
-
-## Hosting
-
-The dashboard is a orbit project (`orbit-web`), deployed the way any
-user's TanStack Start site is: `orbit deploy` builds it with Nitro's
-node-server preset, runs `.output/server/index.mjs` on orbit's Node runtime
-on Lambda, and uploads `.output/public/` to S3, where the routers serve it
-before the function. `deploy/aws/dashboard.sh` in ittking/orbit does it:
-
-```sh
-deploy/aws/dashboard.sh setup          # once: its IAM role and egress
-deploy/aws/dashboard.sh deploy         # a preview
-deploy/aws/dashboard.sh deploy --prod  # production
-```
-
-What it needs beyond any site:
-
-- **A role.** The server reads S3 state, SSM and the infrastructure APIs, so
-  the project runs as `orbit-dashboard` (read-only) instead of the shared
-  worker role (`orbit project orbit-web --role orbit-dashboard`).
-- **A way to ClickHouse.** The analytics box admits only the routers, so the
-  connection goes through the worker's router: egress `analytics`. The runtime
-  gives the server `ORBIT_EGRESS_ANALYTICS=127.0.0.1:<port>`, and
-  `server/clickhouse.ts` connects there, with the same pinned certificate.
-- **Its own table.** `deploy/aws/stack.sh apply web` makes `orbit-web`,
-  and the role may read and write it (nothing else may). Older deployments
-  kept people in Postgres, through egress `postgres`
-  (`ORBIT_EGRESS_POSTGRES`), which stays until they're gone.
-- **A GitHub App**, for signing in (Accounts, above). Without one the
-  deployment serves nothing: `orbit git setup` makes it.
+Run `npm run dev:vps` in `web/` to work on the console at port 3041 and the public site at 3042 without production credentials.

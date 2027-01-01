@@ -1113,7 +1113,7 @@ mod tests {
     fn cnames_and_addresses_on_the_wire() {
         let query = make_query(7, "www.example.com", A).unwrap();
         // A CNAME whose target ends in a pointer back to the question's `example.com`.
-        let mut target = b"\x04shop\x08orbit\x03com\x00".to_vec();
+        let mut target = b"\x04shop\x04apps\x04oopc\x02cc\x00".to_vec();
         let response = respond(&query, 0, &[(CNAME, target.clone())]);
         let answer = parse_answer(7, &response).unwrap();
         assert_eq!(answer.cname("www.example.com").as_deref(), Some("shop.apps.oopc.cc"));

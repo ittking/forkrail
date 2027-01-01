@@ -5,7 +5,6 @@ import { Outlet, createFileRoute } from '@tanstack/react-router'
 import { ObsSkeleton, ObsTabs, ObsToolbar, rangeSearch } from '#/components/observability-tabs'
 import { Page, PageHeader } from '#/components/common'
 import { q } from '#/lib/api'
-import { onServer } from '#/lib/place'
 
 /** A project's Observability: its tabs (lib/observability.ts), each over the window in the address. */
 export const Route = createFileRoute('/_app/projects/$project/observability')({
@@ -23,7 +22,7 @@ function ProjectObservability() {
   const { project } = Route.useParams()
   return (
     <Page>
-      <PageHeader title={t('nav.observability')} description={t(onServer ? 'observe.projectOverviewServer' : 'observe.projectOverviewCloud')} />
+      <PageHeader title={t('nav.observability')} description={t('observe.projectOverviewServer')} />
       <ObsTabs project={project} />
       <ObsToolbar />
       <Suspense fallback={<ObsSkeleton />}>

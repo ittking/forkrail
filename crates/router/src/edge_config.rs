@@ -367,7 +367,7 @@ impl EdgeConfigs {
         if !token.is_some_and(|t| store.tokens.contains(&wire::hash_token(&t))) {
             return (json_error(StatusCode::UNAUTHORIZED, "unauthorized", "The token isn't one of this Edge Config's.", None), owner);
         }
-        if !owner.is_empty() && crate::budgets::paused(&owner).is_some() {
+        if !owner.is_empty() && crate::availability::paused(&owner).is_some() {
             return (json_error(StatusCode::SERVICE_UNAVAILABLE, "paused", "The team's spending limit paused this Edge Config.", None), owner);
         }
         let (digest, items) = match self.items(id).await {

@@ -19,7 +19,6 @@ export type FilesStore = {
   /** `https://storage.<domain>/<id>`; null until the install has a storage address. */
   url: string | null
   apiUrl: string | null
-  paused: boolean
   projects: FilesConnection[]
   tokens: FilesToken[]
 }

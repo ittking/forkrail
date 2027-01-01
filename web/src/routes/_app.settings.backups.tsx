@@ -1,7 +1,7 @@
 import { localizeError } from '#/i18n/errors'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { useQueryClient, useSuspenseQuery } from '#/lib/react-query'
 import { CircleX, KeyRound, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -18,9 +18,6 @@ import { ago, bytes, dateTime, duration, num, useNow } from '#/lib/format'
 
 /** Team Settings → Backups, on a server of one's own: where they go, how the last ones went, and how to bring one back. An owner's. */
 export const Route = createFileRoute('/_app/settings/backups')({
-  beforeLoad: async ({ context }) => {
-    if (!(await context.queryClient.ensureQueryData(q.shell())).server) throw redirect({ to: '/settings' })
-  },
   pendingComponent: () => <SettingsSkeleton />,
   head: () => ({ meta: [{ title: 'Backups – orbit' }] }),
   component: BackupsPage,

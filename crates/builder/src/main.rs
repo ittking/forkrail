@@ -1,15 +1,6 @@
-//! `orbit-builder`: the install's builder, a Lambda function run from a container image with
-//! Node 24, Python 3.13 and orbit on Lambda's own Amazon Linux 2023 (deploy/aws/builder.sh,
-//! deploy/install/builder.yaml). Each invocation builds one deployment (orbit_cli::builder):
-//! the control function or the CLI sends it, asynchronously, and Lambda reports how it ended to the
-//! builds topic, which the control function publishes from (orbit_cli::remote).
-//!
-//! Its role has no rights over the install: everything it reads and writes is through the URLs the
-//! job brings, presigned for this build alone. It writes no CloudWatch logs; its lines go to the
-//! deployment's build log.
-//!
-//! `orbit-builder --job FILE` runs one job from a file and prints the outcome, for tests away
-//! from Lambda (with ORBIT_BUILDER_ROOT set to a folder of its own).
+//! Build one project in a private VPS build box. The launcher speaks the local
+//! runtime protocol on the bridge. Each job gets short-lived, scoped file URLs.
+//! Use `orbit-builder --job FILE` with an isolated ORBIT_BUILDER_ROOT for tests.
 //!
 //! `orbit-builder tool NAME`, in a server's build box, has the server fetch a tool that it
 //! hasn't got yet (`fetch`).

@@ -2,8 +2,7 @@
 //! in its own account there, and connects to its projects. The provider runs and bills it; orbit
 //! makes it through the provider's API with the key linked once (Settings, Integrations), and
 //! writes its connection into the project's env vars, by the names Vercel's integrations use, so
-//! code moved from Vercel runs unchanged. Nothing runs in the install's AWS account, so there's
-//! nothing for spend to count.
+//! code moved from Vercel runs unchanged.
 //!
 //! - Providers ("partners" here): Neon, Supabase and Prisma Postgres (Postgres), Upstash (Redis) and
 //!   Turso (SQLite), each linked once with a key made there; and "Another provider", any Postgres or
@@ -15,9 +14,8 @@
 //! - SSM SecureStrings under the install's env key: a link's key at
 //!   `/orbit/databases/install/links/<partner>`, and what a database needs that its provider
 //!   can't give again (Supabase's and the server's own database passwords, Prisma's and Turso's
-//!   connection, another provider's URL) at `/orbit/databases/install/db/<id>`. Only control reads them (and anyone
-//!   with the AWS account's own credentials, as `orbit db --aws`); the dashboard's role can't
-//!   decrypt them, and they never go back to a browser. A connection string is asked of the provider
+//!   connection, another provider's URL) at `/orbit/databases/install/db/<id>`. Only the controller
+//!   and local administrators can decrypt them. They never go back to a browser. A connection string is asked of the provider
 //!   each time it's needed, and lives on only in the env vars of the projects it's connected to.
 //!
 //! `team` in what follows is `None` here: the install's own. An install shared by several teams
@@ -39,7 +37,7 @@ use serde_json::{Value, json};
 
 use crate::deploy::{Ctx, check_project, check_user_env_key};
 use crate::fetch::Http;
-use crate::{place, server_care};
+use crate::server_care;
 use crate::state::{EnvTarget, Project, now_rfc3339, project_key};
 
 const ALL_TARGETS: [EnvTarget; 3] = [EnvTarget::Production, EnvTarget::Preview, EnvTarget::Development];
@@ -1195,9 +1193,6 @@ async fn make(partner: Partner, creds: &Creds, name: &str, region: &str, setup: 
 
 /// Make a database on the server the install is on.
 async fn make_here(ctx: &Ctx, name: &str) -> Result<Made> {
-    if !place::on_server() {
-        bail!("a database of the install's own is for one on a server: pick a provider");
-    }
     let password = orbit_common::random_hex(24);
     let made = server_care::ask(ctx, json!({"op": "postgres_make", "name": name, "password": password})).await?;
     let external = made["name"].as_str().context("the server gave the database no name")?.to_owned();
@@ -1448,7 +1443,7 @@ pub async fn run(ctx: &Ctx, team: Option<u64>, op: DbOp, actor: Option<&str>) ->
                 "home": ctx.install.home_region,
                 "places": places(),
                 // Whether Postgres can be made on the server the install is on.
-                "here": place::on_server(),
+                "here": true,
             }))
         }
         DbOp::Get { id } => {

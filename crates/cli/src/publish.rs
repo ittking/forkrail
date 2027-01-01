@@ -1,12 +1,12 @@
 //! The publish half of a deploy: from a build folder (build.rs) to a deployment. Uploads the
-//! package and the static files, publishes a Lambda version in every region, then records the
+//! package and the static files, publishes a function version on the VPS, then records the
 //! deployment and routes its hosts. Nothing from the project runs here.
 //!
 //! A preview that a push to the project's connected repository made also takes its branch's host,
 //! `<project>-git-<branch>.<base>` (`branch_alias`), which so follows the branch's newest preview,
 //! as on Vercel.
 //!
-//! Publishes of one project wait for each other: Lambda publishes a version from the function's
+//! Publishes of one project wait for each other: the store publishes a version from the function's
 //! one `$LATEST`, which two at once would fight over. A lock in S3 keeps them apart; one left by a
 //! publish that died expires after 15 minutes.
 
@@ -22,15 +22,13 @@ use serde::{Deserialize, Serialize};
 use crate::build::{Build, Request};
 use crate::buildlog;
 use crate::system_env;
-use crate::deploy::{Ctx, FunctionEnv, branch_host, check_project, function_env, hosts_for, log, mode_change, new_project, point_domains, project_domains, prune, step, warn};
+use crate::deploy::{Ctx, FunctionEnv, branch_host, check_project, function_env, hosts_for, log, new_project, point_domains, project_domains, prune, step, warn};
 use crate::lambda;
-use crate::regions;
 use crate::secrets::{self, Secrets};
 use crate::source;
 use crate::state::{self, DeploymentRecord, Floor, GitCommit, Pinned, Project, ROUTES_KEY, Settings, Status, Summary, Target, now_rfc3339, now_rfc3339_ms};
 use crate::statics;
 use crate::track::Canceled;
-use crate::warm;
 
 /// How long a publish may hold its project's lock before another may take it.
 const LOCK_TTL_S: u64 = 15 * 60;
@@ -43,13 +41,6 @@ pub struct Destination {
     pub target: Target,
     pub function: String,
     pub settings: Settings,
-    /// Regions whose function, if there is one, was checked to be this project's: the home
-    /// region, those with a router, and those the project picks. Its function regions are known
-    /// only once it's built (`vercel.json`'s `regions` win), and any other is checked then.
-    pub checked_regions: Vec<String>,
-    /// Where the project's production runs its function now (`regions::production_regions`):
-    /// where a project with no regions setting stays.
-    pub production_regions: Vec<String>,
     /// The project as it is, if it exists yet.
     pub current: Option<Project>,
     /// For a preview of a Git branch: the branch, whose own preview values win over preview's.
@@ -74,24 +65,11 @@ impl Destination {
         let key = state::project_key(project);
         let (current, routes) = tokio::join!(ctx.store.get_value::<Project>(&key), ctx.store.get_value::<Routes>(ROUTES_KEY));
         let current = current?;
-        let mut checked_regions = regions::router_regions(&ctx.install.home_region, &settings);
-        for region in current.iter().flat_map(|p| p.regions.iter()) {
-            if !checked_regions.contains(region) {
-                checked_regions.push(region.clone());
-            }
-        }
-        for region in checked_regions.iter().filter(|r| **r != ctx.install.home_region) {
-            ctx.lambda_in(region).check(&function, project).await.with_context(|| format!("in {region}"))?;
-        }
         // A first deploy makes the project: not under a name another project answers to.
         if current.is_none() {
             crate::project::check_new(ctx, project).await?;
         }
         let routes = routes?;
-        let production_regions = match (&current, &routes) {
-            (Some(p), Some(routes)) => regions::production_regions(&ctx.install.home_region, routes, p),
-            _ => Vec::new(),
-        };
         let skew = routes.and_then(|mut r| r.projects.remove(project)).and_then(|p| p.skew);
         let branch = state::env_branch(target, git);
         let env = match &current {
@@ -108,7 +86,7 @@ impl Destination {
             None => BTreeMap::new(),
         };
         let branch = branch.map(str::to_owned);
-        Ok(Self { project: project.to_owned(), target, function, settings, checked_regions, production_regions, current, branch, env, skew })
+        Ok(Self { project: project.to_owned(), target, function, settings, current, branch, env, skew })
     }
 
     /// The project's env vars for the target.
@@ -184,12 +162,12 @@ pub enum Files<'a> {
 /// a project that goes back to a default gets the default on its next one.
 /// On a server an app always takes its requests together, as it would on any.
 /// Per-file functions' `floor` raises memory and maxDuration to what the functions that set them ask for.
-pub fn settings(opts: &Options, (memory, max_duration, concurrent): (Option<u32>, Option<u64>, Option<bool>), floor: Option<Floor>, project: Option<&Project>) -> (u32, u64, bool) {
+pub fn settings(opts: &Options, (memory, max_duration, _): (Option<u32>, Option<u64>, Option<bool>), floor: Option<Floor>, project: Option<&Project>) -> (u32, u64, bool) {
     let floor = floor.unwrap_or_default();
     (
         opts.memory.or(memory).or(project.and_then(|p| p.memory_mb)).unwrap_or(DEFAULT_MEMORY_MB).max(floor.memory_mb.unwrap_or(0)),
         max_duration.or(project.and_then(|p| p.max_duration_s)).unwrap_or(DEFAULT_MAX_DURATION_S).max(floor.max_duration_s.unwrap_or(0)),
-        crate::place::on_server() || opts.concurrent.or(concurrent).or(project.and_then(|p| p.concurrent)).unwrap_or(true),
+        true,
     )
 }
 
@@ -225,9 +203,12 @@ pub async fn publish(ctx: &Ctx, dest: &Destination, files: Files<'_>, build: &Bu
     // Nor has one whose function is for its daemons alone (daemons.rs) anything to answer with.
     let answers = has_function && !build.background;
     let (memory_mb, max_duration_s, concurrent) = settings(opts, (build.memory_mb, build.max_duration_s, build.concurrent), build.floor, dest.current.as_ref());
-    if answers && let Some(warning) = mode_change(ctx, dest.current.as_ref(), concurrent, "this deployment").await? {
-        let hint = if concurrent { ". Set \"fluid\": false in vercel.json or pass --concurrent false to keep one per worker" } else { "" };
-        warn(&format!("{warning}{hint}"));
+    if has_function {
+        crate::project::Change {
+            memory_mb: Some(Some(memory_mb)),
+            max_duration_s: Some(Some(max_duration_s)),
+            ..Default::default()
+        }.check()?;
     }
     let (user_env, egress, role) = (dest.env(), dest.egress(), dest.role());
     if answers && !build.schedules.is_empty() {
@@ -256,12 +237,6 @@ pub async fn publish(ctx: &Ctx, dest: &Destination, files: Files<'_>, build: &Bu
     // Run as the shared role, the runtime hands the app none of its keys (the runtime's app.rs).
     if orbit_common::install::shared_role(role.as_deref()) {
         system.insert(orbit_common::install::SHARED_ROLE_ENV.to_owned(), "1".to_owned());
-    }
-    // The token control asks a production Node app's function for its code cache with, whatever role
-    // it runs as (codecache.rs); and where it finds a code cache of its own, on the shared role.
-    if has_function {
-        system.extend(code_cache_token(target, build.runtime(), &build.entry));
-        system.extend(crate::codecache::place(ctx, target, build.runtime(), &build.entry, role.as_deref(), function, id).await);
     }
     // Next.js's caches are the router's (N2): the runtime hands Next orbit's handlers.
     if has_function && build.next.as_ref().is_some_and(|n| n.shared_cache) {
@@ -337,18 +312,8 @@ pub async fn publish(ctx: &Ctx, dest: &Destination, files: Files<'_>, build: &Bu
     }
     let kept_source = keep_source(ctx, project, files, build).await?;
 
-    // Where its function runs: vercel.json's `regions`, else the project's, else the home region
-    // alone. Its own region first (the routing table entry's `region`); the others get replicas.
-    let function_regions = if has_function { regions::function_regions(&ctx.install.home_region, build.regions.as_deref(), dest.current.as_ref(), &dest.production_regions) } else { Vec::new() };
-    regions::check_ready(ctx, &function_regions).await?;
-    for region in function_regions.iter().filter(|r| !dest.checked_regions.contains(r)) {
-        ctx.lambda_in(region).check(function, project).await.with_context(|| format!("in {region}"))?;
-    }
-    let own_region = function_regions.first().cloned().unwrap_or_else(|| ctx.install.home_region.clone());
-    // Static files and routing rules go up first, to every region with a router, so each router
-    // finds them as soon as the deployment is routed. The home region's bucket always has them.
-    let router_regions = regions::router_regions(&ctx.install.home_region, &dest.settings);
-    let regions: Vec<&str> = router_regions.iter().map(String::as_str).collect();
+    let own_region = ctx.install.home_region.clone();
+    let regions = [own_region.as_str()];
     if let Some(prepared) = &build.static_files {
         let mut sent = 0;
         for region in &regions {
@@ -368,7 +333,7 @@ pub async fn publish(ctx: &Ctx, dest: &Destination, files: Files<'_>, build: &Bu
         for region in &regions {
             statics::upload_rules(ctx, region, out, rules).await.with_context(|| format!("routing rules in {region}"))?;
         }
-        log(&format!("routing rules {}{}", &rules[..12], within(": in ", &regions)));
+        log(&format!("routing rules {}", &rules[..12]));
     }
     if let Some(images) = &build.images {
         let out = match files {
@@ -380,13 +345,13 @@ pub async fn publish(ctx: &Ctx, dest: &Destination, files: Files<'_>, build: &Bu
                 .await
                 .with_context(|| format!("image settings in {region}"))?;
         }
-        log(&format!("image settings {}{}", &images[..12], within(": in ", &regions)));
+        log(&format!("image settings {}", &images[..12]));
     }
     // Next.js's prerendered pages, as the shared cache's entries: read by a router the first time
     // one is asked for.
     if let Some(seed) = build.next.as_ref().and_then(|n| n.seed) {
         let sent = seed_next(ctx, files, build, opts, &regions).await?;
-        log(&format!("Next.js cache seed: {} pages ({:.1} MB), {sent} objects{}", seed.entries, seed.bytes as f64 / 1e6, within(" in ", &regions)));
+        log(&format!("Next.js cache seed: {} pages ({:.1} MB), {sent} objects", seed.entries, seed.bytes as f64 / 1e6));
     }
     // N3: a Next.js deployment's config for the router, beside its static files.
     if let Some(next) = &build.next_router {
@@ -399,44 +364,22 @@ pub async fn publish(ctx: &Ctx, dest: &Destination, files: Files<'_>, build: &Bu
                 .await
                 .with_context(|| format!("Next.js router config in {region}"))?;
         }
-        log(&format!("Next.js router config {}{}", &next.config[..12], within(": in ", &regions)));
+        log(&format!("Next.js router config {}", &next.config[..12]));
     }
 
-    // Each region's functions are encrypted with that region's key.
-    let mut keys = BTreeMap::new();
-    for region in &function_regions {
-        keys.insert(region.clone(), ctx.env_key(region).await?);
-    }
+    let kms_key_arn = if has_function { ctx.env_key(&own_region).await? } else { String::new() };
     let cfg = has_function.then(|| lambda::Config {
         runtime: build.runtime().to_owned(),
         memory_mb,
         env,
         role_arn: ctx.install.role_arn(role.as_deref()),
-        kms_key_arn: keys[own_region.as_str()].clone(),
+        kms_key_arn,
         env_file,
     });
     let code_sha256 = build.package.as_ref().map(|p| p.sha256_b64()).transpose()?;
     let description = format!("orbit deployment {id}");
-    // The project's code cache, for a production Node app's function versions (codecache.rs): read
-    // while the lock is taken.
-    let ships_cache = cfg.as_ref().is_some_and(|cfg| crate::codecache::ships(target, &cfg.runtime, &build.entry)) && !crate::codecache::turned_off(&user_env);
-    let (lock, code_cache) = tokio::join!(Lock::acquire(ctx, project, id), async {
-        if ships_cache && !opts.no_cache { crate::codecache::newest(ctx, project).await } else { None }
-    });
-    let lock = lock?;
-    // The project as it is under the lock: whether it was deleted meanwhile, how many deployments
-    // it has published, and its code cache floor, which a deployment made production while this
-    // waited may have set (codecache.rs `before_floor`).
+    let lock = Lock::acquire(ctx, project, id).await?;
     let fresh = ctx.store.get_value::<Project>(&state::project_key(project)).await;
-    let behind = code_cache.as_ref().is_some_and(|cache| fresh.as_ref().is_ok_and(|p| !cache.usable(p.as_ref())));
-    let code_cache = code_cache.filter(|_| !behind && fresh.is_ok());
-    if let Some(cache) = &code_cache {
-        log(&format!("{function}: with the code cache made from deployment {}", cache.deployment));
-    } else if ships_cache && opts.no_cache {
-        log(&format!("{function}: without a code cache, as it was built without the build cache; the project's older code caches are deleted once it's live"));
-    } else if behind {
-        log(&format!("{function}: without a code cache, as the project's code caches were dropped"));
-    }
     let published = async {
         let fresh = fresh?;
         // Its first deployment ready: the project gets the default firewall rules with it.
@@ -461,40 +404,16 @@ pub async fn publish(ctx: &Ctx, dest: &Destination, files: Files<'_>, build: &Bu
                 live = false;
             }
         }
-        let (version, replicas, got) = match (&cfg, &package_key, &code_sha256) {
+        let (version, memory_mb) = match (&cfg, &package_key, &code_sha256) {
             (Some(cfg), Some(package_key), Some(code_sha256)) => {
-                log(&format!("{function}: publishing{}", within(" in ", &function_regions)));
-                // Every region at the same time; every one must succeed. The package is in the home
-                // region's bucket already; Lambda elsewhere reads it from that region's own.
-                let local = match files {
-                    Files::Folder(out) => Some(Build::package_path(out)),
-                    Files::Uploaded => None,
-                };
-                let description = &description;
-                let each = function_regions.iter().map(|region| {
-                    let (local, cfg) = (local.as_deref(), lambda::Config { kms_key_arn: keys[region.as_str()].clone(), ..cfg.clone() });
-                    let code_cache = code_cache.as_ref().and_then(|cache| cache.layers.get(region)).map(String::as_str);
-                    async move {
-                        let bucket = if *region == ctx.install.home_region { ctx.store.bucket.clone() } else { regions::stage_package(ctx, region, package_key, local).await? };
-                        let version = ctx
-                            .lambda_in(region)
-                            .publish_package(function, project, &cfg, (&bucket, package_key), code_sha256, description, code_cache)
-                            .await
-                            .with_context(|| format!("in {region}"))?;
-                        Ok::<_, anyhow::Error>((region.clone(), version))
-                    }
-                });
-                let published = futures_util::future::join_all(each).await.into_iter().collect::<Result<Vec<_>>>()?;
-                let got: BTreeMap<String, u32> = published.iter().map(|(region, (_, memory))| (region.clone(), *memory)).collect();
-                let mut published = published.into_iter().map(|(region, (version, _))| (region, version));
-                let (_, version) = published.next().context("no region to publish in")?;
-                (version, published.collect::<BTreeMap<_, _>>(), got)
+                log(&format!("{function}: publishing"));
+                ctx.lambda
+                    .publish_package(function, project, cfg, (&ctx.store.bucket, package_key), code_sha256, &description)
+                    .await?
             }
-            _ => (String::new(), BTreeMap::new(), BTreeMap::new()),
+            _ => (String::new(), memory_mb),
         };
-        // Where the account allows less memory than asked (a new account), the function got that.
-        note_memory_limits(ctx, &dest.settings, memory_mb, &got).await;
-        let memory_mb = got.values().copied().min().map_or(memory_mb, |got| got.min(memory_mb));
+        let replicas = BTreeMap::new();
 
         let record = DeploymentRecord {
             id: id.clone(),
@@ -608,13 +527,6 @@ pub async fn publish(ctx: &Ctx, dest: &Destination, files: Files<'_>, build: &Bu
         if !concurrent && answers {
             entry.set_single();
         }
-        // Before production points at it: environments with the app started, in every region it
-        // runs in, so its first requests don't wait for them (warm.rs).
-        if live && answers {
-            let mut versions = vec![(own_region.clone(), version.clone())];
-            versions.extend(replicas.iter().map(|(region, version)| (region.clone(), version.clone())));
-            warm::versions(ctx, project, function, &versions, concurrent).await;
-        }
         let routes = crate::edge::update_routes(ctx, |routes| {
                 let mut routes = routes.unwrap_or_default();
                 routes.deployments.insert(id.clone(), entry.clone());
@@ -650,27 +562,23 @@ pub async fn publish(ctx: &Ctx, dest: &Destination, files: Files<'_>, build: &Bu
                     p.production = Some(id.clone());
                     p.production_history.retain(|d| d != id);
                     p.production_history.insert(0, id.clone());
-                    crate::codecache::on_production(&mut p, &record);
                 }
                 Ok(p)
             })
             .await?;
-        Ok::<_, anyhow::Error>((version, replicas, record, routes, live))
+        Ok::<_, anyhow::Error>((version, record, routes, live))
     }
     .await;
     lock.release(ctx).await;
-    let (version, replicas, record, routes, live) = published?;
+    let (version, record, routes, live) = published?;
     crate::events::deployment(ctx, crate::events::DEPLOYMENT_SUCCEEDED, &record).await;
     if live {
         crate::events::deployment(ctx, crate::events::DEPLOYMENT_PROMOTED, &record).await;
     }
 
-    crate::codecache::begin(ctx, &record).await;
 
     if has_function {
-        let elsewhere: String = replicas.iter().map(|(r, v)| format!(", {r} version {v}")).collect();
-        let region = record.region.as_deref().filter(|_| !crate::place::on_server()).map(|r| format!("{r} ")).unwrap_or_default();
-        log(&format!("deployment {id}: {region}version {version}{elsewhere}, {:.1} s", started.elapsed().as_secs_f64()));
+        log(&format!("deployment {id}: version {version}, {:.1} s", started.elapsed().as_secs_f64()));
     } else {
         log(&format!("deployment {id}: static files only, {:.1} s", started.elapsed().as_secs_f64()));
     }
@@ -695,14 +603,6 @@ pub async fn publish(ctx: &Ctx, dest: &Destination, files: Files<'_>, build: &Bu
         log(&format!("{project}: production is unchanged; `orbit promote {id}` puts this deployment live"));
     }
     Ok(Published { id: id.clone(), project: project.clone(), target, live, urls })
-}
-
-/// `before` and the regions, for a log line; nothing on a server, which has none.
-fn within<R: AsRef<str>>(before: &str, regions: &[R]) -> String {
-    if crate::place::on_server() {
-        return String::new();
-    }
-    format!("{before}{}", regions.iter().map(R::as_ref).collect::<Vec<_>>().join(", "))
 }
 
 /// Whether the project's production deployments go live as they're published ("Auto-assign
@@ -887,43 +787,6 @@ async fn keep_one_source(ctx: &Ctx, record: &DeploymentRecord) {
 
 /// `--same-source`: the files and settings must be production's, for deploying the same app again
 /// on a new runtime.
-/// Keeps the install's settings saying where Lambda allows less memory than a deployment asked
-/// for (`Settings::memory_limits`, which the dashboard shows): a region that gave less is noted,
-/// and one that gave more than its noted limit is taken off, AWS having raised it. A failure is
-/// only a warning.
-async fn note_memory_limits(ctx: &Ctx, settings: &state::Settings, asked: u32, got: &BTreeMap<String, u32>) {
-    if memory_limits_after(&settings.memory_limits, asked, got).is_none() {
-        return;
-    }
-    let saved = ctx
-        .store
-        .update::<state::Settings, _>(state::SETTINGS_KEY, |current| {
-            let mut s = current.unwrap_or_default();
-            if let Some(next) = memory_limits_after(&s.memory_limits, asked, got) {
-                s.memory_limits = next;
-            }
-            Ok(s)
-        })
-        .await;
-    if let Err(e) = saved {
-        warn(&format!("noting the account's memory limit in the install's settings: {e:#}"));
-    }
-}
-
-/// The noted memory limits after a publish that asked for `asked` MB and got `got` in each region,
-/// if they change.
-fn memory_limits_after(limits: &BTreeMap<String, u32>, asked: u32, got: &BTreeMap<String, u32>) -> Option<BTreeMap<String, u32>> {
-    let mut next = limits.clone();
-    for (region, &memory) in got {
-        if memory < asked {
-            next.insert(region.clone(), memory);
-        } else if next.get(region).is_some_and(|&limit| memory > limit) {
-            next.remove(region);
-        }
-    }
-    (next != *limits).then_some(next)
-}
-
 async fn same_as_production(ctx: &Ctx, dest: &Destination, build: &Build, (memory_mb, max_duration_s, concurrent): (u32, u64, bool)) -> Result<()> {
     let project = &dest.project;
     let production =
@@ -1023,12 +886,6 @@ fn now_secs() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
-/// A new token for a version whose code cache control takes (codecache.rs `ships`): a production
-/// Node app's, on the shared role or its own.
-fn code_cache_token(target: Target, runtime: &str, entry: &str) -> Option<(String, String)> {
-    crate::codecache::ships(target, runtime, entry).then(|| (orbit_common::codecache::TOKEN_ENV.to_owned(), orbit_common::random_hex(32)))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1056,33 +913,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn every_version_control_asks_for_its_code_cache_has_a_token_of_its_own() {
-        // On its own role too: it has no place of its own, but control asks it and ships its cache.
-        let (name, one) = code_cache_token(Target::Production, "nodejs24.x", "server.js").unwrap();
-        assert_eq!(name, orbit_common::codecache::TOKEN_ENV);
-        assert_eq!(one.len(), 64);
-        assert_ne!(code_cache_token(Target::Production, "nodejs24.x", "server.js").unwrap().1, one);
-        // Nothing asks these.
-        assert_eq!(code_cache_token(Target::Preview, "nodejs24.x", "server.js"), None);
-        assert_eq!(code_cache_token(Target::Production, "python3.13", "api/main.py"), None);
-    }
-
-    #[test]
-    fn notes_the_accounts_memory_limit_until_it_rises() {
-        let regions = |pairs: &[(&str, u32)]| pairs.iter().map(|(r, m)| ((*r).to_owned(), *m)).collect::<BTreeMap<_, _>>();
-        // A new account: 640 asked, 512 given.
-        let noted = memory_limits_after(&BTreeMap::new(), 640, &regions(&[("us-east-1", 512)])).unwrap();
-        assert_eq!(noted, regions(&[("us-east-1", 512)]));
-        // The same again changes nothing; less asked than the limit says nothing new either.
-        assert_eq!(memory_limits_after(&noted, 640, &regions(&[("us-east-1", 512)])), None);
-        assert_eq!(memory_limits_after(&noted, 256, &regions(&[("us-east-1", 256)])), None);
-        // AWS raised it: 640 given where 512 was the most.
-        assert_eq!(memory_limits_after(&noted, 640, &regions(&[("us-east-1", 640)])), Some(BTreeMap::new()));
-        // Another region's limit is its own.
-        assert_eq!(memory_limits_after(&noted, 1024, &regions(&[("us-west-2", 1024)])), None);
-    }
-
     /// The order a deploy, a push and a redeploy all take a function's memory, maxDuration and
     /// concurrent compute from: a flag, then vercel.json, then the project's settings (the
     /// dashboard's Functions page), then the defaults; a per-file function's floor lifts them.
@@ -1097,16 +927,16 @@ mod tests {
         assert_eq!(settings(&none, (None, None, None), None, Some(&project(None, None, None))), (DEFAULT_MEMORY_MB, DEFAULT_MAX_DURATION_S, true));
         // The project's settings.
         let saved = project(Some(1024), Some(60), Some(false));
-        assert_eq!(settings(&none, (None, None, None), None, Some(&saved)), (1024, 60, false));
+        assert_eq!(settings(&none, (None, None, None), None, Some(&saved)), (1024, 60, true));
         // vercel.json wins over them.
         assert_eq!(settings(&none, (Some(768), Some(30), Some(true)), None, Some(&saved)), (768, 30, true));
         // A flag wins over both.
         let flags = Options { memory: Some(3008), concurrent: Some(false), ..Default::default() };
-        assert_eq!(settings(&flags, (Some(768), None, Some(true)), None, Some(&saved)), (3008, 60, false));
+        assert_eq!(settings(&flags, (Some(768), None, Some(true)), None, Some(&saved)), (3008, 60, true));
         // A function that asks for more lifts the shared one, never lowers it.
         let floor = Floor { memory_mb: Some(1769), max_duration_s: Some(120) };
-        assert_eq!(settings(&none, (None, None, None), Some(floor), Some(&saved)), (1769, 120, false));
-        assert_eq!(settings(&none, (None, None, None), Some(Floor { memory_mb: Some(512), max_duration_s: None }), Some(&saved)), (1024, 60, false));
+        assert_eq!(settings(&none, (None, None, None), Some(floor), Some(&saved)), (1769, 120, true));
+        assert_eq!(settings(&none, (None, None, None), Some(Floor { memory_mb: Some(512), max_duration_s: None }), Some(&saved)), (1024, 60, true));
     }
 
     #[test]

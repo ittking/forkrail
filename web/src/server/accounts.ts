@@ -1,6 +1,6 @@
 /*
  * People, the install's team, its members and their sessions, in the dashboard's table
- * (`web-table.ts`; deploy/install/web.yaml).
+ * (`web-table.ts`; crates/server/src/setup.rs).
  *
  * An install has one team. It's made the first time one of the install's
  * owners signs in, and everyone who can sign in is a member of it with a role:

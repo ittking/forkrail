@@ -39,8 +39,6 @@ use hyper::body::Incoming;
 use hyper::service::service_fn;
 use hyper::{Method, Request, Response, StatusCode};
 use hyper_util::rt::TokioIo;
-use tokio::io::Interest;
-use tokio::io::unix::AsyncFd;
 use tokio::net::TcpListener;
 use tokio::sync::{Notify, OwnedSemaphorePermit, Semaphore, oneshot};
 use tracing::{debug, info, warn};
@@ -78,7 +76,7 @@ const CPU_EVERY: Duration = Duration::from_millis(500);
 const USED_EVERY: Duration = Duration::from_secs(60);
 /// How long the helper may take to be there at the start.
 const HELPER_WAIT: Duration = Duration::from_secs(20);
-/// The role of the dashboard's project (deploy/install/web.yaml).
+/// The role of the dashboard's project (deploy/server/setup.sh).
 const DASHBOARD_ROLE: &str = "orbit-dashboard";
 
 /// How long an app has until it listens: the runtime's own 9 s are for Lambda, which stops a start
@@ -761,8 +759,16 @@ async fn read(request: Request<Incoming>) -> Option<String> {
     Some(String::from_utf8_lossy(&body).into_owned())
 }
 
+// The dashboard and CLI also run tests on macOS, where no cgroup exists.
+#[cfg(all(test, not(target_os = "linux")))]
+async fn ended(_: u16) {
+    panic!("watching a cgroup requires Linux")
+}
+
+#[cfg(any(target_os = "linux", not(test)))]
 /// Resolves once box `slot` has no process left: the kernel says so on its group's events file.
 async fn ended(slot: u16) {
+    use tokio::io::{Interest, unix::AsyncFd};
     let path = format!("{}/cgroup.events", group(slot));
     let populated = || std::fs::read_to_string(&path).is_ok_and(|events| events.lines().any(|line| line == "populated 1"));
     let Ok(file) = std::fs::File::open(&path) else { return };

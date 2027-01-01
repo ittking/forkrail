@@ -20,8 +20,6 @@ __pycache__/
 /tools/image-check.py
 /test-apps/images/
 /docs/data/
-/deploy/aws/latency-test.sh
-/deploy/aws/latency/
 /tools/latency/
 /test-apps/vercel-latency/
 

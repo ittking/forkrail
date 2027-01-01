@@ -5,8 +5,8 @@
 //! - `state/files/<id>.json` in the home bucket: the store ([`Store`]): its name, access, its
 //!   tokens (their ids and labels: a token is made from its id with the key, and shown once, when
 //!   it's made) and the projects it's connected to.
-//! - The routing table's `files`: what the routers let in (its tokens, its access) and count its
-//!   spend toward, and `storage_host`, where they serve every store, named with the first store
+//! - The routing table's `files`: its tokens and access rules, and `storage_host`, where the server
+//!   serves every store, named with the first store
 //!   ([`storage_host`]).
 //! - Its files are in the install's bucket (`files/<id>/`), looked into, counted and deleted
 //!   through the routers' Blob API with control's own token ([`CONTROL_TOKEN`]), which works on a
@@ -383,12 +383,10 @@ struct Api {
 impl Api {
     async fn new(ctx: &Ctx, id: &str) -> Result<Self> {
         let routes = table(ctx).await?;
-        let at = host_of(&routes).context("Files has no address yet: make a store first")?;
+        host_of(&routes).context("Files has no address yet: make a store first")?;
         let key = token_key(ctx).await?;
-        let (base, host) = match crate::place::on_server() {
-            true => (format!("http://{HOST_ADDRESS}:{ROUTER_PORT}{}", wire::API_PATH), routes.storage_host),
-            false => (wire::api_url(&at), None),
-        };
+        let base = format!("http://{HOST_ADDRESS}:{ROUTER_PORT}{}", wire::API_PATH);
+        let host = routes.storage_host;
         Ok(Api { http: Http::new()?, base, host, auth: format!("Bearer {}", wire::rw_token(&key, id, CONTROL_TOKEN)) })
     }
 

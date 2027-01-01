@@ -1,31 +1,15 @@
-import { DOC_PAGES, type DocCategory } from './data/docs'
+import { DOC_PAGES } from './data/docs'
 import { COMPARISONS } from './data/comparisons'
 import { FRAMEWORK_GUIDES } from './data/frameworks'
 import labels from './zh/ui.json' with { type: 'json' }
 
-import deploy from './zh/deploy.json' with { type: 'json' }
-import functions from './zh/functions.json' with { type: 'json' }
+import docs from './zh/vps-docs.json' with { type: 'json' }
 import guides from './zh/guides.json' with { type: 'json' }
-import routing from './zh/routing.json' with { type: 'json' }
-import security from './zh/security.json' with { type: 'json' }
-import start from './zh/start.json' with { type: 'json' }
 
-// Use exact source messages so a changed paragraph falls back to its current English
-// wording rather than showing an obsolete translation. No position-dependent lookups.
+// Exact source messages keep translations independent of page and section order.
 type Dictionary = Record<string, string>
-const byCategory: Record<DocCategory, Dictionary> = {
-  'Get started': start,
-  Deploy: deploy,
-  Functions: functions,
-  'Routing and caching': routing,
-  Monitor: functions,
-  'Security and team': security,
-  'On your own server': security,
-  Reference: routing,
-}
-const overrides: Record<string, Dictionary> = { drains: security, storage: start }
 const chinese = new Map(Object.entries(labels))
-for (const dictionary of new Set([guides, ...Object.values(byCategory)])) {
+for (const dictionary of [guides, docs]) {
   for (const [source, translation] of Object.entries(dictionary)) {
     if (!chinese.has(source)) chinese.set(source, translation)
   }
@@ -66,7 +50,7 @@ let translated: typeof english | undefined
 export function siteContent(language: string) {
   if (language !== 'zh-CN') return english
   return translated ??= {
-    DOC_PAGES: DOC_PAGES.map(page => translate(page, overrides[page.slug] ?? byCategory[page.category])),
+    DOC_PAGES: DOC_PAGES.map(page => translate(page, docs)),
     COMPARISONS: COMPARISONS.map(item => ({ ...translate(item, guides), name: siteText(item.name) })),
     FRAMEWORK_GUIDES: translate(FRAMEWORK_GUIDES, guides),
   }

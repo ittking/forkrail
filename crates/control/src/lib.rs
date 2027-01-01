@@ -1,14 +1,6 @@
-//! `orbit-control`: the install's control function. The dashboard asks it to change things
-//! (promote, roll back, redeploy, a project's function settings, its env vars) and to read a
-//! deployment's files, and it does them with the same code as the CLI (the `orbit_cli` library),
-//! under its own narrow role (deploy/install/control.yaml).
-//!
-//! Nothing reaches it but an IAM-signed Lambda Invoke: it has no URL, and its resource policy lets
-//! in only the dashboard's role (and the account's administrators, through IAM). It does a fixed
-//! list of things, so a dashboard that went wrong can press the dashboard's buttons and nothing
-//! else: it can't name a role for a function, read a production or preview value back, or reach
-//! outside orbit's own projects. Env var values come in, go to SSM, and are never logged; only
-//! Development's, which no deployment uses, are returned (`env_pull`, for `orbit env pull`).
+//! Orbit's control service runs inside orbit-server. It accepts actions from the local
+//! control and dashboard roles, then checks team permissions and project scope.
+//! Secrets remain in the local parameter store and never enter audit logs.
 //!
 //! An invocation is one JSON object, `{"action": "...", "actor": "who asked", ...}`, answered with
 //! `{"ok": true, "result": ...}` or `{"ok": false, "error": "...", "code": ...}`.
@@ -53,7 +45,6 @@ use orbit_cli::domains::{self, DomainsOp};
 use orbit_cli::purge::{self, CacheOp};
 use orbit_cli::schedules::{self, SchedulesOp};
 use orbit_cli::protection::{self, ProtectionOp};
-use orbit_cli::spend::{self, SpendOp};
 use orbit_cli::skew;
 use orbit_cli::firewall::{self, FirewallOp};
 use orbit_cli::retention::{self, RetentionOp};
@@ -382,11 +373,6 @@ enum Request {
         #[serde(flatten)]
         op: ProtectionOp,
     },
-    /// Spend protection (spend.rs): the install's budget, projects' own, pauses and resumes.
-    Spend {
-        #[serde(flatten)]
-        op: SpendOp,
-    },
     /// A project's queue messages given up on (queues.rs): list, send again.
     Queues {
         #[serde(flatten)]
@@ -427,7 +413,7 @@ enum Request {
     },
     /// How long deployments are kept (retention.rs): look, a dry run, change a project's policy or
     /// the install's default, run it now, restore a deleted deployment. EventBridge Scheduler asks
-    /// for `sweep` once a day (deploy/install/retention.yaml).
+    /// for `sweep` once a day (crates/server/src/functions.rs).
     Retention {
         #[serde(flatten)]
         op: RetentionOp,
@@ -450,7 +436,7 @@ enum Request {
     },
     /// Whether the function answers, and for which install.
     Ping,
-    /// The install's upgrader (deploy/install/upgrade.yaml), started for an owner: `start` to a
+    /// The install's upgrader (crates/server/src/functions.rs), started for an owner: `start` to a
     /// newer signed release (`to`), `back` to the release before, `continue` a run that stopped
     /// (`run`), `check` for a newer release now. It runs by itself; the dashboard follows
     /// state/upgrade.json.
@@ -484,9 +470,6 @@ fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Optio
     Option::<T>::deserialize(d).map(Some)
 }
 
-/// Answering one request from a terminal (`--once`), whose stdout is the answer alone: the audit
-/// line goes to stderr.
-pub static ONCE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 static GITHUB: tokio::sync::Mutex<Option<(Instant, Arc<Api>)>> = tokio::sync::Mutex::const_new(None);
 
@@ -502,59 +485,6 @@ async fn github(ctx: &Ctx) -> Result<Arc<Api>> {
     let api = Arc::new(Api::connect(ctx).await?);
     *kept = Some((Instant::now(), api.clone()));
     Ok(api)
-}
-
-/// A router found a project's budget reached (crates/router/src/budgets.rs): the pause is recorded,
-/// so only a person resumes it, and the function's reserved concurrency set to 0 in every region,
-/// so Lambda refuses its invocations whatever asks. Both routers say so; the second changes
-/// nothing. A record that fails comes back (`batchItemFailures`) to be tried again.
-async fn spend_paused(ctx: &Ctx, records: &[Value], started: Instant) -> Value {
-    let mut failed = Vec::new();
-    for record in records {
-        let id = record.get("messageId").and_then(Value::as_str).unwrap_or_default().to_owned();
-        let event: Value = record.get("body").and_then(Value::as_str).and_then(|b| serde_json::from_str(b).ok()).unwrap_or_default();
-        let payload = &event["payload"];
-        // An app purged everything of its project while it ran (the router's `edge_cache.rs`):
-        // what CloudFront stored of the project goes too. Nothing of the table's changes.
-        if let (Some("edge.purge"), Some(project)) = (event["type"].as_str(), payload["project"].as_str()) {
-            let about = json!({"project": project});
-            let dropped = match orbit_cli::deploy::check_project(project) {
-                Ok(()) => orbit_cli::edge::drop_projects(ctx, &[project.to_owned()].into()).await,
-                Err(e) => Err(e),
-            };
-            match dropped {
-                Ok(()) => log("edge_purge", Some("router"), &about, Ok(()), started),
-                // Not sent back to the queue: the copies run out by themselves, and a call that
-                // keeps failing would be made again and again.
-                Err(e) => log("edge_purge", Some("router"), &about, Err(&format!("{e:#}")), started),
-            }
-            continue;
-        }
-        let op = match (event["type"].as_str(), payload["project"].as_str(), payload["reason"].as_str()) {
-            (Some("spend.paused"), Some(project), Some(reason)) => SpendOp::Paused {
-                project: project.to_owned(),
-                reason: reason.to_owned(),
-                reserved: payload["reserved"].as_u64().and_then(|n| u32::try_from(n).ok()),
-            },
-            (Some("spend.month_end"), ..) if payload["month"].is_u64() && payload["spentN"].is_i64() => SpendOp::MonthEnd {
-                month: payload["month"].as_u64().unwrap_or_default() as u32,
-                spent_n: payload["spentN"].as_i64().unwrap_or_default(),
-            },
-            _ => {
-                log("spend_event", Some("router"), &json!({"id": id}), Err("not a spend event"), started);
-                continue;
-            }
-        };
-        let about = about(&Request::Spend { op: op.clone() });
-        match spend::run(ctx, op).await {
-            Ok(_) => log("spend_paused", Some("router"), &about, Ok(()), started),
-            Err(e) => {
-                log("spend_paused", Some("router"), &about, Err(&format!("{e:#}")), started);
-                failed.push(json!({"itemIdentifier": id}));
-            }
-        }
-    }
-    json!({"batchItemFailures": failed})
 }
 
 /// What control sends itself for later, in one queue: looks at builds under way (the CLI's
@@ -594,14 +524,12 @@ async fn sent_for_later(ctx: &Ctx, records: &[Value], request: &str, started: In
 pub async fn handle(ctx: &Ctx, payload: Value, request: &str) -> Value {
     let started = Instant::now();
     if let Some(records) = payload.get("Records").and_then(Value::as_array) {
-        // SQS: the routers' spend pauses (ORBIT_SPEND_QUEUE), what control sent itself for
-        // later; SNS: builds' ends.
         let first = |key: &str| records.first().and_then(|r| r.get(key)).and_then(Value::as_str);
         if first("eventSource") == Some("aws:sqs") {
             if first("eventSourceARN").and_then(|arn| arn.rsplit(':').next()) == Some(orbit_common::codecache::QUEUE) {
                 return sent_for_later(ctx, records, request, started).await;
             }
-            return spend_paused(ctx, records, started).await;
+            return json!({"ok": false, "code": "unknown_queue"});
         }
         return builds_ended(ctx, records, request, started).await;
     }
@@ -684,7 +612,7 @@ async fn run(ctx: &Ctx, request: Request, actor: Option<&str>, via: Via) -> Resu
             let skew = skew::get(ctx, &project).await?;
             let keep = orbit_cli::warm::keep_view(orbit_cli::warm::keep_get(ctx, &project).await?);
             let analytics = orbit_cli::web_analytics::get(ctx, &project).await?;
-            let busy = if orbit_cli::place::on_server() { Some(orbit_cli::busy::get(ctx, &project).await?) } else { None };
+            let busy = Some(orbit_cli::busy::get(ctx, &project).await?);
             json!({
                 "project": p.name, "memory_mb": p.memory_mb, "max_duration_s": p.max_duration_s, "concurrent": p.concurrent, "max_inflight": p.max_inflight, "copies": p.max_workers, "disk_gb": p.disk_gb, "busy": busy, "framework": p.framework,
                 "build_command": p.build_command, "install_command": p.install_command, "output_directory": p.output_directory,
@@ -711,7 +639,6 @@ async fn run(ctx: &Ctx, request: Request, actor: Option<&str>, via: Via) -> Resu
         Request::Schedules { op } => schedules::run(ctx, op, actor).await?,
         Request::Cache { op } => purge::run(ctx, op, actor).await?,
         Request::Protection { op } => protection::run(ctx, op).await?,
-        Request::Spend { op } => json!(spend::run(ctx, op).await?),
         Request::Queues { op } => queues::run(ctx, op, actor).await?,
         Request::Workflows { op } => workflows::ask(ctx, op, actor).await?,
         Request::Drains { op } => drains::run(ctx, op, actor).await?,
@@ -794,7 +721,7 @@ async fn run(ctx: &Ctx, request: Request, actor: Option<&str>, via: Via) -> Resu
     })
 }
 
-/// With the daily sweep (deploy/install/retention.yaml): Files' expired files deleted, and
+/// With the daily sweep (crates/server/src/functions.rs): Files' expired files deleted, and
 /// connections left to projects that no longer exist let go of (connections.rs). Neither stops the
 /// sweep; each says what went wrong in the log.
 async fn daily_stores(ctx: &Ctx) {
@@ -1008,13 +935,6 @@ fn allowed(role: &str, request: &Request, target: Option<Target>) -> Result<(), 
         Schedules { op } if !op.changes() => return Ok(()),
         Cache { op } if !op.changes() => return Ok(()),
         Protection { op } if !op.changes() => return Ok(()),
-        // Budgets are anyone's to see; only a router says one was reached, and only owners change
-        // what the install may spend or pause and resume it.
-        Spend { op } if !op.changes() => return Ok(()),
-        Spend { op: SpendOp::Paused { .. } | SpendOp::MonthEnd { .. } | SpendOp::Build { .. } } => {
-            return Err("only a router or the builders say a budget was reached, a month ended or a build cost".to_owned());
-        }
-        Spend { .. } if role != "owner" => return Err("what the install may spend, and pausing or resuming for it, is an owner's to change".to_owned()),
         Firewall { op, .. } if !op.changes() => return Ok(()),
         Queues { op } if !op.changes() => return Ok(()),
         DeployHooks { op } if !op.changes() => return Ok(()),
@@ -1069,7 +989,6 @@ fn allowed(role: &str, request: &Request, target: Option<Target>) -> Result<(), 
                 Protection { op: ProtectionOp::ShareRevoke { .. } } => Ok(()),
                 Protection { .. } => Err("a developer deploys previews: who may open them is a member's to change".to_owned()),
                 Firewall { .. } => Err("a developer deploys previews: the firewall stands in front of production too, so it's a member's to change".to_owned()),
-                Spend { .. } => Err("what the install may spend is an owner's to change".to_owned()),
                 // Production's messages as much as previews'.
                 Queues { .. } => Err("a developer deploys previews: queue messages are production's too, so sending them again is a member's".to_owned()),
                 // Production's runs as much as previews'.
@@ -1145,7 +1064,6 @@ fn about(request: &Request) -> Value {
         Request::Schedules { op } => json!({"op": op.name(), "project": op.project(), "key": op.key()}),
         Request::Cache { op } => json!({"op": op.name(), "project": op.project()}),
         Request::Protection { op } => json!({"op": op.name(), "project": op.project()}),
-        Request::Spend { op } => json!({"op": op.name(), "projects": op.projects()}),
         // Never a message.
         Request::Queues { op } => json!({"op": op.name(), "project": op.project(), "topic": op.topic()}),
         Request::Workflows { op } => json!({"op": op.name(), "project": op.project(), "run": op.run()}),
@@ -1172,7 +1090,7 @@ fn about(request: &Request) -> Value {
 /// (crates/server/src/functions.rs).
 async fn upgrade(ctx: &Ctx, op: UpgradeOp, to: Option<String>, run: Option<String>, actor: Option<&str>) -> Result<Value> {
     use orbit_cli::install::upgrade::{check_server, is_version};
-    if orbit_cli::place::on_server() && op == UpgradeOp::Check {
+    if op == UpgradeOp::Check {
         return check_server(ctx).await;
     }
     let to = match op {
@@ -1192,7 +1110,7 @@ async fn upgrade(ctx: &Ctx, op: UpgradeOp, to: Option<String>, run: Option<Strin
     let event = json!({"op": op, "to": to, "run": run, "by": actor.unwrap_or("an owner")});
     let lambda = aws_sdk_lambda::Client::new(&ctx.config);
     // On a server it answers once the upgrade runs, or says why it doesn't.
-    let how = if orbit_cli::place::on_server() { InvocationType::RequestResponse } else { InvocationType::Event };
+    let how = InvocationType::RequestResponse;
     let answer = lambda
         .invoke()
         .function_name(orbit_common::install::UPGRADER_FUNCTION)
@@ -1267,11 +1185,7 @@ fn log(action: &str, actor: Option<&str>, about: &Value, outcome: Result<(), &st
         "error": outcome.err(),
         "ms": started.elapsed().as_millis() as u64,
     });
-    if ONCE.load(std::sync::atomic::Ordering::Relaxed) {
-        eprintln!("{line}");
-    } else {
-        println!("{line}");
-    }
+    println!("{line}");
 }
 
 #[cfg(test)]
@@ -1581,19 +1495,6 @@ mod tests {
         let secret = json!({"action": "protection", "op": "bypass_add", "project": "p", "hash": "ab".repeat(32), "secret": "never-logged"});
         let said = super::about(&parse(secret)).to_string();
         assert!(said.contains("bypass_add") && !said.contains("never-logged"), "{said}");
-
-        // Spend: anyone looks; only owners change budgets or pause and resume; nobody says a
-        // budget was reached but a router (its events).
-        let get = json!({"action": "spend", "op": "get"});
-        let budget = json!({"action": "spend", "op": "set_install", "dollars": 20.0});
-        let resume = json!({"action": "spend", "op": "resume", "keep": ["a"]});
-        assert!(matches!(parse(resume.clone()), Request::Spend { op: SpendOp::Resume { projects: None, .. } }));
-        assert!(may("viewer", get.clone(), None) && may("developer", get, None));
-        for role in ["viewer", "developer", "member"] {
-            assert!(!may(role, budget.clone(), None) && !may(role, resume.clone(), None), "{role}");
-        }
-        assert!(may("owner", budget, None) && may("owner", resume, None));
-        assert!(!may("owner", json!({"action": "spend", "op": "paused", "project": "p", "reason": "project_budget"}), None));
 
         // A developer: previews and their env vars, never production or the project itself.
         assert!(may("developer", deploy(false), None));

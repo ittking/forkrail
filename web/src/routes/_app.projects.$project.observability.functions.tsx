@@ -4,7 +4,6 @@ import { FunctionsTab } from '#/components/obs-functions'
 import { useObsRange } from '#/components/observability-tabs'
 import { projectTitle } from '#/components/project-name'
 import { q } from '#/lib/api'
-import { say } from '#/lib/place'
 
 /** A project's Observability: Functions. */
 export const Route = createFileRoute('/_app/projects/$project/observability/functions')({
@@ -13,7 +12,7 @@ export const Route = createFileRoute('/_app/projects/$project/observability/func
     void context.queryClient.prefetchQuery(q.functionStats(params.project, deps.range))
     void context.queryClient.prefetchQuery(q.starts(params.project, deps.range))
   },
-  head: ({ params, matches }) => ({ meta: [{ title: `${say('Functions', 'App')} – Observability – ${projectTitle(matches, params.project)} – orbit` }] }),
+  head: ({ params, matches }) => ({ meta: [{ title: `App – Observability – ${projectTitle(matches, params.project)} – orbit` }] }),
   component: ProjectTab,
 })
 

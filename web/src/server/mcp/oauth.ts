@@ -17,7 +17,7 @@
  * A grant is the person: every use reads their membership and role again, so leaving the team, or
  * a changed role, applies to their apps at once. One from before they joined (removed, then added
  * again) counts for nothing. An owner's app works as a member: what's an owner's alone (who's in
- * the team, what it may spend, the dashboard's own code) is never an app's to change, however it's
+ * the team, the dashboard's own code) is never an app's to change, however it's
  * talked into it. Grants are listed on the Account page and under Agents & CLI, where
  * they can be ended. Only hashes of codes and tokens are stored.
  */
@@ -68,7 +68,7 @@ export function issuerOf(request: Request): string {
   const url = new URL(request.url)
   const named = (request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? url.host).toLowerCase()
   const host = /^[a-z0-9.-]+(:\d{1,5})?$/.test(named) ? named : url.host
-  const proto = process.env.AWS_LAMBDA_FUNCTION_NAME ? 'https' : (request.headers.get('x-forwarded-proto') ?? url.protocol.replace(':', ''))
+  const proto = request.headers.get('x-forwarded-proto') ?? url.protocol.replace(':', '')
   return `${proto === 'https' ? 'https' : 'http'}://${host}`
 }
 

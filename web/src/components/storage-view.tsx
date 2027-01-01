@@ -23,10 +23,9 @@ import { q } from '#/lib/api'
 import type { DbLink, DbPartner } from '#/lib/databases'
 import type { FilesAccess } from '#/lib/files'
 import { ago, useNow } from '#/lib/format'
-import { onServer } from '#/lib/place'
 import { changesProjects, membersOnly, useRole } from '#/lib/roles'
 
-type Row = { kind: StoreKind; id: string; name: string; projects: string[]; at: string; paused?: boolean; access?: FilesAccess; by?: string; partner?: DbPartner }
+type Row = { kind: StoreKind; id: string; name: string; projects: string[]; at: string; access?: FilesAccess; by?: string; partner?: DbPartner }
 
 /** What's being made: the chooser, one of the install's own stores, or a database at a provider (`back` to the chooser). */
 type Making = null | 'choose' | 'files' | 'edge-config' | { partner: DbPartner; back: boolean }
@@ -41,7 +40,7 @@ export function StorageList() {
   const may = changesProjects(role)
   const [creating, setCreating] = useState<Making>(null)
   const rows: Row[] = [
-    ...files.stores.map((s): Row => ({ kind: 'files', id: s.id, name: s.name, projects: s.projects.map((c) => c.project), at: s.createdAt, paused: s.paused, access: s.access })),
+    ...files.stores.map((s): Row => ({ kind: 'files', id: s.id, name: s.name, projects: s.projects.map((c) => c.project), at: s.createdAt, access: s.access })),
     ...ec.stores.map((s): Row => ({ kind: 'edge-config', id: s.id, name: s.name, projects: s.projects.map((c) => c.project), at: s.updatedAt })),
     ...dbs.databases.map((d): Row => ({ kind: d.kind, id: d.id, name: d.name, projects: d.projects.map((c) => c.project), at: d.createdAt, by: runBy(d, t), partner: d.partner })),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
@@ -113,7 +112,7 @@ export function StorageList() {
                     </span>
                   </td>
                   <td className="px-3 py-3">
-                    <StoreStatus paused={r.paused} />
+                    <StoreStatus />
                   </td>
                   <td className="px-3 py-3 max-sm:hidden">
                     {r.projects.length === 0 ? (
@@ -175,7 +174,7 @@ function CreateStoreDialog({ links, onChoose, onClose }: { links: DbLink[]; onCh
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{t('storage.create')}</DialogTitle>
-          <DialogDescription>{t(onServer ? 'storage.createStoreServerHint' : 'storage.createStoreInstallHint')}</DialogDescription>
+          <DialogDescription>{t('storage.createStoreServerHint')}</DialogDescription>
         </DialogHeader>
         <section>
           <h3 className="mb-2 text-xs font-medium text-muted-foreground">{t('nav.storage')}</h3>

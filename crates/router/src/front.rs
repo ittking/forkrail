@@ -26,14 +26,14 @@
 //! again once a day.
 
 use std::net::{IpAddr, SocketAddr};
-use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
-use orbit_common::firewall::{Cidr, IpSet};
+use orbit_common::firewall::IpSet;
+#[cfg(test)]
+use orbit_common::firewall::Cidr;
 use hyper::header::{HOST, HeaderValue, USER_AGENT};
 use hyper::{Request, Uri};
-use tracing::{info, warn};
 
 /// The secret CloudFront sends as a custom origin header.
 pub const SECRET_HEADER: &str = "x-orbit-origin-secret";
@@ -56,14 +56,8 @@ pub const EDGE_ID: &str = "x-amz-cf-id";
 /// distribution can ask for (300 s), so CloudFront is always the one that closes it.
 pub const IDLE: Duration = Duration::from_secs(310);
 /// The shortest secret taken.
+#[cfg(test)]
 const MIN_SECRET: usize = 32;
-
-pub const RANGES_URL: &str = "https://ip-ranges.amazonaws.com/ip-ranges.json";
-const FILE: &str = "cloudfront.json";
-const EVERY: Duration = Duration::from_secs(24 * 3600);
-const RETRY: Duration = Duration::from_secs(3600);
-/// `ip-ranges.json` is 2.8 MB (December 2026) and grows.
-const MAX_BYTES: usize = 32 << 20;
 
 /// What a request through CloudFront says of its viewer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,6 +81,7 @@ pub struct Front {
 
 impl Front {
     /// On, with `secret`; None if it's too short to be one.
+    #[cfg(test)]
     pub fn new(secret: &str) -> Option<Self> {
         let secret = secret.trim();
         (secret.len() >= MIN_SECRET && secret.bytes().all(|b| b.is_ascii_graphic())).then(|| Self { secret: Some(secret.as_bytes().to_vec()), edges: RwLock::default() })
@@ -172,6 +167,7 @@ impl Front {
         Some(Viewer { addr, edge_id })
     }
 
+    #[cfg(test)]
     fn install(&self, ranges: &[String]) -> usize {
         let mut set = IpSet::default();
         let mut n = 0;
@@ -181,47 +177,6 @@ impl Front {
         }
         *self.edges.write().unwrap() = Arc::new(set);
         n
-    }
-
-    /// Keep CloudFront's origin-facing ranges until the router exits: the saved copy first, then
-    /// fresh ones every day.
-    pub async fn follow(self: Arc<Self>, dir: PathBuf) {
-        if !self.enabled() {
-            return;
-        }
-        let path = dir.join(FILE);
-        let saved: Vec<String> = std::fs::read(&path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-        if !saved.is_empty() {
-            let n = self.install(&saved);
-            info!(ranges = n, "CloudFront's addresses from the saved copy");
-            let age = std::fs::metadata(&path).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
-            if let Some(age) = age.filter(|a| *a < EVERY) {
-                tokio::time::sleep(EVERY - age).await;
-            }
-        }
-        let client = match crate::bots::https_client() {
-            Ok(client) => client,
-            Err(e) => {
-                warn!(error = %e, "no HTTPS client for CloudFront's addresses; the secret alone says a request is CloudFront's");
-                return;
-            }
-        };
-        loop {
-            let got = crate::bots::fetch(&client, RANGES_URL, MAX_BYTES).await.and_then(|body| origin_facing(&body));
-            let wait = match got {
-                Ok(ranges) => {
-                    let n = self.install(&ranges);
-                    save(&path, &ranges);
-                    info!(ranges = n, "CloudFront's addresses updated");
-                    EVERY
-                }
-                Err(e) => {
-                    warn!(error = %e, "CloudFront's addresses not updated; keeping the last");
-                    RETRY
-                }
-            };
-            tokio::time::sleep(wait).await;
-        }
     }
 }
 
@@ -264,39 +219,6 @@ pub(crate) fn set_host<B>(req: &mut Request<B>, host: &str) {
     req.headers_mut().insert(HOST, value);
 }
 
-/// The `CLOUDFRONT_ORIGIN_FACING` ranges in `ip-ranges.json`.
-fn origin_facing(body: &[u8]) -> Result<Vec<String>, String> {
-    let v: serde_json::Value = serde_json::from_slice(body).map_err(|e| format!("not JSON: {e}"))?;
-    let mut out = Vec::new();
-    for (list, key) in [("prefixes", "ip_prefix"), ("ipv6_prefixes", "ipv6_prefix")] {
-        for p in v.get(list).and_then(|l| l.as_array()).into_iter().flatten() {
-            if p.get("service").and_then(|s| s.as_str()) == Some("CLOUDFRONT_ORIGIN_FACING")
-                && let Some(c) = p.get(key).and_then(|c| c.as_str())
-                && Cidr::parse(c).is_ok()
-            {
-                out.push(c.to_owned());
-            }
-        }
-    }
-    out.sort();
-    out.dedup();
-    if out.is_empty() {
-        return Err("no CLOUDFRONT_ORIGIN_FACING ranges".into());
-    }
-    Ok(out)
-}
-
-fn save(path: &Path, ranges: &[String]) {
-    let Some(dir) = path.parent() else { return };
-    let tmp = dir.join(format!(".{FILE}.{}", std::process::id()));
-    let written = std::fs::create_dir_all(dir).and_then(|_| std::fs::write(&tmp, serde_json::to_vec(ranges).unwrap_or_default())).and_then(|_| std::fs::rename(&tmp, path));
-    if let Err(e) = written {
-        std::fs::remove_file(&tmp).ok();
-        warn!(path = %path.display(), error = %e, "couldn't keep CloudFront's addresses on disk");
-    }
-}
-
-/// Compares secrets without stopping at the first difference.
 fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
@@ -493,17 +415,4 @@ mod tests {
         assert!(!valid_ja4("t13d<script>"));
     }
 
-    #[test]
-    fn reads_aws_published_ranges() {
-        let body = br#"{"syncToken":"1","prefixes":[{"ip_prefix":"130.176.88.0/21","region":"GLOBAL","service":"CLOUDFRONT_ORIGIN_FACING"},{"ip_prefix":"3.5.140.0/22","region":"ap-northeast-2","service":"AMAZON"},{"ip_prefix":"13.32.0.0/15","service":"CLOUDFRONT"}],
-            "ipv6_prefixes":[{"ipv6_prefix":"2600:9000:1000::/36","service":"CLOUDFRONT_ORIGIN_FACING"}]}"#;
-        assert_eq!(origin_facing(body).unwrap(), vec!["130.176.88.0/21", "2600:9000:1000::/36"]);
-        assert!(origin_facing(br#"{"prefixes":[]}"#).is_err());
-        assert!(origin_facing(b"<html>").is_err());
-        let dir = std::env::temp_dir().join(format!("orbit-front-{}", orbit_common::random_hex(4)));
-        save(&dir.join(FILE), &["130.176.88.0/21".to_owned()]);
-        let back: Vec<String> = serde_json::from_slice(&std::fs::read(dir.join(FILE)).unwrap()).unwrap();
-        assert_eq!(back, vec!["130.176.88.0/21"]);
-        std::fs::remove_dir_all(dir).ok();
-    }
 }

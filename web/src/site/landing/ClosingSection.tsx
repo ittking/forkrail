@@ -13,10 +13,10 @@ export function ClosingSection() {
       <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
         <div className="lg:col-span-8">
           <h2 className="font-statement text-[clamp(2.1rem,4.4vw,3.4rem)] leading-[1.06] text-foreground">
-            {tx("Stop renting your platform.")}
+            {tx("Put your VPS to work.")}
           </h2>
           <p className="mt-5 max-w-[50ch] text-base leading-relaxed text-muted-foreground sm:text-[17px]">
-            {tx("Keep the workflow your team already knows and run it on AWS infrastructure you own. Free and open source.")}
+            {tx("Install Orbit on an Ubuntu VPS and keep deployments, logs and resource monitoring in one place.")}
           </p>
           <InstallActions
             className="mt-8"

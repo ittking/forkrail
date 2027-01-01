@@ -5,11 +5,11 @@ export const REFERENCE_PAGES: DocPage[] = [
     slug: 'cli',
     category: 'Reference',
     title: 'CLI reference',
-    seoTitle: 'orbit CLI reference: every command',
+    seoTitle: "Orbit CLI reference for VPS installations",
     summary:
-      'Every `orbit` command, grouped by what it’s for. Run `orbit help COMMAND` for a command’s full options.',
+      "Common Orbit CLI commands for your VPS. Run `orbit help COMMAND` for a command’s full options.",
     description:
-      'Reference for every orbit CLI command: deploy, promote, rollback, env, domains, logs, firewall, protection, spend, cache and install, with their flags.',
+      "Deploy projects, configure domains and storage, inspect logs and administer an Orbit VPS from the terminal.",
     sections: [
       {
         id: 'install-the-cli',
@@ -35,17 +35,14 @@ export const REFERENCE_PAGES: DocPage[] = [
             type: 'table',
             headers: ['Option', 'Does'],
             rows: [
-              ['`--profile NAME`', 'The AWS profile to use. Defaults to `AWS_PROFILE`, then the one `orbit link` saved, then the AWS SDK’s default.'],
-              ['`--region REGION`', 'The install’s home region. Defaults to `ORBIT_HOME_REGION`, then the saved one, then `us-east-1`.'],
-              ['`--aws`', 'Use this machine’s AWS credentials even though the terminal is signed in. `ORBIT_AWS=1` does the same.'],
-              ['`--json`', 'Answer in JSON on stdout, for scripts and [coding agents](/docs/agents#json). Errors too, with exit code 1.'],
+              ['`--json`', "Write JSON to stdout for scripts and [coding agents](/docs/agents#json), where the command supports it. A failure exits with code 1."],
               ['`-h`, `--help`', 'Show a command’s options.'],
               ['`-V`, `--version`', 'Show the CLI’s version.'],
             ],
           },
           {
             type: 'p',
-            text: 'A terminal works in one of two ways: **signed in** (`orbit login`), acting as a team member with their role, or with the install’s **AWS credentials**, as its administrator. Signed-in commands go through the dashboard and need no AWS access.',
+            text: "Use `orbit login` with your VPS console URL to run supported commands as a team member. Server administration commands require root on the VPS.",
           },
         ],
       },
@@ -67,7 +64,6 @@ export const REFERENCE_PAGES: DocPage[] = [
               ['`orbit rm ID`', 'Remove a deployment that isn’t production. `rm --project NAME` deletes a whole project.'],
               ['`orbit retention`', 'How long deployments are kept: `show`, `set`, `sweep`.'],
               ['`orbit restore ID`', 'Bring a deleted deployment back, within 30 days.'],
-              ['`orbit build DIR --out OUT`, `orbit publish OUT`', 'Build without publishing, then publish that build.'],
               ['`orbit curl URL -- ARGS`', 'curl a protected deployment as a team member.'],
             ],
           },
@@ -78,13 +74,10 @@ export const REFERENCE_PAGES: DocPage[] = [
             rows: [
               ['`--prod`', 'Deploy to production.'],
               ['`--project NAME`', 'The project. Defaults to the folder’s name.'],
-              ['`--memory MB`', 'Memory for this deployment only (128 to 10,240).'],
-              ['`--concurrent true|false`', 'Concurrent compute for this deployment only.'],
+              ['`--memory MB`', "Memory for this deployment only, subject to the VPS’s capacity."],
               ['`--skip-domain`', 'With `--prod`: build production but leave your domains on the current deployment (a staged release).'],
               ['`--no-cache`', 'Build without the build cache.'],
               ['`--no-wait`', 'Answer once the build has started, with the deployment’s ID, instead of following it.'],
-              ['`--local`', 'Build on this machine instead of the install’s builder (needs AWS credentials).'],
-              ['`--prebuilt`', 'Deploy a framework’s existing build output.'],
             ],
           },
         ],
@@ -98,9 +91,6 @@ export const REFERENCE_PAGES: DocPage[] = [
             headers: ['Command', 'Does'],
             rows: [
               ['`orbit project NAME`', 'Show a project’s settings, or change them with the options below.'],
-              ['`orbit limits NAME`', 'Show or set `--max-workers N` (1 to 1,000, or `default`). Applies within seconds.'],
-              ['`orbit regions`', 'Router regions and where functions run: `ls`, `add`, `rm`, `setup`, `copy`.'],
-              ['`orbit link`', 'Check the account has an install, and save the profile and region for later commands.'],
             ],
           },
           { type: 'h3', id: 'project-options', text: 'project options' },
@@ -109,14 +99,9 @@ export const REFERENCE_PAGES: DocPage[] = [
             headers: ['Option', 'Does'],
             rows: [
               ['`--memory MB`, `--max-duration S`', 'Function memory and timeout. `default` clears one.'],
-              ['`--concurrent true|false`', 'Concurrent compute (alias `--fluid`).'],
-              ['`--max-inflight N`', 'Max requests per instance: how many requests share one worker, 2 to 50. Not a limit on the project: workers still scale out.'],
-              ['`--keep-warm N|auto`', 'Environments kept warm per region (0 to 20).'],
-              ['`--regions LIST`', 'Function regions, comma-separated.'],
-              ['`--role ROLE`', 'The IAM role functions run as, by name or ARN; `default` for the shared one.'],
               ['`--framework NAME`', 'The framework preset.'],
               ['`--build-command`, `--install-command`, `--output-directory`', 'How it’s built and which folder is served, in place of the preset’s own. `default` clears one; an empty command runs nothing.'],
-              ['`--auto-assign-domains on|off`', 'Whether production deploys move your domains (off for staged releases).'],
+              ["`--auto-assign-domains true|false`", 'Whether production deploys move your domains (off for staged releases).'],
               ['`--skew-protection on|off`', 'Skew protection, with `--skew-max-age`, `--skew-threshold`, `--skew-allowed-domains`.'],
               ['`--analytics on|off`', 'Web Analytics.'],
               ['`--rename NEW`', 'Rename the project.'],
@@ -141,7 +126,7 @@ export const REFERENCE_PAGES: DocPage[] = [
               ['`orbit deploy-hooks ls|create|rm`', 'Secret URLs that build a branch. `create --branch BRANCH`.'],
               ['`orbit git setup|status|repos|connect|disconnect|deploy`', 'The install’s GitHub App, and connecting a project to a repository.'],
               ['`orbit db link neon|supabase|prisma|upstash|turso`', 'Link your own account at a database provider, with a key made there (read from stdin). `unlink` forgets it.'],
-              ['`orbit db create postgres|redis|sqlite NAME --partner P`', 'Make a database in that account, nearest `--near REGION` (the install’s region by default). `--url` adds one you run elsewhere.'],
+              ['`orbit db create postgres|redis|sqlite NAME --partner P`', "Create a database in the linked provider account. Use `--url` to add one you already run."],
               ['`orbit db ls|show|url|connect|disconnect|rename|rm`', 'Databases, and their env vars on a project: `connect DB PROJECT`, with the names Vercel’s integrations write.'],
               ['`orbit files create NAME [--private]`', 'Make a Files store, for `@vercel/blob` as it is. `connect STORE PROJECT` sets `BLOB_READ_WRITE_TOKEN` there.'],
               ['`orbit files stores|ls|put|rm|token|rename|delete`', 'Stores, and their files: `ls STORE [PREFIX] -r`, `put STORE FILE --pathname P`, `rm STORE PATHNAME…`.'],
@@ -172,7 +157,7 @@ export const REFERENCE_PAGES: DocPage[] = [
       },
       {
         id: 'security',
-        title: 'Security, team and spend',
+        title: "Security and team",
         blocks: [
           {
             type: 'table',
@@ -189,8 +174,6 @@ export const REFERENCE_PAGES: DocPage[] = [
               ['`orbit protection show|set PROJECT`', 'Deployment protection: `--scope`, `--members`, `--trusted-ips`, `--exceptions`, `--options-paths`, `--sign-out`.'],
               ['`orbit protection bypass add|rm PROJECT`', 'Bypass secrets for automation. `--env` also sets `ORBIT_AUTOMATION_BYPASS_SECRET`.'],
               ['`orbit protection default SCOPE`', 'The default scope for every project (owners).'],
-              ['`orbit spend show|budget|no-budget|exempt|pause|resume`', 'Budgets and paused projects.'],
-              ['`orbit owners ls|add|rm`', 'The install’s owners (needs AWS credentials).'],
               ['`orbit login [URL]`, `logout`, `whoami`', 'Sign a terminal in or out and check its identity. Use your install’s console URL. If you omit it, Orbit uses the last console you signed in to or prompts for an address.'],
             ],
           },
@@ -205,9 +188,7 @@ export const REFERENCE_PAGES: DocPage[] = [
             headers: ['Command', 'Does'],
             rows: [
               ['`orbit logs PROJECT`', 'Requests, newest last. `--since`, `--status`, `--path`, `--host`, `-f`, `--request ID`, `--app`.'],
-              ['`orbit stats PROJECT`', 'Status, latency, workers, cold starts and busiest paths. `--since 24h` by default.'],
-              ['`orbit usage [PROJECT]`', 'Requests, function time, transfer and cost on AWS. `--since 30d`, `--daily`.'],
-              ['`orbit routers`', 'Each router’s CPU, memory, disk, network and requests.'],
+              ['`orbit routers`', "Show VPS CPU, memory, disk, network and request activity."],
               ['`orbit drains ls|add|test|pause|resume|rm PROJECT`', '[Drains](/docs/drains): send logs or Web Analytics events to your own endpoint. `add` takes `--type logs|analytics`, `--source`, `--env`, `--sample`, `--header` or `--headers-stdin`, and prints the signing secret once.'],
             ],
           },
@@ -232,18 +213,37 @@ export const REFERENCE_PAGES: DocPage[] = [
         title: 'Install and administer',
         blocks: [
           {
-            type: 'table',
-            headers: ['Command', 'Does'],
-            rows: [
-              ['`orbit install`', 'Set orbit up. It asks where: on a server of your own or in your AWS account.'],
-              ['`orbit install server`', 'On a server, over SSH. `orbit install root@ADDRESS` does it all in the terminal, `orbit install here` on the machine you are on. `--domain`, `--check`.'],
-              ['`orbit install aws`', 'In your AWS account. `--domain`, `--email`, `--check` (checks only), `--yes`, `--terminal`. Run it again to continue where it stopped.'],
-              ['`orbit upgrade`', 'Upgrade the install to this CLI’s release while apps keep serving. `--check` (says what would change), `--back` (the release before), `--yes`.'],
-              ['`orbit uninstall`', 'Delete everything `install` made. Asks you to type the domain unless `--yes`.'],
-              ['`orbit dashboard [URL]`', 'Show or set the dashboard’s address.'],
-              ['`orbit sweep`', 'List stored files no deployment uses; `--yes` deletes them.'],
-              ['`orbit state status|mode|migrate|check`', 'Where project records are kept.'],
+            "type": "table",
+            "headers": [
+              "Command",
+              "Does"
             ],
+            "rows": [
+              [
+                "`orbit install USER@ADDRESS`",
+                "Install Orbit over SSH. Use `--check` for preflight only and `--domain` to set the app domain."
+              ],
+              [
+                "`orbit install here`",
+                "Install Orbit on the Linux machine you are on."
+              ],
+              [
+                "`sudo orbit sign-in`",
+                "Create a one-time owner sign-in link on the VPS."
+              ],
+              [
+                "`sudo orbit server doctor`",
+                "Check VPS health and get troubleshooting advice."
+              ],
+              [
+                "`sudo orbit upgrade`",
+                "Install a signed release. Use `--check` to check for an update or `--back` to roll back."
+              ],
+              [
+                "`sudo orbit uninstall`",
+                "Remove Orbit, including deployed apps and data. Verify your backups first."
+              ]
+            ]
           },
         ],
       },
@@ -256,11 +256,7 @@ export const REFERENCE_PAGES: DocPage[] = [
             headers: ['Variable', 'Does'],
             rows: [
               ['`ORBIT_TOKEN`, `ORBIT_API`', 'Sign in without a login file, for CI: the token and the dashboard’s address.'],
-              ['`ORBIT_AWS=1`', 'Use AWS credentials even when signed in.'],
-              ['`ORBIT_HOME_REGION`', 'The install’s home region.'],
-              ['`AWS_PROFILE`', 'The AWS profile, as in the AWS CLI.'],
               ['`ORBIT_DASHBOARD_URL`', 'The dashboard’s address, for one command.'],
-              ['`ORBIT_CLOUDFLARE_TOKEN`', 'For `install --yes`: the Cloudflare API token for your domain’s DNS.'],
             ],
           },
         ],
@@ -308,8 +304,7 @@ export const config: VercelConfig = {
             headers: ['Key', 'Notes', 'Docs'],
             rows: [
               ['`buildCommand`, `installCommand`, `outputDirectory`, `framework`', 'As on Vercel.', '[Deploy](/docs/deploy)'],
-              ['`functions`', '`memory`, `maxDuration`, `includeFiles`, `excludeFiles`, `architecture: "arm64"`, and a `runtime` naming the language’s own.', '[Function settings](/docs/functions)'],
-              ['`fluid`', 'Concurrent compute on or off.', '[Concurrent compute](/docs/concurrent-compute)'],
+              ['`functions`', "Set `memory`, `maxDuration`, `includeFiles`, `excludeFiles` and the language `runtime` where supported. Apps run on the VPS’s architecture.", '[Function settings](/docs/functions)'],
               ['`crons`, `schedules`', 'Up to 100 a project; `schedules` targets a `path`.', '[Cron jobs](/docs/cron-schedules)'],
               ['`redirects`, `rewrites`, `headers`, `cleanUrls`, `trailingSlash`, `routes`', 'Vercel’s patterns, order and limits.', '[Redirects and rewrites](/docs/routing)'],
               ['`bulkRedirectsPath`', 'CSV, JSON or JSONL, up to 1,000,000.', '[Bulk redirects](/docs/routing#bulk-redirects)'],
@@ -328,7 +323,7 @@ export const config: VercelConfig = {
         blocks: [
           {
             type: 'p',
-            text: 'These are accepted and have no effect, with a warning where it matters: `version`, `regions` (use [function regions](/docs/function-regions)), `name`, the other `github` keys, `devCommand`, and `builds[].config.maxLambdaSize`.',
+            text: "Compatibility keys such as `version`, `name` and `devCommand` do not change how Orbit serves the deployment. `regions` does not move the app off your VPS.",
           },
         ],
       },
@@ -348,7 +343,7 @@ export const config: VercelConfig = {
               '`schedules` that target anything but a `path`.',
               'In `routes`: `env` (in a route or a transform), `locale`, `middlewarePath`, and `handle: rewrite` or `resource`.',
               'Function settings other than the ones listed above.',
-              'Keys that don’t fit the project: `fluid` on a static site, `outputDirectory` on an API.',
+              "Keys that do not fit the project, such as `outputDirectory` on an API.",
             ],
           },
         ],
@@ -359,38 +354,53 @@ export const config: VercelConfig = {
     slug: 'limits',
     category: 'Reference',
     title: 'Limits',
-    seoTitle: 'orbit limits: functions, builds, requests',
+    seoTitle: "Orbit VPS limits for functions, builds and requests",
     summary:
-      'Every limit in one place, next to Vercel’s where they differ. Most come from AWS Lambda, which runs your functions.',
+      "Configuration and service limits for an Orbit VPS. Choose a server with enough CPU, memory and disk for your workloads.",
     description:
-      'orbit limits next to Vercel’s: function memory up to 10 GB, 900 s max duration, 4.5 MB request bodies, build time, env vars, redirects and firewall rules.',
+      "Look up limits for functions, builds, request headers, redirects, caching, images and firewall rules.",
     sections: [
       {
         id: 'functions',
         title: 'Functions and requests',
         blocks: [
           {
-            type: 'table',
-            headers: ['Limit', 'orbit', 'Vercel Pro'],
-            rows: [
-              ['Function memory', '128 to 10,240 MB (default 640 MB)', 'Up to 4 GB'],
-              ['Max duration', '1 to 900 seconds (default 300)', 'Up to 800 seconds'],
-              ['Request body', '4.5 MB', '4.5 MB'],
-              ['Function size, unzipped', '250 MB', '250 MB'],
-              ['Env vars per environment', '64 KB', '64 KB'],
-              ['Header field', '32 KB (494 above)', '32 KB'],
-              ['Request headers in all', 'About 127.5 KB or 500 fields (431 above)', 'Similar'],
-              ['Middleware start', 'Its max duration, or 25 seconds', '25 seconds'],
-              ['Requests sharing one worker (concurrent compute)', '2 to 50 per worker (default 10), set per project; more workers start as needed', 'Set by Vercel'],
-              ['Workers per deployment', 'No cap by default (optional cap of 1 to 1,000); your account’s Lambda quota applies', 'Set by plan'],
+            type: "table",
+            headers: [
+              "Limit",
+              "Orbit"
             ],
+            rows: [
+              [
+                "Function memory",
+                "Default 640 MB, limited by the VPS’s available memory."
+              ],
+              [
+                "Max duration",
+                "1 to 86,400 seconds, default 300."
+              ],
+              [
+                "Application copies",
+                "Configure 1 to 64; the automatic limit is based on CPU count."
+              ],
+              [
+                "Queue wait",
+                "0 to 60 seconds, default 10."
+              ],
+              [
+                "Header field",
+                "32 KB (494 above)"
+              ],
+              [
+                "Request headers in all",
+                "About 127.5 KB or 500 fields (431 above)"
+              ]
+            ]
           },
           {
-            type: 'callout',
-            tone: 'note',
-            title: 'Your AWS account’s own limits',
-            body: 'Lambda limits apply per account and region: concurrency (1,000 by default) caps workers across all projects, and new accounts can start lower, including less memory per function. The installer adapts to what your account allows, and the dashboard’s function settings show the cap. Raise them in the AWS console under **Service Quotas → AWS Lambda**.',
-          },
+            type: "p",
+            text: "See [Function settings](/docs/functions) and [Busy times and builds](/docs/server-busy) for how these limits affect your applications."
+          }
         ],
       },
       {
@@ -398,18 +408,30 @@ export const config: VercelConfig = {
         title: 'Builds and deployments',
         blocks: [
           {
-            type: 'table',
-            headers: ['Limit', 'orbit', 'Vercel Pro'],
-            rows: [
-              ['Build time', '15 minutes', '45 minutes'],
-              ['Build memory', '4 GB, then 8 GB for large builds', '8 GB'],
-              ['Upload', '100,000 files, 1 GB', 'By plan'],
-              ['Build cache kept', '30 days', 'By plan'],
-              ['Deployments kept', '30 days by default for each kind, configurable; production and recent ones always', 'By plan'],
-              ['Restore a deleted deployment', 'Within 30 days', 'Within 30 days'],
-              ['Deploy hooks', '5 a project, 60 calls an hour', 'By plan'],
+            type: "table",
+            headers: [
+              "Limit",
+              "Orbit"
             ],
-          },
+            rows: [
+              [
+                "Build capacity",
+                "Depends on the VPS. See [the build queue](/docs/server-busy#builds)."
+              ],
+              [
+                "Deployments kept",
+                "30 days by default for each kind, configurable; production and recent ones always"
+              ],
+              [
+                "Restore a deleted deployment",
+                "Within 30 days"
+              ],
+              [
+                "Deploy hooks",
+                "5 a project, 60 calls an hour"
+              ]
+            ]
+          }
         ],
       },
       {
@@ -449,10 +471,6 @@ export const config: VercelConfig = {
               ['Webhooks', '20 per install'],
             ],
           },
-          {
-            type: 'p',
-            text: 'There’s no limit on projects, team members, domains, bandwidth or requests: you pay AWS for what you use, and [spend limits](/docs/spend-budgets) keep that in check.',
-          },
         ],
       },
     ],
@@ -465,7 +483,7 @@ export const config: VercelConfig = {
     summary:
       'What each error orbit answers with means, and how to fix it. Error responses carry the code in the `x-orbit-error` header.',
     description:
-      'orbit error codes explained: DEPLOYMENT_NOT_FOUND, FUNCTION_INVOCATION_TIMEOUT, FUNCTION_PAYLOAD_TOO_LARGE, DEPLOYMENT_PAUSED, INFINITE_LOOP_DETECTED and more.',
+      "Orbit error codes explained: DEPLOYMENT_NOT_FOUND, FUNCTION_INVOCATION_TIMEOUT, FUNCTION_PAYLOAD_TOO_LARGE, INFINITE_LOOP_DETECTED and more.",
     sections: [
       {
         id: 'codes',
@@ -486,7 +504,7 @@ export const config: VercelConfig = {
               ['403', '`CHALLENGE_FAILED`', 'The firewall’s challenge wasn’t passed. Use a browser, or exempt the client with a bypass rule.'],
               ['429', '`RATE_LIMITED`', 'A firewall rate limit was reached. Wait for `retry-after`, or raise the limit.'],
               ['429', '`TOO_MANY_REQUESTS`', 'One address sent more than the system mitigations allow. Add a [system bypass](/docs/firewall#ddos) for trusted traffic.'],
-              ['413', '`FUNCTION_PAYLOAD_TOO_LARGE`', 'The request body is over 4.5 MB. Upload large files straight to S3 with a signed URL.'],
+              ['413', '`FUNCTION_PAYLOAD_TOO_LARGE`', "The request body exceeded a limit on this request path. Send a smaller body or upload files directly to a [Files store](/docs/storage#files)."],
               ['494', '`REQUEST_HEADER_TOO_LARGE`', 'One header field is over 32 KB. Send less in cookies or headers.'],
               ['431', '', 'Over 500 header fields, or about 127.5 KB of headers in all. Send fewer or smaller headers.'],
               ['500', '`FUNCTION_INVOCATION_FAILED`', 'Your function threw or crashed. Look at the request’s app output in Logs.'],
@@ -494,12 +512,11 @@ export const config: VercelConfig = {
               ['500', '`MIDDLEWARE_INVOCATION_FAILED`', 'Middleware threw. Look at the request’s output in Logs.'],
               ['504', '`MIDDLEWARE_INVOCATION_TIMEOUT`', 'Middleware didn’t start answering within its time (25 seconds by default). Do less in middleware, or set its max duration.'],
               ['508', '`INFINITE_LOOP_DETECTED`', 'A request called the same project more than 5 levels deep, or over 1,000 times. Check rewrites and fetches that call your own site.'],
-              ['503', '`DEPLOYMENT_PAUSED`', 'The project reached its [spend limit](/docs/spend-budgets). Raise the budget, then `orbit spend resume`.'],
               ['504', '`ROUTER_EXTERNAL_TARGET_ERROR`', 'An external rewrite didn’t answer within 120 seconds. Check the other site.'],
               ['400', '`INVALID_IMAGE_OPTIMIZE_REQUEST`', 'An image request’s `url`, `w` or `q` isn’t allowed by `images`. Add the width to `sizes`, or the host to `remotePatterns`.'],
               ['416', '`RANGE_NOT_SATISFIABLE`', 'A `Range` lies outside the file. Request a range within the file.'],
               ['421', '`MISDIRECTED_REQUEST`', 'The request names two different hosts, or a port the router doesn’t answer on. Check the client’s URL and `Host` header.'],
-              ['502', '`ROUTER_STATIC_UNAVAILABLE`', 'A static file couldn’t be read from S3. Retry; if it persists, check the install’s bucket in AWS.'],
+              ['502', '`ROUTER_STATIC_UNAVAILABLE`', "The router could not read a static file. Check the build output and VPS disk, then review [logs and service health](/docs/logs-and-observability)."],
             ],
           },
         ],

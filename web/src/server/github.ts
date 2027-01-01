@@ -33,9 +33,8 @@ export type App = {
 
 export type InstallOwner = { id: number; login: string; name?: string }
 
-const onLambda = !!process.env.AWS_LAMBDA_FUNCTION_NAME
-/** Development only: a stand-in for GitHub and its app at another address, never read on Lambda. */
-const dev = (name: string) => (onLambda ? undefined : process.env[name])
+/** Development only: a stand-in for GitHub and its app at another address, configured by environment. */
+const dev = (name: string) => process.env[name]
 const GITHUB = dev('ORBIT_GITHUB_URL') ?? 'https://github.com'
 const API = dev('ORBIT_GITHUB_API_URL') ?? 'https://api.github.com'
 const TIMEOUT_MS = 10_000

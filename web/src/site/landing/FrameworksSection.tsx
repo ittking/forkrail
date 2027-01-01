@@ -1,46 +1,30 @@
-import { useSiteText } from '#/site/localize'
+import { useSiteContent, useSiteText } from '#/site/localize'
 import { Link } from '#/site/router'
 import { ArrowRight, ArrowUpRight } from 'lucide-react'
-import { FrameworkMark, type FrameworkSlug } from '#/site/brand'
+import { FrameworkMark } from '#/site/brand'
 import { SectionIntro } from '#/site/landing/Ambient'
 import { FrameSection } from '#/site/landing/Frame'
 
 export function FrameworksSection() {
   const tx = useSiteText()
-  const STACK: { slug: FrameworkSlug; name: string; note: string; beta?: boolean }[] = [
-    { slug: 'sveltekit', name: 'SvelteKit', note: tx('@sveltejs/adapter-vercel · ssr + isr + images') },
-    { slug: 'astro', name: 'Astro', note: tx('@astrojs/vercel · islands + edge middleware') },
-    { slug: 'nuxt', name: 'Nuxt', note: tx('nitro vercel preset · routeRules + crons') },
-    { slug: 'tanstack-start', name: 'TanStack Start', note: tx('streaming ssr · powers orbit’s own dashboard') },
-    { slug: 'react-router', name: 'React Router', note: tx('react router 7 · vercelPreset() verbatim') },
-    { slug: 'remix', name: 'Remix', note: tx('remix 2 · streaming loaders & actions') },
-    { slug: 'vite', name: 'Vite', note: tx('zero-lambda content-hashed s3 delivery') },
-    { slug: 'fastapi', name: 'FastAPI', note: tx('python 3.13 arm64 · 10× concurrent asgi') },
-    { slug: 'django', name: 'Django', note: tx('python 3.13 · same-vpc rds + kms secrets') },
-    { slug: 'flask', name: 'Flask', note: tx('python 3.13 wsgi · zero wrapper needed') },
-    { slug: 'express', name: 'Express', note: tx('node 24 arm64 · loopback http/1.1') },
-    { slug: 'hono', name: 'Hono', note: tx('web fetch standard · native typescript') },
-    { slug: 'go', name: 'Go', note: tx('compiled arm64 binary · low-memory cold starts') },
-    { slug: 'rust', name: 'Rust', note: tx('cargo [[bin]] · native aarch64 release') },
-    { slug: 'nextjs', name: 'Next.js', note: tx('shared router cache & tag revalidation') },
-  ]
+  const { FRAMEWORK_GUIDES } = useSiteContent()
 
   return (
     <>
       <FrameSection id="stack">
         <SectionIntro
-          eyebrow={tx("Zero rewrites")}
-          title={tx("Your Vercel project already works here.")}
+          eyebrow={tx("Framework support")}
+          title={tx("Bring your framework to Orbit.")}
           lead={
             <>
-              {tx("orbit reads")} <code className="font-mono text-[0.92em] text-foreground">vercel.json</code> {tx("and builds each framework with the adapters you already use, so moving is a deploy, not a migration.")}
+              {tx("orbit reads")} <code className="font-mono text-[0.92em] text-foreground">vercel.json</code> {tx("and supports familiar framework adapters. Check the guide for your stack before deploying to the VPS.")}
             </>
           }
         />
       </FrameSection>
       <FrameSection inner="p-0">
         <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
-          {STACK.map((item) => (
+          {FRAMEWORK_GUIDES.map((item) => (
             <li key={item.slug} className="-mr-px -mb-px border-r border-b border-border">
               <Link
                 to={`/frameworks/${item.slug}`}
@@ -58,7 +42,7 @@ export function FrameworksSection() {
                     {item.name}
                   </div>
                   <div className="mt-1 line-clamp-2 font-mono text-[11px] leading-snug text-subtle transition-colors group-hover:text-muted-foreground">
-                    {item.note}
+                    {item.shortNote}
                   </div>
                 </div>
               </Link>

@@ -80,7 +80,7 @@ pub fn follow(
     worker: &str,
     limiter: std::sync::Arc<LogLimiter>,
     background: std::sync::Arc<Background>,
-    net: Option<(crate::spend::Owner, std::sync::Arc<std::sync::atomic::AtomicU64>)>,
+    net: Option<(crate::usage::Owner, std::sync::Arc<std::sync::atomic::AtomicU64>)>,
 ) -> Follow {
     let (stop_tx, mut stop) = oneshot::channel::<()>();
     let request = Request::get(format!("http://orbit-worker{LOGS_PATH}"))
@@ -185,15 +185,15 @@ fn write_line(
     limiter: &LogLimiter,
     direct: Option<&(&Sink, RowPrefix)>,
     background: &Background,
-    net: Option<&(crate::spend::Owner, std::sync::Arc<std::sync::atomic::AtomicU64>)>,
+    net: Option<&(crate::usage::Owner, std::sync::Arc<std::sync::atomic::AtomicU64>)>,
 ) {
     match serde_json::from_slice::<LogLine>(raw) {
         Ok(LogLine::Background { background: running }) => background.set(running),
-        // What the app sent the internet itself: on the spend ledger now (`spend.rs`), and noted so
+        // What the app sent the internet itself: on the resource counters now (`usage.rs`), and noted so
         // the invocation's report adds only what the stream didn't carry.
         Ok(LogLine::Net { net_out }) => {
             if let Some((owner, streamed)) = net {
-                crate::spend::ledger().add(owner, orbit_common::prices::Meter::FnEgressBytes, None, net_out);
+                crate::usage::ledger().add(owner, orbit_common::meters::Meter::FnEgressBytes, None, net_out);
                 streamed.fetch_add(net_out, std::sync::atomic::Ordering::Relaxed);
             }
         }

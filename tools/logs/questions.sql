@@ -1,4 +1,4 @@
--- What the CLI (crates/cli/src/observe.rs, remote.rs) and the routers (budgets.rs, drains.rs) ask, for
+-- What the CLI (crates/cli/src/observe.rs, remote.rs) and the routers (drains.rs) ask, for
 -- compare.py. The dashboard's questions come from its own code (`--listen`).
 -- `@us-60` is a minute ago in microseconds, `@ms` in milliseconds; `@request`, `@worker` and `@ids` are of made-up rows.
 
@@ -327,35 +327,10 @@ WITH
 -- id=@deployment
 SELECT seq, toUnixTimestamp64Milli(time) AS t, stream, text FROM build_logs WHERE deployment = {id:String} AND seq > {after:UInt32} ORDER BY seq LIMIT 1 BY seq LIMIT 5000;
 
--- budgets.rs: MONTH_SQL
-SELECT project, sum(cost_n), sumIf(cost_n, meter IN ('fn_mb_ms', 'fn_x86_mb_ms')), toUnixTimestamp(min(hour)) FROM usage_1h WHERE hour >= toStartOfMonth(now('UTC')) GROUP BY project FORMAT TabSeparated;
+-- Project measurements on a VPS
+SELECT project, meter, sum(quantity) FROM usage_1h WHERE hour >= toStartOfMonth(now('UTC')) GROUP BY project, meter FORMAT TabSeparated;
 
--- budgets.rs: METERS_SQL
-SELECT meter, sum(cost_n), sum(quantity) FROM usage_1h WHERE hour >= toStartOfMonth(now('UTC')) GROUP BY meter FORMAT TabSeparated;
-
--- budgets.rs: HOUR_SQL
-SELECT project, sum(cost_n) FROM usage WHERE time > now('UTC') - 3600 GROUP BY project FORMAT TabSeparated;
-
--- budgets.rs: cause
-SELECT meter, sum(cost_n) AS n, sum(sum(cost_n)) OVER () FROM usage WHERE project = 'shop' AND time > now('UTC') - 3600 GROUP BY meter ORDER BY n DESC LIMIT 1 FORMAT TabSeparated;
-
--- budgets.rs: cause
-SELECT if(route != '', route, path) AS what, sum(bytes_out) AS w, sum(sum(bytes_out)) OVER () FROM requests WHERE project = 'shop' AND time > now('UTC') - 3600 GROUP BY what ORDER BY w DESC LIMIT 1 FORMAT TabSeparated;
-
--- budgets.rs: cause
-SELECT if(position(client, ':') > 0, concat(arrayStringConcat(arraySlice(splitByChar(':', client), 1, 3), ':'), '::/48'), concat(arrayStringConcat(arraySlice(splitByChar('.', client), 1, 3), '.'), '.0/24')) AS net, any(asn) > 0, sum(bytes_out) AS w, sum(sum(bytes_out)) OVER () FROM requests WHERE project = 'shop' AND time > now('UTC') - 3600 GROUP BY net ORDER BY w DESC LIMIT 1 FORMAT TabSeparated;
-
--- budgets.rs: cause
-SELECT if(route != '', route, path) AS what, sum(bytes_out + ifNull(bytes_in, 0)) AS w, sum(sum(bytes_out + ifNull(bytes_in, 0))) OVER () FROM requests WHERE project = 'shop' AND time > now('UTC') - 3600 GROUP BY what ORDER BY w DESC LIMIT 1 FORMAT TabSeparated;
-
--- budgets.rs: cause
-SELECT if(position(client, ':') > 0, concat(arrayStringConcat(arraySlice(splitByChar(':', client), 1, 3), ':'), '::/48'), concat(arrayStringConcat(arraySlice(splitByChar('.', client), 1, 3), '.'), '.0/24')) AS net, any(asn) > 0, sum(bytes_out + ifNull(bytes_in, 0)) AS w, sum(sum(bytes_out + ifNull(bytes_in, 0))) OVER () FROM requests WHERE project = 'shop' AND time > now('UTC') - 3600 GROUP BY net ORDER BY w DESC LIMIT 1 FORMAT TabSeparated;
-
--- budgets.rs: cause
-SELECT if(route != '', route, path) AS what, sum(total_ms * memory_mb) AS w, sum(sum(total_ms * memory_mb)) OVER () FROM requests WHERE project = 'shop' AND time > now('UTC') - 3600 GROUP BY what ORDER BY w DESC LIMIT 1 FORMAT TabSeparated;
-
--- budgets.rs: cause
-SELECT if(position(client, ':') > 0, concat(arrayStringConcat(arraySlice(splitByChar(':', client), 1, 3), ':'), '::/48'), concat(arrayStringConcat(arraySlice(splitByChar('.', client), 1, 3), '.'), '.0/24')) AS net, any(asn) > 0, sum(total_ms * memory_mb) AS w, sum(sum(total_ms * memory_mb)) OVER () FROM requests WHERE project = 'shop' AND time > now('UTC') - 3600 GROUP BY net ORDER BY w DESC LIMIT 1 FORMAT TabSeparated;
+SELECT meter, sum(quantity) FROM usage WHERE project = 'shop' AND time > now('UTC') - 3600 GROUP BY meter FORMAT TabSeparated;
 
 -- drains.rs: builds
 SELECT deployment, project, seq, toUnixTimestamp64Milli(time) AS t, stream, text, toUnixTimestamp64Milli(received) > 0 AS r, environment FROM orbit.build_logs WHERE project IN ('shop','it\'s') AND received > fromUnixTimestamp64Milli(1000) AND received <= fromUnixTimestamp64Milli(99999999999999) ORDER BY deployment, seq LIMIT 1 BY deployment, seq LIMIT 500 FORMAT JSONEachRow;

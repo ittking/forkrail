@@ -14,7 +14,6 @@ import type { Deployment, EnvVar, Environment, SharedEnvVar } from '#/lib/data/t
 import { reservedEnv } from '#/lib/env-names'
 import { ago, useNow } from '#/lib/format'
 import { branchProblem } from '#/lib/git'
-import { onServer } from '#/lib/place'
 import { cn } from '#/lib/utils'
 import { Button } from '#/components/ui/button'
 import { Checkbox } from '#/components/ui/checkbox'
@@ -111,7 +110,7 @@ export function EnvView({ project }: { project?: string }) {
         actions={project ? <Copyable text={`orbit env pull --project ${project}`} className="rounded-xl bg-muted/60 py-1 pr-1 pl-3" /> : undefined}
         description={
           project
-            ? t('project.envDescription', { install: t(onServer ? 'project.installServer' : 'project.installAccount') })
+            ? t('project.envDescription', { install: t('project.installServer') })
             : data.sample
               ? t('project.envSharedDescription')
               : t('project.envTeamDescription')

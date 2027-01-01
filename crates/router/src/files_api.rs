@@ -42,7 +42,7 @@ use std::time::Duration;
 use aws_sdk_s3::primitives::ByteStream;
 use bytes::{Bytes, BytesMut};
 use orbit_common::files::{self as wire, CONTROL_TOKEN};
-use orbit_common::prices::Meter;
+use orbit_common::meters::Meter;
 use http_body_util::BodyExt;
 use hyper::body::Incoming;
 use hyper::header::{CONTENT_LENGTH, CONTENT_TYPE, HeaderMap, HeaderValue};
@@ -925,7 +925,7 @@ async fn put_optimized(call: &Call<'_>, req: Request<Incoming>, from_url: bool) 
     let mut once = [0u8; 16];
     ring::rand::SecureRandom::fill(&ring::rand::SystemRandom::new(), &mut once).expect("randomness");
     let kept = crate::images::result_key(&format!("files.{}", call.store()), "files", &orbit_common::hex(&once), width, quality, format.as_deref());
-    let owner = crate::spend::Owner::new(&wire::spend_name(call.store()), "", crate::spend::ledger().region());
+    let owner = crate::usage::Owner::new(&wire::usage_name(call.store()), "", crate::usage::ledger().region());
     let job = crate::images::Job {
         source,
         content_type: if from_url { None } else { sent_type },
@@ -953,7 +953,7 @@ async fn put_optimized(call: &Call<'_>, req: Request<Incoming>, from_url: bool) 
         Err(crate::images::Failure::Other { status, message, .. }) if status < 500 => return Ok(fail(StatusCode::from_u16(status).unwrap_or(StatusCode::BAD_REQUEST), "bad_request", &message)),
         Err(_) => return Ok(fail(StatusCode::SERVICE_UNAVAILABLE, "service_unavailable", "The image couldn't be optimized. Please try again.")),
     };
-    crate::spend::ledger().add(&owner, Meter::S3Put, None, 1);
+    crate::usage::ledger().add(&owner, Meter::S3Put, None, 1);
     if p.max.is_some_and(|m| made.bytes.len() as u64 > m) {
         return Ok(too_large(p.max.unwrap_or_default()));
     }

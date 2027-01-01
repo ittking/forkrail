@@ -2148,7 +2148,7 @@ fn check_size(entries: &BTreeMap<String, Entry>, dist: &Dist, prerender_bytes: u
     let mb = |bytes: u64| bytes as f64 / 1_048_576.0;
     let top: Vec<String> = largest.iter().take(3).map(|(size, name)| format!("{name} ({:.0} MB)", mb(*size))).collect();
     bail!(
-        "this {NAME} app's server is {:.0} MB unzipped, over {}: node_modules {:.0} MB, {}/server {:.0} MB{}, the rest {:.0} MB; its largest files are {}{}",
+        "this {NAME} app's server is {:.0} MB unzipped, over {}: node_modules {:.0} MB, {}/server {:.0} MB{}, the rest {:.0} MB; its largest files are {}",
         mb(total),
         package::limit_words(),
         mb(modules),
@@ -2156,8 +2156,7 @@ fn check_size(entries: &BTreeMap<String, Entry>, dist: &Dist, prerender_bytes: u
         mb(server),
         if seeded || prerender_bytes == 0 { String::new() } else { format!(" (prerendered pages {:.0} MB of it)", mb(prerender_bytes)) },
         mb(total.saturating_sub(modules + server)),
-        top.join(", "),
-        crate::place::say(". orbit runs Next's server as one function for now: an app this large needs functions packaged as container images, which aren't supported yet", "")
+        top.join(", ")
     )
 }
 
@@ -3280,11 +3279,11 @@ mod tests {
     }
 
     #[test]
-    fn a_package_over_lambdas_limit_is_refused_with_what_fills_it() {
+    fn a_package_over_the_vps_limit_is_refused_with_what_fills_it() {
         let dir = project("next-big");
         built(dir.path(), "", r#"{"distDir": ".next"}"#, &[]);
         let dist = read_dist(dir.path(), DIST).unwrap();
-        // Files of a size, with nothing written: 200 MB of pages and 100 MB of a package.
+        // Files of a size, with nothing written: 1600 MB of pages and 500 MB of dependencies.
         let sized = |name: &str, mb: u64| {
             let path = dir.path().join(name);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -3292,14 +3291,14 @@ mod tests {
             Entry::file(path)
         };
         let mut entries = BTreeMap::new();
-        entries.insert(".next/server/app/docs/page_client-reference-manifest.js".to_owned(), sized("a", 200));
-        entries.insert("node_modules/big/index.node".to_owned(), sized("b", 40));
+        entries.insert(".next/server/app/docs/page_client-reference-manifest.js".to_owned(), sized("a", 1600));
+        entries.insert("node_modules/big/index.node".to_owned(), sized("b", 400));
         check_size(&entries, &dist, 0, false).unwrap();
-        entries.insert("node_modules/bigger/index.node".to_owned(), sized("c", 60));
+        entries.insert("node_modules/bigger/index.node".to_owned(), sized("c", 100));
         let error = check_size(&entries, &dist, 150 << 20, false).unwrap_err().to_string();
-        assert!(error.contains("300 MB unzipped, over Lambda's 250 MB"), "{error}");
-        assert!(error.contains("node_modules 100 MB") && error.contains(".next/server 200 MB (prerendered pages 150 MB of it)"), "{error}");
-        assert!(error.contains("page_client-reference-manifest.js (200 MB)") && error.contains("container images"), "{error}");
+        assert!(error.contains(&format!("2100 MB unzipped, over {}", package::limit_words())), "{error}");
+        assert!(error.contains("node_modules 500 MB") && error.contains(".next/server 1600 MB (prerendered pages 150 MB of it)"), "{error}");
+        assert!(error.contains("page_client-reference-manifest.js (1600 MB)"), "{error}");
     }
 
     #[test]

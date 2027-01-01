@@ -1,6 +1,5 @@
 //! `orbit firewall …`: a project's firewall, or the install's with `--install` (firewall.rs).
-//! Signed in, each op goes through the dashboard's API as you; with `--aws`, straight to the
-//! install. Every change is a draft until `publish`; `diff` shows what publishing would change.
+//! Commands use the dashboard API when signed in, or run directly on the VPS. Every change is a draft until `publish`; `diff` shows what publishing would change.
 //!
 //! Conditions on the command line are `[not] TYPE[:KEY] OP [VALUE]`, Vercel's names with a few
 //! short ones: `path pre /admin`, `not geo_country inc US,CA`, `header:x-api-key ex`,

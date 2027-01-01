@@ -2,7 +2,7 @@
   "name": "orbit-image",
   "private": true,
   "type": "module",
-  "description": "Image Optimization's resizer: the router invokes it on a cache miss for /_vercel/image (deploy/install/image.yaml).",
+  "description": "Image Optimization's resizer: the router invokes it on a cache miss for /_vercel/image.",
   "scripts": {
     "test": "node --test"
   },

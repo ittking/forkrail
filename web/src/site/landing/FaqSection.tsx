@@ -13,8 +13,8 @@ export function FaqSection() {
       a: tx('Yes. Next.js 13.5 to 16 builds and runs with its cache, image optimization, middleware and partial prerendering, with nothing added to next.config.'),
     },
     {
-      q: tx('Edge functions and edge regions?'),
-      a: tx('Not yet. Apps run as AWS Lambda functions behind a orbit router in the regions you choose. Routers closer to your users are next on the plan.'),
+      q: tx('Where do apps run?'),
+      a: tx('Apps run in isolated processes on your VPS. The Orbit router handles incoming requests and serves static files directly.'),
     },
     {
       q: tx('WebSockets?'),
@@ -22,19 +22,19 @@ export function FaqSection() {
     },
     {
       q: tx('Databases, key-value and file storage?'),
-      a: tx('orbit does not resell storage. Use any AWS service in the same account, such as RDS, DynamoDB, S3 or ElastiCache, and your apps reach it inside your account.'),
+      a: tx('Use persistent volumes for files and connect your apps to reachable databases such as PostgreSQL or Redis.'),
     },
     {
-      q: tx('What does running orbit itself cost?'),
-      a: tx('The software is free. The parts that are always on (the router, the logs database and the encryption keys) cost about $1.80 a day on AWS, around $55 a month, for an install in one region. Everything else is usage at AWS prices.'),
+      q: tx('What kind of VPS do I need?'),
+      a: tx('Use an Ubuntu 24.04 x86_64 VPS with sudo access. Check the installation guide for networking and size the server for the apps and builds you plan to run.'),
     },
     {
       q: tx('Can my team sign in with something other than GitHub?'),
-      a: tx('Not yet. Teams sign in with GitHub today, with no limit on members. Other sign-in methods come later.'),
+      a: tx('A server owner can create a one-time sign-in link from the CLI. Connect GitHub if your team wants to sign in with GitHub accounts.'),
     },
     {
-      q: tx('What happens to my apps if orbit goes away?'),
-      a: tx('Nothing. Your functions, routers, data and logs all live in your AWS account, and nothing depends on a server of ours.'),
+      q: tx('Who operates the server?'),
+      a: tx('You operate the VPS and control its data, backups, DNS and capacity. Orbit supplies the deployment tools, router and dashboard.'),
     },
     {
       q: tx('How do I move an existing project?'),
@@ -48,7 +48,7 @@ export function FaqSection() {
         <SectionIntro
           eyebrow={tx("What about…")}
           title={tx("Before you move, the honest answers.")}
-          lead={tx("What works today, what does not yet, and what it costs to run.")}
+          lead={tx("What to prepare and how your apps run once Orbit is installed.")}
         />
       </FrameSection>
       <FrameSection inner="p-0">

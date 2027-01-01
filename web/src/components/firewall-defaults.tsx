@@ -27,7 +27,6 @@ import { askFirewall, q } from '#/lib/api'
 import type { Mitigations } from '#/lib/firewall'
 import { ago, dateTime } from '#/lib/format'
 import { cn } from '#/lib/utils'
-import { say } from '#/lib/place'
 import { Switch } from '#/components/ui/switch'
 import { Tag } from '#/components/common'
 import { SITE_ORIGIN } from '#/site/links'
@@ -95,7 +94,7 @@ export function DefaultRulesPage({ project, may }: { project: string; may: boole
     setBusy(rule.id)
     try {
       save(await askFirewall<Mitigations>(project, { op: 'default_rule', id: rule.id, on }))
-      toast.success(t(on ? 'fire.ruleEnabledForProject' : 'fire.ruleDisabledForProject', { name: defaultRuleName(rule, t) }), { description: say(t('fire.allRoutersOneSecond'), t('fire.inForceNow')) })
+      toast.success(t(on ? 'fire.ruleEnabledForProject' : 'fire.ruleDisabledForProject', { name: defaultRuleName(rule, t) }), { description: t('fire.inForceNow') })
       return true
     } catch (e) {
       failed(t(on ? 'fire.ruleEnableFailed' : 'fire.ruleDisableFailed', { name: defaultRuleName(rule, t) }), e, i18n.language)
@@ -109,7 +108,7 @@ export function DefaultRulesPage({ project, may }: { project: string; may: boole
     setBusy('all')
     try {
       save(await askFirewall<Mitigations>(project, { op: 'default_rules', on }))
-      toast.success(t(on ? 'fire.defaultsEnabledForProject' : 'fire.defaultsDisabledForProject'), { description: say(t('fire.allRoutersOneSecond'), t('fire.inForceNow')) })
+      toast.success(t(on ? 'fire.defaultsEnabledForProject' : 'fire.defaultsDisabledForProject'), { description: t('fire.inForceNow') })
       return true
     } catch (e) {
       failed(t(on ? 'fire.defaultsEnableFailed' : 'fire.defaultsDisableFailed'), e, i18n.language)

@@ -80,7 +80,6 @@ orbit firewall publish my-api    # or: discard, versions, rollback VERSION`,
               ['`geo_as_number` (`asn`)', 'The client’s network, such as a hosting provider.'],
               ['`ja4_digest` (`ja4`)', 'The TLS client’s JA4 fingerprint: browsers, script libraries and scanners each have their own, whatever user agent they claim.'],
               ['`environment` (`env`)', '`production` or `preview`.'],
-              ['`region`', 'The router’s AWS region.'],
             ],
           },
           {
@@ -242,7 +241,7 @@ orbit firewall defaults on my-app script_files   # one that's off by default`,
         blocks: [
           {
             type: 'p',
-            text: 'Always on, in front of every project, at no cost:',
+            text: "The router applies these mitigations before traffic reaches a project:",
           },
           {
             type: 'list',
@@ -288,7 +287,6 @@ orbit firewall import my-api vercel-firewall.json    # a configuration exported 
               ['System bypasses', '100'],
               ['Rule groups', '50 per configuration'],
               ['Time to apply a change', 'About a second, on every router'],
-              ['Price', 'Included. Rate limiting, challenges and attack mode cost nothing extra.'],
             ],
           },
           {
@@ -307,7 +305,7 @@ orbit firewall import my-api vercel-firewall.json    # a configuration exported 
     summary:
       'Keep previews, or every deployment, private: require a team sign-in, a password or a trusted IP, and let automation in with bypass secrets.',
     description:
-      'Protect orbit deployments with team sign-in, password protection, trusted IPs, share links and bypass secrets for automation, included at no extra cost.',
+      "Protect Orbit deployments with team sign-in, passwords, trusted IPs, share links and bypass secrets for automation.",
     sections: [
       {
         id: 'scope',
@@ -394,8 +392,7 @@ orbit curl https://my-app-git-feature.example.com/ -- -i   # the CLI adds access
           {
             type: 'list',
             items: [
-              'Password protection, trusted IPs and share links are included. On Vercel, password protection and trusted IPs are paid extras.',
-              'Team sign-in uses your install’s own GitHub App, so only people in your team can get in.',
+              "Team sign-in uses the member accounts on your Orbit VPS.",
               'The scopes match Vercel’s: `standard` is Vercel’s Standard Protection, `all` is All Deployments.',
             ],
           },
@@ -410,26 +407,22 @@ orbit curl https://my-app-git-feature.example.com/ -- -i   # the CLI adds access
     nav: 'Team and sign-in',
     seoTitle: 'Team members, roles and CLI sign-in',
     summary:
-      'Add people by GitHub username, give each a role, and let them deploy from their own terminal without AWS credentials.',
+      "Invite teammates to your Orbit console, assign roles and sign in from the CLI.",
     description:
-      'Manage your orbit team: GitHub sign-in, Owner, Member, Developer and Viewer roles, install owners, CLI login without AWS credentials, and tokens for CI.',
+      "Manage Orbit members and roles on your VPS, recover owner access, and authenticate a terminal or CI job.",
     sections: [
       {
         id: 'add-people',
         title: 'Add people',
         blocks: [
           {
-            type: 'p',
-            text: 'People sign in to the dashboard with GitHub, through a GitHub App that belongs to your install alone. There are no invitations or passwords: an owner adds a GitHub username under team **Settings → Members**, and that person opens the dashboard and chooses **Continue with GitHub**.',
+            type: "p",
+            text: "Open **Settings → Members** as an owner. Enter a name or email, pick a role and send the generated link privately. It works once within three days. The recipient can set a password after signing in."
           },
           {
-            type: 'list',
-            items: [
-              'The page shows whose account a username is before you add it.',
-              'People are remembered by GitHub’s numeric id, so a renamed account is the same person and a freed username gives nobody access.',
-              'A removed member is signed out everywhere within half a minute, terminals included.',
-            ],
-          },
+            type: "p",
+            text: "If GitHub is connected, you can also add a member by GitHub username. Check the account shown before adding it. That member can then use **Continue with GitHub**."
+          }
         ],
       },
       {
@@ -440,10 +433,10 @@ orbit curl https://my-app-git-feature.example.com/ -- -i   # the CLI adds access
             type: 'table',
             headers: ['Role', 'Can'],
             rows: [
-              ['Owner', 'Everything a member can, plus add or remove members, change roles, rename the team, manage budgets and email, and see Infrastructure.'],
+              ['Owner', "Manage projects and deployments, add or remove members, change roles, edit team settings and view server infrastructure."],
               ['Member', 'Deploy, promote, roll back, redeploy, cancel, change settings and env vars, connect repositories and make projects.'],
               ['Developer', 'Deploy previews (from a terminal or by pushing), redeploy and cancel them, and change previews’ env vars. Nothing that touches production.'],
-              ['Viewer', 'See everything (deployments, logs, usage, env var names). Change nothing.'],
+              ['Viewer', "View project information such as deployments, logs and environment variable names. Cannot make changes."],
             ],
           },
           {
@@ -454,28 +447,26 @@ orbit curl https://my-app-git-feature.example.com/ -- -i   # the CLI adds access
       },
       {
         id: 'owners',
-        title: 'Install owners',
+        title: "Recover owner access",
         blocks: [
           {
-            type: 'p',
-            text: 'The install’s owners are kept outside the dashboard, and only someone with the AWS account can change them. They’re always owners, whatever the members list says, so this is also the way back in if you lock yourself out.',
+            type: "p",
+            text: "If you lose console access, sign in to the VPS over SSH and run the command below. Open the one-time owner sign-in link within 15 minutes. Keep it private."
           },
           {
-            type: 'code',
-            language: 'bash',
-            code: `orbit owners ls
-orbit owners add ada-lovelace     # can sign in as an owner within a minute
-orbit owners rm ada-lovelace      # the last one can't be removed`,
-          },
+            type: "code",
+            language: "bash",
+            code: "sudo orbit sign-in"
+          }
         ],
       },
       {
         id: 'cli-login',
-        title: 'Deploy without AWS credentials',
+        title: "Sign in from the CLI",
         blocks: [
           {
             type: 'p',
-            text: 'Team members need no AWS account of their own, only the CLI and the dashboard’s address:',
+            text: "Install the CLI and replace the example address with your VPS console URL.",
           },
           {
             type: 'steps',
@@ -499,10 +490,8 @@ orbit whoami`,
           {
             type: 'list',
             items: [
-              'Your source goes straight to S3, to an address signed for that one upload.',
               'The login lasts 90 days after its last use. **Account** in the dashboard’s user menu lists your terminals and signs any of them out; so does `orbit logout`.',
               'A browser stays signed in for 30 days after its last use.',
-              'Some commands still need the install’s AWS credentials: `stats`, `usage`, `limits`, `env migrate`, and building on your own machine (`--local`, `--prebuilt`).',
             ],
           },
           { type: 'h3', id: 'ci-tokens', text: 'In CI' },
@@ -528,7 +517,7 @@ orbit whoami`,
         blocks: [
           {
             type: 'p',
-            text: 'People, members, sessions and terminal logins are in a DynamoDB table in your account that only the dashboard and the administrators you name can read. Sessions and tokens are stored only as hashes, so a copy of the table signs nobody in. Every change to the team is kept in an audit trail, and the table can be restored to any second of the last 35 days.',
+            text: "Orbit stores team and authentication records on the VPS. Include them in your [server backup and recovery plan](/docs/server-care#backups).",
           },
         ],
       },

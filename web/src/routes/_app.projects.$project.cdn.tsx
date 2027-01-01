@@ -4,7 +4,6 @@ import { Outlet, createFileRoute } from '@tanstack/react-router'
 import { Page } from '#/components/common'
 import { CdnTabs } from '#/components/cdn-section'
 import { rangeSearch } from '#/lib/observability'
-import { onServer } from '#/lib/place'
 
 /** A project's CDN section: Overview, Cache, Redirects and Routing rules (components/cdn-section.tsx). */
 export const Route = createFileRoute('/_app/projects/$project/cdn')({
@@ -18,7 +17,7 @@ function ProjectCdn() {
   const { project } = Route.useParams()
   return (
     <Page className="dense md:pt-6">
-      <h1 className="display mb-2 text-3xl text-foreground">{t(onServer ? 'nav.cacheRouting' : 'nav.cdn')}</h1>
+      <h1 className="display mb-2 text-3xl text-foreground">{t('nav.cacheRouting')}</h1>
       <CdnTabs project={project} />
       <Outlet />
     </Page>

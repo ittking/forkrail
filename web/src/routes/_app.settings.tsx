@@ -4,7 +4,6 @@ import { Outlet, createFileRoute } from '@tanstack/react-router'
 import { Page, PageHeader } from '#/components/common'
 import { SettingsNav } from '#/components/settings'
 import { q } from '#/lib/api'
-import { onServer } from '#/lib/place'
 
 export const Route = createFileRoute('/_app/settings')({
   loader: ({ context }) => {
@@ -24,16 +23,8 @@ function TeamSettings() {
           items={[
             { label: tr('settings.general'), to: '/settings' },
             { label: tr('settings.members'), to: '/settings/members' },
-            // A server is where its apps run and costs the same whatever they do.
-            ...(onServer
-              ? []
-              : [
-                  { label: tr('settings.hosting'), to: '/settings/hosting' } as const,
-                  { label: tr('settings.spendManagement'), to: '/settings/spend' } as const,
-                ]),
-            // On AWS `orbit git setup` connects it.
-            ...(onServer ? [{ label: 'Git', to: '/settings/git' } as const] : []),
-            ...(onServer ? [{ label: tr('settings.backups'), to: '/settings/backups' } as const] : []),
+            { label: 'Git', to: '/settings/git' },
+            { label: tr('settings.backups'), to: '/settings/backups' },
             { label: tr('settings.email'), to: '/settings/email' },
             { label: tr('nav.webhooks'), to: '/settings/webhooks' },
             { label: tr('settings.deployments'), to: '/settings/deployments' },

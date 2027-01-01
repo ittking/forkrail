@@ -15,8 +15,7 @@ import { Input } from '#/components/ui/input'
 import { Switch } from '#/components/ui/switch'
 import { q, sendVerifyEmail, setNotifyChannel } from '#/lib/api'
 import { ago, dateTime, useNow } from '#/lib/format'
-import { type Channel, type NotifyPrefs, type NotifyType, channelOn, cleanEmail, kindsAt } from '#/lib/notify'
-import { onServer } from '#/lib/place'
+import { type Channel, type NotifyPrefs, type NotifyType, channelOn, cleanEmail, NOTIFY_KINDS } from '#/lib/notify'
 import { cn } from '#/lib/utils'
 
 /** Which notifications reach you, in the bell and by email, and the address they go to. */
@@ -39,7 +38,7 @@ function NotificationSettings() {
       <SettingCard
         title={t('nav.notifications')}
         description={t('account.notificationsLocal')}
-        hint={t(onServer ? 'account.notificationsSignInServer' : 'account.notificationsSignInInstall')}
+        hint={t('account.notificationsSignInServer')}
       />
     )
   }
@@ -56,7 +55,7 @@ function KindsCard({ prefs }: { prefs: Prefs }) {
   const { t, i18n } = useTranslation()
   const client = useQueryClient()
   const [busy, setBusy] = useState<string | null>(null)
-  const kinds = kindsAt(onServer).filter((k) => prefs.owner || !k.owners)
+  const kinds = NOTIFY_KINDS.filter((k) => prefs.owner || !k.owners)
 
   const flip = async (type: NotifyType, channel: Channel, on: boolean) => {
     setBusy(`${type}:${channel}`)
@@ -138,7 +137,7 @@ function EmailOff({ owner }: { owner: boolean }) {
   return owner ? (
     <Trans
       t={t}
-      i18nKey={onServer ? 'account.emailOffOwnerServer' : 'account.emailOffOwnerInstall'}
+      i18nKey="account.emailOffOwnerServer"
       components={{ settings: <Link to="/settings/email" className="font-medium text-foreground underline-offset-4 hover:underline" /> }}
     />
   ) : (

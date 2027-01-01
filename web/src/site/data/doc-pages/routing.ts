@@ -170,7 +170,7 @@ orbit redirects publish my-site                 # or: discard, versions, restore
           },
           {
             type: 'p',
-            text: 'An import through the dashboard or a signed-in CLI is at most 5 MB (about 50,000 redirects). With the install’s AWS credentials (`--aws`) it can be any size.',
+            text: "The dashboard and signed-in CLI accept imports up to 5 MB. Split large changes into smaller imports.",
           },
         ],
       },
@@ -228,10 +228,6 @@ orbit routes publish my-site`,
               ['External rewrite starts answering', '120 seconds'],
             ],
           },
-          {
-            type: 'p',
-            text: 'Cost: routing runs in the routers you already pay for. 2,048 rules add about 7 microseconds to a request.',
-          },
         ],
       },
     ],
@@ -245,7 +241,7 @@ orbit routes publish my-site`,
     summary:
       'Run a function before routing to answer, rewrite or redirect a request, or change its headers, with the same `middleware.ts` you use on Vercel.',
     description:
-      'Use Routing Middleware on orbit: middleware.ts with config.matcher, next(), rewrite() and geolocation(), timeouts, cost, and what isn’t supported yet.',
+      "Configure Routing Middleware with middleware.ts, config.matcher, next(), rewrite() and geolocation() on an Orbit VPS.",
     sections: [
       {
         id: 'add',
@@ -286,22 +282,12 @@ export default function middleware(request: Request) {
           {
             type: 'list',
             items: [
-              'It’s bundled with esbuild, npm packages included, and runs on Node in the deployment’s own Lambda function. Middleware written for the Edge runtime (`config.runtime: "edge"`) runs on Node too, as Vercel now runs middleware by default.',
+              "Middleware is bundled with esbuild and runs on Node.js on the VPS. Middleware configured for the Edge runtime also runs on Node.js.",
               'It runs after `vercel.json`’s redirects and headers, and before the files, rewrites and functions.',
               'It must start answering within its own max duration, or 25 seconds, or the request gets 504 `MIDDLEWARE_INVOCATION_TIMEOUT`.',
               'A request body over 4.5 MB on its paths gets 413 `FUNCTION_PAYLOAD_TOO_LARGE`, as on Vercel.',
               'Each call is in the request’s log line: what the middleware did, and how long it took. **Observability → Middleware** charts it.',
             ],
-          },
-        ],
-      },
-      {
-        id: 'cost',
-        title: 'Cost',
-        blocks: [
-          {
-            type: 'p',
-            text: 'Each request the matcher lets in is a call on the deployment’s Lambda worker, billed as Lambda time like any function request. Paths outside the matcher don’t run it and cost nothing extra. Keep the matcher narrow so static files skip it.',
           },
         ],
       },
@@ -329,7 +315,7 @@ export default function middleware(request: Request) {
     summary:
       'Serve pages and API answers again without running your function: Incremental Static Regeneration, `s-maxage` caching, and purging by tag.',
     description:
-      'How orbit caches responses: ISR pages, CDN caching with s-maxage and CDN-Cache-Control, x-vercel-cache values, purging by cache tag, and what it costs on AWS.',
+      "Configure caching and ISR on your VPS, interpret cache headers, and purge entries by cache tag.",
     sections: [
       {
         id: 'two-caches',
@@ -451,17 +437,7 @@ orbit cache ls my-site           # the latest purges`,
           },
           {
             type: 'p',
-            text: 'A purge from your app reaches every router in about half a round trip between regions; one from the CLI or dashboard (**Settings → Caches**) within a second. Tags are case-sensitive, up to 256 bytes each and 128 per answer.',
-          },
-        ],
-      },
-      {
-        id: 'cost',
-        title: 'Cost',
-        blocks: [
-          {
-            type: 'p',
-            text: 'Caching has no fixed cost and stores nothing in S3: it lives on the routers’ own memory and disks. Every cached answer is a function run you don’t pay for, and a regeneration is one function request. **Observability → Cache** shows your hit rate.',
+            text: "Tags are case-sensitive, up to 256 bytes each and 128 per response. After purging, request the page again and check the cache response headers.",
           },
         ],
       },
@@ -475,7 +451,7 @@ orbit cache ls my-site           # the latest purges`,
     summary:
       'Resize and convert images on request, with the same `images` settings and `/_vercel/image` URLs as Vercel. Next.js’s `<Image>` works as it is.',
     description:
-      'Turn on image optimization in orbit with vercel.json images: sizes, remotePatterns, formats, caching, limits, and about $0.011 per 1,000 WebP resizes on AWS.',
+      "Enable image optimization with vercel.json on your VPS. Configure sizes, remotePatterns, formats and cache settings, and review source image limits.",
     sections: [
       {
         id: 'turn-on',
@@ -514,7 +490,7 @@ orbit cache ls my-site           # the latest purges`,
               '`url` is one of the deployment’s own paths, or a URL elsewhere that `domains` or `remotePatterns` allows.',
               'The image is resized to width `w` (never enlarged) and sent in the first of `formats` the browser accepts.',
               'JPEG, PNG, WebP and AVIF are resized. GIF, SVG (with `dangerouslyAllowSVG`), icons and animations are served as they are.',
-              'Each resized image is kept once for the whole install, so a resize made through one region is there for every other. The deployment’s own files are kept by content across redeploys; others follow the longer of their `max-age` and `minimumCacheTTL`.',
+              "The VPS stores resized variants in its cache. Files from the deployment can be reused by content; external images follow the larger of their `max-age` and `minimumCacheTTL`.",
               'Images from a function get none of the visitor’s headers (cookies, `Authorization`), since the result is kept for everyone. Keep private images at their own URLs.',
             ],
           },
@@ -522,7 +498,7 @@ orbit cache ls my-site           # the latest purges`,
       },
       {
         id: 'limits-and-cost',
-        title: 'Limits and cost',
+        title: "Image limits",
         blocks: [
           {
             type: 'table',
@@ -533,10 +509,6 @@ orbit cache ls my-site           # the latest purges`,
               ['Image from another site', 'Read up to 50 MB (Vercel reads up to 300 MB), public addresses only, at most 3 redirects'],
               ['Resized images kept', '31 days from when they’re made'],
             ],
-          },
-          {
-            type: 'p',
-            text: 'Cost: nothing while unused, then about **$0.011 per 1,000 WebP resizes** (Lambda time and one S3 write), a little more for AVIF, and $0.0004 per 1,000 reads from S3 when a router’s memory doesn’t have the image.',
           },
         ],
       },
@@ -572,7 +544,7 @@ orbit cache ls my-site           # the latest purges`,
         blocks: [
           {
             type: 'p',
-            text: 'It’s on by default for new projects, from their first successful build, and costs nothing. Change it under **Settings → Advanced → Skew Protection**, or:',
+            text: "Skew protection defaults to on for new projects after their first successful build. Change it in **Settings → Advanced → Skew Protection**, or from the CLI.",
           },
           {
             type: 'code',

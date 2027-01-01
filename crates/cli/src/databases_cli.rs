@@ -1,8 +1,8 @@
 //! `orbit db …`: the install's Postgres, Redis and SQLite databases (databases.rs), made at a
 //! provider in your own account there (Neon, Supabase, Prisma Postgres, Upstash, Turso), or added
 //! by a connection string; and on a server of your own, on that server's Postgres.
-//! Signed in, each op goes through the dashboard's API as you (`POST /api/v1/databases/op`); with
-//! `--aws`, straight to the install. A database is named by its id or its name. A partner's key is
+//! Commands use the dashboard API (`POST /api/v1/databases/op`) when signed in,
+//! or run directly on the VPS. A database is named by its id or its name. A partner's key is
 //! read from stdin, never from the command line, where the shell's history would keep it.
 
 use std::io::{IsTerminal, Read};

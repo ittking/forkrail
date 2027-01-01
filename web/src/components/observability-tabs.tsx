@@ -12,7 +12,6 @@ import { LoadMore, Panel, PanelHeader } from './common'
 import { ChartSkeleton } from './skeletons'
 import { ProjectLogo } from './project-logo'
 import { ProjectName } from './project-name'
-import { onServer } from '#/lib/place'
 import { countryName } from '#/lib/format'
 
 /*
@@ -64,7 +63,7 @@ export function ObsTabs({ project }: { project?: string }) {
   const tabs = OBS_TABS.filter((tab) => tab.key !== 'middleware' || next)
   const tabLabels: Record<ObsTab, string> = {
     overview: t('nav.overview'),
-    functions: t(onServer ? 'observe.app' : 'observe.functions'),
+    functions: t('observe.app'),
     requests: t('observe.requests'),
     'external-apis': t('observe.externalApis'),
     middleware: t('observe.middleware'),

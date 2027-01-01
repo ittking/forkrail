@@ -36,10 +36,9 @@ export const Route = createFileRoute('/_app/settings/git')({
     ...(typeof search.state === 'string' ? { state: search.state } : {}),
     ...(typeof search.error === 'string' && Object.hasOwn(ERRORS, search.error) ? { error: search.error } : {}),
   }),
-  beforeLoad: async ({ search, context }) => {
+  beforeLoad: ({ search }) => {
     if (search.state === NEW_PROJECT) throw redirect({ to: '/new' })
     if (search.state && /^[a-z0-9-]{1,40}$/.test(search.state)) throw redirect({ to: '/projects/$project/settings', params: { project: search.state }, hash: 'git' })
-    if (!(await context.queryClient.ensureQueryData(q.shell())).server) throw redirect({ to: '/' })
   },
   component: Git,
 })

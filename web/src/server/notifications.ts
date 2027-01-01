@@ -1,7 +1,7 @@
 /*
  * Notifications, the team's email and its webhooks, in the dashboard's table
  * (`web-table.ts` lists the items). The sender function, `orbit-notify`
- * (deploy/notify in ittking/orbit), writes the notifications and the
+ * (crates/server/src/notify), writes the notifications and the
  * webhooks' deliveries and does every sending; this server reads them, keeps
  * each person's settings, and asks the sender for tests (`notifier.ts`).
  *
@@ -32,6 +32,8 @@ import {
   type NotifyPrefs,
   type NotifyType,
   NOTIFY_KINDS,
+  isRetiredBillingNotice,
+  isRetiredBillingWebhookEvent,
   type SesStatus,
   type Sent,
   VERIFY_HOURS,
@@ -84,7 +86,7 @@ function toNotification(i: Item): Notification {
 export async function feed(): Promise<NotificationFeed> {
   const viewer = await need('viewer')
   if (viewer.userId === null) return { account: false, unread: 0, inbox: [], archived: [] }
-  const items = (await newest(keys.notifications(viewer.userId), BELL_READS)).map(toNotification)
+  const items = (await newest(keys.notifications(viewer.userId), BELL_READS)).map(toNotification).filter((n) => !isRetiredBillingNotice(n.type))
   const inbox = items.filter((n) => n.archivedAt === null)
   return { account: true, unread: inbox.filter((n) => n.readAt === null).length, inbox: inbox.slice(0, BELL_SHOWS), archived: items.filter((n) => n.archivedAt !== null).slice(0, BELL_SHOWS) }
 }
@@ -114,7 +116,7 @@ export async function archive(id: string, archived: boolean): Promise<void> {
 
 async function teamEmailOn() {
   const config = await get(keys.emailConfig)
-  return config?.mode === 'ses' || config?.mode === 'smtp'
+  return config?.mode === 'smtp'
 }
 
 function prefsOf(item: Item | null, owner: boolean, teamEmail: boolean): NotifyPrefs {
@@ -233,7 +235,7 @@ async function encrypt(plain: string, context: Record<string, string>): Promise<
     return Buffer.from(out.CiphertextBlob).toString('base64')
   } catch (e) {
     const name = (e as { name?: string }).name
-    if (name === 'NotFoundException') throw new Error(`The notifier's key (${NOTIFY_KEY}) isn't set up yet: an administrator deploys orbit-notify first.`)
+    if (name === 'NotFoundException') throw new Error(`The local notification key (${NOTIFY_KEY}) is missing. Check the Orbit VPS installation.`)
     if (name === 'AccessDeniedException') throw new Error(`This dashboard may not encrypt with ${NOTIFY_KEY} yet: its role needs kms:Encrypt on that key.`)
     throw e
   }
@@ -241,7 +243,7 @@ async function encrypt(plain: string, context: Record<string, string>): Promise<
 
 function configOf(i: Item | null): EmailConfig {
   return {
-    mode: i?.mode === 'ses' || i?.mode === 'smtp' ? i.mode : 'off',
+    mode: i?.mode === 'smtp' ? 'smtp' : 'off',
     fromEmail: i?.from_email ?? '',
     fromName: i?.from_name ?? '',
     sesRegion: i?.ses_region ?? HOME_REGION,
@@ -264,6 +266,7 @@ export async function emailConfig(): Promise<EmailConfig> {
 /** Save how the install sends email. The other mode's settings are kept, so switching back finds them; a password left out keeps the saved one. */
 export async function saveEmail(input: EmailInput): Promise<EmailConfig> {
   await need('owner')
+  if (input.mode !== 'smtp' && input.mode !== 'off') throw new Error('Orbit VPS uses SMTP for email.')
   const { by } = await actor()
   const now = Date.now()
   const was = await get(keys.emailConfig)
@@ -272,7 +275,7 @@ export async function saveEmail(input: EmailInput): Promise<EmailConfig> {
     item.from_email = input.fromEmail
     item.from_name = input.fromName || undefined
   }
-  if (input.mode === 'ses') item.ses_region = input.sesRegion
+  delete item.ses_region
   if (input.mode === 'smtp') {
     if (!input.smtpUser) throw new Error("The SMTP server's username")
     // A saved password goes only to the server, port and user it was saved for: sending it anywhere
@@ -288,30 +291,15 @@ export async function saveEmail(input: EmailInput): Promise<EmailConfig> {
   return configOf(item)
 }
 
-type SesAnswer =
-  | { ok: true; region: string; identity: null | { verified: boolean; dkim_status: string; tokens: string[] }; account: { production: boolean; max_24h: number; sent_24h: number; max_per_second: number } }
-  | { ok: false; error: string }
-
-/** What SES says of a domain: its identity and DKIM, and whether the account may send to anyone yet. */
-export async function sesStatus(domain: string): Promise<SesStatus> {
+/** Compatibility handlers for callers that still expose the old SES settings. */
+export async function sesStatus(_domain: string): Promise<SesStatus> {
   await need('owner')
-  const r = await askNotifier<SesAnswer>({ kind: 'ses_status', domain })
-  if (!r.ok) throw new Error(r.error)
-  return {
-    region: r.region,
-    identity: r.identity ? { verified: r.identity.verified, dkimStatus: r.identity.dkim_status, tokens: r.identity.tokens ?? [] } : null,
-    account: { production: r.account.production, max24h: r.account.max_24h, sent24h: r.account.sent_24h, maxPerSecond: r.account.max_per_second },
-  }
+  throw new Error('Orbit VPS uses SMTP for email.')
 }
 
-/** Make the domain an identity in SES: the DKIM tokens whose records it then needs. */
-export async function sesSetup(domain: string): Promise<string[]> {
+export async function sesSetup(_domain: string): Promise<string[]> {
   await need('owner')
-  const { by } = await actor()
-  const r = await askNotifier<{ ok: true; tokens: string[] } | { ok: false; error: string }>({ kind: 'ses_setup', domain })
-  if (!r.ok) throw new Error(r.error)
-  await write(audited(by, 'ses_setup', domain)).catch(() => false)
-  return r.tokens
+  throw new Error('Orbit VPS uses SMTP for email.')
 }
 
 /** A test email to `to`, or to the asker's own verified address. */
@@ -333,11 +321,11 @@ function toWebhook(i: Item): Webhook {
   return {
     id: i.id,
     url: i.url,
-    events: Array.isArray(i.events) ? i.events : [],
+    events: Array.isArray(i.events) ? i.events.filter((event: string) => !isRetiredBillingWebhookEvent(event)) : [],
     projects: i.projects === 'all' || !Array.isArray(i.projects) ? 'all' : i.projects,
     createdAt: i.created_at ?? 0,
     createdBy: i.created_by ?? '',
-    last: last && typeof last === 'object' ? { at: last.at ?? 0, type: last.type ?? '', status: typeof last.status === 'number' ? last.status : null, ok: !!last.ok, ms: last.ms ?? 0, error: last.error ?? null } : null,
+    last: last && typeof last === 'object' && !isRetiredBillingWebhookEvent(last.type) ? { at: last.at ?? 0, type: last.type ?? '', status: typeof last.status === 'number' ? last.status : null, ok: !!last.ok, ms: last.ms ?? 0, error: last.error ?? null } : null,
   }
 }
 
@@ -391,7 +379,7 @@ export async function deleteWebhook(id: string): Promise<void> {
 export async function deliveries(id: string): Promise<WebhookDelivery[]> {
   await need('owner')
   if (!WEBHOOK_ID.test(id)) throw new Error('Not a webhook')
-  return (await newest(keys.webhookDeliveries(id), 20)).map((d) => ({
+  return (await newest(keys.webhookDeliveries(id), 20)).filter((d) => !isRetiredBillingWebhookEvent(d.type)).map((d) => ({
     id: d.sk,
     eventId: d.event_id ?? '',
     type: d.type ?? '',

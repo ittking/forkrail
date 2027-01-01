@@ -20,6 +20,16 @@ for service in helper server router; do systemctl is-active "orbit-$service"; do
 [[ $(/usr/local/bin/orbit --version) == "orbit $version" ]]
 sudo /usr/local/bin/orbit sign-in > "$tmp/link" 2>"$tmp/link-errors"
 grep -q '^https://console.orbit.example.invalid/sign-in#' "$tmp/link"
+# Exercise the private VPS build path without a cloud account, DNS or an external app.
+mkdir "$tmp/example"
+printf '<!doctype html><title>Orbit VPS probe</title>\n' > "$tmp/example/index.html"
+if ! sudo /usr/local/bin/orbit deploy "$tmp/example" --prod --project orbitprobe >"$tmp/deploy" 2>&1; then
+  echo "Local sample deployment failed" >&2
+  exit 1
+fi
+curl --noproxy '*' -fsS --retry 6 --retry-delay 2 --retry-all-errors --max-time 15 \
+  -H 'Host: orbitprobe.apps.example.invalid' http://198.18.0.1:9005/ -o "$tmp/result"
+grep -q 'Orbit VPS probe' "$tmp/result"
 sudo bash deploy/server/uninstall.sh
 test ! -e /etc/orbit
 test ! -e /usr/local/bin/orbit

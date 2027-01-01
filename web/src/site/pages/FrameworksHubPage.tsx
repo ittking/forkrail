@@ -32,8 +32,8 @@ export function FrameworksHubPage() {
                 title={category === 'Websites & full-stack' ? tx('Websites & full-stack frameworks.') : tx('APIs & backend runtimes.')}
                 lead={
                   category === 'Websites & full-stack'
-                    ? tx('SSR, streaming, ISR caching, image optimization, routing middleware, and static delivery in your AWS account.')
-                    : tx('Python, Node.js, Go, and Rust APIs running on arm64 Lambda workers with up to 10 concurrent requests per worker.')
+                    ? tx('Run websites on your VPS with SSR, streaming, ISR, image optimization, routing middleware and static delivery.')
+                    : tx('Run Python, Node.js, Go and Rust APIs in isolated processes on your VPS.')
                 }
               />
             </FrameSection>

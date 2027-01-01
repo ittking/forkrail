@@ -1,7 +1,6 @@
 # Security
 
-The dashboard runs in your own AWS account and signs your team in, so a security problem in it
-can reach that account. Please tell us about one privately.
+The dashboard manages applications, team access and secrets on your VPS. Please tell us about one privately.
 
 ## Reporting a problem
 

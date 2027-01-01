@@ -103,7 +103,7 @@ export function Navbar({ onOpenSearch }: { onOpenSearch?: () => void }) {
           </Tooltip>
 
           <Button asChild size="sm" className="group hidden h-9 px-4 text-[13px] lg:inline-flex">
-            <Link to="/docs/quickstart">
+            <Link to="/docs/server">
               {tx("Get started")}
               <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
             </Link>
@@ -141,7 +141,7 @@ export function Navbar({ onOpenSearch }: { onOpenSearch?: () => void }) {
                 </SheetClose>
                 <SheetClose asChild>
                   <Link
-                    to="/docs/quickstart"
+                    to="/docs/server"
                     className="mt-4 flex h-10 items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground"
                   >
                     {tx("Get started")}

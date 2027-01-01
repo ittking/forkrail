@@ -1,5 +1,4 @@
 import type { Range } from './data/types'
-import { say } from './place'
 
 /*
  * The Observability section's tabs and the data each one reads. Every tab
@@ -10,7 +9,7 @@ import { say } from './place'
 
 export const OBS_TABS = [
   { key: 'overview', label: 'Overview' },
-  { key: 'functions', label: say('Functions', 'App') },
+  { key: 'functions', label: 'App' },
   { key: 'requests', label: 'Requests' },
   { key: 'external-apis', label: 'External APIs' },
   { key: 'middleware', label: 'Middleware' },
@@ -62,9 +61,9 @@ export const SERVED = ['function', 'cache', 'static', 'image', 'middleware', 're
 export type Served = (typeof SERVED)[number]
 
 export const SERVED_WORDS: Record<Served, { label: string; about: string; color: string }> = {
-  function: { label: say('Function', 'App'), about: say('A function ran for it', 'The app answered it'), color: 'var(--series)' },
-  cache: { label: 'Cache', about: say('Served from what the response cache kept, no function run', 'Served from what the response cache kept, without running the app'), color: 'var(--tint-teal)' },
-  static: { label: 'Static file', about: "A file of the deployment's build, served by the " + say('routers', 'router'), color: 'var(--tint-blue)' },
+  function: { label: 'App', about: 'The app answered it', color: 'var(--series)' },
+  cache: { label: 'Cache', about: 'Served from what the response cache kept, without running the app', color: 'var(--tint-teal)' },
+  static: { label: 'Static file', about: "A file of the deployment's build, served by the router", color: 'var(--tint-blue)' },
   image: { label: 'Image', about: 'An optimized image', color: 'var(--chart-4)' },
   middleware: { label: 'Middleware', about: 'The middleware answered or redirected it itself', color: 'var(--chart-5)' },
   redirect: { label: 'Redirect', about: 'A routing rule redirected it', color: 'var(--warning)' },

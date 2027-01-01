@@ -53,7 +53,7 @@ const INSTRUCTIONS: &str = "Orbit hosts web apps: Next.js, Vite, Astro, React Ro
 - Env vars apply to deployments made after they change: redeploy for the running app to get them. Values are never read back.
 - Databases: `create_database` makes one at Neon, Supabase, Prisma Postgres, Upstash or Turso in the person's own account there, once they have linked it in the dashboard (Settings, Integrations); `connect_database` writes its env vars into a project. Never ask for a provider's key in chat.
 - Not signed in: call `login`, show the person the address and code it answers, and call `login` again once they have approved it.
-- A team's spend budget is the person's to change, in the dashboard. A paused project stays paused until they resume it: say so rather than working around it.
+- A paused project stays paused until they resume it: say so rather than working around it.
 - A project's background work: `list_queue_topics` and `get_queue_topic` show its queues and the messages given up on, `list_workflow_runs` and `get_workflow_run` its workflow runs step by step. Send messages again, cancel or run again only when the person asks.
 - A drain sends a project's logs (or its Web Analytics events) to an HTTPS endpoint, signed with x-vercel-signature. `add_drain` answers its signing secret once: give it to the person for their endpoint, and don't write it into files.
 - `read_docs` reads the platform's documentation.";
@@ -258,7 +258,6 @@ impl Server {
                 out["next"] = json!(format!("Call get_domain with {} for the DNS records the person adds at their DNS provider.", a.domain));
                 Ok(out)
             }
-            "get_spend" => agent::spend(&self.client()?).await,
             // The install's databases (databases.rs), through the dashboard's API.
             "list_databases" => {
                 let list: Value = self.client()?.ask("databases/op", json!({ "op": "list" })).await?;
@@ -455,7 +454,7 @@ impl Server {
                 return Ok(json!({ "status": "signed_in", "who": me }));
             }
             let Some(api) = login::dashboard_for(asked)? else {
-                bail!("nothing here says which dashboard to sign in to. Ask the person: the address of their own install's dashboard, or \"cloud\" if they use Orbit Cloud. Then call login again with it as `dashboard`");
+                bail!("nothing here says which dashboard to sign in to. Ask the person: the address of their own install's dashboard, or \"orbit\" for the OOPC console. Then call login again with it as `dashboard`");
             };
             let begun = login::begin(&api).await?;
             let opened = a.open_browser.unwrap_or(true) && crate::github::open_browser(&begun.verify_url);
@@ -851,7 +850,7 @@ fn tools() -> Vec<Value> {
             "Sign in",
             "Sign this machine in to Orbit, at the dashboard named, else the one signed in to last. The first call answers an address and a code at once: show both to the person, who approves in their browser. Call again to wait for the approval. Signed in already, it says who.",
             json!({
-                "dashboard": { "type": "string", "description": "The address of the install's dashboard, https://dashboard.example.com, or \"cloud\" for Orbit Cloud. Left out: the one signed in to last. Ask the person if there's none; don't guess." },
+                "dashboard": { "type": "string", "description": "The address of the install's dashboard, https://dashboard.example.com, or \"orbit\" for the OOPC console. Left out: the one signed in to last. Ask the person if there's none; don't guess." },
                 "wait_seconds": { "type": "integer", "minimum": 0, "maximum": agent::MAX_WAIT_S, "description": "How long a second call waits for the approval. Default 50." },
                 "open_browser": { "type": "boolean", "description": "Open the address in this machine's browser. Default true." },
             }),
@@ -1085,7 +1084,6 @@ fn tools() -> Vec<Value> {
             &["project", "on"],
             &changes,
         ),
-        tool("get_spend", "Get spend", "The team's spend budget, what it has spent this month, and which projects are paused. Budgets are the person's to change, in the dashboard.", json!({}), &[], &read),
         tool(
             "list_drains",
             "List drains",

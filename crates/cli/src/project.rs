@@ -21,11 +21,9 @@ use crate::secrets::Secrets;
 use crate::state::{self, Project, ROUTES_KEY, s3_error};
 use crate::{place, remote, schedules, storage};
 
-/// Lambda's limits on a function's memory, in MB.
-pub const MEMORY_MB: std::ops::RangeInclusive<u32> = 128..=10_240;
-/// The longest a request may run, in seconds: Lambda's limit.
-pub const MAX_DURATION_S: std::ops::RangeInclusive<u64> = 1..=900;
-/// The same on a server of one's own, which stops no program by itself: a day.
+/// Minimum memory limit for an app copy on the VPS.
+pub const MIN_MEMORY_MB: u32 = 128;
+/// The longest a request may run on the VPS.
 pub const MAX_DURATION_S_ON_SERVER: std::ops::RangeInclusive<u64> = 1..=86_400;
 /// Copies of an app on a server of one's own. Unset, one for each of its processors.
 pub const COPIES: std::ops::RangeInclusive<u32> = 1..=64;
@@ -82,18 +80,15 @@ pub struct Change {
 
 /// orbit's own roles, which no project may run as (the dashboard's is the dashboard
 /// project's; the image optimizer's are `orbit-image-<region>`).
-const INTERNAL_ROLES: [&str; 13] = [
+const INTERNAL_ROLES: [&str; 10] = [
     "orbit-control",
     "orbit-router",
     "orbit-notify",
-    "orbit-guard",
     "orbit-builder",
     "orbit-screenshot",
-    "orbit-cost-tags",
     "orbit-analytics",
     "orbit-retention",
     "orbit-scheduler",
-    "orbit-spend-backstop",
     "orbit-upgrade",
     "orbit-upgrade-check",
 ];
@@ -154,29 +149,22 @@ impl Change {
     }
 
     pub fn check(&self) -> Result<()> {
-        self.check_on(place::on_server(), place::memory_mb)
+        self.check_vps(place::on_server().then(place::memory_mb))
     }
 
-    /// `check` for a place that's said: a server with that much memory, or AWS.
-    pub fn check_on(&self, on_server: bool, server_mb: fn() -> u32) -> Result<()> {
-        self.check_place(on_server, server_mb)?;
-        self.check_anywhere()
-    }
-
-    /// `check` without what depends on where the install is, which its dashboard knows and a computer
-    /// that's signed in to it doesn't.
+    /// Validate settings before sending them. The VPS checks its own memory ceiling.
     pub fn check_anywhere(&self) -> Result<()> {
+        self.check_vps(None)
+    }
+
+    fn check_vps(&self, server_mb: Option<u32>) -> Result<()> {
+        self.check_limits(server_mb)?;
         self.skew.clone().check()?;
         self.busy.check()?;
         if let Some(Some(orbit_common::routes::KeepWarm::Count(n))) = self.keep_warm
             && n > orbit_common::routes::KEEP_WARM_MAX
         {
             bail!("keep-warm {n}: at most {} environments per region", orbit_common::routes::KEEP_WARM_MAX);
-        }
-        if let Some(Some(n)) = self.max_inflight
-            && !MAX_INFLIGHT.contains(&n)
-        {
-            bail!("{n} requests per worker: from {} to {} (one request per worker is concurrent compute off)", MAX_INFLIGHT.start(), MAX_INFLIGHT.end());
         }
         if let Some(Some(role)) = &self.role
             && !role.starts_with("arn:")
@@ -197,9 +185,6 @@ impl Change {
         if let Some(name) = self.egress.iter().flatten().find(|n| !orbit_common::routes::valid_egress_name(n)) {
             bail!("egress {name:?}: use 1-32 of a-z, 0-9 and -");
         }
-        if let Some(Some(regions)) = &self.regions {
-            crate::regions::parse(regions)?;
-        }
         if let Some(Some(slug)) = &self.framework
             && !crate::backends::choosable(slug)
         {
@@ -214,32 +199,23 @@ impl Change {
         Ok(())
     }
 
-    /// What only Lambda, or only a server of one's own, has settings for, and each one's limits.
-    fn check_place(&self, on_server: bool, server_mb: fn() -> u32) -> Result<()> {
-        if on_server {
-            if self.concurrent.is_some() || self.max_inflight.is_some() {
-                bail!("this is a server: a running app takes its requests together, as many as come, so there's nothing to set. --copies says how many of it may run");
-            }
-            if self.regions.is_some() {
-                bail!("this server is the one place its apps run in: there are no regions to choose");
-            }
-            if let Some(Some(mb)) = self.memory_mb
-                && !(*MEMORY_MB.start()..=server_mb()).contains(&mb)
-            {
-                bail!("memory limit {mb} MB: from {} MB to the server's own {} MB", MEMORY_MB.start(), server_mb());
-            }
-        } else if self.copies.is_some() {
-            bail!("copies are for an app on a server of one's own: Lambda starts as many as requests need, and `orbit limits` caps them");
-        } else if self.disk_gb.is_some() {
-            bail!("a disk is for an app on a server of one's own: on AWS, keep files in Files (`orbit blob`) or a database");
-        } else if !self.busy.is_empty() {
-            bail!("priority, waiting in line and overflow are for an app on a server of one's own: Lambda starts as many of it as visitors need");
-        } else if let Some(Some(mb)) = self.memory_mb
-            && !MEMORY_MB.contains(&mb)
-        {
-            bail!("memory {mb} MB: Lambda allows {} to {} MB", MEMORY_MB.start(), MEMORY_MB.end());
+    fn check_limits(&self, server_mb: Option<u32>) -> Result<()> {
+        if self.concurrent.is_some() || self.max_inflight.is_some() {
+            bail!("VPS apps handle requests concurrently. Use --copies to set how many copies may run");
         }
-        let seconds = if on_server { MAX_DURATION_S_ON_SERVER } else { MAX_DURATION_S };
+        if self.regions.is_some() {
+            bail!("apps run on this VPS, so there are no deployment regions to choose");
+        }
+        if let Some(Some(mb)) = self.memory_mb {
+            let min = MIN_MEMORY_MB;
+            if mb < min {
+                bail!("memory limit {mb} MB: at least {min} MB");
+            }
+            if let Some(max) = server_mb && mb > max {
+                bail!("memory limit {mb} MB: from {min} MB to the server's own {max} MB");
+            }
+        }
+        let seconds = MAX_DURATION_S_ON_SERVER;
         if let Some(Some(s)) = self.max_duration_s
             && !seconds.contains(&s)
         {
@@ -373,10 +349,6 @@ pub async fn update(ctx: &Ctx, project: &str, change: &Change, create: bool) -> 
     if create && !ctx.store.exists(&state::project_key(project)).await? {
         check_new(ctx, project).await?;
     }
-    // Regions functions can't run in yet are refused now, rather than at the next deploy.
-    if let Some(Some(names)) = &change.regions {
-        crate::regions::check_ready(ctx, &crate::regions::parse(names)?).await?;
-    }
     // Made before anything says it's there, or it's said now that the server has no room for it.
     if let Some(Some(gb)) = change.disk_gb {
         crate::disks::make(ctx, project, gb).await?;
@@ -431,17 +403,7 @@ pub async fn update(ctx: &Ctx, project: &str, change: &Change, create: bool) -> 
                 // On is the default: kept as unset, so files stay as they were.
                 p.auto_assign_domains = v.filter(|on| !on);
             }
-            if let Some(v) = &change.regions {
-                // By AWS's names, each once; the default (the home region alone) as unset.
-                p.regions = match v {
-                    Some(names) => crate::regions::parse(names)?,
-                    None => Vec::new(),
-                };
-            }
             if let Some(on) = change.builds_on_github {
-                if on && !place::on_server() {
-                    bail!("builds run in this install's own builder: only a server of one's own can have GitHub run them");
-                }
                 if on && p.git.is_none() {
                     bail!("{project} has no connected GitHub repository, whose builds GitHub could run");
                 }
@@ -514,12 +476,8 @@ pub fn on_server_lines(memory_mb: Option<u32>, max_duration_s: Option<u64>, copi
 }
 
 /// When the settings that a deployment is made with take effect.
-pub fn next_deploy_note(on_server: bool) -> &'static str {
-    if on_server {
-        "takes effect on the next deploy or redeploy; a deployment's vercel.json wins over the memory limit, maxDuration and the build settings"
-    } else {
-        "takes effect on the next deploy or redeploy; a deployment's vercel.json wins over memory, maxDuration, concurrent compute (its `fluid`), regions and the build settings"
-    }
+pub fn next_deploy_note() -> &'static str {
+    "takes effect on the next deploy or redeploy; a deployment's vercel.json wins over the memory limit, maxDuration and the build settings"
 }
 
 /// How many copies of an app a server runs, in words.
@@ -716,8 +674,6 @@ async fn remove_everything(
 ) -> Result<()> {
     let wanted: BTreeSet<String> = ids.iter().cloned().collect();
     let mut dropped = (0, Vec::new());
-    // The table's own change, not `edge::update_routes`: every copy of the project's is dropped
-    // just below, by its one tag.
     ctx.store
         .update::<Routes, _>(ROUTES_KEY, |routes| {
             let before = routes.unwrap_or_default();
@@ -729,9 +685,6 @@ async fn remove_everything(
         })
         .await?;
     (out.hosts, out.domains) = dropped;
-    // With CloudFront in front, what it stored of the project's answers goes too (edge.rs): its
-    // hosts answer nothing now, and a new project may take the name.
-    crate::edge::drop_projects(ctx, &[project.to_owned()].into()).await?;
     out.schedules = schedules::delete_group(ctx, project).await?;
     out.env_vars = Secrets::new(ctx).delete_project(project).await?;
     // The Files stores, Edge Configs and databases it was connected to let go of it, as a
@@ -744,12 +697,7 @@ async fn remove_everything(
     }
     let function = function_name(project);
     for region in regions {
-        if ctx.lambda_in(region).delete_function(&function, project).await.with_context(|| format!("in {region}"))? {
-            // A server has its one place, and no regions.
-            if !crate::place::on_server() {
-                out.functions.push(region.clone());
-            }
-        }
+        ctx.lambda_in(region).delete_function(&function, project).await.with_context(|| format!("in {region}"))?;
     }
     // Its workflow runs, ended or not (Workflows' table would keep one that waits 400 days, and an
     // ended one a week): its functions are gone, so nothing writes them again.
@@ -765,9 +713,6 @@ async fn remove_everything(
     for id in ids {
         ctx.store.delete(&state::deployment_key(id)).await?;
         ctx.store.delete(&cancel_key(id)).await?;
-    }
-    if let Err(e) = crate::codecache::forget_live(ctx, project, &regions.iter().cloned().collect::<Vec<_>>()).await {
-        crate::deploy::warn(&format!("{project}'s deployments' code caches are left: {e:#}"));
     }
     for key in records.iter().filter_map(|r| r.log.as_ref().and_then(|l| l.kept.clone())) {
         ctx.store.delete(&key).await?;
@@ -811,29 +756,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_server_and_lambda_each_have_their_own_settings() {
-        let of = |change: Change, on_server| change.check_place(on_server, || 1967).map_err(|e| e.to_string());
-        let copies = |n| Change { copies: Some(Some(n)), ..Default::default() };
-        assert_eq!((of(copies(1), true), of(copies(64), true)), (Ok(()), Ok(())));
-        assert!(of(copies(0), true).is_err() && of(copies(65), true).is_err());
-        assert!(of(copies(2), false).unwrap_err().contains("server"));
-        assert!(of(Change { copies: Some(None), ..Default::default() }, false).is_err());
-
-        for change in [
-            Change { concurrent: Some(Some(false)), ..Default::default() },
-            Change { max_inflight: Some(Some(5)), ..Default::default() },
-            Change { regions: Some(None), ..Default::default() },
-        ] {
-            assert_eq!(of(change.clone(), false), Ok(()));
-            assert!(of(change, true).is_err());
-        }
+    fn vps_limits_apply_to_local_and_remote_requests() {
         let memory = |mb| Change { memory_mb: Some(Some(mb)), ..Default::default() };
-        assert_eq!((of(memory(1967), true), of(memory(10_240), false)), (Ok(()), Ok(())));
-        assert_eq!(of(memory(1968), true).unwrap_err(), "memory limit 1968 MB: from 128 MB to the server's own 1967 MB");
-        assert!(of(memory(64), true).is_err() && of(memory(10_241), false).is_err());
+        assert!(memory(1967).check_vps(Some(1967)).is_ok());
+        assert!(memory(1968).check_vps(Some(1967)).is_err());
+        assert!(memory(12_000).check_anywhere().is_ok());
+        assert!(memory(64).check_anywhere().is_err());
+        let copies = |n| Change { copies: Some(Some(n)), ..Default::default() };
         let seconds = |s| Change { max_duration_s: Some(Some(s)), ..Default::default() };
-        assert_eq!((of(seconds(86_400), true), of(seconds(900), false)), (Ok(()), Ok(())));
-        assert!(of(seconds(86_401), true).is_err() && of(seconds(901), false).is_err() && of(seconds(0), true).is_err());
+        for server_mb in [None, Some(1967)] {
+            assert!(copies(1).check_vps(server_mb).is_ok());
+            assert!(copies(65).check_vps(server_mb).is_err());
+            assert!(seconds(86_400).check_vps(server_mb).is_ok());
+            assert!(seconds(86_401).check_vps(server_mb).is_err());
+            assert!(Change { regions: Some(None), ..Default::default() }.check_vps(server_mb).is_err());
+            assert!(Change { max_inflight: Some(None), ..Default::default() }.check_vps(server_mb).is_err());
+        }
     }
 
     #[test]
@@ -841,20 +779,6 @@ mod tests {
         assert!(Change { memory_mb: Some(Some(768)), max_duration_s: Some(Some(300)), ..Default::default() }.check().is_ok());
         assert!(Change { memory_mb: Some(None), ..Default::default() }.check().is_ok());
         assert!(Change { memory_mb: Some(Some(64)), ..Default::default() }.check().is_err());
-        assert!(Change { memory_mb: Some(Some(10_241)), ..Default::default() }.check().is_err());
-        // Function regions: known ones by either name, or back to the default.
-        let regions = |r: Option<&[&str]>| Change { regions: Some(r.map(|r| r.iter().map(|s| s.to_string()).collect())), ..Default::default() };
-        assert!(regions(Some(&["iad1", "eu-central-1"])).check().is_ok());
-        assert!(regions(None).check().is_ok());
-        assert!(regions(Some(&["moon1"])).check().is_err());
-        assert!(regions(Some(&[])).check().is_err());
-        assert!(!regions(None).project_file_unchanged());
-        // Requests per worker: 2 to 100 (1 is concurrent compute off), or back to the default.
-        assert!(Change { max_inflight: Some(Some(2)), ..Default::default() }.check().is_ok());
-        assert!(Change { max_inflight: Some(Some(50)), ..Default::default() }.check().is_ok());
-        assert!(Change { max_inflight: Some(None), ..Default::default() }.check().is_ok());
-        assert!(Change { max_inflight: Some(Some(1)), ..Default::default() }.check().is_err());
-        assert!(Change { max_inflight: Some(Some(51)), ..Default::default() }.check().is_err());
         assert!(Change { max_inflight: Some(Some(3)), ..Default::default() }.only_caps());
         assert!(!Change { max_inflight: Some(Some(3)), memory_mb: Some(None), ..Default::default() }.only_caps());
         assert!(!Change { max_inflight: Some(Some(3)), ..Default::default() }.project_file_unchanged());
@@ -862,7 +786,7 @@ mod tests {
         assert!(!Change { copies: Some(None), ..Default::default() }.is_empty());
         assert!(!Change { memory_mb: Some(None), ..Default::default() }.only_caps());
         assert!(Change { max_duration_s: Some(Some(0)), ..Default::default() }.check().is_err());
-        assert!(Change { max_duration_s: Some(Some(901)), ..Default::default() }.check().is_err());
+        assert!(Change { max_duration_s: Some(Some(86_401)), ..Default::default() }.check().is_err());
         assert!(Change { role: Some(Some("orbit-dashboard".into())), ..Default::default() }.check().is_ok());
         assert!(Change { role: Some(Some("no spaces".into())), ..Default::default() }.check().is_err());
         for internal in ["orbit-notify", "arn:aws:iam::123456789012:role/orbit-builder", "orbit-image-us-east-1", "orbit-upgrade", "arn:aws:iam::123456789012:role/orbit-upgrade-check"] {
@@ -870,19 +794,6 @@ mod tests {
         }
         assert!(Change { egress: Some(vec!["Analytics".into()]), ..Default::default() }.check().is_err());
         assert!(Change::default().is_empty());
-    }
-
-    #[test]
-    fn control_never_passes_the_roles_projects_may_not_run_as() {
-        // The CLI refuses them for a project, and control's own IAM refuses passing them at all
-        // (but the scheduler's, which control passes to EventBridge Scheduler).
-        let template = include_str!("../../../deploy/install/control.yaml");
-        let deny = template.split("Sid: NeverPassOwnRoles").nth(1).expect("control.yaml denies passing orbit's roles");
-        let deny = deny.split("- Sid:").next().unwrap();
-        for role in INTERNAL_ROLES.iter().filter(|r| **r != "orbit-scheduler") {
-            assert!(deny.contains(&format!(":role/{role}\n")), "control.yaml's NeverPassOwnRoles misses {role}");
-        }
-        assert!(deny.contains(":role/orbit-image-*"));
     }
 
     #[test]

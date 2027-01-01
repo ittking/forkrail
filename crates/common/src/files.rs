@@ -16,7 +16,7 @@
 //! signs them.
 //!
 //! **Spend.** The routers count each store's S3 requests and the bytes they carry as the spend of
-//! [`spend_name`] (`files:<id>`), toward the install's budget, as they count a project's; what the
+//! [`usage_name`] (`files:<id>`), toward the install's budget, as they count a project's; what the
 //! files take in S3 is in the bucket's own size, which the guard counts with orbit's own
 //! storage. A store is paused when the install's budget is reached, or when a person paused it
 //! ([`StoreRef::paused`]).
@@ -74,12 +74,12 @@ pub fn valid_env_prefix(prefix: &str) -> bool {
     (1..=64).contains(&prefix.len()) && prefix.as_bytes()[0].is_ascii_uppercase() && prefix.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
 }
 
-pub fn spend_name(id: &str) -> String {
+pub fn usage_name(id: &str) -> String {
     format!("{SPEND_PREFIX}{id}")
 }
 
 /// The store a spend name is of.
-pub fn store_of_spend(name: &str) -> Option<&str> {
+pub fn store_of_usage(name: &str) -> Option<&str> {
     name.strip_prefix(SPEND_PREFIX).filter(|id| valid_id(id))
 }
 
@@ -225,9 +225,9 @@ mod tests {
         }
         assert!(valid_token_id("tok00001") && !valid_token_id("tok0001") && !valid_token_id("TOK00001"));
         assert!(valid_env_prefix("BLOB") && valid_env_prefix("AVATARS_2") && !valid_env_prefix("blob") && !valid_env_prefix("_X"));
-        assert_eq!(store_of_spend("files:abcd1234"), Some("abcd1234"));
-        assert_eq!(store_of_spend("files:AB"), None);
-        assert_eq!(store_of_spend("shop"), None);
+        assert_eq!(store_of_usage("files:abcd1234"), Some("abcd1234"));
+        assert_eq!(store_of_usage("files:AB"), None);
+        assert_eq!(store_of_usage("shop"), None);
         assert_eq!(storage_host("Example.com."), "storage.example.com");
         assert_eq!(api_url("storage.example.com"), "https://storage.example.com/_api");
         assert_eq!(object_key("abcd1234", "a/b.txt"), "files/abcd1234/a/b.txt");

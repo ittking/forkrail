@@ -25,7 +25,6 @@ use crate::observe;
 use crate::progress::{self, Progress};
 use crate::remote::RemoteDeploy;
 use crate::report::Line;
-use crate::spend::SpendOp;
 use crate::state::{EnvTarget, Status};
 
 /// How often a build is asked about while it's waited for.
@@ -524,7 +523,7 @@ pub async fn runtime_logs(client: &Client, q: LogsQuery) -> Result<Value> {
     }))
 }
 
-/* ── env vars, domains, spend ────────────────────────────────── */
+/* ── env vars and domains ────────────────────────────────── */
 
 /// A project's env var names, by environment. Values are never read back.
 pub async fn env_list(client: &Client, project: &str) -> Result<Value> {
@@ -572,11 +571,6 @@ pub async fn env_remove(client: &Client, project: &str, key: &str, targets: &[En
 pub async fn domains(client: &Client, op: DomainsOp) -> Result<Value> {
     let body = serde_json::to_value(&op)?;
     if op.changes() { client.post("domains", body).await } else { client.ask("domains", body).await }
-}
-
-/// The team's budget, what it has spent this month, and what's paused.
-pub async fn spend(client: &Client) -> Result<Value> {
-    client.ask("spend", serde_json::to_value(SpendOp::Get)?).await
 }
 
 /* ── errors ──────────────────────────────────────────────────── */

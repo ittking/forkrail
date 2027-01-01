@@ -27,9 +27,9 @@ use serde::{Deserialize, Serialize};
 pub const DIAL_PREFIX: &str = "ORBIT-QUEUE/1";
 /// The queue service's hosts, `<region>.vercel-queue.com`: the calls the shim sends to the runtime.
 pub const API_HOST_SUFFIX: &str = ".vercel-queue.com";
-/// The platform's line, its bucket and its table (deploy/install/queues.yaml): all named so.
+/// The platform's line, its bucket and its table (crates/server/src/setup.rs): all named so.
 pub const LINE: &str = "orbit-queue";
-/// Workflows' DynamoDB table (deploy/install/queues.yaml, the router's `workflow.rs`), in the home
+/// Workflows' DynamoDB table (crates/server/src/setup.rs, the router's `workflow.rs`), in the home
 /// region.
 pub const WORKFLOW_TABLE: &str = "orbit-workflows";
 

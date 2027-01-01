@@ -1,19 +1,16 @@
 /*
  * The real thing: S3 state for projects, deployments, domains and env names
- * (state.ts), ClickHouse for traffic, logs and cost (metrics.ts), and the AWS
- * APIs for the operator's infrastructure page (infra.ts).
+ * (state.ts), ClickHouse for traffic and logs (metrics.ts), and host metrics
+ * for the VPS infrastructure page (infra.ts).
  */
 
 import { roster } from './people.ts'
-import type { Deployment, Framework, GitFolders, GitRepos, LineFilters, LogFilters, ProjectRef, ProjectSummary, Range, RegionStatus, RequestLog, ScheduleList, ScheduleRun, SourceFile, SourceListing, Usage, UsageQuery } from '../lib/data/types.ts'
+import type { Deployment, Framework, GitFolders, GitRepos, LineFilters, LogFilters, ProjectRef, ProjectSummary, Range, RegionStatus, RequestLog, ScheduleList, ScheduleRun, SourceFile, SourceListing } from '../lib/data/types.ts'
 import { OWN_PROJECT } from './own.ts'
-import { onServer } from './place.ts'
 import type { RunsQuery } from '../lib/schedules.ts'
-import { monthCost } from '../lib/allowances.ts'
-import { filterUsage } from '../lib/usage.ts'
 import { frameworkOf } from '../lib/frameworks.ts'
 import { favicon } from './icon.ts'
-import { HOME_REGION, behind, cached, cachedBy } from './aws.ts'
+import { behind, cached, cachedBy } from './aws.ts'
 import type { Role } from './accounts.ts'
 import { type ActRequest, type AskedVia, type ControlResult, type DeletedProject, type DeployHooksOp, type FirewallOp, control } from './control.ts'
 import { partition, writeMany } from './web-table.ts'
@@ -21,8 +18,6 @@ import { type Dimension, type FwEvent, type FwInspect, type FwOverview, type FwR
 import * as fw from './firewall.ts'
 import { type RetentionOp, looksOnly } from '../lib/retention.ts'
 import type { CacheOp } from '../lib/next.ts'
-import { type SpendOp, type SpendState, withBuilds } from '../lib/spend.ts'
-import { spendMonth, spendView } from './spend.ts'
 import * as up from './updates.ts'
 import type { UpgradeOp } from '../lib/updates.ts'
 import { EDGE_CONFIG_LOOKS, type EdgeConfigOp } from '../lib/edge-config.ts'
@@ -46,16 +41,6 @@ export const sample = false
  * first visit waits for S3 or ClickHouse. Past the last number, callers wait.
  */
 const summaries = cached(10_000, () => m.summaries24h(Date.now()), 5 * 60_000)
-const usageCached = cached(60_000, () => m.usage(Date.now()), 10 * 60_000)
-/** Past months and custom/rolling windows cached per period so switching months or filtering projects never re-queries ClickHouse or AWS. */
-const usagePeriodCached = cachedBy(
-  10 * 60_000,
-  (key: string) => {
-    const [period, from, to] = key.split('|')
-    return m.usage(Date.now(), { period: period || undefined, from: from || undefined, to: to || undefined })
-  },
-  60 * 60_000,
-)
 const obsCached = cachedBy(
   15_000,
   (key: string) => {
@@ -139,7 +124,7 @@ export function warm() {
   warmed = true
   behind(st.listProjects())
   setTimeout(() => {
-    behind(Promise.allSettled([st.deploymentsOf(), st.domainsOf(), warmClickHouse().then(() => Promise.allSettled([summaries(), ...(onServer ? [] : [usageCached()]), obsCached('|24h')]))]))
+    behind(Promise.allSettled([st.deploymentsOf(), st.domainsOf(), warmClickHouse().then(() => Promise.allSettled([summaries(), obsCached('|24h')]))]))
   }, WARM_LATER_MS)
 }
 
@@ -160,17 +145,10 @@ async function summariesFor(): Promise<ProjectSummary[]> {
   })
 }
 
-/** The month so far for the projects page (lib/allowances.ts monthCost). */
-function costOf(u: Usage) {
-  return monthCost(u)
-}
-
 export async function overview(_now: number) {
-  // A server costs the same whatever it does: its page says how busy it is instead (this-server.ts).
-  const [list, u, all] = await Promise.all([summariesFor(), onServer ? null : usageCached(), st.deploymentsOf()])
+  const [list, all] = await Promise.all([summariesFor(), st.deploymentsOf()])
   return {
     summaries: list,
-    cost: u && costOf(u),
     previews: all.filter((d) => d.target === 'preview' && !d.current).slice(0, 4),
   }
 }
@@ -326,11 +304,6 @@ export async function keepWarmState(project: string, _now: number) {
   return st.keepWarmState(project)
 }
 
-export async function usage(_now: number, query?: UsageQuery) {
-  const base = !query?.period ? await usageCached() : await usagePeriodCached(`${query.period}|${query.from ?? ''}|${query.to ?? ''}`)
-  return query?.env || query?.projects?.length ? filterUsage(base, query.env, query.projects) : base
-}
-
 export async function infrastructure(_now: number) {
   return infraCached()
 }
@@ -364,21 +337,9 @@ export async function act(request: ActRequest, actor: string, role?: Role): Prom
   return result
 }
 
-/**
- * Every region functions may run in, and what each still needs before they can
- * (the control function looks: its code bucket, the env var key there). Kept a
- * minute; null from a control function older than function regions.
- */
-const regionStatuses = cached(60_000, async (): Promise<RegionStatus[] | null> => {
-  const r = await control<{ regions?: RegionStatus[]; sets_up?: boolean }>({ action: 'regions' }, 'dashboard', null)
-  const setsUp = r.ok && r.result.sets_up === true
-  return r.ok && Array.isArray(r.result.regions) ? r.result.regions.map((x) => ({ region: x.region, router: !!x.router, home: !!x.home, missing: x.missing ?? [], setsUp })) : null
-})
-
-/** `fresh` looks again now, as after setting a region up. */
-export async function regionStatus(fresh = false): Promise<RegionStatus[] | null> {
-  if (fresh) regionStatuses.clear()
-  return regionStatuses()
+/** Compatibility response for callers of the retired cloud regions endpoint. */
+export async function regionStatus(_fresh = false): Promise<RegionStatus[] | null> {
+  return null
 }
 
 /** Whether a deployment is production's or a preview, as its record says now; null if there's none. */
@@ -600,9 +561,9 @@ export async function icon(name: string) {
 
 /** The install's team and its members (`people.ts`). Before the first owner signs in it has no name of its own. */
 export async function team() {
-  const [s, r] = await Promise.all([st.settings(), roster()])
+  const r = await roster()
   return {
-    team: { slug: r.team?.slug ?? 'team', name: r.team?.name ?? 'Your team', hosting: { kind: onServer ? ('server' as const) : ('own-aws' as const), profile: 'orbit', regions: [HOME_REGION, ...(s.regions ?? [])] as ('us-east-1' | 'us-west-1')[] }, createdAt: r.team?.createdAt ?? 0 },
+    team: { slug: r.team?.slug ?? 'team', name: r.team?.name ?? 'Your team', hosting: { kind: 'server' as const }, createdAt: r.team?.createdAt ?? 0 },
     members: r.members,
     stored: r.stored,
   }
@@ -637,29 +598,6 @@ export async function projectCount(_now: number) {
 export async function retention(op: RetentionOp, actor: string, role?: Role): Promise<ControlResult> {
   if (looksOnly(op)) return control({ action: 'retention', ...op }, actor, 'dashboard', role)
   return act({ action: 'retention', ...op }, actor, role)
-}
-
-/* ── spend ───────────────────────────────────────────────────── */
-
-/**
- * Spend protection as the routers apply it: the settings from the routing
- * table (read each second, as the routers read it) and the month's metered
- * spend from their ledger.
- */
-export async function spend(now: number): Promise<SpendState> {
-  const [routes, projects, spent] = await Promise.all([st.routesNow(), st.listProjects(), spendMonth()])
-  const view = spendView(routes)
-  return { now, view, spent: withBuilds(spent, view), names: projects.map((p) => p.name).sort() }
-}
-
-/**
- * One op through the control function (crates/cli/src/spend.rs): it changes
- * the routing table, and sets or clears the functions' reserved concurrency
- * for a pause or a resume. Its answer is the settings after it.
- */
-export async function spendOp(op: SpendOp, actor: string, role?: Role): Promise<ControlResult> {
-  if (op.op === 'get') return control({ action: 'spend', ...op }, actor, 'dashboard', role)
-  return act({ action: 'spend', ...op }, actor, role)
 }
 
 /* ── updates ─────────────────────────────────────────────────── */

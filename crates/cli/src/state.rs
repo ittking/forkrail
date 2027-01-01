@@ -58,11 +58,6 @@ pub struct Settings {
     /// Written by the installer and by publishing, which takes a region off once it allows more.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub memory_limits: BTreeMap<String, u32>,
-    /// With CloudFront in front of the routers: its distribution's id, so a pause, a resume or a
-    /// delete drops what CloudFront stored for the project (`orbit spend edge`, crate::edge).
-    /// Without it nothing of CloudFront's is called.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub edge_distribution: Option<String>,
     /// On a server of one's own without a domain for its apps, where each host is reached. It's
     /// the routing table's, read with these settings and never written with them.
     #[serde(skip)]
@@ -121,7 +116,6 @@ impl Default for Settings {
             dashboard: None,
             addresses: Vec::new(),
             memory_limits: BTreeMap::new(),
-            edge_distribution: None,
             ports: None,
             unknown: Default::default(),
         }
@@ -1334,17 +1328,12 @@ impl Store {
 
     pub async fn settings(&self) -> Result<Settings> {
         let mut settings: Settings = self.get_value(SETTINGS_KEY).await?.unwrap_or_default();
-        let server = crate::place::on_server();
-        if server || private_base(&settings.base_domain) {
-            let routes = self.get_value::<Routes>(ROUTES_KEY).await?;
-            settings.ports = routes.as_ref().filter(|_| private_base(&settings.base_domain)).and_then(Ports::in_table);
-            if server {
-                settings.dashboard = Some(match routes.as_ref().and_then(|r| r.server_domains.as_ref()) {
-                    Some(domains) => domains.console_origin(),
-                    None => settings.dashboard.clone().unwrap_or_else(|| settings.url(&format!("{DASHBOARD_PROJECT}.{}", settings.base_domain))),
-                });
-            }
-        }
+        let routes = self.get_value::<Routes>(ROUTES_KEY).await?;
+        settings.ports = routes.as_ref().filter(|_| private_base(&settings.base_domain)).and_then(Ports::in_table);
+        settings.dashboard = Some(match routes.as_ref().and_then(|r| r.server_domains.as_ref()) {
+            Some(domains) => domains.console_origin(),
+            None => settings.dashboard.clone().unwrap_or_else(|| settings.url(&format!("{DASHBOARD_PROJECT}.{}", settings.base_domain))),
+        });
         Ok(settings)
     }
 
@@ -1658,7 +1647,7 @@ mod tests {
         assert_eq!((read.production_history.len(), etag.as_str()), (8, "9"));
     }
 
-    /// Against a real table made like deploy/install/state.yaml's (`orbit-state-test`, or
+    /// Against a real table with the Orbit state schema (`orbit-state-test`, or
     /// ORBIT_TEST_TABLE): `AWS_PROFILE=orbit cargo test -p orbit-cli live_ -- --ignored`.
     /// Only items under `projects/test-<random>` are written, and they're deleted at the end.
     #[tokio::test]

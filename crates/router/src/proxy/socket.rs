@@ -242,7 +242,7 @@ pub(super) struct Ask {
     on_upgrade: OnUpgrade,
     /// The visitor's connection, which an HTTP/1.1 socket takes over.
     wire: Option<Wire>,
-    /// Its place among its address's connections and its meter on the spend ledger, held from here
+    /// Its place among its address's connections and its meter on the resource counters, held from here
     /// to the socket's end: the HTTP server lets go of the connection at the `101`.
     standing: Option<Arc<crate::Standing>>,
 }
@@ -365,8 +365,8 @@ fn charge_edge(log: &mut AccessLog, wire: Option<Wire>, base: (u64, u64)) {
     };
     let (charged_in, charged_out) = log.edge_charged;
     if now_in > charged_in || now_out > charged_out {
-        let zone = log.location.country.as_deref().and_then(orbit_common::prices::Zone::of_country);
-        crate::spend::ledger().edge_bytes(&log.spend_owner(), zone, now_in.saturating_sub(charged_in), now_out.saturating_sub(charged_out));
+        let zone = log.location.country.as_deref().and_then(orbit_common::meters::Zone::of_country);
+        crate::usage::ledger().edge_bytes(&log.usage_owner(), zone, now_in.saturating_sub(charged_in), now_out.saturating_sub(charged_out));
         log.edge_charged = (now_in.max(charged_in), now_out.max(charged_out));
     }
 }
@@ -533,7 +533,7 @@ pub(super) async fn open(ask: Ask, mut head: UpstreamHead, pool: Arc<Pool>, clie
         log.queue += queued.elapsed();
         let lease = match acquired {
             Ok(Ok(lease)) => lease,
-            Ok(Err(_)) if crate::budgets::paused(&log.project).is_some() => {
+            Ok(Err(_)) if crate::availability::paused(&log.project).is_some() => {
                 let response = paused_response(&head.headers, &log.request_id);
                 return log.finish_now(response, "paused");
             }
@@ -714,7 +714,7 @@ async fn carry(visitor: OnUpgrade, tunnel: OnUpgrade, h2_visitor: bool, edge: Op
     // The app's side gone because the project was paused: the visitor still gets the 1012 a pause
     // closes sockets with.
     let project = log.project.clone();
-    to_visitor.close_at_end(Arc::new(move || crate::budgets::paused(&project).is_some()));
+    to_visitor.close_at_end(Arc::new(move || crate::availability::paused(&project).is_some()));
     let (signal, watch) = watch::channel(Signal::default());
     let mut closed_by: Option<&'static str> = None;
     let (down, up) = {
@@ -786,8 +786,8 @@ async fn carry(visitor: OnUpgrade, tunnel: OnUpgrade, h2_visitor: bool, edge: Op
             }
             _ = ping.tick(), if closed_by.is_none() => {
                 charge_edge(&mut log, wire, base);
-                if crate::budgets::paused(&log.project).is_some() {
-                    // Paused (spend protection): nothing of the project runs, its sockets included.
+                if crate::availability::paused(&log.project).is_some() {
+                    // Paused (project suspension): nothing of the project runs, its sockets included.
                     close("paused", &mut closed_by, &mut cut_at);
                 } else if activity.quiet() >= PING_AFTER {
                     signal.send_modify(|s| s.pings = s.pings.wrapping_add(1));
@@ -799,7 +799,7 @@ async fn carry(visitor: OnUpgrade, tunnel: OnUpgrade, h2_visitor: bool, edge: Op
     };
     // A paused project's tunnels are shut at once (`tunnel.rs`), before the socket's keeper looks:
     // its visitor got the close a pause ends a socket with all the same (`close_at_end`).
-    if closed_by.is_none() && crate::budgets::paused(&log.project).is_some() {
+    if closed_by.is_none() && crate::availability::paused(&log.project).is_some() {
         closed_by = Some("paused");
     }
     drop(held);

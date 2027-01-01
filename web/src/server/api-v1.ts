@@ -45,10 +45,6 @@
  * (`jobs.ts`): anyone looks; sending messages given up on again, cancelling a
  * run and running it again are a member's.
  *
- * `orbit spend …` sends its op to `POST spend` (crates/cli/src/spend.rs):
- * anyone looks; a budget, a project kept running at the install's budget, a
- * pause or a resume is an owner's. The answer is the settings after it.
- *
  * `orbit db …` sends its op to `POST databases/op` (crates/cli/src/databases.rs):
  * anyone looks; a database made, renamed, deleted, connected or disconnected,
  * its connection string, or a provider account linked is a member's.
@@ -74,9 +70,6 @@
  * `POST projects/<name>/logs/query`: one of the CLI's own queries, by name
  * (`log-queries.ts`). A POST only because its parameters don't fit an address.
  *
- * `POST projects/<name>/logs` is Orbit Cloud's: what a project it put on
- * this server printed and called, for its own Logs (cloud-logs.ts).
- *
  * Answers are JSON. A refusal is `{ error, code? }` with a status that says
  * whose fault: 401 sign in again, 403 your role, 404 no such thing, 409 and 422
  * the thing asked can't be done as things stand.
@@ -95,18 +88,13 @@ import { branchProblem, projectNameProblem } from '../lib/git.ts'
 import { isPreset, PRESETS } from '../lib/presets.ts'
 import { checkSchedulesOp, SCHEDULE_LOOKS } from '../lib/schedules.ts'
 import { checkJobsOp, JOBS_LOOKS } from '../lib/jobs.ts'
-import { CACHE_LOOKS, KEEP_WARM, checkCacheOp, isKeepWarm } from '../lib/next.ts'
+import { CACHE_LOOKS, checkCacheOp } from '../lib/next.ts'
 import { checkSkewChange, type SkewChange } from '../lib/skew.ts'
-import { awsRegions, functionRegion, FUNCTION_REGIONS } from '../lib/regions.ts'
 import { MAX_COPIES, MAX_DISK_GB, MAX_INFLIGHT, maxDurationLimit } from '../lib/concurrency.ts'
 import { MAX_WAIT_S, PRIORITIES, siteOf } from '../lib/busy.ts'
 import { buildSettingProblem } from '../lib/build-settings.ts'
 import { checkRetentionOp, installWide, looksOnly } from '../lib/retention.ts'
-import { SPEND_LOOKS, checkSpendOp } from '../lib/spend.ts'
 import { checkDeployHooksOp, deployHookUrl } from '../lib/notify.ts'
-import { askServer } from './backups.ts'
-import { cloudMayAsk, cloudMayRun, type Word } from './cloud-command.ts'
-import { onServer } from './place.ts'
 import { control, type ControlRequest, type ControlResult, type DeployHookCreated, type DeployHookList, type Renamed } from './control.ts'
 import { developerRefusal, FIREWALL_LOOKING_OPS } from './roles.ts'
 import * as st from './state.ts'
@@ -142,7 +130,7 @@ function answer(status: number, body: unknown) {
 function origin(request: Request) {
   const url = new URL(request.url)
   const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? url.host
-  const proto = process.env.AWS_LAMBDA_FUNCTION_NAME ? 'https' : (request.headers.get('x-forwarded-proto') ?? url.protocol.replace(':', ''))
+  const proto = request.headers.get('x-forwarded-proto') ?? url.protocol.replace(':', '')
   return `${proto}://${host}`
 }
 
@@ -226,18 +214,7 @@ async function asker(request: Request, min: Role): Promise<Asker> {
   }
   if (!found) throw new Refusal(401, 'not signed in, or this login has ended: run `orbit login`', 'sign_in')
   if (!allows(found.account.role, min)) throw new Refusal(403, tooLittle(found.account.role, min), 'role')
-  if (found.token.startsWith('cloud_')) await onlyClouds(request, found.account.role === 'owner' ? 'command' : 'logs')
   return { account: found.account, token: found.token }
-}
-
-/** The projects that Orbit Cloud put on this server. */
-const cloudsProjects = async () => (await askServer<{ projects: Record<string, unknown> }>({ op: 'cloud_look' })).projects
-
-/** Orbit Cloud, on a server that's connected to it, asks for its own projects alone (cloud-command.ts). */
-async function onlyClouds(request: Request, word: Word) {
-  const may = cloudMayAsk(request.method, new URL(request.url).pathname, word)
-  const here = may?.project ? await cloudsProjects() : {}
-  if (!may || (may.project && !Object.hasOwn(here, may.project))) throw new Refusal(403, "that isn't Orbit Cloud's to ask of this server", 'role')
 }
 
 /**
@@ -360,19 +337,6 @@ async function logQuery(project: string, request: Request) {
   }
 }
 
-/** For Orbit Cloud, which shows them to the project's team there. */
-async function cloudLogs(project: string, request: Request) {
-  const b = await body(request, MAX_QUERY_BODY)
-  const logs = await import('./cloud-logs.ts')
-  try {
-    return answer(200, await logs.run(project, b))
-  } catch (e) {
-    if (e instanceof logs.BadAsk) throw new Refusal(400, e.message)
-    console.error(`api: logs for ${project}: ${(e as Error).message}`)
-    throw new Refusal(503, 'the log store didn’t answer; try again in a moment')
-  }
-}
-
 /* ── deploying and changing ──────────────────────────────────── */
 
 async function uploadAddress(request: Request, who: Asker) {
@@ -485,7 +449,6 @@ async function schedules(request: Request, who: Asker) {
     if (e instanceof Refusal) throw e
     throw new Refusal(400, (e as Error).message)
   }
-  if (who.token.startsWith('cloud_') && !cloudMayRun(op, await cloudsProjects())) throw new Refusal(403, "that isn't Orbit Cloud's to ask of this server", 'role')
   if (!SCHEDULE_LOOKS.includes(op.op) && !allows(who.account.role, 'member')) throw new Refusal(403, tooLittle(who.account.role, 'member'), 'role')
   return answer(200, await ask({ ...op, action: 'schedules' }, who))
 }
@@ -727,38 +690,25 @@ async function saveSettings(project: string, request: Request, who: Asker) {
   } catch (e) {
     throw new Refusal(400, (e as Error).message)
   }
-  // Keep-warm, as the CLI sends it (crates/cli/src/api.rs): environments per region, 0 for none, "auto", null for the default.
-  const keepWarm = 'keep_warm' in b ? b.keep_warm : undefined
-  if (keepWarm !== undefined && keepWarm !== null && !isKeepWarm(keepWarm)) {
-    throw new Refusal(400, `keep_warm: from 0 to ${KEEP_WARM.MAX}, "auto", or null for the default (${KEEP_WARM.DEFAULT})`)
-  }
+  if ('regions' in b || 'keep_warm' in b) throw new Refusal(422, 'Orbit VPS does not configure cloud regions or warm functions.', 'unsupported')
   // Web Analytics, as the CLI sends it (crates/cli/src/api.rs): on or off.
   const analytics = 'analytics' in b ? b.analytics : undefined
   if (analytics !== undefined && typeof analytics !== 'boolean') throw new Refusal(400, 'analytics: true or false')
-  // Function regions, as the CLI sends them: names (AWS's or Vercel's), or null for none (where production runs).
-  const regions = 'regions' in b ? b.regions : undefined
-  if (regions !== undefined && regions !== null) {
-    const names = Array.isArray(regions) && regions.every((r) => typeof r === 'string') ? (regions as string[]) : null
-    const unknown = names?.find((r) => !functionRegion(r))
-    if (!names || !names.length || unknown !== undefined) {
-      throw new Refusal(400, `regions: ${unknown !== undefined ? `${JSON.stringify(unknown)} isn't a region functions can run in; ` : ''}a list of ${FUNCTION_REGIONS.map((r) => `${r.region} (${r.vercel})`).join(', ')}, or null for the default`)
-    }
-  }
   const change = {
     memory_mb: setting(b, 'memory_mb', 128, 10_240),
-    max_duration_s: setting(b, 'max_duration_s', 1, maxDurationLimit(onServer)),
+    max_duration_s: setting(b, 'max_duration_s', 1, maxDurationLimit(true)),
     // Control reads concurrent compute as `fluid`.
     fluid: concurrent as boolean | null | undefined,
     max_inflight: setting(b, 'max_inflight', MAX_INFLIGHT.MIN, MAX_INFLIGHT.MAX),
-    ...(onServer ? { copies: setting(b, 'copies', 1, MAX_COPIES), disk_gb: setting(b, 'disk_gb', 1, MAX_DISK_GB), ...busySettings(b) } : {}),
+    copies: setting(b, 'copies', 1, MAX_COPIES),
+    disk_gb: setting(b, 'disk_gb', 1, MAX_DISK_GB),
+    ...busySettings(b),
     framework: framework as string | null | undefined,
     ...build,
     auto_assign_domains: auto as boolean | null | undefined,
     ...(onGithub !== undefined ? { builds_on_github: onGithub } : {}),
     ...skew,
-    ...(keepWarm !== undefined ? { keep_warm: keepWarm } : {}),
     ...(analytics !== undefined ? { analytics } : {}),
-    ...(regions !== undefined ? { regions: regions === null ? null : awsRegions(regions as string[]) } : {}),
   }
   const answer = await ask<Record<string, unknown> | null>({ action: 'settings', project, ...change }, who)
   // A control function from before requests per instance ignores them, and answers without them.
@@ -789,22 +739,6 @@ async function retention(request: Request, who: Asker) {
     if (!allows(who.account.role, least)) throw new Refusal(403, tooLittle(who.account.role, least), 'role')
   }
   return answer(200, await ask({ ...op, action: 'retention' }, who))
-}
-
-/**
- * `orbit spend …`: one op. Looking is anyone's; every change an owner's (the
- * control function checks again). The routers' own ops (`paused`, `month_end`)
- * never come from a person.
- */
-async function spend(request: Request, who: Asker) {
-  let op
-  try {
-    op = checkSpendOp(await body(request))
-  } catch (e) {
-    throw new Refusal(400, (e as Error).message)
-  }
-  if (!SPEND_LOOKS.includes(op.op) && who.account.role !== 'owner') throw new Refusal(403, tooLittle(who.account.role, 'owner'), 'role')
-  return answer(200, await ask({ ...op, action: 'spend' }, who))
 }
 
 /**
@@ -1055,7 +989,6 @@ async function route(request: Request, path: string): Promise<Response> {
   if (is('GET', 'projects')) return (await asker(request, 'viewer')) && listProjects()
   if (is('GET', 'projects', null, 'deployments')) return (await asker(request, 'viewer')) && listDeployments(await projectId(parts[1]))
   if (is('GET', 'deployments', null)) return (await asker(request, 'viewer')) && showDeployment(matching(parts[1], DEPLOYMENT, 'deployment id'))
-  if (is('POST', 'projects', null, 'logs')) return (await asker(request, 'viewer')) && cloudLogs(await projectId(parts[1]), request)
   if (is('POST', 'projects', null, 'logs', 'query')) return (await asker(request, 'viewer')) && logQuery(await projectId(parts[1]), request)
   if (is('GET', 'deployments', null, 'log')) return (await asker(request, 'viewer')) && buildLog(matching(parts[1], DEPLOYMENT, 'deployment id'), request)
 
@@ -1126,9 +1059,7 @@ async function route(request: Request, path: string): Promise<Response> {
   if (is('POST', 'firewall')) return firewallOp(request, await asker(request, 'viewer'))
   if (is('POST', 'cache')) return cache(request, await asker(request, 'viewer'))
   if (is('POST', 'retention')) return retention(request, await asker(request, 'viewer'))
-  if (is('POST', 'spend')) return spend(request, await asker(request, 'viewer'))
   if (is('POST', 'databases', 'op')) return databases(request, await asker(request, 'viewer'))
-  if (onServer && parts[0] === 'cloud' && parts.length === 2 && method === 'POST') return fromCloud(parts[1], request, await asker(request, 'owner'))
   const edgeConfig = await edgeConfigRoute(request, parts)
   if (edgeConfig) return edgeConfig
   if (is('POST', 'files', 'op')) return answer(200, await filesAsk((await body(request, MAX_FILES_BODY)) as FilesOp, await asker(request, 'viewer')))
@@ -1136,24 +1067,6 @@ async function route(request: Request, path: string): Promise<Response> {
   if (is('POST', 'protection', 'token')) return protectionToken(request, await asker(request, 'viewer'))
 
   throw new Refusal(404, `the API has no ${method} /${parts.join('/')}`)
-}
-
-/**
- * What Orbit Cloud asks of a server that's connected to it: that production of
- * a project of its team's is so, how those stand, that one is elsewhere again
- * (orbit `crates/server/src/cloud_projects.rs`). Nobody else asks for these,
- * whatever their role: `bearer` knows Cloud by its signature.
- */
-async function fromCloud(what: string, request: Request, who: Asker) {
-  if (!who.token.startsWith('cloud_')) throw new Refusal(403, 'only Orbit Cloud asks for this, of a server that is connected to it', 'role')
-  if (what !== 'put' && what !== 'look' && what !== 'leave') throw new Refusal(404, `the API has no POST /cloud/${what}`)
-  try {
-    return answer(200, await askServer({ ...(await body(request, MAX_ENV_BODY)), op: `cloud_${what}` }))
-  } catch (e) {
-    throw e instanceof Refusal ? e : new Refusal(422, (e as Error).message)
-  } finally {
-    st.refresh()
-  }
 }
 
 /** Answer one request to `/api/v1/<path>`. */

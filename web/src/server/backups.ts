@@ -9,8 +9,6 @@ import { type BackupPlace, type Backups, type DiskUse, diskUseOf } from '../lib/
 import { audited } from './accounts.ts'
 import { actor, need } from './auth.ts'
 import { client } from './aws.ts'
-import { refusalIn } from './cloud-command.ts'
-import { onServer } from './place.ts'
 import { write } from './web-table.ts'
 
 type Answer = { backups: Backups; working?: boolean; recovery?: string }
@@ -22,10 +20,10 @@ async function ask(request: Record<string, unknown>): Promise<Answer> {
 
 /** What the server's own process says; whoever asks may know it. It answers as Lambda would, so it has as long. */
 export async function askServer<T>(request: Record<string, unknown>): Promise<T> {
-  if (!onServer) throw new Error('Only a server has this')
   const out = await client(LambdaClient).send(new InvokeCommand({ FunctionName: 'orbit-server', Payload: new TextEncoder().encode(JSON.stringify(request)) }))
   const answer = JSON.parse(new TextDecoder().decode(out.Payload)) as T
-  const why = refusalIn(answer)
+  const { state, error, errorMessage } = (answer ?? {}) as { state?: unknown; error?: string; errorMessage?: string }
+  const why = (typeof state === 'string' ? undefined : error) ?? errorMessage
   if (why) throw new Error(why.slice(0, 500))
   return answer
 }

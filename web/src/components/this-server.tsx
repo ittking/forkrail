@@ -2,9 +2,7 @@ import type { TFunction } from 'i18next'
 import { localizeError } from '#/i18n/errors'
 import { useTranslation } from 'react-i18next'
 /*
- * On a server of one's own: how busy the server is, in the projects page's margin, and the Usage
- * page, which says whether all is well with it, and what each project uses of it instead of what
- * it cost.
+ * Server health and resource use on the projects page and the Resources page.
  */
 
 import { useState, type ReactNode } from 'react'
@@ -12,16 +10,15 @@ import { Link } from '@tanstack/react-router'
 import { keepPreviousData, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { CircleAlert, CircleCheck, CircleX, FolderOpen, Loader2 } from 'lucide-react'
 
-import { Lines } from '#/components/charts'
+import { Lines, Sparkline } from '#/components/charts'
 import { Meter, Page, PageHeader, Panel, PanelHeader, SectionTitle, Segmented } from '#/components/common'
-import { metricDuration } from '#/components/infra-traffic'
 import { ProjectLogo } from '#/components/project-logo'
 import { ProjectName } from '#/components/project-name'
 import { Button } from '#/components/ui/button'
 import { fetchCheckUp, q } from '#/lib/api'
 import type { CheckUp, ServerNow, ServerProjectUse, ServerRoom } from '#/lib/data/types'
-import { ago, bytes, compact } from '#/lib/format'
-import { FILES } from '#/lib/ledger'
+import { ago, bytes, compact, metricDuration } from '#/lib/format'
+import { FILES_USAGE_PROJECT as FILES } from '#/lib/server-usage'
 import { useRole } from '#/lib/roles'
 import { useQuery } from '#/lib/react-query'
 import { cn } from '#/lib/utils'
@@ -43,11 +40,40 @@ function Share({ label, used, of, note, warn, bad }: { label: string; used: numb
   )
 }
 
-function Shares({ s }: { s: ServerNow }) {
+function CpuRing({ server }: { server: ServerNow }) {
+  const { t } = useTranslation()
+  const pct = Math.min(100, Math.max(0, server.cpuPct))
+  const color = { chart: 'var(--series)', warning: 'var(--warning)', error: 'var(--error)' }[tone(pct / 100, 0.8, 0.95)]
+  const recent = server.cpu.filter((p) => p.t > server.at - 15 * 60_000).map((p) => p.cpu)
+  return (
+    <div className="flex items-center gap-5 border-b pb-4">
+      <div role="meter" aria-label={t('usage.cpu')} aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}
+        className="relative grid size-[76px] shrink-0 place-items-center">
+        <svg aria-hidden="true" viewBox="0 0 76 76" fill="none" strokeWidth={7} className="absolute inset-0 size-full -rotate-90">
+          <circle cx={38} cy={38} r={34} className="stroke-muted" />
+          {pct > 0 && (
+            <circle cx={38} cy={38} r={34} pathLength={100} stroke={color} strokeLinecap="round"
+              strokeDasharray="100 100" strokeDashoffset={100 - pct} className="motion-safe:transition-[stroke-dashoffset] motion-safe:duration-500" />
+          )}
+        </svg>
+        <span className="tnum text-lg font-semibold tracking-tight">{Math.round(pct)}%</span>
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+          <span className="text-sm font-medium">{t('usage.cpu')}</span>
+          <span className="text-xs text-muted-foreground">{t('usage.period')}</span>
+        </div>
+        {recent.length > 1 && <Sparkline values={recent} color={color} className="mt-2 h-7" />}
+      </div>
+    </div>
+  )
+}
+
+function Shares({ s, compactCpu = false }: { s: ServerNow; compactCpu?: boolean }) {
   const { t } = useTranslation()
   return (
     <>
-      <Share label={t('usage.cpu')} used={s.cpuPct} of={100} note={t('usage.period')} warn={0.8} bad={0.95} />
+      {compactCpu ? <CpuRing server={s} /> : <Share label={t('usage.cpu')} used={s.cpuPct} of={100} note={t('usage.period')} warn={0.8} bad={0.95} />}
       <Share label={t('usage.memory')} used={s.memUsed} of={s.memTotal} note={t('usage.used', { used: bytes(s.memUsed), total: bytes(s.memTotal) })} warn={0.85} bad={0.95} />
       <Share label={t('usage.disk')} used={s.diskUsed} of={s.diskTotal} note={t('usage.used', { used: bytes(s.diskUsed), total: bytes(s.diskTotal) })} warn={0.75} bad={0.9} />
     </>
@@ -63,15 +89,15 @@ export function ServerBox({ className }: { className?: string }) {
       <SectionTitle
         id="server-title"
         action={
-          <Link to="/usage" className={className}>
+          <Link to="/infrastructure" className={className}>
             {t('common.details')}
           </Link>
         }
       >
         {t('usage.server')}
       </SectionTitle>
-      <Link to="/usage" className="flex flex-col gap-4 rounded-2xl bg-card p-5 shadow-card outline-none transition-shadow hover:ring-1 hover:ring-foreground/20 focus-visible:ring-[3px] focus-visible:ring-ring/50">
-        {server ? <Shares s={server} /> : <p className="text-sm text-muted-foreground">{t('usage.empty')}</p>}
+      <Link to="/infrastructure" className="flex flex-col gap-4 rounded-2xl bg-card p-5 shadow-card outline-none transition-shadow hover:ring-1 hover:ring-foreground/20 focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        {server ? <Shares s={server} compactCpu /> : <p className="text-sm text-muted-foreground">{t('usage.empty')}</p>}
       </Link>
     </section>
   )
@@ -93,7 +119,7 @@ export function ServerUsagePage() {
   const projects = used.data && withRoom(used.data.usage.projects, room.data)
   return (
     <Page>
-      <PageHeader title={t('nav.usage')} description={t('metrics.serverUsageDesc')} />
+      <PageHeader title={t('nav.infrastructure')} description={t('metrics.serverUsageDesc')} />
       <div className="flex flex-col gap-6">
         <Panel>
           <PanelHeader title={t('usage.server')} description={server ? t('metrics.serverUpLoad', { uptime: metricDuration(Math.round(server.uptimeS), i18n.language), load: server.load.map((l) => l.toFixed(2)).join(', ') }) : t('usage.empty')} />

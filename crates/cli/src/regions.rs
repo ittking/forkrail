@@ -191,7 +191,7 @@ pub async fn prepare(ctx: &Ctx, region: &str) -> Result<()> {
 }
 
 /// The env var key in `region` ([`orbit_common::install::ENV_KEY_ALIAS`]), made if it isn't
-/// there as deploy/install/secrets.yaml makes the home region's: the same policy (the account's
+/// there with the same policy as the home region (the account's
 /// IAM decides, but the routers, the analytics box, the builder and the screenshot function may
 /// never decrypt), yearly rotation. It's tagged [`ENV_KEY_TAG`], so the control function may set
 /// up only keys like it and `orbit uninstall` finds every one. AWS charges about $1 a month for
@@ -282,24 +282,17 @@ pub struct RegionView {
 }
 
 pub async fn views(ctx: &Ctx) -> Result<Vec<RegionView>> {
-    let settings = ctx.store.settings().await?;
-    let routers = router_regions(&ctx.install.home_region, &settings);
-    let each = FUNCTION_REGIONS.iter().map(|r| {
-        let routers = &routers;
-        async move {
-            RegionView {
-                region: r.aws,
-                vercel: r.vercel,
-                city: r.city,
-                country: r.country,
-                opt_in: r.opt_in,
-                home: r.aws == ctx.install.home_region,
-                router: routers.iter().any(|x| x == r.aws),
-                missing: missing(ctx, r.aws).await,
-            }
-        }
-    });
-    Ok(futures_util::future::join_all(each).await)
+    let home = ctx.install.home_region.as_str();
+    Ok(function_region(home).into_iter().map(|r| RegionView {
+        region: r.aws,
+        vercel: r.vercel,
+        city: r.city,
+        country: r.country,
+        opt_in: false,
+        home: true,
+        router: true,
+        missing: Vec::new(),
+    }).collect())
 }
 
 /// The bucket Lambda in `region` reads packages from, created private and tagged if it isn't
@@ -442,20 +435,6 @@ pub async fn replicate(ctx: &Ctx, id: &str, region: &str) -> Result<Option<Strin
     }
     cfg.kms_key_arn = ctx.env_key(region).await?;
     let bucket = stage_package(ctx, region, &rec.package_key, None).await?;
-    // A production deployment's copy has the project's code cache too; a preview's never does, nor
-    // does one built without the build cache, but for the one made from itself, nor one from behind
-    // the project's floor (codecache.rs `before_floor`).
-    let code_cache = match crate::codecache::ships(rec.target, &rec.runtime, &rec.entry) {
-        true => {
-            // The floor read after the cache, so that one set in between is seen.
-            let newest = crate::codecache::newest(ctx, &entry.project).await;
-            let project = ctx.store.get_value::<state::Project>(&state::project_key(&entry.project)).await?;
-            newest
-                .filter(|cache| (!rec.no_cache || cache.deployment == rec.id) && cache.usable(project.as_ref()))
-                .and_then(|cache| cache.layers.get(region).cloned())
-        }
-        false => None,
-    };
     let (version, _) = ctx
         .lambda_in(region)
         .publish_package(
@@ -465,7 +444,6 @@ pub async fn replicate(ctx: &Ctx, id: &str, region: &str) -> Result<Option<Strin
             (&bucket, &rec.package_key),
             &code_sha256,
             &format!("orbit deployment {id}"),
-            code_cache.as_deref(),
         )
         .await?;
     let (region_owned, version_owned) = (region.to_owned(), version.clone());
@@ -489,7 +467,6 @@ pub async fn replicate(ctx: &Ctx, id: &str, region: &str) -> Result<Option<Strin
         })
         .await?;
     // Its own code cache goes there with the next round, which starts now (codecache.rs).
-    crate::codecache::begin(ctx, &rec).await;
     Ok(Some(version))
 }
 

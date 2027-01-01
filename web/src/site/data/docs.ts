@@ -35,6 +35,10 @@ export const DOC_PAGES: DocPage[] = [
 /** Pages that moved: their old address answers with a permanent redirect to the new one. */
 export const DOC_REDIRECTS: Record<string, string> = {
   'firewall-and-protection': 'firewall',
+  'function-regions': 'functions',
+  'concurrent-compute': 'server-busy',
+  'spend-budgets': 'logs-and-observability',
+  pricing: 'server',
 }
 
 /** The address of a page: the introduction is /docs itself. */

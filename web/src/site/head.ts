@@ -1,8 +1,8 @@
 import { siteOriginFrom } from '#/site/links'
 
-const DEFAULT_TITLE = 'orbit: the open-source alternative to Vercel and Netlify, on your own AWS'
+const DEFAULT_TITLE = 'Orbit: open-source hosting on your own VPS'
 const DEFAULT_DESCRIPTION =
-  'Free, open-source hosting for websites and APIs that runs in your own AWS account: git deploys, preview URLs, instant rollbacks, a firewall and spend limits, billed by AWS at cost.'
+  'Host websites and APIs on your Ubuntu VPS with Orbit. Deploy from Git, share preview URLs, roll back releases, and monitor server resources.'
 
 type HeadOptions = {
   matches?: readonly { loaderData?: unknown }[]

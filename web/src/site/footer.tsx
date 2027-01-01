@@ -17,14 +17,14 @@ export function Footer() {
       links: [
         { label: tx('How it works'), to: '/#features' },
         { label: tx('Frameworks'), to: '/frameworks' },
-        { label: tx('Spend budgets'), to: '/docs/spend-budgets' },
+        { label: tx('Resource monitoring'), to: '/docs/logs-and-observability#resources' },
         { label: tx('Sign in'), href: `${consoleOrigin ?? ''}/sign-in`, sameTab: true },
       ],
     },
     {
       title: tx('Docs'),
       links: [
-        { label: tx('Quickstart'), to: '/docs/quickstart' },
+        { label: tx('VPS setup guide'), to: '/docs/server' },
         { label: tx('How orbit works'), to: '/docs/how-orbit-works' },
         { label: tx('Moving from Vercel'), to: '/docs/moving-from-vercel' },
         { label: tx('CLI'), to: '/docs/cli' },
@@ -35,7 +35,7 @@ export function Footer() {
       links: [
         { label: tx('vs Vercel'), to: '/compare/vercel' },
         { label: tx('vs Netlify'), to: '/compare/netlify' },
-        { label: tx('vs AWS on your own'), to: '/compare/aws-diy' },
+        { label: tx('vs a manually managed VPS'), to: '/compare/vps-diy' },
       ],
     },
   ]
@@ -49,7 +49,7 @@ export function Footer() {
           <div className="col-span-2 md:col-span-5">
             <Wordmark />
             <p className="mt-4 max-w-[34ch] text-sm leading-relaxed text-muted-foreground">
-              {tx("Free, open-source hosting for websites and APIs, running in your own AWS account.")}
+              {tx("Open-source hosting for websites and APIs on your own VPS.")}
             </p>
           </div>
 

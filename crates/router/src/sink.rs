@@ -65,7 +65,7 @@ const ADOPT_EVERY: Duration = Duration::from_secs(20);
 pub enum Table {
     AppLogs = 0,
     Outgoing = 1,
-    /// The spend ledger's counts (`spend.rs`).
+    /// The resource measurements (`usage.rs`).
     Usage = 2,
     /// CloudFront's lines, a row each (`edge_stream.rs`).
     EdgeRequests = 3,
@@ -134,9 +134,6 @@ pub struct Sink {
     /// `"router_region":"…","router":"…",` for every row's start.
     router_fields: String,
     pub stats: Stats,
-    /// Bytes of spend rows handed over (`usage_backlog`) and not sent yet: at or below zero, every
-    /// one is in ClickHouse (`budgets.rs` then stops counting them itself).
-    usage_unsent: std::sync::atomic::AtomicI64,
 }
 
 #[derive(Default)]
@@ -153,17 +150,9 @@ pub struct Stats {
 }
 
 static SINK: OnceLock<Arc<Sink>> = OnceLock::new();
-/// The same ClickHouse, for reads (the spend ledger's month to date: `budgets.rs`).
+/// The same local log store, for queries.
 static TARGET: OnceLock<Arc<Target>> = OnceLock::new();
 
-/// Insert `rows` (JSONEachRow) into `table` now, waiting for ClickHouse's answer. None without a
-/// sink.
-pub async fn insert(table: Table, rows: Bytes) -> Option<Result<(), String>> {
-    let target = TARGET.get()?;
-    Some(target.clone().send(table, rows).await.map_err(|e| match e {
-        SendError::Refused(why) | SendError::Unreachable(why) => why,
-    }))
-}
 
 /// Run `sql` (a SELECT, with its FORMAT) on the sink's ClickHouse: its answer's text. None without
 /// a sink.
@@ -195,7 +184,6 @@ pub fn start(cfg: Config) -> Result<Flusher, BoxError> {
         ],
         wake: Notify::new(),
         router_fields: format!("\"router_region\":{},\"router\":{},", json_string(&cfg.router_region), json_string(&cfg.router)),
-        usage_unsent: Default::default(),
         stats: Stats::default(),
     });
     let sender = Sender::new(cfg)?;
@@ -368,27 +356,12 @@ impl Sink {
         });
     }
 
-    /// Spend rows (`usage_line`s) ClickHouse didn't take when the ledger sent them itself: sent
-    /// with the rest, kept on disk while it's away.
     pub fn usage_backlog(&self, rows: &[u8]) {
-        self.usage_unsent.fetch_add(rows.len() as i64, Ordering::Relaxed);
         self.row(Table::Usage, rows.len(), |r| r.extend_from_slice(rows));
     }
 
-    /// Rows of CloudFront's lines (`edge_stream::rows`), `JSONEachRow`.
-    pub fn edge_rows(&self, rows: &[u8]) {
-        if !rows.is_empty() {
-            self.row(Table::EdgeRequests, rows.len(), |r| r.extend_from_slice(rows));
-        }
-    }
-
-    /// Whether every spend row handed over is in ClickHouse.
-    pub fn usage_drained(&self) -> bool {
-        self.usage_unsent.load(Ordering::Relaxed) <= 0
-    }
-
-    /// One of the spend ledger's counts as a row, as of `time` (Unix seconds).
-    pub fn usage_line(&self, time: u64, row: &crate::spend::Row) -> Vec<u8> {
+    /// One of the resource measurements as a row, as of `time` (Unix seconds).
+    pub fn usage_line(&self, time: u64, row: &crate::usage::Row) -> Vec<u8> {
         let mut r = Vec::with_capacity(256);
         self.usage_into(&mut r, time, row);
         r
@@ -405,7 +378,7 @@ impl Sink {
             push_json(&mut r, value);
             r.push(b',');
         }
-        let _ = write!(r, "\"quantity\":{quantity},\"cost_n\":0}}\n");
+        let _ = write!(r, "\"quantity\":{quantity}}}\n");
         self.usage_backlog(&r);
     }
 
@@ -447,13 +420,13 @@ impl Sink {
         });
     }
 
-    /// One of the spend ledger's counts, as of `time` (Unix seconds), into the buffer.
-    pub fn usage(&self, time: u64, row: &crate::spend::Row) {
+    /// One of the resource measurements, as of `time` (Unix seconds), into the buffer.
+    pub fn usage(&self, time: u64, row: &crate::usage::Row) {
         let line = self.usage_line(time, row);
         self.usage_backlog(&line);
     }
 
-    fn usage_into(&self, r: &mut Vec<u8>, time: u64, row: &crate::spend::Row) {
+    fn usage_into(&self, r: &mut Vec<u8>, time: u64, row: &crate::usage::Row) {
         r.extend_from_slice(b"{\"project\":");
         push_json(r, &row.project);
         r.extend_from_slice(b",\"deployment\":");
@@ -463,7 +436,7 @@ impl Sink {
         r.push(b',');
         r.extend_from_slice(self.router_fields.as_bytes());
         let zone = row.zone.map_or("", |z| z.name());
-        let _ = write!(r, "\"time\":{time},\"meter\":\"{}\",\"zone\":\"{zone}\",\"quantity\":{},\"cost_n\":{}}}\n", row.meter.name(), row.quantity, row.cost);
+        let _ = write!(r, "\"time\":{time},\"meter\":\"{}\",\"zone\":\"{zone}\",\"quantity\":{}}}\n", row.meter.name(), row.quantity);
     }
 
     /// One of the router's own log lines, from its fields: each part ends in a comma.
@@ -859,9 +832,6 @@ impl Sender {
             Ok(()) => {
                 sink.stats.sent_batches.fetch_add(1, Ordering::Relaxed);
                 sink.stats.sent_bytes.fetch_add(body.len() as u64, Ordering::Relaxed);
-                if table == Table::Usage {
-                    sink.usage_unsent.fetch_sub(body.len() as i64, Ordering::Relaxed);
-                }
                 if let Some(since) = self.failing_since.take() {
                     info!(after_s = since.elapsed().as_secs(), waiting = self.waiting() - batches, "ClickHouse takes app logs again");
                 }
@@ -999,7 +969,6 @@ pub mod tests {
             buffers: Default::default(),
             wake: Notify::new(),
             router_fields: "\"router_region\":\"us-east-1\",\"router\":\"i-1\",".into(),
-            usage_unsent: Default::default(),
             stats: Stats::default(),
         }
     }
@@ -1092,24 +1061,23 @@ pub mod tests {
     }
 
     #[test]
-    fn spend_counts_are_rows_clickhouse_reads() {
-        use orbit_common::prices::{Meter, Zone};
+    fn usage_rows_contain_raw_quantities() {
+        use orbit_common::meters::{Meter, Zone};
         let sink = sink();
-        let row = crate::spend::Row {
+        let row = crate::usage::Row {
             project: "orbit".into(),
             deployment: "8a146169".into(),
             region: "us-east-1".into(),
             meter: Meter::EgressBytes,
             zone: Some(Zone::EU),
             quantity: 1_000_000,
-            cost: 98_000,
         };
         sink.usage(1_795_132_800, &row);
-        sink.usage(1_795_132_800, &crate::spend::Row { project: "".into(), deployment: "".into(), zone: None, meter: Meter::S3Get, quantity: 3, cost: 2, ..row });
+        sink.usage(1_795_132_800, &crate::usage::Row { project: "".into(), deployment: "".into(), zone: None, meter: Meter::S3Get, quantity: 3, ..row });
         let got = rows(&sink, Table::Usage);
         assert_eq!(got.len(), 2);
         assert_eq!((&got[0]["project"], &got[0]["meter"], &got[0]["zone"]), (&"orbit".into(), &"egress_bytes".into(), &"EU".into()));
-        assert_eq!((got[0]["quantity"].as_u64(), got[0]["cost_n"].as_i64(), got[0]["time"].as_u64()), (Some(1_000_000), Some(98_000), Some(1_795_132_800)));
+        assert_eq!((got[0]["quantity"].as_u64(), got[0]["time"].as_u64()), (Some(1_000_000), Some(1_795_132_800)));
         assert_eq!((&got[0]["router"], &got[0]["router_region"], &got[0]["region"]), (&"i-1".into(), &"us-east-1".into(), &"us-east-1".into()));
         assert_eq!((&got[1]["project"], &got[1]["zone"], &got[1]["meter"]), (&"".into(), &"".into(), &"s3_get".into()));
     }

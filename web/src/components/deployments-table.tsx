@@ -8,7 +8,6 @@ import { ChevronDown, Ellipsis, GitBranch, GitCommitHorizontal, Search, Terminal
 
 import type { DeployStatus as Status, Deployment, Target } from '#/lib/data/types'
 import { ago, dateTime, ms } from '#/lib/format'
-import { onServer } from '#/lib/place'
 import { cn } from '#/lib/utils'
 import { Button } from '#/components/ui/button'
 import {
@@ -259,9 +258,9 @@ function Row({
                 <BuiltWith runtime={d.runtime} framework={d.framework} memoryMb={d.memoryMb} />
               </p>
             )}
-            {!d.error && (d.source.command || !onServer) && (
+            {!d.error && d.source.command && (
               <p className="mt-1 flex min-w-0 text-xs text-muted-foreground">
-                {d.source.command ? <BuiltWith runtime={d.runtime} framework={d.framework} memoryMb={d.memoryMb} /> : <span className="truncate">{Object.keys(d.versions).join(', ')}</span>}
+                <BuiltWith runtime={d.runtime} framework={d.framework} memoryMb={d.memoryMb} />
               </p>
             )}
           </>

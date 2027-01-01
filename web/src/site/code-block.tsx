@@ -35,7 +35,7 @@ function highlightLine(line: string, language: string): ReactNode {
           </span>
         )
       }
-      if (!seenCmd && (tok === 'orbit' || tok === 'curl' || tok === 'irm' || tok === 'cargo' || tok === 'npm' || tok === 'npx' || tok === 'pnpm' || tok === 'uv' || tok === 'pip' || tok === 'go' || tok === 'python' || tok === 'deploy/aws/stack.sh')) {
+      if (!seenCmd && (tok === 'orbit' || tok === 'curl' || tok === 'irm' || tok === 'cargo' || tok === 'npm' || tok === 'npx' || tok === 'pnpm' || tok === 'uv' || tok === 'pip' || tok === 'go' || tok === 'python')) {
         seenCmd = true
         return (
           <span key={i} className="font-semibold text-signal-ink">

@@ -16,7 +16,6 @@ import { cancelDeployment, fetchRedeploys, promoteDeployment, redeployDeployment
 import type { Deployment } from '#/lib/data/types'
 import { ago } from '#/lib/format'
 import { cantDo, useRole } from '#/lib/roles'
-import { onServer } from '#/lib/place'
 import { Button } from '#/components/ui/button'
 import { Checkbox } from '#/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '#/components/ui/dialog'
@@ -382,7 +381,7 @@ export function RedeployDialog({ d, onClose }: { d: Deployment; onClose: () => v
   const [useCache, setUseCache] = useState(true)
   const production = d.target === 'production'
   const target = t(production ? 'deploy.productionInSentence' : 'deploy.previewInSentence')
-  const settings = t(onServer ? 'deploy.resourceLimits' : 'deploy.functionSettings')
+  const settings = t('deploy.resourceLimits')
   const answered = (r: Awaited<ReturnType<typeof redeployDeployment>>) => {
     if (!r.ok) return failed(t('deploy.redeployFailed'), r.error, i18n.language)
     if (r.result.building) {

@@ -29,7 +29,6 @@ import { missingValues } from '#/lib/build-hints'
 import { PRESETS } from '#/lib/presets'
 import type { BuildLine, BuildStep, Deployment } from '#/lib/data/types'
 import { ago, bytes, dateTime, ms, useNow } from '#/lib/format'
-import { onServer } from '#/lib/place'
 import { cn } from '#/lib/utils'
 import { Bone, PanelSkeleton, StatsSkeleton } from '#/components/skeletons'
 
@@ -336,7 +335,7 @@ function DeploymentView({
       <div className="flex flex-col gap-4">
         <BuildSection d={d} now={now} />
 
-        <Section title={t('deploy.deploymentSummary')} defaultOpen right={onServer && d.runtime !== 'static' ? undefined : <span className="text-xs text-muted-foreground">{d.runtime === 'static' ? t('deploy.filesOnly') : t('deploy.regionCount', { count: Object.keys(d.versions).length })}</span>}>
+        <Section title={t('deploy.deploymentSummary')} defaultOpen right={d.runtime === 'static' ? <span className="text-xs text-muted-foreground">{t('deploy.filesOnly')}</span> : undefined}>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-5 p-5 md:grid-cols-4">
             <Detail label={d.framework && d.framework !== 'Other' ? t('deploy.framework') : t('deploy.runtime')}>
               {next ? (
@@ -359,8 +358,8 @@ function DeploymentView({
                     ? runtime
                     : d.functions?.length
                       ? d.functions[0].startsWith('/')
-                        ? t('deploy.runtimeWithRoutes', { runtime, routes: t(onServer ? 'deploy.routeCount' : 'deploy.functionCount', { count: d.functions.length }) })
-                        : t('deploy.routesInApi', { routes: t(onServer ? 'deploy.routeCount' : 'deploy.functionCount', { count: d.functions.length }) })
+                        ? t('deploy.runtimeWithRoutes', { runtime, routes: t('deploy.routeCount', { count: d.functions.length }) })
+                        : t('deploy.routesInApi', { routes: t('deploy.routeCount', { count: d.functions.length }) })
                       : d.framework && d.framework !== 'Other'
                         ? `${runtime} · ${d.entry}`
                         : d.entry}
@@ -368,29 +367,29 @@ function DeploymentView({
               </>
               )}
             </Detail>
-            <Detail label={t(onServer ? 'deploy.resources' : 'deploy.function')}>
+            <Detail label={t('deploy.resources')}>
               {d.runtime === 'static' ? (
                 <>
                   {t('deploy.none')}
-                  <span className="block text-xs text-muted-foreground">{t(onServer ? 'deploy.staticServedAsIs' : 'deploy.staticServedByRouters')}</span>
+                  <span className="block text-xs text-muted-foreground">{t('deploy.staticServedAsIs')}</span>
                 </>
               ) : (
                 <>
-                  {d.memoryMb ? t(onServer ? 'deploy.maxMemoryAndDuration' : 'deploy.memoryAndDuration', { memory: d.memoryMb, seconds: d.maxDurationS }) : '—'}
-                  <span className="block text-xs text-muted-foreground">{t(onServer ? 'deploy.memoryAndTimeout' : d.concurrent ? 'deploy.concurrentRequests' : 'deploy.oneRequestPerWorker')}</span>
+                  {d.memoryMb ? t('deploy.maxMemoryAndDuration', { memory: d.memoryMb, seconds: d.maxDurationS }) : '—'}
+                  <span className="block text-xs text-muted-foreground">{t('deploy.memoryAndTimeout')}</span>
                 </>
               )}
             </Detail>
             {d.runtime === 'static' ? (
               <Detail label={t('deploy.files')}>
                 <span className="tnum">{d.staticFiles ? `${d.staticFiles.files} · ${bytes(d.staticFiles.bytes)}` : '—'}</span>
-                <span className="block text-xs text-muted-foreground">{[onServer ? '' : t('deploy.inEachBucket'), record ? t('deploy.sourceSha', { sha: record.sourceSha }) : ''].filter(Boolean).join(' · ')}</span>
+                <span className="block text-xs text-muted-foreground">{record ? t('deploy.sourceSha', { sha: record.sourceSha }) : ''}</span>
               </Detail>
             ) : (
               <Detail label={t('deploy.package')}>
                 <span className="tnum">{d.packageBytes ? bytes(d.packageBytes) : '—'}</span>
                 <span className="block text-xs text-muted-foreground">
-                  {onServer ? 'zip' : 'zip, arm64'}{record ? ` · ${t('deploy.sourceSha', { sha: record.sourceSha })}` : ''}
+                  zip{record ? ` · ${t('deploy.sourceSha', { sha: record.sourceSha })}` : ''}
                   {d.staticFiles ? ` · ${t('deploy.staticFileCount', { count: d.staticFiles.files })}` : ''}
                 </span>
               </Detail>

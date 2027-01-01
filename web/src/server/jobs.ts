@@ -7,7 +7,7 @@
  *
  * Whoever asks has had their role checked first: the dashboard's `jobsOp`
  * (src/lib/jobs-api.ts) and the CLI's `POST jobs` (api-v1.ts) both answer with
- * `answer` here, as `orbit --aws queues …` does from crates/cli/src/jobs.rs:
+ * `answer` here, as `orbit queues …` does from crates/cli/src/jobs.rs:
  * a read or a shape changed here changes there too.
  *
  * Waiting is counted, not looked up: each copy a send made, less the copies

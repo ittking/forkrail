@@ -1,5 +1,5 @@
 //! Remote builds: a deployment built in the install's builder, the Lambda function
-//! `orbit-builder` (crates/builder, deploy/install/builder.yaml), instead of on the machine it's
+//! `orbit-builder` (crates/builder), instead of on the machine it's
 //! deployed from. As on Vercel, the build runs in the install's own account, on the Linux and
 //! Python that Lambda runs, with its log live in the dashboard and the terminal.
 //!
@@ -29,7 +29,7 @@ use anyhow::{Context, Result, bail};
 use aws_sdk_lambda::primitives::Blob;
 use aws_sdk_lambda::types::InvocationType;
 use aws_sdk_s3::primitives::ByteStream;
-use orbit_common::install::{BUILDER_FUNCTION, BUILDER_LARGE_FUNCTION, build_key, cache_key, cancel_key, next_cache_key, upload_key};
+use orbit_common::install::{BUILDER_FUNCTION, build_key, cache_key, cancel_key, next_cache_key, upload_key};
 use orbit_common::routes::valid_id;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -41,12 +41,11 @@ use crate::buildlog::{self, BuildLog, Mask, Stream};
 use crate::deploy::{self, Ctx, check_project, hosts_for, log};
 use crate::git;
 use crate::package::TempDir;
-use crate::place;
 use crate::progress::{self, Progress};
 use crate::publish::{self, Destination, Files};
 use crate::report::{self, Echo, Endpoint, Line, Report};
 use crate::source::{self, Archive, BuildSource};
-use crate::state::{self, Closing, DeploymentRecord, Failure, GitCommit, LargeBuilds, Project, Status, Target, Via, now_ms, now_rfc3339, now_rfc3339_ms};
+use crate::state::{self, Closing, DeploymentRecord, Failure, GitCommit, Project, Status, Target, Via, now_ms, now_rfc3339_ms};
 use crate::track::{self, Begin, LogEnd};
 use crate::vercel;
 
@@ -103,7 +102,7 @@ pub struct Job {
     pub next_cache: Option<CacheUrls>,
     /// When it was sent, Unix milliseconds: how long it waited for a builder.
     pub sent_ms: u64,
-    /// A build sent again on the large builder after the first ran out of memory (`again_large`):
+    /// A build resumed by the VPS builder:
     /// why, said in its log, which goes on after the first build's lines.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub again: Option<String>,
@@ -328,7 +327,7 @@ const UPLOAD_URL_TTL: Duration = Duration::from_secs(15 * 60);
 /// A source's zip at most: what `source::upload_archive` takes unzipped.
 pub const MAX_UPLOAD_ZIP_BYTES: u64 = 1 << 30;
 
-/// Where someone without AWS credentials puts a project's source: a signed address for that one
+/// Where a signed-in terminal uploads a project's source: a signed address for that one
 /// zip, or word that the same source is there already.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UploadUrl {
@@ -358,7 +357,7 @@ pub async fn upload_url(ctx: &Ctx, project: &str, sha256: &str, bytes: u64) -> R
     }
     let kms = ctx.env_key(&ctx.install.home_region).await?;
     let (url, headers) = ctx.store.presign_put_sealed(&key, UPLOAD_URL_TTL, &kms, sha256, bytes).await?;
-    let url = if crate::place::on_server() { at_the_dashboard(&url)? } else { url };
+    let url = at_the_dashboard(&url)?;
     Ok(UploadUrl { exists: false, url: Some(url), headers })
 }
 
@@ -589,7 +588,7 @@ async fn reserve_as(ctx: &Ctx, r: Reserve, id: String) -> Result<Reserved> {
         env: dest.env(),
         echo: Echo::Masked,
         // A project one of whose builds ran out of the builder's memory builds on the large one.
-        builder: Some(builder_for(dest.current.as_ref()).to_owned()),
+        builder: Some(BUILDER_FUNCTION.to_owned()),
         upload: r.upload,
         github_deployment: r.github_deployment,
         deploy_hook: r.deploy_hook,
@@ -641,9 +640,8 @@ pub async fn launch(ctx: &Ctx, r: &Reserved, s: Start) -> Result<Launched> {
     Ok(Launched::Sent(r.started()))
 }
 
-/// A project's build that was made elsewhere, as Orbit Cloud makes one of every version anyway:
-/// a small server hasn't the memory for some. What `orbit build` wrote, zipped, as a builder
-/// leaves it.
+/// A project built outside the VPS, such as in GitHub Actions. The archive contains
+/// the files produced by `orbit build`.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Built {
     /// Where it's fetched from.
@@ -723,7 +721,7 @@ pub async fn publish_elsewhere(ctx: &Ctx, r: &Reserved, s: Start, built: &Built)
 
 /// The build in this install's store, beside its order, where a builder would have left it.
 async fn fetch_built(ctx: &Ctx, project: &str, id: &str, order: &Order, built: &Built) -> Result<()> {
-    log(&format!("Orbit Cloud has built this version already: fetching that build ({:.1} MB)", built.bytes as f64 / 1e6));
+    log(&format!("Fetching the completed build ({:.1} MB)", built.bytes as f64 / 1e6));
     let started = Instant::now();
     if built.bytes == 0 || built.bytes > MAX_BUILT_BYTES {
         bail!("a build of {} bytes: from 1 byte to {} MB", built.bytes, MAX_BUILT_BYTES >> 20);
@@ -791,13 +789,6 @@ pub async fn forget(ctx: &Ctx, r: &Reserved) -> Result<()> {
     ctx.store.delete(&state::deployment_key(id)).await
 }
 
-/// Write the order, presign the build's URLs and invoke the builder.
-/// The builder a project's builds run on: the large one once a build of its ran out of the
-/// builder's memory (`again_large`).
-fn builder_for(project: Option<&Project>) -> &'static str {
-    if project.is_some_and(|p| p.large_builds.is_some()) { BUILDER_LARGE_FUNCTION } else { BUILDER_FUNCTION }
-}
-
 /// Write the build's order and send its job to `function`.
 #[allow(clippy::too_many_arguments)]
 async fn send(ctx: &Ctx, dest: &Destination, function: &str, id: &str, key: &str, source_key: &str, order: Order) -> Result<()> {
@@ -862,8 +853,6 @@ pub async fn once_more(ctx: &Ctx, job: &Value) -> Result<Value> {
     Ok(new)
 }
 
-/// No build for a paused project (spend protection: its budget or the install's is reached, or a
-/// person paused it): a build costs too, and the routers would serve nothing of it.
 async fn refuse_paused(ctx: &Ctx, project: &str) -> Result<()> {
     match paused_why(ctx, project).await? {
         Some(why) => bail!(why),
@@ -878,49 +867,10 @@ pub(crate) async fn paused_why(ctx: &Ctx, project: &str) -> Result<Option<String
 }
 
 pub(crate) fn why_paused(routes: &orbit_common::routes::Routes, project: &str) -> Option<String> {
-    if !crate::spend::is_paused(routes, project) {
+    if !routes.projects.get(project).is_some_and(|routing| routing.paused) {
         return None;
     }
-    Some(format!("{project} is paused (spend protection), so nothing of it builds: raise the budget and resume it first (Settings → Spend, or `orbit spend resume {project}`)"))
-}
-
-/// The longest a builder runs (deploy/install/builder.yaml's `Timeout`, 900 s), with a minute
-/// to spare: no build is counted longer.
-const MAX_BUILDER_RUN_MS: u64 = 16 * 60 * 1000;
-
-/// Count what one builder run cost (its memory from when control sent the job until its end was
-/// reported, so a little over) toward the project's month. A failure is said, never fatal.
-///
-/// The job comes back in the notice, which a build's own code can send (`finished`): its send
-/// time is taken no earlier than the deployment's record was made, and the run no longer than a
-/// builder can run, so a made-up notice can't claim a cost that pauses the install.
-async fn count_cost(ctx: &Ctx, run: &Run, builder: &str, recorded_ms: Option<u64>) {
-    use orbit_common::prices::{self, Meter};
-    // On a server of one's own a build costs nothing.
-    if place::on_server() {
-        return;
-    }
-    let sent = run.sent_ms.max(recorded_ms.unwrap_or(0));
-    let ms = run.ended_ms.unwrap_or_else(now_ms).saturating_sub(sent).min(MAX_BUILDER_RUN_MS);
-    let (mb, x86) = match ctx.lambda.client.get_function_configuration().function_name(builder).send().await {
-        Ok(c) => (
-            c.memory_size().map_or(4096, |m| m.max(128) as u64),
-            !c.architectures().iter().any(|a| *a == aws_sdk_lambda::types::Architecture::Arm64),
-        ),
-        Err(_) => (if builder == BUILDER_LARGE_FUNCTION { 8192 } else { 4096 }, true),
-    };
-    let region = ctx.install.home_region.as_str();
-    let meter = if x86 { Meter::FnX86MbMs } else { Meter::FnMbMs };
-    let cost_n = prices::cost(meter, region, None, ms * mb) + prices::cost(Meter::FnRequests, region, None, 1);
-    let op = crate::spend::SpendOp::Build {
-        project: run.project.clone(),
-        build: format!("{}:{builder}", run.id),
-        month: prices::month_of(state::now_secs()),
-        cost_n,
-    };
-    if let Err(e) = crate::spend::run(ctx, op).await {
-        eprintln!("warning: deployment {}'s build cost wasn't counted toward its budget: {e:#}", run.id);
-    }
+    Some(format!("{project} is paused. Resume it before deploying."))
 }
 
 /// Hand `job` to the builder `function`, asynchronously: Lambda reports its end on the builds topic.
@@ -1056,49 +1006,26 @@ async fn end(ctx: &Ctx, run: &Run, answer: Result<Outcome, Unanswered<'_>>, by: 
     {
         return Ok(format!("the end of deployment {}'s build on {from}, which builds on {builder} now: left to it", run.id));
     }
-    // What this run of the builder cost counts toward the project's month (spend.rs).
-    if let Some(builder) = from.or(rec.builder.as_deref()) {
-        count_cost(ctx, run, builder, state::parse_rfc3339_ms(&rec.created)).await;
-    }
     // From here it's this request's alone, and `rec` is the record as it was claimed.
     let Some(rec) = claim(ctx, &run.id, by).await? else {
         return Ok(format!("the end of deployment {}'s build, which another request is handling: left to it", run.id));
     };
-    // Out of memory on the builder: once more on the large one, never again after that.
+    // Report resource limits from the VPS builder.
     let oom = match &answer {
         Ok(o) => o.ending == Ending::Failed && o.out_of_memory,
         Err(none) => out_of_memory(none.response),
     };
-    let mut note = None;
-    // A new account's memory limit (Settings::memory_limits) leaves the builder small and makes no
-    // large builder: the advice says so.
-    let limit = match oom {
-        true => ctx.store.settings().await.ok().and_then(|s| s.memory_limits.get(&ctx.install.home_region).copied()).filter(|limit| *limit <= LARGE_BUILDER_ABOVE_MB),
-        false => None,
-    };
-    if let Some(limit) = limit {
-        note = Some(account_limit_note(limit));
-    } else if oom && !place::on_server() && rec.status_now().in_progress() && rec.builder.as_deref() == Some(BUILDER_FUNCTION) {
-        match again_large(ctx, run, &rec).await {
-            Ok(done) => return Ok(done),
-            Err(e) => note = Some(format!("building it again on the large builder failed: {e:#}")),
-        }
-    }
-    let on_large = rec.builder.as_deref() == Some(BUILDER_LARGE_FUNCTION);
     let done = match answer {
         Ok(mut outcome) => {
             if oom && let Some(error) = outcome.error.as_mut() {
-                error.message = format!("{}; {}", error.message, memory_advice(on_large, note.as_deref()));
+                error.message = format!("{}; {MEMORY_ADVICE}", error.message);
             }
             ended_with(ctx, run, &rec, &outcome).await
         }
         Err(Unanswered { condition, response }) => {
             // No answer: the builder crashed, ran out of time or memory, or never got to it. Its
             // lines are in ClickHouse, which the dashboard keeps showing.
-            let mut message = stopped(condition, response, on_large);
-            if let Some(note) = &note {
-                message = format!("{message} ({note})");
-            }
+            let message = stopped(condition, response);
             if rec.status.in_progress() {
                 track::ended(ctx, &run.project, &run.id, Status::Error, Some(Failure { step: None, message: message.clone() }), LogEnd::default())
                     .await
@@ -1117,8 +1044,7 @@ async fn end(ctx: &Ctx, run: &Run, answer: Result<Outcome, Unanswered<'_>>, by: 
     done
 }
 
-/// How long one request may take over a build's end: the control function's time limit
-/// (deploy/install/control.yaml's `Timeout`, 900 s), with a minute to spare.
+/// How long one request may own build finalization before another may retry.
 const CLAIM_S: u64 = 16 * 60;
 
 /// Whether the request `by` may end a build whose end is in `closing`'s hands, at `now`.
@@ -1195,111 +1121,22 @@ fn function_of(arn: &str) -> Option<&str> {
     arn.split(':').nth(6).filter(|name| !name.is_empty())
 }
 
-/// The builder's memory (deploy/install/builder.yaml); a large builder exists only where the
-/// account allows more than this.
-const LARGE_BUILDER_ABOVE_MB: u32 = 4096;
+const MEMORY_ADVICE: &str = "give builds on this server more memory (ORBIT_BUILD_MEMORY_MB), add swap, or run `orbit deploy --local` in the VPS terminal";
 
-/// Why a build had little memory on a new account.
-fn account_limit_note(limit: u32) -> String {
-    format!("this AWS account lets each function use only {limit} MB for now, the builder too; AWS raises the limit as the account gets used, or sooner through a support case")
-}
-
-/// What a build that ran out of memory with nowhere bigger to go can do.
-fn memory_advice(on_large: bool, note: Option<&str>) -> String {
-    let advice = if place::on_server() {
-        "give builds on this server more (ORBIT_BUILD_MEMORY_MB), add swap, or build it with `orbit deploy --local` on a machine with more memory"
-    } else if on_large {
-        "it ran out on the large builder too: build it with `orbit deploy --local` on a machine with more memory, or give the large builder more (deploy/install/builder.yaml: LargeMemorySize, at most Lambda's 10,240 MB)"
-    } else {
-        "build it with `orbit deploy --local` on a machine with more memory, or give the builder more (deploy/install/builder.yaml: MemorySize, at most Lambda's 10,240 MB)"
-    };
-    match note {
-        Some(note) => format!("{advice} ({note})"),
-        None => advice.to_owned(),
-    }
-}
-
-/// The end of a builder's line when it fetches a language that its machine hasn't, for a server.
+/// The end of a builder's line when it first fetches a language.
 pub const FIRST_FETCH: &str = ", which isn't on this machine yet";
-/// What a build sent again on the large builder says first, its log going on after the first build's.
-pub(crate) const AGAIN: &str = "The build ran out of the builder's memory: building it again on the large builder, where this project's next builds start too";
-
-/// A build that ran out of the builder's memory, sent once to the large builder: the same
-/// deployment, key, source and order, with fresh URLs, its log going on after the first build's
-/// lines. The record names the large builder before it's sent, so a repeated notice of the first
-/// build is left alone (`finished`), and one that runs out there too fails. The project's next
-/// builds start on the large builder (`Project::large_builds`).
-async fn again_large(ctx: &Ctx, run: &Run, rec: &DeploymentRecord) -> Result<String> {
-    let id = run.id.clone();
-    let upload = rec.upload.as_ref().context("its source isn't recorded")?;
-    let source = stored_source(ctx, &run.project, &upload.value().sha256).await?.unwrap_or_else(|| upload_key(&run.project, &upload.value().sha256));
-    let key = state::deployment_key(&id);
-    // The end of its build on the large builder is for whoever hears of it: `closing` goes with the
-    // move, and is back with it.
-    let moved = |to: &'static str, from: &'static str, closing: Option<Closing>| {
-        let id = id.clone();
-        move |current: Option<DeploymentRecord>| {
-            let mut r = current.with_context(|| format!("deployment {id}'s record is gone"))?;
-            if r.builder.as_deref() != Some(from) {
-                bail!("deployment {id} builds on {} already", r.builder.as_deref().unwrap_or("this machine"));
-            }
-            r.builder = Some(to.to_owned());
-            r.closing = closing.clone();
-            Ok(r)
-        }
-    };
-    // Paused while it built (its budget reached): no second build.
-    refuse_paused(ctx, &run.project).await?;
-    ctx.store.update::<DeploymentRecord, _>(&key, moved(BUILDER_LARGE_FUNCTION, BUILDER_FUNCTION, None)).await?;
-    let sent = async {
-        let settings = ctx.store.settings().await?;
-        let mut again = job_for(ctx, &run.project, rec.target, settings.dashboard.as_deref(), &id, &run.key, &source).await?;
-        again.again = Some(AGAIN.to_owned());
-        invoke(ctx, BUILDER_LARGE_FUNCTION, &again).await
-    }
-    .await;
-    if let Err(e) = sent {
-        // Back on the builder, whose failure it then is.
-        if let Err(back) = ctx.store.update::<DeploymentRecord, _>(&key, moved(BUILDER_FUNCTION, BUILDER_LARGE_FUNCTION, rec.closing.clone())).await {
-            eprintln!("warning: putting deployment {id} back on {BUILDER_FUNCTION}: {back:#}");
-        }
-        return Err(e);
-    }
-    let marked = ctx
-        .store
-        .update::<Project, _>(&state::project_key(&run.project), |current| {
-            let mut p = current.context("no such project")?;
-            p.large_builds.get_or_insert_with(|| LargeBuilds { since: now_rfc3339(), deployment: id.clone() });
-            Ok(p)
-        })
-        .await;
-    if let Err(e) = marked {
-        eprintln!("warning: noting that {}'s builds need the large builder: {e:#}", run.project);
-    }
-    Ok(format!("ran out of {BUILDER_FUNCTION}'s memory: sent again to {BUILDER_LARGE_FUNCTION}"))
-}
 
 /// What a builder that didn't answer stopped of.
-fn stopped(condition: &str, response: Option<&Value>, on_large: bool) -> String {
+fn stopped(condition: &str, response: Option<&Value>) -> String {
     let (kind, message) = error_of(response);
     if condition == "EventAgeExceeded" {
-        return match place::on_server() {
-            true => "it waited a day for its turn on this server; deploy it again".to_owned(),
-            false => "no builder was free for 30 minutes; try again, or build with --local".to_owned(),
-        };
+        return "it waited a day for its turn on this server; deploy it again".to_owned();
     }
     if out_of_memory(response) {
-        return match on_large {
-            // The advice says it ran out there too.
-            true => memory_advice(true, None).replacen("it ran out", "the build ran out of the builder's memory, and", 1),
-            false => format!("the build ran out of the builder's memory; {}", memory_advice(false, None)),
-        };
+        return format!("the build ran out of the builder's memory; {MEMORY_ADVICE}");
     }
     if kind.contains("Timedout") || message.contains("timed out") {
-        return match place::on_server() {
-            true => format!("the build took too long and was stopped ({message})"),
-            false => format!("the builder stopped at Lambda's 15 minutes ({message}); build with --local for longer builds"),
-        };
+        return format!("the build took too long and was stopped ({message})");
     }
     match (kind.is_empty(), message.is_empty()) {
         (true, true) => format!("the builder stopped without answering ({})", if condition.is_empty() { "no condition" } else { condition }),
@@ -1637,35 +1474,31 @@ mod tests {
 
     #[test]
     fn a_paused_project_is_told_why_nothing_builds() {
-        use orbit_common::routes::{ProjectRouting, ProjectSpend, Routes, SpendPause};
+        use orbit_common::routes::{ProjectRouting, Routes};
         let mut routes = Routes::default();
-        let pause = SpendPause { at: "2026-12-23T09:00:00Z".into(), reason: "project_budget".into(), ..Default::default() };
-        routes.projects.insert("shop".into(), ProjectRouting { spend: Some(ProjectSpend { paused: Some(pause), ..Default::default() }), ..Default::default() });
-        routes.projects.insert("blog".into(), ProjectRouting { spend: Some(ProjectSpend::default()), ..Default::default() });
-        // What a deploy, a push and a deploy hook are told: the reason and how to go on.
-        let why = why_paused(&routes, "shop").expect("paused");
-        assert!(why.starts_with("shop is paused (spend protection)") && why.contains("orbit spend resume shop"), "{why}");
+        routes.projects.insert("shop".into(), ProjectRouting { paused: true, ..Default::default() });
+        routes.projects.insert("blog".into(), ProjectRouting::default());
+        assert_eq!(why_paused(&routes, "shop").as_deref(), Some("shop is paused. Resume it before deploying."));
         assert_eq!((why_paused(&routes, "blog"), why_paused(&routes, "none")), (None, None));
     }
 
     #[test]
     fn why_a_builder_stopped() {
-        assert!(stopped("EventAgeExceeded", None, false).contains("no builder was free"));
+        assert!(stopped("EventAgeExceeded", None).contains("waited a day"));
         let oom = json!({"errorType": "Runtime.OutOfMemory", "errorMessage": "RequestId: x Error: Runtime exited with error: signal: killed"});
         assert!(out_of_memory(Some(&oom)));
-        assert!(stopped("RetriesExhausted", Some(&oom), false).contains("ran out of the builder's memory"));
-        let large = stopped("RetriesExhausted", Some(&oom), true);
-        assert!(large.starts_with("the build ran out of the builder's memory, and on the large builder too: build it with") && large.contains("LargeMemorySize"), "{large}");
+        assert!(stopped("RetriesExhausted", Some(&oom)).contains("ran out of the builder's memory"));
+        assert!(stopped("RetriesExhausted", Some(&oom)).contains("ORBIT_BUILD_MEMORY_MB"));
         let timeout = json!({"errorType": "Sandbox.Timedout", "errorMessage": "RequestId: x Error: Task timed out after 900.00 seconds"});
         assert!(!out_of_memory(Some(&timeout)));
-        assert!(stopped("RetriesExhausted", Some(&timeout), false).contains("15 minutes"));
-        assert_eq!(stopped("RetriesExhausted", None, false), "the builder stopped without answering (RetriesExhausted)");
+        assert!(stopped("RetriesExhausted", Some(&timeout)).contains("took too long"));
+        assert_eq!(stopped("RetriesExhausted", None), "the builder stopped without answering (RetriesExhausted)");
     }
 
     #[test]
     fn a_notice_names_the_builder_it_came_from() {
         assert_eq!(function_of("arn:aws:lambda:us-east-1:123456789012:function:orbit-builder"), Some(BUILDER_FUNCTION));
-        assert_eq!(function_of("arn:aws:lambda:us-east-1:123456789012:function:orbit-builder-large:$LATEST"), Some(BUILDER_LARGE_FUNCTION));
+        assert_eq!(function_of("arn:aws:lambda:us-east-1:123456789012:function:orbit-builder-large:$LATEST"), Some("orbit-builder-large"));
         assert_eq!(function_of("not an arn"), None);
     }
 
@@ -1713,7 +1546,7 @@ mod tests {
             zip(&package, "app/server.js", format!("// {id}").as_bytes());
             let bytes = std::fs::read(&package).unwrap();
             let sha256 = orbit_common::hex(&Sha256::digest(&bytes));
-            let now = now_rfc3339();
+            let now = state::now_rfc3339();
             let build = json!({
                 "format": crate::build::FORMAT, "id": id, "project": project, "target": "preview", "built": now, "language": "node",
                 "runtime": "nodejs24.x", "entry": "server.js", "source_sha256": sha256, "source_files": 1,
@@ -1801,27 +1634,6 @@ mod tests {
         let back: End = serde_json::from_str(&left).unwrap();
         assert_eq!((back.run.id.as_str(), back.run.project.as_str(), back.run.key.as_str(), back.run.sent_ms, back.run.builder.as_deref()), ("a1b2c3d4", "shop", "k", 5, Some(BUILDER_FUNCTION)));
         assert_eq!((back.outcome.ending, back.run.ended_ms), (Ending::Built, None));
-    }
-
-    #[test]
-    fn a_project_out_of_memory_once_builds_on_the_large_builder() {
-        assert_eq!(builder_for(None), BUILDER_FUNCTION, "a new project");
-        let mut project = state::Project::default();
-        assert_eq!(builder_for(Some(&project)), BUILDER_FUNCTION);
-        project.large_builds = Some(LargeBuilds { since: "2026-11-18T12:00:00Z".into(), deployment: "aaaa1111".into() });
-        assert_eq!(builder_for(Some(&project)), BUILDER_LARGE_FUNCTION);
-        // Kept through a round trip, and absent from a project that never needed it.
-        let back: state::Project = serde_json::from_value(serde_json::to_value(&project).unwrap()).unwrap();
-        assert_eq!(back.large_builds, project.large_builds);
-        assert!(serde_json::to_value(state::Project::default()).unwrap().get("large_builds").is_none());
-    }
-
-    #[test]
-    fn memory_advice_says_where_to_go() {
-        assert!(memory_advice(false, None).contains("MemorySize") && !memory_advice(false, None).contains("too"));
-        assert!(memory_advice(true, None).starts_with("it ran out on the large builder too"));
-        assert!(memory_advice(false, Some("building it again on the large builder failed: no such function")).ends_with("(building it again on the large builder failed: no such function)"));
-        assert!(memory_advice(false, Some(&account_limit_note(512))).ends_with("(this AWS account lets each function use only 512 MB for now, the builder too; AWS raises the limit as the account gets used, or sooner through a support case)"));
     }
 
     #[test]

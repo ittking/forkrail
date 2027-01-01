@@ -15,7 +15,6 @@ import { ConfirmDialog, failed } from '#/components/staged'
 import { Button } from '#/components/ui/button'
 import { askUpgrade, q } from '#/lib/api'
 import { ago, dateTime } from '#/lib/format'
-import { onServer, say } from '#/lib/place'
 import { type UpdateRun, type UpdateStep, type UpdatesView, type UpgradeOp, stopped, underWay } from '#/lib/updates'
 import { cn } from '#/lib/utils'
 
@@ -82,10 +81,7 @@ function UpdatesPage() {
   const waiting = !!asked && asked.op !== 'check'
   const busy = going || waiting
   const finished = run?.state === 'done'
-  // A stopped upgrade is tried again or undone (on its card) before anything else. A server undoes
-  // one by itself.
-  const unfinished = !onServer && stopped(run, now) && run?.op === 'upgrade'
-  const runCard = run && <RunCard run={run} now={now} owner={data.owner} loadedAt={loadedAt} onRetry={() => ask({ op: 'continue', run: run.id })} onBack={() => ask({ op: 'back' })} />
+  const runCard = run && <RunCard run={run} now={now} owner={data.owner} loadedAt={loadedAt} onRetry={() => ask({ op: 'continue', run: run.id })} />
 
   return (
     <div className="flex flex-col gap-6">
@@ -97,10 +93,10 @@ function UpdatesPage() {
           {waiting && !going && <StartingCard op={asked.op} />}
           {data.refused && !busy && <RefusedCard refused={data.refused} now={now} />}
           {run && !finished && (going || !waiting) && runCard}
-          {data.newer && data.latest && <NewReleaseCard data={data} disabled={busy || unfinished} onUpgrade={() => ask({ op: 'start', to: data.latest!.version })} />}
+          {data.newer && data.latest && <NewReleaseCard data={data} disabled={busy} onUpgrade={() => ask({ op: 'start', to: data.latest!.version })} />}
           {/* One that finished is history: below what can be done next. */}
           {run && finished && !waiting && runCard}
-          {data.previous && !unfinished && <GoBackCard data={data} disabled={busy} onBack={() => ask({ op: 'back' })} />}
+          {data.previous && <GoBackCard data={data} disabled={busy} onBack={() => ask({ op: 'back' })} />}
         </>
       )}
     </div>
@@ -110,11 +106,11 @@ function UpdatesPage() {
 function VersionCard({ data, checking, disabled, onCheck }: { data: UpdatesView; checking: boolean; disabled: boolean; onCheck: () => void }) {
   const { t: tr, i18n } = useTranslation()
   const checked = data.latest?.checkedAt
-  const looks = onServer ? tr('settings.itLooksOnceADay') : tr('settings.itLooksOnceADayAnd')
+  const looks = tr('settings.itLooksOnceADay')
   return (
     <SettingCard
       title={tr('settings.version')}
-      description={data.version ? (onServer ? tr('settings.theReleaseOfOrbitThisServer') : tr('settings.theReleaseOfOrbitThisTeam')) : tr('settings.thisInstallIsFromBeforeReleases')}
+      description={data.version ? tr('settings.theReleaseOfOrbitThisServer') : tr('settings.thisInstallIsFromBeforeReleases')}
       hint={data.owner ? `${checked ? tr('settings.lookedForANewRelease', { v0: ago(checked, data.now, i18n.language) }) : tr('settings.itHasnTLookedForA')} ${looks}` : tr('settings.anOwnerOfTheTeamCan287')}
       action={
         data.owner && data.version ? (
@@ -146,7 +142,7 @@ function FirstUpgradeCard() {
   const origin = siteOriginFrom(useMatches())
   const { t: tr } = useTranslation()
   return (
-    <SettingCard title={tr('settings.upgrade')} description={tr('settings.upgradeOnceFromATerminalWith')}>
+    <SettingCard title={tr('settings.upgrade')} description={tr('settings.upgradeOnceOnServer')}>
       <pre className="overflow-x-auto rounded-lg border bg-muted/40 px-3 py-2.5 font-mono text-xs leading-relaxed">
         {`${installCommand(origin)}\norbit upgrade`}
       </pre>
@@ -179,17 +175,14 @@ function RefusedCard({ refused, now }: { refused: NonNullable<UpdatesView['refus
 }
 
 function NewReleaseCard({ data, disabled, onUpgrade }: { data: UpdatesView; disabled: boolean; onUpgrade: () => Promise<boolean> }) {
-  const { t: tr, i18n } = useTranslation()
+  const { t: tr } = useTranslation()
   const [confirming, setConfirming] = useState(false)
   const latest = data.latest!
   return (
     <SettingCard
       title={`orbit ${latest.version}`}
-      description={tr('settings.aNewerReleaseThanTheThis', { v0: data.version, v1: (i18n.language === 'zh-CN' ? say('团队', '服务器') : say('team', 'server')) })}
-      hint={say(
-        tr('settings.takesAboutMinutesYourAppsKeep'),
-        tr('settings.takesAboutAMinuteAndVisitors'),
-      )}
+      description={tr('settings.aNewerReleaseThanTheThis', { v0: data.version, v1: tr('settings.server') })}
+      hint={tr('settings.takesAboutAMinuteAndVisitors')}
       action={
         data.owner ? (
           <Button size="sm" disabled={disabled} onClick={() => setConfirming(true)}>
@@ -205,14 +198,10 @@ function NewReleaseCard({ data, disabled, onUpgrade }: { data: UpdatesView; disa
           ))}
         </ul>
       )}
-      {latest.monthlyUsd > 0 && <p className="mt-3 text-sm text-muted-foreground">{tr('settings.runningItCostsAbout')}{latest.monthlyUsd} {tr('settings.aMonthPlusWhatYourApps')}</p>}
       {confirming && (
         <ConfirmDialog
           title={tr('settings.upgradeTo313', { v0: latest.version })}
-          description={say(
-            tr('settings.theRouterBuildsAlertsAndThis'),
-            tr('settings.theRouterBuildsAndThisDashboard'),
-          )}
+          description={tr('settings.theRouterBuildsAndThisDashboard')}
           label={tr('settings.upgrade')}
           busy="Starting…"
           onClose={() => setConfirming(false)}
@@ -244,7 +233,7 @@ function GoBackCard({ data, disabled, onBack }: { data: UpdatesView; disabled: b
       {confirming && (
         <ConfirmDialog
           title={tr('settings.goBackTo322', { v0: data.previous })}
-          description={tr('settings.toSettingsThatOnlyHasAre', { v0: say(tr('settings.theRouterBuildsAlertsAndThis324'), tr('settings.theRouterBuildsAndThisDashboard325')), v1: data.previous, v2: say(tr('settings.oneAtATime'), ''), v3: data.version })}
+          description={tr('settings.toSettingsThatOnlyHasAre', { v0: tr('settings.theRouterBuildsAndThisDashboard325'), v1: data.previous, v2: '', v3: data.version })}
           label={tr('settings.goBackTo', { v0: data.previous })}
           busy="Starting…"
           onClose={() => setConfirming(false)}
@@ -261,22 +250,17 @@ function RunCard({
   owner,
   loadedAt,
   onRetry,
-  onBack,
 }: {
   run: UpdateRun
   now: number
   owner: boolean
   loadedAt: number
   onRetry: () => Promise<boolean>
-  onBack: () => Promise<boolean>
 }) {
   const { t: tr, i18n } = useTranslation()
   const going = underWay(run, now)
   const halted = stopped(run, now)
   const [retrying, setRetrying] = useState(false)
-  const [backing, setBacking] = useState(false)
-  // An upgrade that stopped partway can also be undone: everything it replaced goes back to what ran.
-  const undo = !onServer && halted && owner && run.op === 'upgrade'
   const title = run.state === 'done' ? (run.op === 'back' ? tr('settings.lastWentBackTo', { v0: run.to }) : tr('settings.lastUpgradeTo', { v0: run.to })) : run.op === 'back' ? tr('settings.goingBackTo', { v0: run.to }) : tr('settings.upgradeTo330', { v0: run.to })
   const who = run.place === 'terminal' ? tr('settings.fromATerminal', { v0: run.by.replace(/^terminal \((.*)\)$/, '$1') }) : tr('settings.by332', { v0: run.by })
   const when = run.finishedAt ? tr('settings.finished', { v0: ago(run.finishedAt, now, i18n.language) }) : tr('settings.started', { v0: ago(run.startedAt, now, i18n.language) })
@@ -291,8 +275,8 @@ function RunCard({
           ? tr('settings.thisPageIsFromTheDashboard')
           : halted && owner
             ? run.state === 'failed'
-              ? say(tr('settings.fixWhatItSaysThenTry', { v0: run.from }), tr('settings.fixWhatItSaysThenTry337'))
-              : say(tr('settings.itStoppedAnsweringPartwayTryAgain'), tr('settings.itStoppedAnsweringPartwayTryAgain339'))
+              ? tr('settings.fixWhatItSaysThenTry337')
+              : tr('settings.itStoppedAnsweringPartwayTryAgain339')
             : going
               ? tr('settings.youCanLeaveThisPageIt')
               : undefined
@@ -303,33 +287,17 @@ function RunCard({
             {tr('settings.reload')}
           </Button>
         ) : halted && owner ? (
-          <span className="flex items-center gap-2">
-            {undo && (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={retrying || backing}
-                onClick={async () => {
-                  setBacking(true)
-                  await onBack()
-                  setBacking(false)
-                }}
-              >
-                {backing ? tr('settings.starting') : tr('settings.goBackTo', { v0: run.from })}
-              </Button>
-            )}
-            <Button
-              size="sm"
-              disabled={retrying || backing}
-              onClick={async () => {
-                setRetrying(true)
-                await onRetry()
-                setRetrying(false)
-              }}
-            >
-              {retrying ? tr('settings.starting') : tr('settings.tryAgain')}
-            </Button>
-          </span>
+          <Button
+            size="sm"
+            disabled={retrying}
+            onClick={async () => {
+              setRetrying(true)
+              await onRetry()
+              setRetrying(false)
+            }}
+          >
+            {retrying ? tr('settings.starting') : tr('settings.tryAgain')}
+          </Button>
         ) : undefined
       }
     >

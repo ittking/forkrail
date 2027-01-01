@@ -19,21 +19,21 @@ export function ParitySection() {
     { name: tx('Deployment protection'), note: tx('private previews and share links'), to: '/docs/deployment-protection' },
     { name: tx('Logs and observability'), note: tx('every request, searchable'), to: '/docs/logs-and-observability' },
     { name: tx('Image optimization'), note: tx('plus middleware and skew protection'), to: '/docs/image-optimization' },
-    { name: tx('Spend limits'), note: tx('team and project budgets'), to: '/docs/spend-budgets' },
-    { name: tx('Team access'), note: tx('GitHub sign-in, no seat fees'), to: '/docs/team-and-sign-in' },
+    { name: tx('Resource monitoring'), note: tx('CPU, memory and traffic'), to: '/docs/logs-and-observability#resources' },
+    { name: tx('Team access'), note: tx('Team roles and sign-in'), to: '/docs/team-and-sign-in' },
     { name: tx('Redirects, rewrites, headers'), note: tx('your routing rules, as written'), to: '/docs/routing' },
     { name: tx('Functions in api/'), note: tx('Node and Python side by side'), to: '/docs/functions' },
-    { name: tx('Notifications and webhooks'), note: tx('deploys, budgets and incidents'), to: '/docs/notifications' },
-    { name: tx('Your choice of region'), note: tx('run where your users are'), to: '/docs/function-regions' },
+    { name: tx('Notifications and webhooks'), note: tx('deployment events and alerts'), to: '/docs/notifications' },
+    { name: tx('Persistent data'), note: tx('volumes and database connections'), to: '/docs/server-data' },
   ]
 
   return (
     <>
       <FrameSection>
         <SectionIntro
-          eyebrow={tx("A true alternative")}
-          title={tx("Everything you ship with today. Already built.")}
-          lead={tx("Not a roadmap. These are released and work the way your team already expects.")}
+          eyebrow={tx("Built for self-hosting")}
+          title={tx("Deploy, operate and protect your apps.")}
+          lead={tx("The tools for everyday delivery and operations, built into your Orbit server.")}
         />
       </FrameSection>
       <FrameSection inner="p-0">

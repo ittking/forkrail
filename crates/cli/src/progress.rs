@@ -205,7 +205,6 @@ impl Progress {
                 state.tail.clear();
             }
             // A build sent again on the large builder takes twice as long: the terminal says why.
-            Stream::Orbit if text == crate::remote::AGAIN => state.print(&format!("!  {text}")),
             // And one that waits for a compiler to be fetched.
             _ if text.starts_with("Fetching ") && text.ends_with(crate::remote::FIRST_FETCH) => state.print(&format!("   {text}")),
             _ => {

@@ -1,11 +1,12 @@
 [package]
 name = "orbit-router"
 version = "0.1.0"
-edition = "2024"
+edition.workspace = true
+license.workspace = true
 
 [dependencies]
 arc-swap = "1.9"
-aws-config = "1.13.0"
+aws-config = { version = "1.13.0", default-features = false, features = ["default-https-client", "rt-tokio"] }
 aws-sdk-lambda = "1.156.0"
 aws-sdk-s3 = "1.157.0"
 aws-sdk-ssm = "1.133.0"
@@ -47,7 +48,6 @@ aws-sdk-sqs = "1.121.0"
 # Queues (queue.rs): idempotency keys, and messages due later than SQS can delay them.
 aws-sdk-dynamodb = "1.139.0"
 aws-sdk-scheduler = "1.122.0"
-aws-sdk-kinesis = "1.133.0"
 # Drains' signing secrets and headers, KMS ciphertext (drains.rs); the CLI already uses this version.
 aws-sdk-kms = "1.131.0"
 

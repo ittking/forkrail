@@ -15,10 +15,10 @@
 //! CLI's `drains.rs`), so every router has it with the table. Its signing secret and its custom
 //! headers' values are KMS ciphertext under the install's key (`drains::KEY_ALIAS`), bound to the
 //! drain (`drains::context`): only the routers' role may decrypt under that binding
-//! (deploy/install/install-roles.yaml), and the table never holds them in the clear.
+//! (deploy/server/setup.sh), and the table never holds them in the clear.
 //!
 //! **What reaches it.** Its own project's data alone, and nothing while the project is paused by
-//! a spend budget (`budgets.rs`). A drain whose endpoint is one of its own project's hosts gets
+//! a spend budget (`availability.rs`). A drain whose endpoint is one of its own project's hosts gets
 //! nothing: its deliveries' requests and lines would be drained again, without end (Vercel leaves
 //! out the endpoint's hostname for the same reason).
 //!
@@ -52,7 +52,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use arc_swap::ArcSwap;
 use bytes::Bytes;
 use orbit_common::drains::{self as common, Drain, Format, Kind, TestResult};
-use orbit_common::prices::Meter;
+use orbit_common::meters::Meter;
 use orbit_common::routes::Routes;
 use http_body_util::{BodyExt, Full};
 use hyper::header::{HeaderName, HeaderValue};
@@ -65,7 +65,7 @@ use tracing::{info, warn};
 
 use crate::BoxError;
 use crate::registry::Registry;
-use crate::spend::Owner;
+use crate::usage::Owner;
 
 /// How often the routing table is looked at for drains changed or tests asked for.
 const READ_EVERY: Duration = Duration::from_secs(1);
@@ -85,7 +85,7 @@ const MESSAGE_MAX: usize = 256 * 1024;
 /// Failures are said in the router's log at most this often.
 const WARN_EVERY: Duration = Duration::from_secs(600);
 /// What a test of a paused project answers.
-const PAUSED: &str = "the project is paused by its spend budget: nothing is sent until it's resumed";
+const PAUSED: &str = "This project is paused. Delivery resumes when the project is active.";
 /// Who the requests say they are.
 pub const USER_AGENT: &str = "OrbitDrain/1.0 (+https://orbit.oopc.cc/docs/drains)";
 
@@ -301,9 +301,9 @@ impl Table {
     }
 }
 
-/// Whether `project` is paused by a spend budget: nothing of it is sent while it is.
+/// Whether `project` is paused by an operator: nothing of it is sent while it is.
 fn paused(project: &str) -> bool {
-    crate::budgets::paused(project).is_some()
+    crate::availability::paused(project).is_some()
 }
 
 // ── records ────────────────────────────────────────────────────────────────────────────────────
@@ -981,7 +981,7 @@ async fn open(drains: &Drains, aws: &Aws, project: &str, drain: &Drain) -> Resul
 async fn decrypt(aws: &Aws, project: &str, drain: &str, part: &str, b64: &str) -> Result<Vec<u8>, String> {
     use base64::Engine as _;
     let blob = base64::engine::general_purpose::STANDARD.decode(b64.trim()).map_err(|_| format!("{part}: not base64"))?;
-    crate::spend::ledger().add(&Owner::new(project, "drains", crate::spend::ledger().region()), Meter::KmsDecrypts, None, 1);
+    crate::usage::ledger().add(&Owner::new(project, "drains", crate::usage::ledger().region()), Meter::KmsDecrypts, None, 1);
     let mut ask = aws.kms.decrypt().key_id(common::KEY_ALIAS).ciphertext_blob(aws_sdk_kms::primitives::Blob::new(blob));
     for (k, v) in common::context(drain, part) {
         ask = ask.encryption_context(k, v);
@@ -1052,7 +1052,7 @@ fn charge(records: &[(Arc<str>, Arc<[u8]>)], plain: usize, wire: u64, router_reg
     for (project, r) in records {
         *by_project.entry(project).or_default() += r.len() as u64 + 1;
     }
-    let ledger = crate::spend::ledger();
+    let ledger = crate::usage::ledger();
     for (project, bytes) in by_project {
         ledger.sent_out(&Owner::new(project, "drains", router_region), wire * bytes / (plain.max(1) as u64));
     }
@@ -1127,7 +1127,7 @@ pub fn test_record(kind: Kind, drain: &str, project: &str, router_region: &str, 
 async fn run_test(aws: &Aws, client: &Http, s: &Settings, id: &str, router: &str, router_region: &str) {
     let key = common::test_key(&s.id, id);
     let claim = TestResult { router: router.to_owned(), pending: true, at_ms: unix_ms(), ..TestResult::default() };
-    crate::spend::ledger().s3(Meter::S3Put);
+    crate::usage::ledger().s3(Meter::S3Put);
     let put = aws.s3.put_object().bucket(&aws.bucket).key(&key).content_type("application/json").if_none_match("*").body(serde_json::to_vec(&claim).unwrap_or_default().into()).send().await;
     let etag = match put {
         Ok(out) => out.e_tag().unwrap_or_default().to_owned(),
@@ -1146,12 +1146,12 @@ async fn run_test(aws: &Aws, client: &Http, s: &Settings, id: &str, router: &str
         let plain = body(s.format, &[(Arc::from(s.project.as_str()), record)]);
         let wire = Bytes::from(if s.gzip { gzip(&plain) } else { plain.clone() });
         let answer = post(client, s, &plain, &wire).await;
-        crate::spend::ledger().sent_out(&Owner::new(&s.project, "drains", router_region), wire.len() as u64);
+        crate::usage::ledger().sent_out(&Owner::new(&s.project, "drains", router_region), wire.len() as u64);
         let last = Last { at: unix_ms(), ok: answer.ok(), status: answer.status, error: answer.error.clone(), records: 1, bytes: plain.len() as u64, ms: answer.ms };
         record_delivery(s, &last, wire.len() as u64, 1, 0, true);
         TestResult { router: router.to_owned(), pending: false, ok: answer.ok(), status: answer.status, error: answer.error, ms: answer.ms, at_ms: last.at }
     };
-    crate::spend::ledger().s3(Meter::S3Put);
+    crate::usage::ledger().s3(Meter::S3Put);
     let put = aws.s3.put_object().bucket(&aws.bucket).key(&key).content_type("application/json").if_match(etag).body(serde_json::to_vec(&result).unwrap_or_default().into()).send().await;
     if let Err(e) = put {
         warn!(drain = %s.id, error = %aws_sdk_s3::error::DisplayErrorContext(&e), "drains: a test's answer couldn't be written");
@@ -1166,7 +1166,7 @@ fn unix_ms() -> u64 {
 
 /// Where the builds' reader keeps its lease and how far it has read: beside the routers' other
 /// state.
-pub const BUILDS_LEASE_KEY: &str = "state/spend/drains-builds.json";
+pub const BUILDS_LEASE_KEY: &str = "state/drain-tests/builds-lease.json";
 /// How long a lease holds, and how long before it lapses its holder renews it (writing how far it
 /// read): two S3 writes a minute while a drain takes builds, under $0.50 a month. A router that
 /// takes over a lapsed lease reads from where it was last written, so on that rare day a few
@@ -1335,7 +1335,7 @@ fn build_line(drains: &Drains, table: &Table, row: &BuildRow) {
 }
 
 async fn read_builds_lease(s3: &aws_sdk_s3::Client, bucket: &str) -> Result<Option<(BuildsLease, String)>, String> {
-    crate::spend::ledger().s3(Meter::S3Get);
+    crate::usage::ledger().s3(Meter::S3Get);
     match s3.get_object().bucket(bucket).key(BUILDS_LEASE_KEY).send().await {
         Ok(out) => {
             let etag = out.e_tag().unwrap_or_default().to_owned();
@@ -1351,7 +1351,7 @@ async fn read_builds_lease(s3: &aws_sdk_s3::Client, bucket: &str) -> Result<Opti
 /// another router wrote first.
 async fn write_builds_lease(s3: &aws_sdk_s3::Client, bucket: &str, lease: &BuildsLease, etag: Option<&str>) -> Result<Option<String>, String> {
     let body = serde_json::to_vec(lease).map_err(|e| e.to_string())?;
-    crate::spend::ledger().s3(Meter::S3Put);
+    crate::usage::ledger().s3(Meter::S3Put);
     let put = s3.put_object().bucket(bucket).key(BUILDS_LEASE_KEY).content_type("application/json").body(body.into());
     let put = match etag {
         Some(etag) => put.if_match(etag),

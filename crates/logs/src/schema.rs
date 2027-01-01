@@ -1,5 +1,5 @@
 //! The tables and the rollups that fill themselves, from the same file ClickHouse is set up with
-//! (deploy/aws/clickhouse/schema.sql). What only matters there (codecs, partitions, indexes but
+//! (crates/logs/src/schema.sql). What only matters there (codecs, partitions, indexes but
 //! those of whole values) is read past.
 
 use crate::sql::{Ast, Parser, Query, type_named};

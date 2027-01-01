@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { keepPreviousData, useQuery, useQueryClient } from '#/lib/react-query'
-import { Cloud, CornerDownRight, GitBranch, Globe, Loader2, Server } from 'lucide-react'
+import { CornerDownRight, GitBranch, Globe, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { localizeError } from '#/i18n/errors'
@@ -20,9 +20,8 @@ import { Checkbox } from '#/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '#/components/ui/dialog'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '#/components/ui/field'
 import { Input } from '#/components/ui/input'
-import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '#/components/ui/input-group'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/components/ui/select'
-import { Segmented, Soon } from './common'
+import { Segmented } from './common'
 import { useProjectTitles } from './project-name'
 import { ConfirmDialog } from './staged'
 
@@ -49,90 +48,6 @@ export function localizedProjectNameProblem(name: string, taken: string[], t: TF
 
 export function projectMemberMessage(role: ReturnType<typeof useRole>, action: string, t: TFunction) {
   return t('create.membersOnly', { role: t(role === 'Developer' ? 'create.permissionDeveloper' : 'create.permissionViewer'), action })
-}
-
-/** Where a team's apps run. The choice cards are shared with new projects. */
-export function HostingChoice({ value, onChange }: { value: 'own-aws' | 'orbit-cloud'; onChange: (v: 'own-aws' | 'orbit-cloud') => void }) {
-  const { t } = useTranslation()
-  const options = [
-    { value: 'own-aws' as const, icon: Server, title: t('nav.aws'), body: t('create.hostingAws') },
-    { value: 'orbit-cloud' as const, icon: Cloud, title: t('nav.cloud'), body: t('create.hostingCloud') },
-  ]
-  return (
-    <div role="radiogroup" aria-label={t('create.hostingLabel')} className="grid gap-2 sm:grid-cols-2">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          role="radio"
-          aria-checked={value === o.value}
-          onClick={() => onChange(o.value)}
-          className={cn(
-            'flex flex-col gap-1.5 rounded-lg border p-3 text-left transition-colors hover:bg-muted/60',
-            value === o.value && 'border-signal-line bg-signal-soft ring-1 ring-signal-line',
-          )}
-        >
-          <span className="flex items-center gap-2 text-sm font-medium text-foreground">
-            <o.icon className={cn('size-4', value === o.value ? 'text-signal-ink' : 'text-muted-foreground')} />
-            {o.title}
-          </span>
-          <span className="text-xs leading-relaxed text-muted-foreground">{o.body}</span>
-        </button>
-      ))}
-    </div>
-  )
-}
-
-export function CreateTeamDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
-  const { t } = useTranslation()
-  const [name, setName] = useState('')
-  const [hosting, setHosting] = useState<'own-aws' | 'orbit-cloud'>('own-aws')
-  const slug = slugify(name)
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{t('create.createTeamTitle')}</DialogTitle>
-          <DialogDescription>{t('create.createTeamDescription')}</DialogDescription>
-        </DialogHeader>
-        <form
-          onSubmit={(e) => {
-            // Teams come with accounts.
-            e.preventDefault()
-          }}
-        >
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="team-name">{t('create.teamName')}</FieldLabel>
-              <Input id="team-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Acme" autoFocus />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="team-slug">{t('create.teamUrl')}</FieldLabel>
-              <InputGroup>
-                <InputGroupAddon>
-                  <InputGroupText>apps.oopc.cc/</InputGroupText>
-                </InputGroupAddon>
-                <InputGroupInput id="team-slug" value={slug} readOnly placeholder="acme" />
-              </InputGroup>
-            </Field>
-            <Field>
-              <FieldLabel>{t('create.hostingLabel')}</FieldLabel>
-              <HostingChoice value={hosting} onChange={setHosting} />
-            </Field>
-          </FieldGroup>
-          <DialogFooter className="mt-6">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              {t('create.cancel')}
-            </Button>
-            <Button type="submit" disabled>
-              {t('nav.createTeam')}
-              <Soon />
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  )
 }
 
 /* ── domains ─────────────────────────────────────────────────── */

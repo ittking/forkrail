@@ -8,7 +8,6 @@ import type { Range } from '#/lib/data/types'
 import { bytes, compactFor, num, pct, rate } from '#/lib/format'
 import { SERVED, SERVED_WORDS } from '#/lib/observability'
 import { cn } from '#/lib/utils'
-import { onServer, say } from '#/lib/place'
 import { BarList, Legend, Lines, StackedColumns } from './charts'
 import { Panel, PanelHeader } from './common'
 import { ChartCard, ObsEmpty, ObsSkeleton, StatStrip, TD, TH, TR, TablePanel, shareOf, useFirstRows } from './observability-tabs'
@@ -37,8 +36,8 @@ export function RequestsTab({ project, range }: { project?: string; range: Range
   const totals = r.totals
   if (!totals.requests) return <ObsEmpty>{t(project ? 'observe.noProjectRequests' : 'observe.noTeamRequests')}</ObsEmpty>
   const shown = SERVED.filter((k) => totals.served[k] > 0)
-  const servedLabel = (key: (typeof SERVED)[number]) => t(onServer && key === 'function' ? 'observe.app' : `observe.served_${key}`)
-  const servedAbout = (key: (typeof SERVED)[number]) => t(onServer && (key === 'function' || key === 'cache') ? `observe.servedHintServer_${key}` : `observe.servedHint_${key}`)
+  const servedLabel = (key: (typeof SERVED)[number]) => t(key === 'function' ? 'observe.app' : `observe.served_${key}`)
+  const servedAbout = (key: (typeof SERVED)[number]) => t(key === 'function' || key === 'cache' ? `observe.servedHintServer_${key}` : `observe.servedHint_${key}`)
   const series = shown.map((k) => ({ key: k, label: servedLabel(k), color: SERVED_WORDS[k].color }))
   const perSecond = totals.requests / ((r.series.length * r.bucketMs) / 1000)
   const without = totals.requests - totals.served.function
@@ -47,7 +46,7 @@ export function RequestsTab({ project, range }: { project?: string; range: Range
       <StatStrip
         items={[
           { label: t('observe.requests'), value: compact(totals.requests), sub: t('observe.perSecond', { rate: perSecond.toFixed(2) }) },
-          { label: say(t('observe.noFunctionRun'), t('observe.withoutApp')), value: pct(shareOf(without, totals.requests), 1), sub: t('observe.noFunctionHint'), title: say(t('observe.routersAnswered'), t('observe.routerAnswered')) },
+          { label: t('observe.withoutApp'), value: pct(shareOf(without, totals.requests), 1), sub: t('observe.noFunctionHint'), title: t('observe.routerAnswered') },
           { label: t('observe.dataSent'), value: bytes(totals.bytesOut), sub: t('observe.responseBodies') },
           { label: t('observe.dataReceived'), value: bytes(totals.bytesIn), sub: t('observe.requestBodies') },
           { label: t('observe.notFound'), value: rate(shareOf(totals.served.not_found, totals.requests)), sub: t('observe.requestCount', { count: totals.served.not_found, shown: num(totals.served.not_found) }), color: SERVED_WORDS.not_found.color },
@@ -58,7 +57,7 @@ export function RequestsTab({ project, range }: { project?: string; range: Range
         <StackedColumns format={compact} unit={t('observe.requestUnit')} points={r.series.map((p) => ({ t: p.t, values: shown.map((k) => p.served[k]) }))} series={series} bucketMs={r.bucketMs} height={220} />
       </ChartCard>
       <div className="grid gap-4 lg:grid-cols-2">
-        <ChartCard title={t('observe.dataTransfer')} description={say(t('observe.routerBodies'), t('observe.bodyTransfer'))} legend={<Legend series={transferSeries} />}>
+        <ChartCard title={t('observe.dataTransfer')} description={t('observe.bodyTransfer')} legend={<Legend series={transferSeries} />}>
           <Lines points={r.series.map((p) => ({ t: p.t, values: [p.bytesOut, p.bytesIn] }))} series={transferSeries} format={bytes} bucketMs={r.bucketMs} label={t('observe.dataSentAndReceived')} height={330} />
         </ChartCard>
         <Panel>

@@ -40,7 +40,6 @@ import {
 import { ago, bytes, compact, dateTime, pct, useNow } from '#/lib/format'
 import { changesProjects, membersOnly, useRole } from '#/lib/roles'
 import { cn } from '#/lib/utils'
-import { onServer } from '#/lib/place'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '#/components/ui/dialog'
 import { Input } from '#/components/ui/input'
@@ -96,7 +95,7 @@ export function CacheResults({ project, range }: { project?: string; range: Rang
             <div className="col-span-2 sm:col-span-1 lg:col-span-2">
               <p className="text-xs font-medium text-muted-foreground">{t('routing.cacheServed')}</p>
               <p className="display mt-1.5 text-3xl leading-none">{share === null ? '—' : pct(share, 1)}</p>
-              <p className="mt-1.5 text-xs text-muted-foreground">{t(onServer ? 'routing.cachedShareServer' : 'routing.cachedShareAws', { total: compact(all) })}</p>
+              <p className="mt-1.5 text-xs text-muted-foreground">{t('routing.cachedShareServer', { total: compact(all) })}</p>
             </div>
             {(['HIT', 'STALE', 'REVALIDATED', 'MISS'] as const).map((k) => (
               <div key={k} className="min-w-0" title={t(`routing.cacheTooltip-${k}`)}>
@@ -167,7 +166,7 @@ export function PurgeCard({ project, pick, next, brief }: { project: string; pic
           : await askCache(how === 'invalidate' ? { op: 'invalidate', project, tags, target } : { op: 'delete', project, tags, target, ...(deadlineS ? { deadline_s: deadlineS } : {}) })
       client.setQueryData(q.cachePurges(project).queryKey, { ...r, now: Date.now() })
       void client.invalidateQueries({ queryKey: ['cache', project, 'store'] })
-      toast.success(what === 'everything' ? t('routing.purgeAllSuccess') : how === 'invalidate' ? t('routing.purgeInvalidateSuccess') : t('routing.purgeDeleteSuccess'), { description: t(onServer ? 'routing.purgeServerSuccess' : 'routing.purgeRouterSuccess') })
+      toast.success(what === 'everything' ? t('routing.purgeAllSuccess') : how === 'invalidate' ? t('routing.purgeInvalidateSuccess') : t('routing.purgeDeleteSuccess'), { description: t('routing.purgeServerSuccess') })
       setConfirm(false)
       setText('')
     } catch (e) {
@@ -181,8 +180,8 @@ export function PurgeCard({ project, pick, next, brief }: { project: string; pic
   return (
     <SettingCard
       title={t('routing.purgeCache')}
-      description={brief ? t(next ? 'routing.purgeNextShortHint' : 'routing.purgeShortHint') : t(next ? 'routing.purgeNextDescription' : onServer ? 'routing.purgeServerDescription' : 'routing.purgeAwsDescription')}
-      hint={may ? (ready ? summary : t(brief ? 'routing.purgeSoon' : onServer ? 'routing.purgeServerHint' : 'routing.purgeRouterHint')) : membersOnly(role, t('routing.purgePermission'), t)}
+      description={brief ? t(next ? 'routing.purgeNextShortHint' : 'routing.purgeShortHint') : t(next ? 'routing.purgeNextDescription' : 'routing.purgeServerDescription')}
+      hint={may ? (ready ? summary : t(brief ? 'routing.purgeSoon' : 'routing.purgeServerHint')) : membersOnly(role, t('routing.purgePermission'), t)}
       action={
         <Button size="sm" variant={how === 'delete' && what !== 'everything' ? 'destructive' : 'default'} disabled={!ready} onClick={() => setConfirm(true)}>
           <Eraser />
@@ -231,7 +230,7 @@ export function PurgeCard({ project, pick, next, brief }: { project: string; pic
               ]}
             />
             <p className="text-xs text-muted-foreground">
-              {how === 'invalidate' ? t('routing.invalidateHint') : t(onServer ? 'routing.purgeDeleteServer' : 'routing.purgeDeleteAws')}
+              {how === 'invalidate' ? t('routing.invalidateHint') : t('routing.purgeDeleteServer')}
             </p>
             {how === 'delete' && (
               <div className="flex flex-wrap items-center gap-2">
@@ -409,7 +408,7 @@ function Store({ project, production, preview }: { project: string; production?:
       ) : !store ? (
         <p className="flex items-start gap-2.5 px-5 py-6 text-sm text-muted-foreground">
           <Info className="mt-0.5 size-4 shrink-0" />
-          {t(onServer ? 'routing.storeNotListedServer' : 'routing.storeNotListedAws')}
+          {t('routing.storeNotListedServer')}
         </p>
       ) : (
         <>

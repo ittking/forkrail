@@ -1,4 +1,4 @@
-//! Project files and deployment records in the install's table (deploy/install/state.yaml), one
+//! Project files and deployment records in the install's table, one
 //! item each, where `state/store.json` says they're kept there (`orbit state mode`):
 //! - `pk`: the file's bucket key without `state/` and `.json` (`projects/pyapp`)
 //! - `doc`: the file's JSON, as the bucket holds it, so what reads it is unchanged
@@ -404,7 +404,7 @@ mod tests {
         assert_eq!(items.all("t").await.unwrap().len(), 3);
     }
 
-    /// The same operations against a real table made like deploy/install/state.yaml's:
+    /// The same operations against a real table with the Orbit state schema:
     /// `AWS_PROFILE=orbit cargo test -p orbit-cli live_ -- --ignored`.
     #[tokio::test]
     #[ignore = "needs AWS credentials and the test table"]

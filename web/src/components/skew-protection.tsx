@@ -16,7 +16,6 @@ import type { SkewSettings } from '#/lib/data/types'
 import { ago } from '#/lib/format'
 import { changesProjects, useRole } from '#/lib/roles'
 import { SKEW_DEFAULT_MAX_AGE_S, SKEW_MAX_ALLOWED_DOMAINS, normalizeSkewDomain, validSkewDomain } from '#/lib/skew'
-import { say } from '#/lib/place'
 
 /** The maximum ages offered; a project's own other value is offered too. */
 const AGES = [3_600, 6 * 3_600, 86_400, 7 * 86_400, 30 * 86_400]
@@ -98,10 +97,10 @@ export function SkewProtectionCard({ project, s }: { project: string; s: SkewSet
     ? t('project.membersOnly', { role: role === 'Developer' ? t('project.developer') : t('project.viewer') })
     : !s.set
       ? s.onForNew
-        ? t('project.skewNewDefault') + say(' ' + t('project.skewNoCost'), '')
-        : t('project.skewUnset') + say(' ' + t('project.skewNoCost'), '')
+        ? t('project.skewNewDefault')
+        : t('project.skewUnset')
       : on
-        ? t('project.skewAgeHint', { age: ageWords(Number(age === DEFAULT ? SKEW_DEFAULT_MAX_AGE_S : age)) }) + say(' ' + t('project.skewNoCost'), '')
+        ? t('project.skewAgeHint', { age: ageWords(Number(age === DEFAULT ? SKEW_DEFAULT_MAX_AGE_S : age)) })
         : t('project.skewOffHint')
 
   return (

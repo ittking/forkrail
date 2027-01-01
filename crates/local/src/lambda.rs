@@ -494,7 +494,23 @@ async fn unpack(store: &Arc<Store>, zips: Vec<Box<dyn Source>>, folder: String) 
     placed
 }
 
-/// Write everything that isn't on the disk yet, of the file system `folder` is on.
+/// Flush only the newly unpacked tree on development hosts without syncfs.
+/// The directory is private to this unpack operation. Do not follow archive links.
+#[cfg(not(target_os = "linux"))]
+fn sync(folder: &std::path::Path) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(folder)? {
+        let entry = entry?;
+        let ty = entry.file_type()?;
+        if ty.is_dir() {
+            sync(&entry.path())?;
+        } else if ty.is_file() {
+            std::fs::File::open(entry.path())?.sync_all()?;
+        }
+    }
+    std::fs::File::open(folder)?.sync_all()
+}
+
+#[cfg(target_os = "linux")]
 fn sync(folder: &std::path::Path) -> std::io::Result<()> {
     let dir = std::fs::File::open(folder)?;
     // SAFETY: the descriptor is open until `dir` goes, after the call.

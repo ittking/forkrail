@@ -623,7 +623,6 @@
   "serverLimits": ["Server’s limits", "服务器的限制"],
   "serverLimitsStage": ["The router’s limits on each address, in front of every project", "路由器在所有项目之前对每个地址执行的限制"],
   "shareOfRequests": ["{{percentage}} of requests", "占请求的 {{percentage}}"],
-  "sharedRouterLimits": ["Every router runs these limits in front of every project, counting each address across all of them. Below them, the accelerator brings AWS Shield Standard against network floods.", "每个路由器在所有项目之前执行这些限制，并按地址跨项目合计。加速器还提供 AWS Shield Standard 以防御网络洪泛攻击。"],
   "sharedServerLimits": ["The router runs these limits in front of every project, counting each address across all of them. A flood that fills the server’s own network connection is for whoever runs that network to stop.", "路由器在所有项目之前执行这些限制，并按地址跨项目合计。若洪泛攻击耗尽服务器网络连接的带宽，需要由网络运营方处理。"],
   "shortDay": ["24h", "24 小时"],
   "shortHour": ["1h", "1 小时"],

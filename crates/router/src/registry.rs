@@ -29,7 +29,7 @@ use crate::BoxError;
 use crate::pool::{Outlet, Pool, PoolConfig};
 use crate::protection::{Gates, Guard};
 use crate::routers::Routers;
-use crate::spawner::{Lambdas, Spawner};
+use crate::spawner::Spawner;
 
 /// Refreshes triggered by unknown hosts are at least this far apart.
 const MISS_REFRESH_EVERY: Duration = Duration::from_secs(1);
@@ -78,7 +78,7 @@ impl Source {
                 Err(e) => Err(format!("{}: {e}", path.display())),
             },
             Source::S3 { client, bucket, key } => {
-                crate::spend::ledger().s3(orbit_common::prices::Meter::S3Get);
+                crate::usage::ledger().s3(orbit_common::meters::Meter::S3Get);
                 let got = client.get_object().bucket(bucket).key(key).set_if_none_match(etag.map(str::to_owned)).send().await;
                 match got {
                     Ok(out) => {
@@ -124,11 +124,9 @@ enum Fetched {
     Missing,
 }
 
-/// How workers start: Lambda, with clients shared by every pool, local processes, or locked boxes
-/// on this server.
+/// A VPS runs isolated boxes, development can use child processes.
 #[derive(Clone)]
 pub enum Backend {
-    Lambda(Lambdas),
     Local(PathBuf),
     Boxes(Arc<crate::boxes::Boxes>),
 }
@@ -287,10 +285,7 @@ impl Registry {
         default_pool: Option<Arc<Pool>>,
         base_domain: Option<String>,
     ) -> Arc<Self> {
-        let here = match &backend {
-            Backend::Lambda(lambdas) => lambdas.here.clone(),
-            Backend::Local(_) | Backend::Boxes(_) => String::new(),
-        };
+        let here = String::new();
         Arc::new(Self {
             source,
             backend,
@@ -322,10 +317,7 @@ impl Registry {
 
     /// This router's region (empty for local workers).
     pub fn here(&self) -> String {
-        match &self.backend {
-            Backend::Lambda(lambdas) => lambdas.here.clone(),
-            Backend::Local(_) | Backend::Boxes(_) => String::new(),
-        }
+        String::new()
     }
 
     /// The firewall configurations in the current table, updated with it.
@@ -367,11 +359,19 @@ impl Registry {
     /// The project `host` belongs to, by a deployment's host or a custom domain, and the
     /// environment of the deployment it points at (empty for a domain that only redirects).
     pub fn project_of(&self, host: &str) -> Option<(String, String)> {
+        self.project_with_pause(host).map(|(scope, _)| scope)
+    }
+
+    /// Read the project's identity and pause flag from the same route snapshot.
+    pub fn project_with_pause(&self, host: &str) -> Option<((String, String), bool)> {
         let inner = self.inner.lock().unwrap();
-        if let Some((_, deployment)) = inner.routes.lookup(host) {
-            return Some((deployment.project.clone(), deployment.target.clone().unwrap_or_default()));
-        }
-        inner.routes.domain(host).map(|(_, d)| (d.project.clone(), String::new()))
+        let (project, environment) = if let Some((_, deployment)) = inner.routes.lookup(host) {
+            (&deployment.project, deployment.target.clone().unwrap_or_default())
+        } else {
+            (&inner.routes.domain(host)?.1.project, String::new())
+        };
+        let paused = inner.routes.projects.get(project).is_some_and(|settings| settings.paused);
+        Some(((project.clone(), environment), paused))
     }
 
     /// The platform bundle has just two public entry points on a configured native install.
@@ -540,7 +540,7 @@ impl Registry {
         Some(self.target(&mut inner, &routes, host, id, deployment))
     }
 
-    /// Let go of every worker of `project`'s deployments now (it's paused: `budgets.rs`).
+    /// Let go of every worker of `project`'s deployments now (it's paused: `availability.rs`).
     pub fn stop_project(&self, project: &str) {
         let pools: Vec<Arc<Pool>> = {
             let inner = self.inner.lock().unwrap();
@@ -701,10 +701,7 @@ impl Registry {
         // a production name, whatever the deployment was built as (a preview promoted as it is).
         let serving = crate::protection::production_name(routes, self.base_domain.as_deref(), host, &deployment.project).then(|| "production".to_owned());
         if !deployment.has_function() {
-            let here = match &self.backend {
-                Backend::Lambda(lambdas) => lambdas.here.clone(),
-                Backend::Local(_) | Backend::Boxes(_) => String::new(),
-            };
+            let here = String::new();
             return Target {
                 deployment: Some(id.to_owned()),
                 pool: None,
@@ -724,28 +721,10 @@ impl Registry {
             Some((_, pool)) => pool.clone(),
             None => {
                 let local = self.local(&inner.routers, deployment);
-                let relay = self.relay_for(&inner.routers, &local);
-                let relayed = relay.is_some();
-                let pool = self.pool_for(id, &local, relay);
+                let pool = self.pool_for(id, &local, None);
                 tokio::spawn(pool.clone().reap());
                 let region = local.region.as_deref().unwrap_or_default();
-                match &self.backend {
-                    Backend::Lambda(lambdas) if region != lambdas.here && relayed => warn!(
-                        deployment = id,
-                        project = %local.project,
-                        region,
-                        qualifier = %local.qualifier,
-                        "pool created; the deployment has no version in this region: its requests go to that region's router while the link to it is up, else its workers run there and dial back"
-                    ),
-                    Backend::Lambda(lambdas) if region != lambdas.here => warn!(
-                        deployment = id,
-                        project = %local.project,
-                        region,
-                        qualifier = %local.qualifier,
-                        "pool created; the deployment has no version in this region, and its region has no router: its workers run there and dial back"
-                    ),
-                    _ => info!(deployment = id, project = %local.project, region, qualifier = %local.qualifier, "pool created"),
-                }
+                info!(deployment = id, project = %local.project, region, qualifier = %local.qualifier, "pool created");
                 inner.pools.insert(id.to_owned(), (local, pool.clone()));
                 self.give_outlet(routes, id, deployment, &pool);
                 pool
@@ -762,34 +741,11 @@ impl Registry {
         target
     }
 
-    /// `deployment` as this router runs it: the region and version it invokes (see
-    /// `Deployment::placement`), and no replicas. A change elsewhere, such as a version published
-    /// in another region, then leaves this router's pool alone. Its creation time is routing's
-    /// business, so filling it in later (as a tool may for old entries) keeps the pool too.
-    fn local(&self, routers: &Routers, deployment: &Deployment) -> Deployment {
+    fn local(&self, _routers: &Routers, deployment: &Deployment) -> Deployment {
         let mut local = deployment.clone();
         local.replicas.clear();
         local.created = None;
-        if let Backend::Lambda(lambdas) = &self.backend {
-            let (region, version) = deployment.placement(&lambdas.here, &lambdas.home, |r| routers.has(r));
-            (local.region, local.qualifier) = (Some(region.to_owned()), version.to_owned());
-        }
         local
-    }
-
-    /// How requests for `local` (as `local` gives it) reach its function from this router: the
-    /// link to its region's router when its version is in another region that has one (`relay.rs`),
-    /// else none (here, or invoked from afar).
-    fn relay_for(&self, routers: &Routers, local: &Deployment) -> Option<Arc<crate::relay::Slot>> {
-        self.relay_region(routers, local).map(crate::relay::slot)
-    }
-
-    /// The region `relay_for` links to.
-    fn relay_region<'a>(&self, routers: &Routers, local: &'a Deployment) -> Option<&'a str> {
-        match (&self.backend, local.region.as_deref()) {
-            (Backend::Lambda(lambdas), Some(region)) if region != lambdas.here && routers.has(region) => Some(region),
-            _ => None,
-        }
     }
 
     /// The routers changed (`routers.rs`): pools whose requests would now go another way (a
@@ -814,8 +770,8 @@ impl Registry {
         let gone: Vec<String> = inner
             .pools
             .iter()
-            .filter(|(id, (entry, pool))| match routes.deployments.get(*id).map(|d| self.local(&routers, d)) {
-                Some(local) => local != *entry || pool.config().relay.as_ref().map(|s| s.region()) != self.relay_region(&routers, &local),
+            .filter(|(id, (entry, _pool))| match routes.deployments.get(*id).map(|d| self.local(&routers, d)) {
+                Some(local) => local != *entry,
                 None => true,
             })
             .map(|(id, _)| id.clone())
@@ -882,11 +838,6 @@ impl Registry {
     /// What starts invocations of `deployment`, `id` in the table, as `local` gives it.
     pub fn spawner_for(&self, id: &str, deployment: &Deployment) -> Spawner {
         match &self.backend {
-            Backend::Lambda(lambdas) => Spawner::Lambda {
-                client: lambdas.client(deployment.region.as_deref().unwrap_or(&lambdas.here)),
-                function: deployment.function.clone(),
-                qualifier: Some(deployment.qualifier.clone()),
-            },
             Backend::Local(bin) => Spawner::Local {
                 bin: bin.clone(),
                 env: deployment.env.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
@@ -905,10 +856,6 @@ impl Registry {
     pub fn keep_warm(&self, default: KeepWarm) -> Vec<crate::keepwarm::Target> {
         let inner = self.inner.lock().unwrap();
         let routes = &inner.routes;
-        let here = match &self.backend {
-            Backend::Lambda(lambdas) => lambdas.here.as_str(),
-            Backend::Local(_) | Backend::Boxes(_) => "",
-        };
         routes.production_ids(self.base_domain.as_deref())
             .into_iter()
             .filter_map(|id| {
@@ -916,9 +863,7 @@ impl Registry {
                 let keep = routes.projects.get(&deployment.project).and_then(|p| p.keep_warm).unwrap_or(default);
                 let entry = self.local(&inner.routers, deployment);
                 let region = entry.region.clone().unwrap_or_default();
-                let ours = region == here || !inner.routers.has(&region);
-                // A paused project spends nothing, keep-warm's invocations included.
-                if !keep.on() || !ours || crate::budgets::paused(&deployment.project).is_some() {
+                if !keep.on() || crate::availability::paused(&deployment.project).is_some() {
                     return None;
                 }
                 let activity = inner.pools.get(id).map(|(_, pool)| pool.activity()).unwrap_or_default();
@@ -944,7 +889,7 @@ impl Registry {
             return None;
         }
         let target = self.lookup(host)?;
-        if crate::budgets::paused(&target.project).is_some() {
+        if crate::availability::paused(&target.project).is_some() {
             return None;
         }
         // A protected host's deployment runs nothing for a visitor who hasn't got in, and a
@@ -1042,11 +987,14 @@ impl Registry {
     /// Swap in a new table. Pools of deployments that left it, or whose entry changed, close.
     pub(crate) fn apply(&self, routes: Routes) {
         let mut inner = self.inner.lock().unwrap();
+        let paused: Vec<_> = routes.projects.iter()
+            .filter(|(key, value)| value.paused && !inner.routes.projects.get(*key).is_some_and(|old| old.paused))
+            .map(|(key, _)| key.clone()).collect();
         let gone = self.close_changed(&mut inner, &routes);
         let changed = *inner.routes != routes;
         if changed {
             crate::loops::set_own_hosts(crate::loops::own_hosts_of(&routes, self.base_domain.as_deref()));
-            crate::budgets::budgets().set_table(&routes);
+            crate::availability::set_table(&routes);
             if let Some(stores) = crate::edge_config::get() {
                 stores.set_table(&routes);
             }
@@ -1089,7 +1037,7 @@ impl Registry {
             changed
         });
         self.shield.send_replace(Arc::new(crate::shield::Policy::from_routes(&routes)));
-        self.cloud.set(routes.connected.as_ref());
+        self.cloud.set(None);
         let purges: BTreeMap<String, Vec<orbit_common::purge::Purge>> =
             routes.projects.iter().filter(|(_, r)| !r.purges.is_empty()).map(|(p, r)| (p.clone(), r.purges.clone())).collect();
         self.purges.send_if_modified(|current| {
@@ -1104,6 +1052,10 @@ impl Registry {
         self.keep_daemons(&mut inner, &routes);
         self.give_outlets(&inner, &routes);
         inner.routes = Arc::new(routes);
+        drop(inner);
+        for project in paused {
+            self.stop_project(&project);
+        }
     }
 
     /// Re-read the table every `every`, until the router exits.
@@ -1438,152 +1390,19 @@ mod tests {
         assert!(registry.resolve("127.0.0.1", false).await.is_none());
     }
 
-    #[tokio::test]
-    async fn runs_the_version_in_its_own_region() {
-        use aws_config::{BehaviorVersion, Region};
-        let config = aws_config::SdkConfig::builder()
-            .region(Region::new("us-west-1"))
-            .behavior_version(BehaviorVersion::latest())
-            .build();
-        let lambdas = Lambdas::new(config, Some("us-east-1".into()));
-        let registry = Registry::new(None, Backend::Lambda(lambdas), template(), None, None);
-        let mut d = deployment("atlas", 300);
-        d.qualifier = "13".into();
-        // No version here: the home region's, from afar.
-        let local = local_of(&registry, &d);
-        assert_eq!((local.region.as_deref(), local.qualifier.as_str()), (Some("us-east-1"), "13"));
-        // Once it's published here, the version here.
-        d.region = Some("us-east-1".into());
-        d.replicas.insert("us-west-1".into(), "2".into());
-        let local = local_of(&registry, &d);
-        assert_eq!((local.region.as_deref(), local.qualifier.as_str()), (Some("us-west-1"), "2"));
-        assert!(local.replicas.is_empty());
-        // A version in a third region changes nothing here, so the pool stays.
-        let mut more = d.clone();
-        more.replicas.insert("eu-central-1".into(), "7".into());
-        assert_eq!(local_of(&registry, &more), local);
-    }
-
     /// `local`, with the routers the registry knows now.
     fn local_of(registry: &Registry, d: &Deployment) -> Deployment {
         let routers = registry.inner.lock().unwrap().routers.clone();
         registry.local(&routers, d)
     }
 
-    /// How a router reaches a function in another region is settled with the deployment's pool,
-    /// from the routers it knows: that region's router while it has one, else from afar. A router
-    /// that comes or goes makes the pools it changes again; the rest stay.
-    #[tokio::test]
-    async fn reaches_another_regions_function_through_its_router_if_it_has_one() {
-        use aws_config::{BehaviorVersion, Region};
-        let config = aws_config::SdkConfig::builder().region(Region::new("us-west-1")).behavior_version(BehaviorVersion::latest()).build();
-        let registry = Registry::new(None, Backend::Lambda(Lambdas::new(config, Some("us-east-1".into()))), template(), None, None);
-        let mut routes = Routes::default();
-        // `api` runs in us-east-1 alone; `web` here too.
-        let mut api = deployment("api", 300);
-        api.region = Some("us-east-1".into());
-        let mut web = api.clone();
-        web.project = "web".into();
-        web.replicas.insert("us-west-1".into(), "3".into());
-        routes.deployments.insert("a1".into(), api);
-        routes.deployments.insert("w1".into(), web);
-        routes.hosts.insert("api.test".into(), "a1".into());
-        routes.hosts.insert("web.test".into(), "w1".into());
-        registry.apply(routes);
-        let routers = |regions: &[&str]| Arc::new(Routers::merge("us-west-1", None, &regions.iter().map(|r| (r.to_string(), format!("{r}.test:7445"))).collect(), &[]));
-        let via = |host: &str, id: &str| registry.deployment_target(host, id).unwrap().pool.unwrap().config().relay.as_ref().map(|s| s.region().to_owned());
-
-        // Alone in us-west-1: `api` is invoked in us-east-1 from here.
-        let first = registry.deployment_target("api.test", "a1").unwrap().pool.unwrap();
-        assert_eq!(first.config().region, "us-east-1");
-        assert_eq!(via("api.test", "a1"), None);
-        assert_eq!(via("web.test", "w1"), None);
-        // A router in us-east-1 is heard of: `api` goes through it from its next pool; `web`'s stays.
-        let web_pool = registry.deployment_target("web.test", "w1").unwrap().pool.unwrap();
-        registry.set_routers(routers(&["us-east-1", "us-west-1"]));
-        assert_eq!(registry.pool_count(), (1, 1), "api's pool closed, web's kept");
-        assert_eq!(via("api.test", "a1").as_deref(), Some("us-east-1"));
-        assert!(Arc::ptr_eq(&registry.deployment_target("web.test", "w1").unwrap().pool.unwrap(), &web_pool));
-        // The same routers again: nothing changes.
-        let second = registry.deployment_target("api.test", "a1").unwrap().pool.unwrap();
-        registry.set_routers(routers(&["us-east-1", "us-west-1"]));
-        assert!(Arc::ptr_eq(&registry.deployment_target("api.test", "a1").unwrap().pool.unwrap(), &second));
-        // That router is gone: from afar again.
-        registry.set_routers(routers(&["us-west-1"]));
-        assert_eq!(via("api.test", "a1"), None);
-        assert!(!Arc::ptr_eq(&registry.deployment_target("api.test", "a1").unwrap().pool.unwrap(), &second));
-    }
-
-    /// Which deployments a router keeps environments alive for, and where.
-    #[tokio::test]
-    async fn keeps_production_warm_where_it_is_this_routers_to_keep() {
-        use aws_config::{BehaviorVersion, Region};
-        use orbit_common::routes::{CustomDomain, ProjectRouting};
-        let lambdas = |here: &str| {
-            let config = aws_config::SdkConfig::builder().region(Region::new(here.to_owned())).behavior_version(BehaviorVersion::latest()).build();
-            Backend::Lambda(Lambdas::new(config, Some("us-east-1".into())))
-        };
-        let mut routes = Routes::default();
-        // `api`: production `a2` (published in both regions), an older production `a1` and a preview.
-        let mut a2 = deployment("api", 300);
-        (a2.region, a2.qualifier, a2.target) = (Some("us-east-1".into()), "12".into(), Some("production".into()));
-        a2.replicas.insert("us-west-1".into(), "7".into());
-        let mut a1 = a2.clone();
-        a1.qualifier = "11".into();
-        a1.replicas.clear();
-        let mut preview = a1.clone();
-        (preview.qualifier, preview.target) = ("13".into(), Some("preview".into()));
-        // `site`: production only in us-east-1, reached by a custom domain too; keeps 3.
-        let mut s1 = deployment("site", 300);
-        (s1.region, s1.target) = (Some("us-east-1".into()), Some("production".into()));
-        // `docs`: static files alone, nothing to keep. `off`: its project keeps none.
-        let mut docs = deployment("docs", 300);
-        (docs.function, docs.qualifier, docs.static_files) = (String::new(), String::new(), Some("a".repeat(64)));
-        let off = deployment("off", 300);
-        for (id, d) in [("a1", a1), ("a2", a2), ("a3", preview), ("s1", s1), ("d1", docs), ("o1", off)] {
-            routes.deployments.insert(id.into(), d);
-        }
-        for (host, id) in [("api.example.com", "a2"), ("api-a1.example.com", "a1"), ("api-a3.example.com", "a3"), ("site.example.com", "s1"), ("www.site.io", "s1"), ("docs.example.com", "d1"), ("off.example.com", "o1")] {
-            routes.hosts.insert(host.into(), id.into());
-        }
-        routes.domains.insert("www.site.io".into(), CustomDomain::new("site"));
-        routes.projects.insert("site".into(), ProjectRouting { keep_warm: Some(KeepWarm::Count(3)), ..Default::default() });
-        routes.projects.insert("off".into(), ProjectRouting { keep_warm: Some(KeepWarm::Count(0)), ..Default::default() });
-        routes.validate().unwrap();
-        let both = ["us-east-1".to_owned(), "us-west-1".to_owned()];
-        let kept = |registry: &Registry, default: u32, regions: &[String]| -> Vec<(String, String, String, KeepWarm)> {
-            let here = registry.here();
-            let pinned = regions.iter().map(|r| (r.clone(), format!("{r}.test:7445"))).collect();
-            registry.set_routers(Arc::new(Routers::merge(&here, None, &pinned, &[])));
-            registry.keep_warm(KeepWarm::Count(default)).into_iter().map(|t| (t.deployment, t.region, t.entry.qualifier, t.keep)).collect()
-        };
-        let row = |d: &str, r: &str, q: &str, n: u32| (d.to_owned(), r.to_owned(), q.to_owned(), KeepWarm::Count(n));
-
-        // The router at home keeps both productions' versions there: never an old production
-        // deployment, a preview, a deployment without a function or a project that asks for none.
-        let east = Registry::new(None, lambdas("us-east-1"), template(), None, Some("example.com".into()));
-        east.apply(routes.clone());
-        assert_eq!(kept(&east, 1, &both), [row("a2", "us-east-1", "12", 1), row("s1", "us-east-1", "1", 3)]);
-        // The other region's keeps its own version of `api`; `site` runs at home, whose router keeps it.
-        let west = Registry::new(None, lambdas("us-west-1"), template(), None, Some("example.com".into()));
-        west.apply(routes.clone());
-        assert_eq!(kept(&west, 1, &both), [row("a2", "us-west-1", "7", 1)]);
-        // Unless home has no router of its own: then whoever invokes there keeps it.
-        assert_eq!(kept(&west, 1, &["us-west-1".to_owned()]), [row("a2", "us-west-1", "7", 1), row("s1", "us-east-1", "1", 3)]);
-        // The router's default of 0 keeps only projects that ask.
-        assert_eq!(kept(&east, 0, &both), [row("s1", "us-east-1", "1", 3)]);
-        // Without a base domain production is known by its custom domains alone.
-        let bare = Registry::new(None, lambdas("us-east-1"), template(), None, None);
-        bare.apply(routes.clone());
-        assert_eq!(kept(&bare, 1, &both), [row("s1", "us-east-1", "1", 3)]);
-        // A router whose default is auto: so for every project that doesn't say.
-        kept(&east, 1, &both);
-        let auto: Vec<_> = east.keep_warm(KeepWarm::Auto).into_iter().map(|t| (t.deployment, t.keep)).collect();
-        assert_eq!(auto, [("a2".to_owned(), KeepWarm::Auto), ("s1".to_owned(), KeepWarm::Count(3))]);
-        // Production moves: the new deployment is kept from the next look, the old one no more.
-        routes.hosts.insert("api.example.com".into(), "a1".into());
-        east.apply(routes);
-        assert_eq!(kept(&east, 1, &both), [row("a1", "us-east-1", "11", 1), row("s1", "us-east-1", "1", 3)]);
+    #[test]
+    fn local_workers_ignore_cloud_replica_placement() {
+        let registry = Registry::new(None, Backend::Local(PathBuf::new()), template(), None, None);
+        let original = deployment("site", 30);
+        let mut other = original.clone();
+        other.replicas.insert("eu-central-1".into(), "7".into());
+        assert_eq!(local_of(&registry, &original), local_of(&registry, &other));
     }
 
     /// What a TLS handshake may start a worker for: a host in the table with a function.

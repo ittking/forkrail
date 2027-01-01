@@ -12,10 +12,10 @@ use aws_sdk_s3::error::{ProvideErrorMetadata, SdkError};
 use aws_sdk_s3::primitives::{ByteStream, DateTime};
 use aws_sdk_s3::types::{CompletedMultipartUpload, CompletedPart, Delete, MetadataDirective, ObjectIdentifier};
 use bytes::Bytes;
-use orbit_common::prices::Meter;
+use orbit_common::meters::Meter;
 use tracing::warn;
 
-use crate::spend::{Owner, ledger};
+use crate::usage::{Owner, ledger};
 
 /// Metadata names (S3 keeps them as `x-amz-meta-<name>`).
 const MAX_AGE: &str = "max-age";
@@ -220,7 +220,7 @@ fn failed<E: ProvideErrorMetadata + std::error::Error + 'static>(e: SdkError<E, 
 
 impl Bucket {
     fn owner(&self, store: &str, region: &str) -> Owner {
-        Owner::new(&orbit_common::files::spend_name(store), "", region)
+        Owner::new(&orbit_common::files::usage_name(store), "", region)
     }
 
     /// S3 requests of `meter`, for `store`.

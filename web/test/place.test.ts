@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict'
+import { localStoreOrigin } from '../src/server/place.ts'
+import { INSTALL } from '../src/lib/place.ts'
 import test from 'node:test'
 
-const place = '../src/lib/place.ts'
+test('the dashboard always uses VPS mode', () => {
+  assert.equal(INSTALL, 'server')
+})
 
-/* The same page code runs on AWS and on a server of one's own; only what it says differs. */
-test('pages speak of functions on AWS, and of an app on a server', async () => {
-  delete process.env.ORBIT_SERVER
-  const aws = await import(`${place}?aws`)
-  assert.equal(aws.onServer, false)
-  assert.equal(aws.say('Functions', 'App'), 'Functions')
-  process.env.ORBIT_SERVER = '1'
-  const server = await import(`${place}?server`)
-  delete process.env.ORBIT_SERVER
-  assert.equal(server.onServer, true)
-  assert.equal(server.say('Functions', 'App'), 'App')
+test('the local SDK accepts the VPS private address and loopback', () => {
+  assert.equal(localStoreOrigin('http://198.18.0.1:9003'), 'http://198.18.0.1:9003')
+  assert.equal(localStoreOrigin('http://localhost:9003'), 'http://127.0.0.1:9003')
+  assert.equal(localStoreOrigin('http://[::1]:9003'), 'http://[::1]:9003')
+  for (const address of ['', 'https://s3.amazonaws.com', 'http://127.0.0.1.example.com', 'http://127.0.0.1@not-local.invalid', 'http://key@localhost', 'http://localhost/store', 'http://169.254.169.254', 'file://localhost']) {
+    assert.throws(() => localStoreOrigin(address), /local (Orbit VPS store|AWS_ENDPOINT_URL)/)
+  }
 })

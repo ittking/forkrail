@@ -250,7 +250,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             own_hosts_of(&routes, Some("apps.oopc.cc")),
-            ["*.example.com", "*.apps.oopc.cc", "atlas.example.net", "example.net", "localhost", "nodeapp.1-2-3-4.sslip.io"],
+            ["*.apps.oopc.cc", "*.example.com", "atlas.example.net", "example.net", "localhost", "nodeapp.1-2-3-4.sslip.io"],
             "an apex domain is itself, never all of .net; another host is its own name, never all of sslip.io"
         );
         let own = own_hosts_of(&routes, Some("apps.oopc.cc"));

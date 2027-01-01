@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Activity, ArrowDownUp, ArrowUpRight, Ellipsis, GitCommitHorizontal, LayoutGrid, List, Plus, Search, X } from 'lucide-react'
@@ -10,8 +10,6 @@ import { Kbd, LoadMore, Page, PageHeader, SectionTitle, Segmented, Tag, sectionL
 import { GithubMark } from '#/components/logos'
 import { PersonAvatar, ProjectLogo } from '#/components/project-logo'
 import { ProjectName, useProjectName, useProjectTitles } from '#/components/project-name'
-import { HOVER_MARK, SavedTip } from '#/components/saved-tip'
-import { PausedMark } from '#/components/spend'
 import { DeployStatus, Dot } from '#/components/status'
 import { ServerBox } from '#/components/this-server'
 import { Bone, ProjectCardsSkeleton } from '#/components/skeletons'
@@ -29,13 +27,11 @@ import {
 } from '#/components/ui/dropdown-menu'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '#/components/ui/input-group'
 import { Popover, PopoverContent, PopoverTrigger } from '#/components/ui/popover'
-import { monthTotals, type monthCost } from '#/lib/allowances'
 import { q } from '#/lib/api'
-import { DASHBOARD_PROJECT, onServer } from '#/lib/place'
+import { DASHBOARD_PROJECT } from '#/lib/place'
 import { siteView } from '#/lib/site-view'
 import type { Deployment, ProjectSummary } from '#/lib/data/types'
-import { ago, compactFor, dateTime, money, ms, num, rate, usdShort, useNow } from '#/lib/format'
-import { savedOn, usageQuantity } from '#/lib/usage'
+import { ago, compactFor, dateTime, ms, num, rate, useNow } from '#/lib/format'
 import { cn } from '#/lib/utils'
 
 /** The first project's ways in: its own download, as most teams have projects. */
@@ -45,7 +41,7 @@ export const Route = createFileRoute('/_app/')({
   loader: async ({ context }) => {
     // On the public site's host `/` is the landing page (routes/_app.tsx): nothing of the dashboard's to
     // load, and a visitor's request for it would only fail. Decided on the server, where `/` is rendered.
-    if (typeof window === 'undefined' && (await siteView().catch(() => ({ landing: false }))).landing) return
+    if ((await siteView().catch(() => ({ landing: false }))).landing) return
     void context.queryClient.prefetchQuery(q.overview())
   },
   component: Projects,
@@ -242,13 +238,9 @@ function ProjectsBody({ text, kind, sort, view, onClear }: { text: string; kind:
       </section>
 
       <aside className="flex min-w-0 flex-col gap-8">
-        {data.cost ? (
-          <UsageBox cost={data.cost} now={now} />
-        ) : (
-          <Suspense fallback={<Skeleton className="h-64 rounded-2xl" />}>
-            <ServerBox className={sectionLink} />
-          </Suspense>
-        )}
+        <Suspense fallback={<Skeleton className="h-64 rounded-2xl" />}>
+          <ServerBox className={sectionLink} />
+        </Suspense>
         <RecentPreviews previews={data.previews} now={now} />
       </aside>
     </div>
@@ -349,7 +341,6 @@ function ProjectCard({ s, now }: { s: ProjectSummary; now: number }) {
             <Link to="/projects/$project" params={{ project: project.name }} className="truncate outline-none after:absolute after:inset-0 after:rounded-2xl">
               {shown}
             </Link>
-            <PausedMark project={project.name} />
             <Attention s={s} />
           </h3>
           {project.production ? (
@@ -385,7 +376,7 @@ function ProjectCard({ s, now }: { s: ProjectSummary; now: number }) {
             <GithubMark className="size-4 shrink-0 text-muted-foreground" />
             <span className="truncate">{project.git.repo}</span>
           </p>
-        ) : onServer && project.name === DASHBOARD_PROJECT ? (
+        ) : project.name === DASHBOARD_PROJECT ? (
           <p className="text-sm text-muted-foreground">{t('projects.dashboard')}</p>
         ) : (
           <Link
@@ -542,7 +533,6 @@ function ProjectList({ rows, now }: { rows: ProjectSummary[]; now: number }) {
                   <Link to="/projects/$project" params={{ project: s.project.name }} className="block truncate text-sm font-semibold after:absolute after:inset-0">
                     <ProjectName id={s.project.name} known={s.project.title} />
                   </Link>
-                  <PausedMark project={s.project.name} />
                 </div>
                 {s.project.production ? (
                   <p className="truncate text-xs text-muted-foreground">{domain}</p>
@@ -584,68 +574,6 @@ function ProjectList({ rows, now }: { rows: ProjectSummary[]; now: number }) {
  * most. All of it, day by day and by project, is on the usage page.
  */
 /** One line of the month's card: a part of the bill with its dot, or an item under it. The rest of the props are a tooltip's. */
-function CostRow({ label, note, usd, dot, tone, strong, marked, ...tip }: { label: string; note?: string; usd: string; dot?: string; tone?: string; strong?: boolean; marked?: boolean } & ComponentProps<'div'>) {
-  return (
-    <div {...tip} className="flex items-baseline justify-between gap-3">
-      <dt className={cn('relative min-w-0 pl-4', !strong && 'text-muted-foreground')}>
-        {dot && <span className={cn('absolute top-1.5 left-0 size-2 rounded-full', dot)} />}
-        <span className="block truncate">{label}</span>
-        {note && <span className="tnum block text-xs text-muted-foreground">{note}</span>}
-      </dt>
-      <dd className={cn('tnum shrink-0', strong ? 'font-medium' : 'text-muted-foreground', marked && HOVER_MARK, tone)}>{usd}</dd>
-    </div>
-  )
-}
-
-function UsageBox({ cost, now }: { cost: ReturnType<typeof monthCost>; now: number }) {
-  const { t, i18n } = useTranslation()
-  const { total, pace } = monthTotals(cost)
-  const elapsed = Math.max(0.5, (now - cost.from) / 86_400_000)
-  const left = Math.max(0, Math.ceil(cost.daysInMonth - elapsed))
-  const month = new Date(cost.from).toLocaleString(i18n.language, { month: 'long', timeZone: 'UTC' })
-  const rest = cost.usage - cost.top.reduce((a, i) => a + i.usd, 0)
-  const usagePct = cost.usage + cost.fixed > 0 ? (cost.usage / (cost.usage + cost.fixed)) * 100 : 0
-  return (
-    <section aria-labelledby="usage-title">
-      <SectionTitle
-        id="usage-title"
-        action={
-          <Link to="/usage" className={sectionLink}>
-            {t('common.details')}
-          </Link>
-        }
-      >
-        {t('usage.thisMonth')}
-      </SectionTitle>
-      <Link to="/usage" className="block rounded-2xl bg-card p-5 shadow-card outline-none transition-shadow hover:ring-1 hover:ring-foreground/20 focus-visible:ring-[3px] focus-visible:ring-ring/50">
-        <p className="text-xs text-muted-foreground">
-          {t('usage.days', { month, count: left })}
-        </p>
-        <p className="display mt-2 text-3xl leading-none">{money(total)}</p>
-        <p className="tnum mt-2 text-xs text-muted-foreground">{t('usage.pace', { amount: usdShort(pace) })}</p>
-        <div className="mt-4 flex h-2 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={t('usage.breakdown', { usage: money(cost.usage), fixed: money(cost.fixed) })}>
-          <span className="rounded-full bg-series" style={{ width: `${usagePct}%` }} />
-          <span className="flex-1 rounded-full bg-neutral" />
-        </div>
-        <dl className="mt-4 flex flex-col gap-2 text-sm">
-          <CostRow label={t('nav.usage')} dot="bg-series" usd={money(cost.usage)} strong />
-          {cost.top.map((i) => (
-            <SavedTip key={i.key} item={i}>
-              <CostRow label={t('cost.' + i.key, { defaultValue: i.label })} note={usageQuantity(i.unit, i.quantity, i18n.language)} usd={money(i.usd)} marked={!!savedOn(i)} />
-            </SavedTip>
-          ))}
-          {rest >= 0.005 && <CostRow label={t('usage.rest')} usd={money(rest)} />}
-          {cost.fixed > 0 && (
-            <CostRow label={t('usage.fixed')} dot="bg-neutral" note={cost.fixedMonthly == null ? t('usage.flat') : t('usage.monthly', { amount: money(cost.fixedMonthly) })} usd={money(cost.fixed)} strong />
-          )}
-          {cost.free >= 0.005 && <CostRow label={t('usage.free')} dot="bg-success" usd={`−${money(cost.free)}`} tone="text-success" strong />}
-          {cost.tax >= 0.005 && <CostRow label={t('usage.tax')} dot="bg-warning" usd={money(cost.tax)} strong />}
-        </dl>
-      </Link>
-    </section>
-  )
-}
-
 function RecentPreviews({ previews, now }: { previews: Deployment[]; now: number }) {
   const { t, i18n } = useTranslation()
   if (!previews.length) return null

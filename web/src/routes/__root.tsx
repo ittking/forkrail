@@ -8,7 +8,6 @@ import { cookie, detect, preference } from '#/i18n/detect'
 import { HeadContent, Scripts, createRootRouteWithContext, useMatches } from '@tanstack/react-router'
 import type { QueryClient } from '@tanstack/react-query'
 
-import { onServer } from '#/lib/place'
 import { ThemeProvider, getThemeInitScript } from '#/lib/theme'
 import { platformInitScript } from '#/site/platform'
 import { NotFoundPage } from '#/components/common'
@@ -24,7 +23,11 @@ const initialLanguage = createServerFn({ method: 'GET' }).handler(async () => {
 })
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  loader: () => initialLanguage(),
+  // Navigation and hot reload run loaders again. The public host intentionally rejects RPC.
+  loader: () => {
+    const boot = typeof document === 'undefined' ? undefined : document.documentElement.dataset.orbitInitial
+    return boot ? JSON.parse(boot) as Awaited<ReturnType<typeof initialLanguage>> : initialLanguage()
+  },
   // Locale is negotiated per request. Shared caches must not reuse this HTML.
   headers: () => ({ Vary: 'Sec-Fetch-Dest, Accept, Accept-Language, Cookie' }),
   head: () => ({
@@ -54,6 +57,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 }
 
 function Document({ children }: { children: React.ReactNode }) {
+  const initial = Route.useLoaderData()
   const { i18n } = useTranslation()
   const isSite = useMatches().some(
     (m) =>
@@ -64,7 +68,7 @@ function Document({ children }: { children: React.ReactNode }) {
   )
   const scope = isSite ? 'site' : 'dashboard'
   return (
-    <html lang={i18n.language} data-place={onServer ? 'server' : undefined} suppressHydrationWarning>
+    <html lang={i18n.language} data-place="server" data-orbit-initial={JSON.stringify(initial)} data-orbit-site={isSite ? "public" : "console"} suppressHydrationWarning>
       <head>
         {!isSite ? <DashboardHead /> : i18n.language === 'zh-CN' ? <ChineseSiteHead /> : <HeadContent />}
         <script dangerouslySetInnerHTML={{ __html: getThemeInitScript(scope) }} />

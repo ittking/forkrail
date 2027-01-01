@@ -14,6 +14,19 @@ export default defineConfig({
   // In development, transform the pages before the first click asks for them.
   server: { warmup: { clientFiles: ['./src/routes/**/*.tsx', './src/components/**/*.tsx'] } },
   plugins: [
+    {
+      name: 'orbit-dev-markdown',
+      apply: 'serve',
+      configureServer(server) {
+        // Let the app serve its Markdown routes even when the client sends Accept: text/markdown.
+        server.middlewares.use((req, _res, next) => {
+          if (/^\/(?:index|(?:docs|frameworks|compare)(?:\/[a-z0-9-]+)?)\.md(?:\?|$)/.test(req.url ?? '')) {
+            req.headers.accept = 'text/html'
+          }
+          next()
+        })
+      },
+    },
     nitro({ rolldownConfig: { onwarn: (warning, warn) => void (QUIET.has(warning.code ?? '') || warn(warning)) } }),
     tailwindcss(),
     tanstackStart(),

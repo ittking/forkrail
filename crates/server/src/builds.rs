@@ -722,7 +722,7 @@ pub fn timed_out(time: Duration) -> Value {
     failed("Sandbox.Timedout", &format!("Task timed out after {} minutes", time.as_secs() / 60))
 }
 
-/// The builder's variables: Lambda's own, and what its image sets (deploy/aws/builder.sh).
+/// The builder's variables: Lambda's own, and what its image sets (deploy/server/tools.py).
 pub fn variables(memory_mb: u32) -> BTreeMap<String, String> {
     [
         ("LANG", "en_US.UTF-8".to_owned()),

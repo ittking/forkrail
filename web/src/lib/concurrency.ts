@@ -26,5 +26,8 @@ export const PREVIEWS_DISK_GB = 2
 /** On a server of one's own, the most copies of an app that can be asked for (crates/cli/src/project.rs `COPIES`). */
 export const MAX_COPIES = 64
 
-/** The longest a request may be allowed to run, in seconds: Lambda's limit, or a day on a server, which has none. */
-export const maxDurationLimit = (onServer: boolean) => (onServer ? 86_400 : 900)
+/**
+ * Maximum configurable request duration on a VPS, in seconds.
+ * Older callers may still pass a deployment mode while they are migrated.
+ */
+export const maxDurationLimit = (_legacyPlace?: boolean) => 86_400

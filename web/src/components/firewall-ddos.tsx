@@ -24,7 +24,6 @@ import { type FwRange, type Mitigations, SHIELD_RANGES, type ShieldLimits, type 
 import { ago, compact, dateTime, hourMin, num, useNow } from '#/lib/format'
 import { changesProjects, membersOnly, useRole } from '#/lib/roles'
 import { cn } from '#/lib/utils'
-import { say } from '#/lib/place'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '#/components/ui/dialog'
 import { Input } from '#/components/ui/input'
@@ -59,7 +58,7 @@ export function FirewallDdos({ project, range }: { project: string; range: FwRan
         <Heading
           title={t('fire.refused')}
           tag={t('fire.allProjects')}
-          tip={say(t('fire.ddosRefusedInstallTip'), t('fire.ddosRefusedServerTip'))}
+          tip={t('fire.ddosRefusedServerTip')}
           actions={
             <div className="flex items-center gap-2">
               {shield.isFetching && d && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
@@ -206,8 +205,8 @@ function Limits({ project }: { project: string }) {
       figure: paused ? t('fire.paused') : t('fire.active'),
       label: paused && pausedUntil ? t('fire.untilUtc', { time: hourMin(pausedUntil) }) : t('fire.alwaysAllProjects'),
       tip: own
-        ? say(t('fire.ddosOwnInstallTip'), t('fire.ddosOwnServerTip'))
-        : say(t('fire.sharedRouterLimits'), t('fire.sharedServerLimits')),
+        ? t('fire.ddosOwnServerTip')
+        : t('fire.sharedServerLimits'),
     },
     {
       key: 'connections',
@@ -250,7 +249,7 @@ function Limits({ project }: { project: string }) {
         <div className="flex flex-wrap items-center gap-2">
           {own && role === 'Owner' && (
             <Button size="sm" variant="ghost" onClick={() => setEditing('install')}>
-              {say(t('fire.installLimits'), t('fire.serverLimits'))}
+              {t('fire.serverLimits')}
             </Button>
           )}
           {own ? (
@@ -282,8 +281,8 @@ const OLD_DEFAULTS: ShieldLimits = { connections: 256, requests: 5_000, window_s
 
 /** Under the limits: whose they are. */
 function limitsWords(l: ShieldLimits | undefined, t: TFunction) {
-  if (l?.project) return l.custom ? t('fire.projectOwnLimits') : say(t('fire.inheritedInstallLimits'), t('fire.inheritedServerLimits'))
-  return l?.custom ? say(t('fire.customInstallLimits'), t('fire.customServerLimits')) : say(t('fire.defaultInstallLimits'), t('fire.defaultServerLimits'))
+  if (l?.project) return l.custom ? t('fire.projectOwnLimits') : t('fire.inheritedServerLimits')
+  return l?.custom ? t('fire.customServerLimits') : t('fire.defaultServerLimits')
 }
 
 const blockText = (s: number, t: TFunction) => (s % 3600 === 0 ? t('fire.durationHours', { count: s / 3600 }) : s % 60 === 0 ? t('fire.durationMinutes', { count: s / 60 }) : t('fire.durationSeconds', { count: s }))
@@ -317,7 +316,7 @@ function LimitsDialog({ project, limits, install, onClose }: { project: string; 
       // The install's answer is the install's view: the project's is asked again.
       if (!install) client.setQueryData(q.firewallMitigations(project).queryKey, (old: (Mitigations & { now: number }) | undefined) => (old ? { ...old, limits: r.limits } : old))
       void client.invalidateQueries({ queryKey: q.firewallMitigations(project).queryKey })
-      toast.success(reset ? (own ? say(t('fire.resetToInstallLimits'), t('fire.resetToServerLimits')) : t('fire.limitsReset')) : t('fire.limitsSaved'), { description: say(t('fire.allRoutersOneSecond'), t('fire.inForceNow')) })
+      toast.success(reset ? (own ? t('fire.resetToServerLimits') : t('fire.limitsReset')) : t('fire.limitsSaved'), { description: t('fire.inForceNow') })
       onClose()
     } catch (e) {
       setRefusal(e instanceof Error ? e.message : String(e))
@@ -331,7 +330,7 @@ function LimitsDialog({ project, limits, install, onClose }: { project: string; 
       <span className="flex items-baseline justify-between gap-3 text-sm font-medium">
         {label}
         <span className="text-xs font-normal text-subtle">
-          {t(own ? say('fire.installDefaultNumber', 'fire.serverDefaultNumber') : 'fire.defaultNumber', { value: def })}
+          {t(own ? 'fire.serverDefaultNumber' : 'fire.defaultNumber', { value: def })}
         </span>
       </span>
       <span className="flex items-center gap-2">
@@ -347,7 +346,7 @@ function LimitsDialog({ project, limits, install, onClose }: { project: string; 
       <DialogContent className="sm:max-w-md" showCloseButton={!busy}>
         <DialogHeader>
           <DialogTitle>{own ? t('fire.projectDdosLimits') : t('fire.ddosLimits')}</DialogTitle>
-          <DialogDescription>{own ? t('fire.projectLimitDialogHint') : say(t('fire.installLimitDialogHint'), t('fire.serverLimitDialogHint'))}</DialogDescription>
+          <DialogDescription>{own ? t('fire.projectLimitDialogHint') : t('fire.serverLimitDialogHint')}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           {field(t('fire.openConnections'), connections, setConnections, t('fire.perAddress'), num(d.connections), t('fire.numberRange', { min: num(ranges.connections[0]), max: num(ranges.connections[1]) }))}
@@ -365,7 +364,7 @@ function LimitsDialog({ project, limits, install, onClose }: { project: string; 
           {limits.custom && (
             <Button variant="ghost" className="sm:mr-auto" disabled={!!busy} onClick={() => void save(true)}>
               {busy === 'reset' && <Loader2 className="animate-spin" />}
-              {own ? say(t('fire.useInstallLimits'), t('fire.useServerLimits')) : t('fire.resetDefaults')}
+              {own ? t('fire.useServerLimits') : t('fire.resetDefaults')}
             </Button>
           )}
           <Button variant="outline" onClick={onClose} disabled={!!busy}>
@@ -385,7 +384,7 @@ function Episodes({ episodes, error, now }: { episodes?: { time: number; region:
   const { t, i18n } = useTranslation()
   return (
     <Panel className="flex h-full min-w-0 flex-col overflow-hidden">
-      <Heading title={t('fire.attackAlerts')} tip={say(t('fire.routerAlertHint'), t('fire.serverAlertHint'))} />
+      <Heading title={t('fire.attackAlerts')} tip={t('fire.serverAlertHint')} />
       {error ? (
         <Unavailable error={error} compact />
       ) : !episodes ? (

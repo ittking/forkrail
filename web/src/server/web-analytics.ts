@@ -1,5 +1,5 @@
 /*
- * Web Analytics from ClickHouse's `web_events` (deploy/aws/clickhouse/schema.sql),
+ * Web Analytics from ClickHouse's `web_events` (crates/logs/src/schema.sql),
  * which the routers write for projects that have it on (crates/router/src/insights.rs).
  * Every query names the project and a time range, the table's sorting key, as
  * the logs page does with `requests`. The shapes are lib/web-analytics.ts's.

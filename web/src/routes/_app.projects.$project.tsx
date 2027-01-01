@@ -4,7 +4,6 @@ import { useQuery } from '#/lib/react-query'
 
 import { NotFoundPage } from '#/components/common'
 import { idOfTitle } from '#/components/project-name'
-import { ProjectPausedNotice } from '#/components/spend'
 import { fetchDemoAddress, q } from '#/lib/api'
 import { readView } from '#/lib/view-mode'
 import { rememberProject } from '#/lib/recent'
@@ -99,10 +98,5 @@ function ProjectLayout() {
   if (renamed || (hydrated && data === null && titlesQuery.isPending)) return null
   // The 404 stays inside the app, with the sidebar.
   if (missing || (hydrated && data === null)) return <NotFoundPage />
-  return (
-    <>
-      <ProjectPausedNotice project={project} />
-      <Outlet />
-    </>
-  )
+  return <Outlet />
 }

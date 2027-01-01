@@ -25,8 +25,8 @@
  * a cookie: `bearer` says whose it is. A chat app a person connected (`mcp/oauth.ts`) has a token
  * of its own too, for the MCP server at `/mcp` and nothing else.
  *
- * On a laptop there is no gate unless ORBIT_AUTH=github asks for one: the
- * developer is the install's first owner (or ORBIT_DEV_LOGIN).
+ * Without local VPS credentials, development can run with no sign-in gate.
+ * Set ORBIT_AUTH=github to exercise the gate locally.
  */
 
 import { randomBytes, timingSafeEqual } from 'node:crypto'
@@ -41,7 +41,8 @@ import { bearerFor } from './mcp/internal.ts'
 import { MCP_OPEN } from './mcp/paths.ts'
 import * as tokens from './tokens.ts'
 import { OWN_PROJECT } from './own.ts'
-import { onServer } from './place.ts'
+import { isSample as sample } from './place.ts'
+import { localServicesConfigured } from './aws.ts'
 import { orLast } from './ride-out.ts'
 
 export type { Role } from './accounts.ts'
@@ -75,10 +76,8 @@ const TOO_LITTLE: Record<Role, string> = {
   owner: 'Only an owner of the team can do that.',
 }
 
-const onLambda = !!process.env.AWS_LAMBDA_FUNCTION_NAME
-const sample = process.env.ORBIT_DATA === 'sample'
-/** Whether requests must be signed in: always on orbit, on a laptop only when asked. */
-export const enforced = !sample && (onLambda || process.env.ORBIT_AUTH === 'github')
+/** Live VPS installations require sign-in. The sample dashboard stays public. */
+export const enforced = !sample && (process.env.ORBIT_SERVER === '1' || localServicesConfigured() || process.env.ORBIT_AUTH === 'github')
 
 /* ── cookies and small answers ───────────────────────────────── */
 
@@ -101,7 +100,7 @@ const hostOf = site.requestHost
 
 /** Cookies are Secure wherever the page is: always on orbit, not on http://localhost. */
 function secure(request: Request) {
-  return onLambda || (request.headers.get('x-forwarded-proto') ?? new URL(request.url).protocol.replace(':', '')) === 'https'
+  return (request.headers.get('x-forwarded-proto') ?? new URL(request.url).protocol.replace(':', '')) === 'https'
 }
 
 /*
@@ -386,39 +385,13 @@ async function finishPassword(request: Request): Promise<Response> {
  * or, on a server of one's own, a name it got after GitHub was connected at the server's address.
  */
 async function ownHost(host: string): Promise<boolean> {
-  const { routesNow, settings } = await import('./state.ts')
-  const base = (await settings()).base_domain
-  const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const deployment = new RegExp(`^${escape(OWN_PROJECT)}-[0-9a-f]{8}\\.${escape(base)}$`).test(host)
-  if (!deployment && !onServer) return false
+  const { routesNow } = await import('./state.ts')
   // And the routers serve it as one: a sign-in's answer goes only to a deployment of this project,
   // never to whatever else could hold a host of that shape.
   const routes = await routesNow()
-  if (onServer && routes.domains?.[host]?.project === OWN_PROJECT) return true
+  if (routes.domains?.[host]?.project === OWN_PROJECT) return true
   const id = routes.hosts[host]
   return !!id && routes.deployments[id]?.project === OWN_PROJECT
-}
-
-/**
- * The dashboard's address is where GitHub sends people back to first (the app's `callback`, set
- * by `orbit git setup`). A page asked for on the project's built-in `<project>.<base>` address
- * moves there, so everyone signs in on one host; sign-in, webhooks, builds' logs, deploy hooks,
- * the terminal's API, protection and server functions answer on both. Nothing moves while the
- * first callback is the built-in address itself, nor on a server of one's own, whose first callback
- * may be its bare address.
- */
-async function moved(request: Request, pathname: string, handlerType: string, app: github.App): Promise<Response | null> {
-  // Chat apps' addresses move whatever the method: the app's sign-in names one address, and it's the pages' (mcp/oauth.ts).
-  if (handlerType === 'serverFn' || (request.method !== 'GET' && request.method !== 'HEAD' && !MCP_OPEN.test(pathname))) return null
-  if (/^\/(auth|api|_serverFn)\//.test(pathname) || pathname === '/protection' || pathname === CALLBACK_PATH) return null
-  const home = new URL(app.callback)
-  if (home.protocol !== 'https:' || onServer) return null
-  const host = hostOf(request)
-  if (host === home.host) return null
-  const { settings } = await import('./state.ts')
-  if (host !== `${OWN_PROJECT}.${(await settings()).base_domain}`) return null
-  const url = new URL(request.url)
-  return redirect(`https://${home.host}${url.pathname}${url.search}`, [], 308)
 }
 
 /** The address GitHub is told to come back to: this host's own if the app lists it, else the app's first. */
@@ -639,22 +612,17 @@ export async function gate(request: Request, pathname: string, handlerType: stri
     console.error(`the GitHub App's record: ${(e as Error).message}`)
     return null
   })
-  if (!app && !onServer) {
-    return new Response('This install has no GitHub App yet, so nobody can sign in. Run `orbit git setup`.\n', { status: 503 })
-  }
   const url = new URL(request.url)
   const method = request.method
 
   if (app) {
-    const elsewhere = site.consoleOrigin ? null : await moved(request, pathname, handlerType, app)
-    if (elsewhere) return elsewhere
     if (pathname === '/auth/github' && method === 'GET') return startGithub(request, app)
     if (pathname === CALLBACK_PATH && method === 'GET') return finishGithub(request, app)
   }
-  if (onServer && method === 'POST' && pathname === LINK_PATH) return finishLink(request)
-  if (onServer && method === 'POST' && pathname === PASSWORD_PATH) return finishPassword(request)
-  if (onServer && method === 'POST' && pathname === APP_PATH) return startApp(request)
-  if (onServer && method === 'GET' && pathname === CREATED_PATH) return finishApp(request)
+  if (method === 'POST' && pathname === LINK_PATH) return finishLink(request)
+  if (method === 'POST' && pathname === PASSWORD_PATH) return finishPassword(request)
+  if (method === 'POST' && pathname === APP_PATH) return startApp(request)
+  if (method === 'GET' && pathname === CREATED_PATH) return finishApp(request)
   if (pathname === '/sign-out' && method === 'POST') return signOut(request)
   if (pathname === '/sign-in' && method !== 'GET' && method !== 'HEAD') return new Response(null, { status: 404 })
 

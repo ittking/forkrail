@@ -22,7 +22,7 @@ const LASTS: Duration = Duration::from_secs(15 * 60);
 /// Print a new link. With `first`, only while nobody has signed in here; the address alone after.
 pub async fn link(ctx: &Ctx, first: bool) -> Result<()> {
     if !crate::place::on_server() {
-        bail!("this is for a server of your own: run it there, as root. An install on AWS signs people in with GitHub (`orbit git setup`)");
+        bail!("run `orbit sign-in` on your Orbit VPS as root");
     }
     let settings = ctx.store.settings().await?;
     let host = format!("{DASHBOARD_PROJECT}.{}", settings.base_domain);

@@ -20,7 +20,6 @@ use serde_json::json;
 
 use crate::analytics::Analytics;
 use crate::deploy::Ctx;
-use crate::place::on_server;
 use crate::state::Ports;
 
 const FOLLOW_EVERY: Duration = Duration::from_secs(2);
@@ -31,23 +30,11 @@ const FOLLOW_OVERLAP_US: i64 = 20_000_000;
 /// ClickHouse refuses one over 128 KiB, about 5,200 ids. The dashboard's API has the same limit.
 pub const MAX_ROWS: i64 = 5000;
 
-// AWS list prices, us-east-1, checked 2026-11-04 to 11-07. Estimates, not a bill.
-const LAMBDA_GB_SECOND: f64 = 0.000_013_333_4; // arm64
-const LAMBDA_REQUEST: f64 = 0.20 / 1e6;
-const EGRESS_GB: f64 = 0.09;
-const LAMBDA_ROUTER_GB: f64 = 0.01; // each direction
-const VERCEL_ACTIVE_CPU_HOUR: f64 = 0.128;
-const VERCEL_MEMORY_GB_HOUR: f64 = 0.0106;
-const VERCEL_FLUID_GB: f64 = 2.0; // fluid functions are billed at 2 GB whatever vercel.json says
-const VERCEL_INVOCATION: f64 = 0.60 / 1e6;
-const VERCEL_CDN_REQUEST: f64 = 2.0 / 1e6;
-const VERCEL_FDT_GB: f64 = 0.15;
-const VERCEL_FOT_GB: f64 = 0.06;
 const GB: f64 = 1_073_741_824.0;
 
 /// Where `logs` reads from.
 pub enum Source<'a> {
-    /// The analytics store itself, with the install's AWS credentials. On a server without a domain
+    /// The analytics store itself, with the VPS's local reader account. On a server without a domain
     /// its hosts are known by the ports they're at; the API puts those in itself.
     Direct(Analytics, Option<Ports>),
     /// The install's API, for someone signed in: it runs the query of that name.
@@ -157,7 +144,7 @@ pub async fn logs(db: &Source<'_>, args: LogsArgs) -> Result<()> {
           AND ({host:String} = '' OR host = {host:String})";
     let mut rows: Vec<RequestRow> = db.rows(&args.project, "requests", &format!("{LIST} ORDER BY time DESC LIMIT {{limit:UInt32}}"), params(since, args.limit)).await?;
     rows.reverse();
-    println!("{:<23}  {:>6}  {:>7}  {}{:<6} {:<58} {:>5}", "TIME (UTC)", "STATUS", "MS", region_column("REGION"), "METHOD", "PATH", "LINES");
+    println!("{:<23}  {:>6}  {:>7}  {:<6} {:<58} {:>5}", "TIME (UTC)", "STATUS", "MS", "METHOD", "PATH", "LINES");
     let lines = line_counts(db, &args.project, &rows).await?;
     for row in &rows {
         print_request(row, lines.get(&row.request));
@@ -230,7 +217,7 @@ fn print_request(row: &RequestRow, lines: Option<&(u64, u64)>) {
         note.push_str(&format!(" [{}]", row.outcome));
     }
     if row.queue_ms >= 300 {
-        note.push_str(&format!(" (waited {} ms for {})", row.queue_ms, if on_server() { "the app" } else { "a worker" }));
+        note.push_str(&format!(" (waited {} ms for the app)", row.queue_ms));
     }
     let lines = match lines {
         Some((n, 0)) => n.to_string(),
@@ -238,11 +225,10 @@ fn print_request(row: &RequestRow, lines: Option<&(u64, u64)>) {
         None => "-".to_owned(),
     };
     println!(
-        "{:<23}  {:>6}  {:>7}  {}{:<6} {:<58} {:>5}{note}  {}",
+        "{:<23}  {:>6}  {:>7}  {:<6} {:<58} {:>5}{note}  {}",
         format_us(row.us),
         row.status,
-        row.took_ms(),
-        region_column(&row.router_region),
+        row.total_ms,
         row.method,
         clip(&target, 58),
         lines,
@@ -350,9 +336,6 @@ async fn request_detail(db: &Source<'_>, project: &str, id: &str, since: i64) ->
     if r.asn > 0 {
         field("Network", format!("AS{} {}", r.asn, r.as_org));
     }
-    if !on_server() {
-        field("Region", format!("{} (router)", dash(&r.router_region)));
-    }
     field("Protocol", format!("{} ({})", r.proto, r.entry));
     field("Encoding", format!("accepts {}, sent {}", dash(&r.accept_encoding), dash(&r.encoding)));
     field("Bytes", format!("{} in, {} out", r.bytes_in.map_or("-".to_owned(), |b| b.to_string()), r.bytes_out));
@@ -371,8 +354,7 @@ async fn request_detail(db: &Source<'_>, project: &str, id: &str, since: i64) ->
         db.rows(
             project,
             "invocation",
-            "SELECT toUnixTimestamp64Micro(time) AS us, memory_mb, duration_ms, result, hedge, connect_ms, env,
-                    env_invocations, requests, app_start_ms, rss_peak_kb, retired
+            "SELECT memory_mb, rss_peak_kb
              FROM orbit.invocations
              WHERE project = {project:String} AND time >= fromUnixTimestamp64Micro({at:Int64}, 'UTC')
                AND time < fromUnixTimestamp64Micro({until:Int64}, 'UTC') AND worker = {worker:String}
@@ -382,18 +364,14 @@ async fn request_detail(db: &Source<'_>, project: &str, id: &str, since: i64) ->
         .await?
     };
     println!();
-    println!("{}", if on_server() { "App" } else { "Function" });
+    println!("App");
     let environment = if r.environment.is_empty() { String::new() } else { format!(" ({})", r.environment) };
     field("Deployment", format!("{}{environment}", dash(&r.deployment)));
     field("Entrypoint", r.entrypoint.clone());
     field("Route", r.route.clone());
     field("Runtime", r.runtime.clone());
-    if !on_server() {
-        field("Region", r.region.clone());
-    }
     let max = if r.max_duration_s > 0 { format!(" of {} s", r.max_duration_s) } else { String::new() };
     field("Duration", r.worker_ms.map_or(String::new(), |v| format!("{v} ms{max}")));
-    field("Travel", r.travel_ms.map_or(String::new(), |v| format!("{v} ms to your server and back")));
     let memory_max = match (r.memory_mb, inv.first()) {
         (m, _) if m > 0 => format!(" of {m} MB"),
         (_, Some(i)) => format!(" of {} MB", i.memory_mb),
@@ -402,40 +380,22 @@ async fn request_detail(db: &Source<'_>, project: &str, id: &str, since: i64) ->
     let peak = inv.first().filter(|i| i.rss_peak_kb > 0).map_or(String::new(), |i| format!(", invocation peak {} MB", i.rss_peak_kb / 1024));
     field("Memory used", r.rss_kb.map_or(String::new(), |kb| format!("{} MB{memory_max}{peak}", kb / 1024)));
     let start_type = match r.start.as_str() {
-        "cold" if on_server() => format!("the app wasn't running: waited {} ms for it to start", r.queue_ms),
-        "thaw" if on_server() => format!("the app slept: woken in {} ms", r.queue_ms),
-        "warm" if on_server() && r.queue_ms > 0 => format!("the app was running: waited {} ms in line", r.queue_ms),
-        "warm" if on_server() => "the app was running".to_owned(),
-        "cold" => format!("cold: waited {} ms for a new environment", r.queue_ms),
-        "thaw" => format!("quick start: waited {} ms for a new worker in a ready environment", r.queue_ms),
-        "warm" => "warm: an open worker".to_owned(),
+        "cold" => format!("the app wasn't running: waited {} ms for it to start", r.queue_ms),
+        "thaw" => format!("the app slept: woken in {} ms", r.queue_ms),
+        "warm" if r.queue_ms > 0 => format!("the app was running: waited {} ms in line", r.queue_ms),
+        "warm" => "the app was running".to_owned(),
         _ => String::new(),
     };
     field("Start", start_type);
     if let (Some(cpu), Some(mem)) = (r.cpu_us, r.mem_kb) {
         field("Ran alone", format!("{:.1} ms of CPU, {} MB of memory", f64::from(cpu) / 1000.0, mem / 1024));
     }
-    field(if on_server() { "Copy" } else { "Invocation" }, r.worker.clone());
-    if let Some(i) = inv.first().filter(|_| !on_server()) {
-        field(
-            "",
-            format!(
-                "{} environment ({} invocations), open {} ms, served {} requests{}{}",
-                if i.env_invocations == 1 { "new" } else { "reused" },
-                i.env_invocations,
-                i.duration_ms,
-                i.requests,
-                i.connect_ms.map_or(String::new(), |c| format!(", connected after {c} ms")),
-                if i.app_start_ms > 0 { format!(", app started in {} ms", i.app_start_ms) } else { String::new() }
-            ),
-        );
-    }
-
+    field("Copy", r.worker.clone());
     println!();
     println!("Timeline");
     let mut events = vec![(0, "received".to_owned())];
     if r.queue_ms > 0 || !r.start.is_empty() {
-        let ready = if on_server() { "the app had it".to_owned() } else { format!("worker ({})", dash(&r.start)) };
+        let ready = "the app had it".to_owned();
         events.push((i64::from(r.queue_ms), ready));
     }
     if let Some(t) = r.ttfb_ms {
@@ -587,7 +547,7 @@ pub async fn stats(ctx: &Ctx, project: &str, since: &str) -> Result<()> {
         "             {} retried, {} waited 300 ms or more for {}, {} clients left early",
         count(t.retried),
         count(t.waited_cold),
-        if on_server() { "the app to start" } else { "a worker" },
+        "the app to start",
         count(t.client_gone)
     );
     println!("Transfer     {} out, {} in", bytes(t.bytes_out), bytes(t.bytes_in));
@@ -596,27 +556,19 @@ pub async fn stats(ctx: &Ctx, project: &str, since: &str) -> Result<()> {
     struct Workers {
         invocations: u64,
         cold: u64,
-        hedges: u64,
-        served_nothing: u64,
         failed: u64,
-        throttled: u64,
-        gb_s: f64,
         open_s: f64,
-        requests: u64,
-        connect: Vec<f64>,
     }
     let workers: Vec<Workers> = db
         .query(
-            "SELECT sum(i.invocations) AS invocations, sum(i.cold) AS cold, sum(i.hedges) AS hedges,
-                    sum(i.served_nothing) AS served_nothing, sum(i.failed) AS failed, sum(i.throttled) AS throttled,
-                    sum(i.duration_ms * i.memory_mb) / 1024 / 1000 AS gb_s, sum(i.duration_ms) / 1000 AS open_s,
-                    sum(i.requests) AS requests, arrayMap(x -> if(isNaN(x), 0, x), quantilesTDigestMerge(0.5, 0.95)(i.connect_ms)) AS connect
+            "SELECT sum(i.invocations) AS invocations, sum(i.cold) AS cold,
+                    sum(i.failed) AS failed, sum(i.duration_ms) / 1000 AS open_s
              FROM orbit.invocations_1h AS i
              WHERE i.project = {project:String} AND i.hour >= toStartOfHour(fromUnixTimestamp64Micro({since:Int64}, 'UTC'))",
             &params(),
         )
         .await?;
-    if let Some(w) = workers.first().filter(|w| w.invocations > 0 && on_server()) {
+    if let Some(w) = workers.first().filter(|w| w.invocations > 0) {
         println!(
             "App          started {} times{}, awake {} (whole hours from {} UTC)",
             count(w.cold),
@@ -624,53 +576,6 @@ pub async fn stats(ctx: &Ctx, project: &str, since: &str) -> Result<()> {
             secs(w.open_s),
             format_us(since_us - since_us.rem_euclid(3_600_000_000)),
         );
-    } else if let Some(w) = workers.first().filter(|w| w.invocations > 0) {
-        println!(
-            "Workers      {} invocations ({:.1} requests each), {} new environments, {} second invokes, {} served nothing{}",
-            count(w.invocations),
-            w.requests as f64 / w.invocations as f64,
-            count(w.cold),
-            count(w.hedges),
-            count(w.served_nothing),
-            if w.failed + w.throttled > 0 { format!(", {} failed, {} throttled", w.failed, w.throttled) } else { String::new() }
-        );
-        if let [c50, c95] = w.connect[..] {
-            println!("             connected after p50 {}, p95 {}", ms(c50), ms(c95));
-        }
-        let hours = format_us(since_us - since_us.rem_euclid(3_600_000_000));
-        println!(
-            "Billed       {:.0} GB-seconds, {} of workers open: ${:.4} of Lambda (whole hours from {hours} UTC)",
-            w.gb_s,
-            secs(w.open_s),
-            w.gb_s * LAMBDA_GB_SECOND + w.invocations as f64 * LAMBDA_REQUEST,
-        );
-    }
-
-    #[derive(Deserialize)]
-    struct Region {
-        router_region: String,
-        requests: u64,
-        q: Vec<f64>,
-    }
-    let regions: Vec<Region> = db
-        .query(
-            "SELECT r.router_region AS router_region, sum(r.requests) AS requests,
-                    arrayMap(x -> if(isNaN(x), 0, x), quantilesTDigestMerge(0.5, 0.95)(r.duration)) AS q
-             FROM orbit.requests_1m AS r
-             WHERE r.project = {project:String} AND r.minute >= toStartOfMinute(fromUnixTimestamp64Micro({since:Int64}, 'UTC'))
-               AND r.entry = 'https'
-             GROUP BY router_region ORDER BY requests DESC",
-            &params(),
-        )
-        .await?;
-    let by_region: Vec<String> = regions
-        .iter()
-        .map(|r| {
-            format!("{} {:.1}% (p50 {}, p95 {})", dash(&r.router_region), pct(r.requests), ms(r.q[0]), ms(r.q[1]))
-        })
-        .collect();
-    if !on_server() {
-        println!("Regions      {}", by_region.join(", "));
     }
 
     // Over two days by hour, else by day.
@@ -854,7 +759,7 @@ pub async fn routers(ctx: &Ctx, since: &str) -> Result<()> {
         latest: i64,
     }
     // What runs beside the router: a server's store, deploys and builds are one program.
-    let (other, other_name) = if on_server() { ("orbit-server", "Server program") } else { ("orbit-vector", "Vector") };
+    let (other, other_name) = ("orbit-server", "Server program");
     // Counters are cumulative: a window's use is the last sample less the first.
     let hosts: Vec<Host> = db
         .query(
@@ -918,8 +823,7 @@ pub async fn routers(ctx: &Ctx, since: &str) -> Result<()> {
     for h in &hosts {
         let t = traffic.iter().find(|t| t.router_region == h.router_region);
         let per_sec = t.map_or(0.0, |t| t.requests as f64 / h.seconds.max(1.0));
-        let region = if on_server() { String::new() } else { format!("{} ", h.router_region) };
-        println!("{region}{} (last sample {} UTC, over {})", h.router, format_us(h.latest), secs(h.seconds));
+        println!("{} (last sample {} UTC, over {})", h.router, format_us(h.latest), secs(h.seconds));
         println!("  CPU        {:.1}% of {:.0} vCPUs busy, load {:.2}", h.cpu_busy * 100.0, h.cpus, h.load1);
         println!(
             "  Memory     {} available of {} ({:.0}% used)",
@@ -942,14 +846,8 @@ pub async fn routers(ctx: &Ctx, since: &str) -> Result<()> {
             bytes(h.other_mem as u64)
         );
         let mut hints = Vec::new();
-        // A t4g's baseline is 20% of each vCPU (t4g.small, medium) or 30-40% (large and up); past
-        // it, surplus credits cost $0.04 a vCPU-hour.
-        if on_server() {
-            if h.cpu_busy > 0.8 {
-                hints.push("the processor is over 80% busy: a server with more of them would answer sooner");
-            }
-        } else if h.cpu_busy > 0.2 {
-            hints.push("CPU is above a t4g.small's 20% baseline: check CPUCreditBalance, or move to a larger or c7g instance");
+        if h.cpu_busy > 0.8 {
+            hints.push("CPU usage exceeds 80%: a server with more vCPUs may improve response times");
         }
         if h.mem_available / h.mem_total.max(1.0) < 0.25 {
             hints.push("less than a quarter of memory is available");
@@ -978,8 +876,7 @@ pub async fn usage(ctx: &Ctx, project: Option<&str>, since: &str, daily: bool) -
                    WHERE minute >= toStartOfMinute(fromUnixTimestamp64Micro({{since:Int64}}, 'UTC')) AND entry = 'https'
                      AND ({{project:String}} = '' OR project = {{project:String}})
                    GROUP BY k),
-           inv AS (SELECT {key} AS k, sum(invocations) AS invocations, sum(cold) AS cold,
-                          sum(duration_ms * memory_mb) / 1024 / 1000 AS gb_s, sum(duration_ms) / 1000 AS open_s
+           inv AS (SELECT {key} AS k, sum(duration_ms) / 1000 AS open_s
                    FROM (SELECT hour AS t, * FROM orbit.invocations_1h)
                    WHERE hour >= toStartOfHour(fromUnixTimestamp64Micro({{since:Int64}}, 'UTC'))
                      AND ({{project:String}} = '' OR project = {{project:String}})
@@ -993,7 +890,7 @@ pub async fn usage(ctx: &Ctx, project: Option<&str>, since: &str, daily: bool) -
                      GROUP BY k, path)
                    GROUP BY k)
          SELECT if(req.k != '', req.k, inv.k) AS key, req.requests AS requests, req.bytes_out AS bytes_out,
-                req.bytes_in AS bytes_in, inv.invocations AS invocations, inv.cold AS cold, inv.gb_s AS gb_s,
+                req.bytes_in AS bytes_in,
                 inv.open_s AS open_s, cpu.cpu_s AS cpu_s
          FROM req FULL OUTER JOIN inv ON req.k = inv.k LEFT JOIN cpu ON cpu.k = if(req.k != '', req.k, inv.k)
          WHERE key != ''
@@ -1004,70 +901,24 @@ pub async fn usage(ctx: &Ctx, project: Option<&str>, since: &str, daily: bool) -
         .query(&sql, &[("since", since_us.to_string()), ("project", project.unwrap_or_default().to_owned())])
         .await?;
     let whose = project.map(|p| format!(", {p}")).unwrap_or_default();
-    if on_server() {
-        println!("Usage since {} UTC{whose}: public requests", format_us(since_us));
-        println!(
-            "{:<24}  {:>10}  {:>10}  {:>10}  {:>10}  {:>10}  {:>10}",
-            if daily { "DAY" } else { "PROJECT" },
-            "REQUESTS",
-            "CPU",
-            "OPEN",
-            "IN",
-            "OUT",
-            "VERCEL"
-        );
-        let mut sum = UsageRow::default();
-        for row in &rows {
-            print_servers_usage(&row.key, row);
-            sum.add(row);
-        }
-        if rows.len() > 1 {
-            print_servers_usage("total", &sum);
-        }
-        println!();
-        println!("CPU: what the requests used of a processor. OPEN: how long the app was awake.");
-        for line in ABOUT_VERCEL {
-            println!("{line}");
-        }
-        return Ok(());
-    }
-    println!("Usage since {} UTC{whose}: public requests, estimated at us-east-1 prices", format_us(since_us));
+    println!("Usage since {} UTC{whose}: public requests", format_us(since_us));
     println!(
-        "{:<16}  {:>9}  {:>9}  {:>9}  {:>9}  {:>8}  {:>8}  {:>8}  {:>9}  {:>9}",
+        "{:<24}  {:>10}  {:>10}  {:>10}  {:>10}  {:>10}",
         if daily { "DAY" } else { "PROJECT" },
-        "REQUESTS",
-        "INVOKES",
-        "GB-S",
-        "OUT",
-        "LAMBDA",
-        "EGRESS",
-        "HOP",
-        "ORBIT",
-        "VERCEL"
+        "REQUESTS", "CPU", "OPEN", "IN", "OUT"
     );
     let mut sum = UsageRow::default();
     for row in &rows {
-        print_usage(&row.key, row);
+        print_servers_usage(&row.key, row);
         sum.add(row);
     }
     if rows.len() > 1 {
-        print_usage("total", &sum);
+        print_servers_usage("total", &sum);
     }
     println!();
-    println!("LAMBDA: GB-seconds at ${LAMBDA_GB_SECOND}/GB-s (arm64) and invocations at $0.20/M. EGRESS: ${EGRESS_GB}/GB to the");
-    println!("internet (an accelerator in front of the routers would add its own). HOP: Lambda to router, ${LAMBDA_ROUTER_GB}/GB");
-    println!("each way. Not included: the routers and the analytics box, shared by every project.");
-    for line in ABOUT_VERCEL {
-        println!("{line}");
-    }
+    println!("CPU: processor time used by requests. OPEN: how long the app was awake.");
     Ok(())
 }
-
-const ABOUT_VERCEL: [&str; 3] = [
-    "VERCEL: fluid compute (active CPU from each path's measured CPU, 2 GB while workers were open),",
-    "$0.60/M invocations, $2/M CDN requests, $0.15/GB Fast Data Transfer (no included TB) and $0.06/GB",
-    "Fast Origin Transfer, at iad1 prices. A rough estimate.",
-];
 
 #[derive(Deserialize, Default)]
 struct UsageRow {
@@ -1080,12 +931,6 @@ struct UsageRow {
     #[serde(default)]
     bytes_in: u64,
     #[serde(default)]
-    invocations: u64,
-    #[serde(default)]
-    cold: u64,
-    #[serde(default)]
-    gb_s: f64,
-    #[serde(default)]
     open_s: f64,
     #[serde(default)]
     cpu_s: f64,
@@ -1096,64 +941,25 @@ impl UsageRow {
         self.requests += other.requests;
         self.bytes_out += other.bytes_out;
         self.bytes_in += other.bytes_in;
-        self.invocations += other.invocations;
-        self.cold += other.cold;
-        self.gb_s += other.gb_s;
         self.open_s += other.open_s;
         self.cpu_s += other.cpu_s;
     }
 
-    fn lambda(&self) -> f64 {
-        self.gb_s * LAMBDA_GB_SECOND + self.invocations as f64 * LAMBDA_REQUEST
-    }
-
-    fn egress(&self) -> f64 {
-        self.bytes_out as f64 / GB * EGRESS_GB
-    }
-
-    fn hop(&self) -> f64 {
-        (self.bytes_out + self.bytes_in) as f64 / GB * LAMBDA_ROUTER_GB
-    }
-
-    fn vercel(&self) -> f64 {
-        let out_gb = self.bytes_out as f64 / GB;
-        self.cpu_s / 3600.0 * VERCEL_ACTIVE_CPU_HOUR
-            + self.open_s / 3600.0 * VERCEL_FLUID_GB * VERCEL_MEMORY_GB_HOUR
-            + self.requests as f64 * (VERCEL_INVOCATION + VERCEL_CDN_REQUEST)
-            + out_gb * (VERCEL_FDT_GB + VERCEL_FOT_GB)
-    }
 }
 
-/// A server costs the same however much it's used: what each project used of it, without prices.
+/// What each project used of the VPS.
 fn print_servers_usage(key: &str, row: &UsageRow) {
     println!(
-        "{:<24}  {:>10}  {:>10}  {:>10}  {:>10}  {:>10}  {:>10}",
+        "{:<24}  {:>10}  {:>10}  {:>10}  {:>10}  {:>10}",
         clip(key, 24),
         count(row.requests),
         secs(row.cpu_s),
         secs(row.open_s),
         bytes(row.bytes_in),
-        bytes(row.bytes_out),
-        dollars(row.vercel())
+        bytes(row.bytes_out)
     );
 }
 
-fn print_usage(key: &str, row: &UsageRow) {
-    let orbit = row.lambda() + row.egress() + row.hop();
-    println!(
-        "{:<16}  {:>9}  {:>9}  {:>9.0}  {:>9}  {:>8}  {:>8}  {:>8}  {:>9}  {:>9}",
-        clip(key, 16),
-        count(row.requests),
-        count(row.invocations),
-        row.gb_s,
-        bytes(row.bytes_out),
-        dollars(row.lambda()),
-        dollars(row.egress()),
-        dollars(row.hop()),
-        dollars(orbit),
-        dollars(row.vercel())
-    );
-}
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
@@ -1205,16 +1011,6 @@ struct RequestRow {
     middleware: String,
     middleware_ms: Option<u32>,
     skew: String,
-    /// Only from Orbit Cloud, of a request on a team's own server: the way from the place that took
-    /// it to the server and back, which is in `total_ms`. `worker_ms` is what the server took.
-    travel_ms: Option<u32>,
-}
-
-impl RequestRow {
-    /// How long the app had the request, without the way to it where that's known.
-    fn took_ms(&self) -> u32 {
-        self.worker_ms.filter(|_| self.travel_ms.is_some()).unwrap_or(self.total_ms)
-    }
 }
 
 #[derive(Deserialize)]
@@ -1242,23 +1038,8 @@ struct AppLine {
 
 #[derive(Deserialize)]
 struct Invocation {
-    #[allow(dead_code)]
-    us: i64,
     memory_mb: u32,
-    duration_ms: u32,
-    #[allow(dead_code)]
-    result: String,
-    #[allow(dead_code)]
-    hedge: bool,
-    connect_ms: Option<u32>,
-    #[allow(dead_code)]
-    env: String,
-    env_invocations: u32,
-    requests: u32,
-    app_start_ms: u32,
     rss_peak_kb: u32,
-    #[allow(dead_code)]
-    retired: String,
 }
 
 /// Keys shown lately, so `--follow`'s overlapping reads print each row once.
@@ -1415,15 +1196,6 @@ fn bytes(n: u64) -> String {
     }
 }
 
-fn dollars(value: f64) -> String {
-    if value >= 100.0 { format!("${value:.0}") } else { format!("${value:.2}") }
-}
-
-/// The list's column for a region. A server is one place, so there it has none.
-fn region_column(text: &str) -> String {
-    if on_server() { String::new() } else { format!("{text:<9}  ") }
-}
-
 fn dash(text: &str) -> &str {
     if text.is_empty() { "-" } else { text }
 }
@@ -1462,14 +1234,6 @@ mod tests {
         assert_eq!(status_range(None).unwrap(), (0, 999));
         assert!(status_range(Some("6xx")).is_err());
         assert!(status_range(Some("abc")).is_err());
-    }
-
-    #[test]
-    fn a_requests_time_is_the_apps_where_the_way_is_known() {
-        let row = |json: &str| serde_json::from_str::<RequestRow>(json).unwrap().took_ms();
-        assert_eq!(row(r#"{"total_ms": 291, "worker_ms": 33, "travel_ms": 257}"#), 33);
-        assert_eq!(row(r#"{"total_ms": 291, "worker_ms": 33, "travel_ms": null}"#), 291);
-        assert_eq!(row(r#"{"total_ms": 291}"#), 291);
     }
 
     #[test]

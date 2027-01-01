@@ -153,18 +153,18 @@ mod tests {
     use crate::registry::{Backend, Registry};
 
     /// A server at a private address with one app, paused, so that it answers without a worker.
-    /// The app has a name, a port and two domains that redirect.
+    /// The paused app has a name, a port and a redirect. An active project redirects externally.
     fn server() -> Arc<Proxy> {
         let (spawner, _) = crate::pool::tests::hanging_spawner();
         let registry = Registry::new(None, Backend::Local("/nonexistent".into()), crate::pool::tests::single(), Some(Pool::new(crate::pool::tests::single(), spawner)), Some("home.example".into()));
         let table = serde_json::json!({
-            "deployments": { "aaaa1111": { "project": "shop", "function": "orbit-fn-shop", "qualifier": "1", "created_at": "2026-12-28T00:00:00Z" } },
+            "deployments": { "aaaa1111": { "project": "paused-shop", "function": "orbit-fn-shop", "qualifier": "1", "created_at": "2026-12-28T00:00:00Z" } },
             "hosts": { "shop.home.example": "aaaa1111" },
             "ports": { "shop.home.example": 5001 },
-            "projects": { "shop": { "paused": { "at": "2026-12-28T00:00:00Z" } } },
+            "projects": { "paused-shop": { "paused": true } },
             "domains": {
-                "www.shop.example": { "project": "shop", "redirect": { "to": "shop.home.example", "status": 308 } },
-                "old.shop.example": { "project": "shop", "redirect": { "to": "cdn.example.com", "status": 308 } },
+                "www.shop.example": { "project": "paused-shop", "redirect": { "to": "shop.home.example", "status": 308 } },
+                "old.shop.example": { "project": "active-shop", "redirect": { "to": "cdn.example.com", "status": 308 } },
             },
         });
         registry.apply(serde_json::from_value(table).unwrap());

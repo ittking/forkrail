@@ -7,7 +7,7 @@
     node22, python3.12, python3.14   the languages' other versions, as AWS's Lambda images have
                                      them: builds and apps use the same files
     go, rust, bun, gcc               what builds need alone; the versions are the builder image's
-                                     (deploy/aws/builder.sh)
+                                     (deploy/server/tools.py)
     postgres18                       the server's own Postgres, for its first database
 
 OUT_DIR gets `orbit-tool-NAME-<first digits of its SHA-256>-linux-<arch>.tar.gz` for each, and
@@ -148,7 +148,7 @@ def build_spawn(spawn):
     native = sys.platform == "linux" and os.uname().machine == layers.MACHINE
     cc = ["gcc"] if native else ["cargo-zigbuild", "zig", "cc", "--", "-target", f"{layers.MACHINE}-linux-gnu.2.34"]
     subprocess.run([*cc, "-shared", "-fPIC", "-O2", "-s", "-o", spawn,
-                    f"{HERE}/../aws/builder/make-spawn.c", "-ldl"], check=True)
+                    f"{HERE}/builder/make-spawn.c", "-ldl"], check=True)
     with open(spawn, "rb") as f:
         if not layers.is_program(f.read(20)):
             sys.exit("make-spawn.so targets the wrong architecture")

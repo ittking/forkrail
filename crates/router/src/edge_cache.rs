@@ -1,5 +1,5 @@
 //! What CloudFront may keep of the routers' answers (CloudFront in front of the routers,
-//! `front.rs`, with a cache policy that stores: `deploy/aws/cloudfront.sh cache`).
+//! `front.rs`, with a cache policy that stores: `deploy/server/setup.sh cache`).
 //!
 //! As on Vercel, the app's own headers decide, and nothing in a dashboard: a deployment's files
 //! are kept without asking, and a function's answer when it says so (`s-maxage`, or one of the
@@ -35,7 +35,7 @@
 //! counts what reaches the routers (an answer given from a kept copy is not counted, and an
 //! address a limit holds off still gets what CloudFront kept).
 //!
-//! The switch is [`ENV`], `ORBIT_EDGE_CACHE`: `all`, or project names with commas between:
+//! The switch is the cache policy, `ORBIT_EDGE_CACHE`: `all`, or project names with commas between:
 //! those projects' answers may be kept, and every other answer through CloudFront is marked not
 //! to be. Unset (or `off`), no answer is marked, so every answer through CloudFront goes out
 //! `private` and CloudFront keeps nothing: a router started without the switch (a new one, a
@@ -47,17 +47,15 @@
 //! (`crates/cli/src/edge.rs`), and when an app purges everything of its own while it runs
 //! ([`purged`]).
 
-use std::collections::{BTreeSet, HashMap};
-use std::sync::{Mutex, OnceLock, RwLock};
-use std::time::{Duration, Instant};
+use std::collections::BTreeSet;
+use std::sync::{OnceLock, RwLock};
 
 use hyper::header::{AGE, CACHE_CONTROL, HeaderMap, HeaderValue, SET_COOKIE, VARY};
 use hyper::{Response, StatusCode};
-use serde_json::json;
 
 /// Which projects' answers CloudFront may keep: unset or `off` (none, and no answer is touched),
 /// `all`, or their names with commas between.
-pub const ENV: &str = "ORBIT_EDGE_CACHE";
+
 
 /// How long CloudFront keeps a deployment's file that may change with the next deployment, in
 /// seconds: it asks a router again after that (a `304`, most times). Short, so that a copy a
@@ -88,12 +86,12 @@ enum Projects {
     Named(BTreeSet<String>),
 }
 
-/// The switch ([`ENV`]), as the proxy holds it.
+/// The switch (the cache policy), as the proxy holds it.
 #[derive(Default)]
 pub struct Switch(RwLock<Projects>);
 
 impl Switch {
-    /// Set it from [`ENV`]'s value. What it now is, in words for the log.
+    /// Set it from the cache policy's value. What it now is, in words for the log.
     pub fn set(&self, value: &str) -> String {
         let value = value.trim();
         let (projects, said) = match value.to_ascii_lowercase().as_str() {
@@ -110,6 +108,7 @@ impl Switch {
     }
 
     /// Whether the routers say what CloudFront keeps at all.
+    #[cfg(test)]
     pub fn on(&self) -> bool {
         *self.0.read().unwrap() != Projects::Off
     }
@@ -267,7 +266,7 @@ fn gives_time(name: &str, written: &str) -> bool {
 }
 
 /// An answer CloudFront keeps nothing of. An error's `max-age` becomes 0 too: CloudFront keeps
-/// an error for the longest of its own least time for one (0, as `deploy/aws/cloudfront.sh cache`
+/// an error for the longest of its own least time for one (0, as `deploy/server/setup.sh cache`
 /// sets it) and the answer's `max-age` or `s-maxage`, and its documentation doesn't say that
 /// `private` stops that. (An error that already says `max-age=0` is left its words.)
 fn not_kept(status: StatusCode, headers: &mut HeaderMap) {
@@ -311,67 +310,6 @@ pub fn finish<B>(response: &mut Response<B>) {
     match seconds {
         Some(seconds) if seconds > 0 => kept(headers, seconds),
         _ => not_kept(status, headers),
-    }
-}
-
-/// How often, at most, control is told that one project's app purged everything
-/// ([`purged`]): CloudFront bills each call, and an app may purge on every write.
-const PURGE_EVERY: Duration = Duration::from_secs(60);
-
-/// When each project's last word to control was, and whether another is waiting to be sent.
-static PURGES: OnceLock<Mutex<HashMap<String, (Instant, bool)>>> = OnceLock::new();
-
-/// What to do about a purge of `project` now, given its last one: send at once, send after a
-/// wait, or nothing (one is already waiting, and will drop what this one would).
-#[derive(Debug, PartialEq, Eq)]
-enum Next {
-    Now,
-    After(Duration),
-    Waiting,
-}
-
-fn next(last: Option<(Instant, bool)>, now: Instant) -> Next {
-    match last {
-        None => Next::Now,
-        Some((_, true)) => Next::Waiting,
-        Some((at, false)) => match PURGE_EVERY.checked_sub(now.saturating_duration_since(at)) {
-            None => Next::Now,
-            Some(left) if left.is_zero() => Next::Now,
-            Some(left) => Next::After(left),
-        },
-    }
-}
-
-/// An app purged everything its project's deployments kept, while it ran (`tunnel.rs`): what
-/// CloudFront stored of the project goes too. Control makes the call (it holds the right to, and
-/// the distribution's id): told over its queue (`events::to_control`), at most once a minute for
-/// a project, the last purge of a burst always followed by one. A purge by tags says nothing
-/// here: an answer with tags is never kept at CloudFront.
-pub fn purged(switch: &Switch, project: &str) {
-    if !switch.keeps(project) {
-        return;
-    }
-    let tell = |project: &str| crate::events::to_control("edge.purge", json!({ "project": project }));
-    let purges = PURGES.get_or_init(Mutex::default);
-    let now = Instant::now();
-    let mut purges = purges.lock().unwrap();
-    match next(purges.get(project).copied(), now) {
-        Next::Waiting => {}
-        Next::Now => {
-            purges.insert(project.to_owned(), (now, false));
-            tell(project);
-        }
-        Next::After(left) => {
-            if let Some(slot) = purges.get_mut(project) {
-                slot.1 = true;
-            }
-            let project = project.to_owned();
-            tokio::spawn(async move {
-                tokio::time::sleep(left).await;
-                PURGES.get_or_init(Mutex::default).lock().unwrap().insert(project.clone(), (Instant::now(), false));
-                tell(&project);
-            });
-        }
     }
 }
 
@@ -511,18 +449,6 @@ mod tests {
         assert_eq!(h["cache-control"], format!("public, max-age=0, must-revalidate, s-maxage={FILE_S}, stale-if-error=0"));
         // A route's `no-store` on a file stands.
         assert_eq!(finished(200, &[("cache-control", "no-store")], Some(Keep::File))["cache-control"], "no-store");
-    }
-
-    #[test]
-    fn a_burst_of_purges_is_one_call_now_and_one_after() {
-        let start = Instant::now();
-        assert_eq!(next(None, start), Next::Now);
-        // Within the minute: one more, at its end, however many ask.
-        assert_eq!(next(Some((start, false)), start + Duration::from_secs(10)), Next::After(Duration::from_secs(50)));
-        assert_eq!(next(Some((start, true)), start + Duration::from_secs(20)), Next::Waiting);
-        // After it: at once again.
-        assert_eq!(next(Some((start, false)), start + PURGE_EVERY), Next::Now);
-        assert_eq!(next(Some((start, false)), start + Duration::from_secs(600)), Next::Now);
     }
 
     /// What the access log says of an answer, as `finish` leaves it: `kept` exactly where

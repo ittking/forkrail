@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""THIRD-PARTY-NOTICES.txt for a orbit release: the licences of the code orbit's programs are
+"""THIRD-PARTY-NOTICES.txt for an orbit release: the licences of the code orbit's programs are
 built with, which ask for their notices to go with every copy.
 
     python3 -I deploy/release/notices.py ROOT OUT [WEB_DIR]
@@ -145,7 +145,7 @@ def main():
             sys.exit(f"{sys.argv[3]} has no npm packages installed: build it first")
         parts.append(section("npm packages in the dashboard", web))
     with open(out, "w", encoding="utf-8") as f:
-        f.write("\n".join(parts))
+        f.write("\n".join(line.rstrip() for line in "\n".join(parts).split("\n")))
 
 
 if __name__ == "__main__":

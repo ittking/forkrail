@@ -182,7 +182,7 @@ main() {
   # Before anything that asks for a password there.
   case "$(uname -s)" in
     Linux) ;;
-    Darwin) die "this is a Mac, and orbit needs Linux. \`orbit install\`, run here, sets up a server of yours over SSH, or your AWS account" ;;
+    Darwin) die "this is a Mac, and orbit needs Linux. run this installer on the VPS over SSH" ;;
     *) die "this is $(uname -s), and orbit needs Linux: run this on your server" ;;
   esac
   [ "$(id -u)" = 0 ] || die "run it as root: put sudo before sh"

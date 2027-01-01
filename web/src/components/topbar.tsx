@@ -2,10 +2,9 @@ import { useTranslation } from 'react-i18next'
 import { Suspense, useState } from 'react'
 import { Link, useHydrated, useNavigate, useParams, useRouterState } from '@tanstack/react-router'
 import { useQuery, useSuspenseQuery } from '#/lib/react-query'
-import { ChevronRight, FolderPlus, Globe, Plus, Users, Variable } from 'lucide-react'
+import { ChevronRight, FolderPlus, Globe, Plus, Variable } from 'lucide-react'
 
 import { q } from '#/lib/api'
-import { say } from '#/lib/place'
 import { Button } from '#/components/ui/button'
 import { Skeleton } from '#/components/ui/skeleton'
 import { SidebarTrigger } from '#/components/ui/sidebar'
@@ -17,7 +16,7 @@ import {
   DropdownMenuTrigger,
 } from '#/components/ui/dropdown-menu'
 import { AgentsButton } from './agents-button'
-import { AddDomainDialog, CreateTeamDialog } from './dialogs'
+import { AddDomainDialog } from './dialogs'
 import { NotificationBell } from './notifications'
 import { DemoTag } from './demo'
 import { ProjectName } from './project-name'
@@ -33,7 +32,7 @@ const LABELS: Record<string, string> = {
   redirects: 'nav.redirects',
   routing: 'nav.routing',
   rules: 'nav.rules',
-  cdn: say('nav.cdn', 'nav.cacheRouting'),
+  cdn: 'nav.cacheRouting',
   caches: 'nav.cache',
   'routing-order': 'nav.order',
   firewall: 'nav.firewall',
@@ -41,19 +40,17 @@ const LABELS: Record<string, string> = {
   schedules: 'nav.schedules',
   workflows: 'nav.workflows',
   'environment-variables': 'nav.env',
-  usage: 'nav.usage',
+  usage: 'nav.infrastructure',
   settings: 'nav.settings',
   account: 'nav.account',
   agents: 'nav.agents',
   notifications: 'nav.notifications',
   demo: 'nav.demo',
-  hosting: 'nav.hosting',
   members: 'nav.members',
   git: 'nav.git',
   email: 'nav.email',
   backups: 'nav.backups',
   webhooks: 'nav.webhooks',
-  spend: 'nav.spend',
   updates: 'nav.updates',
   new: 'projects.new',
   infrastructure: 'nav.infrastructure',
@@ -67,7 +64,7 @@ export function Topbar() {
   const store = storeId ?? db
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const navigate = useNavigate()
-  const [dialog, setDialog] = useState<null | 'team' | 'domain'>(null)
+  const [dialog, setDialog] = useState<null | 'domain'>(null)
 
   const parts = pathname.split('/').filter(Boolean)
   const section = project ? parts[2] ?? '' : parts[0] ?? ''
@@ -164,14 +161,9 @@ export function Topbar() {
               <Variable />
               {t('nav.variable')}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setDialog('team')}>
-              <Users />
-              {t('nav.team')}
-            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <CreateTeamDialog open={dialog === 'team'} onOpenChange={(v) => setDialog(v ? 'team' : null)} />
       <AddDomainDialog open={dialog === 'domain'} onOpenChange={(v) => setDialog(v ? 'domain' : null)} project={project} />
     </header>
   )

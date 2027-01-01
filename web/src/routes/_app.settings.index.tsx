@@ -5,13 +5,11 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
-import { Copyable, Soon } from '#/components/common'
+import { Copyable } from '#/components/common'
 import { SaveButton, SettingCard } from '#/components/settings'
-import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
 import { q, renameTeam } from '#/lib/api'
 import { dateTime } from '#/lib/format'
-import { onServer, say } from '#/lib/place'
 import { SettingsSkeleton } from '#/components/skeletons'
 
 export const Route = createFileRoute('/_app/settings/')({
@@ -44,7 +42,7 @@ function General() {
       <SettingCard
         title={tr('settings.teamName')}
         description={tr('settings.theNameShownInTheSidebar')}
-        hint={data.manage ? tr('settings.upToCharacters') : data.stored ? tr('settings.anOwnerOfTheTeamCan') : tr('settings.itCanBeChangedOnceAn') + say(tr('settings.withGithub'), '.')}
+        hint={data.manage ? tr('settings.upToCharacters') : data.stored ? tr('settings.anOwnerOfTheTeamCan') : tr('settings.itCanBeChangedOnceAn') + '.'}
         action={data.manage ? <SaveButton dirty={!!clean && clean !== team.name} busy={busy} onClick={save} /> : undefined}
       >
         <form
@@ -61,20 +59,6 @@ function General() {
           <Copyable text={`team_${team.slug}`} />
         </div>
       </SettingCard>
-      {!onServer && <SettingCard
-        danger
-        title={tr('settings.deleteTeam')}
-        description={tr('settings.removesTheTeamItsProjectsTheir', { v0: data.projects })}
-        hint={tr('settings.thisCanTBeUndone')}
-        action={
-          <span className="flex items-center gap-2">
-            <Soon />
-            <Button variant="destructive" size="sm" disabled>
-              {tr('settings.deleteTeam')}
-            </Button>
-          </span>
-        }
-      />}
     </div>
   )
 }

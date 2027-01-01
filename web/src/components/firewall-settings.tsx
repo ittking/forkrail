@@ -55,7 +55,6 @@ import { TestBox, ConfirmDialog, failed } from './staged'
 import { DefaultRulesFolder } from './firewall-defaults'
 import { NewGroupButton, RuleGroupPage, type RuleListHooks, useRuleGroupRows } from './firewall-groups'
 import { groupMoveText } from '#/lib/rule-groups'
-import { onServer, say } from '#/lib/place'
 
 const shortId = (id: string) => id.replace(/^v_/, '')
 
@@ -261,7 +260,7 @@ function DraftBar({ project, changes, versions, may, why }: { project: string; c
       {dialog === 'publish' && (
         <ConfirmDialog
           title={t('fire.publishFirewall')}
-          description={t('fire.publishFirewallHint', { timing: say(t('fire.publishTimingRouters'), t('fire.publishTiming')) })}
+          description={t('fire.publishFirewallHint', { timing: t('fire.publishTiming') })}
           label={t('fire.publish')}
           busy={t('fire.publishing')}
           wide
@@ -269,7 +268,7 @@ function DraftBar({ project, changes, versions, may, why }: { project: string; c
           onConfirm={async () => {
             const r = await ask<FwPublished>({ op: 'publish' }, t('fire.publishFailed'))
             if (!r) return false
-            toast.success(t('fire.published'), { description: t(onServer ? 'fire.publishedNow' : r.regions?.length ? 'fire.publishedInRegions' : 'fire.publishedEveryRegion', { rules: r.rules, ips: r.ips, regions: new Intl.ListFormat(i18n.language).format(r.regions ?? []) }) })
+            toast.success(t('fire.published'), { description: t('fire.publishedNow', { rules: r.rules, ips: r.ips }) })
           }}
         >
           {changes.length > 0 && list}
@@ -686,7 +685,7 @@ function IpEditor({ project, entry, onClose }: { project: string; entry: IpBlock
                   ? t('fire.ipChallengeHint')
                   : action === 'log'
                     ? t('fire.ipLogHint')
-                    : say(t('fire.ipBypassInstallHint'), t('fire.ipBypassServerHint'))}
+                    : t('fire.ipBypassServerHint')}
             </span>
           </Field>
           <Field label={t('fire.notes')}>
@@ -921,7 +920,7 @@ function RestoreDialog({ project, version, hasDraft, onClose }: { project: strin
   return (
     <ConfirmDialog
       title={version.staging ? t('fire.publishDraft') : t('fire.restoreVersion', { version: shortId(version.id) })}
-      description={say(t('fire.restoreTimingRouters'), t('fire.restoreTiming')) + (hasDraft && !version.staging ? t('fire.restoreLeavesDraftSuffix') : '')}
+      description={t('fire.restoreTiming') + (hasDraft && !version.staging ? t('fire.restoreLeavesDraftSuffix') : '')}
       label={version.staging ? t('fire.publish') : t('fire.restore')}
       busy={version.staging ? t('fire.publishing') : t('fire.restoring')}
       wide

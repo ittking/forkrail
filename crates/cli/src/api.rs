@@ -657,9 +657,6 @@ fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Resul
 struct ProjectSettings {
     memory_mb: Option<u32>,
     max_duration_s: Option<u64>,
-    /// Concurrent compute, under the key every dashboard answers with.
-    #[serde(rename = "fluid")]
-    concurrent: Option<bool>,
     /// With concurrent compute on, requests per worker; absent (`None`) from a dashboard older
     /// than the setting, `Some(None)` for the router's default.
     #[serde(default, deserialize_with = "present")]
@@ -673,10 +670,6 @@ struct ProjectSettings {
     /// What it does when it's busy on a server; absent likewise.
     #[serde(default)]
     busy: Option<crate::busy::View>,
-    #[serde(default)]
-    role: Option<String>,
-    #[serde(default)]
-    egress: Vec<String>,
     #[serde(default)]
     framework: Option<String>,
     /// The Build and Output Settings; absent (`None`) from a dashboard older than them.
@@ -698,9 +691,6 @@ struct ProjectSettings {
     /// than function regions.
     #[serde(default)]
     regions: Option<Vec<String>>,
-    /// The install's home region, where functions run by default.
-    #[serde(default)]
-    home_region: Option<String>,
 }
 
 /// What a rename answers (control's `project_rename`).
@@ -723,7 +713,7 @@ pub async fn rename_project(client: &Client, project: &str, name: &str) -> Resul
 pub async fn project_settings(client: &Client, project: &str, change: &Change) -> Result<()> {
     check_project(project)?;
     if change.role.is_some() || change.egress.is_some() {
-        bail!("a project's IAM role and egress targets are the install's administrator's to change, with its AWS credentials: add --aws");
+        bail!("IAM role and egress settings are unavailable through the dashboard API");
     }
     change.check_anywhere()?;
     let path = format!("projects/{project}/settings");
@@ -803,13 +793,13 @@ pub async fn project_settings(client: &Client, project: &str, change: &Change) -
         client.post(&path, Value::Object(body)).await?
     };
     if change.regions.is_some() && s.regions.is_none() {
-        bail!("this dashboard doesn't know function regions yet, so they didn't change: it needs a newer release, or add --aws");
+        bail!("this dashboard doesn't know function regions yet, so they didn't change: it needs a newer release");
     }
     if change.sets_build() && s.build.is_none() {
-        bail!("this dashboard doesn't know build settings yet, so they didn't change: it needs a newer release, or add --aws");
+        bail!("this dashboard doesn't know build settings yet, so they didn't change: it needs a newer release");
     }
     if change.max_inflight.is_some() && s.max_inflight.is_none() {
-        bail!("this dashboard doesn't know requests per worker yet, so they didn't change: it needs a newer release, or add --aws");
+        bail!("this dashboard doesn't know requests per worker yet, so they didn't change: it needs a newer release");
     }
     if change.copies.is_some() && s.copies.is_none() {
         bail!("copies are for an app on a server of one's own, and this dashboard isn't one's (or it's older than the setting), so nothing of it changed");
@@ -821,33 +811,17 @@ pub async fn project_settings(client: &Client, project: &str, change: &Change) -
         bail!("priority, waiting in line and overflow are for an app on a server of one's own, and this dashboard isn't one's (or it's older than the settings), so nothing of them changed");
     }
     if change.keep_warm.is_some() && s.keep_warm.is_none() {
-        bail!("this dashboard doesn't know keep-warm yet, so nothing of it changed: it needs a newer release, or add --aws");
+        bail!("this dashboard doesn't know keep-warm yet, so nothing of it changed: it needs a newer release");
     }
     if change.analytics.is_some() && s.analytics.is_none() {
-        bail!("this dashboard doesn't know Web Analytics yet, so nothing of it changed: it needs a newer release, or add --aws");
+        bail!("this dashboard doesn't know Web Analytics yet, so nothing of it changed: it needs a newer release");
     }
     if !change.skew.is_empty() && s.skew.is_none() {
-        bail!("this dashboard doesn't know skew protection yet, so nothing of it changed: it needs a newer release, or add --aws");
+        bail!("this dashboard doesn't know skew protection yet, so nothing of it changed: it needs a newer release");
     }
-    let or_default = |v: Option<String>, default: &str| v.unwrap_or_else(|| format!("default ({default})"));
-    if let Some(copies) = s.copies {
-        println!("{}", crate::project::on_server_lines(s.memory_mb, s.max_duration_s, copies, s.disk_gb.flatten()));
-        if let Some(busy) = &s.busy {
-            println!("{}", busy.lines());
-        }
-    } else {
-        println!("memory:       {}", or_default(s.memory_mb.map(|m| format!("{m} MB")), "640 MB"));
-        println!("maxDuration:  {}", or_default(s.max_duration_s.map(|s| format!("{s} s")), "300 s"));
-        println!("concurrent:   {}", or_default(s.concurrent.map(|f| f.to_string()), "true"));
-        if let Some(max_inflight) = s.max_inflight {
-            println!("per worker:   {}", or_default(max_inflight.map(|n| format!("up to {n} requests at once")), "up to 10"));
-        }
-        if let Some(regions) = &s.regions {
-            let home = s.home_region.clone().unwrap_or_else(|| orbit_common::install::DEFAULT_HOME_REGION.to_owned());
-            println!("regions:      {}", if regions.is_empty() { format!("default (where production runs; {} for a new project)", crate::regions::describe(&[home])) } else { crate::regions::describe(regions) });
-        }
-        println!("role:         {}", s.role.unwrap_or_else(|| "default (orbit-worker)".to_owned()));
-        println!("egress:       {}", if s.egress.is_empty() { "none".to_owned() } else { s.egress.join(", ") });
+    println!("{}", crate::project::on_server_lines(s.memory_mb, s.max_duration_s, s.copies.unwrap_or_default(), s.disk_gb.flatten()));
+    if let Some(busy) = &s.busy {
+        println!("{}", busy.lines());
     }
     println!("framework:    {}", s.framework.as_deref().unwrap_or("auto (found from the project's files)"));
     for (label, value) in s.build.iter().flat_map(|b| b.shown()) {
@@ -897,7 +871,7 @@ pub async fn project_settings(client: &Client, project: &str, change: &Change) -
         return Ok(());
     }
     if !change.is_empty() {
-        log(crate::project::next_deploy_note(s.copies.is_some()));
+        log(crate::project::next_deploy_note());
     }
     Ok(())
 }

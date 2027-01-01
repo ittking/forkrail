@@ -3,7 +3,6 @@ import { createFileRoute } from '@tanstack/react-router'
 import { FunctionsTab } from '#/components/obs-functions'
 import { useObsRange } from '#/components/observability-tabs'
 import { q } from '#/lib/api'
-import { say } from '#/lib/place'
 
 /** Every project's Observability: Functions. */
 export const Route = createFileRoute('/_app/observability/functions')({
@@ -12,7 +11,7 @@ export const Route = createFileRoute('/_app/observability/functions')({
     void context.queryClient.prefetchQuery(q.functionStats(undefined, deps.range))
     void context.queryClient.prefetchQuery(q.starts(undefined, deps.range))
   },
-  head: () => ({ meta: [{ title: `${say('Functions', 'App')} – Observability – orbit` }] }),
+  head: () => ({ meta: [{ title: 'App – Observability – orbit' }] }),
   component: TeamTab,
 })
 

@@ -2,7 +2,7 @@
  * What `live.ts` reads for a project's workflow runs, and how it makes runs of
  * the rows: no I/O here, so the tests run it (test/workflows.test.ts).
  *
- * The rows are `orbit.workflow_events` (orbit `deploy/aws/clickhouse/
+ * The rows are `orbit.workflow_events` (orbit `crates/logs/src/
  * schema.sql`): one per event of a run, as the app's workflow backend reported
  * each write to the router, with the event's place in the run (`slot`). What a
  * run was given and returned stays in the run's own storage, so it isn't here.

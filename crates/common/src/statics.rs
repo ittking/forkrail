@@ -158,7 +158,7 @@ pub fn images_key(id: &str) -> String {
 /// Where an optimized image is kept, once for the install, in the home bucket: by project, under a
 /// name the router makes from what was asked (see the router's `images.rs`). Not under `static/`,
 /// which the CLI sweeps by what deployments name; these expire by the bucket's lifecycle instead
-/// (31 days, `deploy/aws/image.sh`).
+/// (31 days, `deploy/server/setup.sh`).
 pub fn image_result_key(project: &str, id: &str) -> String {
     format!("images/{project}/{id}")
 }

@@ -18,7 +18,7 @@ Checks, each against what a browser and the app see:
 - backlogs: a 10 MB message reaches a visitor who reads slowly, whole, both ways; one project's
   visitors that stop reading (with megabytes waiting) never cost another project's sockets anything;
 - visitors over TLS who stop reading never hold up their instance's pages and other sockets; open
-  sockets count among an address's connections, and their bytes in their project's spend;
+  sockets count among an address’s connections;
 - a socket's handler reads the project's Edge Config as any request's does: the version in force
   when the socket opened, on an instance that has served nothing else, and never the router's mark;
 - the same for plain downloads whose visitors stop reading: their app's pages, another app's, both
@@ -359,9 +359,8 @@ def http(port, host, path, headers=None, timeout=20, body=None):
 class Local:
     """A router on loopback with three projects' deployments."""
 
-    def __init__(self, port, tunnel_port, env=None, more=(), tls_port=None, budgets=None, max_inflight=10, stores=None):
-        """`tls_port`: HTTPS there too, with a certificate of its own for `*.test`. `budgets`: this
-        month's budget of a project, in nano-dollars. `max_inflight`: requests at once on a worker.
+    def __init__(self, port, tunnel_port, env=None, more=(), tls_port=None, max_inflight=10, stores=None):
+        """`tls_port` enables HTTPS. `max_inflight` limits concurrent requests on a worker.
         `stores`: a project's Edge Config, its id and items."""
         self.port, self.tunnel_port = port, tunnel_port
         self.dir = tempfile.mkdtemp(prefix="orbit-websocket-")
@@ -395,7 +394,7 @@ class Local:
         routes = {
             "deployments": deployments,
             "hosts": {f"{p}.test": f"dpl{p}" for p, _, _ in projects},
-            "projects": {"alpha": {"firewall": firewall_id}, **{p: {"spend": {"budget_n": n}} for p, n in (budgets or {}).items()}},
+            "projects": {"alpha": {"firewall": firewall_id}},
         }
         for project, (store, items) in (stores or {}).items():
             routes["projects"].setdefault(project, {})["edge_configs"] = [store]
@@ -895,7 +894,7 @@ def addresses(checks, port, tunnel_port, keep):
 
 
 def paused(checks, port, tunnel_port, keep):
-    """A project paused by spend protection: its open sockets close with 1012 (its tunnels are shut
+    """A project paused by an operator: its open sockets close with 1012 (its tunnels are shut
     at once, before the socket's keeper looks), another project's go on, and its pages get 503."""
     local = Local(port, tunnel_port)
     held = []
@@ -909,7 +908,7 @@ def paused(checks, port, tunnel_port, keep):
         checks.ok("paused: two projects' sockets open", opened, "")
         path = os.path.join(local.dir, "routes.json")
         routes = json.load(open(path))
-        routes.setdefault("projects", {}).setdefault("alpha", {})["spend"] = {"paused": {"at": "2026-12-23T00:00:00Z", "reason": "manual"}}
+        routes.setdefault("projects", {}).setdefault("alpha", {})["paused"] = True
         with open(path + ".new", "w") as f:
             json.dump(routes, f)
         os.replace(path + ".new", path)
@@ -1115,37 +1114,6 @@ def one_address(checks, port, tunnel_port, keep):
         local.stop(keep or checks.failed > 0)
 
 
-def spent(checks, port, tunnel_port, keep):
-    """A socket's bytes are on the spend ledger while it's open: its project's budget closes it."""
-    budget_n = 5_000_000
-    local = Local(port, tunnel_port, budgets={"alpha": budget_n})
-    ws = other = None
-    try:
-        other = WS(local.port, "beta.test", "/beside", timeout=10)
-        ws = WS(local.port, "alpha.test", "/spend", timeout=10)
-        got, ended, start = 0, None, time.time()
-        while ended is None and time.time() - start < 40:
-            ws.text("flood:1000000")
-            try:
-                opcode, payload = ws.message()
-            except (ConnectionError, OSError) as e:
-                ended = repr(e)
-                break
-            if opcode == 8:
-                ended = int.from_bytes(payload[:2], "big")
-            got += len(payload)
-            time.sleep(0.05)
-        # The internet's price per byte ($0.09 a GB), and what goes by until the budget is looked at.
-        cost_n = got * 0.09
-        checks.ok("spent: a socket's own bytes reach its project's budget, which closes it with 1012", ended == 1012 and 0.5 * budget_n < cost_n < 2 * budget_n, f"{ended} after {got / 1e6:.0f} MB, {cost_n / budget_n:.0%} of the budget")
-        other.text("still")
-        checks.ok("spent: another project's socket goes on", other.message() == (1, b"beta:still"), "")
-    finally:
-        for w in filter(None, (ws, other)):
-            w.end()
-        local.stop(keep or checks.failed > 0)
-
-
 def ends(local, checks):
     """How a socket's end is logged: a visitor that closes properly ends `ok`, and one that drops
     its connection without a close ends `closed_abruptly`."""
@@ -1339,8 +1307,6 @@ def main():
         one_address(checks, args.port + 12, args.tunnel_port + 12, args.keep)
     if run("edge_config"):
         edge_config(checks, args.port + 20, args.tunnel_port + 20, args.keep)
-    if run("spent"):
-        spent(checks, args.port + 14, args.tunnel_port + 14, args.keep)
     print(f"{checks.passed} passed, {checks.failed} failed")
     sys.exit(1 if checks.failed else 0)
 

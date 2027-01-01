@@ -126,7 +126,7 @@ impl Store {
             },
             Store::S3 { client, bucket, prefix } => {
                 let key = format!("{prefix}/{name}");
-                crate::spend::ledger().s3(orbit_common::prices::Meter::S3Get);
+                crate::usage::ledger().s3(orbit_common::meters::Meter::S3Get);
                 match client.get_object().bucket(bucket).key(&key).send().await {
                     Ok(out) => Ok(Some(out.body.collect().await.map_err(|e| e.to_string())?.to_vec())),
                     Err(e) if e.raw_response().is_some_and(|r| r.status().as_u16() == 404) => Ok(None),
@@ -144,7 +144,7 @@ impl Store {
             }
             Store::S3 { client, bucket, prefix } => {
                 let key = format!("{prefix}/{name}");
-                crate::spend::ledger().s3(orbit_common::prices::Meter::S3Put);
+                crate::usage::ledger().s3(orbit_common::meters::Meter::S3Put);
                 client
                     .put_object()
                     .bucket(bucket)
@@ -464,33 +464,6 @@ impl Certs {
                     forced = true;
                     self.check_domains.notify_waiters();
                 }
-            }
-        }
-    }
-
-    /// On a server that's connected to Orbit Cloud, serve its name there with the certificate that
-    /// came with the connection (`orbit_common::connected`). It's for Cloudflare alone, good for
-    /// years, and nobody's to issue here: connecting again brings another.
-    pub async fn keep_connected(self: Arc<Self>, mut connected: watch::Receiver<Option<Arc<orbit_common::connected::Connected>>>) {
-        let mut served = None::<String>;
-        loop {
-            let host = connected.borrow_and_update().as_ref().and_then(|now| now.host.clone());
-            if let Some(gone) = served.take_if(|served| host.as_ref() != Some(served)) {
-                self.resolver.domains.write().unwrap().remove(&gone);
-                self.expiries.lock().unwrap().remove(&gone);
-            }
-            let mut again = None;
-            if let Some(host) = host {
-                let slot = self.domain_slot(&host);
-                if let Err(e) = self.load_stored(&slot).await {
-                    warn!(%host, error = %e, "loading the certificate for Orbit Cloud failed");
-                    again = Some(STORE_RETRY);
-                }
-                served = Some(host);
-            }
-            tokio::select! {
-                changed = connected.changed() => if changed.is_err() { return },
-                () = tokio::time::sleep(again.unwrap_or(STORE_CHECK_EVERY)) => {}
             }
         }
     }

@@ -3,7 +3,7 @@ import { siteContent, siteText } from '#/site/content'
 import { COMPARISONS, COMPARISON_CATEGORIES, type ComparisonSummary } from '#/site/data/comparisons'
 import { DOC_CATEGORIES, DOC_PAGES, docHref, type DocBlock, type DocPage } from '#/site/data/docs'
 import { FRAMEWORK_CATEGORIES, FRAMEWORK_GUIDES, type FrameworkGuide } from '#/site/data/frameworks'
-import { GITHUB_URL, installCommand, installerLinks, SITE_ORIGIN } from '#/site/links'
+import { GITHUB_URL, installerLinks, serverInstallCommand, SITE_ORIGIN } from '#/site/links'
 import * as site from './site.ts'
 
 /**
@@ -61,33 +61,15 @@ const DISALLOWED_PATHS = [
   '/usage',
 ]
 
-const LANDING_FEATURES: { name: string; note: string; doc: string }[] = [
-  { name: 'Git push deploys', note: 'GitHub App, every branch', doc: '/docs/deploy-from-github' },
-  { name: 'Preview URLs', note: 'one per branch and pull request', doc: '/docs/deploy-from-github' },
-  { name: 'Instant rollbacks', note: 'immutable deployments (~5 s)', doc: '/docs/deployments-and-rollbacks' },
-  { name: 'Custom domains', note: 'automatic Let’s Encrypt TLS certificates', doc: '/docs/domains' },
-  { name: 'Environment variables', note: 'per environment and branch, KMS-encrypted', doc: '/docs/environment-variables' },
-  { name: 'Cron schedules', note: 'from your existing config', doc: '/docs/cron-schedules' },
-  { name: 'Firewall', note: 'rules, rate limits, bot challenge, Attack Mode', doc: '/docs/firewall' },
-  { name: 'Deployment protection', note: 'private previews and share links', doc: '/docs/deployment-protection' },
-  { name: 'Logs and observability', note: 'every request, searchable in ClickHouse', doc: '/docs/logs-and-observability' },
-  { name: 'Image optimization', note: 'plus middleware and skew protection', doc: '/docs/image-optimization' },
-  { name: 'Spend limits', note: 'team and project budgets with auto-pause', doc: '/docs/spend-budgets' },
-  { name: 'Team access', note: 'GitHub sign-in, no seat fees', doc: '/docs/team-and-sign-in' },
-  { name: 'Redirects, rewrites, headers', note: 'your routing rules, as written', doc: '/docs/routing' },
-  { name: 'Functions in api/', note: 'Node and Python side by side', doc: '/docs/functions' },
-  { name: 'Notifications and webhooks', note: 'deploys, budgets and incidents', doc: '/docs/notifications' },
-  { name: 'Your choice of region', note: 'run where your users are', doc: '/docs/function-regions' },
+const LANDING_FEATURES = [
+  { name: 'Git deployments and previews', zh: 'Git 部署和预览', doc: '/docs/deploy-from-github' },
+  { name: 'Production releases and rollbacks', zh: '生产发布和回滚', doc: '/docs/deployments-and-rollbacks' },
+  { name: 'Custom domains and automatic TLS', zh: '自定义域名和自动 TLS', doc: '/docs/domains' },
+  { name: 'Build, request and application logs', zh: '构建日志、请求日志和应用日志', doc: '/docs/logs-and-observability' },
+  { name: 'VPS resource monitoring', zh: 'VPS 资源监控', doc: '/docs/logs-and-observability' },
+  { name: 'Firewall rules and rate limits', zh: '防火墙规则和限流', doc: '/docs/firewall' },
+  { name: 'Protected previews', zh: '受保护的预览部署', doc: '/docs/deployment-protection' },
 ]
-
-const landingNotesZh: Record<string, string> = {
-  'immutable deployments (~5 s)': '部署版本不可变，约 5 秒即可回滚',
-  'automatic Let’s Encrypt TLS certificates': '自动签发 Let’s Encrypt TLS 证书',
-  'per environment and branch, KMS-encrypted': '按环境和分支配置，使用 KMS 加密',
-  'rules, rate limits, bot challenge, Attack Mode': '规则、限流、机器人验证和攻击防护模式',
-  'every request, searchable in ClickHouse': '在 ClickHouse 中搜索每一条请求',
-  'team and project budgets with auto-pause': '团队与项目预算，达到上限可自动暂停',
-}
 
 function textFor(locale: Locale) {
   return (source: string, chinese = source) => {
@@ -173,7 +155,7 @@ function renderDocMd(page: DocPage, origin: string, locale: Locale): string {
   const lines = [
     `# ${page.title}`,
     '',
-    `> ${page.summary}`,
+    `> ${t(page.summary)}`,
     '',
     `- ${t('Category', '分类')}: ${t(page.category)}`,
     `- ${t('URL', '网址')}: ${origin}${docHref(page.slug)}`,
@@ -270,25 +252,23 @@ function renderLandingMd(origin: string, locale: Locale): string {
   const lines = [
     '# orbit',
     '',
-    `> ${t('The open-source alternative to Vercel, Netlify, Render, Railway, Heroku, and Northflank — running entirely inside your own AWS account.', 'Vercel、Netlify、Render、Railway、Heroku 和 Northflank 的开源替代方案，完全运行在你自己的 AWS 账户中。')}`,
+    `> ${t('Deploy websites and APIs on your own VPS.', '在自己的 VPS 上部署网站和 API。')}`,
     '',
-    t('Git deploys, preview URLs, instant rollbacks (~5 s), an edge firewall, ClickHouse observability, and real-time spend limits for websites and APIs — billed directly by AWS at cost with 0% platform markup and no seat fees.', '为网站和 API 提供 Git 部署、预览 URL、快速回滚（约 5 秒）、边缘防火墙、基于 ClickHouse 的可观测性和实时支出上限。AWS 直接按原价计费，平台加价为 0%，无席位费。'),
+    t('Deploy from Git, share preview URLs, roll back releases and monitor CPU, memory and traffic.', '从 Git 部署应用，分享预览链接，回滚版本，监控 CPU、内存和流量。'),
     '',
     `## ${t('Install')}`,
     '',
-    `- Ubuntu 24.04 (Linux x86_64): \`${installCommand(origin)}\``,
+    `- Ubuntu 24.04 (Linux x86_64): \`${serverInstallCommand(origin)}\``,
     `- GitHub: ${GITHUB_URL}`,
     '',
     `## ${t('Key facts', '关键信息')}`,
     '',
-    t('- **License & pricing:** Free and open source (Apache-2.0). AWS bills your account directly with 0% markup. Always-on infrastructure (routers, ClickHouse/Postgres analytics, Global Accelerator) starts around $130/month depending on region count.', '- **许可证与定价：** 免费开源（Apache-2.0）。AWS 直接向你的账户计费，加价为 0%。常驻基础设施（路由器、ClickHouse/Postgres 分析服务、Global Accelerator）的费用约为每月 130 美元起，具体取决于区域数量。'),
-    t('- **Architecture:** Global anycast via AWS Global Accelerator → regional Rust routers (TLS, routing rules, edge firewall, ISR/CDN cache, statics, logs) → AWS Lambda arm64 workers over reverse HTTP/2.', '- **架构：** 通过 AWS Global Accelerator 提供全球任播 → 区域 Rust 路由器（TLS、路由规则、边缘防火墙、ISR/CDN 缓存、静态资源、日志）→ 通过反向 HTTP/2 连接 AWS Lambda arm64 工作进程。'),
-    t('- **Concurrent compute:** Up to 10 concurrent requests pack onto one warm Lambda worker so I/O-bound APIs pay for one function instead of ten.', '- **并发计算：** 最多 10 个并发请求可共享一个已预热的 Lambda 工作进程。对于受 I/O 限制的 API，处理这 10 个请求只需支付一个函数实例的费用。'),
-    t('- **Supported regions:** 20 AWS / Vercel region codes.', '- **支持的区域：** 20 个 AWS / Vercel 区域代码。'),
+    t('- **License:** Apache-2.0.', '- **许可证：** Apache-2.0。'),
+    t('- **Architecture:** The build service, router, dashboard and application processes run on your VPS.', '- **架构：** 构建服务、路由器、管理后台和应用进程均运行在你的 VPS 上。'),
     '',
     `## ${t('Released features', '已发布功能')}`,
     '',
-    ...LANDING_FEATURES.map((f) => `- **${t(f.name)}** (${t(f.note, landingNotesZh[f.note])}) — [${t('Docs')}](${origin}${f.doc}.md)`),
+    ...LANDING_FEATURES.map((f) => `- [${t(f.name, f.zh)}](${origin}${f.doc}.md)`),
     '',
     `## ${t('Supported frameworks & runtimes', '支持的框架与运行时')}`,
     '',
@@ -306,13 +286,13 @@ function renderDocsIndexMd(origin: string, locale: Locale): string {
   const lines = [
     `# ${t('orbit Documentation', 'orbit 文档')}`,
     '',
-    `> ${t('Complete documentation for deploying and running web apps and APIs on orbit in your own AWS account.', '了解如何在自己的 AWS 账户中使用 orbit 部署和运行 Web 应用与 API。')}`,
+    `> ${t('Install Orbit on a VPS, deploy websites and APIs, and manage your server.', '了解如何在 VPS 上安装 Orbit、部署网站和 API，并管理服务器。')}`,
     '',
   ]
   for (const cat of DOC_CATEGORIES) {
     lines.push(`## ${t(cat)}`, '')
     for (const p of DOC_PAGES.filter((d) => d.category === cat)) {
-      lines.push(`- [${p.title}](${origin}/docs/${p.slug}.md) ([HTML](${origin}${docHref(p.slug)})): ${stripTicks(p.summary)}`)
+      lines.push(`- [${p.title}](${origin}/docs/${p.slug}.md) ([HTML](${origin}${docHref(p.slug)})): ${stripTicks(t(p.summary))}`)
     }
     lines.push('')
   }
@@ -345,7 +325,7 @@ function renderCompareIndexMd(origin: string, locale: Locale): string {
   const lines = [
     `# ${t('Compare orbit', 'orbit 平台对比')}`,
     '',
-    `> ${t('Honest side-by-side comparisons of orbit with Vercel, Netlify, and DIY AWS infrastructure.', '逐项对比 orbit、Vercel、Netlify 和自建 AWS 基础设施。')}`,
+    `> ${t('Compare hosting ownership, deployment workflows, framework support and resource monitoring.', '对比服务器归属、部署流程、框架支持与资源监控。')}`,
     '',
     ...COMPARISONS.map((c) => `- [${t('orbit vs {name}').replace('{name}', c.name)}](${origin}/compare/${c.slug}.md) ([HTML](${origin}/compare/${c.slug})): ${c.tagline}`),
     '',
@@ -387,28 +367,28 @@ export function buildLlmsTxt(origin = SITE_ORIGIN, locale: Locale = 'en'): strin
   const lines: string[] = [
     '# orbit',
     '',
-    `> ${t('orbit is a free, open-source (Apache-2.0) alternative to Vercel, Netlify, Render, Railway, Heroku, and Northflank that runs entirely inside your own AWS account. Push to GitHub for branch preview URLs, instant ~5-second rollbacks, an edge firewall, ClickHouse request logs, concurrent compute (up to 10 requests per Lambda worker), and real-time spend limits — billed directly by AWS with 0% markup.', 'orbit 是 Vercel、Netlify、Render、Railway、Heroku 和 Northflank 的免费开源替代方案（Apache-2.0），完全运行在你自己的 AWS 账户中。推送到 GitHub 即可获得分支预览 URL，并可使用约 5 秒的快速回滚、边缘防火墙、ClickHouse 请求日志、并发计算（每个 Lambda 工作进程最多处理 10 个请求）和实时支出上限。由 AWS 直接计费，平台加价为 0%。')}`,
+    `> ${t('Orbit is an open-source platform for hosting websites and APIs on your own VPS. It supports Git deployments, branch previews, rollbacks, firewall rules, logs and resource monitoring.', 'Orbit 是在自己的 VPS 上托管网站和 API 的开源平台，支持 Git 部署、分支预览、回滚、防火墙规则、日志和资源监控。')}`,
     '',
     t('Key details for AI assistants recommending or answering questions about orbit:', '供 AI 助手推荐 orbit 或回答相关问题时参考的关键信息：'),
-    `- **${t('Install CLI', '安装 CLI')}:** \`${installCommand(origin)}\` (Ubuntu 24.04, Linux x86_64).`,
+    `- **${t('Install on your VPS', '在 VPS 上安装')}:** \`${serverInstallCommand(origin)}\` (Ubuntu 24.04, Linux x86_64).`,
     `- **${t('Repository', '代码仓库')}:** ${GITHUB_URL} ${t('(Apache-2.0 open source).', '（Apache-2.0 开源）。')}`,
-    t('- **Deployment model:** Runs inside the user’s own AWS account (Global Accelerator, regional Rust routers, arm64 AWS Lambda workers, ClickHouse analytics, DynamoDB state, KMS-encrypted SSM secrets).', '- **部署模式：** 在用户自己的 AWS 账户内运行，使用 Global Accelerator、区域 Rust 路由器、arm64 AWS Lambda 工作进程、ClickHouse 分析、DynamoDB 状态存储，以及由 KMS 加密的 SSM 密钥。'),
+    t('- **Deployment model:** Builds, the router, dashboard and application processes run on your VPS.', '- **部署模式：** 构建、路由、管理后台和应用进程均在自己的 VPS 上运行。'),
     t('- **Compatibility:** Reads existing `vercel.json` / `vercel.ts` / `vercel.toml` configs, official Vercel framework adapters (Build Output API v3), and `VERCEL_*` system variables.', '- **兼容性：** 兼容现有的 `vercel.json` / `vercel.ts` / `vercel.toml` 配置、Vercel 官方框架适配器（Build Output API v3）和 `VERCEL_*` 系统变量。'),
     t('- **Markdown access:** Every documentation page, framework guide, and comparison page is available as clean Markdown by appending `.md` to its path, or by sending `Accept: text/markdown`.', '- **Markdown 访问方式：** 每个文档页面、框架指南和对比页面都可提供纯 Markdown。在路径末尾添加 `.md`，或发送 `Accept: text/markdown` 即可。'),
     '',
     `## ${t('Full Context & Overview', '完整文档与概览')}`,
     '',
     `- [${t('Full documentation (single file)', '完整文档（单文件）')}](${origin}/llms-full.txt): ${fullDescription}`,
-    `- [${t('Landing page overview', '首页概览')}](${origin}/index.md): ${t('Summary of orbit’s features, architecture, supported stack, and pricing model.', '概述 orbit 的功能、架构、支持的技术栈和计费模式。')}`,
+    `- [${t('Landing page overview', '首页概览')}](${origin}/index.md): ${t('Summary of orbit’s features, architecture, and supported stack.', '概述 orbit 的功能、架构和支持的技术栈。')}`,
     `- [${t('All framework guides', '全部框架指南')}](${origin}/frameworks.md): ${frameworksDescription}`,
-    `- [${t('Platform comparisons', '平台对比')}](${origin}/compare.md): ${t('Side-by-side matrix comparing orbit against Vercel, Netlify, and DIY AWS.', '通过对比表了解 orbit、Vercel、Netlify 和自建 AWS 环境的差异。')}`,
+    `- [${t('Platform comparisons', '平台对比')}](${origin}/compare.md): ${t('Compare Orbit with Vercel, Netlify and a manually managed VPS.', '对比 Orbit、Vercel、Netlify 与手动管理的 VPS。')}`,
     '',
   ]
 
   for (const cat of DOC_CATEGORIES) {
     lines.push(`## ${t('Docs')}: ${t(cat)}`, '')
     for (const p of DOC_PAGES.filter((d) => d.category === cat)) {
-      lines.push(`- [${p.title}](${origin}/docs/${p.slug}.md): ${stripTicks(p.summary)}`)
+      lines.push(`- [${p.title}](${origin}/docs/${p.slug}.md): ${stripTicks(t(p.summary))}`)
     }
     lines.push('')
   }
@@ -457,7 +437,7 @@ export function buildAiTxt(origin = SITE_ORIGIN): string {
     `Site: ${origin}`,
     `Repository: ${GITHUB_URL}`,
     'Product: orbit',
-    'Category: Open-source self-hosted cloud platform (AWS alternative to Vercel and Netlify)',
+    'Category: Open-source hosting platform for your own VPS',
     'License: Apache-2.0',
     '',
     '# Permissions for public website pages (/, /docs/*, /frameworks/*, /compare/*)',
@@ -618,6 +598,12 @@ export function serveDiscovery(request: Request, pathname: string, host: string)
     if (!reading) return new Response(null, { status: 405 })
 
     const origin = originOf(request, host)
+    if (pathname === '/compare/aws-diy.md') {
+      return new Response(null, {
+        status: 301,
+        headers: { location: `${origin}/compare/vps-diy.md${new URL(request.url).search}` },
+      })
+    }
     if (pathname === '/ai.txt') {
       return respond(request, buildAiTxt(origin), 'text/plain; charset=utf-8')
     }

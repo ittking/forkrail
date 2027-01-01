@@ -1,8 +1,5 @@
 /*
- * The pages about orbit on a server of one's own, without AWS (src/site/data/docs.ts). They say
- * what docs/server.md in the platform's repository says, which also has the rarer settings: a change
- * to one belongs in the other. The numbers are the installer's, the router's and the store's
- * (deploy/server, crates/router, crates/server there).
+ * VPS operations. See deploy/server, crates/router and crates/server for implementation details.
  */
 
 import type { DocPage } from './types'
@@ -13,44 +10,42 @@ export const SERVER_PAGES: DocPage[] = [
   {
     slug: 'server',
     category: CATEGORY,
-    title: 'orbit on your own server',
+    title: "Orbit on your own server",
     nav: 'Install on a server',
-    seoTitle: 'Self-host orbit on a VPS, without AWS or Docker',
+    seoTitle: "Self-host Orbit on a Linux VPS",
     summary:
-      'One Linux server is enough. One command puts the router, the builds, the dashboard and the logs on it, and your apps run in locked boxes of their own. No AWS account and no Docker.',
-    description: 'Install orbit on one Linux server with one command: what it needs, with or without a domain, signing in, connecting GitHub, and the commands of every day.',
-    badge: 'Beta',
+      "Set up the router, builds, console and logs on one Linux VPS. Orbit runs app processes in isolated Linux services.",
+    description: "Install Orbit on a Linux VPS, sign in, configure DNS and TLS, and run everyday commands.",
     sections: [
       {
         id: 'install',
         title: 'Install',
         blocks: [
-          { type: 'p', text: 'Run this on the server:' },
-          { type: 'code', language: 'bash', code: 'curl -fsSL https://orbit.oopc.cc/server | sudo sh' },
-          { type: 'p', text: 'Or use the CLI:' },
-          { type: 'code', language: 'bash', code: 'orbit install' },
           {
-            type: 'p',
-            text: 'A page opens. Pick **Your own server** and give its address. It signs in as your own `ssh` does, with your keys, and asks for a password when the server wants one (it isn’t saved). In the terminal alone, `orbit install root@203.0.113.7` does the same.',
+            type: "p",
+            text: "Run the installer on the VPS. Use Ubuntu 24.04 on Linux x86_64 for the initial release. Check the [installation requirements](/docs/install#requirements) before you start."
           },
-          { type: 'p', text: 'Every way looks at the server first and changes nothing until every check passes. The install takes about 2 minutes and ends with a link that signs you in to the dashboard.' },
           {
-            type: 'table',
-            headers: ['What it needs', ''],
-            rows: [
-              ['System', 'Ubuntu 24.04 or newer, or Debian 12 or newer, on Intel, AMD or ARM (64 bits)'],
-              ['Memory', '1 GB for a few small apps, 2 GB to build larger ones such as Next.js. orbit itself takes about 50 MB'],
-              ['Disk', '5 GB free, better 10'],
-              ['Open ports', '80, 443, 4747 and 4748. With a domain also 53, without one also 5001-5999 and 20000-29999'],
-            ],
+            type: "code",
+            language: "bash",
+            code: "curl -fsSL https://orbit.oopc.cc/server | sudo sh"
           },
+          {
+            type: "p",
+            text: "To install over SSH from a machine with the Orbit CLI, replace the example IP with your VPS address. Run the preflight check first."
+          },
+          {
+            type: "code",
+            language: "bash",
+            code: "orbit install root@203.0.113.7 --check\norbit install root@203.0.113.7"
+          }
         ],
       },
       {
         id: 'dashboard',
         title: 'Sign in',
         blocks: [
-          { type: 'p', text: 'The dashboard is at `https://ADDRESS:4747`, and stays there when the server gets a domain.' },
+          { type: 'p', text: "Open the console address printed by the installer. The default is `https://ADDRESS:4747`. If you set a separate console origin, use that hostname." },
           {
             type: 'list',
             items: [
@@ -67,9 +62,9 @@ export const SERVER_PAGES: DocPage[] = [
         blocks: [
           {
             type: 'p',
-            text: 'Without a domain each app has a port of the server’s address: production from 5001, previews from 20000. They are always HTTPS, with a certificate from Let’s Encrypt for the bare address.',
+            text: "Without an app domain, Orbit serves apps over HTTPS on the VPS IP. Production ports start at 5001 and previews start at 20000. Allow TCP 5001–5999 and 20000–29999 if you use these addresses. Public IPs can use an IP certificate; private addresses use a self-signed certificate.",
           },
-          { type: 'p', text: 'With a domain, apps get names under it, and one certificate covers them all. Three records at any DNS provider do it:' },
+          { type: 'p', text: "With an app domain, point its base name and wildcard at your VPS. For Orbit’s built-in DNS challenge, delegate the challenge name as shown below. Allow inbound TCP and UDP 53 for that delegation." },
           {
             type: 'table',
             headers: ['Name', 'Type', 'Value'],
@@ -79,16 +74,23 @@ export const SERVER_PAGES: DocPage[] = [
               ['`_acme-challenge.apps.example.com`', 'NS', '`apps.example.com`'],
             ],
           },
-          { type: 'code', language: 'bash', code: 'orbit install root@203.0.113.7 --domain apps.example.com' },
           {
-            type: 'p',
-            text: 'The third record lets the server prove to Let’s Encrypt that the names are its own. You can also add the domain later, in the dashboard. Apps that are there already move to their new names at once.',
+            "type": "code",
+            "language": "bash",
+            "code": "curl -fsSL https://orbit.oopc.cc/server | sudo env ORBIT_APPS_DOMAIN=apps.example.com sh"
           },
           {
-            type: 'callout',
-            tone: 'note',
-            title: 'A server at home or in the office',
-            body: 'Let’s Encrypt can’t reach a private network, so the server makes its own certificate there. A browser warns about it once. Apps and builds on the server take it as it is.',
+            type: 'p',
+            text: "The NS record lets Orbit answer the DNS challenge for the wildcard certificate. Replace the example domain and IP with your own values. If DNS does not resolve as expected yet, wait for the changes to propagate before checking TLS.",
+          },
+          {
+            "type": "p",
+            "text": "For separate public and console origins, supply both HTTPS origins together. They must use distinct DNS names outside the apps domain, without a port or path. Configure DNS and HTTPS for both hostnames before using them. The public origin should point to your public site. The console can point to the VPS or its HTTPS proxy."
+          },
+          {
+            type: 'code',
+            language: 'bash',
+            code: "curl -fsSL https://orbit.oopc.cc/server | sudo env \\\n  ORBIT_APPS_DOMAIN=apps.example.com \\\n  ORBIT_PUBLIC_ORIGIN=https://orbit.example.com \\\n  ORBIT_CONSOLE_ORIGIN=https://console.orbit.example.com sh",
           },
         ],
       },
@@ -105,32 +107,11 @@ export const SERVER_PAGES: DocPage[] = [
           {
             type: 'list',
             items: [
-              '**Frameworks**, and what `vercel.json` says, work as they do on AWS: see [Frameworks](/docs/frameworks) and [Languages](/docs/languages).',
+              "For supported frameworks and `vercel.json` settings, see [Frameworks](/docs/frameworks), [Languages](/docs/languages) and the [configuration reference](/docs/vercel-json).",
               '**Builds** take at most half of the memory and only the processor time that apps leave. [How many run at once](/docs/server-busy#builds) goes by the server’s size.',
               '**Apps nobody visits** go to sleep and their memory is moved to swap. The next visitor wakes them in a fraction of a second.',
               '**A start** may take 45 seconds, and the first visitor waits for it. An app that can’t start says why in its log: `orbit logs my-app --app`.',
-              '**Logs** are kept for 30 days, and never take more than 5 GB.',
-            ],
-          },
-        ],
-      },
-      {
-        id: 'or-aws',
-        title: 'A server or AWS?',
-        blocks: [
-          {
-            type: 'p',
-            text: 'It’s the same orbit, with the same CLI and dashboard. What differs is what carries your apps.',
-          },
-          {
-            type: 'table',
-            headers: ['', 'On your server', 'In your AWS account'],
-            rows: [
-              ['Costs', 'The server’s price, whatever it does', 'A few fixed parts, then what is used. See [Pricing and costs](/docs/pricing)'],
-              ['Many visitors at once', 'As many as the server has time for, then a line, or [another address](/docs/server-busy#overflow)', 'Lambda starts more workers'],
-              ['If a machine fails', 'Apps are down until it’s back, or until you [bring back a backup](/docs/server-care#backups)', 'AWS replaces it'],
-              ['Files, databases', 'On the server: [disks and Postgres](/docs/server-data)', 'S3, and databases at Neon, Supabase and others'],
-              ['Regions', 'Where the server is', 'Any region of AWS'],
+              "**Logs** are retained for up to 30 days and 5 GiB by default.",
             ],
           },
         ],
@@ -278,7 +259,6 @@ export const SERVER_PAGES: DocPage[] = [
               'Each push starts a run at GitHub, which takes that push’s build from the server and gives back what it made. The log is in the dashboard as always.',
               'The workflow holds no secret. GitHub signs whose repository, branch and commit a run is, and the server gives it the builds of exactly those.',
               'What GitHub hasn’t started within 3 minutes the server builds itself.',
-              'GitHub counts the minutes: its own prices apply to private repositories.',
             ],
           },
         ],
@@ -297,7 +277,7 @@ export const SERVER_PAGES: DocPage[] = [
         id: 'backups',
         title: 'Backups',
         blocks: [
-          { type: 'p', text: 'Any storage that speaks S3 will do: Cloudflare R2, Backblaze B2, Hetzner, Amazon, or a MinIO of your own. Make a bucket and a key for it, then on the server:' },
+          { type: 'p', text: "Use an S3-compatible backup destination, such as an R2 bucket or your own MinIO server. Create a bucket and credentials for it, then run this on the VPS:" },
           {
             type: 'code',
             language: 'bash',
@@ -369,7 +349,7 @@ export const SERVER_PAGES: DocPage[] = [
           { type: 'code', language: 'bash', code: 'sudo orbit server doctor' },
           {
             type: 'p',
-            text: 'It looks at the services, memory, disk, certificates, backups, Postgres and what keeps a server safe, and says what to do about each thing it finds. The dashboard shows the same under Usage. The server also tells its owners by itself when its disk or an app’s own fills up, or a backup fails.',
+            text: "The doctor checks services, memory, disk, certificates, backups, Postgres and security settings. Open **Infrastructure** in the console for live resource and health information. Owners also receive notices when storage fills or a backup fails.",
           },
         ],
       },

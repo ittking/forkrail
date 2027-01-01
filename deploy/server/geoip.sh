@@ -2,7 +2,7 @@
 # Where visitors come from: DB-IP's free City and ASN databases ("IP Geolocation by DB-IP",
 # db-ip.com, CC BY 4.0), this month's, or last month's while DB-IP hasn't published yet.
 # orbit-geoip.service runs it as the router's user, daily; the router takes new files up by
-# itself. Does nothing when the newest are there. (Like deploy/install/box/geoip.sh, on AWS.)
+# itself. Does nothing when the newest are there.
 set -euo pipefail
 dir=/var/lib/orbit/geoip
 this="$(date -u +%Y-%m)"

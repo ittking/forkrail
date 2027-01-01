@@ -8,7 +8,6 @@ import { Page, PageHeader } from '#/components/common'
 import { PanelSkeleton, ToolbarSkeleton } from '#/components/skeletons'
 import { q } from '#/lib/api'
 import { useNow } from '#/lib/format'
-import { onServer } from '#/lib/place'
 
 export const Route = createFileRoute('/_app/projects/$project/deployments/')({
   loader: ({ context, params }) => {
@@ -22,7 +21,7 @@ function ProjectDeployments() {
   const { project } = Route.useParams()
   return (
     <Page>
-      <PageHeader title={t('nav.deployments')} description={t(onServer ? 'deploy.projectDeploymentsServer' : 'deploy.projectDeploymentsCloud')} />
+      <PageHeader title={t('nav.deployments')} description={t('deploy.projectDeploymentsServer')} />
       <Suspense
         fallback={
           <>

@@ -1,7 +1,6 @@
 //! `orbit redirects …` and `orbit routes …`: a project's own bulk redirects and routing
 //! rules (project_routing.rs), as Vercel's `vercel redirects` and `vercel routes` manage them.
-//! Signed in, each op goes through the dashboard's API as you; with `--aws`, straight to the
-//! install. Changes are staged until `publish`.
+//! Commands use the dashboard API when signed in, or run directly on the VPS. Changes are staged until `publish`.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -447,7 +446,7 @@ pub async fn redirects(via: Via<'_>, command: RedirectsCommand) -> Result<()> {
             // Checked here first, so a mistake is found before anything is sent.
             let n = orbit_common::rules::bulk::parse(&name, &text).map_err(anyhow::Error::msg)?.len();
             if matches!(via, Via::Api(_)) && text.len() > 5 * 1024 * 1024 {
-                bail!("{} is larger than the 5 MB the dashboard takes at once: split it, or import it with --aws", file.display());
+                bail!("{} is larger than the 5 MB the dashboard takes at once: split it into smaller files", file.display());
             }
             let answer = send(project, json!({"op": "import", "name": name, "text": text, "replace": replace}), true).await?;
             let count = answer.get("count").and_then(Value::as_u64).unwrap_or(0);

@@ -7,8 +7,8 @@ import { SiteShell } from '#/site/shell'
 export const Route = createFileRoute('/frameworks/')({
   head: ({ matches }) =>
     siteHead(
-      'Frameworks – orbit',
-      'Deploy SvelteKit, Astro, Nuxt, TanStack Start, React Router, Remix, Vite, Next.js, FastAPI, Django, Flask, Express, Hono, Go, and Rust on your own AWS account.',
+      'Deploy frameworks on a VPS | Orbit',
+      'Deploy SvelteKit, Astro, Nuxt, TanStack Start, React Router, Remix, Vite, Next.js, FastAPI, Django, Flask, Express, Hono, Go and Rust on your VPS.',
       {
         matches,
         path: '/frameworks',

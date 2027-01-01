@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::build::Build;
 use crate::deploy::{self, Ctx, PreviewEnv};
-use crate::install::{download, release::sha256_file, steps, upgrade};
+use crate::install::{download, steps, upgrade};
 use crate::package::TempDir;
 use crate::project::{self, Change};
 use crate::protection;
@@ -102,4 +102,20 @@ async fn bind_hosts(ctx: &Ctx, production: &str, base: &str, old: Option<&str>) 
         Ok(routes)
     }).await?;
     Ok(())
+}
+
+fn sha256_file(path: &Path) -> Result<String> {
+    use std::io::Read as _;
+    let mut file = std::fs::File::open(path).with_context(|| format!("opening {}", path.display()))?;
+    use sha2::{Digest as _, Sha256};
+    let mut hasher = Sha256::new();
+    let mut buf = vec![0u8; 1 << 20];
+    loop {
+        let n = file.read(&mut buf).with_context(|| format!("reading {}", path.display()))?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+    }
+    Ok(orbit_common::hex(&hasher.finalize()))
 }

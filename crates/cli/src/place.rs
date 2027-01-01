@@ -1,6 +1,4 @@
-//! Where deployments run: on Lambda, whose functions here are arm64, or on a server of one's own.
-//! There the control process and the builder are told so (`ORBIT_SERVER=1`), and everything runs
-//! on the server's own processor, which is also the one this program was compiled for.
+//! Detect the installed VPS and select the CPU for Linux deployment packages.
 
 use std::path::Path;
 use std::sync::LazyLock;
@@ -21,10 +19,6 @@ const SERVER_FILE: &str = "/etc/orbit/cli.env";
 /// No other thread may be running, as with `std::env::set_var`.
 pub unsafe fn adopt_server() {
     let Ok(settings) = std::fs::read_to_string(SERVER_FILE) else { return };
-    // Someone's own AWS account was asked for.
-    if std::env::var_os("AWS_PROFILE").is_some() {
-        return;
-    }
     for (name, value) in settings.lines().filter_map(|l| l.split_once('=')) {
         if std::env::var_os(name).is_none() {
             // SAFETY: the caller's.
@@ -33,15 +27,10 @@ pub unsafe fn adopt_server() {
     }
 }
 
-/// Whether this is a server of one's own, not AWS.
+/// Whether this process runs on the installed VPS, including its isolated builder.
 pub fn on_server() -> bool {
     static SERVER: LazyLock<bool> = LazyLock::new(|| std::env::var(SERVER_ENV).is_ok_and(|v| v == "1"));
     *SERVER
-}
-
-/// Words for one place or the other.
-pub fn say<'a>(on_aws: &'a str, on_a_server: &'a str) -> &'a str {
-    if on_server() { on_a_server } else { on_aws }
 }
 
 /// The server's memory, in MB: what an app can have there at most.
@@ -54,13 +43,15 @@ pub fn memory_mb() -> u32 {
 /// Whether this is a server's builder, in its box: on the system the apps' boxes have too. What it
 /// builds with and hasn't got yet comes with its first run (`crates/server/src/tools.rs`).
 pub fn in_servers_builder() -> bool {
-    on_server() && std::env::var_os("AWS_LAMBDA_FUNCTION_NAME").is_some()
+    cfg!(target_os = "linux") && on_server()
+        && std::env::var("AWS_LAMBDA_FUNCTION_NAME").as_deref() == Ok(orbit_common::install::BUILDER_FUNCTION)
+        && std::env::var("AWS_LAMBDA_RUNTIME_API").is_ok_and(|at| at == format!("{}:{}", orbit_common::boxes::HOST_ADDRESS, orbit_common::boxes::BUILD_API_PORT))
 }
 
 /// A processor, by the name each tool has for it.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Processor {
-    /// Lambda's and people's.
+    /// The name used in deployment records.
     pub name: &'static str,
     /// Node's, npm's and sharp's.
     pub node: &'static str,
@@ -78,20 +69,24 @@ const X86_64: Processor = Processor { name: "x86_64", node: "x64", go: "amd64", 
 /// of both kinds on one computer (deploy/server/web.sh). Only what has no programs of its own can be.
 const PROCESSOR_ENV: &str = "ORBIT_SERVER_PROCESSOR";
 
-/// What deployments are built for.
+/// The package target defaults to this CPU. Offline cross-builds can supply an explicit target.
 pub fn processor() -> &'static Processor {
-    static HERE: LazyLock<&Processor> = LazyLock::new(|| match std::env::var(PROCESSOR_ENV) {
-        _ if !on_server() => &ARM64,
-        Ok(name) if name == ARM64.machine => &ARM64,
-        Ok(name) if name == X86_64.machine => &X86_64,
-        _ if cfg!(target_arch = "x86_64") => &X86_64,
-        _ => &ARM64,
+    static TARGET: LazyLock<&Processor> = LazyLock::new(|| {
+        target_processor(std::env::consts::ARCH, std::env::var(PROCESSOR_ENV).ok().as_deref())
     });
-    *HERE
+    *TARGET
+}
+
+fn target_processor(host: &str, requested: Option<&str>) -> &'static Processor {
+    match requested.unwrap_or(host) {
+        "x86_64" => &X86_64,
+        "aarch64" => &ARM64,
+        other => panic!("unsupported VPS processor {other:?}; use aarch64 or x86_64"),
+    }
 }
 
 pub fn architecture() -> Architecture {
-    Architecture::from(processor().name)
+    Architecture::from(target_processor(std::env::consts::ARCH, None).name)
 }
 
 impl Processor {
@@ -126,6 +121,13 @@ mod tests {
         assert!(!ARM64.runs(&path).unwrap());
         std::fs::remove_file(&path).unwrap();
         assert!(ARM64.runs(&path).is_err());
-        assert_eq!(processor(), &ARM64, "unless a server says it's one");
+    }
+
+    #[test]
+    fn the_build_cpu_can_differ_from_the_terminal_cpu() {
+        assert_eq!(target_processor("x86_64", None), &X86_64);
+        assert_eq!(target_processor("aarch64", None), &ARM64);
+        assert_eq!(target_processor("aarch64", Some("x86_64")), &X86_64);
+        assert_eq!(target_processor("x86_64", Some("aarch64")), &ARM64);
     }
 }

@@ -40,7 +40,6 @@ import {
   windowText,
 } from '#/lib/firewall'
 import { cn } from '#/lib/utils'
-import { say } from '#/lib/place'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '#/components/ui/dialog'
 import { Input } from '#/components/ui/input'
@@ -525,7 +524,7 @@ export function RuleEditor({
                 />
                 <p className="text-xs text-subtle">
                   {form.hold
-                    ? t(say('fire.addressHoldRouters', 'fire.addressHoldServer'), { duration: holdText(form.hold, t) })
+                    ? t('fire.addressHoldServer', { duration: holdText(form.hold, t) })
                     : t('fire.onlyMatchingAnswered')}
                 </p>
               </div>
@@ -550,7 +549,7 @@ export function RuleEditor({
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t bg-muted/40 px-6 py-4">
-          <p className={cn('min-w-0 text-xs text-muted-foreground', problem && form.name && 'text-warning')}>{problem && form.name ? problem : say(t('fire.checkedByRoutersBeforeStaging'), t('fire.checkedByRouterBeforeStaging'))}</p>
+          <p className={cn('min-w-0 text-xs text-muted-foreground', problem && form.name && 'text-warning')}>{problem && form.name ? problem : t('fire.checkedByRouterBeforeStaging')}</p>
           <div className="ml-auto flex shrink-0 gap-2">
             <Button type="button" variant="outline" onClick={onClose} disabled={working}>
               {t('fire.cancel')}

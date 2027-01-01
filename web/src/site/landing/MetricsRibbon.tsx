@@ -4,10 +4,10 @@ import { FrameSection } from '#/site/landing/Frame'
 export function MetricsRibbon() {
   const tx = useSiteText()
   const FIGURES = [
-    { value: '$0', label: tx('orbit is free and open source') },
-    { value: '0%', label: tx('markup on your AWS bill') },
-    { value: tx('No limit'), label: tx('on projects, deploys or teammates') },
-    { value: '~5 s', label: tx('to roll production back') },
+    { value: 'VPS', label: tx('Self-hosted on your server') },
+    { value: 'Git', label: tx('Push-to-deploy workflow') },
+    { value: 'TLS', label: tx('Automatic certificates') },
+    { value: 'CPU / RAM', label: tx('Resource monitoring') },
   ]
 
   return (

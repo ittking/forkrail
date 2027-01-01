@@ -74,7 +74,7 @@ impl Builder {
         std::fs::create_dir_all(&root).with_context(|| format!("creating {}", root.display()))?;
         let canonical = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
         let shared = ["/", "/tmp", "/private/tmp", "/var/tmp"].iter().map(PathBuf::from).chain(std::env::var_os("HOME").map(PathBuf::from));
-        if !in_lambda() && shared.map(|p| canonical(&p)).any(|p| p == canonical(&root)) {
+        if !crate::place::in_servers_builder() && shared.map(|p| canonical(&p)).any(|p| p == canonical(&root)) {
             bail!("{} is emptied between builds: outside Lambda, set {ROOT_ENV} to a folder of the builder's own", root.display());
         }
         let memory = std::env::var("AWS_LAMBDA_FUNCTION_MEMORY_SIZE").map(|m| format!("{m} MB, ")).unwrap_or_default();
@@ -287,9 +287,8 @@ impl Builder {
             done = &mut task => return done.context("the build stopped")?.map(Some),
             _ = self.watch(job) => Ok(None),
             _ = tokio::time::sleep(left) => Err(anyhow::anyhow!(
-                "the build didn't finish within {} minutes, the builder's limit{}",
-                (left.as_secs() + 30) / 60,
-                crate::place::say(" (Lambda's 15 minutes); build with --local for a longer one", "")
+                "the build didn't finish within {} minutes, the builder's limit",
+                (left.as_secs() + 30) / 60
             )),
         };
         buildlog::stop_commands();
@@ -559,16 +558,11 @@ fn parts(version: &str, n: usize) -> String {
     version.split('.').take(n).collect::<Vec<_>>().join(".")
 }
 
-/// Running as a Lambda function on Linux.
-fn in_lambda() -> bool {
-    cfg!(target_os = "linux") && std::env::var_os("AWS_LAMBDA_RUNTIME_API").is_some() && std::env::var_os("AWS_LAMBDA_FUNCTION_NAME").is_some()
-}
-
 /// Stop every process but this one that this user may signal: whatever a build started, however
-/// it hid. Only in Lambda, where this user is the builder's alone; anywhere else it would be
+/// it hid. Only in the isolated VPS builder, where this user is the builder's alone; anywhere else it would be
 /// everything the user runs.
 fn kill_others() {
-    if in_lambda() {
+    if crate::place::in_servers_builder() {
         buildlog::signal(-1, buildlog::SIGKILL);
     }
 }
@@ -1057,7 +1051,7 @@ mod tests {
 
     #[test]
     fn tmp_is_refused_outside_lambda() {
-        if !in_lambda() {
+        if !crate::place::in_servers_builder() {
             let err = Builder::new("/tmp".into(), "bootstrap".into(), "python3".into()).err().unwrap();
             assert!(err.to_string().contains(ROOT_ENV));
         }

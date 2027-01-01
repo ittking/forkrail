@@ -199,9 +199,6 @@ pub enum AppOp {
 
 /// Answers [`AppOp`].
 pub async fn from_dashboard(ctx: &Ctx, op: AppOp) -> Result<Value> {
-    if !crate::place::on_server() {
-        bail!("this install's GitHub App is made with `orbit git setup`");
-    }
     let settings = ctx.store.settings().await?;
     let routes: Routes = ctx.store.get_value(ROUTES_KEY).await?.unwrap_or_default();
     let host = format!("{DASHBOARD_PROJECT}.{}", settings.base_domain);
@@ -246,33 +243,10 @@ pub async fn from_dashboard(ctx: &Ctx, op: AppOp) -> Result<Value> {
 }
 
 /// `orbit git setup`.
-pub async fn setup(ctx: &Ctx, setup: Setup) -> Result<()> {
+pub async fn setup(ctx: &Ctx) -> Result<()> {
     let settings = ctx.store.settings().await?;
-    if crate::place::on_server() {
-        let dashboard = settings.dashboard.clone().unwrap_or_else(|| settings.url(&format!("{DASHBOARD_PROJECT}.{}", settings.base_domain)));
-        bail!("on a server, GitHub is connected from the dashboard: {}{INSTALLED_PATH} (`orbit sign-in` signs you in)", dashboard.trim_end_matches('/'));
-    }
-    let dashboard = settings
-        .dashboard
-        .clone()
-        .context("the install has no dashboard address yet: set it first with `orbit dashboard https://...`")?;
-    let secrets = Secrets::new(ctx);
-    if let Some(app) = read_app(&secrets).await?
-        && !setup.replace
-    {
-        bail!(
-            "this install already has a GitHub App: {} ({})\n`orbit git status` shows it; --replace makes a new one (delete the old one on GitHub afterwards)",
-            app.name,
-            app.html_url
-        );
-    }
-    if setup.org.is_some() && setup.owner.is_none() && read_owners(&secrets).await?.is_empty() {
-        bail!("with --org, name the install's first owner too: --owner YOUR_GITHUB_USERNAME");
-    }
-    let made = make(&dashboard, &settings.base_domain, &setup, &|_| {}).await?;
-    keep(ctx, made).await?;
-    println!("\nNext: open {dashboard} and choose Continue with GitHub.");
-    Ok(())
+    let dashboard = settings.dashboard.clone().unwrap_or_else(|| settings.url(&format!("{DASHBOARD_PROJECT}.{}", settings.base_domain)));
+    bail!("connect GitHub from the VPS dashboard: {}{INSTALLED_PATH} (`orbit sign-in` signs you in)", dashboard.trim_end_matches('/'));
 }
 
 /// `orbit git setup --from FILE`: stores an app [`make`] made earlier (the installer's).
@@ -352,7 +326,7 @@ pub async fn keep(ctx: &Ctx, made: Made) -> Result<()> {
         created_ms: now_ms(),
     };
     secrets.put_install(GITHUB_APP_PARAM, &serde_json::to_string(&app)?, false, "orbit's GitHub App").await?;
-    log(&format!("created {} ({}); its keys are {}", app.name, app.html_url, crate::place::say("in SSM", "kept, sealed, on this server")));
+    log(&format!("created {} ({}); its keys are {}", app.name, app.html_url, "kept, sealed, on this server"));
 
     // Who signs in first: the named owner, else whoever made the app, unless the install has owners.
     let first_owner = match first_owner {
@@ -390,7 +364,7 @@ pub async fn status(ctx: &Ctx) -> Result<()> {
     for (what, name) in
         [("private key", GITHUB_PRIVATE_KEY_PARAM), ("client secret", GITHUB_CLIENT_SECRET_PARAM), ("webhook secret", GITHUB_WEBHOOK_SECRET_PARAM)]
     {
-        println!("  {what}: {}", if secrets.exists(name).await? { crate::place::say("in SSM at ", "kept, sealed, as ").to_owned() + name } else { format!("MISSING ({name})") });
+        println!("  {what}: {}", if secrets.exists(name).await? { "kept, sealed, as ".to_owned() + name } else { format!("MISSING ({name})") });
     }
     // Asked of GitHub as the app, which needs its private key: someone who can't read it still
     // sees the rest.
@@ -562,10 +536,7 @@ fn manifest(name: &str, dashboard: &str, redirect: &str, callbacks: &[String]) -
     json!({
         "name": name,
         "url": dashboard,
-        "description": match crate::place::on_server() {
-            true => "Deploys to your own server with orbit: sign-in for the dashboard, and deploys from git.",
-            false => "Deploys to your own AWS account with orbit: sign-in for the dashboard, and deploys from git.",
-        },
+        "description": "Deploys to your own server with Orbit: dashboard sign-in and deployments from Git.",
         "redirect_url": redirect,
         "callback_urls": callbacks,
         "hook_attributes": { "url": format!("{dashboard}{WEBHOOK_PATH}"), "active": true },

@@ -9,7 +9,7 @@ function label(text: string): string {
   for (const [suffix, localized] of [[' | orbit docs', ' | orbit 文档'], [' | orbit', ' | orbit'], [' (Markdown)', ' (Markdown)']]) {
     if (text.endsWith(suffix)) return label(text.slice(0, -suffix.length)) + localized
   }
-  if (text.startsWith('orbit vs ')) return siteText('orbit vs {name}').replace('{name}', siteText(text.slice(12)))
+  if (text.startsWith('orbit vs ')) return siteText('orbit vs {name}').replace('{name}', siteText(text.slice('orbit vs '.length)))
   return text
 }
 

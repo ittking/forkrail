@@ -34,8 +34,6 @@ export const Route = createFileRoute('/_app')({
     void context.queryClient.prefetchQuery(q.shell())
     void context.queryClient.prefetchQuery(q.projectNames())
     void context.queryClient.prefetchQuery(q.projectTitles())
-    // What's paused, for the banner (components/spend.tsx).
-    void context.queryClient.prefetchQuery(q.spend())
     const [open, view] = await Promise.all([sidebarOpen(), viewMode()])
     // With blur on, the names it covers come with the page, so nothing real is drawn before they're known.
     const blurNames = view.blur ? (await fetchBlurNames({ data: { kinds: view.kinds.join('') } }).catch(() => ({ names: [] }))).names : null
@@ -59,11 +57,9 @@ export const Route = createFileRoute('/_app')({
               '@type': 'SoftwareApplication',
               name: 'orbit',
               applicationCategory: 'DeveloperApplication',
-              operatingSystem: 'AWS',
+              operatingSystem: 'Ubuntu 24.04 (x86_64)',
               license: 'https://www.apache.org/licenses/LICENSE-2.0',
-              isAccessibleForFree: true,
               url: siteOriginFrom(matches),
-              offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
             },
           ],
         })

@@ -13,7 +13,7 @@ use orbit_cli::install::upgrade::Run;
 use orbit_cli::state::now_secs;
 use orbit_common::boxes::{self, DiskUse, Fills, Job, valid_by, valid_version};
 use orbit_common::codecache;
-use orbit_common::install::{BUILDER_FUNCTION, CONTROL_FUNCTION, SERVER_FUNCTION, SPEND_QUEUE, UPGRADE_KEY, UPGRADER_FUNCTION};
+use orbit_common::install::{BUILDER_FUNCTION, CONTROL_FUNCTION, SERVER_FUNCTION, UPGRADE_KEY, UPGRADER_FUNCTION};
 use orbit_common::random_hex;
 use orbit_control::handle;
 use orbit_local::{Functions, Part, Ready, Running};
@@ -81,9 +81,6 @@ impl Functions for Own {
                         // Control's alone: it has seen who may make a database, or delete one.
                         Some(op) if op.starts_with("postgres_") && part == Part::Control => postgres.answer(&request).await,
                         Some("builds" | "builds_at_once") => builds.say(&request).await,
-                        // Connecting is root's, through control; what Cloud asks for comes by the dashboard, which knows it.
-                        Some("cloud_status" | "cloud_put" | "cloud_look" | "cloud_leave") => crate::cloud::answer(ctx, &request).await,
-                        Some("cloud_connect" | "cloud_disconnect") if part == Part::Control => crate::cloud::answer(ctx, &request).await,
                         _ => backups.answer(&request).await,
                     };
                     // What it says is for whoever asked, as control's answers are.
@@ -151,7 +148,6 @@ async fn upgrade(ctx: &Ctx, asked: Value) -> anyhow::Result<Job> {
 pub fn start(ctx: &'static Ctx, notify: Arc<Notify>) {
     tokio::spawn(tell(ctx, notify));
     // As many at once as its event sources give it.
-    tokio::spawn(read(ctx, SPEND_QUEUE, 10));
     tokio::spawn(read(ctx, codecache::QUEUE, 1));
     tokio::spawn(daily(ctx));
     tokio::spawn(missed(ctx));

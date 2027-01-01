@@ -1,12 +1,11 @@
 /*
  * The seeded sample data (`lib/data/fixtures.ts`) behind the same functions as
  * `live.ts`. Used when ORBIT_DATA=sample: offline, or to show the dashboard
- * without an AWS account.
+ * without a running VPS.
  */
 
 import * as fx from '../lib/data/fixtures.ts'
-import { monthCost } from '../lib/allowances.ts'
-import type { BuildLogLine, BuildLogPage, Domain, DomainPlan, FunctionSettings, GitFolders, GitRepos, LineFilters, LogFilters, LogUpdate, ProjectRef, Range, RegionSettings, RegionStatus, RequestLog, ScheduleList, ScheduleRun, ScheduleStats, SourceFile, SourceListing, UsageQuery } from '../lib/data/types.ts'
+import type { BuildLogLine, BuildLogPage, Domain, DomainPlan, FunctionSettings, GitFolders, GitRepos, LineFilters, LogFilters, LogUpdate, ProjectRef, Range, RegionSettings, RegionStatus, RequestLog, ScheduleList, ScheduleRun, ScheduleStats, SourceFile, SourceListing } from '../lib/data/types.ts'
 import { awsRegions, FUNCTION_REGIONS } from '../lib/regions.ts'
 import { OWN_PROJECT } from './own.ts'
 import { LAST_RUNS, LAST_RUNS_DAYS, RUNS_PAGE, type RunsQuery, detailWindow, fillBuckets, runFailed, runSkipped } from '../lib/schedules.ts'
@@ -21,15 +20,12 @@ import { traffic as sampleTraffic } from './traffic-sample.ts'
 import type { Icon } from './icon.ts'
 import type { RoutingTraffic } from './metrics.ts'
 import type { CacheOp, KeepWarmSetting } from '../lib/next.ts'
-import type { SpendOp, SpendState, SpendView } from '../lib/spend.ts'
 import type { UpdatesView, UpgradeOp } from '../lib/updates.ts'
 import type { EdgeConfigOp } from '../lib/edge-config.ts'
 import type { FilesOp } from '../lib/files.ts'
 import { busyAnswer, busyOf } from '../lib/busy.ts'
 import { busySample, setBusySample } from './busy-sample.ts'
 import { sampleDisk, setSampleDisk } from './backups-sample.ts'
-import { onServer } from './place.ts'
-import { monthAround } from './spend.ts'
 import * as nx from './next-sample.ts'
 import * as cdn from './cdn-sample.ts'
 import * as os from './observability-sample.ts'
@@ -45,10 +41,8 @@ function domainsOf(project: string | undefined, now: number): Domain[] {
 }
 
 export async function overview(now: number) {
-  const u = fx.usage(now)
   return {
     summaries: fx.summaries(now),
-    cost: monthCost(u),
     previews: fx
       .listProjects(now)
       .flatMap((p) => fx.deploymentsOf(p.name, now))
@@ -253,10 +247,6 @@ export async function webOnline(project: string, env: WebEnv, now: number) {
   return { online: was.webOnline(project, env, now), at: now }
 }
 
-export async function usage(now: number, query?: UsageQuery) {
-  return fx.usage(now, query)
-}
-
 export async function infrastructure(now: number) {
   return fx.infrastructure(now)
 }
@@ -280,7 +270,7 @@ export async function settings(name: string, now: number) {
     skew: fx.skewOf(name),
     keepWarm: nx.keepWarmOf(name),
     regions: sampleRegions(name, project.regions),
-    ...(onServer ? { server: { copies: null, diskGb: sampleDisk(name), busy: busySample(name), memoryMb: 3_820, processors: 2 } } : {}),
+    server: { copies: null, diskGb: sampleDisk(name), busy: busySample(name), memoryMb: 3_820, processors: 2 },
   }
   return { project, env: fx.envOf(project.name, now), domains: domainsOf(project.name, now), functions, analytics: was.analyticsOn(project.name) }
 }
@@ -459,9 +449,7 @@ export async function icon(_name: string): Promise<{ icon: Icon; production: str
 }
 
 export async function team() {
-  const team = fx.team()
-  if (onServer) team.hosting.kind = 'server'
-  return { team, members: fx.members(), stored: false }
+  return { team: fx.team(), members: fx.members(), stored: false }
 }
 
 export async function domains(project: string | undefined, now: number) {
@@ -686,60 +674,6 @@ export async function retention(op: RetentionOp, _actor: string, _role?: string)
   return { ok: false, error: SAMPLE }
 }
 
-/* ── spend ───────────────────────────────────────────────────── */
-
-/** The sample's settings: a budget someone set, a project with its own that it reached, one paused by hand, the console kept running. */
-const SAMPLE_SPEND: SpendView = {
-  install_dollars: 150,
-  install_auto: false,
-  projects: [
-    { project: 'bookings', budget_dollars: 5, paused: { at: '', reason: 'project_budget' } },
-    { project: 'console', exempt: true },
-    { project: 'nodeapp', paused: { at: '', reason: 'manual' } },
-    { project: 'storefront', budget_dollars: 20 },
-  ],
-}
-
-/** The month so far, shared out by each project's traffic and memory, with a few set to show each state. */
-export async function spend(now: number): Promise<SpendState> {
-  const span = monthAround(now)
-  const days = Math.max(1, (now - span.from) / 86_400_000)
-  const list = fx.listProjects(now)
-  const weight = (name: string) => {
-    const p = list.find((x) => x.name === name)
-    return p?.kind === 'test' ? 0.4 : (p?.memoryMb ?? 768) / 256 + (name.length % 5)
-  }
-  const total = 5.4 * days
-  const sumW = list.reduce((a, p) => a + weight(p.name), 0)
-  const projects: Record<string, number> = { '': 0.04 * days }
-  for (const p of list) projects[p.name] = (weight(p.name) / sumW) * total
-  projects.bookings = 5.04
-  projects.storefront = 15.31
-  projects.journal = 4.12 + 16.2
-  const hour: Record<string, number> = Object.fromEntries(Object.entries(projects).map(([k, v]) => [k, v / (days * 24)]))
-  hour.journal = 16.2
-  const install = Object.values(projects).reduce((a, b) => a + b, 0)
-  const split: [string, number][] = [
-    ['fn_mb_ms', 0.47],
-    ['egress_bytes', 0.3],
-    ['tunnel_bytes', 0.07],
-    ['fn_egress_bytes', 0.05],
-    ['fn_requests', 0.04],
-    ['ingress_bytes', 0.03],
-    ['inter_region_bytes', 0.02],
-    ['s3_get', 0.012],
-    ['kms_decrypts', 0.008],
-  ]
-  const at = new Date(now - 3 * 3_600_000).toISOString()
-  const view: SpendView = { ...SAMPLE_SPEND, projects: SAMPLE_SPEND.projects.map((p) => (p.paused ? { ...p, paused: { ...p.paused, at: p.project === 'nodeapp' ? new Date(now - 26 * 3_600_000).toISOString() : at } } : p)) }
-  return {
-    now,
-    view,
-    spent: { ...span, projects, hour, meters: Object.fromEntries(split.map(([m, f]) => [m, install * f])), read: true },
-    names: list.map((p) => p.name).sort(),
-  }
-}
-
 /** Sample updates: a newer release out, none under way. */
 export async function updates(now: number, owner: boolean): Promise<UpdatesView> {
   return {
@@ -747,7 +681,7 @@ export async function updates(now: number, owner: boolean): Promise<UpdatesView>
     version: '0.2.0',
     installedAt: now - 9 * 86_400_000,
     previous: '0.1.6',
-    latest: { version: '0.2.1', notes: ['Faster cold starts for Node functions.', 'Fixes for preview deployments of monorepos.'], monthlyUsd: 55, checkedAt: now - 3 * 3_600_000 },
+    latest: { version: '0.2.1', notes: ['Faster cold starts for Node functions.', 'Fixes for preview deployments of monorepos.'], checkedAt: now - 3 * 3_600_000 },
     newer: true,
     run: {
       id: 'sample1',
@@ -777,12 +711,6 @@ export async function updates(now: number, owner: boolean): Promise<UpdatesView>
 
 /** Sample answers: nothing to upgrade here. */
 export async function upgradeOp(_op: UpgradeOp, _actor: string, _role?: string): Promise<ControlResult> {
-  return { ok: false, error: SAMPLE }
-}
-
-/** Sample answers: the settings; a change is refused, as every change here is. */
-export async function spendOp(op: SpendOp, _actor: string, _role?: string): Promise<ControlResult> {
-  if (op.op === 'get') return { ok: true, result: (await spend(Date.now())).view }
   return { ok: false, error: SAMPLE }
 }
 

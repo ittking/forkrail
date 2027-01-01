@@ -14,7 +14,7 @@ export const STORAGE_PAGE: DocPage = {
   title: 'Storage: Files, Edge Config and databases',
   nav: 'Storage',
   seoTitle: 'Storage: @vercel/blob, Edge Config and databases',
-  summary: 'Keep an app’s files on your own S3, read settings from memory, and connect Postgres, Redis or SQLite. Apps that use @vercel/blob or @vercel/edge-config run unchanged.',
+  summary: "Keep uploaded files on your VPS, read Edge Config from memory, and connect local Postgres or an external database.",
   description: 'How storage works on orbit: file stores for @vercel/blob, Edge Config for feature flags, and databases at Neon, Supabase, Prisma, Upstash or Turso.',
   sections: [
     {
@@ -29,7 +29,7 @@ export const STORAGE_PAGE: DocPage = {
           type: 'table',
           headers: ['Store', 'What it’s for', 'Package'],
           rows: [
-            ['**Files**', 'Images, uploads and any other files, on your own S3', '`@vercel/blob`'],
+            ['**Files**', "Images, uploads and other objects stored on the VPS", '`@vercel/blob`'],
             ['**Edge Config**', 'Feature flags and settings that functions read on every request', '`@vercel/edge-config`'],
             ['**Databases**', 'Postgres, Redis and SQLite, in your own account at a provider', 'Any client'],
           ],
@@ -98,7 +98,7 @@ export const STORAGE_PAGE: DocPage = {
             'A store holds up to 10,000 items and 1 MB. A project’s functions can read 3 stores.',
             'Older versions are kept: `orbit edge-config restore flags VERSION` goes back to one.',
             'Python and other languages, builds and your own computer read it over HTTPS with its connection string: `orbit edge-config token flags`.',
-            'Scripts written for Vercel’s Edge Config API work at `https://dashboard.<your domain>/api/v1/edge-config` with a orbit token.',
+            'For Vercel-compatible Edge Config API calls, use `/api/v1/edge-config` on your Orbit console origin and authenticate with an Orbit token.',
           ],
         },
       ],
@@ -109,7 +109,7 @@ export const STORAGE_PAGE: DocPage = {
       blocks: [
         {
           type: 'p',
-          text: 'orbit makes the database in your own account at the provider, which runs it and bills you. Link the account once, in **Settings → Integrations** or from a terminal.',
+          text: "For local Postgres, use [Postgres on the server](/docs/server-data#postgres). To create a database at an external provider, connect your own account in **Settings → Integrations** or from the terminal.",
         },
         {
           type: 'table',
@@ -129,22 +129,11 @@ export const STORAGE_PAGE: DocPage = {
         {
           type: 'list',
           items: [
-            'A database is made near the install’s region. `--near fra1` picks another.',
             'A project gets the names Vercel’s integrations write, such as `DATABASE_URL`, `POSTGRES_URL` or `KV_REST_API_URL`. One added by its connection string sets only `DATABASE_URL` or `REDIS_URL`.',
             'For a second database in one project, connect it with a prefix: `--prefix REPORTS` sets `REPORTS_DATABASE_URL`.',
-            'Provider keys are kept encrypted in your AWS account and are never shown again.',
+            "Orbit stores provider keys encrypted on the VPS and does not show the saved values again.",
             'Removing a database here leaves it at its provider, unless you ask to delete it there too.',
           ],
-        },
-      ],
-    },
-    {
-      id: 'costs',
-      title: 'What it costs',
-      blocks: [
-        {
-          type: 'p',
-          text: 'Files cost what S3 charges for storage and requests, and data out like any other answer. They count toward the install’s budget: when it’s reached, stores pause with the apps. Edge Config costs next to nothing. Databases are billed by their provider, and orbit adds nothing.',
         },
       ],
     },

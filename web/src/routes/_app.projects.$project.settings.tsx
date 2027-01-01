@@ -3,17 +3,16 @@ import { useTranslation } from 'react-i18next'
 import { Suspense, useEffect, useState } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useQuery, useQueryClient, useSuspenseQuery } from '#/lib/react-query'
-import { Info, Loader2, RotateCcw } from 'lucide-react'
+import { Info, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { openDeploymentAction, useDeploymentActions } from '#/components/actions'
+import { openDeploymentAction } from '#/components/actions'
 import { CacheSettings } from '#/components/cache-view'
 import { DeployHooksCard } from '#/components/deploy-hooks'
 import { DrainsCard } from '#/components/drains-view'
 import { useDomainChange } from '#/components/dialogs'
 import { useProjectName } from '#/components/project-name'
 import { BuildsOnGithubCard, GitRepositoryCard, RootDirectoryCard } from '#/components/git-repository'
-import { useFunctionSave } from '#/components/function-save'
 import { ServerResourceCards } from '#/components/server-resources'
 import { FrameworkSelect } from '#/components/framework-select'
 import { BuildSettingsFields, buildSettingsReady } from '#/components/build-settings'
@@ -23,15 +22,10 @@ import { DeploymentSettingsCards } from '#/components/retention'
 import { Page, PageHeader, runtimeLabel } from '#/components/common'
 import { SaveButton, SettingCard, SettingsNav } from '#/components/settings'
 import { SkewProtectionCard } from '#/components/skew-protection'
-import { KeepWarmCard } from '#/components/keep-warm-card'
-import { DEFAULT_MEMORY_MB, FunctionMemoryCard } from '#/components/function-memory'
-import { FunctionRegionsCard } from '#/components/function-regions'
 import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
 import { Checkbox } from '#/components/ui/checkbox'
 import { Input } from '#/components/ui/input'
-import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '#/components/ui/input-group'
-import { Switch } from '#/components/ui/switch'
 import { deleteProject, q, renameProject, saveFunctionSettings } from '#/lib/api'
 import { projectNameProblem } from '#/lib/git'
 import { frameworkOf } from '#/lib/frameworks'
@@ -40,9 +34,7 @@ import { NO_BUILD_SETTINGS, cleanBuildSettings, type BuildSettings } from '#/lib
 import { changesProjects, useRole } from '#/lib/roles'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '#/components/ui/dialog'
 import type { FunctionSettings } from '#/lib/data/types'
-import { MAX_INFLIGHT, inflightLimit } from '#/lib/concurrency'
-import { DASHBOARD_PROJECT, onServer } from '#/lib/place'
-import { cn } from '#/lib/utils'
+import { DASHBOARD_PROJECT } from '#/lib/place'
 import { Bone, PageSkeleton, SettingsSkeleton } from '#/components/skeletons'
 
 /** The page shows one section at a time, named in the address (`?section=git`). */
@@ -70,9 +62,6 @@ export const Route = createFileRoute('/_app/projects/$project/settings')({
   component: SettingsPage,
 })
 
-/** orbit's defaults, for a project that sets nothing. */
-const DEFAULTS = { memoryMb: DEFAULT_MEMORY_MB, maxDurationS: 300, concurrent: true }
-
 function SettingsPage() {
   const { t } = useTranslation()
   const { project } = Route.useParams()
@@ -97,9 +86,9 @@ function SettingsPage() {
     { label: t('project.general'), section: 'general' },
     { label: t('project.build'), section: 'build' },
     // On a server an app is a running program, not a function.
-    ...(site ? [] : [{ label: onServer ? t('project.resources') : t('project.functions'), section: 'functions' as const }]),
+    ...(site ? [] : [{ label: t('project.resources'), section: 'functions' as const }]),
     // A server's own dashboard comes with each upgrade of orbit, not from a repository.
-    ...(onServer && project === DASHBOARD_PROJECT ? [] : [{ label: t('nav.git'), section: 'git' as const }]),
+    ...(project === DASHBOARD_PROJECT ? [] : [{ label: t('nav.git'), section: 'git' as const }]),
     { label: t('nav.deployments'), section: 'deployments' },
     { label: t('project.deploymentProtection'), section: 'protection' },
     { label: t('project.caches'), section: 'caches' },
@@ -136,7 +125,7 @@ function SettingsPage() {
                 description={t('project.runtimeDetected')}
                 hint={
                   site
-                    ? onServer ? t('project.runtimeStaticServer') : t('project.runtimeStaticAws')
+                    ? t('project.runtimeStaticServer')
                     : t('project.runtimeVersion')
                 }
               >
@@ -164,14 +153,13 @@ function SettingsPage() {
             </>
           )}
 
-          {section === 'functions' &&
-            data.functions &&
-            !site &&
-            (data.functions.server ? (
+          {section === 'functions' && !site && (
+            data.functions?.server ? (
               <ServerResourceCards key={JSON.stringify(data.functions.server)} project={project} f={data.functions} server={data.functions.server} runtime={p.runtime} />
             ) : (
-              <FunctionCards project={project} f={data.functions} regions={data.project.regions} />
-            ))}
+              <SettingCard title={t('project.resources')} description={t('project.serverResourcesUnavailable')} />
+            )
+          )}
 
           {section === 'git' && (
             <>
@@ -389,7 +377,7 @@ function DeleteProjectCard({ project }: { project: string }) {
       <SettingCard
         danger
         title={t('project.deleteProject')}
-        description={onServer ? t('project.deleteServerDesc', { name: shown }) : t('project.deleteAwsDesc', { name: shown })}
+        description={t('project.deleteServerDesc', { name: shown })}
         hint={dashboard ? t('project.deleteDashboard') : !allowed ? t('project.membersOnly', { role: role === 'Developer' ? t('project.developer') : t('project.viewer') }) : t('project.irreversible')}
         action={
           <Button variant="destructive" size="sm" disabled={dashboard || !allowed} onClick={() => setOpen(true)}>
@@ -403,7 +391,7 @@ function DeleteProjectCard({ project }: { project: string }) {
             <DialogTitle>{t('project.deleteNamed', { name: shown })}</DialogTitle>
             <DialogDescription asChild>
               <div className="space-y-2 text-sm text-muted-foreground">
-                <p>{onServer ? t('project.deleteServerConfirm', { name: shown }) : t('project.deleteAwsConfirm', { name: shown })}</p>
+                <p>{t('project.deleteServerConfirm', { name: shown })}</p>
               </div>
             </DialogDescription>
           </DialogHeader>
@@ -577,147 +565,6 @@ function BuildOutputCard({ project, f }: { project: string; f: FunctionSettings 
     >
       <BuildSettingsFields value={build} onChange={setBuild} preset={preset} disabled={!allowed || saving} idPrefix="settings-build" />
     </SettingCard>
-  )
-}
-
-/** Memory, maxDuration and concurrent compute: the project's own, saved through the control function. A server has its own (`ServerResourceCards`). */
-function FunctionCards({ project, f, regions }: { project: string; f: FunctionSettings; regions: string[] }) {
-  const { t } = useTranslation()
-  const { data: list } = useQuery(q.deployments(project))
-  const production = list?.deployments.find((d) => d.current)
-  const actions = useDeploymentActions()
-  const [maxDuration, setMaxDuration] = useState(f.maxDurationS === null ? '' : String(f.maxDurationS))
-  // On is the default: a project that turns it back on follows the default again (null).
-  const [concurrent, setConcurrent] = useState(f.concurrent ?? DEFAULTS.concurrent)
-  // Requests per instance with it on: empty is the routers' default.
-  const [maxInflight, setMaxInflight] = useState(f.maxInflight == null ? '' : String(f.maxInflight))
-  const { save, saving } = useFunctionSave(project, production)
-
-  // What the next deployment gets: production's vercel.json, else the project's setting, else the default;
-  // at least what a function in its vercel.json asks for.
-  const floor = f.pinned.floor
-  const next = {
-    memoryMb: Math.max(f.pinned.memoryMb ?? f.memoryMb ?? DEFAULTS.memoryMb, floor?.memoryMb ?? 0),
-    maxDurationS: Math.max(f.pinned.maxDurationS ?? f.maxDurationS ?? DEFAULTS.maxDurationS, floor?.maxDurationS ?? 0),
-    concurrent: f.pinned.concurrent ?? f.concurrent ?? DEFAULTS.concurrent,
-  }
-  const prod = f.production
-  const differs = prod && (prod.memoryMb !== next.memoryMb || prod.maxDurationS !== next.maxDurationS || prod.concurrent !== next.concurrent)
-  const duration = maxDuration === '' ? null : Number(maxDuration)
-  const durationValid = duration === null || (Number.isInteger(duration) && duration >= 1 && duration <= 900)
-  // Requests per instance: shown only once concurrent compute is saved as on (and the switch still is), by a server that knows it.
-  const savedConcurrent = f.concurrent ?? DEFAULTS.concurrent
-  const showInflight = f.maxInflight !== undefined && savedConcurrent && concurrent
-  // Offered by memory, about one request per 50 MB: what runs now (production), else what the next deployment gets.
-  const inflightMemoryMb = prod?.memoryMb ?? next.memoryMb
-  const inflightMax = inflightLimit(inflightMemoryMb)
-  const inflight = maxInflight === '' ? null : Number(maxInflight)
-  const inflightValid = inflight === null || (Number.isInteger(inflight) && inflight >= MAX_INFLIGHT.MIN && inflight <= inflightMax)
-  const concurrentDirty = concurrent !== savedConcurrent
-  const inflightDirty = showInflight && inflight !== (f.maxInflight ?? null)
-  const concurrentChange = {
-    ...(concurrentDirty ? { concurrent: concurrent ? null : false } : {}),
-    ...(inflightDirty && inflightValid ? { maxInflight: inflight } : {}),
-  }
-  const runs = (what: string, value: string) => (prod ? t('project.productionRuns', { value: value }) : t('project.noProduction')) + (what ? ` ${what}` : '')
-  const pinnedNote = (value: number | boolean | null, shown: string) => (value === null ? '' : t('project.productionPinned', { value: shown }))
-
-  return (
-    <>
-      <p className="text-sm text-muted-foreground">{t('project.functionSettingsHint')}</p>
-      {differs && production && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-signal-line bg-signal-soft px-5 py-3.5 text-sm">
-          <p className="min-w-0">
-            {t('project.functionDiff', { memory: prod.memoryMb, seconds: prod.maxDurationS, mode: prod.concurrent ? t('project.concurrentMode') : t('project.singleMode'), nextMemory: next.memoryMb, nextSeconds: next.maxDurationS, nextMode: next.concurrent ? t('project.concurrentMode') : t('project.singleMode') })}
-          </p>
-          <Button size="sm" variant="outline" onClick={() => actions.open('redeploy', production)}>
-            <RotateCcw />
-            {t('project.redeployProduction')}
-          </Button>
-        </div>
-      )}
-
-      <FunctionMemoryCard f={f} production={prod} busy={saving === 'Memory'} onSave={(memoryMb) => void save('Memory', { memoryMb })} />
-
-      <SettingCard
-        title={t('project.maxDuration')}
-        description={t('project.maxDurationDesc')}
-        hint={durationValid ? pinnedNote(f.pinned.maxDurationS, `${f.pinned.maxDurationS} s`) || runs(t('project.maxDurationMax'), `${prod?.maxDurationS} s`) : t('project.maxDurationRange')}
-        action={
-          <SaveButton
-            busy={saving === 'Max duration'}
-            dirty={durationValid && duration !== f.maxDurationS}
-            onClick={() => save('Max duration', { maxDurationS: duration })}
-          />
-        }
-      >
-        <InputGroup className="max-w-56">
-          <InputGroupInput
-            value={maxDuration}
-            onChange={(e) => setMaxDuration(e.target.value.replace(/\D/g, '').slice(0, 3))}
-            inputMode="numeric"
-            placeholder={t('project.defaultValue', { value: DEFAULTS.maxDurationS })}
-            aria-label={t('project.maxDurationLabel')}
-            aria-invalid={!durationValid}
-          />
-          <InputGroupAddon align="inline-end">
-            <InputGroupText>{t('project.seconds')}</InputGroupText>
-          </InputGroupAddon>
-        </InputGroup>
-      </SettingCard>
-
-      <SettingCard
-        title={t('project.concurrentCompute')}
-        description={t('project.concurrentDesc')}
-        hint={pinnedNote(f.pinned.concurrent, `"fluid": ${f.pinned.concurrent}`) || t('project.concurrentSavings')}
-        action={
-          <SaveButton
-            busy={saving === 'Concurrent compute'}
-            dirty={(concurrentDirty || inflightDirty) && (!inflightDirty || inflightValid)}
-            onClick={() => save('Concurrent compute', concurrentChange)}
-          />
-        }
-      >
-        <div className="flex flex-col gap-4">
-          <label className="flex items-center gap-2.5 text-sm font-medium">
-            <Switch checked={concurrent} onCheckedChange={setConcurrent} aria-label={t('project.concurrentCompute')} />
-            {concurrent ? t('project.on') : t('project.concurrentOff')}
-          </label>
-          {!concurrent && <p className="-mt-2 text-xs text-muted-foreground">{t('project.concurrentOffHint')}</p>}
-          {showInflight && (
-            <div className="flex flex-col gap-2">
-              <label htmlFor="max-inflight" className="text-xs font-medium text-muted-foreground">
-                {t('project.concurrentMaxRequests')}
-              </label>
-              <InputGroup className="max-w-56">
-                <InputGroupInput
-                  id="max-inflight"
-                  value={maxInflight}
-                  onChange={(e) => setMaxInflight(e.target.value.replace(/\D/g, '').slice(0, 2))}
-                  inputMode="numeric"
-                  placeholder={t('project.defaultValue', { value: MAX_INFLIGHT.DEFAULT })}
-                  aria-invalid={!inflightValid}
-                  aria-describedby="max-inflight-hint"
-                />
-                <InputGroupAddon align="inline-end">
-                  <InputGroupText>{t('project.concurrentAtOnce')}</InputGroupText>
-                </InputGroupAddon>
-              </InputGroup>
-              <p id="max-inflight-hint" className={cn('text-xs', inflightValid ? 'text-muted-foreground' : 'text-destructive')}>
-                {inflightValid ? t('project.inflightRecommended', { memory: inflightMemoryMb, max: inflightMax }) : t('project.inflightInvalid', { min: MAX_INFLIGHT.MIN, max: inflightMax, memory: inflightMemoryMb })} {inflightMax < MAX_INFLIGHT.MAX && t('project.inflightMore', { max: MAX_INFLIGHT.MAX })}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {t('project.concurrentMaxHint')}
-              </p>
-            </div>
-          )}
-        </div>
-      </SettingCard>
-
-      {f.regions && <FunctionRegionsCard project={project} r={f.regions} />}
-      <KeepWarmCard project={project} f={f} regions={regions} memoryMb={prod?.memoryMb ?? next.memoryMb} />
-      {actions.dialogs}
-    </>
   )
 }
 

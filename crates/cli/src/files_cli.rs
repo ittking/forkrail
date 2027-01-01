@@ -1,6 +1,6 @@
 //! `orbit files …`: the install's Files stores (files.rs), and the files in them. Signed in, each
-//! op goes through the dashboard's API as you (`POST /api/v1/files/op`); with `--aws`, straight to
-//! the install. A store is named by its id or its name. Uploads go straight to the store, with a
+//! op goes through the dashboard API (`POST /api/v1/files/op`). It can also run directly
+//! on the VPS. A store is named by its id or its name. Uploads go straight to the store, with a
 //! token for that one file.
 
 use std::path::PathBuf;

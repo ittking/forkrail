@@ -1,7 +1,7 @@
 import { cn } from '#/lib/utils'
 
 /*
- * The background behind the hero, the screenshot stages and the closing section.
+ * The background behind the hero, the landing sections and the closing section.
  * Only these lines move by themselves, slowly; content moves on hover only.
  */
 

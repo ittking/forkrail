@@ -12,8 +12,6 @@
 //!
 //! - the backups, and bringing one back (`backup/`, `orbit-server restore`);
 //! - the databases on the server's own Postgres (`postgres.rs`);
-//! - connecting the server to Orbit Cloud, for whoever wants that (`cloud.rs`), and the projects
-//!   that Cloud puts here then (`cloud_projects.rs`).
 //!
 //! What has to be in the store is put there at each start (`setup.rs`), so a new version brings
 //! what it needs with it.
@@ -24,8 +22,6 @@
 mod backup;
 mod builds;
 mod care;
-mod cloud;
-mod cloud_projects;
 mod functions;
 mod github;
 mod logs;

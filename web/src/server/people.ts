@@ -5,7 +5,7 @@
  * role first.
  *
  * The install's owners are always owners here and can't be changed from the
- * dashboard: only someone with the AWS account can (`orbit owners add|rm`),
+ * dashboard: only the VPS administrator can (`orbit owners add|rm`),
  * which is what makes them the way back in.
  */
 
@@ -16,7 +16,6 @@ import type { Role } from './accounts.ts'
 import { actor, forget, needNow, originOf } from './auth.ts'
 import { cached } from './aws.ts'
 import * as github from './github.ts'
-import { onServer } from './place.ts'
 import * as tokens from './tokens.ts'
 import type { Member } from '../lib/data/types.ts'
 
@@ -97,7 +96,6 @@ async function linkFor(userId: number, by: accounts.Actor): Promise<string> {
 
 /** Someone new, by a name of the owner's choosing: they come in with the link, and choose a password. */
 export async function invite(name: string, as: unknown): Promise<{ link: string }> {
-  if (!onServer) throw new Error('Members of an install on AWS sign in with GitHub')
   await needNow('owner')
   const { by } = await actor()
   const wanted = name.trim()
@@ -111,7 +109,6 @@ export async function invite(name: string, as: unknown): Promise<{ link: string 
 
 /** Another link for someone who has no GitHub account here: the first ran out, or they forgot their password. */
 export async function newLink(userId: number): Promise<{ link: string }> {
-  if (!onServer) throw new Error('Members of an install on AWS sign in with GitHub')
   await needNow('owner')
   const { by } = await actor()
   const member = (await accounts.members()).find((m) => m.userId === userId)
@@ -126,7 +123,6 @@ const FRESH_LINK_MS = 30 * 60_000
 
 /** The asker's name and password to sign in with. */
 export async function setPassword(name: string, password: string, old: string) {
-  if (!onServer) throw new Error('People sign in to an install on AWS with GitHub')
   const { viewer, by, token } = await actor()
   if (viewer.userId === null || !token) throw new Error("This dashboard is running without sign-in, so there's no account to set a password for")
   const wanted = name.trim()
@@ -184,7 +180,7 @@ export async function mine() {
   /** Whether people can sign in with GitHub here: on a server of one's own, once it's connected. */
   const connected = !!(await github.app().catch(() => null))
   /** The name and password they sign in with, where there are any; `asks` for the current one before a new one. */
-  const kept = onServer && viewer.userId !== null ? await accounts.passwordOf(viewer.userId) : null
+  const kept = viewer.userId !== null ? await accounts.passwordOf(viewer.userId) : null
   const password = kept && { name: kept.name, set: kept.set, asks: kept.set && !(token && (await freshLink(token))) }
   return { viewer, sessions, terminals, github: connected, password }
 }

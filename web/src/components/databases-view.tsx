@@ -33,7 +33,6 @@ import { askDatabases, q } from '#/lib/api'
 import { ago, bytes, num, useNow } from '#/lib/format'
 import { changesProjects, membersOnly, useRole } from '#/lib/roles'
 import { cn } from '#/lib/utils'
-import { onServer } from '#/lib/place'
 
 import neonLogo from './databases-logos/neon.svg?raw'
 import prismaLogo from './databases-logos/prisma.svg?raw'
@@ -109,7 +108,7 @@ export function ProviderLogo({ partner, size = 'md', className }: { partner: DbP
 }
 
 /** The providers a database can be made at, in the order they're offered. */
-export const PROVIDERS: DbPartner[] = [...(onServer ? (['server'] as const) : []), 'neon', 'supabase', 'prisma', 'upstash', 'turso', 'url']
+export const PROVIDERS: DbPartner[] = ['server', 'neon', 'supabase', 'prisma', 'upstash', 'turso', 'url']
 
 const kindsOf = (partner: DbPartner, t: TFunction, locale: string) => partner === 'url' ? t('storage.dbUrlKinds') : new Intl.ListFormat(locale, { type: 'unit' }).format(PARTNERS[partner].kinds.map((k) => storeLabel(k, t)))
 
@@ -243,7 +242,7 @@ export function CreateDatabaseDialog({ partner, onBack, onClose }: { partner: Db
   const title = step === 'link' ? t('storage.linkYourProvider', { provider: p.label }) : step === 'connect' ? t('storage.connectAProject') : partner === 'url' ? t('storage.dbAdd') : partner === 'server' ? t('storage.dbCreatePostgres') : t(/^[AEIOU]/.test(p.label) ? 'storage.createProviderDbVowel' : 'storage.createProviderDb', { provider: p.label })
   const description =
     step === 'link'
-      ? t(onServer ? 'storage.providerSetupServer' : 'storage.providerSetupInstall', { provider: p.label })
+      ? t('storage.providerSetupServer', { provider: p.label })
       : step === 'connect'
         ? t('storage.dbCreatedConnect', { name: made?.name })
         : partner === 'url'
@@ -312,7 +311,7 @@ export function CreateDatabaseDialog({ partner, onBack, onClose }: { partner: Db
                       {places.map((r, i) => (
                         <SelectItem key={r} value={r}>
                           {cityLabel(r, t)} <span className="font-mono text-xs text-muted-foreground">{r}</span>
-                          {i === 0 && data.home && <span className="text-xs text-muted-foreground"> · {t(onServer ? 'storage.nearestServer' : 'storage.nearestInstallation')}</span>}
+                          {i === 0 && data.home && <span className="text-xs text-muted-foreground"> · {t('storage.nearestServer')}</span>}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -320,7 +319,7 @@ export function CreateDatabaseDialog({ partner, onBack, onClose }: { partner: Db
                   <FieldDescription>
                     {partner === 'turso'
                       ? t('storage.tursoRegionHelp')
-                      : t(onServer ? 'storage.dbChooseRegionServer' : 'storage.dbChooseRegionAws')}
+                      : t('storage.dbChooseRegionServer')}
                   </FieldDescription>
                 </Field>
               )}
@@ -454,7 +453,7 @@ function LinkFields({ partner, bare = false, onLinked }: { partner: DbLinkPartne
       {!bare && (
         <>
           <p className="text-sm font-medium">{t('storage.linkYourProvider', { provider: p.label })}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{t(onServer ? 'storage.providerSetupSettingsServer' : 'storage.providerSetupSettingsInstall', { provider: p.label })}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{t('storage.providerSetupSettingsServer', { provider: p.label })}</p>
         </>
       )}
       <FieldGroup className={cn('gap-3', !bare && 'mt-3')}>
@@ -590,9 +589,9 @@ function Stat({ label, value }: { label: string; value: string }) {
 /** Each partner's env var for functions, which the Postgres clients' code reads, and where migrations go instead. */
 const FOR_FUNCTIONS: Partial<Record<DbPartner, string>> = { supabase: 'POSTGRES_URL', prisma: 'DATABASE_URL_POOLED' }
 const POOLING: Partial<Record<DbPartner, readonly [string, string]>> = {
-  neon: [onServer ? 'storage.dbNeonPoolApp' : 'storage.dbNeonPoolFn', 'DATABASE_URL_UNPOOLED'],
-  supabase: [onServer ? 'storage.dbSupabasePoolApp' : 'storage.dbSupabasePoolFn', 'POSTGRES_URL_NON_POOLING'],
-  prisma: [onServer ? 'storage.dbPrismaPoolApp' : 'storage.dbPrismaPoolFn', 'DATABASE_URL'],
+  neon: ['storage.dbNeonPoolApp', 'DATABASE_URL_UNPOOLED'],
+  supabase: ['storage.dbSupabasePoolApp', 'POSTGRES_URL_NON_POOLING'],
+  prisma: ['storage.dbPrismaPoolApp', 'DATABASE_URL'],
   server: ['storage.dbServerMigrations', ''],
 }
 
@@ -1103,7 +1102,7 @@ export function IntegrationsSettings() {
   }
   return (
     <div className="flex flex-col gap-6">
-      <SettingCard title={t('nav.integrations')} description={t(onServer ? 'storage.integrationsHintServer' : 'storage.integrationsHintAws')}>
+      <SettingCard title={t('nav.integrations')} description={t('storage.integrationsHintServer')}>
         <ul className="-mx-5 border-t">
           {partners.map((p) => {
             const link = data.links.find((l) => l.partner === p)
@@ -1140,7 +1139,7 @@ export function IntegrationsSettings() {
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle>{t('storage.linkProvider', { provider: PARTNERS[linking].label })}</DialogTitle>
-              <DialogDescription>{t(onServer ? 'storage.providerSetupServer' : 'storage.providerSetupInstall', { provider: PARTNERS[linking].label })}</DialogDescription>
+              <DialogDescription>{t('storage.providerSetupServer', { provider: PARTNERS[linking].label })}</DialogDescription>
             </DialogHeader>
             <LinkFields partner={linking} bare onLinked={() => setLinking(null)} />
           </DialogContent>

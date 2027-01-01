@@ -12,7 +12,7 @@
 //! A project has it off until someone switches it on (`ProjectRouting::analytics`), as on Vercel:
 //! until then the script is an empty one and beacons are answered and dropped. A beacon kept is
 //! one `web event` line in the log, which Vector takes to `orbit.web_events`
-//! (deploy/aws/clickhouse/schema.sql), in place of the request's own line: the line carries the
+//! (crates/logs/src/schema.sql), in place of the request's own line: the line carries the
 //! beacon's bytes, which a view adds to `requests_1m`, so usage still counts them.
 //!
 //! Nothing that names a visitor is kept. Their address and user agent make the day's visitor

@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail};
 use orbit_common::envfile;
 use orbit_common::install::{ENV_KEY_ALIAS, Install};
-use orbit_common::routes::{Deployment, Routes, valid_id};
+use orbit_common::routes::{Routes, valid_id};
 
 use crate::build;
 use crate::buildlog::{self, Stream};
@@ -29,7 +29,6 @@ use crate::report::{self, Echo, Report};
 use crate::retention;
 use crate::secrets::{self, Secrets};
 use crate::state::{self, DeploymentRecord, Project, ROUTES_KEY, Status, Store, Summary, Target, Via, now_ms, now_rfc3339};
-use crate::warm;
 use crate::statics::Prepared;
 use crate::track::{self, Begin, Canceled};
 use crate::vercel::{self, Language};
@@ -98,7 +97,7 @@ impl Ctx {
         aws_sdk_s3::Client::from_conf(config)
     }
 
-    /// The ARN of the install's env var key in `region` (deploy/install/secrets.yaml): functions
+    /// The ARN of the install's env var key in `region`: functions
     /// there have their environments encrypted with it.
     pub async fn env_key(&self, region: &str) -> Result<String> {
         let config = aws_sdk_kms::config::Builder::from(&self.config).region(aws_config::Region::new(region.to_owned())).build();
@@ -106,7 +105,7 @@ impl Ctx {
         match described {
             Ok(out) => out.key_metadata.and_then(|k| k.arn).with_context(|| format!("{ENV_KEY_ALIAS} in {region} has no ARN")),
             Err(e) if e.as_service_error().is_some_and(|e| e.is_not_found_exception()) => bail!(
-                "no {ENV_KEY_ALIAS} in {region}: set the region up with `orbit regions setup {region}`, or pick it for a project in the dashboard"
+                "no {ENV_KEY_ALIAS} in the VPS store: check the installation with `orbit server doctor`"
             ),
             Err(e) => bail!("reading {ENV_KEY_ALIAS} in {region}: {}", aws_sdk_kms::error::DisplayErrorContext(&e)),
         }
@@ -597,8 +596,6 @@ pub async fn promote(ctx: &Ctx, id: &str, preview_env: PreviewEnv, actor: Option
                     let published = Box::pin(redeploy(ctx, args)).await?;
                     // Asked for by name: production, even with "Auto-assign custom domains" off.
                     if !published.live {
-                        let fresh = self::record(ctx, &published.id).await?;
-                        warm::deployment(ctx, &fresh).await;
                         set_production(ctx, &published.project, &published.id, false, asked).await?;
                         log(&format!("{}: production is {}", published.project, published.id));
                     }
@@ -606,10 +603,6 @@ pub async fn promote(ctx: &Ctx, id: &str, preview_env: PreviewEnv, actor: Option
                 }
             }
         }
-    }
-    // Its environments first, unless it's production already (warm.rs).
-    if current.production.as_deref() != Some(id) {
-        warm::deployment(ctx, &record).await;
     }
     set_production(ctx, &record.project, id, false, asked).await?;
     if record.has_function() {
@@ -641,16 +634,8 @@ pub async fn rollback(ctx: &Ctx, project: &str, to: Option<&str>) -> Result<Stri
             id.to_owned()
         }
     };
-    // A rollback doesn't wait: production moves at once, and the deployment it goes back to is
-    // warmed meanwhile, for the requests after the first.
-    let back_to = record(ctx, &target).await?;
-    let moving = async {
-        set_production(ctx, project, &target, true, asked).await?;
-        log(&format!("{project}: rolled back from {current} to {target}"));
-        Ok::<_, anyhow::Error>(())
-    };
-    let (moved, _) = tokio::join!(moving, warm::deployment(ctx, &back_to));
-    moved?;
+    set_production(ctx, project, &target, true, asked).await?;
+    log(&format!("{project}: rolled back from {current} to {target}"));
     Ok(target)
 }
 
@@ -661,12 +646,8 @@ async fn set_production(ctx: &Ctx, project: &str, id: &str, rollback: bool, aske
     let settings = ctx.store.settings().await?;
     let host = format!("{project}.{}", settings.base_domain);
     let rec = record(ctx, id).await?;
-    // One built without the build cache puts the project's code caches behind a floor
-    // (codecache.rs `on_production`), under the publish lock from before production moves: no
-    // deployment publishing meanwhile starts with one of them, or takes production back after.
-    // Such a promote or rollback waits for a publish under way. So does an upgrade going back to
-    // the dashboard from before: one that was going live as it began is replaced, not left live.
-    let lock = match crate::codecache::sets_floor(&rec) || ctx.upgrading {
+    // An upgrade going back to an earlier dashboard must wait for any publish under way.
+    let lock = match ctx.upgrading {
         true => Some(publish::Lock::acquire(ctx, project, id).await?),
         false => None,
     };
@@ -694,7 +675,6 @@ async fn set_production(ctx: &Ctx, project: &str, id: &str, rollback: bool, aske
                 p.production = Some(id.to_owned());
                 p.production_history.retain(|d| d != id);
                 p.production_history.insert(0, id.to_owned());
-                crate::codecache::on_production(&mut p, &rec);
                 Ok(p)
             })
             .await
@@ -708,7 +688,6 @@ async fn set_production(ctx: &Ctx, project: &str, id: &str, rollback: bool, aske
     crate::schedules::after_production_change(ctx, project).await;
     let kind = if rollback { crate::events::DEPLOYMENT_ROLLBACK } else { crate::events::DEPLOYMENT_PROMOTED };
     crate::events::deployment(ctx, kind, &rec).await;
-    crate::codecache::begin(ctx, &rec).await;
     Ok(())
 }
 
@@ -730,19 +709,7 @@ pub async fn limits(ctx: &Ctx, project: &str, max_workers: Option<Option<u32>>) 
         let changed = crate::project::follow_max_workers(ctx, project, max_workers).await?;
         log(&format!("{project}: {changed} deployments updated; the router applies it within 5 s"));
     }
-    let routes = ctx.store.get_value::<Routes>(ROUTES_KEY).await?.unwrap_or_default();
-    if crate::place::on_server() {
-        println!("copies: {}", crate::project::copies_words(p.max_workers));
-        return Ok(());
-    }
-    let single = p.production.as_deref().and_then(|id| routes.deployments.get(id)).is_some_and(Deployment::single);
-    match p.max_workers {
-        Some(n) => println!(
-            "max workers: {n} per deployment{}",
-            if single { format!(", so production runs at most {n} requests at once") } else { String::new() }
-        ),
-        None => println!("max workers: no cap of its own (as many as Lambda's concurrency allows, unless the router sets ORBIT_POOL_MAX_WORKERS)"),
-    }
+    println!("copies: {}", crate::project::copies_words(p.max_workers));
     Ok(())
 }
 

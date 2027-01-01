@@ -1,15 +1,5 @@
-//! Signed releases. An install's upgrader (deploy/install/upgrade.yaml) takes a release it was
-//! never built with: the one an owner picks in the dashboard. A CLI names the one release it
-//! installs by its SHA-256, built into it (download.rs `pinned`); the upgrader can't, so it takes
-//! only a release whose `.sha256` file is signed with orbit's release key, whose public half is
-//! built into it here. Whoever could change the published files (a GitHub account, a mirror) can't
-//! sign them, so they can't put code of theirs in every install that upgrades.
-//!
-//! The signature is Ed25519 over the exact bytes of `orbit-release-<version>.tar.sha256`
-//! (`<sha256>  orbit-release-<version>.tar`), as base64 in `<that file>.sig`. The file names
-//! the version, so an older release's signature can't be passed off as a newer one's.
-//! `orbit release-key new` makes the key, kept on the machine that publishes; deploy/release/
-//! publish.sh signs with it (`orbit release-key sign`).
+//! Ed25519 signing and verification of release checksum files.
+//! A server checksum names its version so it cannot be reused as a newer release.
 
 use std::path::Path;
 
@@ -35,7 +25,7 @@ pub fn public_key() -> Option<Vec<u8>> {
 
 /// The release file's name for `version`, as the `.sha256` file names it.
 fn tar_name(version: &str) -> String {
-    super::download::file_name(version)
+    format!("orbit-server-{version}-linux-x86_64.tar.gz")
 }
 
 /// The SHA-256 of `version`'s release, from its `.sha256` file (`sha256_file`, its exact bytes)
@@ -146,11 +136,11 @@ mod tests {
     fn a_signed_release_gives_its_sha256() {
         let pair = pair();
         let sha = "ab".repeat(32);
-        let file = format!("{sha}  orbit-release-0.2.0.tar\n");
+        let file = format!("{sha}  orbit-server-0.2.0-linux-x86_64.tar.gz\n");
         let sig = signed(&pair, &file);
         assert_eq!(verify_with(pair.public_key().as_ref(), &tar_name("0.2.0"), file.as_bytes(), &sig).unwrap(), sha);
         // shasum's binary mark.
-        let starred = format!("{sha} *orbit-release-0.2.0.tar\n");
+        let starred = format!("{sha} *orbit-server-0.2.0-linux-x86_64.tar.gz\n");
         assert_eq!(verify_with(pair.public_key().as_ref(), &tar_name("0.2.0"), starred.as_bytes(), &signed(&pair, &starred)).unwrap(), sha);
     }
 
@@ -158,17 +148,17 @@ mod tests {
     fn anything_else_is_refused() {
         let (pair, other) = (pair(), pair());
         let sha = "ab".repeat(32);
-        let file = format!("{sha}  orbit-release-0.2.0.tar\n");
+        let file = format!("{sha}  orbit-server-0.2.0-linux-x86_64.tar.gz\n");
         let key = pair.public_key().as_ref();
         // Another key's signature.
         assert!(verify_with(key, &tar_name("0.2.0"), file.as_bytes(), &signed(&other, &file)).is_err());
         // A changed file.
-        let changed = format!("{}  orbit-release-0.2.0.tar\n", "cd".repeat(32));
+        let changed = format!("{}  orbit-server-0.2.0-linux-x86_64.tar.gz\n", "cd".repeat(32));
         assert!(verify_with(key, &tar_name("0.2.0"), changed.as_bytes(), &signed(&pair, &file)).is_err());
         // An older release's signed file, offered as a newer one's.
         assert!(verify_with(key, &tar_name("0.3.0"), file.as_bytes(), &signed(&pair, &file)).is_err());
         // Not a SHA-256.
-        let short = "abc  orbit-release-0.2.0.tar\n";
+        let short = "abc  orbit-server-0.2.0-linux-x86_64.tar.gz\n";
         assert!(verify_with(key, &tar_name("0.2.0"), short.as_bytes(), &signed(&pair, short)).is_err());
         assert!(verify_with(key, &tar_name("0.2.0"), file.as_bytes(), "not base64!").is_err());
     }
@@ -185,12 +175,12 @@ mod tests {
         }
         let public = std::fs::read_to_string(dir.path().join("release-key.pub")).unwrap();
         let key = base64::engine::general_purpose::STANDARD.decode(public.trim()).unwrap();
-        let file = dir.path().join("orbit-release-0.2.0.tar.sha256");
+        let file = dir.path().join("orbit-server-0.2.0-linux-x86_64.tar.gz.sha256");
         let sha = "ef".repeat(32);
-        std::fs::write(&file, format!("{sha}  orbit-release-0.2.0.tar\n")).unwrap();
+        std::fs::write(&file, format!("{sha}  orbit-server-0.2.0-linux-x86_64.tar.gz\n")).unwrap();
         // This build's key is another: refused, nothing written.
         assert!(sign_file(&dir.path().join("release-key.pk8"), &file).is_err());
-        assert!(!dir.path().join("orbit-release-0.2.0.tar.sha256.sig").exists());
+        assert!(!dir.path().join("orbit-server-0.2.0-linux-x86_64.tar.gz.sha256.sig").exists());
         let pair = Ed25519KeyPair::from_pkcs8(&std::fs::read(dir.path().join("release-key.pk8")).unwrap()).unwrap();
         let sig = signature(&pair, &std::fs::read(&file).unwrap());
         assert_eq!(verify_with(&key, &tar_name("0.2.0"), &std::fs::read(&file).unwrap(), &sig).unwrap(), sha);

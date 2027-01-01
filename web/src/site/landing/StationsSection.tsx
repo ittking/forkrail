@@ -6,20 +6,20 @@ import { SectionIntro } from '#/site/landing/Ambient'
 import { FrameSection } from '#/site/landing/Frame'
 
 /** Small, plain pictures of what each step looks like when it is done. */
-function AccountMock() {
+function ServerMock() {
   const tx = useSiteText()
   return (
     <div className="rounded-md border border-border bg-background/70 p-4 font-mono text-[12px]">
       <div className="flex items-center justify-between text-muted-foreground">
-        <span>{tx("Your AWS account")}</span>
-        <span className="text-subtle">{tx("your regions")}</span>
+        <span>{tx("Your VPS")}</span>
+        <span className="text-subtle">{tx("Ubuntu 24.04")}</span>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        {['us-east-1', 'us-west-1'].map((r) => (
+        {[tx('Router'), tx('Build service')].map((r) => (
           <div key={r} className="rounded-[4px] border border-border px-3 py-2">
             <div className="text-foreground">{r}</div>
             <div className="mt-1 flex items-center gap-1.5 text-[11px] text-success">
-              <span className="size-1.5 rounded-full bg-success" /> {tx('router')}
+              <span className="size-1.5 rounded-full bg-success" /> {tx('Ready')}
             </div>
           </div>
         ))}
@@ -51,7 +51,7 @@ function PullRequestMock() {
         <div className="mt-2 flex items-center gap-1.5 text-muted-foreground">
           <Check className="size-3.5 text-success" /> {tx("Preview ready")}
         </div>
-        <div className="mt-1 truncate font-mono text-[11.5px] text-signal-ink">storefront-git-fix-cache.acme.dev</div>
+        <div className="mt-1 truncate font-mono text-[11.5px] text-signal-ink">storefront-git-fix-cache.apps.example.com</div>
       </div>
     </div>
   )
@@ -67,7 +67,7 @@ function DomainMock() {
         <span className="text-subtle">{tx('name')}</span>
         <span className="text-foreground">shop.example.com</span>
         <span className="text-subtle">{tx('value')}</span>
-        <span className="truncate text-foreground">storefront.acme.dev</span>
+        <span className="truncate text-foreground">storefront.apps.example.com</span>
       </div>
       <div className="mt-3 flex items-center gap-1.5 border-t border-border pt-3 font-sans text-[12.5px] text-muted-foreground">
         <Check className="size-3.5 text-success" /> {tx("Certificate issued, production live")}
@@ -81,20 +81,20 @@ export function StationsSection() {
   const STEPS: { step: string; title: string; body: string; mock: ReactNode }[] = [
     {
       step: '01',
-      title: tx('Install it in your AWS account'),
-      body: tx('The router, builder and dashboard run in your account, in the AWS regions you choose. One command sets them up in about 15 minutes.'),
-      mock: <AccountMock />,
+      title: tx('Install Orbit on your VPS'),
+      body: tx('Run the server installer with sudo. It sets up the router, build service and dashboard on your VPS.'),
+      mock: <ServerMock />,
     },
     {
       step: '02',
       title: tx('Connect your GitHub repo'),
-      body: tx('Nothing to rewrite. Every push builds, and every pull request gets a comment with its preview link.'),
+      body: tx('Connect the repository to build on push and share preview links on pull requests. You can also deploy from the CLI.'),
       mock: <PullRequestMock />,
     },
     {
       step: '03',
       title: tx('Point your domain at it'),
-      body: tx('Add one DNS record. The certificate is issued for you and production is live. Roll back any time.'),
+      body: tx('Point your application domain at the server. Orbit provisions TLS and gives you a production URL you can attach to a custom domain.'),
       mock: <DomainMock />,
     },
   ]
@@ -104,8 +104,8 @@ export function StationsSection() {
       <FrameSection>
         <SectionIntro
           eyebrow={tx("Moving over")}
-          title={tx("Live on your own AWS in three steps.")}
-          lead={tx("No servers to look after and no code to change. Bring the repository you already deploy.")}
+          title={tx("Go live on your VPS in three steps.")}
+          lead={tx("Start with an Ubuntu VPS, a domain you control, and the repository you already deploy.")}
         />
       </FrameSection>
       <FrameSection inner="p-0">

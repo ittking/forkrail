@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """WebSockets on a running install: the framework checks of tools/websocket-frameworks.py and what
-only a real install shows (spend, pauses, protection, the firewall, floods, a release's drain),
+only a real install shows (protection, the firewall, floods, a release's drain),
 over TLS from this computer.
 
     python3 tools/websocket-live.py write DIR                 the test apps, one folder each
@@ -10,9 +10,7 @@ over TLS from this computer.
     python3 tools/websocket-live.py remove                    deletes the test projects
 
 --domain is the install's apps domain (`example.com` for `my-app.example.com`), --prefix what the
-test projects' names start with, --cli the orbit command (`orbit --aws`). Only projects with
-the prefix are ever changed or deleted. Needs Python 3.9 and no packages. The install counts a
-month's spend by project name, a deleted project's too: for `budget`, a prefix not used that month.
+test projects' names start with, --cli the orbit command. Only projects with that prefix are changed.
 """
 
 import argparse
@@ -60,9 +58,8 @@ export async function GET(request) {
 }
 """,
 }
-# websocket-check.py's app (no packages), once for most checks, once with a short maxDuration, once
-# to be paused by its own budget.
-PLAIN = ("live", "short", "budget")
+# Separate apps isolate the short timeout and the concurrent socket checks.
+PLAIN = ("live", "short", "beside")
 SHORT_S = 20
 
 
@@ -232,7 +229,7 @@ def frames(live, checks):
 
 def isolation(live, checks):
     def one(i):
-        name = ("live", "budget")[i % 2]
+        name = ("live", "beside")[i % 2]
         _, ws = upgrade(name, f"/room?i={i}")
         for n in range(20):
             ws.text(f"{i}-{n}")
@@ -280,72 +277,6 @@ def protection(live, checks):
     checks.ok("protection: off again, sockets open", eventually(lambda: upgrade("live", "/protected")[0] == 101))
 
 
-def pause(live, checks):
-    name = live.prefix + "live"
-    held = [upgrade("live", f"/held?i={i}")[1] for i in range(10)]
-    with cf.ThreadPoolExecutor(1) as pool:
-        ends = pool.submit(ends_of, held, 60)
-        time.sleep(1)
-        asked = time.time()
-        live.cli("spend", "pause", name)
-        got = ends.result()
-    checks.ok("pause: every open socket closes with 1012", got == [1012] * 10, f"{got} within {time.time() - asked:.1f} s")
-    try:
-        status, _ = upgrade("live", "/held")
-        checks.ok("pause: no new socket opens", status == 503, str(status))
-    finally:
-        live.cli("spend", "resume", name)
-    checks.ok("pause: resumed, sockets open again", eventually(lambda: upgrade("live", "/held")[0] == 101, 60, 2))
-
-
-def budget(live, checks):
-    """The ledger counts sockets' bytes while they're open: a project's own budget of 2 cents ends
-    the very sockets that spend it. Without the bytes, function time alone takes over half an hour.
-    Needs about 1 MB/s from here: a slower connection doesn't spend it in time, and says so."""
-    name, dollars = live.prefix + "budget", 0.02
-    live.cli("spend", "budget", str(dollars), "--project", name)
-    started, reached = time.time(), []
-    got = [0] * 6
-
-    def spend(i):
-        """Megabytes, a few on their way at once, so the distance doesn't set the pace."""
-        status, ws = upgrade("budget", f"/spend?i={i}")
-        if status != 101:
-            return status
-        try:
-            for _ in range(4):
-                ws.text("flood:1000000")
-            while time.time() - started < 400 and not (reached and time.time() - reached[0] > 20):
-                opcode, payload = ws.message()
-                if opcode == 8:
-                    return int.from_bytes(payload[:2], "big")
-                got[i] += len(payload)
-                if not reached and sum(got) * 0.09e-9 >= dollars:
-                    reached.append(time.time())
-                ws.text("flood:1000000")
-        except (ConnectionError, OSError):
-            return "cut"
-        return "open"
-
-    try:
-        status, quiet = upgrade("budget", "/quiet")
-        with cf.ThreadPoolExecutor(len(got)) as pool:
-            ends = list(pool.map(spend, range(len(got))))
-        cost, took = sum(got) * 0.09e-9, time.time() - started
-        late = time.time() - reached[0] if reached else 0.0
-        said = f"{ends} after {sum(got) / 1e6:.0f} MB (${cost:.4f} of ${dollars}) in {took:.0f} s, {sum(got) / 1e6 / took:.1f} MB/s, {late:.1f} s past the budget"
-        # A close can't go in the middle of a message, and a paused project's app sends no more of it.
-        checks.ok("spend: sockets' bytes reach the ledger while they're open: the budget ends them within seconds", all(e in (1012, "cut") for e in ends) and late < 10, said)
-        checks.ok("spend: a quiet socket of the project closes with 1012", status == 101 and end_of(quiet, 10) == 1012)
-        shown = live.cli("spend", "show")
-        line = next((l for l in shown.splitlines() if name in l), "")
-        checks.ok("spend: paused by its own budget", "PAUSED" in line and "budget" in line.split("PAUSED")[-1], line)
-        checks.ok("spend: other projects go on", upgrade("live", "/echo")[0] == 101)
-    finally:
-        live.cli("spend", "no-budget", name)
-        live.cli("spend", "resume", name)
-
-
 def slow(live, checks):
     """Visitors that ask for megabytes and read nothing, beside one of another project."""
     count, size = 60, 4_000_000
@@ -358,12 +289,12 @@ def slow(live, checks):
         except (ConnectionError, OSError):
             pass
     checks.ok(f"slow: {count} visitors ask for {size / 1e6:.0f} MB each and read nothing", len(stalled) == count, str(len(stalled)))
-    _, ws = upgrade("budget", "/beside")
+    _, ws = upgrade("beside", "/beside")
     worst, answered, pages, opened = 0.0, 0, 0, time.time()
     for i in range(15):
         at = time.time()
         ws.text(f"b{i}")
-        answered += ws.message()[1] == f"budget:b{i}".encode()
+        answered += ws.message()[1] == f"beside:b{i}".encode()
         worst = max(worst, time.time() - at)
         pages += http_get(443, "live", "/")[0] == 200
         time.sleep(0.7)
@@ -392,7 +323,7 @@ FRAMEWORKS = (fw.express, fw.socketio, fw.hono, fw.functions, fw.fastapi, fw.nex
 CHECKS = {
     "frameworks": lambda live, checks: [guarded(run, live, checks) for run in FRAMEWORKS],
     "handshake": handshake, "frames": frames, "isolation": isolation, "limit": limit, "firewall": firewall,
-    "protection": protection, "pause": pause, "budget": budget, "slow": slow, "flood": flood,
+    "protection": protection, "slow": slow, "flood": flood,
 }
 
 

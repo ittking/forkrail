@@ -1,7 +1,8 @@
 [package]
 name = "orbit-helper"
 version = "0.1.0"
-edition = "2024"
+edition.workspace = true
+license.workspace = true
 
 # The part of a server install that runs as root: as little as possible in it, and nothing that
 # talks to the internet.

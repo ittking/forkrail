@@ -551,7 +551,7 @@ async fn answer_request(
     if edge.is_some()
         && let Some(response) = acme_challenge(&req, &proxy).await
     {
-        crate::spend::ledger().edge_request(&crate::spend::Owner::new("", "", crate::spend::ledger().region()), None, 512, 512);
+        crate::usage::ledger().edge_request(&crate::usage::Owner::new("", "", crate::usage::ledger().region()), None, 512, 512);
         return Ok(response);
     }
     // One host per request: an HTTP/2 `:authority` (or an absolute-form target) naming another
@@ -573,7 +573,7 @@ async fn answer_request(
         if edge.is_some() {
             // CloudFront bills it all the same: the install's, as the zone's dearest. The
             // connection is the edge's, shared with other viewers: it stays open.
-            crate::spend::ledger().edge_request(&crate::spend::Owner::new("", "", crate::spend::ledger().region()), None, 512, 512);
+            crate::usage::ledger().edge_request(&crate::usage::Owner::new("", "", crate::usage::ledger().region()), None, 512, 512);
             response.headers_mut().remove(hyper::header::CONNECTION);
         }
         return Ok(response);
@@ -726,19 +726,19 @@ async fn answer_request(
     let by_port = req.extensions().get::<crate::ports::Visible>().is_some().then(|| request_host(&req));
     let (mut head, body) = to_upstream(req, peer, &log.request_id, entry, &log.location, &proxy.registry.here());
     log.host = by_port.clone().unwrap_or_else(|| normalize_host(&head.host));
-    let host_scope = proxy.registry.project_of(&log.host);
+    let (host_scope, paused) = proxy.registry.project_with_pause(&log.host).unzip();
     let host_project = host_scope.as_ref().map(|(project, _)| project.clone());
     if !log.internal() && !proxy.registry.public_host_allowed(&log.host, host_project.as_deref()) {
         let response = not_run(not_found_response(&head.headers, &log.request_id), "unknown");
         return Ok(log.finish_now(response, "not_found"));
     }
-    // A paused project (spend protection, `budgets.rs`): nothing of it runs or is served, its
+    // A paused project (manual suspension): nothing of it runs or is served, its
     // files and schedules' runs included, until a person resumes it.
     if let Some(project) = &host_project
-        && let Some(why) = crate::budgets::paused(project)
+        && paused == Some(true)
     {
         log.project = project.clone();
-        debug!(request = %log.request_id, %project, why = why.name(), "paused");
+        debug!(request = %log.request_id, %project, why = "manual", "paused");
         let response = paused_response(&head.headers, &log.request_id);
         return Ok(log.finish_now(response, "paused"));
     }
@@ -824,7 +824,7 @@ async fn answer_request(
     log.project = target.project.clone();
     log.region = ran_in(&target);
     log.edge_on = proxy.edge_cache.keeps(&target.project);
-    log.spend_begin();
+    log.usage_begin();
     log.function = target.pool.as_ref().map(|pool| FunctionLog::of(pool.config()));
     if let (Some(visit), Some(pool)) = (&visit, &target.pool) {
         let _ = visit.pool.set(pool.clone());
@@ -1089,7 +1089,7 @@ async fn exchange(
         let lease = match acquired {
             Ok(Ok(lease)) => lease,
             // Paused while it waited, or its worker let go by the pause: said as such.
-            Ok(Err(_)) if crate::budgets::paused(&log.project).is_some() => {
+            Ok(Err(_)) if crate::availability::paused(&log.project).is_some() => {
                 let response = paused_response(&head.headers, &log.request_id);
                 return answer(client, log.finish_now(response, "paused"));
             }
@@ -1732,8 +1732,8 @@ impl Drop for ClientBody {
 /// without a line (its handler went with a client that left) writes itself as `client_gone`.
 struct AccessLog {
     request_id: String,
-    /// The connection it came on, whose bytes the spend ledger shares by its requests (`spend.rs`).
-    meter: Option<Arc<crate::spend::Conn>>,
+    /// The connection it came on, whose bytes the resource counters shares by its requests (`usage.rs`).
+    meter: Option<Arc<crate::usage::Conn>>,
     /// The listener it came in on.
     entry: Entry,
     /// Normalised, as the routing table keys it.
@@ -1893,7 +1893,7 @@ impl AccessLog {
         let agent = req.headers().get(hyper::header::USER_AGENT).map(|v| truncate(&String::from_utf8_lossy(v.as_bytes()), MAX_LOGGED_AGENT));
         Self {
             request_id: orbit_common::quick_id(),
-            meter: req.extensions().get::<Arc<crate::spend::Conn>>().cloned(),
+            meter: req.extensions().get::<Arc<crate::usage::Conn>>().cloned(),
             entry: Entry::Tester,
             host: String::new(),
             deployment: None,
@@ -2119,7 +2119,7 @@ impl AccessLog {
     /// request's do, and no request line is written.
     fn finish_unlogged(mut self, response: Response<ResponseBody>) -> Response<ResponseBody> {
         if let Some(meter) = &self.meter {
-            meter.served(&self.spend_owner(), self.bytes_in.unwrap_or(0) + self.bytes_out + 512);
+            meter.served(&self.usage_owner(), self.bytes_in.unwrap_or(0) + self.bytes_out + 512);
         }
         self.written = true;
         response
@@ -2127,15 +2127,15 @@ impl AccessLog {
 
     /// Whose the request's bytes on its connection are: its project's (the install's until the
     /// host is known), priced where this router is.
-    fn spend_owner(&self) -> crate::spend::Owner {
-        crate::spend::Owner::new(&self.project, self.deployment.as_deref().unwrap_or_default(), crate::spend::ledger().region())
+    fn usage_owner(&self) -> crate::usage::Owner {
+        crate::usage::Owner::new(&self.project, self.deployment.as_deref().unwrap_or_default(), crate::usage::ledger().region())
     }
 
     /// Tell the connection's meter whose it is from now on (a long answer's bytes are counted
     /// while it streams, not only once it ends).
-    fn spend_begin(&self) {
+    fn usage_begin(&self) {
         if let Some(meter) = &self.meter {
-            meter.served(&self.spend_owner(), 1);
+            meter.served(&self.usage_owner(), 1);
         }
     }
 
@@ -2154,16 +2154,16 @@ impl AccessLog {
         if self.via.is_some() {
             // CloudFront's prices, by where the viewer is: what it sent them and what it sent
             // here, each with a few hundred bytes of headers. The edge's connection costs nothing.
-            let zone = self.location.country.as_deref().and_then(orbit_common::prices::Zone::of_country);
+            let zone = self.location.country.as_deref().and_then(orbit_common::meters::Zone::of_country);
             let (charged_in, charged_out) = self.edge_charged;
-            crate::spend::ledger().edge_request(&self.spend_owner(), zone, (self.bytes_in.unwrap_or(0) + 512).saturating_sub(charged_in), (bytes_out + 512).saturating_sub(charged_out));
+            crate::usage::ledger().edge_request(&self.usage_owner(), zone, (self.bytes_in.unwrap_or(0) + 512).saturating_sub(charged_in), (bytes_out + 512).saturating_sub(charged_out));
         } else if let Some(meter) = &self.meter {
             // Headers aren't in either count; a few hundred bytes each way is near enough to share by.
-            meter.served(&self.spend_owner(), self.bytes_in.unwrap_or(0) + bytes_out + 512);
+            meter.served(&self.usage_owner(), self.bytes_in.unwrap_or(0) + bytes_out + 512);
         }
         if self.relayed {
-            let owner = crate::spend::Owner::new(&self.project, self.deployment.as_deref().unwrap_or_default(), &self.region);
-            crate::spend::ledger().tunnel_bytes(&owner, self.bytes_in.unwrap_or(0) + 512, self.bytes_out + 512);
+            let owner = crate::usage::Owner::new(&self.project, self.deployment.as_deref().unwrap_or_default(), &self.region);
+            crate::usage::ledger().tunnel_bytes(&owner, self.bytes_in.unwrap_or(0) + 512, self.bytes_out + 512);
         }
         let ms = |d: Duration| d.as_millis() as u64;
         let worker_ms = Some(self.worker_ms.load(Ordering::Relaxed)).filter(|&v| v != u64::MAX);
@@ -3555,7 +3555,7 @@ struct ImagePlan {
     /// The loop guard's mark of the request that asked (`loops.rs`).
     loop_mark: Option<String>,
     /// Whose image it is, for the optimizer's spend.
-    owner: crate::spend::Owner,
+    owner: crate::usage::Owner,
 }
 
 /// What a source request's access log line starts from: the client's request's.
@@ -3713,7 +3713,7 @@ async fn image(
         svg: config.config.dangerously_allow_svg,
         minimum_cache_ttl: config.config.minimum_cache_ttl,
         loop_mark: head.headers.get(crate::loops::HEADER).and_then(|v| v.to_str().ok()).map(str::to_owned),
-        owner: crate::spend::Owner::new(&target.project, &target.deployment.clone().unwrap_or_default(), crate::spend::ledger().region()),
+        owner: crate::usage::Owner::new(&target.project, &target.deployment.clone().unwrap_or_default(), crate::usage::ledger().region()),
     });
     let (made, state) = match optimizer.cached(&key).await {
         Some(found) if found.fresh(images::now()) => (Ok(found), "HIT"),
@@ -3965,12 +3965,6 @@ fn external_client(connect: Option<Duration>) -> Result<External, BoxError> {
     Ok(Client::builder(TokioExecutor::new()).pool_idle_timeout(Duration::from_secs(30)).build(connector))
 }
 
-/// A client for one connection at a time that may become something else (`link.rs`).
-pub fn http1_client() -> Result<Client<hyper_rustls::HttpsConnector<HttpConnector>, ProxyBody>, BoxError> {
-    let connector = hyper_rustls::HttpsConnectorBuilder::new().with_provider_and_platform_verifier(rustls::crypto::ring::default_provider())?.https_or_http().enable_http1().build();
-    Ok(Client::builder(TokioExecutor::new()).build(connector))
-}
-
 /// A rewrite elsewhere reaches the public internet only, as on Vercel: never this box (the
 /// tester's port, the instance metadata service whose credentials are the router's role), the
 /// VPC, or any other private network. A name is resolved here and only its public addresses are
@@ -4161,7 +4155,7 @@ fn take_kb(headers: &mut HeaderMap, name: &str) -> Option<u64> {
     headers.remove(name)?.to_str().ok()?.parse().ok()
 }
 
-/// A paused project's answer (spend protection, `budgets.rs`), never cached.
+/// A paused project's answer (manual suspension), never cached.
 fn paused_response(request: &HeaderMap, request_id: &str) -> Response<ResponseBody> {
     let mut response = error_page(request, request_id, StatusCode::SERVICE_UNAVAILABLE, "DEPLOYMENT_PAUSED", "This deployment is paused.", Icon::Paused);
     response.headers_mut().insert(hyper::header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
@@ -4886,7 +4880,7 @@ mod tests {
     /// (over HTTP/2 the host is the URI's), then with a 1,000-byte header, then a 1,000-character query.
     #[test]
     fn function_payload_limit_is_vercels() {
-        let host = "orbit-check-fw-sveltekit.vercel.app";
+        let host = "orbit-ci-check-fw-sveltekit.vercel.app";
         let curl = |length: u64, extra: &[(&'static str, String)]| {
             let mut h = HeaderMap::new();
             h.insert("user-agent", HeaderValue::from_static("curl/8.7.1"));
@@ -4909,7 +4903,7 @@ mod tests {
         largest(&format!("/api/env?q={}", "a".repeat(1000)), &[], 4_493_247);
         // A host header (HTTP/1.1) counts once.
         let mut with_host = curl(4_493_999, &[]);
-        with_host.insert(HOST, HeaderValue::from_static("orbit-check-fw-sveltekit.vercel.app"));
+        with_host.insert(HOST, HeaderValue::from_static("orbit-ci-check-fw-sveltekit.vercel.app"));
         assert_eq!(payload_head("/api/env", host, &with_host), payload_head("/api/env", host, &curl(4_493_999, &[])));
         // Vercel's documented 4.5 MB is about where a plain request ends up.
         assert!((4_490_000..4_500_000).contains(&max_body(payload_head("/", "a.example.com", &HeaderMap::new()))));
@@ -5458,102 +5452,18 @@ mod tests {
         std::fs::remove_dir_all(dir).ok();
     }
 
-    /// On a server connected to Orbit Cloud (`connected.rs`).
     #[tokio::test]
-    async fn clouds_visitors_reach_the_app_they_asked_for() {
-        use orbit_common::connected::{self as names, Connected, load_pass, new_key, pass, read_key};
-        let (private, public) = new_key();
-        let (own_key, own_public) = new_key();
-        let path = std::env::temp_dir().join(format!("orbit-connected-{}.json", orbit_common::random_hex(4)));
-        let mut routes = orbit_common::routes::Routes { connected: Some(Connected { server: "srv1".into(), keys: vec![public], command_keys: vec![own_public], ..Default::default() }), ..Default::default() };
-        routes.projects.entry("shop".into()).or_default().from_cloud = true;
-        for (project, id) in [("shop", "aaaa1111"), (orbit_common::install::DASHBOARD_PROJECT, "bbbb2222"), ("billing", "dddd4444")] {
-            let deployment = serde_json::json!({"project": project, "function": "f", "qualifier": "1", "max_inflight": 800, "tunnel_token": "t"});
-            routes.deployments.insert(id.into(), serde_json::from_value(deployment).unwrap());
-            routes.hosts.insert(format!("{project}.acme.test"), id.into());
-        }
-        std::fs::write(&path, serde_json::to_vec(&routes).unwrap()).unwrap();
-        let template = crate::pool::PoolConfig { on_server: true, max_inflight: 800, ..crate::pool::tests::single() };
-        let (_, dir) = crate::pool::tests::hanging_spawner();
-        let registry = Registry::new(Some(crate::registry::Source::File(path.clone())), crate::registry::Backend::Local(dir.join("hang.sh")), template, None, Some("acme.test".into()));
-        registry.refresh().await;
-        let pool = registry.resolve("shop.acme.test", false).await.unwrap().pool.unwrap();
-        let proxy = Arc::new(Proxy::new(registry, 1 << 20, 64 << 20, Geo::open(std::path::PathBuf::from("/nonexistent")), None));
-        let cloudflare: SocketAddr = "172.68.1.1:40000".parse().unwrap();
-        let pass = pass(&read_key(&private).unwrap(), "srv1", unix_now() + 100);
-        let visit = |app: &str, may_leave: bool| {
-            let request = Request::get("/a?b=1").header(HOST, "s-srv1.orbit.test").header("cookie", "orbit_theme=dark").header(names::PASS, &pass).header(names::APP, app);
-            let request = request.header(names::HOST, "www.shop.example").header(names::CLIENT, "203.0.113.9");
-            match may_leave {
-                true => request.header(names::MAY_LEAVE, "1").header(names::NEW, "1"),
-                false => request,
-            }.body(Empty::<Bytes>::new()).unwrap()
+    async fn a_vps_ignores_cloud_forwarding_even_if_present_in_a_route_table() {
+        use orbit_common::connected::{Connected, new_key};
+        let (_, public) = new_key();
+        let routes = orbit_common::routes::Routes {
+            connected: Some(Connected { server: "srv1".into(), keys: vec![public], ..Default::default() }),
+            ..Default::default()
         };
-        let ask = |request| on_one_connection(proxy.clone(), cloudflare, vec![request]);
-        // The app's first copy starts, and says what it was asked.
-        let first = tokio::spawn(ask(visit("shop", true)));
-        let preface = loop {
-            match crate::pool::tests::spawned(&pool).pop() {
-                Some(p) => break p,
-                None => crate::pool::tests::settle().await,
-            }
-        };
-        pool.claim(&preface.worker_id, &preface.token).unwrap();
-        let (client_io, server_io) = tokio::io::duplex(64 * 1024);
-        tokio::spawn(async move {
-            let service = hyper::service::service_fn(|req: Request<Incoming>| async move {
-                let text = |name: &str| header_values(req.headers(), name).join(",");
-                let ours = req.headers().keys().filter(|name| name.as_str().starts_with(names::PREFIX)).count();
-                let said = format!("{} {} {} {} {ours}", req.uri(), text("x-forwarded-for"), text("x-forwarded-host"), text("cookie"));
-                Ok::<_, Infallible>(Response::builder().header("x-said", said).header(names::SHARE, "999").header("set-cookie", "a=1; Domain=shop.example").body(Empty::<Bytes>::new()).unwrap())
-            });
-            let _ = hyper::server::conn::http2::Builder::new(TokioExecutor::new()).serve_connection(TokioIo::new(server_io), service).await;
-        });
-        let (sender, conn) = hyper::client::conn::http2::Builder::new(TokioExecutor::new()).handshake(TokioIo::new(client_io)).await.unwrap();
-        tokio::spawn(conn);
-        pool.register(&preface, sender, None);
-        let (status, headers) = first.await.unwrap().remove(0);
-        assert_eq!(status, 200);
-        assert_eq!(header_values(&headers, "x-said"), ["http://www.shop.example/a?b=1 203.0.113.9 www.shop.example orbit_theme=dark 0"]);
-        // The visitor's domain is the app's own, so its cookies are too.
-        assert_eq!((header_values(&headers, names::SHARE).join(","), header_values(&headers, "set-cookie").join(",")), ("0".into(), "a=1; Domain=shop.example".into()));
-        assert!(!headers.contains_key(names::REFUSED));
-
-        // It has no time: who can go elsewhere hears it at once, who can't waits for its turn.
-        crate::pool::tests::hold(&pool, 0);
-        let (status, headers) = ask(visit("shop", true)).await.remove(0);
-        assert_eq!((status.as_u16(), header_values(&headers, names::REFUSED).join(",")), (503, "busy".into()));
-        let waits = tokio::spawn(ask(visit("shop", false)));
-        tokio::time::sleep(Duration::from_millis(100)).await;
-        assert!(!waits.is_finished());
-        waits.abort();
-
-        // What isn't here, or is no visitor's business.
-        for app in ["gone", "shop/cccc3333", "billing", orbit_common::install::DASHBOARD_PROJECT] {
-            let (status, headers) = ask(visit(app, true)).await.remove(0);
-            assert_eq!((status.as_u16(), header_values(&headers, names::REFUSED).join(",")), (404, "unknown".into()), "{app}");
-        }
-        // Cloud's page asks how busy the server is, and gets no further with that.
-        let load = load_pass(&read_key(&own_key).unwrap(), "srv1", unix_now() + 100);
-        for (path, status) in [(names::LOAD, 200), ("/", 404), ("/api/v1/projects", 404)] {
-            let request = Request::get(path).header(HOST, "s-srv1.orbit.test").header(names::PASS, &load).header(names::APP, "shop").body(Empty::<Bytes>::new()).unwrap();
-            let (said, headers) = ask(request).await.remove(0);
-            assert_eq!((said.as_u16(), header_values(&headers, "content-type").join(",")), (status, "application/json".into()), "{path}");
-        }
-        // One visitor has so many requests here at once, and the rest of the world has its own.
-        let theirs: Vec<_> = std::iter::from_fn(|| proxy.shield.hold("203.0.113.9".parse().unwrap())).take(100_000).collect();
-        assert!((8..=4_096).contains(&theirs.len()), "{}", theirs.len());
-        let (status, headers) = ask(visit("shop", true)).await.remove(0);
-        assert_eq!((status.as_u16(), headers.contains_key(names::REFUSED)), (429, false), "nor is it sent to run elsewhere");
-        assert!(proxy.shield.hold("203.0.113.10".parse().unwrap()).is_some());
-        drop(theirs);
-        assert!(proxy.shield.hold("203.0.113.9".parse().unwrap()).is_some());
-        // Without the pass it's a request for a host that isn't here either.
-        let mut anybody = visit("shop", true);
-        anybody.headers_mut().insert(names::PASS, HeaderValue::from_static("9999999999.00"));
-        let (status, headers) = ask(anybody).await.remove(0);
-        assert_eq!((status.as_u16(), headers.contains_key(names::SHARE), headers.contains_key(names::REFUSED)), (404, false, false));
-        std::fs::remove_file(path).unwrap();
+        let registry = Registry::new(None, crate::registry::Backend::Local("/nonexistent".into()), crate::pool::tests::single(), None, Some("acme.test".into()));
+        registry.apply(routes);
+        assert!(!registry.cloud.is_edge("172.68.1.1".parse().unwrap()));
+        assert!(!registry.cloud.is_front(Some("s-srv1.orbit.test")));
     }
 
     /// A router started without `ORBIT_EDGE_CACHE` (a new one, a setting lost) marks every

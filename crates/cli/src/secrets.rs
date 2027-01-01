@@ -1,6 +1,6 @@
 //! Env var values: one SSM SecureString parameter per variable,
 //! `/orbit/env/<project>/<target>/<KEY>`, encrypted with the install's own KMS key
-//! (`alias/orbit-env`, from deploy/install/secrets.yaml). Project files keep only the names.
+//! (`alias/orbit-env`). Project files keep only the names.
 //! A value longer than a parameter holds (4 KB) is kept in pieces: `<KEY>`, then `<KEY>.1`,
 //! `<KEY>.2` … (no env var's name has a dot), joined again when read.
 //!

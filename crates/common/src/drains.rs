@@ -3,9 +3,9 @@
 //!
 //! A drain is kept on its project's routing entry (`ProjectRouting::drains`), so every router has
 //! it with the table. Its signing secret and its custom headers are KMS ciphertext under the
-//! install's own key (`KEY_ALIAS`, deploy/install/install-secrets.yaml), bound to the drain
+//! install's own key (`KEY_ALIAS`, deploy/server/setup.sh), bound to the drain
 //! ([`context`]): control encrypts them when they're set (the CLI's `drains.rs`), and only the
-//! routers' role may decrypt with that context (deploy/install/install-roles.yaml), so the table
+//! routers' role may decrypt with that context (deploy/server/setup.sh), so the table
 //! holds neither in the clear, and the dashboard, control, builds and apps can't open them.
 
 use serde::{Deserialize, Serialize};
@@ -128,7 +128,7 @@ pub fn context(drain: &str, part: &str) -> [(&'static str, String); 3] {
 /// writes it first. The bucket's lifecycle deletes it a day later (the installer's
 /// `bucket_rules`).
 pub fn test_key(drain: &str, test: &str) -> String {
-    format!("state/spend/drain-tests/{drain}/{test}.json")
+    format!("state/drain-tests/{drain}/{test}.json")
 }
 
 /// How a test went, as a router writes it.
@@ -394,7 +394,7 @@ mod tests {
         assert_eq!((v["type"].as_str(), v["format"].as_str()), (Some("analytics"), Some("ndjson")));
         assert!(v.get("gzip").is_none() && v.get("paused").is_none(), "defaults are left out");
         assert_eq!(serde_json::from_value::<Drain>(v).unwrap(), d);
-        assert_eq!(test_key("drn_1", "ab"), "state/spend/drain-tests/drn_1/ab.json");
+        assert_eq!(test_key("drn_1", "ab"), "state/drain-tests/drn_1/ab.json");
         // A field a newer orbit added is written back as it was.
         let newer = serde_json::json!({"id": d.id, "name": "x", "url": d.url, "secret": "c", "retry": {"max": 9}});
         let read: Drain = serde_json::from_value(newer.clone()).unwrap();

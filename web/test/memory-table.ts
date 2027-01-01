@@ -7,7 +7,10 @@
 
 import { DynamoDBClient, type AttributeValue } from '@aws-sdk/client-dynamodb'
 
-process.env.AWS_REGION ??= 'us-east-1'
+// No network calls are made. The SDK still requires explicit local configuration.
+process.env.AWS_ENDPOINT_URL = 'http://127.0.0.1:1'
+process.env.AWS_ACCESS_KEY_ID = 'mock-table'
+process.env.AWS_SECRET_ACCESS_KEY = 'mock-table'
 const { decodeItem, encodeItem } = await import('../src/server/web-table.ts')
 
 type Raw = Record<string, AttributeValue>

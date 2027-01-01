@@ -77,7 +77,7 @@ const SHARE_S = 10 * 365 * 86_400
 
 /** The install's signing key; on a laptop, ORBIT_PROTECTION_KEY (a PEM) may stand in. */
 const signingKey = cached(10 * 60_000, async (): Promise<KeyObject> => {
-  const pem = (!process.env.AWS_LAMBDA_FUNCTION_NAME && process.env.ORBIT_PROTECTION_KEY) || (await secret(KEY_PARAM))
+  const pem = process.env.ORBIT_PROTECTION_KEY || (await secret(KEY_PARAM))
   return createPrivateKey(pem.replace(/\\n/g, '\n'))
 })
 

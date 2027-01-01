@@ -10,7 +10,7 @@
 <h1 align="center">Orbit dashboard</h1>
 
 <p align="center">
-  The dashboard for <a href="https://github.com/ittking/orbit">orbit</a>, the open source Vercel and Netlify alternative that runs on your own AWS account or VPS
+  Manage your projects, team and resources on your own VPS with <a href="https://github.com/ittking/orbit">Orbit</a>.
 </p>
 
 <p align="center">
@@ -47,10 +47,10 @@ Everything you'd look for on a hosting platform, where you'd expect to find it:
 - **Web Analytics.** Visitors, pages, referrers and custom events, without cookies.
 - **Firewall.** Custom rules, rate limits, IP blocks, bot challenges and attack mode, with the traffic each one stopped.
 - **Domains, environment variables, cron jobs, queues, workflows and Git.** Everything a project needs to go live, including deploy hooks and per-branch domains.
-- **Usage and spend.** On AWS, what each project cost this month, item by item and day by day, and the budgets that pause a project when one is reached. On a server, what its processor, memory and disk are busy with.
+- **Resources.** Track CPU, memory, disk and project traffic on your VPS.
 - **Team.** GitHub sign-in, owners and members, notifications, email and webhooks.
 
-It also serves [orbit.oopc.cc](https://orbit.oopc.cc)'s landing page and docs (`src/site/`). They're off unless you turn them on, so your own dashboard never shows them.
+The same build serves the [public site](https://orbit.oopc.cc) and documentation when separate public and console origins are configured.
 
 <table>
   <tr>
@@ -59,35 +59,26 @@ It also serves [orbit.oopc.cc](https://orbit.oopc.cc)'s landing page and docs (`
   </tr>
   <tr>
     <td width="50%"><img src="public/screens/firewall.webp" alt="Firewall"></td>
-    <td width="50%"><img src="public/screens/usage.webp" alt="Usage"></td>
+    <td width="50%"><img src="public/screens/observability.webp" alt="Observability"></td>
   </tr>
 </table>
 
 ## Using it
 
-You don't need to build or host this repository yourself. `orbit install` sets the dashboard up along with the rest of orbit: on your server at `https://ADDRESS:4747` or at your domain, in your AWS account at `https://dashboard.<your-domain>`. Every orbit release includes it already built. Start with the [quickstart](https://github.com/ittking/orbit#quickstart).
+The [server installer](../docs/install.md) includes the dashboard. Use `sudo orbit sign-in` on your VPS to create a one-time sign-in link.
 
 ## Develop
 
 You need Node.js 24 or newer.
 
 ```bash
-npm install
-ORBIT_DATA=sample npm run dev    # http://localhost:3040, on sample data
-npm run typecheck
+npm ci
+npm run dev:vps
 ```
 
-`ORBIT_DATA=sample` runs every page on seeded sample data (the Acme team), so you need no AWS account to work on the interface. Without it, the dashboard reads a real orbit install: it needs AWS credentials for the install's account (an `aws login` session, or `ORBIT_AWS_PROFILE`), and your address allowed on the install's analytics box. [docs/design.md](docs/design.md) explains where each page's data comes from.
-
-To see the public site locally as well:
-
-```bash
-ORBIT_DATA=sample DASHBOARD_PUBLIC_SITE=127.0.0.1:3040 npm run dev
-```
-
-The site is then on `http://127.0.0.1:3040` and the dashboard on `http://localhost:3040`.
-
-To try your changes on a real install, deploy this folder as an Orbit project the way any site is deployed: `orbit deploy` builds it with Nitro and runs it on orbit's Node runtime. `deploy/aws/dashboard.sh` in the [orbit repository](https://github.com/ittking/orbit) does it with the role and settings the dashboard needs.
+Open the [dashboard](http://127.0.0.1:3041), [site](http://127.0.0.1:3042) or [documentation](http://127.0.0.1:3042/docs).
+The two development servers bind to loopback and use seeded sample data. Stop them with Ctrl+C.
+Run `npm run typecheck` and `npm test` before submitting changes.
 
 ## How it's built
 
@@ -98,12 +89,12 @@ TanStack Start (React 19, Vite, Nitro), Tailwind CSS 4 and shadcn/ui, with fonts
 | `src/routes/` | File routes. `_app.*` are team pages, `_app.projects.$project.*` a project's, `_app.settings.*` the team settings. |
 | `src/components/` | The pages' parts. `ui/` holds the shadcn/ui components. |
 | `src/lib/api.ts` | The server functions every page reads and every change goes through, with their input checks. |
-| `src/server/` | Server-only code: orbit's state in S3, ClickHouse queries, sign-in, the control function, GitHub webhooks. |
+| `src/server/` | Server-only code: local state and metrics queries, sign-in, the control function, GitHub webhooks. |
 | `src/lib/data/fixtures.ts`, `src/server/*sample*.ts` | The sample data. |
-| `src/site/` | apps.oopc.cc's landing page and docs. |
+| `src/site/` | orbit.oopc.cc's landing page and docs. |
 | `docs/design.md` | How the dashboard looks and works underneath, page by page. |
 
-The dashboard never changes anything in AWS itself. Reads go straight to AWS with a read-only role, or on a server to orbit's own store, which answers the same requests. Changes (promote, roll back, settings, env vars) go to orbit's control function, which checks who asked and does the work.
+Reads use the local Orbit store and logs. Mutations go through the control service, which checks permissions before changing a project.
 
 ## Contributing
 

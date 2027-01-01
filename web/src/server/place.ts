@@ -1,22 +1,44 @@
-/*
- * Where this dashboard's install runs: on AWS, or on a server of one's own. There its router starts
- * the dashboard with ORBIT_SERVER=1 and the server's own store as its AWS endpoint, so everything
- * that reads and writes state works as it does on AWS. What only AWS has (its regions, prices, the
- * machines routers run on) isn't there, and people can sign in without a GitHub App.
- */
-
+/** The dashboard only manages Orbit VPS installations. */
 import os from 'node:os'
+import { isIP } from 'node:net'
 
-export const onServer = process.env.ORBIT_SERVER === '1'
+export const isSample = process.env.ORBIT_DATA === 'sample'
+
+/** The store and logs bind to Orbit's host-side private address. Local development can use loopback. */
+export function isLocalServiceHost(host: string): boolean {
+  const name = host.toLowerCase().replace(/^\[|\]$/g, '')
+  return name === '198.18.0.1' || name === 'localhost' || name === '::1' || (isIP(name) === 4 && name.startsWith('127.'))
+}
+
+export function localStoreOrigin(raw = process.env.AWS_ENDPOINT_URL): string {
+  if (!raw) throw new Error('Orbit VPS storage is not configured. Set its local AWS_ENDPOINT_URL or run with ORBIT_DATA=sample.')
+  let url: URL
+  try {
+    url = new URL(raw)
+  } catch {
+    throw new Error('AWS_ENDPOINT_URL must name the local Orbit VPS store.')
+  }
+  if (
+    !['http:', 'https:'].includes(url.protocol) || !isLocalServiceHost(url.hostname) ||
+    url.username || url.password || url.pathname !== '/' || url.search || url.hash
+  ) throw new Error('AWS_ENDPOINT_URL must name the local Orbit VPS store.')
+  // Do not resolve a name supplied in /etc/hosts or DNS for this service.
+  if (url.hostname === 'localhost') url.hostname = '127.0.0.1'
+  return url.origin
+}
 
 const UPLOADS_PATH = '/_orbit/upload/'
 
-/**
- * Where this process itself sends a source, to the address control signed. On a server that's a path
- * at the dashboard's own address, which the router hands to the store (crates/router/src/uploads.rs);
- * the dashboard reaches the store by itself.
- */
-export const uploadAddress = (url: string) => (url.startsWith(UPLOADS_PATH) ? `${process.env.AWS_ENDPOINT_URL}/${url.slice(UPLOADS_PATH.length)}` : url)
+/** A VPS upload ticket is a router path. Send it directly to the same host's store. */
+export function uploadAddress(url: string): string {
+  if (isSample) throw new Error('Sample data has no uploads.')
+  if (!url.startsWith(UPLOADS_PATH)) throw new Error('Expected a local Orbit VPS upload ticket.')
+  const origin = localStoreOrigin()
+  const target = new URL(url, origin)
+  if (target.origin !== origin || !target.pathname.startsWith(UPLOADS_PATH)) throw new Error('Invalid Orbit VPS upload ticket.')
+  target.pathname = target.pathname.slice(UPLOADS_PATH.length - 1)
+  return target.toString()
+}
 
-/** The server this dashboard runs on: its memory, and its processors as the router counts them. */
+/** The server this dashboard runs on: its memory and processors. */
 export const serverSize = () => ({ memoryMb: Math.floor(os.totalmem() / 2 ** 20), processors: os.availableParallelism() })

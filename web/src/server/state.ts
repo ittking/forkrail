@@ -24,7 +24,7 @@ import { SKEW_DEFAULT_MAX_AGE_S, SKEW_ON_FOR_NEW_PROJECTS } from '../lib/skew.ts
 import { keepWarmView, type CacheStore, type KeepWarm, type KeepWarmSetting, type KeepWarmState, type NextBuild } from '../lib/next.ts'
 import { buildOf, readManifest } from './next-manifest.ts'
 import { busyAnswer, busyOf } from '../lib/busy.ts'
-import { onServer, serverSize } from './place.ts'
+import { serverSize } from './place.ts'
 import { appsDomain } from './site.ts'
 import { reached } from '../lib/ports.ts'
 
@@ -85,23 +85,10 @@ export type Routes = {
   address?: string
   ports?: Record<string, number>
   domains?: Record<string, RouteDomain>
-  /** Each project's own settings: here, its deployment protection (protection.ts), skew protection and spend (spend.ts). */
-  projects?: Record<string, { protection?: ProtectionSettings; skew?: RouteSkew; keep_warm?: KeepWarmSetting; spend?: RouteProjectSpend; analytics?: { enabled: boolean }; busy?: { priority?: string; wait_s?: number; overflow?: string } }>
+  /** Each project's own settings: here, its deployment protection (protection.ts), skew protection. */
+  projects?: Record<string, { protection?: ProtectionSettings; skew?: RouteSkew; keep_warm?: KeepWarmSetting; analytics?: { enabled: boolean }; busy?: { priority?: string; wait_s?: number; overflow?: string } }>
   /** The install's protection keys, the address browsers go to, and the default scope. */
   protection?: { keys?: string[]; login?: string; default?: ProtectionScope }
-  /** The install's monthly budget, in nano-dollars (crates/common/src/routes.rs `InstallSpend`): `auto` while it's the default that grows. */
-  spend?: { budget_n: number; auto?: boolean; stepped?: number }
-  /** On a server that's connected to Orbit Cloud: which one it is there, and Cloud's keys (cloud-command.ts). */
-  connected?: { server: string; command_keys?: string[] }
-}
-
-/** A project's budget and pause as the routing table keeps them (crates/common/src/routes.rs `ProjectSpend`). */
-type RouteProjectSpend = {
-  budget_n?: number
-  paused?: { at: string; reason: string; reserved?: number }
-  exempt?: boolean
-  /** The month's builds, which control counts (the routers' ledger doesn't see them): `month` is YYYYMM. */
-  builds?: { month: number; cost_n: number; counted?: string[] }
 }
 
 /** A project's skew protection as the routing table keeps it (crates/common/src/routes.rs `SkewProtection`). */
@@ -306,13 +293,8 @@ function runtimeOf(d?: { function?: string; runtime?: string; static?: string })
   return (d?.runtime || 'python3.13') as Project['runtime']
 }
 
-/** `addresses`: the install's public IPv4 addresses (its accelerator's), which a registered domain's A records name. */
-/**
- * The install's settings (crates/cli/src/state.rs). `memory_limits`: regions where the AWS account
- * lets a function have less memory than orbit asked for, with that limit in MB (new accounts
- * start at 512); taken off once AWS allows more.
- */
-type Settings = { base_domain: string; regions?: string[]; addresses?: string[]; memory_limits?: Record<string, number> }
+/** Local installation settings and addresses advertised by the VPS. */
+type Settings = { base_domain: string; regions?: string[]; addresses?: string[] }
 
 /** Deployments recorded before regions were take the install's home region, as its routers do. */
 const HOME = HOME_REGION
@@ -320,7 +302,7 @@ const HOME = HOME_REGION
 /* ── loaders, cached ─────────────────────────────────────────── */
 
 /** Development only, never read on Lambda: a routing table from a file (a local router's), for trying pages against it. */
-const ROUTES_FILE = process.env.AWS_LAMBDA_FUNCTION_NAME ? undefined : process.env.ORBIT_ROUTES_FILE
+const ROUTES_FILE = process.env.ORBIT_ROUTES_FILE
 const loadRoutes = async (): Promise<Routes> => {
   if (ROUTES_FILE) return JSON.parse(await (await import('node:fs/promises')).readFile(ROUTES_FILE, 'utf8')) as Routes
   return (await getJson<Routes>('state/routes.json')) ?? { deployments: {}, hosts: {} }
@@ -383,7 +365,7 @@ const inProgress = (s: DeployStatus) => s === 'queued' || s === 'building'
 /** A status as it reads now: one left in progress past any build's time has failed. */
 function statusAt(status: DeployStatus | undefined, since: string | undefined): DeployStatus {
   const s = status ?? 'ready'
-  const most = s === 'queued' && onServer ? LONGEST_WAIT_MS + STALE_MS : STALE_MS
+  const most = s === 'queued' ? LONGEST_WAIT_MS + STALE_MS : STALE_MS
   return inProgress(s) && since && Date.now() - ms(since) > most ? 'error' : s
 }
 
@@ -817,17 +799,8 @@ export async function functionSettings(project: string): Promise<FunctionSetting
     skew: skewOf(r, f),
     keepWarm: keepWarmOf(r, f.name),
     regions: regionSettings(f, rec, s),
-    memoryLimitMb: memoryLimit(s, f, rec),
-    ...(onServer ? { server: { copies: f.max_workers ?? null, diskGb: f.disk_gb ?? null, busy: busyOf(r.projects?.[project]?.busy), ...serverSize() } } : {}),
+    server: { copies: f.max_workers ?? null, diskGb: f.disk_gb ?? null, busy: busyOf(r.projects?.[project]?.busy), ...serverSize() },
   }
-}
-
-/** The account's memory limit where the project's functions run (the lowest, if several), or null when there's none. */
-function memoryLimit(s: Settings, f: ProjectFile, rec: DeploymentRecord | null): number | null {
-  const limits = s.memory_limits ?? {}
-  const where = f.regions?.length ? f.regions : rec?.function ? [rec.region ?? HOME, ...Object.keys(rec.replicas ?? {})] : [HOME]
-  const found = where.map((r) => limits[r]).filter((n): n is number => typeof n === 'number')
-  return found.length ? Math.min(...found) : null
 }
 
 /* ── domains and certificates ────────────────────────────────── */
@@ -837,7 +810,7 @@ const resolver = new dns.Resolver({ timeout: 2_500, tries: 2 })
 
 /**
  * The install's public addresses, which a registered domain's A records name:
- * the settings' (the accelerator's), else what the base domain's wildcard
+ * those in settings, else what the base domain's wildcard
  * resolves to (crates/cli/src/domains.rs, `addresses`). Not kept while none
  * are found, so the next ask looks again.
  */
@@ -1082,7 +1055,7 @@ const KICK_MS = 30_000
  */
 async function kick(domain: string, requested: number | null) {
   // A laptop's dev server reading the live state asks nothing of the install's own function by itself.
-  if (!process.env.AWS_LAMBDA_FUNCTION_NAME && !process.env.ORBIT_CONTROL_CMD) return
+  if (process.env.ORBIT_SERVER !== '1') return
   const now = Date.now()
   if ((kicked.get(domain) ?? 0) > now - KICK_MS || (requested ?? 0) > now - KICK_MS) return
   kicked.set(domain, now)
@@ -1260,7 +1233,9 @@ export async function projectSettings(project: string) {
     display_name: titleOf(f) ?? null,
     memory_mb: f.memory_mb ?? null,
     max_duration_s: f.max_duration_s ?? null,
-    ...(onServer ? { copies: f.max_workers ?? null, disk_gb: f.disk_gb ?? null, busy: busyAnswer(busyOf(r.projects?.[project]?.busy)) } : {}),
+    copies: f.max_workers ?? null,
+    disk_gb: f.disk_gb ?? null,
+    busy: busyAnswer(busyOf(r.projects?.[project]?.busy)),
     concurrent: f.fluid ?? null,
     // The same, under the name CLIs from before concurrent compute read.
     fluid: f.fluid ?? null,

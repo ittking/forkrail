@@ -11,6 +11,6 @@ export const TEAM = [
 ] as const
 
 export const TEAM_MORE = [
-  { to: '/usage', label: 'nav.usage', icon: ChartNoAxesColumn },
+  { to: '/infrastructure', label: 'nav.infrastructure', icon: ChartNoAxesColumn },
   { to: '/settings', label: 'nav.settings', icon: Settings },
 ] as const

@@ -17,7 +17,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#
 import { addMember, findGithubUser, invitePerson, newSignInLink, q, removeMember, setMemberRole } from '#/lib/api'
 import type { Member } from '#/lib/data/types'
 import { ago, useNow } from '#/lib/format'
-import { INSTALL, onServer, say } from '#/lib/place'
 import { SettingsSkeleton } from '#/components/skeletons'
 
 export const Route = createFileRoute('/_app/settings/members')({
@@ -66,7 +65,7 @@ function useRefresh() {
 }
 
 function Members() {
-  const { t: tr, i18n } = useTranslation()
+  const { t: tr } = useTranslation()
   const { data } = useSuspenseQuery(q.teamSettings())
   const now = useNow(data.now, 60_000)
   const [removing, setRemoving] = useState<Member | null>(null)
@@ -74,16 +73,12 @@ function Members() {
   return (
     <div className="flex flex-col gap-6">
       {data.manage ? (
-        onServer ? (
-          <AddToServer github={data.github} />
-        ) : (
-          <AddMember />
-        )
+        <AddToServer github={data.github} />
       ) : (
         <SettingCard
           title={tr('settings.members')}
-          description={onServer ? tr('settings.everyoneHereHasOneOfFour') : tr('settings.everyoneHereSignsInWithTheir')}
-          hint={data.stored ? tr('settings.anOwnerOfTheTeamAdds') : tr('settings.membersAreKeptInTheS', { v0: (i18n.language === 'zh-CN' ? (onServer ? '服务器' : '系统') : INSTALL) })}
+          description={tr('settings.everyoneHereHasOneOfFour')}
+          hint={data.stored ? tr('settings.anOwnerOfTheTeamAdds') : tr('settings.membersAreKeptInTheS', { v0: tr('settings.server') })}
         >
           <WhatRolesDo />
         </SettingCard>
@@ -343,9 +338,9 @@ function MemberRow({ m, now, manage, me, onRemove, onLink }: { m: Member; now: n
         </p>
       </div>
       {m.install && (
-        <span className="hidden items-center gap-1 text-xs text-muted-foreground sm:flex" title={tr('settings.oneOfTheSOwnersOnly', { v0: (i18n.language === 'zh-CN' ? (onServer ? '服务器' : '系统') : INSTALL), v1: say(tr('settings.awsAccount'), tr('settings.server')), v2: m.github })}>
+        <span className="hidden items-center gap-1 text-xs text-muted-foreground sm:flex" title={tr('settings.oneOfTheSOwnersOnly', { v0: tr('settings.server'), v1: tr('settings.server'), v2: m.github })}>
           <Lock className="size-3.5" />
-          {say(tr('settings.install'), tr('settings.server'))} {tr('settings.owner246')}
+          {tr('settings.server')} {tr('settings.owner246')}
         </span>
       )}
       {changeable ? (

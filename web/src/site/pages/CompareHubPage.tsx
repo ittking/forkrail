@@ -3,35 +3,24 @@ import { Link } from '#/site/router'
 import { ArrowRight } from 'lucide-react'
 import { Eyebrow, SectionIntro } from '#/site/landing/Ambient'
 import { FrameSection } from '#/site/landing/Frame'
-import { type SupportState } from '#/site/data/comparisons'
-import { Legend, Mark } from '#/site/pages/CompareDetailPage'
 import { cn } from '#/lib/utils'
 
-type Cell = SupportState | { text: string }
+type Cell = { text: string }
 
 /** The short version, all four side by side. */
 
 function CellView({ cell, ours }: { cell: Cell; ours: boolean }) {
-  if (typeof cell === 'string') return <Mark state={cell} />
   return <span className={cn('text-[14px]', ours ? 'font-medium text-foreground' : 'text-muted-foreground')}>{cell.text}</span>
 }
 
 export function CompareHubPage() {
   const { COMPARISONS } = useSiteContent()
   const tx = useSiteText()
-  const COLUMNS = ['orbit', 'Vercel', 'Netlify', tx('AWS on your own')] as const
-
-  const MATRIX: { question: string; cells: [Cell, Cell, Cell, Cell] }[] = [
-    { question: tx('Where do my apps run?'), cells: [{ text: tx('Your AWS') }, { text: tx('Vercel’s cloud') }, { text: tx('Netlify’s cloud') }, { text: tx('Your AWS') }] },
-    { question: tx('Who bills me?'), cells: [{ text: 'AWS' }, { text: 'Vercel' }, { text: 'Netlify' }, { text: 'AWS' }] },
-    { question: tx('Logs and secrets stay in my account'), cells: ['yes', 'no', 'no', 'yes'] },
-    { question: tx('Reads my vercel.json'), cells: ['yes', 'yes', 'no', 'no'] },
-    { question: tx('Several requests share one function'), cells: ['yes', 'yes', 'no', 'no'] },
-    { question: tx('Python APIs (FastAPI, Django, Flask)'), cells: ['yes', 'yes', 'no', 'partial'] },
-    { question: tx('A project pauses at its budget'), cells: ['yes', 'partial', 'partial', 'no'] },
-    { question: tx('Preview URL for every branch'), cells: ['yes', 'yes', 'yes', 'no'] },
-    { question: tx('No work to keep it running'), cells: ['yes', 'yes', 'yes', 'no'] },
-  ]
+  const COLUMNS = ['Orbit', ...COMPARISONS.map((item) => item.name)]
+  const MATRIX = COMPARISONS[0].facts.map((fact, index) => ({
+    question: fact.label,
+    cells: [{ text: fact.orbit }, ...COMPARISONS.map((item) => ({ text: item.facts[index].competitor }))],
+  }))
 
   return (
     <div>
@@ -41,7 +30,7 @@ export function CompareHubPage() {
           {tx("How orbit compares, in plain terms.")}
         </h1>
         <p className="mt-5 max-w-[62ch] text-base leading-relaxed text-muted-foreground sm:text-[17px]">
-          {tx("Where your code runs, who bills you, and what is built in. And when another option is the better pick.")}
+          {tx("Compare where your code runs, who operates the server and what each approach gives your team.")}
         </p>
       </FrameSection>
 
@@ -72,9 +61,6 @@ export function CompareHubPage() {
 
       <FrameSection>
         <SectionIntro eyebrow={tx("Side by side")} title={tx("The short version.")} />
-        <div className="mt-8">
-          <Legend />
-        </div>
       </FrameSection>
       <FrameSection inner="p-0">
         <div className="scroll-thin overflow-x-auto">

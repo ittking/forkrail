@@ -205,11 +205,11 @@ export function FrameworkGuidePage({ slug }: { slug?: string }) {
             {/* Quickstart CTA */}
             <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-md border border-border bg-card px-5 py-4">
               <div className="text-xs text-muted-foreground">
-                {tx('Ready to deploy your {name} project inside your own AWS account?').replace('{name}', guide.name)}
+                {tx('Ready to deploy your {name} project to your VPS?').replace('{name}', guide.name)}
               </div>
               <Button asChild size="sm">
-                <Link to="/docs/quickstart">
-                  {tx("Quickstart")}
+                <Link to="/docs/server">
+                  {tx("VPS setup guide")}
                   <ArrowRight className="size-3.5" />
                 </Link>
               </Button>

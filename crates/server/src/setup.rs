@@ -12,7 +12,7 @@ use orbit_cli::deploy::Ctx;
 use orbit_cli::state::{DeploymentRecord, ROUTES_KEY, Settings};
 use orbit_cli::table::{Mode, StoreConfig};
 use orbit_common::files::TOKEN_KEY_PARAM;
-use orbit_common::install::{BY_KIND_INDEX, BY_PROJECT_INDEX, CHALLENGE_KEY_PARAM, DEPLOYMENTS_PREFIX, EVENTS_QUEUE, PEER_KEY_PARAM, SETTINGS_KEY, SPEND_QUEUE, STATE_TABLE, STORE_KEY, WEB_TABLE};
+use orbit_common::install::{BY_KIND_INDEX, BY_PROJECT_INDEX, CHALLENGE_KEY_PARAM, DEPLOYMENTS_PREFIX, EVENTS_QUEUE, PEER_KEY_PARAM, SETTINGS_KEY, STATE_TABLE, STORE_KEY, WEB_TABLE};
 use orbit_common::routes::Routes;
 use orbit_common::install::{DASHBOARD_PROJECT, ServerDomains};
 use orbit_common::{codecache, queue, schedules};
@@ -40,11 +40,10 @@ const NUMBER: &str = "uid";
 
 /// A queue: how long it keeps a message, how long one is hidden once read (seconds), and after how
 /// many reads it goes to `<name>-dead`.
-const QUEUES: [(&str, u32, u32, Option<u32>); 5] = [
+const QUEUES: [(&str, u32, u32, Option<u32>); 4] = [
     (queue::LINE, 1_209_600, 300, None),
     (schedules::QUEUE, 86_400, 30, None),
     (EVENTS_QUEUE, 172_800, 540, Some(5)),
-    (SPEND_QUEUE, 345_600, 960, Some(5)),
     (codecache::QUEUE, 3_600, 960, None),
 ];
 

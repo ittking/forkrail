@@ -4,8 +4,7 @@
 //! and its output is shown as it comes.
 //!
 //! `ssh` is the computer's own, so keys, agents, `~/.ssh/config` and its questions work as always.
-//! Nothing here reads a key or a password. The setup page does the same with the pieces below
-//! (server_setup.rs).
+//! Nothing here reads a key or a password.
 
 use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
@@ -17,7 +16,6 @@ use anyhow::{Context, Result, anyhow, bail};
 use orbit_common::install::{APPS_DOMAIN_ENV, CONSOLE_ORIGIN_ENV, PUBLIC_ORIGIN_ENV};
 use tokio::process::Command;
 
-use crate::askpass::Asker;
 use crate::install::{download, valid_domain};
 use crate::package::TempDir;
 
@@ -36,8 +34,6 @@ pub struct Options {
     pub release: Option<PathBuf>,
     /// For a server that another one's apps move to (server_move.rs): nothing to open there yet.
     pub for_move: bool,
-    /// A code from Orbit Cloud, which the server is connected to afterwards.
-    pub cloud: Option<String>,
 }
 
 /// Whether `server` is a name for `ssh` and nothing else: it's an argument of its own there, and
@@ -53,10 +49,6 @@ pub(crate) struct Ssh<'a> {
     pub(crate) shared: TempDir,
     /// The server has answered over it: a failure after that isn't about signing in.
     made: AtomicBool,
-    /// Who answers what it asks, when that isn't the terminal.
-    asker: Option<Asker>,
-    /// Where its sshd listens, when that isn't what ssh takes by itself.
-    port: Option<u16>,
 }
 
 impl<'a> Ssh<'a> {
@@ -64,14 +56,7 @@ impl<'a> Ssh<'a> {
         if !valid_server(server) {
             bail!("{server:?} isn't a server ssh can go to: say USER@ADDRESS, such as root@203.0.113.7");
         }
-        Ok(Self { server, shared: private_folder()?, made: AtomicBool::new(false), asker: None, port: None })
-    }
-
-    /// The same at `port`, with `asker` for its questions.
-    pub(crate) fn asking(server: &'a str, port: Option<u16>, asker: &Asker) -> Result<Self> {
-        let mut ssh = Self::new(server)?;
-        (ssh.port, ssh.asker) = (port, Some(asker.clone()));
-        Ok(ssh)
+        Ok(Self { server, shared: private_folder()?, made: AtomicBool::new(false) })
     }
 
     /// It got there.
@@ -86,19 +71,9 @@ impl<'a> Ssh<'a> {
     /// The same, with `options` of ssh's own: they go before the server's name.
     pub(crate) fn command_with(&self, terminal: bool, options: &[&str]) -> Command {
         let mut ssh = Command::new("ssh");
-        if let Some(asker) = &self.asker {
-            asker.answers(&mut ssh);
-            // The page says when nothing answers; it doesn't wait for minutes.
-            ssh.args(["-o", "ConnectTimeout=15"]);
-        }
-        if let Some(port) = self.port {
-            ssh.args(["-p", &port.to_string()]);
-        }
         // Windows' own has no shared connections.
         if cfg!(unix) {
-            // Somebody at the page may take a while over what it shows.
-            let kept = if self.asker.is_some() { "ControlPersist=1800" } else { "ControlPersist=60" };
-            ssh.arg("-o").arg(format!("ControlPath={}", self.shared.path().join("ssh").display())).args(["-o", "ControlMaster=auto", "-o", kept]);
+            ssh.arg("-o").arg(format!("ControlPath={}", self.shared.path().join("ssh").display())).args(["-o", "ControlMaster=auto", "-o", "ControlPersist=60"]);
         }
         ssh.args(["-o", "ServerAliveInterval=15"]).arg(if terminal { "-t" } else { "-T" }).args(options).args(["--", self.server]);
         ssh
@@ -117,35 +92,6 @@ impl<'a> Ssh<'a> {
             bail!("{}: ssh ended with {}", self.server, out.status);
         }
         Ok(String::from_utf8_lossy(&out.stdout).trim().to_owned())
-    }
-}
-
-impl Ssh<'_> {
-    /// Run `script` there while this ends, without a word and for a few seconds at most. Only over the
-    /// connection that's there: nobody is asked for anything any more.
-    pub(crate) fn last(&self, script: &str) {
-        if !cfg!(unix) || !self.made.load(Ordering::Relaxed) {
-            return;
-        }
-        let path = self.shared.path().join("ssh");
-        let run = std::process::Command::new("ssh")
-            .arg("-o")
-            .arg(format!("ControlPath={}", path.display()))
-            .args(["-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "--", self.server, script])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn();
-        let Ok(mut run) = run else { return };
-        let until = std::time::Instant::now() + Duration::from_secs(5);
-        while matches!(run.try_wait(), Ok(None)) {
-            if std::time::Instant::now() > until {
-                let _ = run.kill();
-                let _ = run.wait();
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
     }
 }
 
@@ -200,7 +146,6 @@ pub(crate) fn script(o: &Options, folder: &str, told: impl Fn(&str) -> Option<St
     if o.for_move {
         vars.push("ORBIT_FOR_MOVE=1".to_owned());
     }
-    vars.extend(o.cloud.as_ref().filter(|_| !o.check_only).map(|code| format!("ORBIT_CLOUD={code}")));
     let vars: Vec<String> = vars.iter().map(|v| word(v)).collect();
     format!("env {} sh {}", vars.join(" "), word(&format!("{folder}/install.sh")))
 }
@@ -212,11 +157,6 @@ fn command(o: &Options, folder: &str, told: impl Fn(&str) -> Option<String>) -> 
     format!("if [ \"$(id -u)\" = 0 ]; then {run}; else sudo {run}; fi; ended=$?; rm -rf {}; exit $ended", word(folder))
 }
 
-/// Whether `code` can be one of Orbit Cloud's for a server: which one, and its secret.
-pub fn whole_code(code: &str) -> bool {
-    code.split_once('-').is_some_and(|(server, secret)| server.starts_with("srv") && secret.len() >= 32 && code.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'))
-}
-
 /// Whether what was asked for makes sense, before anybody goes anywhere.
 fn sensible(o: &Options) -> Result<()> {
     if let Some(domain) = o.domain.as_deref().filter(|d| !valid_domain(d) && *d != NO_DOMAIN) {
@@ -224,9 +164,6 @@ fn sensible(o: &Options) -> Result<()> {
     }
     if let Some(release) = o.release.as_deref().filter(|r| !r.is_file()) {
         bail!("{} isn't a release's file (orbit-server-linux-….tar.gz)", release.display());
-    }
-    if o.cloud.as_deref().is_some_and(|code| !whole_code(code)) {
-        bail!("that isn't a whole code: copy the command from Orbit Cloud again");
     }
     Ok(())
 }
@@ -399,19 +336,15 @@ mod tests {
 
     #[test]
     fn what_runs_there_says_the_version_and_only_what_was_asked() {
-        let mut o = Options { server: "a".into(), domain: None, check_only: true, release: Some("/x".into()), for_move: false, cloud: Some(format!("srv0123456789abcdef-{}", "ab".repeat(20))) };
+        let mut o = Options { server: "a".into(), domain: None, check_only: true, release: Some("/x".into()), for_move: false };
         let checks = command(&o, "/var/tmp/orbit-ssh.abc", |_| None);
-        assert!(checks.contains(&format!("'ORBIT_VERSION={}'", download::version())) && checks.contains("'ORBIT_CHECK=1'") && !checks.contains("RELEASE") && !checks.contains("CLOUD"));
+        assert!(checks.contains(&format!("'ORBIT_VERSION={}'", download::version())) && checks.contains("'ORBIT_CHECK=1'") && !checks.contains("RELEASE"));
         assert!(!checks.contains("BASE_DOMAIN"), "the server keeps its own");
         o.check_only = false;
         o.domain = Some("apps.example.com".into());
         let whole = command(&o, "/var/tmp/orbit-ssh.abc", |name| (name == "ORBIT_ADDRESS").then(|| "203.0.113.7".to_owned()));
         assert!(whole.contains("'ORBIT_ADDRESS=203.0.113.7'") && !whole.contains("STAGING"), "{whole}");
         assert!(whole.contains("'ORBIT_BASE_DOMAIN=apps.example.com'") && whole.contains("'ORBIT_SERVER_RELEASE=/var/tmp/orbit-ssh.abc/release.tar.gz'"));
-        assert!(whole.contains("'ORBIT_CLOUD=srv0123456789abcdef-abab") && sensible(&Options { release: None, ..o }).is_ok());
-        for code in ["", "srv0123456789abcdef", "srv0123456789abcdef-ab", "srv0123456789abcdef-$(reboot)$(reboot)$(reboot)$(reboot)"] {
-            assert!(!whole_code(code), "{code}");
-        }
         assert_eq!(word("a'b"), r"'a'\''b'");
     }
 }

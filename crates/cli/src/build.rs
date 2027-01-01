@@ -399,8 +399,7 @@ pub fn build(dir: &Path, request: &Request, opts: &Options, out: &Path, log: &dy
         }
     }
     if let Some(version) = &spec.version {
-        let on = if crate::place::on_server() { String::new() } else { format!(", on Lambda's {}", version.runtime) };
-        log.info(&format!("{}{on}", version.describe(spec.language.name())));
+        log.info(&format!("{}", version.describe(spec.language.name())));
     }
     // For the record only: the framework an API is written with (a site's is the one that builds
     // it), who is deploying, and the commit the folder is at.
@@ -420,7 +419,7 @@ pub fn build(dir: &Path, request: &Request, opts: &Options, out: &Path, log: &dy
         ignore_step(dir, command, &env, log)?;
     }
     // The folder as it is before anything builds in it. A orbit release's dashboard is built
-    // without it (`ORBIT_NO_SOURCE=1`, deploy/aws/bundle.sh): that build is published for anyone
+    // without it (`ORBIT_NO_SOURCE=1`): that build is published for anyone
     // to download, and the source isn't.
     let kept_source = if std::env::var_os("ORBIT_NO_SOURCE").is_some_and(|v| v == "1") { None } else { source::keep(dir, out, log)? };
 

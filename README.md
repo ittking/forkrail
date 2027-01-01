@@ -1,6 +1,6 @@
 # OOPC Orbit
 
-Orbit 是在自有服务器上构建和部署 Web 应用的开源工具。用 `orbit` CLI 提交预览和发布生产版本，在管理后台查看部署、构建日志和应用日志。本文面向 Orbit 1.0.0，首发支持 **Ubuntu 24.04 x86_64**。
+Orbit 是面向个人、团队和公司的开源 VPS 项目管理平台。用一台 VPS 部署多个应用，统一管理域名、证书、成员权限、日志和备份。资源页展示实际使用量，无需云账号或订阅。当前支持 **Ubuntu 24.04 x86_64**。
 
 [官网](https://orbit.oopc.cc) · [管理后台](https://console.orbit.oopc.cc) · [安装说明](docs/install.md) · [部署指南](docs/deploying.md) · [English quickstart](#english-quickstart)
 
@@ -40,7 +40,7 @@ Orbit 是在自有服务器上构建和部署 Web 应用的开源工具。用 `o
 
 ## English quickstart
 
-OOPC Orbit builds and deploys web apps on your own server. The Orbit 1.0.0 release targets **Ubuntu 24.04 x86_64**. To set up a fresh instance, follow the [installation guide](docs/install.md#install-in-english) and use the server installer at [`/server`](https://orbit.oopc.cc/server). If you already have access to an Orbit instance, run these commands in your app directory.
+Orbit is a self-hosted platform for personal and team projects on a VPS. Manage deployments, domains, logs, backups and resource usage from a single dashboard. The server targets **Ubuntu 24.04 x86_64**. To set up a fresh instance, follow the [installation guide](docs/install.md#install-in-english) and use the server installer at [`/server`](https://orbit.oopc.cc/server). If you already have access to an Orbit instance, run these commands in your app directory.
 
 ```sh
 curl -fsSL https://orbit.oopc.cc/install | sh

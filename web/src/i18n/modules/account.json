@@ -223,46 +223,6 @@
     "The routers' own limits started refusing an address that floods them.",
     "路由器已触发限流，开始拒绝发送大量请求的地址。"
   ],
-  "notifyLabel_budget_reached": [
-    "Budget thresholds",
-    "达到预算阈值"
-  ],
-  "notifyHint_budget_reached": [
-    "The team budget or a project's own reached 50%, 75% or 100%.",
-    "团队或某个项目的支出达到预算的 50%、75% 或 100%。"
-  ],
-  "notifyLabel_project_paused": [
-    "Projects paused",
-    "项目已暂停"
-  ],
-  "notifyHint_project_paused": [
-    "The projects were paused when their budget was reached. They won’t run or serve content until resumed.",
-    "达到预算后，相关项目会暂停。恢复前，项目不会运行，也不会提供内容。"
-  ],
-  "notifyLabel_spend_fast": [
-    "Fast spending",
-    "支出增长过快"
-  ],
-  "notifyHint_spend_fast": [
-    "A project spent more than a tenth of its monthly budget in an hour. Nothing is paused for it.",
-    "某个项目在一小时内花费了月度预算的十分之一以上。此情况不会触发暂停。"
-  ],
-  "notifyLabel_spend_blind": [
-    "Spend can't be read",
-    "无法读取支出"
-  ],
-  "notifyHint_spend_blind": [
-    "A router can't read the month's spend and counts its own twice over meanwhile, so a project may pause early.",
-    "路由器无法读取当月支出，暂时将自身支出按两倍计入，因此项目可能提前暂停。"
-  ],
-  "notifyLabel_budget_raised": [
-    "Default budget raised",
-    "默认预算已提高"
-  ],
-  "notifyHint_budget_raised": [
-    "The default monthly budget took its step up for the next month (it grows while nobody sets one).",
-    "下个月的默认月度预算已提高。若未设置预算，默认预算会自动增长。"
-  ],
   "notifyLabel_server_full": [
     "Server’s disk nearly full",
     "服务器磁盘即将用满"
@@ -544,8 +504,8 @@
     "演示数据"
   ],
   "demoDescription": [
-    "Show this dashboard to others while keeping its real names private. Project names, domains, addresses, people and repositories use the same made-up names each time, including in the address bar and tab titles. Requests, latency, errors, spend and analytics stay real.",
-    "向他人展示控制台时隐藏真实名称。项目名称、域名、地址、人员和仓库都会使用固定的虚构名称，地址栏和标签页标题也会替换。请求、延迟、错误、支出和分析数据仍是真实数据。"
+    "Show this dashboard to others while keeping its real names private. Project names, domains, addresses, people and repositories use the same made-up names each time, including in the address bar and tab titles. Requests, latency, errors and analytics stay real.",
+    "向他人展示控制台时隐藏真实名称。项目名称、域名、地址、人员和仓库都会使用固定的虚构名称，地址栏和标签页标题也会替换。请求、延迟、错误和分析数据仍是真实数据。"
   ],
   "demoPersistence": [
     "Set for this browser. It stays on through reloads and new tabs until you turn it off here, with the tag in the top bar, or with H.",

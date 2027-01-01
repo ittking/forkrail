@@ -10,7 +10,7 @@ import type { UpdateRun, UpdatesView } from '../src/lib/updates.ts'
 const { STALE_MS, topbarUpdate } = await import('../src/lib/updates.ts')
 
 const now = 1_800_000_000_000
-const latest = { version: '0.3.0', notes: [], monthlyUsd: 55, checkedAt: now - 3_600_000 }
+const latest = { version: '0.3.0', notes: [], checkedAt: now - 3_600_000 }
 const view = (over: Partial<UpdatesView> = {}): UpdatesView => ({ now, version: '0.2.0', latest, newer: true, upgrader: true, owner: true, ...over })
 const run = (over: Partial<UpdateRun> = {}): UpdateRun => ({ id: 'r1', op: 'upgrade', from: '0.2.0', to: '0.3.0', state: 'running', by: 'octocat', place: 'account', startedAt: now - 60_000, beatAt: now - 5_000, steps: [], ...over })
 

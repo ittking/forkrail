@@ -128,7 +128,7 @@ export type WebStats = {
   range: WebRange
   env: WebEnv
   bucketMs: number
-  /** False where this install's ClickHouse has no `web_events` table yet (deploy/aws/clickhouse/schema.sql). */
+  /** False where this install's ClickHouse has no `web_events` table yet (crates/logs/src/schema.sql). */
   recorded: boolean
   /** When the project's first page view or event came in; null if none ever has, for the setup guide. */
   first: number | null

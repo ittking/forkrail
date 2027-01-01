@@ -1,9 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 
-import { GITHUB } from '#/components/logos'
 import { cookie, detect, preference, type Locale } from '#/i18n/detect'
 import createMessages from '#/i18n/modules/create.json'
-import { onServer } from '#/lib/place'
 
 /**
  * Where the routers send a browser that may not open a protected deployment
@@ -20,7 +18,6 @@ function back(location: string) {
   return new Response(null, { status: 303, headers: { location, 'cache-control': 'no-store' } })
 }
 
-const GITHUB_ICON = `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="${GITHUB}"/></svg>`
 // orbit's logo, as in components/common.tsx: its squares only, in the text's colour, beside the name.
 const MARK = '<svg class="logo" viewBox="0 0 96.9 96.9" fill="currentColor" aria-hidden="true"><rect x="0" y="0" width="20.76" height="20.76" rx="4.04"/><rect x="25.38" y="0" width="20.76" height="20.76" rx="4.04"/><rect x="50.76" y="0" width="20.76" height="20.76" rx="4.04"/><rect x="76.14" y="0" width="20.76" height="20.76" rx="4.04"/><rect x="0" y="25.38" width="20.76" height="20.76" rx="4.04"/><rect x="25.38" y="25.38" width="20.76" height="20.76" rx="4.04"/><rect x="76.14" y="25.38" width="20.76" height="20.76" rx="4.04"/><rect x="0" y="50.76" width="20.76" height="20.76" rx="4.04"/><rect x="50.76" y="50.76" width="20.76" height="20.76" rx="4.04"/><rect x="0" y="76.14" width="20.76" height="20.76" rx="4.04"/><rect x="76.14" y="76.14" width="20.76" height="20.76" rx="4.04"/></svg>'
 
@@ -97,8 +94,8 @@ async function answer(request: Request, locale: Locale): Promise<Response> {
   // Nothing to sign in to here: open, or kept to trusted addresses (which no sign-in changes).
   if (!access.auth) return back(there)
   if (!access.ready) {
-    const command = onServer ? 'orbit upgrade' : 'orbit --aws protection setup'
-    return page(locale, `<h1>${t('protectionNotReady')}</h1><p>${t(onServer ? 'protectionNeedKeyServer' : 'protectionNeedKeyAws', { command: `<code>${command}</code>` })}</p>`, 503)
+    const command = 'orbit upgrade'
+    return page(locale, `<h1>${t('protectionNotReady')}</h1><p>${t('protectionNeedKeyServer', { command: `<code>${command}</code>` })}</p>`, 503)
   }
   // Access works only in the browser that began the sign-in at the deployment: without its nonce's
   // hash (an old link, a bookmark) there's nothing to tie a token to, so it starts over there. A
@@ -125,14 +122,10 @@ async function answer(request: Request, locale: Locale): Promise<Response> {
 
   const self = `/protection?host=${encodeURIComponent(access.host)}&path=${encodeURIComponent(path)}&nh=${nh}`
   const hasPassword = access.passwordVersion !== null
-  const signIn = hasPassword
-    ? (onServer ? 'protectionSignInOrPassword' : 'protectionGithubOrPassword')
-    : (onServer ? 'protectionServerOnly' : 'protectionGithubOnly')
+  const signIn = hasPassword ? 'protectionSignInOrPassword' : 'protectionServerOnly'
   const ways = access.members ? signIn : hasPassword ? 'protectionEnterPassword' : 'protectionPrivate'
   const parts = [`${LOCK}<h1>${t('protectionSignInTitle')}</h1><p>${t(ways)}</p>${hostChip(access.at)}`]
-  // Straight to GitHub: the dashboard's own sign-in page would be one more step saying the same.
-  // A server may have no GitHub App: its page has the ways there are.
-  if (access.members) parts.push(onServer ? `<a class="button" href="/sign-in?next=${encodeURIComponent(self)}">${t('protectionSignIn')}</a>` : `<a class="button" href="/auth/github?next=${encodeURIComponent(self)}">${GITHUB_ICON}${t('protectionContinueGithub')}</a>`)
+  if (access.members) parts.push(`<a class="button" href="/sign-in?next=${encodeURIComponent(self)}">${t('protectionSignIn')}</a>`)
   if (access.passwordVersion !== null) {
     if (access.members) parts.push(`<div class="or">${t('protectionOr')}</div>`)
     parts.push(`<form method="post" action="/protection"><input type="hidden" name="host" value="${escape(access.host)}"><input type="hidden" name="path" value="${escape(path)}"><input type="hidden" name="nh" value="${nh}">

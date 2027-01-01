@@ -2,849 +2,392 @@ import type { DocPage } from './types'
 
 export const GET_STARTED_PAGES: DocPage[] = [
   {
-    slug: 'introduction',
-    category: 'Get started',
-    title: 'Introduction',
-    seoTitle: 'Self-hosted Vercel alternative on your AWS',
-    summary:
-      'orbit is a free, open-source hosting platform for websites and APIs. You install it in your own AWS account, and it works the way Vercel works: push code, get a preview URL, ship to production, roll back in seconds.',
-    description:
-      'Learn how orbit deploys websites and APIs into your own AWS account with git previews, instant rollbacks, custom domains, logs, a firewall and spend limits.',
-    sections: [
+    "slug": "introduction",
+    "category": "Get started",
+    "title": "Introduction",
+    "summary": "Orbit is an open-source platform for deploying websites and APIs to your own Linux VPS. Push a branch for a preview, ship to production, and roll back from the dashboard or CLI.",
+    "description": "Learn how to self-host Orbit on a VPS and use Git deployments, custom domains, logs, resource monitoring and backups.",
+    "sections": [
       {
-        id: 'what-it-is',
-        title: 'What orbit is',
-        blocks: [
+        "id": "what-it-is",
+        "title": "What Orbit is",
+        "blocks": [
           {
-            type: 'p',
-            text: 'orbit is a complete hosting platform that runs inside an AWS account you own. One command sets it up. After that your team gets the workflow it already knows from Vercel: connect a GitHub repository, push a branch to get a preview URL, merge to deploy production, and roll back any release instantly.',
+            "type": "p",
+            "text": "Orbit runs the router, dashboard, build service and application processes on a Linux server you manage. It serves static files and runs dynamic apps in isolated Linux services."
           },
           {
-            type: 'p',
-            text: 'It reads the configuration you already have. `vercel.json` (redirects, rewrites, headers, crons, functions, images) works as it is, and frameworks build through their own Vercel adapters, so most projects move without a code change.',
-          },
-          {
-            type: 'p',
-            text: 'It also runs on [a server of your own](/docs/server), any VPS with Ubuntu or Debian, with no AWS account. Deploys, domains, logs and the rest work the same there. What these pages say about Lambda, S3 and the AWS bill is about AWS.',
-          },
-          {
-            type: 'list',
-            items: [
-              '**Open source and free.** orbit is Apache-2.0 licensed. There is no orbit bill, no seat price and no usage tier. The source is on [GitHub](https://github.com/ittking/orbit).',
-              '**Your account, your bill.** Functions, files, logs and secrets stay in your AWS account. AWS bills you directly at its own prices, and your AWS credits and discounts apply. See [Pricing and costs](/docs/pricing).',
-              '**Production-ready building blocks.** Requests go through orbit’s own router, functions run on AWS Lambda, static files are served from S3, and logs land in ClickHouse, all in your account.',
-            ],
-          },
-          {
-            type: 'callout',
-            tone: 'note',
-            title: 'Public beta',
-            body: 'Orbit releases are published on GitHub at `github.com/ittking/orbit`. See the [Quickstart](/docs/quickstart) to install it.',
-          },
-        ],
+            "type": "p",
+            "text": "Orbit is licensed under Apache-2.0. The source and release downloads are on [GitHub](https://github.com/ittking/orbit). You administer the VPS, DNS and backups."
+          }
+        ]
       },
       {
-        id: 'features',
-        title: 'What you get',
-        blocks: [
+        "id": "features",
+        "title": "What you can do",
+        "blocks": [
           {
-            type: 'table',
-            headers: ['Feature', 'What it does'],
-            rows: [
-              ['[Git deploys](/docs/deploy-from-github)', 'Every push builds. Branches get preview URLs, the production branch goes live, pull requests get a status comment.'],
-              ['[CLI deploys](/docs/deploy)', '`orbit deploy` uploads a folder and builds it in your account. `--prod` ships it.'],
-              ['[Coding agents](/docs/agents)', 'Claude Code, Codex and Cursor deploy, read logs and roll back through `orbit mcp`, as you and within your budget.'],
-              ['[Instant rollback](/docs/deployments-and-rollbacks)', 'Every deployment keeps its own URL and Lambda version. Rolling back moves production in about five seconds, with no rebuild.'],
-              ['[Frameworks](/docs/frameworks)', 'SvelteKit, Astro, Nuxt, TanStack Start, React Router, Remix, static sites, and Next.js.'],
-              ['[APIs](/docs/languages)', 'Python (FastAPI, Flask, Django), Node.js (Express, Hono, Fastify, NestJS), Go and Rust.'],
-              ['[Concurrent compute](/docs/concurrent-compute)', 'Many requests share one warm worker, so I/O-bound APIs pay for one environment instead of ten.'],
-              ['[Domains](/docs/domains)', 'Custom domains, apex and wildcard domains, automatic Let’s Encrypt certificates, redirects and branch domains.'],
-              ['[Firewall](/docs/firewall)', 'Custom rules, IP blocks, rate limits, bot challenges and Attack Mode, in front of every deployment.'],
-              ['[Logs](/docs/logs-and-observability)', 'Every request and every line your app prints, searchable, with latency, cold starts and outgoing calls.'],
-              ['[Spend limits](/docs/spend-budgets)', 'Monthly budgets that pause a project within about a second of being reached.'],
-            ],
-          },
-        ],
+            "type": "list",
+            "items": [
+              "[Deploy from GitHub](/docs/deploy-from-github): builds on push, preview URLs for branches and production from the configured branch.",
+              "[Configure builds and routes](/docs/vercel-json) in `vercel.json`, and [attach custom domains](/docs/domains).",
+              "[Inspect requests and VPS resources](/docs/logs-and-observability) and [prepare backups](/docs/server-care#backups)."
+            ]
+          }
+        ]
       },
       {
-        id: 'how-it-fits',
-        title: 'How the pieces fit',
-        blocks: [
+        "id": "how-it-fits",
+        "title": "How the pieces fit",
+        "blocks": [
           {
-            type: 'p',
-            text: 'A visitor’s request reaches a orbit **router**, a small EC2 server in your account. The router checks the firewall, serves static files and cached pages itself, and sends everything else to your app’s **function** on AWS Lambda. Builds run in a **builder** function in the same account. The **dashboard** is itself a orbit project, served at `dashboard.<your domain>`. [How orbit works](/docs/how-orbit-works) walks through each part.',
-          },
-        ],
+            "type": "p",
+            "text": "Start with [How Orbit works](/docs/how-orbit-works) to understand the request path and the responsibilities of operating one VPS."
+          }
+        ]
       },
       {
-        id: 'next-steps',
-        title: 'Where to go next',
-        blocks: [
+        "id": "next-steps",
+        "title": "Where to go next",
+        "blocks": [
           {
-            type: 'cards',
-            items: [
-              { title: 'Quickstart', text: 'Install orbit and deploy your first app.', href: '/docs/quickstart' },
-              { title: 'Moving from Vercel', text: 'Move a project, check a preview side by side, switch DNS.', href: '/docs/moving-from-vercel' },
-              { title: 'Pricing and costs', text: 'What the install costs a day, and what traffic costs on AWS.', href: '/docs/pricing' },
-              { title: 'Differences from Vercel', text: 'What works the same, what works differently, and what is not built yet.', href: '/docs/vercel-differences' },
-              { title: 'CLI reference', text: 'Every `orbit` command and its options.', href: '/docs/cli' },
-              { title: 'Limits', text: 'Sizes, timeouts and counts, side by side with Vercel’s.', href: '/docs/limits' },
-            ],
-          },
-        ],
-      },
-    ],
+            "type": "p",
+            "text": "Follow the [Quickstart](/docs/quickstart), check the [installation requirements](/docs/install), or use the [migration checklist](/docs/moving-from-vercel)."
+          }
+        ]
+      }
+    ]
   },
   {
-    slug: 'quickstart',
-    category: 'Get started',
-    title: 'Quickstart',
-    seoTitle: 'Quickstart: install and deploy your first app',
-    summary: 'Install the CLI, set orbit up in your AWS account, and deploy a preview and then production. It takes about 20 minutes, most of it waiting.',
-    description:
-      'Install the orbit CLI, set orbit up in your AWS account with one command, sign in with GitHub, and deploy your first preview and production URL.',
-    sections: [
+    "slug": "quickstart",
+    "category": "Get started",
+    "title": "Quickstart",
+    "summary": "Install Orbit on one VPS, sign in, and deploy a preview before releasing to production.",
+    "description": "Set up a Linux VPS, verify the dashboard, and deploy and check your first Orbit project.",
+    "sections": [
       {
-        id: 'before-you-start',
-        title: 'Before you start',
-        blocks: [
+        "id": "before-you-start",
+        "title": "Before you start",
+        "blocks": [
           {
-            type: 'list',
-            items: [
-              '**An AWS account** where you can sign in as an administrator or the root user (the root user needs MFA turned on).',
-              '**A domain whose DNS is on Cloudflare.** The free plan is enough. Your apps get names under it, like `my-app.example.com`.',
-              '**A GitHub account.** You and your team sign in to the dashboard with it.',
-            ],
-          },
-          {
-            type: 'p',
-            text: 'You don’t need Docker, Rust or the AWS CLI. [Install orbit](/docs/install) covers every requirement and option in detail.',
-          },
-        ],
+            "type": "p",
+            "text": "Use a VPS that meets the [installation requirements](/docs/install#requirements). If the machine already hosts services on ports `80` or `443`, start on a separate VPS. Run only commands meant for the machine you are connected to."
+          }
+        ]
       },
       {
-        id: 'install',
-        title: 'Install and set up',
-        blocks: [
+        "id": "install",
+        "title": "Install and sign in",
+        "blocks": [
           {
-            type: 'steps',
-            items: [
-              {
-                title: 'Install the CLI',
-                text: 'Run the install script on Ubuntu 24.04 (Linux x86_64).',
-                code: 'curl -fsSL https://orbit.oopc.cc/install | sh',
-              },
-              {
-                title: 'Run the installer',
-                text: 'A page opens in your browser and asks where orbit should run. For your AWS account, sign in to AWS, answer a few questions (domain, region, alert email, Cloudflare token) and click once on GitHub to create your install’s GitHub App. The installer checks the account before it changes anything, then sets everything up on its own in about 15 minutes. For a server of your own, give its address: see [Install on a server](/docs/server).',
-                code: 'orbit install',
-              },
-              {
-                title: 'Open the dashboard',
-                text: 'When setup finishes, open the console at the configured console origin. If a GitHub App is configured, choose **Continue with GitHub**. Whoever created the GitHub App is the install’s first owner.',
-              },
-              {
-                title: 'Sign in the CLI',
-                text: 'This links your terminal to the install. A page opens where you approve it with your GitHub sign-in. No AWS keys are needed for day-to-day work.',
-                code: 'orbit login https://dashboard.example.com',
-              },
-            ],
+            "type": "p",
+            "text": "On the target VPS, run the server installer. Review the checks and open the dashboard link it prints. If you need a new one-time link, run `sudo orbit sign-in` on the VPS."
           },
-        ],
+          {
+            "type": "code",
+            "language": "bash",
+            "code": "curl -fsSL https://orbit.oopc.cc/server | sudo sh"
+          }
+        ]
       },
       {
-        id: 'first-deploy',
-        title: 'Deploy your first app',
-        blocks: [
+        "id": "first-deploy",
+        "title": "Deploy a preview and production",
+        "blocks": [
           {
-            type: 'steps',
-            items: [
-              {
-                title: 'Deploy a preview',
-                text: 'Run `orbit` in your project’s folder (it’s short for `orbit deploy`). orbit finds the framework, uploads the source, builds it in your account and prints a preview URL. The project is named after the folder unless you pass `--project`.',
-                code: 'cd ~/code/my-app\norbit\n# Preview: https://my-app-9f4a2d1c.example.com',
-              },
-              {
-                title: 'Ship it to production',
-                text: 'Add `--prod`. The production URL is `https://<project>.<your domain>`, and you can add your own domain to it later.',
-                code: 'orbit --prod\n# Production: https://my-app.example.com',
-              },
-              {
-                title: 'Roll back if you need to',
-                text: 'Production moves back to the previous production deployment in about five seconds, without a rebuild.',
-                code: 'orbit rollback my-app',
-              },
-            ],
+            "type": "p",
+            "text": "On your development machine, install a supported CLI release and sign in to the dashboard address shown by your installer. Replace the example URL with your own dashboard URL."
           },
           {
-            type: 'callout',
-            tone: 'tip',
-            title: 'Prefer deploying from GitHub?',
-            body: 'In the dashboard choose **New project**, **Import** a repository, and click **Deploy**. From then on every push deploys: branches to previews and the production branch to production. See [Deploy from GitHub](/docs/deploy-from-github).',
+            "type": "code",
+            "language": "bash",
+            "code": "curl -fsSL https://orbit.oopc.cc/install | sh\norbit login https://console.example.com"
           },
-        ],
+          {
+            "type": "p",
+            "text": "Run these from a project folder. Open the preview URL and check the build and runtime logs before running the production command."
+          },
+          {
+            "type": "code",
+            "language": "bash",
+            "code": "orbit deploy\norbit deploy --prod"
+          }
+        ]
       },
       {
-        id: 'next',
-        title: 'Next steps',
-        blocks: [
+        "id": "next",
+        "title": "Next steps",
+        "blocks": [
           {
-            type: 'cards',
-            items: [
-              { title: 'Add a custom domain', text: 'Serve production on your own domain with an automatic certificate.', href: '/docs/domains' },
-              { title: 'Set environment variables', text: 'Encrypted secrets for production, previews and local development.', href: '/docs/environment-variables' },
-              { title: 'Invite your team', text: 'Add teammates by GitHub username and pick their roles.', href: '/docs/team-and-sign-in' },
-              { title: 'Set a spend limit', text: 'Pick a monthly budget so a runaway loop can’t run up a bill.', href: '/docs/spend-budgets' },
-            ],
-          },
-        ],
-      },
-    ],
+            "type": "p",
+            "text": "See [Domains](/docs/domains), [GitHub deployments](/docs/deploy-from-github), [Logs and observability](/docs/logs-and-observability), and [Backups](/docs/server-care#backups)."
+          }
+        ]
+      }
+    ]
   },
   {
-    slug: 'install',
-    category: 'Get started',
-    title: 'Install orbit',
-    seoTitle: 'Install orbit in your AWS account',
-    summary:
-      'One command, `orbit install`, sets orbit up in an AWS account. It checks the account first, changes nothing until the checks pass, and picks up where it stopped if you run it again.',
-    description:
-      'Install orbit in your own AWS account with one command: requirements, setup steps, what gets created, the daily AWS cost, and how to uninstall.',
-    sections: [
+    "slug": "install",
+    "category": "Get started",
+    "title": "Install Orbit on a VPS",
+    "summary": "Prepare a Linux VPS, install Orbit, and choose how visitors and teammates reach it.",
+    "description": "Check VPS requirements, install Orbit and the CLI, configure application and dashboard addresses, and verify the installation.",
+    "sections": [
       {
-        id: 'get-the-cli',
-        title: 'Get the CLI',
-        blocks: [
+        "id": "get-the-cli",
+        "title": "Get the CLI",
+        "blocks": [
           {
-            type: 'code',
-            title: 'Install the orbit CLI',
-            tabs: [
-              { label: 'Ubuntu 24.04 (Linux x86_64)', language: 'bash', install: 'unix', code: 'curl -fsSL https://orbit.oopc.cc/install | sh' },
-            ],
+            "type": "p",
+            "text": "Check the supported builds on the [release page](https://github.com/ittking/orbit/releases). The initial release targets Ubuntu 24.04 on Linux x86_64. The following command installs just the CLI."
           },
           {
-            type: 'p',
-            text: 'The script downloads the newest release from GitHub, checks its SHA-256, and installs `orbit` in `~/.local/bin`. Set `ORBIT_BIN` to choose another folder. The initial release supports Ubuntu 24.04 (Linux x86_64).',
-          },
-        ],
+            "type": "code",
+            "language": "bash",
+            "code": "curl -fsSL https://orbit.oopc.cc/install | sh\norbit --version"
+          }
+        ]
       },
       {
-        id: 'requirements',
-        title: 'What you need',
-        blocks: [
+        "id": "requirements",
+        "title": "VPS requirements",
+        "blocks": [
           {
-            type: 'table',
-            headers: ['Requirement', 'Details'],
-            rows: [
-              [
-                'An AWS account',
-                'Sign in as an administrator or the root user: the install creates roles, keys and servers. The root user needs an MFA device first (IAM → Security credentials → Assign MFA device; a passkey takes a minute). The installer signs you in itself, so the AWS CLI isn’t needed. A computer already signed in (`aws login`, `aws sso login`, an access key, CloudShell) is used as it is.',
-              ],
-              [
-                'A domain on Cloudflare DNS',
-                'The free plan is enough. Apps get `<project>.<domain>` and the dashboard `dashboard.<domain>`. The installer adds one record, `*.<domain>`, and never touches records it didn’t make.',
-              ],
-              [
-                'A Cloudflare API token',
-                'With DNS edit and zone read on that domain. The setup page has a button that opens Cloudflare with the token filled in: click **Continue to summary**, then **Create Token**, and paste it.',
-              ],
-              ['A GitHub account', 'The installer creates a GitHub App for your install. Your team signs in to the dashboard with it, and it reads repositories you choose to deploy.'],
-              ['An email address (optional)', 'For alerts: the monthly budget and certificate problems.'],
-            ],
-          },
-          {
-            type: 'h3',
-            id: 'dns-elsewhere',
-            text: 'If your domain’s DNS is somewhere else',
-          },
-          {
-            type: 'p',
-            text: 'The installer asks where your DNS is first. If it’s at GoDaddy, Namecheap, Route 53 or anywhere else, it shows how to move it and stops before changing anything. The domain stays registered where it is; only its DNS moves.',
-          },
-          {
-            type: 'steps',
-            items: [
-              { title: 'Add the domain to Cloudflare', text: 'Use the free plan.' },
-              { title: 'Change the nameservers', text: 'Where you bought the domain, replace its nameservers with the two Cloudflare shows.' },
-              { title: 'Run the installer again', text: 'When Cloudflare says the domain is active (usually within an hour), run `orbit install` again.' },
-            ],
-          },
-        ],
+            "type": "list",
+            "items": [
+              "Use Ubuntu 24.04 on Linux x86_64 for the initial release. The installer also checks for systemd, cgroup v2, compatible processor architecture and available ports.",
+              "Allow at least 1 GB RAM and 5 GB free under `/var/lib`. Allow at least 2 GB RAM for larger builds and keep extra disk space for deployments, logs and application data.",
+              "Keep SSH access. Orbit checks TCP ports `80`, `443`, `4747` and `4748`; see [server addresses](/docs/server#addresses) for DNS and port-based access."
+            ]
+          }
+        ]
       },
       {
-        id: 'run-it',
-        title: 'Run the installer',
-        blocks: [
+        "id": "run-it",
+        "title": "Run the installer",
+        "blocks": [
           {
-            type: 'code',
-            language: 'bash',
-            code: 'orbit install aws',
+            "type": "p",
+            "text": "Run this on the target VPS. When it finishes, use the sign-in link it prints. You can also use a supported CLI to install over SSH."
           },
           {
-            type: 'p',
-            text: 'Without `aws`, it asks first where orbit should run: in your AWS account or on [a server of your own](/docs/server). Everything you do happens in the first few minutes:',
+            "type": "code",
+            "language": "bash",
+            "code": "curl -fsSL https://orbit.oopc.cc/server | sudo sh"
           },
           {
-            type: 'steps',
-            items: [
-              { title: 'Sign in to AWS', text: 'Click **Sign in to AWS** on the page. AWS’s sign-in page opens in your browser. Sign in to the account orbit goes in.' },
-              {
-                title: 'Answer the questions',
-                text: 'Where your DNS is, the domain, the AWS region (US East, N. Virginia unless you pick another), an alert email and the Cloudflare token.',
-              },
-              { title: 'Wait for the checks', text: 'The installer checks the account’s limits and the token. Nothing is created until they pass.' },
-              {
-                title: 'Create the GitHub App',
-                text: 'Click **Create the GitHub App**. GitHub opens with the app filled in: click **Create GitHub App**. If GitHub asks you to confirm your password or passkey and then shows an empty form, click the page’s button again.',
-              },
-            ],
+            "type": "p",
+            "text": "Replace the documentation IP address with your VPS address. The check command runs preflight checks without installing."
           },
           {
-            type: 'p',
-            text: 'Then it sets everything up on its own and shows each step as it runs. The release (about 1 GB: the router, the functions, the builder image and the dashboard) is copied from GitHub straight into your account by a short-lived function there, so nothing that size goes through your connection.',
-          },
-          {
-            type: 'p',
-            text: 'When it finishes, open `https://dashboard.<your domain>` and sign in with GitHub.',
-          },
-          {
-            type: 'h3',
-            id: 'servers-and-scripts',
-            text: 'On a server, or from a script',
-          },
-          {
-            type: 'p',
-            text: 'Over SSH the same questions come in the terminal, and AWS sign-in prints an address to open on your phone or laptop. `--terminal` keeps everything in the terminal anywhere. For a run with no one to answer:',
-          },
-          {
-            type: 'code',
-            language: 'bash',
-            code: 'ORBIT_CLOUDFLARE_TOKEN=... orbit install --yes \\\n  --domain example.com --region us-east-1 --email you@example.com\n\n# Only run the checks, change nothing\norbit install --check',
-          },
-        ],
+            "type": "code",
+            "language": "bash",
+            "code": "orbit install root@203.0.113.7 --check\norbit install root@203.0.113.7"
+          }
+        ]
       },
       {
-        id: 'what-it-creates',
-        title: 'What it creates',
-        blocks: [
+        "id": "what-it-creates",
+        "title": "What the installer sets up",
+        "blocks": [
           {
-            type: 'p',
-            text: 'Everything is made with CloudFormation stacks named `orbit-*` and tagged `project=orbit`. Steps that don’t depend on each other run side by side.',
-          },
-          {
-            type: 'table',
-            headers: ['Part', 'What it is'],
-            rows: [
-              ['Bucket', '`orbit-artifacts-<account>`: packages, static files, build logs and state.'],
-              ['Encryption keys', 'AWS KMS keys for environment variables and the install’s own secrets.'],
-              ['Roles', 'IAM roles for the router, the log server, the dashboard and your apps, each allowed only what it needs.'],
-              ['Router', 'A t4g.small EC2 server with a fixed address. It takes every request, gets certificates from Let’s Encrypt, and runs apps on Lambda.'],
-              ['Log server', 'ClickHouse on a t4g.medium with a 50 GB disk, for request logs, app output and Web Analytics.'],
-              ['Services', 'Lambda functions for builds, deploys, notifications, image optimization and page screenshots, plus DynamoDB tables, queues and schedules.'],
-              ['DNS record', '`*.<domain>`, pointed at the router.'],
-              ['Dashboard', 'Deployed as a orbit project at `dashboard.<domain>`.'],
-              ['Spend protection', 'An AWS Budget on everything orbit runs (see below).'],
-              ['GitHub App', 'Your install’s own app, with its keys stored encrypted in your account.'],
-            ],
-          },
-        ],
+            "type": "p",
+            "text": "The installer puts the Orbit services on the VPS and records configuration under `/etc/orbit`. Persistent server data lives under `/var/lib/orbit`. See [How Orbit works](/docs/how-orbit-works) for the role of each service."
+          }
+        ]
       },
       {
-        id: 'cost',
-        title: 'What it costs',
-        blocks: [
+        "id": "changing-answers",
+        "title": "DNS and separate origins",
+        "blocks": [
           {
-            type: 'p',
-            text: 'orbit itself is free. The servers it runs on are billed by AWS. A fresh install in one region costs about **$1.80 a day** before any traffic (us-east-1 prices):',
-          },
-          {
-            type: 'table',
-            headers: ['Item', 'About'],
-            rows: [
-              ['Router (t4g.small with a fixed address)', '$0.45 a day'],
-              ['Log server (t4g.medium, 50 GB disk)', '$0.90 a day'],
-              ['Public addresses, disks, keys, the audit trail', '$0.45 a day'],
-              ['Your apps: Lambda, S3, data transfer', 'What they use. Idle apps cost nothing.'],
-            ],
-          },
-          {
-            type: 'p',
-            text: 'The install also creates an AWS Budget of $150 a month on everything it runs (`ORBIT_INSTALL_BUDGET=300` changes it). At 100% it stops orbit’s functions, so a runaway bill can’t happen, and AWS emails you at 80% and 100%. Inside orbit, the team’s [spend limit](/docs/spend-budgets) starts at $20 a month. [Pricing and costs](/docs/pricing) has the full breakdown.',
-          },
-        ],
+            "type": "p",
+            "text": "See [server addresses](/docs/server#addresses) for DNS records and the optional separate public and console origins. Confirm DNS and TLS work for every configured hostname before deploying production traffic."
+          }
+        ]
       },
       {
-        id: 'troubleshooting',
-        title: 'If something fails',
-        blocks: [
+        "id": "troubleshooting",
+        "title": "Verify and troubleshoot",
+        "blocks": [
           {
-            type: 'p',
-            text: 'Each AWS call is tried twice. If it still fails, the installer stops and prints what it was doing, what went wrong in plain words, how to fix it, and AWS’s own message. Run `orbit install` again to continue from that step; the steps before it are kept.',
+            "type": "p",
+            "text": "Run the doctor on the VPS after installation. If the dashboard cannot be reached, first check that its host or IP is correct, then check the system and provider firewall rules."
           },
           {
-            type: 'table',
-            headers: ['Message', 'What to do'],
-            rows: [
-              ['“You must have a multi-factor authentication (MFA) device configured”', 'You signed in as the root user without MFA. Add an MFA device, sign out of the AWS console, and run the installer again.'],
-              ['“AWS is still verifying this new account”', 'New accounts can’t start servers for a while. Wait for AWS’s email, then run it again.'],
-              ['Function memory limited to 512 MB', 'Some new accounts start with a lower Lambda memory limit. Nothing stops: every function is sized to fit and the dashboard shows the limit under Infrastructure. A free support case asking for 10,240 MB raises it sooner.'],
-              ['vCPU limit', 'The two servers need 4 vCPUs. The check links to Service Quotas to ask for 8.'],
-              ['Cloudflare token', 'The token can’t edit the zone, or the zone isn’t active yet. The check says which.'],
-            ],
-          },
-          {
-            type: 'p',
-            text: 'The installer never asks AWS for more Lambda concurrency. A new account’s starting limit is enough to begin with, and AWS raises it as the account is used.',
-          },
-        ],
+            "type": "code",
+            "language": "bash",
+            "code": "sudo orbit server doctor"
+          }
+        ]
       },
       {
-        id: 'changing-answers',
-        title: 'Change your answers',
-        blocks: [
+        "id": "upgrade",
+        "title": "Upgrade",
+        "blocks": [
           {
-            type: 'p',
-            text: 'Run the installer again. The page shows your previous answers and you can change any of them. A new email or Cloudflare token is used from then on. A finished install keeps its domain and region.',
-          },
-        ],
+            "type": "p",
+            "text": "Check [Backups and upgrades](/docs/server-care#upgrade) before applying a new server release."
+          }
+        ]
       },
       {
-        id: 'upgrade',
-        title: 'Upgrade',
-        blocks: [
+        "id": "uninstall",
+        "title": "Uninstall",
+        "blocks": [
           {
-            type: 'p',
-            text: 'An install moves to a newer release in about 20 minutes while its apps keep serving. In the dashboard, **Settings → Updates** shows the release you run and the newest one out. It looks once a day; when there’s a new one it emails the alert address, and owners see an **Update** button in the top bar. An owner presses **Upgrade**, and **Go back** returns to the release before.',
-          },
-          {
-            type: 'p',
-            text: 'From a terminal, with the newest CLI:',
-          },
-          {
-            type: 'code',
-            language: 'bash',
-            code: 'curl -fsSL https://orbit.oopc.cc/install | sh   # the newest CLI\norbit upgrade --check   # what would change, and what it costs a month\norbit upgrade           # upgrade to this CLI’s release\norbit upgrade --back    # go back to the release before',
-          },
-          {
-            type: 'p',
-            text: 'An install from 0.1.6 or before upgrades from a terminal the first time; that upgrade adds the upgrader the dashboard’s button uses. The router is swapped behind a health check and the dashboard goes last, so a step that fails leaves the release before serving, and running the upgrade again carries on where it stopped. The dashboard only takes releases signed with orbit’s release key.',
-          },
-          {
-            type: 'p',
-            text: 'After an upgrade, update the CLI on every computer that deploys with AWS credentials: a CLI that’s too old for the install says so and stops. Then deploy each production app once more. A deployment keeps the runtime it was made with, so an older one doesn’t get what the release added to it.',
-          },
-        ],
-      },
-      {
-        id: 'uninstall',
-        title: 'Uninstall',
-        blocks: [
-          {
-            type: 'code',
-            language: 'bash',
-            code: 'orbit uninstall',
-          },
-          {
-            type: 'p',
-            text: 'It asks you to type the domain, then deletes everything the installer made: servers, disks, addresses, apps and their data, the dashboard, buckets, tables, secrets, logs, the budget and the DNS records, in every region it used. AWS deletes the encryption keys 7 days later. The GitHub App stays on GitHub, where only you can delete it; the command prints its page.',
-          },
-        ],
-      },
-    ],
+            "type": "p",
+            "text": "Uninstalling deletes the apps and their data. See [Uninstall](/docs/server-care#uninstall) and verify an off-server backup first."
+          }
+        ]
+      }
+    ]
   },
   {
-    slug: 'how-orbit-works',
-    category: 'Get started',
-    title: 'How orbit works',
-    seoTitle: 'How it works: routers, Lambda and regions',
-    summary:
-      'A router in your AWS account takes every request, answers what it can by itself, and runs your code on AWS Lambda workers that keep a connection open to it.',
-    description:
-      'The architecture behind orbit: routers on EC2, Lambda workers over HTTP/2 tunnels, static files in S3, a shared response cache and ClickHouse logs.',
-    sections: [
+    "slug": "how-orbit-works",
+    "category": "Get started",
+    "title": "How Orbit works",
+    "summary": "How a request, a build and its logs move through a self-hosted Orbit installation.",
+    "description": "Understand the VPS router, app processes, build isolation, deployment state and resource monitoring.",
+    "sections": [
       {
-        id: 'request-path',
-        title: 'The path of a request',
-        blocks: [
+        "id": "request-path",
+        "title": "The request path",
+        "blocks": [
           {
-            type: 'code',
-            title: 'A request, from visitor to function',
-            language: 'text',
-            code: `visitor ──▶ *.example.com (DNS) ──▶ orbit router (EC2, your account)
-                                          │
-        ┌──────────────┬──────────────────┼──────────────────┬───────────────┐
-        ▼              ▼                  ▼                  ▼               ▼
-    firewall      redirects and      static files      cached pages     your function
-    and rules     routing rules      (S3, memory)      (ISR, s-maxage)  (AWS Lambda)`,
-          },
-          {
-            type: 'steps',
-            items: [
-              { title: 'DNS sends the visitor to the router', text: '`*.<your domain>` points at the router’s fixed address. Custom domains point there too, with a CNAME or A record.' },
-              { title: 'The router decides', text: 'It terminates TLS, finds the deployment by hostname, runs the firewall and deployment protection, then the project’s redirects and routing rules.' },
-              { title: 'It answers what it can', text: 'Static files come from S3 (the busiest from memory) and cached pages from its own cache. Neither wakes a function.' },
-              { title: 'Everything else runs your code', text: 'The request goes to a worker of the deployment’s Lambda function. The response streams back through the router to the visitor.' },
-            ],
-          },
-        ],
+            "type": "p",
+            "text": "The router accepts requests for configured hosts and applies protection, firewall rules and routing. Static assets and cached responses can be served there. Dynamic requests reach the application process on the same VPS."
+          }
+        ]
       },
       {
-        id: 'workers',
-        title: 'Workers that dial back',
-        blocks: [
+        "id": "workers",
+        "title": "Application processes",
+        "blocks": [
           {
-            type: 'p',
-            text: 'A Lambda worker opens a connection back to the router when it starts and keeps it open while it runs. With [concurrent compute](/docs/concurrent-compute) on (the default), the router sends one worker up to 10 requests at once over that connection, so an API that spends most of its time waiting on a database pays for one environment instead of ten.',
-          },
-          {
-            type: 'list',
-            items: [
-              '**Idle costs nothing.** Every deployment is a published Lambda version. Previews and old releases cost nothing until someone opens them.',
-              '**Warm before it’s live.** Before production moves to a new deployment, orbit starts a few of its environments so the first visitors don’t wait for a cold start.',
-              '**Keep warm, if you want it.** A project can ask the routers to keep environments ready around the clock. See [Function settings](/docs/functions#keep-warm).',
-            ],
-          },
-        ],
+            "type": "p",
+            "text": "The process starts when needed and can serve additional requests. Set the project’s limits under [Function settings](/docs/functions). CPU and memory are shared with the rest of the VPS; see [Busy times and builds](/docs/server-busy)."
+          }
+        ]
       },
       {
-        id: 'parts',
-        title: 'The parts in your account',
-        blocks: [
+        "id": "parts",
+        "title": "Builds, data and logs",
+        "blocks": [
           {
-            type: 'table',
-            headers: ['Part', 'Runs on', 'What it does'],
-            rows: [
-              ['Router', 'EC2 (Graviton)', 'TLS, routing, firewall, static files, response cache, rate limits, metering for spend limits.'],
-              ['Workers', 'AWS Lambda (arm64)', 'Your functions. One Lambda function per project, one version per deployment.'],
-              ['Builder', 'AWS Lambda (container image)', 'Builds every deploy from source, on the same Linux your functions run on.'],
-              ['Control', 'AWS Lambda', 'Publishes deployments, promotes, rolls back, and holds the rights to decrypt env vars.'],
-              ['Storage', 'S3 and DynamoDB', 'Packages, static files, the routing table, project settings and deployment records.'],
-              ['Logs', 'ClickHouse on EC2', 'Every request, app log line, outgoing call and Web Analytics event.'],
-              ['Dashboard', 'A orbit project', 'The web app your team signs in to, deployed like any other project.'],
-            ],
-          },
-        ],
+            "type": "list",
+            "items": [
+              "The build service runs builds on the VPS by default. A GitHub repository can opt into [GitHub builds](/docs/server-busy#github).",
+              "Use [project disks and Postgres](/docs/server-data) for persistent application data and [resource monitoring](/docs/logs-and-observability#resources) to see how the server is doing."
+            ]
+          }
+        ]
       },
       {
-        id: 'regions',
-        title: 'Regions and failover',
-        blocks: [
+        "id": "security-model",
+        "title": "Isolation and operating responsibility",
+        "blocks": [
           {
-            type: 'p',
-            text: 'An install has one router, in the region you pick when you install. Each project then picks the regions its functions run in, from 20 AWS regions, with no router needed there: the router invokes the function in that region, so a function can sit next to its database wherever that is. See [Function regions](/docs/function-regions).',
-          },
-          {
-            type: 'p',
-            text: 'The router can also run in several regions at once, behind two anycast addresses (AWS Global Accelerator) that send each visitor to the nearest healthy router and move them to another region in under a minute if one stops answering. Setting up a second router region is a manual step today; the installer sets up one. Router updates start the new router beside the old one, so restarts have no gap.',
-          },
-        ],
-      },
-      {
-        id: 'security-model',
-        title: 'Who can read what',
-        blocks: [
-          {
-            type: 'list',
-            items: [
-              'Environment variable values are encrypted with a KMS key that only the control function and your administrators can use. The routers, the dashboard and your apps can’t read other projects’ values.',
-              'The builder can’t reach the install’s state, secrets or other projects. It reads its source and writes its output through URLs signed for that one build.',
-              'Project settings and team data live in DynamoDB tables whose resource policies refuse everyone but the services that need them, with point-in-time recovery for 35 days.',
-              'Every change is recorded with who made it.',
-            ],
-          },
-        ],
-      },
-    ],
+            "type": "p",
+            "text": "Apps and builds are isolated from one another, but all share the VPS kernel. Use a separate server for untrusted workloads. A VPS outage can take down the apps on it, so keep and test [off-server backups](/docs/server-care#backups)."
+          }
+        ]
+      }
+    ]
   },
   {
-    slug: 'pricing',
-    category: 'Get started',
-    title: 'Pricing and costs',
-    seoTitle: 'Pricing: free software, AWS at cost',
-    summary:
-      'orbit is free and open source. You pay AWS for the servers and the traffic, at AWS’s own prices, on your own AWS bill.',
-    description:
-      'What orbit costs: free open-source software, about $1.80 a day for the install on AWS, plus Lambda, transfer and storage at AWS prices, with examples.',
-    sections: [
+    "slug": "moving-from-vercel",
+    "category": "Get started",
+    "title": "Moving from Vercel",
+    "summary": "Move one project at a time. Verify an Orbit preview, migrate the data, and switch the production domain only after the VPS is ready.",
+    "description": "Audit your Vercel configuration, migrate environment variables and data, test a preview, and plan the DNS cutover.",
+    "sections": [
       {
-        id: 'free',
-        title: 'orbit is free',
-        blocks: [
+        "id": "what-carries-over",
+        "title": "Check compatibility",
+        "blocks": [
           {
-            type: 'p',
-            text: 'There is no orbit plan, seat price, bandwidth tier or invoice. orbit is Apache-2.0 software you install in your own AWS account. AWS bills you for what runs there, and AWS credits, Savings Plans and private pricing apply as they do for anything else in the account.',
-          },
-        ],
+            "type": "p",
+            "text": "Keep your existing `vercel.json` and review it against the [supported keys](/docs/vercel-json). Check your [framework](/docs/frameworks), build command and runtime versions."
+          }
+        ]
       },
       {
-        id: 'fixed',
-        title: 'Fixed costs',
-        blocks: [
+        "id": "steps",
+        "title": "Move a project",
+        "blocks": [
           {
-            type: 'p',
-            text: 'These run whether or not anyone visits your apps. A fresh install in one region costs about **$1.80 a day, around $55 a month** (us-east-1 prices):',
-          },
-          {
-            type: 'table',
-            headers: ['Item', 'Per day', 'Per month'],
-            rows: [
-              ['Router: t4g.small with a fixed address', '~$0.45', '~$14'],
-              ['Log server: t4g.medium, 50 GB disk', '~$0.90', '~$27'],
-              ['Addresses, disks, KMS keys, audit trail', '~$0.45', '~$14'],
-            ],
-          },
-          {
-            type: 'list',
-            items: [
-              '**A second router region** (a manual setup today) adds a router like the first, and AWS Global Accelerator to put both behind one anycast address ($0.025 an hour, about $18 a month, plus a per-GB premium).',
-              '**A function region without a router** adds only an encryption key there, about $1 a month.',
-            ],
-          },
-        ],
+            "type": "list",
+            "items": [
+              "[Deploy a preview](/docs/deploy) or connect the repository through [GitHub](/docs/deploy-from-github).",
+              "Add [environment variables](/docs/environment-variables) and redeploy. Use separate preview values and keep secrets out of Git.",
+              "Copy persistent data separately. Test sign-in, uploads, scheduled jobs and any external callbacks against your preview before sending traffic to it."
+            ]
+          }
+        ]
       },
       {
-        id: 'usage',
-        title: 'Usage costs',
-        blocks: [
+        "id": "vercel-only-services",
+        "title": "Review external service dependencies",
+        "blocks": [
           {
-            type: 'p',
-            text: 'Everything else is billed by use at AWS list prices. These are the rates orbit’s own meters use for [spend limits](/docs/spend-budgets):',
-          },
-          {
-            type: 'table',
-            headers: ['What', 'AWS price', 'Notes'],
-            rows: [
-              ['Function time (Lambda, arm64)', '$0.0000133334 per GB-second', 'Billed for the memory you set, from start to finish of each invocation. With concurrent compute, requests that overlap share one invocation.'],
-              ['Function invocations', '$0.20 per million', 'One per worker start, not per request, when requests share a worker.'],
-              ['Data to visitors', '$0.09 per GB', 'EC2 data transfer out, first 10 TB a month. Global Accelerator adds $0.015/GB in North America and Europe when you run more than one router region.'],
-              ['Router to workers', '$0.01 per GB each way', 'From $0.02 per GB between regions.'],
-              ['Static files', 'S3 storage and requests', 'About $0.023 per GB-month, $0.0004 per 1,000 reads. Files in a router’s memory cost nothing to serve.'],
-              ['Builds', 'Lambda time', 'The builder’s memory (4 GB, or 8 GB for large builds) for as long as each build runs.'],
-              ['Image Optimization', 'Lambda time and S3', 'About $0.011 per 1,000 WebP resizes. Each image is resized once and kept.'],
-            ],
-          },
-          {
-            type: 'callout',
-            tone: 'note',
-            title: 'Free tiers',
-            body: 'AWS’s free allowances (for example a million Lambda requests and 100 GB of data transfer out a month) come off your bill as usual. orbit’s spend meters leave them out on purpose, so a budget errs high, never low.',
-          },
-        ],
+            "type": "p",
+            "text": "Review any services that depended on Vercel-managed credentials or APIs. Orbit supports [Files and Edge Config](/docs/storage), [Queues and Workflows](/docs/queues), and [Web Analytics](/docs/web-analytics), but existing data and credentials do not migrate automatically."
+          }
+        ]
       },
       {
-        id: 'examples',
-        title: 'Worked examples',
-        blocks: [
+        "id": "checklist",
+        "title": "Cutover checklist",
+        "blocks": [
           {
-            type: 'p',
-            text: 'Rough monthly AWS costs on top of the install’s fixed cost, at list prices with no free tier:',
-          },
-          {
-            type: 'table',
-            headers: ['App', 'Traffic', 'About'],
-            rows: [
-              ['Static site', '500,000 page views, 40 GB out', '~$3.60 to $4.60: transfer $3.60, plus S3 reads for files not already in the router’s memory. No function runs.'],
-              ['JSON API at 640 MB', '5 million requests at 150 ms, 10 GB out', 'Up to ~$8.40: Lambda time $6.25, invocations $1.00, transfer ~$1.10. Less when requests overlap on one worker.'],
-              ['SSR site at 1,024 MB', '2 million renders at 80 ms, 60 GB out', 'Up to ~$8.50: Lambda time $2.13, invocations $0.40, transfer ~$6.00.'],
-            ],
-          },
-          {
-            type: 'p',
-            text: 'Lambda time is memory × duration: 5 million requests × 0.15 s × 0.625 GB = 468,750 GB-seconds, about $6.25, plus $1 for invocations if every request had its own. Run `orbit usage` to see what each project actually used and cost, next to an estimate of the same traffic on Vercel.',
-          },
-        ],
-      },
-      {
-        id: 'keeping-costs-down',
-        title: 'Keeping costs down',
-        blocks: [
-          {
-            type: 'list',
-            items: [
-              '**Right-size memory.** An API that mostly waits on other servers runs as fast at 256 MB as at 640 MB. Memory buys CPU (a full core at 1,769 MB), so CPU-heavy work like SSR benefits from more. See [Function settings](/docs/functions).',
-              '**Leave concurrent compute on** for I/O-bound APIs, so overlapping requests share one worker.',
-              '**Cache.** Pages and API responses with `s-maxage` are served by the router without running your function. See [Caching and ISR](/docs/caching).',
-              '**Let the router compress.** It sends pages, JSON and other text in Brotli or gzip to clients that ask, so large answers shrink to about a tenth. Leave out compression middleware unless you need it; a route that sets `content-encoding: identity` turns it off.',
-              '**Set a spend limit.** A budget pauses a project within about a second of being reached. See [Spend limits](/docs/spend-budgets).',
-            ],
-          },
-        ],
-      },
-    ],
+            "type": "p",
+            "text": "Check DNS and TLS, then follow [domain cutover](/docs/domains#move-without-downtime). Keep your previous deployment reachable until you can verify the switch and have an application data rollback plan."
+          }
+        ]
+      }
+    ]
   },
   {
-    slug: 'moving-from-vercel',
-    category: 'Get started',
-    title: 'Moving from Vercel',
-    seoTitle: 'Migrate from Vercel to your own AWS account',
-    summary: 'Most projects move without a code change. Copy the environment variables, compare a preview side by side, then switch the domain with no downtime.',
-    description:
-      'Move a project from Vercel to orbit step by step: env vars, side-by-side preview checks, a zero-downtime domain move, and fixes for Vercel-only services.',
-    sections: [
+    "slug": "vercel-differences",
+    "category": "Get started",
+    "title": "Differences from Vercel",
+    "summary": "Orbit supports familiar deployment and configuration workflows on a VPS you operate. Check the features that behave differently before moving a project.",
+    "description": "Compare Git previews, routing, compute capacity, observability, and operation of a self-hosted VPS installation.",
+    "sections": [
       {
-        id: 'what-carries-over',
-        title: 'What carries over unchanged',
-        blocks: [
+        "id": "same",
+        "title": "Familiar workflows",
+        "blocks": [
           {
-            type: 'list',
-            items: [
-              '`vercel.json`, `vercel.toml` or `vercel.ts`: redirects, rewrites, headers, `cleanUrls`, `trailingSlash`, `crons`, `functions`, `images`, `regions`, `fluid`, `git.deploymentEnabled` and `ignoreCommand`. See the [vercel.json reference](/docs/vercel-json).',
-              'Framework adapters: `@sveltejs/adapter-vercel`, `@astrojs/vercel`, Nitro’s `vercel` preset, `@vercel/react-router` and `@vercel/remix`.',
-              'System variables your code reads: `VERCEL=1`, `VERCEL_ENV`, `VERCEL_URL`, `VERCEL_BRANCH_URL`, `VERCEL_PROJECT_PRODUCTION_URL`, `VERCEL_REGION`, `VERCEL_DEPLOYMENT_ID` and the `VERCEL_GIT_*` variables.',
-              'Request headers: `x-vercel-forwarded-for`, `x-vercel-id` and the `x-vercel-ip-*` location headers.',
-              'Packages: `@vercel/functions` (`waitUntil`, `geolocation`, `ipAddress`), `@vercel/analytics` (reports to orbit’s [Web Analytics](/docs/web-analytics)), `@vercel/firewall` rate limit checks, `@vercel/og`, `@vercel/otel`, `@vercel/blob` and `@vercel/edge-config` (see [Storage](/docs/storage)), and services you reach with your own key (Neon, Upstash).',
-            ],
-          },
-        ],
+            "type": "p",
+            "text": "Use [Git previews](/docs/deploy-from-github), [production promotion and rollback](/docs/deployments-and-rollbacks), and supported [vercel.json settings](/docs/vercel-json)."
+          }
+        ]
       },
       {
-        id: 'steps',
-        title: 'Move a project',
-        blocks: [
+        "id": "different",
+        "title": "What changes on a VPS",
+        "blocks": [
           {
-            type: 'steps',
-            items: [
-              {
-                title: 'Create the project',
-                text: 'Import the repository in the dashboard (**New project → Import**) or deploy it once from your terminal. Use the same root directory as on Vercel for a monorepo.',
-                code: 'cd ~/code/storefront\norbit',
-              },
-              {
-                title: 'Copy the environment variables',
-                text: 'Paste your `.env` into the dashboard’s Environment variables page, or add them with `orbit env add`. Leave out `VERCEL_OIDC_TOKEN`: it’s a 12-hour Vercel token.',
-                code: "printf '%s' \"$DATABASE_URL\" | orbit env add storefront DATABASE_URL --target production",
-              },
-              {
-                title: 'Check a preview side by side',
-                text: 'Deploy a preview and request the same pages on both: status codes, headers (`x-vercel-cache`), streamed pages, images, forms, and an API call or two. The build log warns about any Vercel-only service your code uses (below).',
-              },
-              {
-                title: 'Deploy production',
-                text: 'Production is live at `https://<project>.<your domain>` while Vercel keeps serving your real domain.',
-                code: 'orbit --prod',
-              },
-              {
-                title: 'Move the domain without a gap',
-                text: 'Add the domain in orbit and let it get a certificate before DNS moves (the `_acme-challenge` record, or automatically on Cloudflare). Lower the record’s TTL, then point it at orbit. Keep the Vercel deployment until traffic has moved. See [Domains](/docs/domains#move-without-downtime).',
-                code: 'orbit domains add shop.example.com storefront\norbit domains ls storefront   # wait for "issued"',
-              },
-            ],
-          },
-        ],
+            "type": "list",
+            "items": [
+              "Your VPS provides the CPU, memory and disk. Check [server capacity](/docs/server-busy) and [resource monitoring](/docs/logs-and-observability#resources).",
+              "You control domains, application data, patches and recovery. [Backups and upgrades](/docs/server-care) are part of operating the installation."
+            ]
+          }
+        ]
       },
       {
-        id: 'vercel-only-services',
-        title: 'Services that need a key of their own',
-        blocks: [
+        "id": "not-yet",
+        "title": "Check feature support",
+        "blocks": [
           {
-            type: 'p',
-            text: 'Some Vercel services sign in with an OIDC token that only Vercel can issue to its own functions. On orbit they build and deploy, then fail at their first call. The build looks for them and prints a warning with the fix:',
-          },
-          {
-            type: 'table',
-            headers: ['Package', 'Fix'],
-            rows: [
-              ['`ai` 5+ / `@ai-sdk/gateway` (AI Gateway)', 'Set `AI_GATEWAY_API_KEY`, or call a provider directly, such as `@ai-sdk/amazon-bedrock` with a project IAM role.'],
-              ['`@vercel/flags-core`, `@flags-sdk/vercel`', 'Set the `FLAGS` SDK key.'],
-              ['`@vercel/sandbox`', 'Pass a `VERCEL_TOKEN`, team id and project id to `Sandbox.create`.'],
-              ['`@vercel/kms`, `@vercel/oidc-aws-credentials-provider`', 'Give the project an IAM role: `orbit project NAME --role ROLE`. The AWS SDK picks it up with no keys.'],
-              ['`@vercel/passport`', 'Sign-in in the app, or [deployment protection](/docs/deployment-protection) for a team-only site.'],
-              ['`upgradeWebSocket()`', 'Nothing to do: it works as it is. See [WebSockets](/docs/websockets).'],
-            ],
-          },
-          {
-            type: 'p',
-            text: 'Vercel Queues (`@vercel/queue`) and the Workflow SDK (`workflow`) need nothing: they run as they are. See [Queues and workflows](/docs/queues).',
-          },
-        ],
-      },
-      {
-        id: 'checklist',
-        title: 'Also worth checking',
-        blocks: [
-          {
-            type: 'list',
-            items: [
-              '`*.vercel.app` URLs in code or settings: OAuth redirect URIs, CORS lists, `NEXTAUTH_URL`.',
-              'Integration variables Vercel added for you (`KV_REST_API_*`, `POSTGRES_URL*`, `EDGE_CONFIG`, `UPSTASH_*`, `DATABASE_URL`): bring them along.',
-              'Compression works as on Vercel: the router compresses text answers (Brotli or gzip) for clients that ask, and leaves alone any your app already compressed or marked `content-encoding: identity`.',
-            ],
-          },
-        ],
-      },
-    ],
-  },
-  {
-    slug: 'vercel-differences',
-    category: 'Get started',
-    title: 'Differences from Vercel',
-    seoTitle: 'orbit vs Vercel: what differs',
-    summary: 'orbit follows Vercel’s behavior wherever it can, down to headers and error codes. This page lists where it differs on purpose, and what isn’t built yet.',
-    description:
-      'How orbit differs from Vercel: where it runs, billing, functions, builds, caching and regions, and the features that aren’t built yet, such as edge regions.',
-    sections: [
-      {
-        id: 'same',
-        title: 'What works the same',
-        blocks: [
-          {
-            type: 'list',
-            items: [
-              'Git previews, branch URLs, production branch deploys, pull request comments, deploy hooks, `ignoreCommand` and `git.deploymentEnabled`.',
-              'Promote, Instant Rollback, Redeploy, staged production deployments and deployment retention.',
-              '`vercel.json` routing (redirects, rewrites, headers, `cleanUrls`, `trailingSlash`, `routes`), bulk redirects, project routing rules, crons, Image Optimization, ISR, skew protection and Routing Middleware.',
-              'Environment variables per environment and per branch, with Vercel’s system variable names and the 64 KB limit.',
-              'The firewall: custom rules, IP blocks, rate limits, Attack Mode, and a Vercel firewall export imports as it is.',
-              'Response headers (`x-vercel-cache`, `x-vercel-id`), error codes (`FUNCTION_INVOCATION_TIMEOUT`, `FUNCTION_PAYLOAD_TOO_LARGE`) and request limits.',
-            ],
-          },
-        ],
-      },
-      {
-        id: 'different',
-        title: 'What works differently',
-        blocks: [
-          {
-            type: 'table',
-            headers: ['Area', 'Vercel', 'orbit'],
-            rows: [
-              ['Where it runs', 'Vercel’s cloud', 'Your AWS account'],
-              ['Billing', 'Vercel plans, seats and usage', 'Free software; AWS bills you at its prices'],
-              ['Team sign-in', 'Vercel accounts, SSO on Enterprise', 'GitHub, through your install’s own GitHub App; unlimited members'],
-              ['Concurrency', 'Fluid compute', '[Concurrent compute](/docs/concurrent-compute): up to 10 requests share one worker by default (2 to 50, set per project). More workers start as traffic grows, with no cap of orbit’s own.'],
-              ['A deployment’s functions', 'Each function runs on its own', 'All of a deployment’s functions share one Lambda function at the largest memory any of them asks for'],
-              ['Edge functions and middleware', 'Edge runtime', 'Run on Node.js in the deployment’s own function (Vercel now recommends Node for both)'],
-              ['Build time limit', '45 minutes', '15 minutes in the builder (Lambda’s limit); longer builds can run on your machine with `--local`'],
-              ['Compression', 'The CDN compresses text', 'The router compresses text (Brotli, else gzip); answers your app compressed go as they are'],
-              ['POST caching', 'Some POST answers can be cached', 'POST responses are never cached'],
-              ['Function regions', '`regions` in vercel.json', 'The same setting, plus routers you can add in any AWS region'],
-              ['Edge network', 'Points of presence worldwide', 'A router in your install’s region; functions in any of 20 AWS regions'],
-              ['Spend control', 'Spend Management', '[Spend limits](/docs/spend-budgets) that pause a project within about a second, plus an AWS Budget backstop'],
-              ['Logs', 'Kept per plan', 'Kept in your own ClickHouse for as long as you keep them'],
-            ],
-          },
-        ],
-      },
-      {
-        id: 'not-yet',
-        title: 'Not built yet',
-        blocks: [
-          {
-            type: 'list',
-            items: [
-              '**Edge regions.** The router runs in your install’s region, not at points of presence around the world. More router regions are coming to the installer.',
-              '**Sign-in other than GitHub** for the dashboard.',
-              '**Cache tag invalidation** of optimized images by source image.',
-              '**Functions over 250 MB** unzipped (Lambda’s limit; container images aren’t supported yet).',
-              '**Vercel services that use OIDC** (AI Gateway without a key, Sandbox without a token). See [Moving from Vercel](/docs/moving-from-vercel#vercel-only-services).',
-            ],
-          },
-          {
-            type: 'p',
-            text: 'For the full picture of features and plans, see [orbit vs Vercel](/compare/vercel). For hard numbers, see [Limits](/docs/limits).',
-          },
-        ],
-      },
-    ],
-  },
+            "type": "p",
+            "text": "Orbit supports a subset of Vercel’s configuration and APIs. Use the [configuration reference](/docs/vercel-json) and [framework support list](/docs/frameworks) to verify a setting before relying on it."
+          }
+        ]
+      }
+    ]
+  }
 ]

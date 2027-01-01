@@ -29,7 +29,7 @@ test('the public host sends page visits to the console without a GitHub App', as
   const markdown = await ask('https://console.example.net/docs/server.md?format=1')
   assert.equal(markdown?.headers.get('location'), 'https://public.example.net/docs/server.md?format=1')
   const llms = await ask('https://public.example.net/llms.txt')
-  assert.match(await llms!.text(), /https:\/\/public\.example\.net\/install/)
+  assert.match(await llms!.text(), /curl -fsSL https:\/\/public\.example\.net\/server \| sudo sh/)
   assert.equal(issuerOf(new Request('https://internal.example.com/mcp')), 'https://console.example.net')
   assert.equal(resourceMetadata('https://console.example.net').resource_documentation, 'https://public.example.net/docs/agents')
 })

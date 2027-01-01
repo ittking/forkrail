@@ -504,22 +504,22 @@ pub fn read_as(dir: &Path, preset: Option<&str>) -> Result<Spec> {
 /// `read_as`, with the project's Build and Output Settings (build_settings.rs) standing in for
 /// `vercel.json`'s `buildCommand`, `installCommand` and `outputDirectory` where it has none.
 pub fn read_with(dir: &Path, preset: Option<&str>, settings: &BuildSettings) -> Result<Spec> {
-    read_at(dir, preset, settings, crate::place::on_server())
+    read_at(dir, preset, settings)
 }
 
-/// `read`, for a deploy through a login: only the builder there knows whether it's on a server.
+/// Read the project for a deployment submitted through the VPS dashboard.
 pub fn read_for_elsewhere(dir: &Path) -> Result<Spec> {
-    read_at(dir, None, &BuildSettings::default(), true)
+    read_at(dir, None, &BuildSettings::default())
 }
 
-fn read_at(dir: &Path, preset: Option<&str>, settings: &BuildSettings, server: bool) -> Result<Spec> {
+fn read_at(dir: &Path, preset: Option<&str>, settings: &BuildSettings) -> Result<Spec> {
     let mut spec = read_spec(dir, preset, settings)?;
     if let Some(top) = spec.config.as_ref().and_then(Value::as_object) {
         spec.bulk_redirects = bulk_path(top)?;
         spec.schedules = schedules(top)?;
         spec.queues = queues(top)?;
     }
-    let (daemons, warnings) = crate::daemons::read(spec.config.as_ref(), orbit_common::routes::DEFAULT_MEMORY_MB, server)?;
+    let (daemons, warnings) = crate::daemons::read(spec.config.as_ref(), orbit_common::routes::DEFAULT_MEMORY_MB, true)?;
     spec.daemons = daemons;
     spec.warnings.extend(warnings);
     if spec.daemons.is_empty() {
@@ -880,8 +880,10 @@ fn per_file(dir: &Path, found: &backends::Found, slug: Option<&str>, site: bool,
     }
 }
 
-/// The most a maxDuration may be, and what `"max"` asks for: Lambda's limit.
-const MAX_DURATION_S: u64 = 900;
+/// The VPS request limit used for an explicit duration or `"max"`.
+const MAX_DURATION_S: u64 = *crate::project::MAX_DURATION_S_ON_SERVER.end();
+const MIN_MEMORY_MB: u64 = crate::project::MIN_MEMORY_MB as u64;
+const MAX_MEMORY_MB: u64 = i32::MAX as u64;
 
 /// The runtimes `functions.*.runtime` may name: each language's own, which orbit runs anyway.
 const OWN_RUNTIMES: [(&str, Language); 5] =
@@ -942,7 +944,7 @@ fn functions_spec(dir: &Path, backend: Backend, mut site: Framework, config: Opt
                         bail!("functions.{pattern}.runtime: {runtime} isn't supported (orbit runs {} functions with its own runtime; community runtimes aren't supported)", language.name());
                     }
                 }
-                let memory = value.get("memory").map(|m| int(m, &format!("functions.{pattern}.memory"), 128, 10240)).transpose()?.map(|m| m as u32);
+                let memory = value.get("memory").map(|m| int(m, &format!("functions.{pattern}.memory"), MIN_MEMORY_MB, MAX_MEMORY_MB)).transpose()?.map(|m| m as u32);
                 let duration = match value.get("maxDuration") {
                     None => None,
                     Some(Value::String(m)) if m == "max" => Some(MAX_DURATION_S),
@@ -1437,9 +1439,9 @@ fn entry_from_functions(functions: &Value) -> Result<(String, Option<u32>, Optio
     if let Some(key) = settings.keys().find(|k| !FUNCTION_KEYS.contains(&k.as_str())) {
         bail!("functions.{path}.{key} isn't supported yet");
     }
-    let memory = settings.get("memory").map(|m| int(m, &format!("functions.{path}.memory"), 128, 10240)).transpose()?;
+    let memory = settings.get("memory").map(|m| int(m, &format!("functions.{path}.memory"), MIN_MEMORY_MB, MAX_MEMORY_MB)).transpose()?;
     let max_duration =
-        settings.get("maxDuration").map(|d| int(d, &format!("functions.{path}.maxDuration"), 1, 900)).transpose()?;
+        settings.get("maxDuration").map(|d| int(d, &format!("functions.{path}.maxDuration"), 1, MAX_DURATION_S)).transpose()?;
     Ok((entry, memory.map(|m| m as u32), max_duration))
 }
 
@@ -1710,13 +1712,13 @@ mod tests {
         assert_eq!((by_file("api/cron.ts").memory_mb, by_file("api/cron.ts").max_duration_s), (None, Some(30)), "the first pattern, alone");
         assert_eq!((by_file("api/users/[id].ts").memory_mb, by_file("api/users/[id].ts").max_duration_s), (Some(1024), Some(10)), "not merged with a later one");
         assert_eq!(by_file("api/users/[id].ts").exclude_files.as_deref(), Some("data/**"));
-        assert_eq!(by_file("api/slow.js").max_duration_s, Some(900), "from the file's config");
+        assert_eq!(by_file("api/slow.js").max_duration_s, Some(MAX_DURATION_S), "from the file's config");
         assert_eq!(by_file("api/plain.js").max_duration_s, None);
         // Not all set them: a floor under the project's settings, not the deployment's own.
         assert_eq!((spec.memory_mb, spec.max_duration_s), (None, None));
-        assert_eq!(spec.floor, Some(crate::state::Floor { memory_mb: Some(1024), max_duration_s: Some(900) }));
+        assert_eq!(spec.floor, Some(crate::state::Floor { memory_mb: Some(1024), max_duration_s: Some(MAX_DURATION_S) }));
         let limits = &spec.routing.as_ref().unwrap().max_duration;
-        assert_eq!((limits.get("/api/cron"), limits.get("/api/cron.ts"), limits.get("/api/users/[id]"), limits.get("/api/slow"), limits.get("/api/plain")), (Some(&30), Some(&30), Some(&10), Some(&900), None));
+        assert_eq!((limits.get("/api/cron"), limits.get("/api/cron.ts"), limits.get("/api/users/[id]"), limits.get("/api/slow"), limits.get("/api/plain")), (Some(&30), Some(&30), Some(&10), Some(&MAX_DURATION_S), None));
         // All set them: the largest is the deployment's.
         let all = project(&[("vercel.json", r#"{"functions": {"api/*.js": {"memory": 512, "maxDuration": 20}, "api/b.js": {"memory": 2048}}}"#), ("api/a.js", NODE_FN), ("api/b.js", NODE_FN)]);
         let spec = read(&all).unwrap();
@@ -1848,7 +1850,7 @@ mod tests {
             (r#"{"builds": [{"src": "api/main.py"}], "functions": {"api/main.py": {}}}"#, "together"),
             (r#"{"functions": {"api/*.py": {}}}"#, "patterns"),
             (r#"{"functions": {"api/main.py": {"includeFiles": "x/**"}}}"#, "includeFiles"),
-            (r#"{"functions": {"api/main.py": {"memory": 64}}}"#, "128 to 10240"),
+            (r#"{"functions": {"api/main.py": {"memory": 64}}}"#, "128 to"),
             (r#"{"builds": [{"src": "api/main.py", "use": "@vercel/node"}]}"#, "@vercel/python"),
             (r#"{"builds": [{"src": "api/missing.py"}]}"#, "doesn't exist"),
             (r#"{"builds": [{"src": "api/main.ts"}]}"#, "only Python"),

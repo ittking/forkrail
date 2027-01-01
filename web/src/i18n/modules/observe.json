@@ -18,7 +18,7 @@
   "analyticsOn": ["Web Analytics is on","网站分析已启用"],
   "analyticsOptions": ["Web Analytics options","网站分析选项"],
   "analyticsPrivacy": ["No cookies, and nothing goes to anyone else.","不使用 Cookie，数据也不会发送给第三方。"],
-  "analyticsSchemaMissing": ["This install's analytics box has no <code>web_events</code> table yet: apply orbit's <code>deploy/aws/clickhouse/schema.sql</code> and Vector's route, then page views are kept.","当前实例的分析存储中尚无 <code>web_events</code> 表。应用 orbit 的 <code>deploy/aws/clickhouse/schema.sql</code> 和 Vector 路由配置后，将开始保存页面浏览记录。"],
+  "analyticsSchemaMissing": ["Page views aren’t being recorded because the server’s <code>web_events</code> table is missing. Check the server’s analytics setup.","服务器缺少 <code>web_events</code> 表，暂未记录页面浏览量。请检查服务器的分析配置。"],
   "analyticsStartHint": ["The routers count page views within seconds, from pages that load the script.","路由器会在几秒内开始统计加载脚本的页面的浏览量。"],
   "analyticsStopHint": ["The routers stop counting within seconds. What was counted stays.","路由器会在几秒内停止统计。已收集的数据会保留。"],
   "answerBodies": ["answer bodies","响应体"],

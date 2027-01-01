@@ -1,7 +1,7 @@
 import { TEAM, TEAM_MORE } from './navigation'
 import { useTranslation } from 'react-i18next'
 import { LanguagePicker } from '#/i18n/provider'
-import { Suspense, useState, type ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useRouterState } from '@tanstack/react-router'
 import { useQuery, useSuspenseQuery } from '#/lib/react-query'
 import {
@@ -21,9 +21,7 @@ import {
   Logs,
   Monitor,
   Moon,
-  Plus,
   Search,
-  Server,
   Settings,
   Shield,
   Network,
@@ -39,7 +37,6 @@ import { Skeleton } from '#/components/ui/skeleton'
 import { useRecentProjects } from '#/lib/recent'
 import { useTheme, type Theme } from '#/lib/theme'
 import { cn } from '#/lib/utils'
-import { say } from '#/lib/place'
 import {
   Sidebar,
   SidebarContent,
@@ -67,7 +64,6 @@ import {
 import { Kbd, Logo } from './common'
 import { Face, ProjectLogo } from './project-logo'
 import { useProjectTitles } from './project-name'
-import { CreateTeamDialog } from './dialogs'
 import { shortcutFor } from './shortcuts'
 
 /** `web`: a website's page (Analytics), shown for a project that serves pages or has it on. */
@@ -80,7 +76,7 @@ const PROJECT: Item[] = [
   { to: '/projects/$project/analytics', label: 'nav.analytics', icon: ChartSpline, web: true },
   { to: '/projects/$project/observability', label: 'nav.observability', icon: Activity },
   { to: '/projects/$project/domains', label: 'nav.domains', icon: Globe },
-  { to: '/projects/$project/cdn', label: say('nav.cdn', 'nav.cacheRouting'), icon: Network },
+  { to: '/projects/$project/cdn', label: 'nav.cacheRouting', icon: Network },
   { to: '/projects/$project/firewall', label: 'nav.firewall', icon: Shield },
   { to: '/projects/$project/workflows', label: 'nav.workflows', icon: Workflow },
   { to: '/projects/$project/schedules', label: 'nav.schedules', icon: CalendarClock },
@@ -91,12 +87,11 @@ const PROJECT: Item[] = [
 export function AppSidebar({ onSearch, variant }: { onSearch: () => void; variant?: 'sidebar' | 'inset' }) {
   const { t } = useTranslation()
   const { project } = useParams({ strict: false }) as { project?: string }
-  const [teamDialog, setTeamDialog] = useState(false)
 
   return (
     <Sidebar collapsible="icon" variant={variant}>
       <SidebarHeader className="gap-3 pt-2">
-        <TeamSwitcher onCreateTeam={() => setTeamDialog(true)} />
+        <TeamSwitcher />
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
@@ -144,7 +139,6 @@ export function AppSidebar({ onSearch, variant }: { onSearch: () => void; varian
         <UserMenu />
       </SidebarFooter>
       <SidebarRail />
-      <CreateTeamDialog open={teamDialog} onOpenChange={setTeamDialog} />
     </Sidebar>
   )
 }
@@ -245,20 +239,18 @@ function RecentProjects() {
  * The sidebar draws before its data. Each piece that needs some suspends on its
  * own, so the server's HTML and the browser's first render always agree.
  */
-const HOSTED = { 'own-aws': 'nav.aws', server: 'nav.server', 'orbit-cloud': 'nav.cloud' }
-
 function TeamName() {
   const { t } = useTranslation()
   const { team } = useSuspenseQuery(q.shell()).data
   return (
     <>
       <span className="truncate font-medium text-foreground">{team.name}</span>
-      <span className="truncate text-xs text-muted-foreground">{t(HOSTED[team.hosting.kind])}</span>
+      <span className="truncate text-xs text-muted-foreground">{t('nav.server')}</span>
     </>
   )
 }
 
-function TeamSwitcher({ onCreateTeam }: { onCreateTeam: () => void }) {
+function TeamSwitcher() {
   const { t } = useTranslation()
   const { data } = useQuery(q.shell())
   return (
@@ -299,13 +291,6 @@ function TeamSwitcher({ onCreateTeam }: { onCreateTeam: () => void }) {
                 </DropdownMenuItem>
               ))}
             </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem className="gap-2" onSelect={onCreateTeam}>
-              <span className="flex size-6 items-center justify-center rounded-md border border-dashed">
-                <Plus className="size-3.5" />
-              </span>
-              {t('nav.createTeam')}
-            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>
@@ -433,14 +418,6 @@ function UserMenu() {
                 {t('nav.docs')}
               </a>
             </DropdownMenuItem>
-            {user?.role === 'Owner' && !data?.server && (
-              <DropdownMenuItem asChild>
-                <Link to="/infrastructure">
-                  <Server />
-                  {t('nav.infrastructure')}
-                </Link>
-              </DropdownMenuItem>
-            )}
             <DropdownMenuSeparator />
             <LanguagePicker nested />
             {/* One row: three icons to pick from, the menu staying open. */}

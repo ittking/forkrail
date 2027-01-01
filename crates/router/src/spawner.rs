@@ -1,27 +1,16 @@
-use std::collections::HashMap;
 use std::path::PathBuf;
 use std::process::Stdio;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use aws_sdk_lambda::error::DisplayErrorContext;
-use aws_sdk_lambda::primitives::Blob;
-use aws_sdk_lambda::types::InvocationType;
 use orbit_common::{APP_START_FAILED, InvokePayload, LOCAL_PAYLOAD_ENV, WarmReport, WarmRequest, WorkerReport};
 use tokio::process::Command;
 use tracing::{info, warn};
 
-/// Longer than Lambda's 30-minute maximum (15 before November 2026, and for deployments made
-/// before WebSockets), because a worker's invoke call stays open its whole life: one held open by a
-/// WebSocket past 15 minutes (`proxy/socket.rs`) is still billed and counted until it ends.
-pub const INVOKE_TIMEOUT: Duration = Duration::from_secs(31 * 60);
 /// A warm invocation answers within an environment's start (10 s at most) and its app's (9 s).
 const WARM_TIMEOUT: Duration = Duration::from_secs(20);
 
 pub enum Spawner {
-    /// `qualifier` is the version a deployment runs; `None` means `$LATEST`. The client is shared
-    /// by every pool.
-    Lambda { client: aws_sdk_lambda::Client, function: String, qualifier: Option<String> },
     /// Runs the runtime binary as a child process per worker, for local testing. `env` is set on
     /// top of the router's own; with `isolated`, the app the router's environment names
     /// (`ORBIT_APP_DIR`, `ORBIT_APP_ENTRY`) is cleared first, so a deployment without
@@ -29,40 +18,6 @@ pub enum Spawner {
     Local { bin: PathBuf, env: Vec<(String, String)>, isolated: bool },
     /// Runs the deployment in locked boxes on this server (`boxes.rs`).
     Boxes { boxes: Arc<crate::boxes::Boxes>, spec: Arc<crate::boxes::Spec> },
-}
-
-/// Lambda clients: the router's own region's, and one for each other region it has had to invoke
-/// in, made on first use from the same settings (timeouts, no retries, credentials).
-#[derive(Clone)]
-pub struct Lambdas {
-    config: aws_config::SdkConfig,
-    /// The router's region: deployments run here when they have a version here.
-    pub here: String,
-    /// The region of deployments whose table entry names none (`ORBIT_HOME_REGION`).
-    pub home: String,
-    clients: Arc<Mutex<HashMap<String, aws_sdk_lambda::Client>>>,
-}
-
-impl Lambdas {
-    pub fn new(config: aws_config::SdkConfig, home: Option<String>) -> Self {
-        let here = config.region().map(|r| r.to_string()).unwrap_or_default();
-        let home = home.filter(|h| !h.is_empty()).unwrap_or_else(|| here.clone());
-        let own = aws_sdk_lambda::Client::new(&config);
-        Self { config, clients: Arc::new(Mutex::new(HashMap::from([(here.clone(), own)]))), here, home }
-    }
-
-    pub fn client(&self, region: &str) -> aws_sdk_lambda::Client {
-        let mut clients = self.clients.lock().unwrap();
-        clients
-            .entry(region.to_owned())
-            .or_insert_with(|| {
-                let config = aws_sdk_lambda::config::Builder::from(&self.config)
-                    .region(aws_config::Region::new(region.to_owned()))
-                    .build();
-                aws_sdk_lambda::Client::from_conf(config)
-            })
-            .clone()
-    }
 }
 
 /// Variables that pick the app a local worker runs.
@@ -114,9 +69,6 @@ impl Spawner {
         let started = Instant::now();
         let json = serde_json::to_string(payload).expect("payload serializes");
         let outcome = match self {
-            Spawner::Lambda { client, function, qualifier } => {
-                invoke_lambda(client, function, qualifier.as_deref(), json).await
-            }
             Spawner::Local { bin, env, isolated } => run_local(bin, env, *isolated, json).await,
             Spawner::Boxes { boxes, spec } => boxes.invoke(spec, json).await,
         };
@@ -138,7 +90,6 @@ impl Spawner {
         let json = serde_json::to_string(&WarmRequest { warm: true, hold_ms }).expect("payload serializes");
         let sent = async {
             match self {
-                Spawner::Lambda { client, function, qualifier } => invoke_lambda(client, function, qualifier.as_deref(), json).await,
                 Spawner::Local { bin, env, isolated } => run_local(bin, env, *isolated, json).await,
                 Spawner::Boxes { boxes, spec } => boxes.invoke(spec, json).await,
             }
@@ -154,32 +105,6 @@ impl Spawner {
                 _ => Err(InvokeFailure::other(format!("an answer that isn't a warm-up's: {}", body.chars().take(200).collect::<String>()))),
             },
         }
-    }
-}
-
-async fn invoke_lambda(
-    client: &aws_sdk_lambda::Client,
-    function: &str,
-    qualifier: Option<&str>,
-    json: String,
-) -> Result<String, InvokeFailure> {
-    let out = client
-        .invoke()
-        .function_name(function)
-        .set_qualifier(qualifier.map(str::to_owned))
-        .invocation_type(InvocationType::RequestResponse)
-        .payload(Blob::new(json))
-        .send()
-        .await
-        .map_err(|e| InvokeFailure {
-            throttled: e.as_service_error().is_some_and(|e| e.is_too_many_requests_exception()),
-            message: DisplayErrorContext(&e).to_string(),
-            app: None,
-        })?;
-    let body = out.payload().map(|b| String::from_utf8_lossy(b.as_ref()).into_owned()).unwrap_or_default();
-    match out.function_error() {
-        Some(kind) => Err(InvokeFailure::returned(kind, &body)),
-        None => Ok(body),
     }
 }
 

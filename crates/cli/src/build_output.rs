@@ -483,8 +483,6 @@ pub const DISPATCHER: &str = ".orbit/functions.mjs";
 pub const PROJECT_DIR: &str = ".orbit/project";
 /// Vercel's `"maxDuration": "max"` (the plan's longest): orbit's, as `vercel.json`'s `max`.
 const MAX_DURATION_S: u64 = 900;
-/// Lambda's limit on a package, unzipped, less room for the runtime.
-const MAX_PACKAGE_BYTES: u64 = 240 * 1024 * 1024;
 
 /// What a Build Output becomes in orbit's build.
 #[derive(Debug)]
@@ -712,7 +710,7 @@ pub fn import(project: &Path, output: Output, vercel_json: &serde_json::Map<Stri
         bytes += extra_bytes;
         files.extend(extra);
     }
-    if bytes > if crate::place::on_server() { crate::package::max_unzipped() } else { MAX_PACKAGE_BYTES } {
+    if bytes > crate::package::max_unzipped() {
         bail!("{framework}'s functions come to {} MB, over {}", bytes / (1024 * 1024), crate::package::limit_words());
     }
     files.sort_by(|a, b| a.rel.cmp(&b.rel));

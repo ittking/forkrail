@@ -18,7 +18,6 @@ import type { RedirectsOp, RoutesOp } from '#/server/control'
 import { type Published, type RoutingSet, type RoutingVersion, type RoutingVersions, shortId } from '#/lib/routing'
 import { ago, dateTime, useNow } from '#/lib/format'
 import { cn } from '#/lib/utils'
-import { onServer } from '#/lib/place'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '#/components/ui/dialog'
 import { PanelHeader, Panel, Segmented, Tag } from './common'
@@ -192,7 +191,7 @@ export function StagedBar({ project, set, versions, may, why }: { project: strin
         <ConfirmDialog
           title={t('routing.publishTitle')}
           description={
-            <Trans i18nKey={onServer ? 'routing.publishHint' : 'routing.publishHintRegions'} components={{ id: <span className="font-mono">{shortId(versions.staging)}</span>, counts }} />
+            <Trans i18nKey="routing.publishHint" components={{ id: <span className="font-mono">{shortId(versions.staging)}</span>, counts }} />
           }
           label={t('routing.publish')}
           busy={t('routing.publishing')}
@@ -337,8 +336,8 @@ export function HistoryPanel({
           description={
             <>
               {t(restoring.staging
-                ? (onServer ? 'routing.restoreStaged' : 'routing.restoreStagedRegions')
-                : (onServer ? 'routing.restorePrevious' : 'routing.restorePreviousRegions'), { items: counted(set, restoring.count, t, i18n.language) })}
+                ? 'routing.restoreStaged'
+                : 'routing.restorePrevious', { items: counted(set, restoring.count, t, i18n.language) })}
               {!restoring.staging && versions.staging && <> {t('routing.keepStaging')}</>}
             </>
           }

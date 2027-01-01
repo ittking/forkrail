@@ -198,7 +198,7 @@ impl Directory {
     /// Write this router's object (`PREFIX`), if it has an address to give. Whether it was written.
     async fn say(&self) -> bool {
         let (Some(bucket), Some(own)) = (&self.bucket, &self.own) else { return false };
-        crate::spend::ledger().s3(orbit_common::prices::Meter::S3Put);
+        crate::usage::ledger().s3(orbit_common::meters::Meter::S3Put);
         let body = serde_json::json!({ "region": self.me, "peer": own, "pid": std::process::id(), "version": env!("CARGO_PKG_VERSION") }).to_string();
         let key = format!("{PREFIX}{}/{own}", self.me);
         match bucket.client.put_object().bucket(&bucket.name).key(&key).content_type("application/json").body(ByteStream::from(body.into_bytes())).send().await {
@@ -227,7 +227,7 @@ impl Directory {
             let page = pages.next().await;
             if page.is_some() {
                 // A LIST is priced as a PUT.
-                crate::spend::ledger().s3(orbit_common::prices::Meter::S3Put);
+                crate::usage::ledger().s3(orbit_common::meters::Meter::S3Put);
             }
             match page {
                 None => break,

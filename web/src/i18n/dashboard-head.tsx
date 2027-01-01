@@ -1,22 +1,21 @@
 import { Asset, useMatches, useRouter, useTags } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { onServer } from '#/lib/place'
 import { projectTitle } from '#/components/project-name'
 
 const titles: Record<string, string> = {
   deployments: 'nav.deployments', infrastructure: 'nav.infrastructure', domains: 'nav.domains',
-  logs: 'nav.logs', analytics: 'nav.analytics', 'environment-variables': 'nav.env', usage: 'nav.usage',
+  logs: 'nav.logs', analytics: 'nav.analytics', 'environment-variables': 'nav.env', usage: 'nav.infrastructure',
   settings: 'nav.settings', storage: 'nav.storage', observability: 'nav.observability',
   'storage/files/$store': 'shared.files', 'storage/databases/$db': 'shared.database',
   'storage/edge-config/$store': 'shared.edgeConfig',
   'observability/cache': 'nav.cache', 'observability/external-apis': 'shared.external',
-  'observability/functions': onServer ? 'shared.app' : 'shared.functions',
+  'observability/functions': 'shared.app',
   'observability/requests': 'shared.requests', 'observability/middleware': 'shared.middleware',
   'settings/agents': 'nav.agents', 'settings/backups': 'nav.backups', 'settings/deployments': 'nav.deployments',
-  'settings/email': 'nav.email', 'settings/git': 'nav.git', 'settings/hosting': 'nav.hosting',
-  'settings/integrations': 'nav.integrations', 'settings/members': 'nav.members', 'settings/spend': 'nav.spend',
+  'settings/email': 'nav.email', 'settings/git': 'nav.git',
+  'settings/integrations': 'nav.integrations', 'settings/members': 'nav.members',
   'settings/updates': 'nav.updates', 'settings/webhooks': 'nav.webhooks',
-  cdn: 'nav.cdn', 'cdn/caches': 'nav.cache', 'cdn/redirects': 'nav.redirects', 'cdn/rules': 'nav.rules',
+  cdn: 'nav.cacheRouting', 'cdn/caches': 'nav.cache', 'cdn/redirects': 'nav.redirects', 'cdn/rules': 'nav.rules',
   'cdn/routing-order': 'nav.order',
 }
 

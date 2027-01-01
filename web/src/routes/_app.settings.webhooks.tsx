@@ -25,9 +25,8 @@ import { RadioGroup, RadioGroupItem } from '#/components/ui/radio-group'
 import { Skeleton } from '#/components/ui/skeleton'
 import { createWebhook, deleteWebhook, q, testWebhook, updateWebhook } from '#/lib/api'
 import { ago, dateTime, ms, useNow } from '#/lib/format'
-import { MAX_WEBHOOKS, VERIFY_SNIPPET, WEBHOOK_GROUPS, type Webhook, type WebhookDelivery, eventLabel, eventsAt, webhookUrlProblem } from '#/lib/notify'
+import { MAX_WEBHOOKS, VERIFY_SNIPPET, WEBHOOK_EVENTS, WEBHOOK_GROUPS, type Webhook, type WebhookDelivery, eventLabel, webhookUrlProblem } from '#/lib/notify'
 import { cn } from '#/lib/utils'
-import { onServer, say } from '#/lib/place'
 
 /** Team Settings → Webhooks: signed POSTs to the team's own endpoints when things happen. An owner's. */
 export const Route = createFileRoute('/_app/settings/webhooks')({
@@ -40,7 +39,7 @@ export const Route = createFileRoute('/_app/settings/webhooks')({
 function WebhooksPage() {
   const { t: tr } = useTranslation()
   const role = useSuspenseQuery(q.shell()).data.user.role
-  if (role !== 'Owner') return <SettingCard title={tr('nav.webhooks')} description={tr('settings.aSignedHttpPostToYour', { v0: say(tr('settings.routersDetect'), tr('settings.routerDetects')) })} hint={tr('settings.onlyAnOwnerOfTheTeam350')} />
+  if (role !== 'Owner') return <SettingCard title={tr('nav.webhooks')} description={tr('settings.aSignedHttpPostToYour', { v0: tr('settings.routerDetects') })} hint={tr('settings.onlyAnOwnerOfTheTeam350')} />
   return <Webhooks />
 }
 
@@ -71,7 +70,7 @@ function Webhooks() {
     <div className="flex flex-col gap-6">
       <SettingCard
         title={tr('nav.webhooks')}
-        description={tr('settings.aSignedHttpPostToYour', { v0: say(tr('settings.routersDetect'), tr('settings.routerDetects')) })}
+        description={tr('settings.aSignedHttpPostToYour', { v0: tr('settings.routerDetects') })}
         hint={full ? tr('settings.aTeamHasWebhooksAtMost', { v0: MAX_WEBHOOKS }) : tr('settings.ofEachDeliveryCarriesAnX', { v0: data.webhooks.length, v1: MAX_WEBHOOKS })}
         action={
           <Button size="sm" disabled={full} onClick={() => setEditing('new')}>
@@ -367,11 +366,11 @@ function WebhookDialog({ webhook, projects, onClose, onMade }: { webhook: Webhoo
 
             <Field>
               <FieldLabel>{tr('settings.events')}</FieldLabel>
-              {WEBHOOK_GROUPS.filter((g) => eventsAt(onServer).some((e) => e.group === g.group)).map(({ group, label }) => (
+              {WEBHOOK_GROUPS.filter((g) => WEBHOOK_EVENTS.some((e) => e.group === g.group)).map(({ group, label }) => (
                 <div key={group}>
-                  <p className="mb-1.5 text-xs text-muted-foreground">{group === 'Install' && onServer ? tr('settings.theServerNoProjectSentTo') : tr('settings.hook_' + group, { defaultValue: label })}</p>
+                  <p className="mb-1.5 text-xs text-muted-foreground">{group === 'Install' ? tr('settings.theServerNoProjectSentTo') : tr('settings.hook_' + group, { defaultValue: label })}</p>
                   <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
-                    {eventsAt(onServer).filter((e) => e.group === group).map((e) => (
+                    {WEBHOOK_EVENTS.filter((e) => e.group === group).map((e) => (
                       <label key={e.value} className="flex min-w-0 items-start gap-2.5 text-sm">
                         <Checkbox className="mt-0.5" checked={events.includes(e.value)} onCheckedChange={(on) => setEvents((list) => toggle(list, e.value, on === true))} />
                         <span className="min-w-0">

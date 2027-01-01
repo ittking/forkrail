@@ -1,194 +1,69 @@
+import { useState } from 'react'
+import { Activity, ArrowRight, GitBranch, ScanLine, ShieldCheck } from 'lucide-react'
 import { useSiteText } from '#/site/localize'
 import { Link } from '#/site/router'
-import { Activity, ArrowRight, CheckCircle2, Gauge, PauseCircle, Radio, RotateCcw, ShieldCheck, TrendingUp, Wallet } from 'lucide-react'
 import { SectionIntro } from '#/site/landing/Ambient'
 import { FrameSection } from '#/site/landing/Frame'
-import { ShotStage, type CalloutData } from '#/site/landing/Screenshot'
 import { cn } from '#/lib/utils'
-
-type Feature = {
-  key: string
-  label: string
-  title: string
-  body: string
-  points: string[]
-  shot: { src: string; url: string; alt: string }
-  callouts: [CalloutData, CalloutData?]
-  link: { to: string; label: string }
-}
-
-function MoreLink({ to, label }: { to: string; label: string }) {
-  return (
-    <Link to={to} className="group inline-flex items-center gap-1.5 text-sm font-medium text-signal-ink transition-opacity hover:opacity-80">
-      {label}
-      <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
-    </Link>
-  )
-}
 
 export function FeatureTour() {
   const tx = useSiteText()
-  const MAIN: Feature[] = [
+  const features = [
     {
-      key: 'deployments',
-      label: tx('Deployments'),
-      title: tx('Every push becomes a live preview.'),
-      body: tx('Connect a GitHub repository and every branch gets its own URL, with a comment on the pull request. Every deployment is kept, so production can move back to any of them in about five seconds.'),
-      points: [tx('A preview URL for every branch'), tx('The link posted on each pull request'), tx('Roll back with one click, no rebuild')],
-      shot: {
-        src: '/screens/deployments.webp',
-        url: 'dashboard.acme.dev/storefront/deployments',
-        alt: tx('Deployments of the storefront project: production and preview deployments with commit messages, build times and status'),
-      },
-      callouts: [
-        { icon: <CheckCircle2 className="text-success" />, title: tx('Preview ready'), sub: 'storefront-git-fix-cache.acme.dev' },
-        { icon: <RotateCcw className="text-signal-ink" />, title: tx('Rolled back'), sub: tx('to 2712430a in 4.8 s') },
-      ],
-      link: { to: '/docs/deployments-and-rollbacks', label: tx('Deployments and rollbacks') },
+      id: 'deployments', icon: GitBranch, label: tx('Deployments'), title: tx('Preview, publish and roll back.'),
+      body: tx('Build each push on your VPS. Test the preview before publishing it to production, and switch back to a previous deployment when needed.'),
+      items: [tx('Pull request previews'), tx('Production releases'), tx('Rollback history')], to: '/docs/deployments-and-rollbacks',
     },
     {
-      key: 'logs',
-      label: tx('Logs'),
-      title: tx('Every request, searchable as it happens.'),
-      body: tx('Each request with everything your app printed for it. Filter by status, project, path, region or cache result, drag across the chart to zoom in, or follow it live.'),
-      points: [tx('Filters for status, path, region and more'), tx('Your app’s output next to each request'), tx('Live tail when something is on fire')],
-      shot: {
-        src: '/screens/logs.webp',
-        url: 'dashboard.acme.dev/logs',
-        alt: tx('The logs page: a chart of requests over the last hour, filters, and a table of requests with status, project, path and duration'),
-      },
-      callouts: [
-        { icon: <Activity className="text-signal-ink" />, title: tx('5,847 requests'), sub: tx('last hour · 0.12% errors') },
-        { icon: <Radio className="text-success" />, title: tx('Live'), sub: tx('new requests as they arrive') },
-      ],
-      link: { to: '/docs/logs-and-observability', label: tx('Logs and observability') },
+      id: 'logs', icon: ScanLine, label: tx('Logs'), title: tx('Follow a request through your stack.'),
+      body: tx('Search request and application logs, check errors and latency, and follow build output as it arrives.'),
+      items: [tx('Build output'), tx('Request logs'), tx('Application logs')], to: '/docs/logs-and-observability',
     },
     {
-      key: 'firewall',
-      label: tx('Firewall'),
-      title: tx('A firewall in front of every project.'),
-      body: tx('Write rules, rate-limit an endpoint, challenge bots and block addresses. When an attack starts, switch on attack mode and watch what gets stopped before it reaches your code.'),
-      points: [tx('Custom rules and rate limits'), tx('Bot challenge and attack mode'), tx('DDoS protection on every project')],
-      shot: {
-        src: '/screens/firewall.webp',
-        url: 'dashboard.acme.dev/listings/firewall',
-        alt: tx('The firewall overview of the listings project in attack mode: requests refused, challenged, matched and allowed over 24 hours'),
-      },
-      callouts: [
-        { icon: <ShieldCheck className="text-warning" />, title: tx('Attack mode on'), sub: tx('5,441 requests stopped') },
-        { icon: <Gauge className="text-signal-ink" />, title: tx('Rate limited'), sub: tx('3,177 requests, last 24 h') },
-      ],
-      link: { to: '/docs/firewall', label: tx('Firewall and protection') },
+      id: 'resources', icon: Activity, label: tx('Resource monitoring'), title: tx('See how your VPS is doing.'),
+      body: tx('Follow resource use alongside request traffic and errors. Use those signals to decide when your apps need more capacity.'),
+      items: [tx('CPU utilization'), tx('Memory usage'), tx('Request traffic')], to: '/docs/logs-and-observability#resources',
     },
     {
-      key: 'spend',
-      label: tx('Spend limits'),
-      title: tx('Spending stops at your limit.'),
-      body: tx('Set one monthly budget for the team and, if you like, one for each project. Owners hear about it at 50%, 75% and 100%, and a project that reaches its limit pauses until you resume it.'),
-      points: [tx('A team budget and project budgets'), tx('Emails at 50%, 75% and 100%'), tx('Resume a paused project in one click')],
-      shot: {
-        src: '/screens/spend.webp',
-        url: 'dashboard.acme.dev/settings/spend',
-        alt: tx('Spend management: the team budget at 93% and projects with their own spend, two of them paused'),
-      },
-      callouts: [
-        { icon: <Wallet className="text-signal-ink" />, title: tx('Team budget'), sub: tx('$140.57 of $150 this month') },
-        { icon: <PauseCircle className="text-error" />, title: tx('rentals paused'), sub: tx('its own budget was reached') },
-      ],
-      link: { to: '/docs/spend-budgets', label: tx('Spend budgets') },
+      id: 'firewall', icon: ShieldCheck, label: tx('Firewall'), title: tx('Control who reaches your apps.'),
+      body: tx('Set firewall rules and rate limits at the router. Require sign-in for private deployments and share previews with the people who need them.'),
+      items: [tx('Firewall rules'), tx('Rate limits'), tx('Protected previews')], to: '/docs/firewall',
     },
   ]
-
-  const MORE: Feature[] = [
-    {
-      key: 'observability',
-      label: tx('Observability'),
-      title: tx('See what is slow before your users do.'),
-      body: tx('Requests, errors, durations and cold starts across every project, plus the outside APIs your apps call and how the cache is doing.'),
-      points: [],
-      shot: {
-        src: '/screens/observability.webp',
-        url: 'dashboard.acme.dev/observability',
-        alt: tx('Observability: charts of requests, server errors, duration percentiles and cold starts over the last 24 hours'),
-      },
-      callouts: [{ icon: <Activity className="text-signal-ink" />, title: tx('151.6K requests'), sub: tx('last 24 h · 0.13% errors') }],
-      link: { to: '/docs/logs-and-observability', label: tx('Observability') },
-    },
-    {
-      key: 'usage',
-      label: tx('Usage'),
-      title: tx('Your AWS bill, explained.'),
-      body: tx('What every project cost this month, item by item and day by day, with the free allowances taken off. AWS prices, nothing added.'),
-      points: [],
-      shot: {
-        src: '/screens/usage.webp',
-        url: 'dashboard.acme.dev/usage',
-        alt: tx('Usage: this month’s cost so far, the cost per day by item, and the breakdown'),
-      },
-      callouts: [{ icon: <TrendingUp className="text-signal-ink" />, title: tx('$281.33 so far'), sub: tx('on pace for $451 this month') }],
-      link: { to: '/compare', label: tx('Compare the costs') },
-    },
-  ]
+  const [active, setActive] = useState(0)
+  const feature = features[active]
 
   return (
-    <>
-      <FrameSection id="features">
-        <SectionIntro
-          eyebrow={tx("The dashboard")}
-          title={tx("Everything you ship, in one dashboard.")}
-          lead={tx("Screenshots of the real orbit dashboard, filled with a made-up team’s data. This is what your team signs in to.")}
-        />
-      </FrameSection>
-
-      {MAIN.map((f, idx) => {
-        const flip = idx % 2 === 1
-        return (
-          <FrameSection key={f.key} inner="px-5 py-14 sm:px-10 sm:py-20">
-            <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-14">
-              <div className={cn('lg:col-span-4', flip && 'lg:order-2 lg:col-start-9')}>
-                <div className="font-mono text-[11.5px] font-medium tracking-[0.08em] text-signal-ink uppercase">
-                  {String(idx + 1).padStart(2, '0')} · {f.label}
-                </div>
-                <h3 className="font-heading mt-3 text-[clamp(1.6rem,2.5vw,2.1rem)] leading-[1.15] text-foreground">{f.title}</h3>
-                <p className="mt-4 text-[15.5px] leading-relaxed text-muted-foreground">{f.body}</p>
-                <ul className="mt-6 border-t border-border">
-                  {f.points.map((p) => (
-                    <li key={p} className="flex items-center gap-3 border-b border-border py-2.5 text-[14.5px] text-foreground">
-                      <span className="size-1.5 shrink-0 rounded-[1.5px] bg-signal-mark" />
-                      {p}
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-6">
-                  <MoreLink {...f.link} />
-                </div>
-              </div>
-
-              <div className={cn('lg:col-span-8', flip && 'lg:order-1 lg:col-start-1')}>
-                <ShotStage shot={f.shot} callouts={f.callouts} flip={flip} />
-              </div>
-            </div>
-          </FrameSection>
-        )
-      })}
-
-      <FrameSection inner="p-0">
-        <div className="grid grid-cols-1 md:grid-cols-2">
-          {MORE.map((f, i) => (
-            <div key={f.key} className={cn('px-5 py-12 sm:px-10 sm:py-14', i === 0 && 'border-b border-border md:border-r md:border-b-0')}>
-              <div className="font-mono text-[11.5px] font-medium tracking-[0.08em] text-signal-ink uppercase">
-                {String(i + 5).padStart(2, '0')} · {f.label}
-              </div>
-              <h3 className="font-heading mt-3 text-[1.5rem] leading-[1.2] text-foreground">{f.title}</h3>
-              <p className="mt-3 max-w-[46ch] text-[15px] leading-relaxed text-muted-foreground">{f.body}</p>
-              <div className="mt-5">
-                <MoreLink {...f.link} />
-              </div>
-              <ShotStage shot={f.shot} callouts={f.callouts} className="mt-8" />
-            </div>
-          ))}
+    <FrameSection id="features">
+      <SectionIntro eyebrow={tx('The platform')} title={tx('What you can do on your VPS.')} />
+      <div className="mt-8 flex flex-wrap gap-2" role="group" aria-label={tx('Explore platform features')}>
+        {features.map(({ id, icon: Icon, label }, index) => (
+          <button key={id} type="button" aria-pressed={active === index} aria-controls="feature-overview"
+            onClick={() => setActive(index)}
+            className={cn('inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring', active === index ? 'border-signal-line bg-signal-soft text-signal-ink' : 'border-border text-muted-foreground hover:bg-muted')}>
+            <Icon aria-hidden="true" className="size-4" />
+            {label}
+          </button>
+        ))}
+      </div>
+      <div id="feature-overview" className="mt-4 grid gap-6 rounded-lg border border-border bg-card p-5 sm:p-8 md:grid-cols-2">
+        <div>
+          <h3 className="font-heading text-xl text-foreground">{feature.title}</h3>
+          <p className="mt-3 max-w-[48ch] text-sm leading-relaxed text-muted-foreground">{feature.body}</p>
+          <Link to={feature.to} className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-signal-ink hover:underline">
+            {tx('Read the documentation')}
+            <ArrowRight aria-hidden="true" className="size-4" />
+          </Link>
         </div>
-      </FrameSection>
-    </>
+        <ul className="grid gap-2">
+          {feature.items.map((item) => (
+            <li key={item} className="flex items-center gap-3 rounded-md border border-border bg-canvas px-4 py-2.5 text-sm text-foreground">
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-signal-mark" />
+              {item}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </FrameSection>
   )
 }

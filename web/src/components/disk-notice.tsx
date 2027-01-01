@@ -34,7 +34,7 @@ export function DiskNotice({ project, className }: { project: string; className?
       </div>
       {larger === null ? (
         <Button size="sm" variant="outline" asChild>
-          <Link to="/usage">{t('metrics.diskSeeUsage')}</Link>
+          <Link to="/infrastructure">{t('metrics.diskSeeUsage')}</Link>
         </Button>
       ) : (
         <Button size="sm" disabled={saving !== null} onClick={() => void save('Disk', { diskGb: larger })}>

@@ -2,7 +2,7 @@
  * The page about Queues and workflows, at /docs/queues, after the Functions pages
  * (src/site/data/docs.ts): apps that use `@vercel/queue` or the Workflow SDK run
  * unchanged, how a message is delivered and retried, the limits, what the
- * dashboard and the CLI show, and what it costs in your AWS account. The numbers
+ * dashboard and the CLI show. The numbers
  * are the router's (crates/common/src/queue.rs, crates/router/src/queue.rs).
  */
 
@@ -15,7 +15,7 @@ export const QUEUES_PAGE: DocPage = {
   nav: 'Queues and workflows',
   seoTitle: 'Queues and workflows: @vercel/queue and the Workflow SDK',
   summary: 'Send messages from your app and have a route take them in the background, with retries, or run durable workflows. Apps that use @vercel/queue or the Workflow SDK run unchanged.',
-  description: 'How Queues and the Workflow SDK work on orbit: sending with @vercel/queue, consumer routes in vercel.json, retries, limits, workflow runs and costs.',
+  description: "Use @vercel/queue or the Workflow SDK on an Orbit VPS. Configure consumer routes, retries, retention and workflow runs.",
   sections: [
     {
       id: 'how-it-works',
@@ -23,14 +23,14 @@ export const QUEUES_PAGE: DocPage = {
       blocks: [
         {
           type: 'p',
-          text: 'Your app sends a message to a topic. Each route that consumes the topic gets its own copy, as a POST request, and answers it like any other request. A failed delivery is tried again after a delay. The messages stay in your own AWS account.',
+          text: "Your app sends a message to a topic stored on the VPS. Each consumer route receives its own copy as a POST request. A failed delivery is retried after a delay.",
         },
         {
           type: 'list',
           items: [
             'Apps that use `@vercel/queue` or `workflow` need no changes and no keys.',
             'Consumer routes are private: visitors get a 404 from them.',
-            'A delivery runs as a function request, with its logs, and costs what one costs.',
+            "Delivery runs as an app request and appears in its logs.",
             'A deployment only ever gets its own project’s messages.',
           ],
         },
@@ -141,21 +141,7 @@ export const QUEUES_PAGE: DocPage = {
         },
         {
           type: 'p',
-          text: 'Every delivery runs a function. A new AWS account may run only 10 functions at once in a region: past that, deliveries wait and are tried again, and the topic’s last error says so. The dashboard’s **Infrastructure** page shows the limit and asks AWS for more (Service Quotas, Lambda, Concurrent executions).',
-        },
-      ],
-    },
-    {
-      id: 'costs',
-      title: 'What it costs',
-      blocks: [
-        {
-          type: 'p',
-          text: 'Queues and workflows use AWS’s own services in your account, at AWS’s prices, and spend budgets count them with everything else: about $0.40 per million queue requests (each 64 KB of a message counts as one), $1 per million messages held for later, and a few cents for the tables and storage of most apps. The routes that take deliveries cost what any function request costs.',
-        },
-        {
-          type: 'p',
-          text: 'While no deployment takes messages, nothing polls the queue, so an install whose apps don’t use queues pays nothing for them.',
+          text: "Consumers share the VPS’s capacity with other app requests. Use `maxConcurrency` to cap a consumer’s simultaneous deliveries, and check failed deliveries under **Workflows → Queues**.",
         },
       ],
     },

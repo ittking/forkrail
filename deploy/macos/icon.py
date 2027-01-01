@@ -9,7 +9,6 @@ import argparse
 import io
 import json
 from pathlib import Path
-import re
 import struct
 import subprocess
 from tempfile import TemporaryDirectory
@@ -103,15 +102,6 @@ def social():
 """.strip(), "Orbit — deploy on infrastructure you own")
 
 
-def inline(path):
-    body = f'<svg class="orbit-mark" viewBox="{MARK["viewBox"]}" aria-hidden="true">{glyph("currentColor", "currentColor")}</svg>'
-    begin, end = "<!-- orbit-mark:start -->", "<!-- orbit-mark:end -->"
-    source, count = re.subn(re.escape(begin) + ".*?" + re.escape(end), begin + body + end, path.read_text(), flags=re.S)
-    if count != 1:
-        raise ValueError(f"Expected one Orbit mark in {path}")
-    path.write_text(source)
-
-
 def write_all(directory):
     for name, color in [("black", "#000000"), ("white", "#FFFFFF")]:
         artwork = svg(120, 120, glyph(color, color), viewbox=MARK["viewBox"])
@@ -127,8 +117,6 @@ def write_all(directory):
     preview = raster(artwork, directory, "social").convert("RGB")
     for target in ["web/brand/social-preview.png", "docs/images/social-preview.png"]:
         preview.save(ROOT / target, optimize=True)
-    inline(ROOT / "crates/cli/src/install/page.html")
-    inline(ROOT / "deploy/macos/Orbit/main.swift")
     write_icns(ROOT / "deploy/macos/AppIcon.icns", directory)
 
 

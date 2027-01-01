@@ -1,5 +1,5 @@
 /*
- * The dashboard's own table, `orbit-web` (deploy/install/web.yaml): people and their ways of
+ * The dashboard's own table, `orbit-web` (crates/server/src/setup.rs): people and their ways of
  * signing in, the team and its members, sessions, terminals' tokens, logins under way and the
  * audit trail. `accounts.ts` and `tokens.ts` say what each item is; this file only reads and
  * writes them.
@@ -16,9 +16,6 @@
  * - `webhook#<id>` / `<ISO time with ms>#<8 hex>`: one try of a delivery, written by the sender, 30 days.
  * - `deployhook-rate#<project>` / `<YYYY-MM-DDTHH>`: a project's deploy hook triggers in that hour.
  * - `verify-rate#<uid>` / `<YYYY-MM-DDTHH>`: verification emails a person asked for in that hour.
- *
- * Usage: `usage` / `account#<YYYY-MM>`: the account's use that month from its bill (`through`,
- * `use {<allowance>: {quantity, cost}}`, `read_at`), for the free allowances; `ttl` two months.
  *
  * Chat apps connected over MCP (`mcp/oauth.ts` says how each is used; a code or token by its hash):
  * `mcpclient#<id>` (an app that registered itself), `mcpcode#…` (a sign-in's one-time code),
@@ -51,19 +48,16 @@ import {
 
 import { client } from './aws.ts'
 
-/** The install's table, as deploy/install/web.yaml names it. */
+/** The VPS installation's dashboard table. */
 export const TABLE_NAME = 'orbit-web'
-
-const onLambda = !!process.env.AWS_LAMBDA_FUNCTION_NAME
 
 /**
  * The table this server uses: always the install's on orbit. A laptop can use another one, a
- * table of its own shaped like deploy/install/web.yaml's, with ORBIT_WEB_TABLE. A dev server still set up for the
+ * table of its own, with ORBIT_WEB_TABLE. A dev server still set up for the
  * Postgres days (ORBIT_POSTGRES_SCHEMA, a schema of its own) is refused rather than let it
  * write its stand-in people into the real table.
  */
 export function table(): string {
-  if (onLambda) return TABLE_NAME
   const named = process.env.ORBIT_WEB_TABLE
   if (named) return named
   if (process.env.ORBIT_POSTGRES_SCHEMA) {

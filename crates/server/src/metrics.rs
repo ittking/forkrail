@@ -1,7 +1,5 @@
-//! How the server itself is doing, every 15 seconds, as rows of the log store's `host_metrics`: what
-//! Vector's `host_metrics` source writes on AWS's routers (deploy/aws/vector/vector.yaml), by the
-//! same names, read from the kernel's files. Of orbit's cgroups there's each service and, one row
-//! together, all the apps' boxes and all the builds'.
+//! Sample kernel and cgroup counters every 15 seconds for the local host_metrics table.
+//! Report platform services separately and group application and build boxes.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};

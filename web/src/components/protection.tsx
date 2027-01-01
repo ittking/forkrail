@@ -15,7 +15,6 @@ import { Switch } from '#/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/components/ui/select'
 import { Textarea } from '#/components/ui/textarea'
 import { addBypassSecret, changeProtection, fetchShareLink, q, removeBypassSecret, revokeShareLink, setProtectionPassword } from '#/lib/api'
-import { say } from '#/lib/place'
 
 type Scope = 'standard' | 'all' | 'off'
 type OnScope = Exclude<Scope, 'off'>
@@ -104,7 +103,7 @@ export function ProtectionCards({ project }: { project: string }) {
     try {
       await change()
       await client.invalidateQueries({ queryKey: ['protection', project] })
-      toast.success(done ?? t('project.settingSaved', { setting }), { description: say(t('project.protectionImmediateRouter'), t('project.protectionImmediate')) })
+      toast.success(done ?? t('project.settingSaved', { setting }), { description: t('project.protectionImmediate') })
       return true
     } catch (e) {
       toast.error(t('project.settingFailed', { setting }), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
@@ -123,9 +122,9 @@ export function ProtectionCards({ project }: { project: string }) {
         description={t('project.protectionAuthDesc')}
         hint={
           !data.ready
-            ? say(t('project.protectionSetupAws', { command: 'orbit --aws protection setup --login <dashboard URL>' }), t('project.protectionSetupServer', { command: 'orbit protection setup --login <dashboard URL>' }))
+            ? t('project.protectionSetupServer', { command: 'orbit protection setup --login <dashboard URL>' })
             : !data.own
-              ? t('project.protectionDefault', { install: say(t('project.installAccount'), t('project.installServer')), scope: data.default === 'off' ? t('project.off') : t(SCOPES.find(([v]) => v === data.default)?.[1] ?? '') })
+              ? t('project.protectionDefault', { install: t('project.installServer'), scope: data.default === 'off' ? t('project.off') : t(SCOPES.find(([v]) => v === data.default)?.[1] ?? '') })
               : signIn
                 ? t('project.protectionAuthHint')
                 : undefined

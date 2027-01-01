@@ -1,14 +1,10 @@
-//! orbit's CLI as a library: building and publishing deployments, and the install's state in S3.
-//! The `orbit` command (main.rs) is the command line around it, and the install's control
-//! function (crates/control) runs the same code for the dashboard; the builder is to as well.
+//! Deployment, building and administration for Orbit VPS installations.
 
 pub mod agent;
 pub mod agents_md;
 pub mod analytics;
-pub mod aws_signin;
 pub mod backends;
 pub mod api;
-pub mod askpass;
 pub mod build;
 pub mod build_output;
 pub mod build_settings;
@@ -79,17 +75,13 @@ pub mod secrets;
 pub mod server_care;
 pub mod server_dashboard;
 pub mod server_install;
-pub mod server_setup;
 #[cfg(unix)]
 pub mod server_move;
 pub mod server_upgrade;
 pub mod sign_in;
 pub mod skew;
-pub mod spend;
-pub mod spend_cli;
 pub mod source;
 pub mod state;
-pub mod state_store;
 pub mod statics;
 pub mod storage;
 pub mod system_env;

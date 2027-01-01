@@ -49,7 +49,6 @@ const DATABASES_MEMBERS = "Your role is developer: it deploys previews. Database
 const EDGE_CONFIG_MEMBERS = "Your role is developer: it deploys previews. Edge Config is read by production too, so it's a member's to change."
 const FILES_MEMBERS = "Your role is developer: it deploys previews. Files stores are production's too, so they're a member's to change."
 const DRAINS_MEMBERS = "Your role is developer: it deploys previews. Drains send production's logs too, so they're a member's to change."
-export const SPEND_OWNERS = "What the install may spend, and pausing or resuming projects for it, is an owner's to change."
 
 const JOBS_MEMBERS = "Your role is developer: it deploys previews. Sending queue messages again and cancelling or rerunning workflow runs reach production's deployments too, so they're a member's."
 
@@ -115,9 +114,6 @@ export async function developerRefusal(request: ControlRequest, targetOf: (id: s
     case 'project_rename':
       // The name everyone in the team sees it by: a member's, as its other settings are.
       return A_MEMBERS
-    case 'spend':
-      // Anyone may look; budgets, pauses and resumes are an owner's (the control function checks too).
-      return request.op === 'get' ? null : SPEND_OWNERS
     case 'databases':
       // Anyone may look at the databases; a connection string, a link or a change is a member's.
       return DB_LOOKS.includes(request.op) ? null : DATABASES_MEMBERS

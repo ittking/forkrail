@@ -1,10 +1,4 @@
-/*
- * Deploy hooks, notifications, the team's email and its webhooks, as the pages
- * and the server check them. The control function checks deploy hooks again
- * (crates/cli/src/deploy_hooks.rs); the sender function (`orbit-notify`,
- * deploy/notify) reads what the dashboard stores here. Nothing here reaches
- * AWS: the pages use it too.
- */
+/** Shared types and validation for deploy hooks, notifications, email and webhooks. */
 
 import type { DeployHooksOp } from '../server/control'
 import { ipv4, privateV4, privateV6 } from './addresses'
@@ -48,31 +42,24 @@ export const deployHookUrl = (origin: string, project: string, secret: string) =
 
 /* ── notifications ───────────────────────────────────────────── */
 
-export type NotifyType = 'deployment_failed' | 'certificate_failed' | 'attack_detected' | 'budget_reached' | 'project_paused' | 'spend_fast' | 'spend_blind' | 'budget_raised' | 'server_full' | 'app_disk_full' | 'backup_failed' | 'app_busy' | 'overflow_failed'
+export type NotifyType = 'deployment_failed' | 'certificate_failed' | 'attack_detected' | 'server_full' | 'app_disk_full' | 'backup_failed' | 'app_busy' | 'overflow_failed'
 export type Channel = 'web' | 'email'
 export const CHANNELS: Channel[] = ['web', 'email']
 
-/** Only where there are prices, on AWS; or only on a server of one's own. Both places if it doesn't say. */
-type Place = 'aws' | 'server'
-
 /** The kinds, in the order the page lists them. `owners`: only owners get it, so only they see its switches. */
-export const NOTIFY_KINDS: { type: NotifyType; label: string; what: string; owners: boolean; only?: Place }[] = [
+export const NOTIFY_KINDS: { type: NotifyType; label: string; what: string; owners: boolean }[] = [
   { type: 'deployment_failed', label: 'Deployment failures', what: "A deployment you made failed to build or publish. Owners also get those of people who aren't members.", owners: false },
   { type: 'certificate_failed', label: 'Certificate renewal failed', what: "A custom domain's certificate couldn't be renewed and will run out.", owners: true },
   { type: 'attack_detected', label: 'Attack detected', what: "The routers' own limits started refusing an address that floods them.", owners: true },
-  { type: 'budget_reached', label: 'Budget thresholds', what: "The team budget or a project's own reached 50%, 75% or 100%.", owners: true, only: 'aws' },
-  { type: 'project_paused', label: 'Projects paused', what: 'A budget was reached and its projects were paused: nothing of them runs or is served until resumed.', owners: true, only: 'aws' },
-  { type: 'spend_fast', label: 'Fast spending', what: 'A project spent more than a tenth of its monthly budget in an hour. Nothing is paused for it.', owners: true, only: 'aws' },
-  { type: 'spend_blind', label: "Spend can't be read", what: "A router can't read the month's spend and counts its own twice over meanwhile, so a project may pause early.", owners: true, only: 'aws' },
-  { type: 'budget_raised', label: 'Default budget raised', what: "The default monthly budget took its step up for the next month (it grows while nobody sets one).", owners: true, only: 'aws' },
-  { type: 'server_full', label: 'Server’s disk nearly full', what: 'Less than a tenth of the server’s disk is left, or too little for a build.', owners: true, only: 'server' },
-  { type: 'app_disk_full', label: 'An app’s disk nearly full', what: 'Less than a tenth of a project’s own disk is left, and again when it’s full. It says how to make it larger.', owners: true, only: 'server' },
-  { type: 'backup_failed', label: 'Backup failed', what: 'The nightly backup wasn’t made, or the weekly test couldn’t open it.', owners: true, only: 'server' },
-  { type: 'app_busy', label: 'Too many visitors', what: 'The server had no time for some visitors of an app and asked them to try again. At most every six hours for each project.', owners: true, only: 'server' },
-  { type: 'overflow_failed', label: 'Other address doesn’t answer', what: 'Visitors went to an app’s other address in a busy moment, and it couldn’t answer. They wait in line on this server instead.', owners: true, only: 'server' },
+  { type: 'server_full', label: 'Server’s disk nearly full', what: 'Less than a tenth of the server’s disk is left, or too little for a build.', owners: true },
+  { type: 'app_disk_full', label: 'An app’s disk nearly full', what: 'Less than a tenth of a project’s own disk is left, and again when it’s full. It says how to make it larger.', owners: true },
+  { type: 'backup_failed', label: 'Backup failed', what: 'The nightly backup wasn’t made, or the weekly test couldn’t open it.', owners: true },
+  { type: 'app_busy', label: 'Too many visitors', what: 'The server had no time for some visitors of an app and asked them to try again. At most every six hours for each project.', owners: true },
+  { type: 'overflow_failed', label: 'Other address doesn’t answer', what: 'Visitors went to an app’s other address in a busy moment, and it couldn’t answer. They wait in line on this server instead.', owners: true },
 ]
-/** Those that the place has. */
-export const kindsAt = (server: boolean) => NOTIFY_KINDS.filter((k) => k.only !== (server ? 'aws' : 'server'))
+/** Historical billing alerts have no settings or target in the VPS dashboard. */
+export const isRetiredBillingNotice = (type: string) => /^(?:budget_|spend_)|^project_paused$/.test(type)
+
 export const isNotifyType = (v: unknown): v is NotifyType => NOTIFY_KINDS.some((k) => k.type === v)
 
 /** One notification as the bell shows it. `id` is its item's sort key. */
@@ -172,29 +159,21 @@ export type EmailInput = {
   smtpPassword?: string
 }
 
-export const SES_REGIONS = ['us-east-1', 'us-east-2', 'us-west-1', 'us-west-2', 'ca-central-1', 'eu-west-1', 'eu-west-2', 'eu-west-3', 'eu-central-1', 'eu-north-1', 'eu-south-1', 'ap-south-1', 'ap-southeast-1', 'ap-southeast-2', 'ap-northeast-1', 'ap-northeast-2', 'sa-east-1']
-
 const HOST = /^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/
 
 /** The email settings someone sent, checked. A field that doesn't apply to the mode is dropped. */
 export function checkEmailInput(d: unknown): EmailInput {
   const o = (d && typeof d === 'object' ? d : {}) as Record<string, unknown>
-  const mode = (['off', 'ses', 'smtp'] as const).find((m) => m === o.mode)
-  if (!mode) throw new Error('Choose Off, Amazon SES or SMTP')
+  const mode = (['off', 'smtp'] as const).find((m) => m === o.mode)
+  if (!mode) throw new Error('Choose Off or SMTP')
   if (mode === 'off') return { mode }
   const fromEmail = cleanEmail(o.fromEmail)
   if (!fromEmail) throw new Error('A From address, such as notifications@example.com')
   const fromName = typeof o.fromName === 'string' ? o.fromName.replace(/[\r\n"<>]/g, '').trim().slice(0, 100) : ''
-  if (mode === 'ses') {
-    const sesRegion = typeof o.sesRegion === 'string' && SES_REGIONS.includes(o.sesRegion) ? o.sesRegion : null
-    if (!sesRegion) throw new Error('A region SES sends from')
-    return { mode, fromEmail, fromName, sesRegion }
-  }
   const smtpHost = typeof o.smtpHost === 'string' ? o.smtpHost.trim().toLowerCase() : ''
   if (!HOST.test(smtpHost)) throw new Error('An SMTP host, such as smtp.example.com')
   const smtpPort = o.smtpPort
   if (typeof smtpPort !== 'number' || !Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65_535) throw new Error('A port from 1 to 65535')
-  if (smtpPort === 25) throw new Error('Port 25 is blocked on AWS Lambda: use 587 (STARTTLS) or 465 (TLS)')
   const smtpSecurity = (['starttls', 'tls'] as const).find((s) => s === o.smtpSecurity)
   if (!smtpSecurity) throw new Error('STARTTLS or TLS')
   const smtpUser = typeof o.smtpUser === 'string' ? o.smtpUser.trim().slice(0, 256) : ''
@@ -215,14 +194,13 @@ export type Sent = { ok: true; messageId?: string } | { ok: false; error: string
 
 /* ── webhooks ────────────────────────────────────────────────── */
 
-export type WebhookGroup = 'Deployments' | 'Spend' | 'Install'
+export type WebhookGroup = 'Deployments' | 'Install'
 export const WEBHOOK_GROUPS: { group: WebhookGroup; label: string }[] = [
   { group: 'Deployments', label: 'Deployments' },
-  { group: 'Spend', label: "Spend (a project's budget, or the team budget: that reaches every webhook that asks)" },
   { group: 'Install', label: 'The install (no project: sent to every webhook that asks)' },
 ]
-/** Kept in step with what the sender knows (deploy/notify/lib.mjs `EVENTS`; crates/server/src/notify on a server). */
-export const WEBHOOK_EVENTS: { value: string; label: string; group: WebhookGroup; project: boolean; only?: Place }[] = [
+/** Kept in step with what the sender knows (crates/server/src/notify/words.rs `EVENTS`; crates/server/src/notify on a server). */
+export const WEBHOOK_EVENTS: { value: string; label: string; group: WebhookGroup; project: boolean }[] = [
   { value: 'deployment.created', label: 'Deployment created', group: 'Deployments', project: true },
   { value: 'deployment.succeeded', label: 'Deployment succeeded', group: 'Deployments', project: true },
   { value: 'deployment.error', label: 'Deployment failed', group: 'Deployments', project: true },
@@ -231,19 +209,17 @@ export const WEBHOOK_EVENTS: { value: string; label: string; group: WebhookGroup
   { value: 'deployment.rollback', label: 'Deployment rolled back', group: 'Deployments', project: true },
   { value: 'attack.detected', label: 'Attack detected', group: 'Install', project: false },
   { value: 'domain.certificate.renew.failed', label: 'Certificate renewal failed', group: 'Install', project: false },
-  { value: 'budget.reached', label: 'Budget threshold reached (50%, 75%, 100% and on)', group: 'Spend', project: true, only: 'aws' },
-  { value: 'spend.paused', label: 'Projects paused at a budget', group: 'Spend', project: true, only: 'aws' },
-  { value: 'spend.fast', label: 'Fast spending', group: 'Spend', project: true, only: 'aws' },
-  { value: 'budget.raised', label: 'Default budget raised', group: 'Spend', project: false, only: 'aws' },
-  { value: 'server.disk.low', label: 'Server’s disk nearly full', group: 'Install', project: false, only: 'server' },
-  { value: 'server.app.disk.low', label: 'An app’s disk nearly full', group: 'Install', project: true, only: 'server' },
-  { value: 'server.backup.failed', label: 'Backup failed', group: 'Install', project: false, only: 'server' },
-  { value: 'server.app.busy', label: 'Too many visitors for the server', group: 'Install', project: true, only: 'server' },
-  { value: 'server.overflow.failed', label: 'Other address doesn’t answer', group: 'Install', project: true, only: 'server' },
+  { value: 'server.disk.low', label: 'Server’s disk nearly full', group: 'Install', project: false },
+  { value: 'server.app.disk.low', label: 'An app’s disk nearly full', group: 'Install', project: true },
+  { value: 'server.backup.failed', label: 'Backup failed', group: 'Install', project: false },
+  { value: 'server.app.busy', label: 'Too many visitors for the server', group: 'Install', project: true },
+  { value: 'server.overflow.failed', label: 'Other address doesn’t answer', group: 'Install', project: true },
 ]
-/** Those that the place has. */
-export const eventsAt = (server: boolean) => WEBHOOK_EVENTS.filter((e) => e.only !== (server ? 'aws' : 'server'))
 export const eventLabel = (value: string) => WEBHOOK_EVENTS.find((e) => e.value === value)?.label ?? value
+
+/** Historical billing subscriptions and deliveries are kept in storage but hidden from the dashboard. */
+export const isRetiredBillingWebhookEvent = (type: string) =>
+  type === 'budget.reached' || type === 'budget.raised' || type === 'spend.paused' || type === 'spend.fast'
 
 export const MAX_WEBHOOKS = 20
 export const WEBHOOK_ID = /^[0-9a-f]{12}$/

@@ -28,7 +28,7 @@ simulated, per function:
    slack is for sparse traffic: there, most requests wake a frozen environment (15-25 ms), at
    any memory size, which alone would fail a 20 ms route's 20%.
 
-Usage (journals come from `deploy/aws/test-env.sh fetch`):
+Usage with exported router journals:
   tools/tune-memory.py calibrate CALIBRATION.jsonl
   tools/tune-memory.py tune PROFILE.jsonl --rate 1.35 [--traffic RUN.jsonl] [--period-ms P]
   tools/tune-memory.py predict PROFILE.jsonl RUN.jsonl --memory 512 --cpu-target 60

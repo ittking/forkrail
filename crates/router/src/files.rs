@@ -754,8 +754,8 @@ impl Files {
         let Some(entry) = self.table.load().stores.get(&store).cloned() else {
             return (if is_api { crate::files_api::fail(StatusCode::NOT_FOUND, "store_not_found", "This store does not exist.") } else { text(StatusCode::NOT_FOUND, "Not Found") }, String::new());
         };
-        let owner = wire::spend_name(&store);
-        let paused = entry.paused || crate::budgets::paused(&owner).is_some();
+        let owner = wire::usage_name(&store);
+        let paused = entry.paused || crate::availability::paused(&owner).is_some();
         let Some(key) = self.key.get().await else {
             return (if is_api { crate::files_api::fail(StatusCode::SERVICE_UNAVAILABLE, "service_unavailable", "The blob service is currently not available. Please try again.") } else { text(StatusCode::SERVICE_UNAVAILABLE, "Service Unavailable") }, owner);
         };
@@ -767,14 +767,14 @@ impl Files {
                 Err(r) => {
                     // Control's own token works on a paused store; nobody's else does.
                     if paused {
-                        return (crate::files_api::fail(StatusCode::FORBIDDEN, "store_suspended", "This store is paused: the install's spend limit was reached."), owner);
+                        return (crate::files_api::fail(StatusCode::FORBIDDEN, "store_suspended", "This store is paused."), owner);
                     }
                     return (crate::files_api::fail(r.status, r.code, r.message), owner);
                 }
             };
             let control = matches!(&auth, Auth::Rw { id, .. } if id == CONTROL_TOKEN);
             if paused && !control {
-                return (crate::files_api::fail(StatusCode::FORBIDDEN, "store_suspended", "This store is paused: the install's spend limit was reached."), owner);
+                return (crate::files_api::fail(StatusCode::FORBIDDEN, "store_suspended", "This store is paused."), owner);
             }
             let call = Call { files: self, host, key, auth, entry, query, images, external };
             let response = match crate::files_api::answer(&call, req).await {

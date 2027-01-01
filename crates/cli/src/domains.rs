@@ -16,7 +16,7 @@
 //!
 //! It says how that went in `state/certs/<domain>/status.json`. `check` asks it to look again now.
 //!
-//! The same ops serve the CLI (`--aws`), the control function (the dashboard) and the dashboard's
+//! The same ops serve the CLI on the VPS, the control function (the dashboard) and the dashboard's
 //! API (the CLI signed in): `run`.
 
 use std::collections::BTreeSet;

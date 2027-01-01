@@ -42,7 +42,7 @@ export type UpdatesView = {
   /** The release it ran before the last upgrade, while it can go back to it. */
   previous?: string
   /** The newest release published, as the install last looked (daily, or Check now). */
-  latest?: { version: string; notes: string[]; monthlyUsd: number; checkedAt: number }
+  latest?: { version: string; notes: string[]; checkedAt: number }
   /** Whether `latest` is newer than what runs. */
   newer: boolean
   run?: UpdateRun

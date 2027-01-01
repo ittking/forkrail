@@ -12,7 +12,7 @@ import { localizeNotice } from '#/i18n/notices'
 import { useState } from 'react'
 import { Link, useRouter } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '#/lib/react-query'
-import { Archive, ArchiveRestore, ArchiveX, Bell, CirclePause, CircleX, EyeOff, Gauge, HardDrive, LockKeyholeOpen, Settings, ShieldAlert, TrendingUp, UsersRound, Zap } from 'lucide-react'
+import { Archive, ArchiveRestore, ArchiveX, Bell, CircleX, Gauge, HardDrive, LockKeyholeOpen, Settings, ShieldAlert, UsersRound } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Segmented } from '#/components/common'
@@ -29,11 +29,6 @@ const KIND: Record<string, { icon: typeof Bell; tone: string }> = {
   deployment_failed: { icon: CircleX, tone: 'text-error' },
   certificate_failed: { icon: LockKeyholeOpen, tone: 'text-warning' },
   attack_detected: { icon: ShieldAlert, tone: 'text-warning' },
-  budget_reached: { icon: Gauge, tone: 'text-warning' },
-  project_paused: { icon: CirclePause, tone: 'text-error' },
-  spend_fast: { icon: Zap, tone: 'text-warning' },
-  spend_blind: { icon: EyeOff, tone: 'text-warning' },
-  budget_raised: { icon: TrendingUp, tone: 'text-signal-ink' },
   server_full: { icon: HardDrive, tone: 'text-warning' },
   app_disk_full: { icon: HardDrive, tone: 'text-warning' },
   backup_failed: { icon: ArchiveX, tone: 'text-error' },

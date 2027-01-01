@@ -4,7 +4,7 @@
 //! project's files (native.rs). A Django app's static files are collected here too, since that
 //! needs its requirements.
 //!
-//! This is `package_python` from `deploy/aws/test-env.sh`, ported. The zip is deterministic (sorted
+//! The zip is deterministic (sorted
 //! entries, fixed timestamps and modes), so unchanged code gives the same hash and uploads nothing.
 
 use std::collections::BTreeMap;
@@ -25,11 +25,9 @@ use zip::{CompressionMethod, DateTime, ZipWriter};
 
 use crate::buildlog::{self, BuildLog};
 use crate::modulepack;
-use crate::place::{in_servers_builder, on_server, processor, say};
+use crate::place::{in_servers_builder, processor};
 use crate::vercel::{Language, Spec};
 
-/// Lambda's limit on a function's unzipped code.
-const MAX_UNZIPPED: u64 = 262_144_000;
 /// On a server of one's own there's only its disk: what no app needs, so a mistake (a dataset, a
 /// folder of builds) is said rather than kept in every deployment.
 const MAX_UNZIPPED_ON_SERVER: u64 = 2 << 30;
@@ -291,16 +289,15 @@ pub fn requirements_file(dir: &Path, entry: &str) -> Option<PathBuf> {
     [dir.join("requirements.txt"), dir.join(entry_dir).join("requirements.txt")].into_iter().find(|p| p.is_file())
 }
 
-/// Pip's `--platform` tags for Lambda, when pip doesn't run on Lambda's own Linux: every glibc up
-/// to Amazon Linux 2023's 2.34, since pip matches only the tags it's given.
-fn lambda_platforms() -> Vec<String> {
+/// Pip's Linux wheel tags for the target CPU and the VPS build base (glibc through 2.34).
+fn target_platforms() -> Vec<String> {
     let machine = processor().machine;
     std::iter::once(format!("manylinux2014_{machine}")).chain((17..=34).map(|glibc| format!("manylinux_2_{glibc}_{machine}"))).collect()
 }
 
 /// What installed requirements are cached under: it changes when they would.
 fn deps_key(version: &str, requirements: &Requirements, native: bool) -> String {
-    let target = if native { "native".to_owned() } else { lambda_platforms().join(",") };
+    let target = if native { "native".to_owned() } else { target_platforms().join(",") };
     let mut h = Sha256::new();
     for part in [version, &target, &PYTHON_SERVER.join(","), &requirements.text, requirements.constraints.as_deref().unwrap_or("")] {
         h.update(part.as_bytes());
@@ -476,7 +473,7 @@ fn python_deps(dir: &Path, spec: &Spec, opts: &Options, env: &BTreeMap<String, S
     // so a release with no wheel builds from its source. Elsewhere it asks for Lambda's wheels,
     // which can't build anything and may settle for an older release that has one.
     let native = native_python();
-    let platforms = if native { Vec::new() } else { lambda_platforms() };
+    let platforms = if native { Vec::new() } else { target_platforms() };
     let key = deps_key(&version, &requirements, native);
     let cache = cache_dir()?.join("python-deps").join(&key);
     let done = cache.join(PYTHON_DEPS_DONE);
@@ -685,12 +682,12 @@ fn zip_entries(path: &Path, entries: &BTreeMap<String, Entry>, read_whole_up_to:
 
 /// The most a package may be, unzipped.
 pub fn max_unzipped() -> u64 {
-    if on_server() { MAX_UNZIPPED_ON_SERVER } else { MAX_UNZIPPED }
+    MAX_UNZIPPED_ON_SERVER
 }
 
 /// `max_unzipped`, and whose limit it is.
 pub fn limit_words() -> &'static str {
-    say("Lambda's 250 MB", "the 2 GB an app's package may be")
+    "the 2 GB an app's package may be"
 }
 
 /// Write a package's zip, and make its module pack meanwhile (modulepack.rs), which goes in last

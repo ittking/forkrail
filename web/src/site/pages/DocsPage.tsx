@@ -278,7 +278,6 @@ export function DocsPage({ slug }: { slug?: string }) {
   const { DOC_PAGES } = useSiteContent()
   const tx = useSiteText()
   const page = DOC_PAGES.find((item) => item.slug === slug) ?? DOC_PAGES[0]
-  const onServer = page.category === 'On your own server'
   const pageIdx = DOC_PAGES.findIndex((p) => p.slug === page.slug)
   const prevPage = pageIdx > 0 ? DOC_PAGES[pageIdx - 1] : null
   const nextPage = pageIdx < DOC_PAGES.length - 1 ? DOC_PAGES[pageIdx + 1] : null
@@ -391,10 +390,10 @@ export function DocsPage({ slug }: { slug?: string }) {
           {!['quickstart', 'install', 'server'].includes(page.slug) && (
             <div className="mt-12 flex flex-wrap items-center justify-between gap-4 rounded-md border border-border bg-canvas px-5 py-4">
               <div className="text-xs text-muted-foreground">
-                {onServer ? tx('New to orbit? One command puts it on your server.') : tx('New to orbit? Install it in your AWS account and deploy your first app in about 20 minutes.')}
+                {tx('Set up Orbit on your VPS and deploy your first app.')}
               </div>
               <Button asChild size="sm">
-                <Link to={docHref(onServer ? 'server' : 'quickstart')}>{onServer ? tx('Install') : tx('Quickstart')}</Link>
+                <Link to={docHref('server')}>{tx('VPS setup guide')}</Link>
               </Button>
             </div>
           )}

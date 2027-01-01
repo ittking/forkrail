@@ -12,20 +12,18 @@ import { type TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useState, type ReactNode } from 'react'
 import { useQuery } from '#/lib/react-query'
-import { ChevronDown, Cloud, ExternalLink, Loader2 } from 'lucide-react'
+import { ChevronDown, Loader2 } from 'lucide-react'
 
 import { q } from '#/lib/api'
 import type { Deployment, DeploymentOutline, DeploymentSchedule } from '#/lib/data/types'
 import { bytes } from '#/lib/format'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '#/components/ui/collapsible'
 import { Button } from '#/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '#/components/ui/popover'
 import { RoutingView, hasRouting, routingCount } from './routing-view'
-import { Copyable, Segmented, Tag, runtimeLabel } from './common'
+import { Segmented, Tag, runtimeLabel } from './common'
 import { NextImagesView, NextMiddleware, NextOverview, NextRoutes, deploymentSpan, middlewareName, nextContents } from './next-build-view'
 import { PanelSkeleton } from './skeletons'
 import type { NextBuild } from '#/lib/next'
-import { onServer } from '#/lib/place'
 
 /** What the deployment's record adds that the Resources tab shows. */
 export type ResourcesRecord = { config: unknown; schedules?: DeploymentSchedule[] } | null
@@ -125,7 +123,6 @@ function NextResources({ d, b, record, focus }: { d: Deployment; b: NextBuild; r
         id="routes"
         title={t('deploy.routes')}
         defaultOpen={opens('routes')}
-        aside={<WhereItRuns d={d} />}
         right={
           <span className="text-xs text-muted-foreground">
             {t('deploy.routeCount', { count: b.routes.length })} · {d.memoryMb.toLocaleString('en-US')} MB{d.packageBytes ? ` · ${t('deploy.resourcePackageSize', { size: bytes(d.packageBytes) })}` : ''}
@@ -186,16 +183,15 @@ function OutlineResources({ d, record, focus }: { d: Deployment; record: Resourc
       {rows.length > 0 && (
         <Section
           id="functions"
-          title={t(onServer ? 'deploy.pagesAndRoutes' : 'deploy.functions')}
+          title={t('deploy.pagesAndRoutes')}
           defaultOpen={opens('functions')}
-          aside={d.runtime === 'static' ? undefined : <WhereItRuns d={d} />}
           right={
             <span className="text-xs text-muted-foreground">
-              {d.runtime === 'static' ? '' : `${t(onServer ? 'deploy.singleAppMemory' : 'deploy.singleFunctionMemory', { memory: d.memoryMb })}${d.packageBytes ? ` · ${t('deploy.resourcePackageSize', { size: bytes(d.packageBytes) })}` : ''}`}
+              {d.runtime === 'static' ? '' : `${t('deploy.singleAppMemory', { memory: d.memoryMb })}${d.packageBytes ? ` · ${t('deploy.resourcePackageSize', { size: bytes(d.packageBytes) })}` : ''}`}
             </span>
           }
         >
-          <FunctionsList d={d} rows={rows} />
+          <FunctionsList rows={rows} />
         </Section>
       )}
 
@@ -310,55 +306,7 @@ const pageOf = (path: string) => (path.endsWith('__data.json') ? path.slice(0, -
 const FUNCTION_KINDS = ['page', 'api', 'data'] as const
 const SHOWN = 40
 
-/**
- * Where the deployment runs in the install's AWS account, for looking into a problem there: its
- * Lambda function and this deployment's version in each region. Kept behind an icon: the pages
- * otherwise speak of functions, not of AWS.
- */
-function WhereItRuns({ d }: { d: Deployment }) {
-  const { t } = useTranslation()
-  const name = `orbit-app-${d.project}`
-  const versions = Object.entries(d.versions)
-  if (onServer) return null
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon-sm" className="text-subtle hover:text-foreground" aria-label={t('deploy.whereItRuns')} title={t('deploy.whereItRuns')}>
-          <Cloud />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0 text-sm">
-        <div className="border-b px-4 py-3">
-          <p className="text-xs text-muted-foreground">{t('deploy.awsLambda')}</p>
-          <Copyable text={name} className="mt-1 max-w-full text-foreground" />
-        </div>
-        {versions.length ? (
-          <ul className="divide-y">
-            {versions.map(([region, v]) => (
-              <li key={region} className="flex items-center gap-3 px-4 py-2">
-                <span className="font-mono text-xs">{region}</span>
-                <span className="tnum text-xs text-muted-foreground">{t('deploy.awsVersion', { version: v })}</span>
-                <a
-                  href={`https://${region}.console.aws.amazon.com/lambda/home?region=${region}#/functions/${name}/versions/${v}?tab=monitoring`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-                >
-                  {t('deploy.console')}
-                  <ExternalLink className="size-3" />
-                </a>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="px-4 py-3 text-xs text-muted-foreground">{t('deploy.noPublishedVersion')}</p>
-        )}
-      </PopoverContent>
-    </Popover>
-  )
-}
-
-function FunctionsList({ d, rows }: { d: Deployment; rows: FnRow[] }) {
+function FunctionsList({ rows }: { rows: FnRow[] }) {
   const { t } = useTranslation()
   const [kind, setKind] = useState<'all' | Exclude<Kind, 'internal'>>('all')
   const [all, setAll] = useState(false)
@@ -367,13 +315,12 @@ function FunctionsList({ d, rows }: { d: Deployment; rows: FnRow[] }) {
   const kinds = FUNCTION_KINDS.filter((k) => counts[k] > 0)
   const chosen = kind === 'all' ? rows : rows.filter((r) => r.kind === kind)
   const shown = all ? chosen : chosen.slice(0, SHOWN)
-  const regions = onServer ? [] : Object.keys(d.versions)
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4 pb-3">
         {kinds.length > 1 ? (
           <Segmented
-            label={t(onServer ? 'deploy.whichRoutes' : 'deploy.whichFunctions')}
+            label={t('deploy.whichRoutes')}
             value={kind}
             onChange={setKind}
             options={[{ value: 'all' as const, label: t('projects.all'), count: rows.length }, ...kinds.map((k) => ({ value: k, label: t('deploy.functionKind_' + k), count: counts[k] }))]}
@@ -403,13 +350,6 @@ function FunctionsList({ d, rows }: { d: Deployment; rows: FnRow[] }) {
             <span className="tnum w-14 shrink-0 text-right text-xs text-muted-foreground" title={t('deploy.durationLimit', { seconds: r.maxDurationS })}>
               ≤{r.maxDurationS}s
             </span>
-            {regions.length > 0 && (
-              <span className="hidden shrink-0 gap-1 md:flex">
-                {regions.map((x) => (
-                  <Chip key={x}>{x}</Chip>
-                ))}
-              </span>
-            )}
           </li>
         ))}
       </ul>
@@ -489,7 +429,7 @@ function StaticAssetsList({ d }: { d: Deployment }) {
           className="max-w-full overflow-x-auto"
           options={[{ value: 'all' as const, label: t('projects.all'), count: list.data.files }, ...FILE_KINDS.filter((k) => counts.get(k.value)).map((k) => ({ value: k.value, label: k.translated ? t(k.label) : k.label, count: counts.get(k.value) }))]}
         />
-        <span className="text-xs text-muted-foreground">{t(onServer ? 'deploy.staticServerHint' : 'deploy.staticCloudHint')}</span>
+        <span className="text-xs text-muted-foreground">{t('deploy.staticServerHint')}</span>
       </div>
       <ul className="border-t">
         {shown.map((f) => (
@@ -523,7 +463,7 @@ function Prerendered({ list }: { list: DeploymentOutline['prerenders'] }) {
   const { t } = useTranslation()
   return (
     <div>
-      <p className="px-5 pt-3 pb-2 text-xs text-muted-foreground">{t('deploy.prerenderedCacheHint', { router: t(onServer ? 'deploy.routerInSentence' : 'deploy.routersInSentence') })}</p>
+      <p className="px-5 pt-3 pb-2 text-xs text-muted-foreground">{t('deploy.prerenderedCacheHint', { router: t('deploy.routerInSentence') })}</p>
       <ul className="border-t">
         {list.map((p) => (
           <li key={p.path} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-5 py-2 last:border-b-0">

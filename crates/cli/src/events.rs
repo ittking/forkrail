@@ -1,16 +1,12 @@
-//! Events: what happens to deployments, sent to the install's events queue (`orbit-events`,
-//! deploy/install/notify.yaml). The notifier there (deploy/notify) posts each to the team's webhooks
-//! that ask for it, and turns a failed deployment into a notification for whoever made it.
+//! Deployment events sent to the local `orbit-events` queue for webhooks and notifications.
 //!
 //! The shape is Vercel's webhook body, so a receiver written for it needs only orbit's signature
 //! header: `{"id", "type", "createdAt", "payload", "region"}`, with `payload.deployment`,
 //! `payload.links`, `payload.target` (`production` or null) and `payload.project`, plus orbit's
 //! own fields (`via`, `deployer`, `hook`, `error`).
 //!
-//! Sending is best effort and never holds up or fails what it's about: an install without the
-//! queue (the notifier not installed), or credentials that may not send to it, are noted once and
-//! then left alone for ten minutes. The CLI with an administrator's credentials sends too, so a
-//! deploy from a laptop is heard like one from the dashboard.
+//! Sending is best effort. If the queue is unavailable, a warning is shown at most once
+//! every ten minutes.
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -144,7 +140,7 @@ pub async fn emit_as(ctx: &Ctx, id: Option<String>, kind: &str, payload: Value) 
         let missing = e.as_service_error().is_some_and(|s| s.is_queue_does_not_exist()) || e.raw_response().is_some_and(|r| r.status().as_u16() == 403 || r.status().as_u16() == 400);
         if missing {
             if UNREACHABLE.lock().unwrap().replace(Instant::now()).is_none() {
-                eprintln!("note: events aren't sent: the install's events queue isn't there or these credentials may not send to it (the notifier, deploy/aws/notify.sh)");
+                eprintln!("note: events aren't sent: the local events queue is missing or inaccessible");
             }
         } else {
             eprintln!("warning: event {kind} not sent: {}", aws_sdk_sqs::error::DisplayErrorContext(&e));

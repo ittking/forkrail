@@ -150,7 +150,7 @@ export function FilesStorePage({ id, folder, tab: asked }: { id: string; folder:
         }
         actions={
           <>
-            <StoreStatus paused={store.paused} />
+            <StoreStatus />
             {may && (
               <Button variant="outline" onClick={() => setConnecting(true)}>
                 <Plus />
@@ -161,9 +161,6 @@ export function FilesStorePage({ id, folder, tab: asked }: { id: string; folder:
         }
       />
       {!may && role && <p className="-mt-4 mb-6 max-w-2xl text-xs text-muted-foreground">{membersOnly(role, t('storage.permissionUploadFiles'), t)}</p>}
-      {store.paused && (
-        <p className="mb-6 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-warning">{t('storage.filesPaused')}</p>
-      )}
       <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Stat label={t('storage.size')} value={store.stats ? bytes(store.stats.bytes) : '–'} />
         <Stat label={t('storage.kindFiles')} value={store.stats ? num(store.stats.files) : '–'} />

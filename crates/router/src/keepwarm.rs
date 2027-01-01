@@ -276,12 +276,12 @@ impl Warm for Spawner {
 async fn round<W: Warm>(warm: Arc<W>, target: Target, need: usize, tally: Arc<std::sync::Mutex<Tally>>, done: tokio::sync::mpsc::UnboundedSender<Done>) {
     let started = Instant::now();
     let hold_ms = if need > 1 { HOLD_MS } else { 0 };
-    // Each is an invocation, billed as one (`spend.rs`).
-    let owner = crate::spend::Owner::new(&target.entry.project, &target.deployment, &target.region);
+    // Each is an invocation, billed as one (`usage.rs`).
+    let owner = crate::usage::Owner::new(&target.entry.project, &target.deployment, &target.region);
     let sent: Vec<_> = (0..need)
         .map(|_| {
             let warm = warm.clone();
-            let spent = crate::spend::ledger().invocation(owner.clone(), target.entry.memory_mb, false);
+            let spent = crate::usage::ledger().invocation(owner.clone(), target.entry.memory_mb, false);
             tokio::spawn(async move {
                 let report = warm.warm(hold_ms).await;
                 drop(spent);
@@ -300,7 +300,7 @@ async fn round<W: Warm>(warm: Arc<W>, target: Target, need: usize, tally: Arc<st
                 environments.insert(report.env_id);
                 if report.env_invocations <= 1 {
                     new += 1;
-                    crate::spend::ledger().opened_env(&owner);
+                    crate::usage::ledger().opened_env(&owner);
                     app_start_ms = app_start_ms.max(report.app_start_ms);
                 }
             }

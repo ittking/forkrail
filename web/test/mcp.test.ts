@@ -561,7 +561,8 @@ test('a handshake client is served by the revision it asks for, and lists the to
 
 test('an app can look at what guards an install, never change it', () => {
   const names = new Map(tools.TOOLS.map((t) => [t.name, t.annotations as { readOnlyHint?: boolean }]))
-  for (const n of ['get_firewall', 'list_drains', 'get_spend']) assert.equal(names.get(n)?.readOnlyHint, true, n)
+  for (const n of ['get_firewall', 'list_drains']) assert.equal(names.get(n)?.readOnlyHint, true, n)
+  assert.equal(names.has('get_spend'), false)
   const guards = /firewall|rule|drain|member|role|protection|token|spend|budget|webhook|delete|remove_project|remove_domain|settings|upgrade/
   for (const [n, a] of names) if (guards.test(n)) assert.equal(a.readOnlyHint, true, n)
 })
@@ -573,20 +574,22 @@ test('what replaces the live site says so, and each change is in the audit trail
   const t = await signIn(1)
   const account = (await who(t))!
   const caller = { account, token: t.access_token, issuer: ISSUER, readAt: Date.now() }
-  const error = console.error
-  console.error = () => {}
+  const real = api.handle
+  api.handle = async (_request, path) => path === 'projects/shop/rollback'
+    ? Response.json({ error: 'The local control service is unavailable.' }, { status: 503 })
+    : Response.json({ projects: [] })
   try {
-    await tools.callTool(caller, 'rollback', { project: 'shop' }) // (the API isn't here: the try is what's noted)
+    await tools.callTool(caller, 'rollback', { project: 'shop' })
     await tools.callTool(caller, 'list_projects', {})
     await tools.callTool(caller, 'rollback', { project: '../x' })
   } finally {
-    console.error = error
+    api.handle = real
   }
   const noted = under('audit#').filter((a) => a.action === 'mcp_change')
   assert.equal(noted.length, 1)
   assert.equal(noted[0].actor, 'person1')
   assert.equal(noted[0].subject, 'shop')
-  assert.deepEqual(noted[0].detail, { tool: 'rollback', app: 'Claude', grant: account.grant, refused: 'error' })
+  assert.deepEqual(noted[0].detail, { tool: 'rollback', app: 'Claude', grant: account.grant, refused: 'unavailable' })
 })
 
 test('the templates an app may start from are the dashboard’s own', () => {

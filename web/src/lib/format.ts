@@ -4,15 +4,9 @@ import { COUNTRIES } from './countries'
 
 const nf = new Intl.NumberFormat('en-US')
 const compactNf = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
-const usdNf = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const usdWhole = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
 
 export const num = (n: number) => nf.format(Math.round(n))
 export const compact = (n: number) => (n < 10_000 ? nf.format(Math.round(n)) : compactNf.format(n))
-export const usd = (n: number) => usdNf.format(n)
-export const usdShort = (n: number) => (Math.abs(n) >= 100 ? usdWhole.format(n) : usdNf.format(n))
-/** Dollars, exact: a cost too small for a cent still shows as something. */
-export const money = (n: number) => (n > 0 && n < 0.005 ? '<$0.01' : usd(n))
 export const pct = (n: number, digits = 1) => `${n.toFixed(digits)}%`
 /** A rate that may be tiny: 0%, <0.01%, then two decimals. */
 export const rate = (n: number) => (n === 0 ? '0%' : n < 0.01 ? '<0.01%' : `${n.toFixed(2)}%`)
@@ -142,4 +136,14 @@ export function countryName(code: string) {
 export function flag(code: string) {
   if (!/^[A-Z]{2}$/.test(code)) return '🌐'
   return String.fromCodePoint(...[...code].map((c) => 0x1f1a5 + c.charCodeAt(0)))
+}
+
+export function metricDuration(seconds: number, language: string) {
+  if (language !== 'zh-CN') return duration(seconds)
+  const format = (n: number, unit: string) => new Intl.NumberFormat(language, { style: 'unit', unit, unitDisplay: 'short' }).format(n)
+  if (seconds < 60) return format(seconds, 'second')
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return format(minutes, 'minute')
+  const hours = Math.floor(minutes / 60)
+  return hours < 48 ? format(hours, 'hour') + format(minutes % 60, 'minute') : format(Math.floor(hours / 24), 'day') + format(hours % 24, 'hour')
 }

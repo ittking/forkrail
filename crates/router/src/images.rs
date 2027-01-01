@@ -16,7 +16,7 @@
 //! global cache" of optimized images, and the most used in each router's memory
 //! (`ORBIT_IMAGE_CACHE_MB`, default 64). A router in another region reads it across regions
 //! ($0.02/GB, a memory miss only). S3 deletes one 31 days after it was made (the bucket's
-//! lifecycle rule, `deploy/aws/image.sh`), and the next request makes it again. A stale one is
+//! lifecycle rule, `deploy/server/setup.sh`), and the next request makes it again. A stale one is
 //! served once more (`x-orbit-cache: STALE`) while it's made again in the background, as
 //! Vercel does.
 //!
@@ -179,8 +179,8 @@ pub struct Job {
     /// The loop guard's mark, for a URL that is one of the install's own hosts: the optimizer's
     /// fetch of it is the chain's next call (`loops.rs`).
     pub loop_mark: Option<String>,
-    /// Whose image it is: the optimizer's invocation is on their spend (`spend.rs`).
-    pub owner: crate::spend::Owner,
+    /// Whose image it is: the optimizer's invocation is on their spend (`usage.rs`).
+    pub owner: crate::usage::Owner,
 }
 
 pub enum JobSource {
@@ -403,7 +403,7 @@ impl Images {
             Optimizer::Boxed(own) => self.boxed(own, &mut job).await?,
             Optimizer::Lambda { client, function } => {
                 let event = event(&job);
-                let _spent = crate::spend::ledger().invocation(job.owner.clone(), optimizer_memory_mb(), false);
+                let _spent = crate::usage::ledger().invocation(job.owner.clone(), optimizer_memory_mb(), false);
                 let call = client.invoke().function_name(function).payload(aws_sdk_lambda::primitives::Blob::new(event)).send();
                 match tokio::time::timeout(OPTIMIZER_TIMEOUT, call).await {
                     Ok(Ok(out)) if out.function_error().is_none() => out.payload().map(|p| p.as_ref().to_vec()).unwrap_or_default(),
@@ -492,7 +492,7 @@ impl Images {
     }
 }
 
-/// The optimizer's memory, as `deploy/install/image.yaml` sets it (`ORBIT_IMAGE_MEMORY_MB`,
+/// The optimizer's memory, as `deploy/server/setup.sh` sets it (`ORBIT_IMAGE_MEMORY_MB`,
 /// default 2048): what its invocations are billed by.
 fn optimizer_memory_mb() -> u32 {
     static MB: std::sync::OnceLock<u32> = std::sync::OnceLock::new();

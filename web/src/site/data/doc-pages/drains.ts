@@ -76,7 +76,7 @@ export const DRAINS_PAGE: DocPage = {
   title: 'Drains',
   seoTitle: 'Drains: send logs and analytics to your own endpoint',
   summary: 'Send a project’s logs or Web Analytics events to your own HTTPS endpoint as they happen. Records use Vercel’s drain format, so receivers written for Vercel’s drains work unchanged.',
-  description: 'How drains work: log and Web Analytics drains, record shapes, the signature, retries, limits and what they cost.',
+  description: "Configure log and Web Analytics drains on an Orbit VPS. Review record formats, signing, delivery retries and limits.",
   sections: [
     {
       id: 'how-it-works',
@@ -93,12 +93,6 @@ export const DRAINS_PAGE: DocPage = {
             ['Logs', 'A record for each request, each line your functions print, and each line of a build.'],
             ['Web Analytics', 'Each page view and custom event your sites send to Web Analytics.'],
           ],
-        },
-        {
-          type: 'callout',
-          tone: 'note',
-          title: 'What it costs',
-          body: 'What a drain sends is outgoing data from your routers, counted in spend with the project’s other traffic, retries and tests included. A project paused by its budget sends nothing until it’s resumed.',
         },
       ],
     },
@@ -134,7 +128,7 @@ export const DRAINS_PAGE: DocPage = {
           type: 'table',
           headers: ['Source', 'What it is'],
           rows: [
-            ['`lambda`', 'Requests to functions, and what they print'],
+            ['`lambda`', 'Requests to app functions and their output. The source name is kept for Vercel format compatibility.'],
             ['`static`', 'Files and cached pages'],
             ['`external`', 'Requests sent on to another site by a rewrite'],
             ['`redirect`', 'Requests a redirect answered'],
@@ -195,7 +189,7 @@ export const DRAINS_PAGE: DocPage = {
     },
     {
       id: 'limits',
-      title: 'Limits and cost',
+      title: "Drain limits",
       blocks: [
         {
           type: 'table',
@@ -208,7 +202,7 @@ export const DRAINS_PAGE: DocPage = {
         },
         {
           type: 'p',
-          text: 'What drains send shows on the Usage page as the project’s outgoing data. While a drain takes build logs, one router reads them every 2 seconds and keeps its place in your install’s storage: about $0.45 a month in storage requests.',
+          text: "Drains send outbound traffic from the VPS, including retries and tests. Use sampling where appropriate and verify the receiver is keeping up.",
         },
       ],
     },

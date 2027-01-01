@@ -1,54 +1,63 @@
 /*
- * AWS clients for the dashboard's server. On Lambda they use the function's
- * role; on a laptop, the `orbit` profile (an `aws login` session), or
- * whatever ORBIT_AWS_PROFILE names. Everything here only reads.
+ * AWS-compatible clients for Orbit's local VPS services. The only transport is
+ * the configured local store. There is no profile, STS or instance-role fallback.
  */
-
+import { DynamoDBClient } from '@aws-sdk/client-dynamodb'
+import { KMSClient } from '@aws-sdk/client-kms'
+import { LambdaClient } from '@aws-sdk/client-lambda'
 import { S3Client, GetObjectCommand, ListObjectsV2Command, PutObjectCommand } from '@aws-sdk/client-s3'
 import { SSMClient, GetParameterCommand } from '@aws-sdk/client-ssm'
-import { STSClient, GetCallerIdentityCommand } from '@aws-sdk/client-sts'
-import { fromNodeProviderChain } from '@aws-sdk/credential-providers'
+import { isSample, localStoreOrigin } from './place.ts'
 
-/** Where the install keeps its state: every deployment's environment names it; before it did, us-east-1. */
-export const HOME_REGION = process.env.ORBIT_HOME_REGION ?? 'us-east-1'
-
-const onLambda = !!process.env.AWS_LAMBDA_FUNCTION_NAME
-const profile = process.env.ORBIT_AWS_PROFILE ?? (onLambda || process.env.AWS_ACCESS_KEY_ID ? undefined : 'orbit')
-
-export const credentials = fromNodeProviderChain(profile ? { profile } : {})
-
-/**
- * How often a call to the dashboard's tables is tried in all. The SDK's own three run out within
- * half a second, which a short fault of the table's service outlasts (ride-out.ts); five, with
- * its growing waits, take about two seconds at most.
- */
+/** Wire protocol region used by the local SDK. No cloud region is selected. */
+export const HOME_REGION = 'us-east-1'
 const TABLE_TRIES = 5
 
-const clients = new Map<string, unknown>()
-/** One client per service and region, kept for the process's life. */
-export function client<T>(Kind: new (cfg: { region: string; credentials: typeof credentials; maxAttempts?: number }) => T, region = HOME_REGION): T {
-  const key = `${Kind.name}:${region}`
-  let c = clients.get(key) as T | undefined
-  if (!c) {
-    c = new Kind({ region, credentials, ...(Kind.name === 'DynamoDBClient' ? { maxAttempts: TABLE_TRIES } : {}) })
-    clients.set(key, c)
-  }
-  return c
+export function localServicesConfigured(): boolean {
+  return !isSample && !!(process.env.AWS_ENDPOINT_URL && process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY)
 }
 
-let bucketName: Promise<string> | null = null
-/** The state bucket: `orbit-artifacts-<account>`, as the CLI names it. */
-export function bucket(): Promise<string> {
-  if (process.env.ORBIT_BUCKET) return Promise.resolve(process.env.ORBIT_BUCKET)
-  // `aws login` and SSO credentials carry the account id, which saves a call to STS.
-  bucketName ??= credentials()
-    .then(async (c) => (c as { accountId?: string }).accountId ?? (await client(STSClient).send(new GetCallerIdentityCommand({}))).Account)
-    .then((account) => `orbit-artifacts-${account}`)
-    .catch((e) => {
-      bucketName = null
-      throw e
-    })
-  return bucketName
+export function localCredentials() {
+  if (isSample) throw new Error('Sample data has no live storage.')
+  const accessKeyId = process.env.AWS_ACCESS_KEY_ID
+  const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY
+  if (!accessKeyId || !secretAccessKey) throw new Error('Orbit VPS storage needs its local access key and secret.')
+  return { accessKeyId, secretAccessKey }
+}
+
+type LocalClientConfig = {
+  region: string
+  endpoint: string
+  credentials: ReturnType<typeof localCredentials>
+  maxAttempts?: number
+  forcePathStyle?: boolean
+  requestHandler?: { requestTimeout: number }
+}
+
+const allowed = new Set<unknown>([DynamoDBClient, KMSClient, LambdaClient, S3Client, SSMClient])
+const clients = new Map<unknown, unknown>()
+
+/** One explicitly local client per service. Regions passed by legacy callers do not change its transport. */
+export function client<T>(Kind: new (config: LocalClientConfig) => T, _region = HOME_REGION): T {
+  if (isSample) throw new Error('Sample data has no live storage.')
+  if (!allowed.has(Kind)) throw new Error('This service is not available on Orbit VPS.')
+  const configured = clients.get(Kind) as T | undefined
+  if (configured) return configured
+  const instance = new Kind({
+    endpoint: localStoreOrigin(),
+    region: HOME_REGION,
+    credentials: localCredentials(),
+    ...(Kind === S3Client ? { forcePathStyle: true } : {}),
+    ...(Kind === DynamoDBClient ? { maxAttempts: TABLE_TRIES } : {}),
+    ...(Kind === LambdaClient ? { maxAttempts: 1, requestHandler: { requestTimeout: 14 * 60_000 } } : {}),
+  })
+  clients.set(Kind, instance)
+  return instance
+}
+
+/** The router and local store share the VPS state namespace. No AWS account lookup is needed. */
+export async function bucket(): Promise<string> {
+  return process.env.ORBIT_BUCKET || 'orbit-artifacts-000000000000'
 }
 
 export async function getObject(key: string): Promise<string | null> {
@@ -57,7 +66,6 @@ export async function getObject(key: string): Promise<string | null> {
     return (await out.Body?.transformToString()) ?? null
   } catch (e) {
     const name = (e as { name?: string }).name
-    // Without s3:ListBucket a missing key is a 403, not a 404.
     if (name === 'NoSuchKey' || name === 'AccessDenied') return null
     throw e
   }
@@ -76,7 +84,7 @@ export async function getBytes(key: string): Promise<Buffer | null> {
   }
 }
 
-/** Write an object. The dashboard's role may write under `previews/` only (deploy/aws/dashboard.sh). */
+/** Write an object to the local VPS store. */
 export async function putObject(key: string, body: string | Buffer, contentType: string): Promise<void> {
   await client(S3Client).send(new PutObjectCommand({ Bucket: await bucket(), Key: key, Body: body, ContentType: contentType }))
 }
@@ -112,6 +120,7 @@ export async function secret(name: string): Promise<string> {
 
 /** A plain parameter from SSM (nothing secret), or null if it isn't there. */
 export async function parameter(name: string): Promise<string | null> {
+  if (!localServicesConfigured()) return null
   try {
     const out = await client(SSMClient).send(new GetParameterCommand({ Name: name }))
     return out.Parameter?.Value ?? null

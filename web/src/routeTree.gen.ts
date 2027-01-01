@@ -61,7 +61,6 @@ import { Route as AppSettingsGitRouteImport } from './routes/_app.settings.git'
 import { Route as AppSettingsHostingRouteImport } from './routes/_app.settings.hosting'
 import { Route as AppSettingsIntegrationsRouteImport } from './routes/_app.settings.integrations'
 import { Route as AppSettingsMembersRouteImport } from './routes/_app.settings.members'
-import { Route as AppSettingsSpendRouteImport } from './routes/_app.settings.spend'
 import { Route as AppSettingsUpdatesRouteImport } from './routes/_app.settings.updates'
 import { Route as AppSettingsWebhooksRouteImport } from './routes/_app.settings.webhooks'
 import { Route as AppStorageIndexRouteImport } from './routes/_app.storage.index'
@@ -374,11 +373,6 @@ const AppSettingsIntegrationsRoute = AppSettingsIntegrationsRouteImport.update({
 const AppSettingsMembersRoute = AppSettingsMembersRouteImport.update({
   id: '/members',
   path: '/members',
-  getParentRoute: () => AppSettingsRoute,
-} as any)
-const AppSettingsSpendRoute = AppSettingsSpendRouteImport.update({
-  id: '/spend',
-  path: '/spend',
   getParentRoute: () => AppSettingsRoute,
 } as any)
 const AppSettingsUpdatesRoute = AppSettingsUpdatesRouteImport.update({
@@ -717,7 +711,6 @@ export interface FileRoutesByFullPath {
   '/settings/hosting': typeof AppSettingsHostingRoute
   '/settings/integrations': typeof AppSettingsIntegrationsRoute
   '/settings/members': typeof AppSettingsMembersRoute
-  '/settings/spend': typeof AppSettingsSpendRoute
   '/settings/updates': typeof AppSettingsUpdatesRoute
   '/settings/webhooks': typeof AppSettingsWebhooksRoute
   '/api/github/webhook': typeof ApiGithubWebhookRoute
@@ -817,7 +810,6 @@ export interface FileRoutesByTo {
   '/settings/hosting': typeof AppSettingsHostingRoute
   '/settings/integrations': typeof AppSettingsIntegrationsRoute
   '/settings/members': typeof AppSettingsMembersRoute
-  '/settings/spend': typeof AppSettingsSpendRoute
   '/settings/updates': typeof AppSettingsUpdatesRoute
   '/settings/webhooks': typeof AppSettingsWebhooksRoute
   '/api/github/webhook': typeof ApiGithubWebhookRoute
@@ -920,7 +912,6 @@ export interface FileRoutesById {
   '/_app/settings/hosting': typeof AppSettingsHostingRoute
   '/_app/settings/integrations': typeof AppSettingsIntegrationsRoute
   '/_app/settings/members': typeof AppSettingsMembersRoute
-  '/_app/settings/spend': typeof AppSettingsSpendRoute
   '/_app/settings/updates': typeof AppSettingsUpdatesRoute
   '/_app/settings/webhooks': typeof AppSettingsWebhooksRoute
   '/api/github/webhook': typeof ApiGithubWebhookRoute
@@ -1026,7 +1017,6 @@ export interface FileRouteTypes {
     | '/settings/hosting'
     | '/settings/integrations'
     | '/settings/members'
-    | '/settings/spend'
     | '/settings/updates'
     | '/settings/webhooks'
     | '/api/github/webhook'
@@ -1126,7 +1116,6 @@ export interface FileRouteTypes {
     | '/settings/hosting'
     | '/settings/integrations'
     | '/settings/members'
-    | '/settings/spend'
     | '/settings/updates'
     | '/settings/webhooks'
     | '/api/github/webhook'
@@ -1228,7 +1217,6 @@ export interface FileRouteTypes {
     | '/_app/settings/hosting'
     | '/_app/settings/integrations'
     | '/_app/settings/members'
-    | '/_app/settings/spend'
     | '/_app/settings/updates'
     | '/_app/settings/webhooks'
     | '/api/github/webhook'
@@ -1682,13 +1670,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsMembersRouteImport
       parentRoute: typeof AppSettingsRoute
     }
-    '/_app/settings/spend': {
-      id: '/_app/settings/spend'
-      path: '/spend'
-      fullPath: '/settings/spend'
-      preLoaderRoute: typeof AppSettingsSpendRouteImport
-      parentRoute: typeof AppSettingsRoute
-    }
     '/_app/settings/updates': {
       id: '/_app/settings/updates'
       path: '/updates'
@@ -2090,7 +2071,6 @@ interface AppSettingsRouteChildren {
   AppSettingsHostingRoute: typeof AppSettingsHostingRoute
   AppSettingsIntegrationsRoute: typeof AppSettingsIntegrationsRoute
   AppSettingsMembersRoute: typeof AppSettingsMembersRoute
-  AppSettingsSpendRoute: typeof AppSettingsSpendRoute
   AppSettingsUpdatesRoute: typeof AppSettingsUpdatesRoute
   AppSettingsWebhooksRoute: typeof AppSettingsWebhooksRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
@@ -2105,7 +2085,6 @@ const AppSettingsRouteChildren: AppSettingsRouteChildren = {
   AppSettingsHostingRoute: AppSettingsHostingRoute,
   AppSettingsIntegrationsRoute: AppSettingsIntegrationsRoute,
   AppSettingsMembersRoute: AppSettingsMembersRoute,
-  AppSettingsSpendRoute: AppSettingsSpendRoute,
   AppSettingsUpdatesRoute: AppSettingsUpdatesRoute,
   AppSettingsWebhooksRoute: AppSettingsWebhooksRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,

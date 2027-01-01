@@ -310,8 +310,8 @@ struct Life {
     /// What crossed between the router and the worker, as the kernel counted it: the tunnel, and
     /// the egress connections that ended before the invocation did.
     wire: Option<wire::Bytes>,
-    /// The tunnel on the spend ledger, read as it runs (`spend.rs`).
-    spend: Option<Arc<crate::spend::Conn>>,
+    /// The tunnel on the resource counters, read as it runs (`usage.rs`).
+    measure: Option<Arc<crate::usage::Conn>>,
     /// What the app sent the internet itself, as its log stream said (`LogLine::Net`).
     net_streamed: Arc<AtomicU64>,
 }
@@ -326,8 +326,8 @@ impl Life {
     /// Read the tunnel's byte counts, unless they've been read, and give up its socket for the
     /// caller to close.
     fn count_tunnel(&mut self) -> Option<OwnedFd> {
-        if let Some(spend) = self.spend.take() {
-            spend.close(crate::spend::ledger());
+        if let Some(measure) = self.measure.take() {
+            measure.close(crate::usage::ledger());
         }
         let socket = self.socket.take()?;
         self.crossed(wire::bytes(&socket));
@@ -411,7 +411,7 @@ pub struct Worker {
     token: String,
     /// Dropped with the worker, which ends its egress connections.
     gone: watch::Sender<()>,
-    /// Told when its project is paused (`budgets.rs`): its tunnel closes at once, requests in
+    /// Told when its project is paused (`availability.rs`): its tunnel closes at once, requests in
     /// flight and all, so its invocation returns and nothing more is spent.
     pub stop: Arc<tokio::sync::Notify>,
     /// Not a worker but the link to another router, which runs the requests it's sent
@@ -872,7 +872,7 @@ impl Pool {
 
     async fn acquire_as(self: &Arc<Self>, route: &str, avoid: &[String], Asks { alone, socket, own, may_leave }: Asks) -> Result<Lease, Unavailable> {
         // A paused project starts nothing, a retry of a request its stopped worker had included.
-        if crate::budgets::paused(&self.cfg.project).is_some() {
+        if crate::availability::paused(&self.cfg.project).is_some() {
             return Err(Unavailable::later(Duration::from_secs(60)));
         }
         if let Some(lease) = self.relay_lease(route, avoid) {
@@ -887,7 +887,7 @@ impl Pool {
             tokio::pin!(notified);
             notified.as_mut().enable();
             // Paused while it waited (`stop_all` wakes every waiter).
-            if crate::budgets::paused(&self.cfg.project).is_some() {
+            if crate::availability::paused(&self.cfg.project).is_some() {
                 return Err(Unavailable::later(Duration::from_secs(60)));
             }
             if let Some(mut lease) = self.lease_or_spawn(route, avoid, alone, &mut waiting)? {
@@ -1233,7 +1233,7 @@ impl Pool {
     /// beside a spawn that seems stuck in a cold start; an `early` one is for a request whose TLS
     /// handshake has begun (`start_early`).
     fn spawn(self: &Arc<Self>, state: &mut State, now: Instant, hedge: bool, early: bool) -> bool {
-        if crate::budgets::paused(&self.cfg.project).is_some() {
+        if crate::availability::paused(&self.cfg.project).is_some() {
             return false;
         }
         // On a server `scale_on_server` has seen to the cap: a copy that finishes its last requests
@@ -1276,7 +1276,7 @@ impl Pool {
             max_duration_s: Some(self.cfg.max_duration.as_secs()),
             own_hosts: Some(crate::loops::own_hosts().to_vec()),
             // On Lambda only: a local worker shares this machine's network (`net.rs`).
-            report_net: matches!(self.spawner, Spawner::Lambda { .. }),
+            report_net: false,
         };
         if hedge {
             info!(worker = %payload.worker_id, hedge, "spawning worker");
@@ -1287,8 +1287,8 @@ impl Pool {
         }
         let pool = self.clone();
         tokio::spawn(async move {
-            // Runs for the worker's whole life, and is billed for all of it (`spend.rs`).
-            let spent = crate::spend::ledger().invocation(pool.spend_owner(), pool.cfg.memory_mb, false);
+            // Runs for the worker's whole life, and is billed for all of it (`usage.rs`).
+            let spent = crate::usage::ledger().invocation(pool.usage_owner(), pool.cfg.memory_mb, false);
             let (secs, outcome) = pool.spawner.invoke(&payload).await;
             drop(spent);
             pool.ended(&payload.worker_id, secs, outcome);
@@ -1362,12 +1362,12 @@ impl Pool {
             (start, early_used)
         };
         if start == "cold" {
-            crate::spend::ledger().opened_env(&self.spend_owner());
+            crate::usage::ledger().opened_env(&self.usage_owner());
         }
         let background = Arc::new(logs::Background::new(self.changed.clone()));
         let net_streamed = self.state.lock().unwrap().lives.get(&preface.worker_id).map(|l| l.net_streamed.clone()).unwrap_or_default();
         let follow = preface.logs.then(|| {
-            let net = Some((self.spend_owner(), net_streamed.clone()));
+            let net = Some((self.usage_owner(), net_streamed.clone()));
             logs::follow(&sender, &preface.token, &self.cfg.project, deployment, &preface.worker_id, self.log_limiter.clone(), background.clone(), net)
         });
         // A Next.js worker's caches are this router's: its stream is opened with its tunnel.
@@ -1420,7 +1420,7 @@ impl Pool {
         // Starting until now, so the requests waiting for it started no other.
         state.starting.remove(&preface.worker_id);
         if let Some(life) = state.lives.get_mut(&preface.worker_id) {
-            life.spend = socket.as_ref().and_then(|s| s.try_clone().ok()).map(|fd| crate::spend::ledger().tunnel(Some(fd), self.spend_owner()));
+            life.measure = socket.as_ref().and_then(|s| s.try_clone().ok()).map(|fd| crate::usage::ledger().tunnel(Some(fd), self.usage_owner()));
             life.socket = socket;
         }
         state.workers.push(worker.clone());
@@ -1458,7 +1458,7 @@ impl Pool {
     /// worker and the router. One that outlasts the invocation isn't counted.
     pub fn egress_closed(&self, worker_id: &str, bytes: Option<wire::Bytes>) {
         if let Some(b) = bytes {
-            crate::spend::ledger().tunnel_bytes(&self.spend_owner(), b.sent, b.received);
+            crate::usage::ledger().tunnel_bytes(&self.usage_owner(), b.sent, b.received);
         }
         if let Some(life) = self.state.lock().unwrap().lives.get_mut(worker_id) {
             life.crossed(bytes);
@@ -1489,9 +1489,9 @@ impl Pool {
 
     /// Whose this pool's spending is: its project's (the install's for the default pool), in the
     /// region its functions run in.
-    pub fn spend_owner(&self) -> crate::spend::Owner {
-        let region = if self.cfg.region.is_empty() { crate::spend::ledger().region() } else { &self.cfg.region };
-        crate::spend::Owner::new(&self.cfg.project, orbit_common::daemons::split(&self.cfg.name).0, region)
+    pub fn usage_owner(&self) -> crate::usage::Owner {
+        let region = if self.cfg.region.is_empty() { crate::usage::ledger().region() } else { &self.cfg.region };
+        crate::usage::Owner::new(&self.cfg.project, orbit_common::daemons::split(&self.cfg.name).0, region)
     }
 
     /// The deployment its workers' logs belong to.
@@ -1577,7 +1577,7 @@ impl Pool {
             && let Some(total) = report.net_out
         {
             let tail = total.saturating_sub(life.net_streamed.load(Ordering::Relaxed));
-            crate::spend::ledger().add(&self.spend_owner(), orbit_common::prices::Meter::FnEgressBytes, None, tail);
+            crate::usage::ledger().add(&self.usage_owner(), orbit_common::meters::Meter::FnEgressBytes, None, tail);
         }
         self.log_invocation(worker_id, secs, &outcome, life);
     }
@@ -1767,7 +1767,7 @@ impl Pool {
             let closed = self.closed.load(Ordering::Relaxed);
             let mut state = self.state.lock().unwrap();
             self.expire(&mut state, now);
-            if closed || crate::budgets::paused(&self.cfg.project).is_some() {
+            if closed || crate::availability::paused(&self.cfg.project).is_some() {
                 // One that's still starting finds that nobody waits for it, and runs nothing.
                 state.starting.retain(|_, s| s.claimed);
                 self.tell_to_end(&mut state, keep.grace, if closed { "closing" } else { "paused" });
@@ -2130,11 +2130,6 @@ pub(crate) mod tests {
     }
 
     /// Workers that start and never connect, so the test connects its own in their place.
-    /// As if its copies had no time for more than `most` requests at once.
-    pub(crate) fn hold(pool: &Pool, most: usize) {
-        pool.state.lock().unwrap().workers.iter().for_each(|w| w.gate.hold(most));
-    }
-
     pub(crate) fn hanging_spawner() -> (Spawner, PathBuf) {
         let dir = std::env::temp_dir().join(format!("orbit-pool-{}", random_hex(4)));
         std::fs::create_dir_all(&dir).unwrap();

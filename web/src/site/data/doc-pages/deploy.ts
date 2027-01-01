@@ -8,7 +8,7 @@ export const DEPLOY_PAGES: DocPage[] = [
     nav: 'Deploy with the CLI',
     seoTitle: 'Deploy with the orbit CLI',
     summary:
-      '`orbit` uploads a folder, builds it in your own AWS account, and prints a URL. Add `--prod` to ship it to production.',
+      "`orbit` uploads a folder to your VPS, builds it and prints a preview URL. Add `--prod` to deploy to production.",
     description:
       'How orbit deploy works: previews and production, where builds run, build limits, the build cache, build logs, local and prebuilt builds, and project names.',
     sections: [
@@ -38,7 +38,7 @@ orbit --memory 1024`,
           },
           {
             type: 'p',
-            text: 'The first deploy of a name creates the project. Each deploy prints the deployment’s own URL, `https://<project>-<id>.<your domain>`, and a production deploy also moves `https://<project>.<your domain>` and the project’s custom domains to it.',
+            text: "The first deployment creates the project. The CLI prints a deployment URL. Production deploys normally move the project’s main and custom domains to the new deployment. Address formats depend on [server DNS settings](/docs/server#addresses).",
           },
           {
             type: 'p',
@@ -52,17 +52,15 @@ orbit --memory 1024`,
         blocks: [
           {
             type: 'p',
-            text: 'Every deploy builds in your install’s **builder**, a Lambda function in your AWS account, the way Vercel builds on its machines rather than yours. The terminal uploads the source and shows the log as it’s written. Closing the terminal doesn’t stop the build.',
+            text: "The build runs on the VPS by default. The CLI uploads sources and streams the build log. Closing the terminal stops following the log while the build continues.",
           },
           {
-            type: 'list',
-            items: [
-              '**The build runs where the app runs:** Amazon Linux 2023 on arm64, with the Python and Node versions your project asks for, plus Go and Rust. Native packages install for the right platform.',
-              '**What’s uploaded** is what a git checkout would have: files your `.gitignore` and `.vercelignore` leave out stay behind, and so do dependencies, build output, caches and `.env.local` files. The upload is encrypted under your install’s key. At most 100,000 files and 1 GB.',
-              '**Memory:** builds get 4,096 MB. A build that runs out of memory is retried once on a larger builder with 8,192 MB, and the project’s later builds start there.',
-              '**Time:** a build has 15 minutes, Lambda’s limit. Longer builds can run on your own machine with `--local`.',
-              '**Nothing else is reachable:** the builder reads its source and writes its output through URLs signed for that one build, so your build scripts can’t reach the install’s state, secrets or other projects.',
-            ],
+            "type": "list",
+            "items": [
+              "The VPS builds for its own processor architecture. Orbit uses the [runtime versions](/docs/languages) selected by the project.",
+              "Files excluded by `.gitignore` and `.vercelignore`, dependencies, build output and local environment files stay behind. See [Limits](/docs/limits#builds).",
+              "Build slots and memory depend on the server and the resources its apps leave. See [Builds at once](/docs/server-busy#builds)."
+            ]
           },
           {
             type: 'h3',
@@ -102,18 +100,12 @@ orbit --memory 1024`,
       },
       {
         id: 'local-and-prebuilt',
-        title: 'Local, prebuilt and split builds',
+        title: "Build on the VPS or GitHub",
         blocks: [
           {
-            type: 'table',
-            headers: ['Command', 'What it does'],
-            rows: [
-              ['`orbit deploy --local`', 'Builds on your machine instead of the builder. Needs the install’s AWS credentials.'],
-              ['`orbit deploy --prebuilt`', 'Deploys a `.vercel/output` (or Nitro `.output`, or Next.js standalone) you already built, as it is.'],
-              ['`orbit build DIR --out OUT`', 'Builds only, into a folder, like `vercel build`. With `--request FILE` it needs no AWS access at all.'],
-              ['`orbit publish OUT`', 'Publishes a folder `orbit build` made, like `vercel deploy --prebuilt`.'],
-            ],
-          },
+            type: "p",
+            text: "Deploy project sources with the CLI or dashboard. For connected repositories, [GitHub builds](/docs/server-busy#github) can move the build off the VPS. The signed-in deploy command expects sources, so do not pass local or prebuilt deploy flags."
+          }
         ],
       },
       {
@@ -199,7 +191,7 @@ orbit --memory 1024`,
           },
           {
             type: 'code',
-            title: 'The same from a terminal (with the install’s AWS credentials)',
+            title: "Connect from the terminal",
             language: 'bash',
             code: `orbit git repos                                # what the app can read
 orbit git connect shop acme/shop               # pushes to the default branch go to production
@@ -240,7 +232,7 @@ orbit git disconnect shop`,
           },
           {
             type: 'p',
-            text: 'When a branch is deleted, usually after a merge, its previews are removed with their Lambda versions and its branch URL stops answering. Anything that has been production is kept as a rollback target.',
+            text: "When a branch is deleted, its previews are removed and its branch URL stops answering. Deployments that have been production are kept as rollback targets subject to retention settings.",
           },
         ],
       },
@@ -344,7 +336,7 @@ curl -X POST "https://dashboard.example.com/api/deploy-hooks/shop/<secret>?build
             items: [
               'A commit’s files may be up to 256 MB zipped.',
               'Git submodules and Git LFS files aren’t fetched.',
-              'Builds get the commit’s files, never a GitHub token. The app’s private key is readable only by the control function and your AWS administrators.',
+              "Builds get the commit’s files. Keep the GitHub App’s private key on the VPS and never add it to build environment variables.",
             ],
           },
         ],
@@ -358,7 +350,7 @@ curl -X POST "https://dashboard.example.com/api/deploy-hooks/shop/<secret>?build
     nav: 'Coding agents',
     seoTitle: 'Deploy from Claude Code, Codex and Cursor with MCP',
     summary:
-      'Let Claude Code, Codex, Cursor or any agent that speaks MCP deploy the app it works on, read build and runtime logs, set env vars and roll back. It acts as you, with your role and your team’s spend budget.',
+      "Use Claude Code, Codex, Cursor or another MCP client to deploy, read logs, manage environment variables and roll back with your Orbit role.",
     description:
       'Connect coding agents and chat apps to orbit: the orbit MCP server, the Claude Code and Codex plugin, Claude and ChatGPT connectors, AGENTS.md, and --json for scripts.',
     sections: [
@@ -469,7 +461,6 @@ curl -X POST "https://dashboard.example.com/api/deploy-hooks/shop/<secret>?build
               ['`list_databases`, `create_database`, `connect_database`', 'Databases at the providers you linked under **Settings → Integrations**. Connecting one writes its env vars into the project; the agent never sees them.'],
               ['`list_storage`, `create_files_store`, `connect_files_store`', 'Files stores, for `@vercel/blob`.'],
               ['`create_edge_config`, `set_edge_config_items`, `connect_edge_config`', 'Edge Configs, for `@vercel/edge-config`. A changed item is live within seconds.'],
-              ['`get_spend`', 'The team’s spend budget and paused projects.'],
               ['`get_firewall`, `list_drains`', 'A project’s [firewall](/docs/firewall) and [log drains](/docs/drains). The CLI’s server can also set the default rules and change drains.'],
               ['`list_queue_topics`, `get_queue_topic`, `resend_queue_messages`', 'A project’s [queues](/docs/queues), and the messages given up on.'],
               ['`list_workflow_runs`, `get_workflow_run`, `cancel_workflow_run`, `rerun_workflow_run`', '[Workflow](/docs/queues#workflows) runs, step by step.'],
@@ -492,7 +483,6 @@ curl -X POST "https://dashboard.example.com/api/deploy-hooks/shop/<secret>?build
             type: 'list',
             items: [
               '**More than you.** It signs in as you and has your [role](/docs/team-and-sign-in#roles): with the Developer role it can deploy previews but nothing that touches production; with Viewer it can only look.',
-              '**Raise a budget.** It can read the team’s [spend budget](/docs/spend-budgets) with `get_spend`, but not change it. A project paused by the budget stays paused until an owner acts.',
               '**See your token.** The login lives in the CLI’s own file, never in the conversation. Sign a terminal out under **Account** in the dashboard, or with `orbit logout`. A chat app gets a token of its own, which works only on `/mcp` and ends when you disconnect it.',
             ],
           },
@@ -576,7 +566,7 @@ curl -X POST "https://dashboard.example.com/api/deploy-hooks/shop/<secret>?build
           },
           {
             type: 'p',
-            text: 'Each deployment is a published Lambda function version with its own files and routing rules, so it costs nothing while nobody opens it, and moving production between deployments never needs a rebuild.',
+            text: "Each deployment has its own build output and routing configuration. Moving production to an eligible deployment changes routing without a rebuild. Files written to a project disk and external databases are separate from deployment rollback.",
           },
         ],
       },
@@ -613,21 +603,16 @@ orbit redeploy <id> --prod           # ...as a production deployment`,
       },
       {
         id: 'warm-up',
-        title: 'Warm before it goes live',
+        title: 'Check a deployment before promotion',
         blocks: [
           {
-            type: 'p',
-            text: 'A new deployment has no running environments yet. Before production moves to it (a production deploy, a promote or a rollback), orbit starts three environments in every region it runs in and lets your app start in each, without sending it a request (five with concurrent compute off). The first visitors then wait milliseconds instead of a cold start:',
+            type: "p",
+            text: "Application processes on the VPS can start on demand. Before promoting a new build, open its deployment URL and run a representative request. Check logs if the first request is slow or the process fails to start."
           },
           {
-            type: 'code',
-            language: 'text',
-            code: '==> warm-up in us-east-1: 3 of 3 environments ready in 1.6 s (3 new, the app started in 739 ms)',
-          },
-          {
-            type: 'p',
-            text: 'A warm-up never holds production back: if the app doesn’t start, the log warns and production moves anyway. A rollback moves production at once and warms meanwhile. To keep environments ready around the clock, see [keep warm](/docs/functions#keep-warm).',
-          },
+            type: "p",
+            text: "See [Busy times and builds](/docs/server-busy) for app copies and queue behavior."
+          }
         ],
       },
       {
@@ -681,7 +666,7 @@ orbit retention sweep --project my-app         # list what a run would delete; -
           },
           {
             type: 'p',
-            text: 'Deleting is in two steps, as on Vercel. A deleted deployment stops answering at once and moves to the project’s **Recently deleted** list with everything still stored. Restore it within 30 days and it comes back exactly as it was, at its own URL. After that it’s deleted for good.',
+            text: "An individually deleted deployment can be restored within 30 days. Deleting a whole project also removes its deployment history and settings. Back up any application data you need before deleting a project. Previously written request logs follow [log retention](/docs/logs-and-observability#retention).",
           },
           {
             type: 'code',
@@ -692,7 +677,7 @@ orbit rm --project my-app          # delete a whole project (asks for the name)`
           },
           {
             type: 'p',
-            text: 'Deleting a project removes everything of it: its deployments, functions in every region, files, schedules, environment variables and domains. Request logs already written are kept.',
+            text: 'Project deletion removes its deployments, functions, deployment files, schedules, environment variables and domain assignments.',
           },
         ],
       },
@@ -756,7 +741,6 @@ orbit rm --project my-app          # delete a whole project (asks for the name)`
               '**Images** is Image Optimization (`/_vercel/image`). See [Image Optimization](/docs/image-optimization).',
               '**Middleware** is the project’s `middleware.ts` or `vercel.json` `proxy`. See [Routing Middleware](/docs/middleware).',
               '**ISR** pages are kept by the router and shared by every worker. See [Caching and ISR](/docs/caching).',
-              'A deployment’s functions all run in **one Lambda function** at the largest memory any of them asks for, where Vercel runs each on its own. One route asking for 1,024 MB makes every route 1,024 MB.',
             ],
           },
         ],
@@ -824,7 +808,7 @@ orbit rm --project my-app          # delete a whole project (asks for the name)`
         blocks: [
           {
             type: 'p',
-            text: 'A site with no server deploys as files alone: no function, nothing to start, nothing billed but storage and transfer. The router serves every file from S3 in its own region and keeps the busiest in memory.',
+            text: "A static site publishes only files. The VPS router serves them without starting an application process.",
           },
           {
             type: 'list',
@@ -888,7 +872,7 @@ orbit rm --project my-app          # delete a whole project (asks for the name)`
             items: [
               'Astro with a non-Vercel adapter, SvelteKit without Vercel’s or the static adapter, TanStack Start without Nitro, other Nitro presets.',
               'Remix’s classic compiler (without Vite), React Router without a `vite.config`.',
-              'Jekyll and Middleman (the builder has no Ruby) and Zola (no arm64 build for the builder’s Linux).',
+              "Check your build log for unavailable build tools. If a generator is not available, generate its static output elsewhere and deploy the output directory as a static site.",
               'In a Build Output: `services`, Python functions, more than 250 MB of functions, and routes with `locale`.',
             ],
           },
@@ -924,7 +908,7 @@ orbit rm --project my-app          # delete a whole project (asks for the name)`
             items: [
               '**Entry:** the first of `app.py`, `index.py`, `server.py`, `main.py`, `wsgi.py`, `asgi.py` (at the top, then in `src/`, `app/` and `api/`) that defines `app`, `application` or `handler`. Or set `[tool.vercel] entrypoint = "module:app"` in `pyproject.toml`. Django’s comes from `manage.py`.',
               '**Dependencies:** `pyproject.toml` (pinned by `uv.lock`), `Pipfile.lock`, `Pipfile` or `requirements.txt`.',
-              '**Version:** `.python-version`, else `requires-python`, else `Pipfile.lock`. Lambda runs 3.12, 3.13 and 3.14; a project that names none runs 3.13.',
+              "**Version:** Orbit checks `.python-version`, then `requires-python` and `Pipfile.lock`. If no supported version is selected, it uses Python 3.13.",
               'WSGI apps (Flask, Django) run in 10 threads; ASGI apps run `async` routes on their event loop.',
               'Django: `collectstatic` runs at build time when `STATIC_ROOT` is set, and the router serves the files. Add your hosts to `ALLOWED_HOSTS`.',
             ],
@@ -956,7 +940,7 @@ def hello():
             items: [
               '**Entry:** the first of `app`, `index`, `server`, `src/app`, `src/index`, `src/server` (NestJS: `src/main`) with a `.js`, `.mjs`, `.cjs`, `.ts`, `.mts` or `.cts` extension that imports the framework, else `package.json`’s `main`.',
               'The app may listen on `PORT` or export itself (`export default app`); both work, as on Vercel.',
-              '**Version:** `engines.node`. Lambda runs Node 24 (the default) and 22.',
+              "**Version:** Orbit reads `engines.node`. Supported major versions are Node.js 24 (default) and 22.",
               'Dependencies install with the project’s package manager, and its `vercel-build` or `build` script runs. TypeScript is bundled with esbuild.',
             ],
           },
@@ -1010,8 +994,8 @@ export default app`,
             items: [
               '**Vercel’s layout:** each file in `api/` is a function. Go files export one `func(http.ResponseWriter, *http.Request)`. Rust files are `[[bin]]` targets written with the `vercel_runtime` crate, unchanged.',
               '**A web server:** a Go `main` package (`main.go`, `cmd/api/main.go`, `cmd/server/main.go`) or a Rust binary (axum, actix) that listens on `PORT`.',
-              'Go builds with `CGO_ENABLED=0`; the `go` line of `go.mod` picks the toolchain. Rust builds with `cargo zigbuild --release` for Amazon Linux 2023.',
-              'Both run on Lambda’s `provided.al2023` runtime on arm64, and their module and target caches are kept between builds.',
+              'Go builds with `CGO_ENABLED=0`; the `go` line of `go.mod` picks the toolchain. The VPS builder compiles Rust with `cargo build`.',
+              "The build produces a Linux executable for the VPS. Go module and Cargo build caches can be reused between builds.",
             ],
           },
         ],
@@ -1034,7 +1018,7 @@ export default app`,
     title: 'Environment variables',
     seoTitle: 'Environment variables and secrets',
     summary:
-      'Variables per environment and per branch, encrypted with a KMS key in your own AWS account. Production and preview values are never shown again once saved.',
+      "Set encrypted environment variables per environment or branch. Redeploy after changing the values needed by an app.",
     description:
       'Manage orbit environment variables: production, preview and development values, branch overrides, env pull to .env.local, system variables and encryption.',
     sections: [
@@ -1140,15 +1124,15 @@ orbit env run -- npm run dev                 # run a command with the values, no
               ['`VERCEL_URL`', 'The deployment’s own host'],
               ['`VERCEL_BRANCH_URL`', 'The branch URL of a branch preview'],
               ['`VERCEL_PROJECT_PRODUCTION_URL`', 'The production host'],
-              ['`VERCEL_REGION`', 'Where it runs, as Vercel names it (`iad1`, `fra1`…)'],
+              ['`VERCEL_REGION`', 'A compatibility value where present. It does not select where a VPS deployment runs.'],
               ['`VERCEL_DEPLOYMENT_ID`, `VERCEL_PROJECT_ID`, `VERCEL_PROJECT_NAME`', 'The deployment’s id and the project’s name'],
               ['`VERCEL_GIT_COMMIT_SHA`, `_REF`, `_MESSAGE`, `_AUTHOR_NAME`, `_REPO_OWNER`, `_REPO_SLUG`, `_PULL_REQUEST_ID`', 'The commit, for deployments made from Git'],
-              ['`ORBIT_ENV`, `ORBIT_URL`, `ORBIT_REGION` (AWS name), `ORBIT_DEPLOYMENT_ID`, `ORBIT_PROJECT_NAME`', 'orbit’s own names for the main ones'],
+              ["`ORBIT_ENV`, `ORBIT_URL`, `ORBIT_DEPLOYMENT_ID`, `ORBIT_PROJECT_NAME`", 'orbit’s own names for the main ones'],
             ],
           },
           {
             type: 'p',
-            text: 'Builds get the same, plus `CI=1` and `VERCEL_GIT_PREVIOUS_SHA`. Node apps run with `NODE_ENV=production`, previews too, as on Vercel. A variable you set yourself wins over a system variable of the same name. `VERCEL_OIDC_TOKEN` isn’t set; give the project an [IAM role](/docs/functions#iam-role) instead.',
+            text: "Builds also get `CI=1` and `VERCEL_GIT_PREVIOUS_SHA`. Node apps run with `NODE_ENV=production`, including previews. Orbit does not supply `VERCEL_OIDC_TOKEN`.",
           },
         ],
       },
@@ -1160,14 +1144,10 @@ orbit env run -- npm run dev                 # run a command with the values, no
             type: 'list',
             items: [
               'Names are letters, digits and `_`, not starting with a digit.',
-              'Reserved: `AWS_LAMBDA_*`, `ORBIT_*`, `PATH`, `HOME`, `TEMP`, `TZ`, `PYTHONPATH` and a few of Lambda’s own. You may set the AWS SDK’s `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` and `AWS_REGION`, as Vercel allows.',
+              "Orbit reserves its own environment names and some process settings, including `ORBIT_*`, `PATH`, `HOME`, `TEMP`, `TZ` and `PYTHONPATH`.",
               'Six `ORBIT_*` names are switches you can set, and they apply from the next deployment. To turn a faster start off: `ORBIT_CODE_CACHE=0`, `ORBIT_MODULE_PACK=0`, `ORBIT_PRIME=0`. To keep files we leave out of a package because apps rarely read them: `ORBIT_NEXT_IMAGE_LIBRARY=1` (Next.js: the `sharp` image library and copies of your images) and `ORBIT_WHOLE_PACKAGES=1` (Node APIs: type files, source maps and readmes of npm packages). `ORBIT_PRIME_PATHS=/,/pricing` renders those Next.js pages while an instance starts.',
               'Up to **64 KB per environment**, names and values together, as on Vercel. One value can take all of it.',
             ],
-          },
-          {
-            type: 'p',
-            text: 'Lambda’s own environment holds only 4 KB. When a deployment’s variables don’t fit, orbit seals them in an encrypted (AES-256-GCM) file with a key made for that deployment, and your app reads them as usual. Nothing changes for your code.',
           },
         ],
       },
@@ -1177,7 +1157,7 @@ orbit env run -- npm run dev                 # run a command with the values, no
         blocks: [
           {
             type: 'p',
-            text: 'Each value is an AWS SSM SecureString parameter, encrypted with orbit’s own KMS key in your account. Only identities you allow to decrypt with that key can read a value: the control function and your administrators. The routers, the dashboard and your apps can’t. Values are masked in build logs. The key costs $1 a month; the parameters are free.',
+            text: "The VPS store encrypts the saved values. Orbit makes the values available to the builds and deployments that need them, so only deploy code you trust. Keep secrets out of source files and do not print them to logs.",
           },
           {
             type: 'p',
@@ -1255,8 +1235,7 @@ orbit domains rm shop.example.com`,
             type: 'list',
             ordered: true,
             items: [
-              '**Cloudflare:** the domain is in a Cloudflare zone your install’s token can edit. The certificate arrives within a minute.',
-              '**Delegated challenge:** `_acme-challenge.<domain>` is a CNAME to the address `add` printed. This works before the domain points at orbit, and it’s the only way a wildcard gets a certificate.',
+              "**Delegated challenge:** set `_acme-challenge.<domain>` to the CNAME target shown when you add a custom domain. This can validate the domain before you switch traffic and is required for a custom wildcard.",
               '**HTTP:** the domain already points at orbit.',
             ],
           },
@@ -1287,12 +1266,12 @@ orbit domains rm shop.example.com`,
           {
             type: 'steps',
             items: [
-              { title: 'Add the domain', text: 'On a Cloudflare zone your token edits, the certificate comes within a minute. Elsewhere, add the `_acme-challenge` CNAME it printed first.', code: 'orbit domains add api.example.com my-api' },
+              { title: 'Add the domain', text: 'Add the `_acme-challenge` CNAME that Orbit prints. Leave the current traffic record in place while the certificate is issued.', code: 'orbit domains add api.example.com my-api' },
               { title: 'Wait for the certificate', text: 'Until `domains ls` shows `issued`.', code: 'orbit domains ls my-api' },
               {
                 title: 'Test it before DNS moves',
-                text: 'Send a request straight to the router while DNS still points at the old host.',
-                code: 'curl --resolve api.example.com:443:<router address> https://api.example.com/health',
+                text: 'Replace the example IP with your VPS IP and the path with one your app serves. This request reaches Orbit while DNS still points at the old host.',
+                code: 'curl --resolve api.example.com:443:203.0.113.7 https://api.example.com/health',
               },
               { title: 'Lower the TTL', text: 'Set the record’s TTL to 60 seconds, keeping its target, and wait out the old TTL.' },
               { title: 'Point the record at orbit', text: 'Change the CNAME to `<project>.<your orbit domain>`. To go back, point it at the old host again.' },
@@ -1384,7 +1363,7 @@ orbit domains rm shop.example.com`,
               'Each run is a request to production, logged like any other, with no retries. Redirects aren’t followed and the deployment’s `maxDuration` applies.',
               'Runs that overlap aren’t stopped. A run can (rarely) arrive twice or be skipped, so make the handler safe to run twice.',
               'A run that can’t start on time starts late, up to its jitter plus the time between runs; later than that it’s skipped and logged. Monthly and yearly crons never expire.',
-              'Schedules run on AWS EventBridge Scheduler in your account. Each run costs what a request to your function costs.',
+              "Schedules run through the VPS. Check the deployment’s request logs and make each handler safe to retry or rerun manually.",
             ],
           },
         ],

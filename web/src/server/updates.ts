@@ -28,7 +28,7 @@ type StoredRun = {
   problem?: { step?: string; action?: string; cause?: string; fix?: string; said?: string }
 }
 type Refused = { op?: string; to?: string; by?: string; at_ms?: number; why?: string }
-type Latest = { version?: string; notes?: string[]; monthly_usd?: number; checked_ms?: number }
+type Latest = { version?: string; notes?: string[]; checked_ms?: number }
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
@@ -88,7 +88,7 @@ export async function updates(now: number, owner: boolean, fresh = false): Promi
   const refusal = owner ? refusedOf(refused, run) : undefined
   const version = installed?.version || null
   const newest = latest?.version
-    ? { version: latest.version, notes: (latest.notes ?? []).filter((n) => typeof n === 'string'), monthlyUsd: num(latest.monthly_usd), checkedAt: num(latest.checked_ms) }
+    ? { version: latest.version, notes: (latest.notes ?? []).filter((n) => typeof n === 'string'), checkedAt: num(latest.checked_ms) }
     : undefined
   return {
     now,

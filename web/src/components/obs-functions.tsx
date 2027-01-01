@@ -8,7 +8,6 @@ import type { Range } from '#/lib/data/types'
 import type { StartStats } from '#/lib/next'
 import { compactFor, ms, msFrom0, num, pct, rate } from '#/lib/format'
 import { cn } from '#/lib/utils'
-import { onServer, say } from '#/lib/place'
 import { Legend, Lines, StackedColumns } from './charts'
 import { Panel, PanelHeader } from './common'
 import { ChartSkeleton } from './skeletons'
@@ -27,9 +26,9 @@ const LATENCY_SERIES = [
 ]
 
 const makeStartSeries = (t: TFunction) => [
-  { key: 'warm', label: say(t('observe.warm'), t('observe.running')), color: 'var(--baseline)' },
-  { key: 'thaw', label: say(t('observe.quickStart'), t('observe.woken')), color: 'var(--tint-teal)' },
-  { key: 'cold', label: say(t('observe.coldStart'), t('observe.started')), color: 'var(--series)' },
+  { key: 'warm', label: t('observe.running'), color: 'var(--baseline)' },
+  { key: 'thaw', label: t('observe.woken'), color: 'var(--tint-teal)' },
+  { key: 'cold', label: t('observe.started'), color: 'var(--series)' },
 ]
 
 const COLD_SERIES = [
@@ -62,25 +61,25 @@ export function FunctionsTab({ project, range }: { project?: string; range: Rang
   const s = starts.data?.starts
   const ran = s ? s.totals.warm + s.totals.thaw + s.totals.cold : 0
   const errPct = shareOf(totals.errors, totals.requests)
-  if (!totals.requests) return <ObsEmpty>{say(t('observe.noFunctionRequests'), t('observe.noAppRequests'))}</ObsEmpty>
+  if (!totals.requests) return <ObsEmpty>{t('observe.noAppRequests')}</ObsEmpty>
   return (
     <div className={cn('flex flex-col gap-4 transition-opacity', isFetching && 'opacity-80')}>
       <StatStrip
         items={[
-          { label: say(t('observe.functionRequests'), t('observe.appRequests')), value: compact(totals.requests), sub: t('observe.answered5xxRate', { rate: rate(errPct) }), tone: errPct >= 1 ? 'error' : undefined },
+          { label: t('observe.appRequests'), value: compact(totals.requests), sub: t('observe.answered5xxRate', { rate: rate(errPct) }), tone: errPct >= 1 ? 'error' : undefined },
           { label: t('observe.durationP75'), value: ms(totals.p75Ms), sub: `p95 ${ms(totals.p95Ms)} · p50 ${ms(totals.p50Ms)}` },
           { label: t('observe.firstByteTime'), value: totals.ttfbP75Ms != null ? ms(totals.ttfbP75Ms) : '—', sub: 'p75' },
-          { label: 'CPU', value: totals.cpuP75Ms != null ? `${totals.cpuP75Ms} ms` : '—', sub: t('observe.p75PerRequest'), title: say(t('observe.workerOnly'), t('observe.oneRequestOnly')) },
-          { label: t('observe.memory'), value: totals.memoryMb != null ? `${num(totals.memoryMb)} MB` : '—', sub: totals.configuredMb ? t(onServer ? 'observe.avgMemoryCap' : 'observe.avgMemory', { memory: num(totals.configuredMb) }) : t('observe.avgAtResponse') },
-          { label: say(t('observe.coldStarts'), t('observe.waitedForStart')), value: s ? (ran ? small(shareOf(s.totals.cold, ran)) : '—') : '…', sub: s ? t('observe.requestCount', { count: s.totals.cold, shown: num(s.totals.cold) }) : ' ' },
+          { label: 'CPU', value: totals.cpuP75Ms != null ? `${totals.cpuP75Ms} ms` : '—', sub: t('observe.p75PerRequest'), title: t('observe.oneRequestOnly') },
+          { label: t('observe.memory'), value: totals.memoryMb != null ? `${num(totals.memoryMb)} MB` : '—', sub: totals.configuredMb ? t('observe.avgMemoryCap', { memory: num(totals.configuredMb) }) : t('observe.avgAtResponse') },
+          { label: t('observe.waitedForStart'), value: s ? (ran ? small(shareOf(s.totals.cold, ran)) : '—') : '…', sub: s ? t('observe.requestCount', { count: s.totals.cold, shown: num(s.totals.cold) }) : ' ' },
         ]}
       />
       <div className="grid gap-4 lg:grid-cols-2">
-        <ChartCard title={say(t('observe.functionRequests'), t('observe.appRequests'))} description={t('observe.byAnswer')} legend={<Legend series={statusSeries} />}>
+        <ChartCard title={t('observe.appRequests')} description={t('observe.byAnswer')} legend={<Legend series={statusSeries} />}>
           <StackedColumns format={compact} unit={t('observe.requestUnit')} points={f.series.map((p) => ({ t: p.t, values: [p.ok, p.client, p.server] }))} series={statusSeries} bucketMs={f.bucketMs} height={200} />
         </ChartCard>
-        <ChartCard title={t('observe.duration')} description={say(t('observe.functionLatencyScope'), t('observe.appLatencyScope'))} legend={<Legend series={LATENCY_SERIES} />}>
-          <Lines points={f.series.map((p) => ({ t: p.t, values: [p.p50, p.p75, p.p95] }))} series={LATENCY_SERIES} bucketMs={f.bucketMs} format={msFrom0} label={say(t('observe.functionDurationPercentiles'), t('observe.durationPercentiles'))} height={200} />
+        <ChartCard title={t('observe.duration')} description={t('observe.appLatencyScope')} legend={<Legend series={LATENCY_SERIES} />}>
+          <Lines points={f.series.map((p) => ({ t: p.t, values: [p.p50, p.p75, p.p95] }))} series={LATENCY_SERIES} bucketMs={f.bucketMs} format={msFrom0} label={t('observe.durationPercentiles')} height={200} />
         </ChartCard>
       </div>
       <WorkerStarts s={s} />
@@ -95,7 +94,7 @@ export function FunctionsTab({ project, range }: { project?: string; range: Rang
             <th className={TH}>p75</th>
             <th className={TH}>CPU p75</th>
             <th className={TH}>{t('observe.memory')}</th>
-            <th className={TH}>{say(t('observe.coldStarts'), t('observe.started'))}</th>
+            <th className={TH}>{t('observe.started')}</th>
           </>
         }
         minWidth={720}
@@ -144,44 +143,38 @@ function WorkerStarts({ s }: { s: StartStats | undefined }) {
   return (
     <Panel className="min-w-0 overflow-hidden">
       <PanelHeader
-        title={say(t('observe.workerStartHeading'), t('observe.appStartHeading'))}
-        description={say(
-          t('observe.workerStateHint'),
-          t('observe.appStateHint'),
-        )}
+        title={t('observe.appStartHeading')}
+        description={t('observe.appStateHint')}
       />
       <div className="grid grid-cols-2 gap-x-6 gap-y-4 border-b px-5 py-4 sm:grid-cols-3 md:grid-cols-5">
-        <Tile label={say(t('observe.warm'), t('observe.running'))} value={share(s.totals.warm)} sub={t('observe.requestCount', { count: s.totals.warm, shown: compact(s.totals.warm) })} color="var(--baseline)" />
-        <Tile label={say(t('observe.quickStart'), t('observe.woken'))} value={share(s.totals.thaw)} sub={t('observe.requestCount', { count: s.totals.thaw, shown: compact(s.totals.thaw) })} color="var(--tint-teal)" />
-        <Tile label={say(t('observe.coldStart'), t('observe.started'))} value={share(s.totals.cold)} sub={t('observe.requestCount', { count: s.totals.cold, shown: compact(s.totals.cold) })} color="var(--series)" />
-        <Tile label={say(t('observe.coldStartWait'), t('observe.waitForStart'))} value={s.totals.cold ? ms(s.totals.coldP50Ms) : '—'} sub={s.totals.cold ? `p50 · p95 ${ms(s.totals.coldP95Ms)}` : t('observe.noneInWindow')} />
+        <Tile label={t('observe.running')} value={share(s.totals.warm)} sub={t('observe.requestCount', { count: s.totals.warm, shown: compact(s.totals.warm) })} color="var(--baseline)" />
+        <Tile label={t('observe.woken')} value={share(s.totals.thaw)} sub={t('observe.requestCount', { count: s.totals.thaw, shown: compact(s.totals.thaw) })} color="var(--tint-teal)" />
+        <Tile label={t('observe.started')} value={share(s.totals.cold)} sub={t('observe.requestCount', { count: s.totals.cold, shown: compact(s.totals.cold) })} color="var(--series)" />
+        <Tile label={t('observe.waitForStart')} value={s.totals.cold ? ms(s.totals.coldP50Ms) : '—'} sub={s.totals.cold ? `p50 · p95 ${ms(s.totals.coldP95Ms)}` : t('observe.noneInWindow')} />
         <Tile
-          label={say(t('observe.newEnvironments'), t('observe.copiesStarted'))}
+          label={t('observe.copiesStarted')}
           value={env ? compact(env.started) : '—'}
           sub={env ? (env.started ? t('observe.workerReadyTime', { ready: ms(env.readyP50Ms), start: ms(env.appStartMs) }) : t('observe.noneStarted')) : t('observe.notRead')}
-          title={say(
-            t('observe.environmentCountHint'),
-            t('observe.copyCountHint'),
-          )}
+          title={t('observe.copyCountHint')}
         />
       </div>
       <div className="grid lg:grid-cols-2">
         <div className="min-w-0 px-4 pt-4 pb-3 lg:border-r">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
-            <p className="text-xs font-medium text-muted-foreground">{say(t('observe.requestsByWorker'), t('observe.requestsByAppState'))}</p>
+            <p className="text-xs font-medium text-muted-foreground">{t('observe.requestsByAppState')}</p>
             <Legend series={startSeries} />
           </div>
           <StackedColumns format={compact} unit={t('observe.requestUnit')} points={s.series.map((p) => ({ t: p.t, values: [p.warm, p.thaw, p.cold] }))} series={startSeries} bucketMs={s.bucketMs} height={180} />
         </div>
         <div className="min-w-0 border-t px-4 pt-4 pb-3 lg:border-t-0">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
-            <p className="text-xs font-medium text-muted-foreground">{say(t('observe.coldWaitHeading'), t('observe.appWaitHeading'))}</p>
+            <p className="text-xs font-medium text-muted-foreground">{t('observe.appWaitHeading')}</p>
             <Legend series={COLD_SERIES} />
           </div>
           {cold ? (
-            <Lines points={s.series.map((p) => ({ t: p.t, values: [p.coldP50Ms, p.coldP95Ms] }))} series={COLD_SERIES} bucketMs={s.bucketMs} format={msFrom0} label={say(t('observe.coldWaitPercentiles'), t('observe.appWaitPercentiles'))} height={180} />
+            <Lines points={s.series.map((p) => ({ t: p.t, values: [p.coldP50Ms, p.coldP95Ms] }))} series={COLD_SERIES} bucketMs={s.bucketMs} format={msFrom0} label={t('observe.appWaitPercentiles')} height={180} />
           ) : (
-            <p className="flex h-[180px] items-center justify-center text-sm text-muted-foreground">{say(t('observe.noColdStarts'), t('observe.noStartWaits'))}</p>
+            <p className="flex h-[180px] items-center justify-center text-sm text-muted-foreground">{t('observe.noStartWaits')}</p>
           )}
         </div>
       </div>

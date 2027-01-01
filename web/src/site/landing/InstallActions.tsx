@@ -5,7 +5,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { ArrowUpRight, Check, Copy } from 'lucide-react'
 import { GithubMark } from '#/site/brand'
-import { GITHUB_URL, installCommand, siteOriginFrom } from '#/site/links'
+import { GITHUB_URL, serverInstallCommand, siteOriginFrom } from '#/site/links'
 import { useMatches } from '@tanstack/react-router'
 import { cn } from '#/lib/utils'
 
@@ -45,10 +45,10 @@ function CommandLine({ command, prompt, className }: { command: string; prompt: 
   )
 }
 
-/** The CLI installer for the first supported release platform. */
+/** Run the server installer on a supported VPS. */
 export function InstallCommand({ className }: { className?: string }) {
   const origin = siteOriginFrom(useMatches())
-  return <CommandLine command={installCommand(origin)} prompt="$" className={cn('flex', className)} />
+  return <CommandLine command={serverInstallCommand(origin)} prompt="$" className={cn('flex', className)} />
 }
 
 export function InstallActions({ more, className }: { more?: ReactNode; className?: string }) {
@@ -58,8 +58,7 @@ export function InstallActions({ more, className }: { more?: ReactNode; classNam
       <InstallCommand className="sm:w-[440px]" />
       <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-muted-foreground">
         <span>
-          {tx('Ubuntu 24.04 (Linux x86_64)')}{tx('.')}{' '}
-          {tx("Then run")} <code className="font-mono text-[12.5px] text-foreground">orbit install</code>{tx('.')}
+          {tx('Run on an Ubuntu 24.04 x86_64 VPS with sudo access.')}
         </span>
         <a
           href={GITHUB_URL}

@@ -21,7 +21,6 @@ const store = (id: string, name: string, access: FilesStore['access'], created: 
   createdBy: 'sam',
   url: `https://${HOST}/${id}`,
   apiUrl: `https://${HOST}/_api`,
-  paused: false,
   projects,
   tokens,
 })

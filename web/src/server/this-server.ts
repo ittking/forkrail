@@ -7,6 +7,7 @@
  */
 
 import type { CheckUp, ServerNow, ServerProjectUse, ServerRoom, ServerUsage } from '../lib/data/types.ts'
+import { FILES_USAGE_PROJECT } from '../lib/server-usage.ts'
 import { need } from './auth.ts'
 import { cached, cachedBy } from './aws.ts'
 import { askServer } from './backups.ts'
@@ -32,10 +33,10 @@ export const serverNow = cached(10_000, async (): Promise<ServerNow | null> => {
   }
 })
 
-// Every Files store counts as `files:ID` (lib/ledger.ts): here they're one line, `files:`.
+// Every Files store counts as `files:ID`; group them together in the resource view.
 const USED_SQL = `
 WITH
-  req AS (SELECT if(startsWith(r.project, 'files:'), 'files:', r.project) AS k, sum(r.requests) AS requests, sum(r.bytes_out) AS bytes_out, sum(r.bytes_in) AS bytes_in
+  req AS (SELECT if(startsWith(r.project, '${FILES_USAGE_PROJECT}'), '${FILES_USAGE_PROJECT}', r.project) AS k, sum(r.requests) AS requests, sum(r.bytes_out) AS bytes_out, sum(r.bytes_in) AS bytes_in
           FROM orbit.requests_1m AS r
           WHERE r.minute >= toStartOfMinute(fromUnixTimestamp64Milli({from:Int64}, 'UTC')) AND r.entry = 'https'
           GROUP BY k),
