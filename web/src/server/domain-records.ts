@@ -30,7 +30,7 @@ export function registeredDomain(name: string): string {
 /**
  * Where `_acme-challenge.<domain>` is delegated, in the install's own zone:
  * the same for `example.com` and `*.example.com`. For `example.com` under
- * `apps.oopc.cc` it's `c7b767492adfc8be._acme.apps.oopc.cc`.
+ * `apps.oopc.cc` it's `128c318bebe2fdee._acme.apps.oopc.cc`.
  */
 export function acmeDelegation(domain: string, base: string): string {
   const digest = createHash('sha256').update(`orbit-acme:${bareOf(domain)}`).digest('hex')

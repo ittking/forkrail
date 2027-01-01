@@ -1536,7 +1536,7 @@ mod tests {
         assert_eq!(acme_delegation("*.example.com", "apps.oopc.cc"), name);
         assert_ne!(acme_delegation("www.example.com", "apps.oopc.cc"), name);
         // Fixed: the dashboard computes the same (web/src/server/state.ts).
-        assert_eq!(name, "c7b767492adfc8be._acme.apps.oopc.cc");
+        assert_eq!(name, "128c318bebe2fdee._acme.apps.oopc.cc");
     }
 
     #[test]

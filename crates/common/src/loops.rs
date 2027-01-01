@@ -46,7 +46,7 @@ mod tests {
     fn names_and_domains() {
         let own = own();
         assert!(own_host(&own, "orbit.apps.oopc.cc"));
-        assert!(own_host(&own, "Orbit.Orbit.com."));
+        assert!(own_host(&own, "Orbit.Apps.Oopc.Cc."));
         assert!(own_host(&own, "a.b.apps.oopc.cc"));
         assert!(own_host(&own, "atlas.example.net"));
         assert!(!own_host(&own, "apps.oopc.cc"));

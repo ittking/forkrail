@@ -73,13 +73,17 @@ class ReleaseTests(unittest.TestCase):
         docs = {name: b"test" for name in ("LICENSE", "NOTICE", "THIRD-PARTY-NOTICES.txt")}
         packages = {
             a.CLI: dict(docs, orbit=ident),
-            a.SERVER: {**docs, **dict.fromkeys(a.PROGRAMS, ident),
+            a.SERVER: {**docs, **dict.fromkeys(a.PROGRAMS, ident), **dict.fromkeys(a.UPDATER, b"unit"),
                        **dict.fromkeys(("base.tgz", "web.tgz", "image.zip", "setup.sh",
                                         "settings.sh", "uninstall.sh", "geoip.sh"), b"test"),
                        "tools.json": json.dumps(index).encode()},
         }
         for archive, members in packages.items():
             with tarfile.open(root / archive, "w:gz") as tar:
+                if archive == a.SERVER:
+                    directory = tarfile.TarInfo("./auto-update/")
+                    directory.type = tarfile.DIRTYPE
+                    tar.addfile(directory)
                 for name, value in members.items():
                     item = tarfile.TarInfo("./" + name)
                     item.mode, item.size = 0o755, len(value)

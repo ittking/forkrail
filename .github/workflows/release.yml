@@ -43,6 +43,7 @@ jobs:
       - run: |
           PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s deploy/release -p 'test_*.py'
           bash deploy/auto-update/test.sh
+          bash deploy/server/test-install.sh
           for script in deploy/release/*.sh; do bash -n "$script"; done
 
   build:
@@ -72,6 +73,9 @@ jobs:
           rustup toolchain install stable --profile minimal
           rustup override set stable
           bash deploy/release/server.sh "$PWD/dist"
+      - name: Test a clean native installation and removal
+        timeout-minutes: 10
+        run: bash deploy/release/smoke.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: orbit-linux-unsigned

@@ -18,6 +18,7 @@ SERVER = "orbit-server-linux-x86_64.tar.gz"
 CLI = "orbit-x86_64-unknown-linux-gnu.tar.gz"
 CORE = {SERVER, CLI, "install.sh", "server-install.sh", "orbit-latest.json", "base-commit.txt"}
 PROGRAMS = {"orbit", *("orbit-" + n for n in ("helper", "router", "runtime", "builder", "server"))}
+UPDATER = {"auto-update/update.sh", "auto-update/orbit-auto-update.service", "auto-update/orbit-auto-update.timer"}
 TOOLS = {"node22", "python3.12", "python3.14", "go", "rust", "bun", "gcc", "postgres18"}
 SPKI = bytes.fromhex("302a300506032b6570032100")
 RING = bytes.fromhex("3051020101300506032b657004220420")
@@ -86,7 +87,7 @@ def archive(path, expected, programs):
         found = set()
         for item in tf:
             name = item.name.removeprefix("./")
-            if name in ("", ".") and item.isdir():
+            if item.isdir() and (name in ("", ".") or (name == "auto-update" and UPDATER <= expected)):
                 continue
             require(name in expected and name not in found and item.isfile() and item.size,
                     f"Unexpected archive entry in {path.name}")
@@ -130,7 +131,7 @@ def check(out, version, sha, signed=False):
     require(VERSION.fullmatch(info["min_cli"]) and version_tuple(info["min_cli"]) <= version_tuple(version),
             "Invalid minimum CLI")
     docs = {"LICENSE", "NOTICE", "THIRD-PARTY-NOTICES.txt"}
-    index = archive(out / SERVER, PROGRAMS | docs | {"base.tgz", "tools.json", "web.tgz", "image.zip",
+    index = archive(out / SERVER, PROGRAMS | docs | UPDATER | {"base.tgz", "tools.json", "web.tgz", "image.zip",
                      "setup.sh", "settings.sh", "uninstall.sh", "geoip.sh"}, PROGRAMS)
     archive(out / CLI, {"orbit"} | docs, {"orbit"})
     require(index["from"] == f"https://github.com/{REPO}/releases/download/tools"
