@@ -40,7 +40,7 @@ export const Route = createFileRoute('/_app/settings/webhooks')({
 function WebhooksPage() {
   const { t: tr } = useTranslation()
   const role = useSuspenseQuery(q.shell()).data.user.role
-  if (role !== 'Owner') return <SettingCard title="Webhooks" description={tr('settings.aSignedHttpPostToYour', { v0: say(tr('settings.routersDetect'), tr('settings.routerDetects')) })} hint={tr('settings.onlyAnOwnerOfTheTeam350')} />
+  if (role !== 'Owner') return <SettingCard title={tr('nav.webhooks')} description={tr('settings.aSignedHttpPostToYour', { v0: say(tr('settings.routersDetect'), tr('settings.routerDetects')) })} hint={tr('settings.onlyAnOwnerOfTheTeam350')} />
   return <Webhooks />
 }
 
@@ -70,7 +70,7 @@ function Webhooks() {
   return (
     <div className="flex flex-col gap-6">
       <SettingCard
-        title="Webhooks"
+        title={tr('nav.webhooks')}
         description={tr('settings.aSignedHttpPostToYour', { v0: say(tr('settings.routersDetect'), tr('settings.routerDetects')) })}
         hint={full ? tr('settings.aTeamHasWebhooksAtMost', { v0: MAX_WEBHOOKS }) : tr('settings.ofEachDeliveryCarriesAnX', { v0: data.webhooks.length, v1: MAX_WEBHOOKS })}
         action={

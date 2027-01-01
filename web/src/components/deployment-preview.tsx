@@ -100,6 +100,10 @@ export function DeploymentPreview({ project, preview, now }: { project: string; 
 
 function previewError(message: string, t: TFunction, language: string) {
   if (message === "It answers with a web page: open it to see it. This server takes no pictures of pages.") return t('deploy.previewServerNoPictures')
+  const invalidUrl = /^not a URL: (.+)$/.exec(message)
+  if (invalidUrl) return t('deploy.previewInvalidUrl', { error: localizeError(invalidUrl[1], language), nest: false })
+  const nonPublic = /^(\S+) isn't a public HTTPS address$/.exec(message)
+  if (nonPublic) return t('deploy.previewNonPublicAddress', { host: nonPublic[1], nest: false })
   const noAnswer = 'No answer: '
   const saveFailed = "The screenshot couldn't be kept: "
   const functionFailed = 'The screenshot function failed: '
@@ -108,11 +112,16 @@ function previewError(message: string, t: TFunction, language: string) {
   if (message.startsWith(noAnswer)) {
     const reason = message.slice(noAnswer.length)
     const certificate = /^its certificate isn't trusted \((.+)\)$/.exec(reason)
+    const fetchFailure = /^fetch failed(?: \((.+)\))?$/.exec(reason)
     const error = certificate
       ? t('deploy.previewUntrustedCertificate', { code: certificate[1] })
       : reason === "its certificate isn't a real one yet"
         ? t('deploy.previewCertificateNotReady')
-        : localizeError(reason, language)
+        : fetchFailure
+          ? fetchFailure[1]
+            ? t('deploy.previewFetchFailedDetail', { error: localizeError(fetchFailure[1], language), nest: false })
+            : t('deploy.previewFetchFailed')
+          : localizeError(reason, language)
     return t('deploy.previewNoAnswerError', { error })
   }
   if (message.startsWith(saveFailed)) return t('deploy.previewKeepScreenshotError', { error: localizeError(message.slice(saveFailed.length), language) })

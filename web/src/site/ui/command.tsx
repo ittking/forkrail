@@ -1,9 +1,9 @@
 import { useSiteText } from '#/site/localize'
 import * as React from 'react'
 import { Command as CommandPrimitive } from 'cmdk'
-import { SearchIcon } from 'lucide-react'
+import { SearchIcon, XIcon } from 'lucide-react'
 import { cn } from '#/lib/utils'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '#/site/ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '#/site/ui/dialog'
 
 function Command({ className, ...props }: React.ComponentProps<typeof CommandPrimitive>) {
   return (
@@ -27,12 +27,24 @@ function CommandDialog({
   className?: string
 }) {
   const tx = useSiteText()
+  const previousFocus = React.useRef<HTMLElement | null>(null)
   return (
     <Dialog {...props}>
-      <DialogContent className={cn('top-[18%] translate-y-0 overflow-hidden p-0 sm:max-w-xl', className)} showCloseButton={false}>
+      <DialogContent
+        className={cn('top-[18%] translate-y-0 overflow-hidden p-0 sm:max-w-xl', className)}
+        showCloseButton={false}
+        onOpenAutoFocus={() => {
+          previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+        }}
+        onCloseAutoFocus={(event) => {
+          if (!previousFocus.current?.isConnected) return
+          event.preventDefault()
+          previousFocus.current.focus()
+        }}
+      >
         <DialogHeader className="sr-only">
           <DialogTitle>{title ?? tx('Search forkrail')}</DialogTitle>
-          <DialogDescription>{description ?? tx('Search documentation, comparisons, and CLI commands.')}</DialogDescription>
+          <DialogDescription>{description ?? tx('Search documentation, frameworks, comparisons, and CLI commands.')}</DialogDescription>
         </DialogHeader>
         {children}
       </DialogContent>
@@ -41,6 +53,7 @@ function CommandDialog({
 }
 
 function CommandInput({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Input>) {
+  const tx = useSiteText()
   return (
     <div data-slot="command-input-wrapper" className="flex items-center gap-2.5 border-b px-4 py-3">
       <SearchIcon className="size-4 shrink-0 text-subtle" />
@@ -52,7 +65,10 @@ function CommandInput({ className, ...props }: React.ComponentProps<typeof Comma
         )}
         {...props}
       />
-      <kbd className="hidden rounded-md border bg-muted px-1.5 py-0.5 font-mono text-[11px] text-subtle sm:inline-block">ESC</kbd>
+      <kbd aria-hidden="true" className="hidden rounded-md border bg-muted px-1.5 py-0.5 font-mono text-[11px] text-subtle sm:inline-block">ESC</kbd>
+      <DialogClose type="button" aria-label={tx('Close search')} className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-subtle hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+        <XIcon aria-hidden="true" className="size-4" />
+      </DialogClose>
     </div>
   )
 }

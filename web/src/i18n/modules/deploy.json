@@ -503,5 +503,9 @@
   "whichFunctions": ["Which functions", "筛选函数"],
   "whichRoutes": ["Which routes", "筛选路由"],
   "widthCount_one": ["{{count, number}} width", "{{count, number}} 种宽度"],
-  "widthCount_other": ["{{count, number}} widths", "{{count, number}} 种宽度"]
+  "widthCount_other": ["{{count, number}} widths", "{{count, number}} 种宽度"],
+  "previewInvalidUrl": ["not a URL: {{error}}", "不是有效的 URL（{{error}}）"],
+  "previewNonPublicAddress": ["{{host}} isn't a public HTTPS address", "{{host}} 不是公网 HTTPS 地址"],
+  "previewFetchFailed": ["fetch failed", "请求失败"],
+  "previewFetchFailedDetail": ["fetch failed ({{error}})", "请求失败（{{error}}）"]
 }

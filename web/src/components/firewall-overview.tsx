@@ -18,7 +18,7 @@ import { ArrowRight, Ban, BellOff, ChevronDown, ChevronRight, CircleDot, ListChe
 
 import { q } from '#/lib/api'
 import { ACTION_META, type FwOverview, type FwRange, FW_RANGES, STOPPED, TRAFFIC_ACTIONS, type TrafficAction, noCounts, ruleLabel, untilSeconds } from '#/lib/firewall'
-import { ago, clock, compact, dateTime, num } from '#/lib/format'
+import { ago, clock, compactFor, dateTime, num } from '#/lib/format'
 import { cn } from '#/lib/utils'
 import { say } from '#/lib/place'
 import { StackedColumns } from './charts'
@@ -74,7 +74,8 @@ const sumOf = (c: Record<TrafficAction, number>) => Object.values(c).reduce((a, 
 
 /** Whether the firewall is working, in a line, and every check a request passes, each with what it stopped. */
 function RequestPath({ project, range, data, picker, onAttackMode }: { project: string; range: FwRange; data?: FwOverview; picker: ReactNode; onAttackMode: () => void }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const compact = (value: number) => compactFor(value, i18n.language)
   const view = useQuery(q.firewall(project))
   const attack = useAttackMode(project)
   const shield = useQuery(q.firewallShield(range))
@@ -194,7 +195,8 @@ function RequestPath({ project, range, data, picker, onAttackMode }: { project: 
 }
 
 function StageTile({ project, range, stage: s, last }: { project: string; range: FwRange; stage: Stage; last: boolean }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const compact = (value: number) => compactFor(value, i18n.language)
   const lit = s.lamp && s.lamp !== 'allowed'
   const body = (
     <>
@@ -241,7 +243,8 @@ function StageTile({ project, range, stage: s, last }: { project: string; range:
 const ALWAYS: TrafficAction[] = ['allowed', 'deny', 'challenge', 'rate_limit', 'log']
 
 function OutcomeChart({ data, error, className }: { data?: FwOverview; error: unknown; className?: string }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const compact = (value: number) => compactFor(value, i18n.language)
   const [hidden, setHidden] = useState<Set<TrafficAction>>(new Set())
   const listed = TRAFFIC_ACTIONS.filter((a) => ALWAYS.includes(a) || (data?.totals[a] ?? 0) > 0)
   const series = listed.filter((a) => !hidden.has(a)).map((a) => ({ key: a, label: t(ACTION_META[a].label), color: ACTION_META[a].color }))
@@ -334,6 +337,7 @@ type Alert = { key: string; icon: LucideIcon; tone: 'warning' | 'error'; title: 
 
 function Alerts({ project, range, onAttackMode }: { project: string; range: FwRange; onAttackMode: () => void }) {
   const { t, i18n } = useTranslation()
+  const compact = (value: number) => compactFor(value, i18n.language)
   const view = useQuery(q.firewall(project))
   const attack = useAttackMode(project)
   const shield = useQuery(q.firewallShield(range))
@@ -346,7 +350,7 @@ function Alerts({ project, range, onAttackMode }: { project: string; range: FwRa
     alerts.push({ key: 'paused', icon: ShieldOff, tone: 'warning', title: t('fire.ddosPaused'), meta: pausedUntil ? t('fire.untilDate', { time: dateTime(pausedUntil, i18n.language) }) : t('fire.forEveryProject'), to: 'ddos' })
   if (view.data && !view.data.config.firewallEnabled) alerts.push({ key: 'off', icon: ShieldOff, tone: 'warning', title: t('fire.customRulesOff'), meta: t('fire.onlyIpAndDdos'), to: 'settings' })
   if (pending.length)
-    alerts.push({ key: 'pending', icon: CircleDot, tone: 'warning', title: pendingText(t, pending.length), meta: pending.slice(0, 2).map((change) => changeText(change, t)).join(', ') + (pending.length > 2 ? ', …' : ''), to: 'settings' })
+    alerts.push({ key: 'pending', icon: CircleDot, tone: 'warning', title: pendingText(t, pending.length), meta: pending.slice(0, 2).map((change) => changeText(change, t)).concat(pending.length > 2 ? ['…'] : []).join(t('fire.listSeparator')), to: 'settings' })
   const episodes = shield.data?.episodes ?? []
   if (episodes.length) {
     const e = episodes[0]
@@ -407,7 +411,8 @@ function Alerts({ project, range, onAttackMode }: { project: string; range: FwRa
 
 /** The rules and IP blocks that matched most, each with what it does. */
 function TopRules({ project, range }: { project: string; range: FwRange }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const compact = (value: number) => compactFor(value, i18n.language)
   const navigate = useNavigate()
   const top = useQuery(q.firewallTop(project, range, 'rule'))
   const view = useQuery(q.firewall(project))
@@ -437,7 +442,8 @@ function TopRules({ project, range }: { project: string; range: FwRange }) {
 
 /** The addresses with the most requests blocked. */
 function BlockedAddresses({ project, range }: { project: string; range: FwRange }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const compact = (value: number) => compactFor(value, i18n.language)
   const navigate = useNavigate()
   const top = useQuery(q.firewallTop(project, range, 'ip', STOPPED))
   const rows = (top.data?.rows ?? []).slice(0, ROWS)

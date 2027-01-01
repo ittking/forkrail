@@ -38,7 +38,7 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      if (!e.isComposing && !e.repeat && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         onOpenChange(!open)
       }
@@ -54,9 +54,9 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
 
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange}>
-      <Command>
+      <Command label={tx('Search forkrail')}>
         <CommandInput placeholder={tx("Search docs, frameworks, comparisons, or CLI commands…")} />
-        <CommandList>
+        <CommandList label={tx('Search results')}>
           <CommandEmpty>{tx("No matching pages or commands.")}</CommandEmpty>
 
           <CommandGroup heading={tx("Framework Guides")}>
@@ -64,7 +64,8 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
               <CommandItem
                 key={f.slug}
                 value={`framework:${f.slug}`}
-                keywords={[f.name, f.shortNote, f.category, siteText(f.category), f.summary, other.FRAMEWORK_GUIDES[i].summary]}
+                keywords={[f.name, f.category, siteText(f.category), ...[f, other.FRAMEWORK_GUIDES[i]].flatMap((guide) =>
+                  [guide.headline, guide.shortNote, guide.summary.replaceAll('`', '')])]}
                 onSelect={() => go(`/frameworks/${f.slug}`)}
               >
                 <FrameworkMark framework={f.slug} className="size-4 shrink-0" />
@@ -91,7 +92,7 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
                 <BookOpen className="size-4 shrink-0 text-signal-ink" />
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-medium text-foreground">{page.title}</div>
-                  <div className="truncate text-xs text-muted-foreground">{page.summary}</div>
+                  <div className="truncate text-xs text-muted-foreground">{page.summary.replaceAll('`', '')}</div>
                 </div>
                 <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-subtle">{tx(page.category)}</span>
               </CommandItem>
@@ -119,15 +120,16 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
           </CommandGroup>
 
           <CommandGroup heading={tx("Comparisons")}>
-            <CommandItem value="compare overview vercel netlify aws" keywords={[siteText('All Comparisons Overview')]} onSelect={() => go('/compare')}>
+            <CommandItem value="compare overview vercel netlify aws" keywords={['All Comparisons Overview', siteText('All Comparisons Overview')]} onSelect={() => go('/compare')}>
               <GitCompare className="size-4 shrink-0 text-signal-ink" />
               <span className="font-medium">{tx("All Comparisons Overview")}</span>
             </CommandItem>
             {COMPARISONS.map((c, i) => (
-              <CommandItem key={c.slug} value={`compare:${c.slug}`} keywords={[c.name, c.tagline, other.COMPARISONS[i].tagline, siteText('Compare')]} onSelect={() => go(`/compare/${c.slug}`)}>
+              <CommandItem key={c.slug} value={`compare:${c.slug}`} keywords={[c.name, siteText(c.name), ...[c, other.COMPARISONS[i]].flatMap((comparison) =>
+                [comparison.headline, comparison.tagline]), siteText('Compare')]} onSelect={() => go(`/compare/${c.slug}`)}>
                 <GitCompare className="size-4 shrink-0 text-signal-ink" />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-medium">{tx('forkrail vs {name}').replace('{name}', c.name)}</div>
+                  <div className="truncate font-medium">{tx('forkrail vs {name}').replace('{name}', tx(c.name))}</div>
                   <div className="truncate text-xs text-muted-foreground">{c.tagline}</div>
                 </div>
               </CommandItem>

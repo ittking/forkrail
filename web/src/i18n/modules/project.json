@@ -625,5 +625,13 @@
   "warmSettingOne": ["{{count}} environment per region kept ready for production", "每个区域为生产环境预留 {{count}} 个预热环境"],
   "warmSpread": ["{{environments}} × {{regions}} at {{memory}} MB, a keep-alive every {{interval}}", "{{environments}} 个环境 × {{regions}}，每个 {{memory}} MB，每隔 {{interval}} 保活一次"],
   "warmTitle": ["Keep warm", "保持预热"],
-  "warmWaiting": ["What the routers are doing for production shows here once they report it.", "路由器上报后，此处会显示生产环境的状态。"]
+  "warmWaiting": ["What the routers are doing for production shows here once they report it.", "路由器上报后，此处会显示生产环境的状态。"],
+  "projectErrorRate": ["{{rate}} errors", "错误率 {{rate}}"],
+  "dnsAddRecord": ["add the record {{record}}", "请添加 DNS 记录 {{record}}"],
+  "dnsAddRecordLookupFailed": ["add the record {{record}} (its DNS couldn't be read: {{error}})", "请添加 DNS 记录 {{record}}。无法读取该域名的 DNS（{{error}}）。"],
+  "dnsWildcardTarget": ["{{domain}} doesn't point here yet", "{{domain}} 尚未指向当前安装"],
+  "dnsWildcardRecord": ["a wildcard's certificate needs the record {{record}}", "签发通配域名证书需要 DNS 记录 {{record}}"],
+  "dnsHttpChallengeUnavailable": ["it points here, but this router can't answer HTTP challenges; add {{record}}", "域名已指向当前安装。此路由器无法响应 HTTP 验证，请添加 DNS 记录 {{record}}。"],
+  "dnsDelegatedZoneUnwritable": ["the challenge is delegated, but the install's own zone can't be written: {{error}}", "已委派域名验证，但无法写入当前安装的 DNS 区域（{{error}}）。"],
+  "dnsCertificateLookupFailed": ["its DNS couldn't be read: {{error}}", "无法读取该域名的 DNS（{{error}}）"]
 }

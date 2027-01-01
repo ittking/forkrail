@@ -318,7 +318,7 @@ function Attention({ s }: { s: ProjectSummary }) {
     )
   if (!s.deployment) return <Tag>{t('projects.pending')}</Tag>
   if (s.deployment.status === 'error') return <Tag tone="error">{t('projects.deployFailed')}</Tag>
-  if (rate24 >= 1) return <Tag tone="error">{rate(rate24)} errors</Tag>
+  if (rate24 >= 1) return <Tag tone="error">{t('project.projectErrorRate', { rate: rate(rate24) })}</Tag>
   return null
 }
 

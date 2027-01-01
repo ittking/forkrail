@@ -399,7 +399,7 @@ function FunctionsList({ d, rows }: { d: Deployment; rows: FnRow[] }) {
                 ))}
               {r.note && <span className="hidden truncate font-mono text-xs text-subtle sm:inline">{r.note}</span>}
             </span>
-            <span className="hidden w-24 shrink-0 text-right text-xs text-muted-foreground sm:block">{runtimeWords(r.runtime)}</span>
+            <span className="hidden w-24 shrink-0 text-right text-xs text-muted-foreground sm:block">{runtimeWords(r.runtime, t)}</span>
             <span className="tnum w-14 shrink-0 text-right text-xs text-muted-foreground" title={t('deploy.durationLimit', { seconds: r.maxDurationS })}>
               ≤{r.maxDurationS}s
             </span>
@@ -431,9 +431,11 @@ function functionPath(file: string) {
 }
 
 /** `nodejs24.x` as Node.js 24; Edge functions run on Node.js too. */
-function runtimeWords(runtime: string) {
+function runtimeWords(runtime: string, t: TFunction) {
   if (runtime === 'edge') return 'Edge (Node.js)'
-  return runtime.startsWith('nodejs') || runtime.startsWith('python') || runtime.startsWith('provided') ? runtimeLabel(runtime) : runtime
+  return runtime.startsWith('nodejs') || runtime.startsWith('python') || runtime.startsWith('provided')
+    ? runtimeLabel(runtime, undefined, t)
+    : runtime
 }
 
 /* ── static files ────────────────────────────────────────────── */

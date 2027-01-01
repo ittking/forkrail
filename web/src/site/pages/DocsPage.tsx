@@ -65,7 +65,7 @@ export function renderInline(text: string): ReactNode {
     } else if (token.startsWith('**')) {
       parts.push(
         <strong key={key++} className="font-semibold text-foreground">
-          {token.slice(2, -2)}
+          {renderInline(token.slice(2, -2))}
         </strong>,
       )
     } else {
@@ -251,7 +251,7 @@ function SidebarTree({ activeSlug, onNavigate }: { activeSlug: string; onNavigat
                       <span>{item.nav ?? item.title}</span>
                       {item.badge && (
                         <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-                          {item.badge}
+                          {tx(item.badge)}
                         </Badge>
                       )}
                     </Link>
@@ -320,7 +320,7 @@ export function DocsPage({ slug }: { slug?: string }) {
               {tx("Docs menu")}
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" className="overflow-y-auto">
+          <SheetContent side="left" className="overflow-y-auto" aria-describedby={undefined}>
             <SheetHeader className="mb-4">
               <SheetTitle className="inline-flex items-center gap-2">
                 <BookOpen className="size-4 text-signal-ink" />
@@ -365,7 +365,7 @@ export function DocsPage({ slug }: { slug?: string }) {
               </li>
               {page.badge && (
                 <li>
-                  <Badge variant="signal">{page.badge}</Badge>
+                  <Badge variant="signal">{tx(page.badge)}</Badge>
                 </li>
               )}
             </ol>

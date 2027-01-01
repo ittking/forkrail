@@ -35,7 +35,7 @@ function TeamSettings() {
             ...(onServer ? [{ label: 'Git', to: '/settings/git' } as const] : []),
             ...(onServer ? [{ label: tr('settings.backups'), to: '/settings/backups' } as const] : []),
             { label: tr('settings.email'), to: '/settings/email' },
-            { label: 'Webhooks', to: '/settings/webhooks' },
+            { label: tr('nav.webhooks'), to: '/settings/webhooks' },
             { label: tr('settings.deployments'), to: '/settings/deployments' },
             { label: tr('settings.integrations'), to: '/settings/integrations' },
             { label: tr('settings.agentsCli'), to: '/settings/agents' },

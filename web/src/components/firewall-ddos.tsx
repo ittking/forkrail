@@ -1,3 +1,4 @@
+import { SuggestionInput } from '#/components/ui/suggestion-input'
 /*
  * The Firewall section's DDoS tab: the routers' own limits on each address.
  * A project has the install's (an owner changes those here, or pauses them
@@ -544,15 +545,18 @@ function SystemBypasses({ project }: { project: string }) {
               {scope === 'one' && (
                 <label className="grid gap-1.5">
                   <span className="text-xs font-medium text-muted-foreground">{t('nav.domain')}</span>
-                  <Input value={domain} onChange={(e) => {
-                      setDomain(e.target.value)
+                  <SuggestionInput
+                    value={domain}
+                    suggestions={hosts}
+                    aria-label={t('nav.domain')}
+                    onValueChange={(host) => {
+                      setDomain(host)
                       setRefusal(null)
-                    }} placeholder={hosts[0] ?? 'api.example.com'} list="fw-bypass-hosts" className="w-56 font-mono text-xs md:text-xs" spellCheck={false} />
-                  <datalist id="fw-bypass-hosts">
-                    {hosts.map((h) => (
-                      <option key={h} value={h} />
-                    ))}
-                  </datalist>
+                    }}
+                    placeholder={hosts[0] ?? 'api.example.com'}
+                    className="w-56 font-mono text-xs md:text-xs"
+                    spellCheck={false}
+                  />
                 </label>
               )}
               <label className="grid min-w-40 flex-1 gap-1.5">

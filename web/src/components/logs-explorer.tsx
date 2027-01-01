@@ -1728,7 +1728,7 @@ function RequestFacts({ row, showProject }: { row: LogRow; showProject: boolean 
           <span className="ml-2 text-xs text-muted-foreground">{r.environment === 'production' ? t('observe.production') : t('observe.preview')}</span>
         </Fact>
         {ref && !away && (
-          <Fact k={t('observe.runtime')} copy={runtimeLabel(ref.runtime)}>
+          <Fact k={t('observe.runtime')} copy={runtimeLabel(ref.runtime, ref.framework, t)}>
             <BuiltWith runtime={ref.runtime} framework={['node', 'python', 'static', 'go', 'rust'].includes(ref.framework) ? null : frameworkLabel(ref.framework)} />
           </Fact>
         )}

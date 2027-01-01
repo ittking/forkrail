@@ -129,7 +129,7 @@
   "Files stores, for `@vercel/blob`.": "管理供 `@vercel/blob` 使用的文件存储。",
   "Edge Configs, for `@vercel/edge-config`. A changed item is live within seconds.": "管理供 `@vercel/edge-config` 使用的 Edge Config。修改配置项后，几秒内即可生效。",
   "The team’s spend budget and paused projects.": "查看团队的支出预算和已暂停的项目。",
-  "A project’s [firewall](/docs/firewall) and [log drains](/docs/drains). The CLI’s server can also set the default rules and change drains.": "查看项目的[防火墙](/docs/firewall)和[日志转发](/docs/drains)配置。CLI 内置的服务器还可以设置默认规则和修改日志转发配置。",
+  "A project’s [firewall](/docs/firewall) and [log drains](/docs/drains). The CLI’s server can also set the default rules and change drains.": "查看项目的[防火墙](/docs/firewall)和[日志转发](/docs/drains)配置。CLI 内置的 MCP 服务器还可以设置默认防火墙规则和修改转发配置。",
   "A project’s [queues](/docs/queues), and the messages given up on.": "查看项目的[队列](/docs/queues)，以及已放弃处理的消息。",
   "[Workflow](/docs/queues#workflows) runs, step by step.": "逐步查看[工作流](/docs/queues#workflows)的运行情况。",
   "Who the agent acts as; sign in with a link you open.": "查看智能体以谁的身份操作，或打开链接登录。",
@@ -209,9 +209,9 @@
   "Nothing: no adapter, no change to `next.config`.": "无需适配器，也无需改动 `next.config`。",
   "What works with each": "各框架支持的功能",
   "Streaming": "流式传输",
-  "Images": "图像",
+  "Images": "图片",
   "Middleware": "中间件",
-  "Skew protection": "版本错配保护",
+  "Skew protection": "版本偏差保护",
   "Crons": "定时任务",
   "Yes": "支持",
   "Adapter `images`": "适配器的 `images` 选项",
@@ -223,7 +223,7 @@
   "n/a": "不适用",
   "Its own, shared cache": "自带缓存，由各工作进程共享",
   "Its own optimizer": "自带优化器",
-  "**Images** is Image Optimization (`/_vercel/image`). See [Image Optimization](/docs/image-optimization).": "**图像** 指图像优化（`/_vercel/image`）。请参阅[图像优化](/docs/image-optimization)。",
+  "**Images** is Image Optimization (`/_vercel/image`). See [Image Optimization](/docs/image-optimization).": "**图片**指图片优化（`/_vercel/image`）。请参阅[图片优化](/docs/image-optimization)。",
   "**Middleware** is the project’s `middleware.ts` or `vercel.json` `proxy`. See [Routing Middleware](/docs/middleware).": "**中间件** 指项目的 `middleware.ts`，或 `vercel.json` 中的 `proxy`。请参阅[路由中间件](/docs/middleware)。",
   "**ISR** pages are kept by the router and shared by every worker. See [Caching and ISR](/docs/caching).": "**ISR** 页面由路由器缓存，所有工作进程共享。请参阅[缓存与 ISR](/docs/caching)。",
   "A deployment’s functions all run in **one Lambda function** at the largest memory any of them asks for, where Vercel runs each on its own. One route asking for 1,024 MB makes every route 1,024 MB.": "同一次部署中的所有函数都运行在 **同一个 Lambda 函数** 中，内存按其中最高的需求分配。Vercel 则为每个函数单独分配。如果有一条路由需要 1,024 MB，所有路由都会获得 1,024 MB。",
@@ -399,5 +399,7 @@
   "A run that can’t start on time starts late, up to its jitter plus the time between runs; later than that it’s skipped and logged. Monthly and yearly crons never expire.": "无法准时启动的任务会延后，最多可延后其随机延迟上限与两次运行间隔之和。超过这个时限就会跳过并记入日志。按月或按年运行的 Cron 任务永不过期。",
   "Schedules run on AWS EventBridge Scheduler in your account. Each run costs what a request to your function costs.": "计划任务通过你账户中的 AWS EventBridge Scheduler 运行。每次运行的费用与向你的函数发送一次请求相同。",
   "Run, pause and resume": "运行、暂停和恢复",
-  "The dashboard’s **Schedules** page does the same and lists each schedule’s runs; the Logs page filters by schedule. Everyone on the team can see schedules; members and owners run and change them.": "控制台的 **计划任务** 页面也可以执行这些操作，并列出每项任务的运行记录。“日志”页面支持按计划任务筛选。团队所有人员都可以查看计划任务，成员和所有者可以运行及修改任务。"
+  "The dashboard’s **Schedules** page does the same and lists each schedule’s runs; the Logs page filters by schedule. Everyone on the team can see schedules; members and owners run and change them.": "控制台的 **计划任务** 页面也可以执行这些操作，并列出每项任务的运行记录。“日志”页面支持按计划任务筛选。团队所有人员都可以查看计划任务，成员和所有者可以运行及修改任务。",
+  "SSR": "服务端渲染（SSR）",
+  "ISR": "增量静态再生成（ISR）"
 }

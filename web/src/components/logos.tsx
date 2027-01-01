@@ -356,8 +356,8 @@ export function BuiltWith({ runtime, framework, memoryMb, className }: { runtime
   // A Go or Rust program says its language as its runtime already.
   const own = runtime.startsWith('provided') && (name === 'Go' || name === 'Rust')
   const { t } = useTranslation()
-  const label = runtimeLabel(runtime, framework)
-  const rt = `${label === 'Static' ? t('shared.static') : label === 'Go or Rust' ? t('shared.native') : label}${memoryMb && runtime !== 'static' ? `, ${memoryMb} MB` : ''}`
+  const label = runtimeLabel(runtime, framework, t)
+  const rt = `${label}${memoryMb && runtime !== 'static' ? `, ${memoryMb} MB` : ''}`
   return (
     <span className={cn('inline-flex min-w-0 items-center gap-1.5', className)}>
       {f && MARKS[f] && <FrameworkMark framework={f} className="size-3.5 shrink-0" />}

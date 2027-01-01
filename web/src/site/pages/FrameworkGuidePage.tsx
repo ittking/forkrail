@@ -205,7 +205,7 @@ export function FrameworkGuidePage({ slug }: { slug?: string }) {
             {/* Quickstart CTA */}
             <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-md border border-border bg-card px-5 py-4">
               <div className="text-xs text-muted-foreground">
-                {tx("Ready to deploy your")} {guide.name} {tx("project inside your own AWS account?")}
+                {tx('Ready to deploy your {name} project inside your own AWS account?').replace('{name}', guide.name)}
               </div>
               <Button asChild size="sm">
                 <Link to="/docs/quickstart">

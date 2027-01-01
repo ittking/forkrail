@@ -8,24 +8,26 @@ import { COMPARISON_CATEGORIES, type SupportState } from '#/site/data/comparison
 import { cn } from '#/lib/utils'
 
 /** ✓ built in, ◐ partly, ✕ not available: the same three marks everywhere. */
-export function Mark({ state }: { state: SupportState }) {
+export function Mark({ state, decorative = false }: { state: SupportState; decorative?: boolean }) {
   const tx = useSiteText()
+  const text = tx(state === 'yes' ? 'Built in' : state === 'partial' ? 'Partly' : 'Not available')
+  const accessibility = decorative ? { 'aria-hidden': true as const } : { role: 'img', 'aria-label': text }
   if (state === 'yes') {
     return (
-      <span title={tx("Built in")} className="inline-flex size-5 shrink-0 items-center justify-center rounded-[4px] bg-signal-soft text-signal-ink">
+      <span {...accessibility} title={text} className="inline-flex size-5 shrink-0 items-center justify-center rounded-[4px] bg-signal-soft text-signal-ink">
         <Check className="size-3.5" />
       </span>
     )
   }
   if (state === 'partial') {
     return (
-      <span title={tx("Partly")} className="inline-flex size-5 shrink-0 items-center justify-center rounded-[4px] bg-warning-soft text-warning">
+      <span {...accessibility} title={text} className="inline-flex size-5 shrink-0 items-center justify-center rounded-[4px] bg-warning-soft text-warning">
         <Minus className="size-3.5" />
       </span>
     )
   }
   return (
-    <span title={tx("Not available")} className="inline-flex size-5 shrink-0 items-center justify-center rounded-[4px] bg-muted text-subtle">
+    <span {...accessibility} title={text} className="inline-flex size-5 shrink-0 items-center justify-center rounded-[4px] bg-muted text-subtle">
       <X className="size-3.5" />
     </span>
   )
@@ -36,13 +38,13 @@ export function Legend() {
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-muted-foreground">
       <span className="inline-flex items-center gap-2">
-        <Mark state="yes" /> {tx("Built in")}
+        <Mark state="yes" decorative /> {tx("Built in")}
       </span>
       <span className="inline-flex items-center gap-2">
-        <Mark state="partial" /> {tx("Partly, or with extra work")}
+        <Mark state="partial" decorative /> {tx("Partly, or with extra work")}
       </span>
       <span className="inline-flex items-center gap-2">
-        <Mark state="no" /> {tx("Not available")}
+        <Mark state="no" decorative /> {tx("Not available")}
       </span>
     </div>
   )
@@ -72,14 +74,14 @@ export function CompareDetailPage({ slug }: { slug?: string }) {
                 o.slug === c.slug ? 'bg-signal-soft font-medium text-signal-ink' : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              {tx('vs')} {o.name}
+              {tx('vs {name}').replace('{name}', tx(o.name))}
             </Link>
           ))}
         </div>
 
         <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-end">
           <div className="lg:col-span-8">
-            <Eyebrow>{tx('forkrail vs {name}').replace('{name}', c.name)}</Eyebrow>
+            <Eyebrow>{tx('forkrail vs {name}').replace('{name}', tx(c.name))}</Eyebrow>
             <h1 className="font-statement mt-4 text-[clamp(2rem,3.8vw,3rem)] leading-[1.1] text-foreground">{c.headline}</h1>
             <p className="mt-5 max-w-[62ch] text-base leading-relaxed text-muted-foreground sm:text-[17px]">{c.verdict}</p>
           </div>
@@ -91,7 +93,7 @@ export function CompareDetailPage({ slug }: { slug?: string }) {
         <div className="grid grid-cols-[1fr_1fr] border-b border-border text-[12px] font-medium tracking-[0.06em] uppercase sm:grid-cols-[1.1fr_1fr_1fr]">
           <div className="hidden px-5 py-4 font-mono text-subtle sm:block sm:px-8">{tx("At a glance")}</div>
           <div className="border-r border-border bg-signal-soft px-5 py-4 font-mono text-signal-ink sm:border-x sm:px-8">forkrail</div>
-          <div className="px-5 py-4 font-mono text-muted-foreground sm:px-8">{c.name}</div>
+          <div className="px-5 py-4 font-mono text-muted-foreground sm:px-8">{tx(c.name)}</div>
         </div>
         {c.facts.map((f, i) => (
           <div
@@ -111,7 +113,7 @@ export function CompareDetailPage({ slug }: { slug?: string }) {
 
       {/* Feature by feature, grouped */}
       <FrameSection>
-        <SectionIntro eyebrow={tx("Feature by feature")} title={tx('What you get, next to {name}.').replace('{name}', c.name)} />
+        <SectionIntro eyebrow={tx("Feature by feature")} title={tx('What you get, next to {name}.').replace('{name}', tx(c.name))} />
         <div className="mt-8">
           <Legend />
         </div>
@@ -143,7 +145,7 @@ export function CompareDetailPage({ slug }: { slug?: string }) {
                 <div className="flex items-start gap-3 px-5 pt-2 pb-5 sm:px-8 sm:py-5">
                   <Mark state={r.competitorState} />
                   <span className="text-[14.5px] text-muted-foreground">
-                    <span className="mr-1 font-mono text-[11px] uppercase sm:hidden">{c.name}</span>
+                    <span className="mr-1 font-mono text-[11px] uppercase sm:hidden">{tx(c.name)}</span>
                     {r.competitor}
                   </span>
                 </div>
@@ -161,7 +163,7 @@ export function CompareDetailPage({ slug }: { slug?: string }) {
         <div className="grid grid-cols-1 md:grid-cols-2">
           {[
             { title: tx('Pick forkrail if'), items: c.chooseForkrail, ours: true },
-            { title: tx('Pick {name} if').replace('{name}', c.name), items: c.chooseCompetitor, ours: false },
+            { title: tx('Pick {name} if').replace('{name}', tx(c.name)), items: c.chooseCompetitor, ours: false },
           ].map((col, i) => (
             <div key={col.title} className={cn('px-5 py-10 sm:px-8 sm:py-12', i === 0 && 'border-b border-border md:border-r md:border-b-0')}>
               <h3 className={cn('font-heading text-xl', col.ours ? 'text-foreground' : 'text-muted-foreground')}>{col.title}</h3>

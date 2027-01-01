@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { copyText } from '#/lib/clipboard'
 import { useTranslation } from 'react-i18next'
 import { useState, type ReactNode } from 'react'
@@ -210,9 +211,9 @@ export function LoadMore({ shown, total, onMore, className }: { shown: number; t
 /* ── projects ────────────────────────────────────────────────── */
 
 /** `Python 3.12`, `Node.js 22`; a program on Amazon Linux is Go's or Rust's, which its framework says. */
-export function runtimeLabel(runtime: string, framework?: string | null) {
-  if (runtime === 'static') return 'Static'
-  if (runtime.startsWith('provided')) return framework === 'Rust' ? 'Rust' : framework === 'Go' ? 'Go' : 'Go or Rust'
+export function runtimeLabel(runtime: string, framework: string | null | undefined, t: TFunction) {
+  if (runtime === 'static') return t('shared.static')
+  if (runtime.startsWith('provided')) return framework === 'Rust' ? 'Rust' : framework === 'Go' ? 'Go' : t('shared.native')
   return runtime.startsWith('python') ? `Python ${runtime.replace('python', '')}` : `Node.js ${runtime.replace('nodejs', '').replace('.x', '')}`
 }
 

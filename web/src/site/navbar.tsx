@@ -77,11 +77,13 @@ export function Navbar({ onOpenSearch }: { onOpenSearch?: () => void }) {
             <button
               type="button"
               onClick={onOpenSearch}
-              aria-label={tx("Search docs")}
-              className="hidden cursor-pointer items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground sm:inline-flex"
+              aria-label={tx("Search forkrail")}
+              aria-haspopup="dialog"
+              aria-keyshortcuts="Meta+K Control+K"
+              className="inline-flex size-8 cursor-pointer items-center justify-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground sm:h-auto sm:w-auto"
             >
               <Search className="size-3.5" />
-              <span className="font-mono text-[11px] text-subtle">⌘K</span>
+              <span aria-hidden="true" className="hidden font-mono text-[11px] text-subtle sm:inline">⌘K</span>
             </button>
           )}
 
@@ -117,10 +119,11 @@ export function Navbar({ onOpenSearch }: { onOpenSearch?: () => void }) {
                 <Menu className="size-5" />
               </button>
             </SheetTrigger>
-            <SheetContent side="right" className="gap-6">
+            <SheetContent side="right" className="gap-6" aria-describedby={undefined}>
               <SheetHeader>
                 <SheetTitle>
-                  <Wordmark />
+                  <span aria-hidden="true"><Wordmark /></span>
+                  <span className="sr-only">{tx('Site navigation')}</span>
                 </SheetTitle>
               </SheetHeader>
               <div className="flex flex-col gap-2 px-4">

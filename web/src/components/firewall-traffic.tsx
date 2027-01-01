@@ -35,7 +35,7 @@ import {
   type TrafficAction,
   conditionFor,
 } from '#/lib/firewall'
-import { compact, num } from '#/lib/format'
+import { compactFor, num } from '#/lib/format'
 import { changesProjects, membersOnly, useRole } from '#/lib/roles'
 import { cn } from '#/lib/utils'
 import { Button } from '#/components/ui/button'
@@ -160,7 +160,8 @@ function TopPanel({
   onOpen: (value: string) => void
   shortcuts: Shortcuts
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const compact = (value: number) => compactFor(value, i18n.language)
   const top = useQuery(q.firewallTop(project, range, dim, actions))
   const rows = top.data?.rows ?? []
   return (
@@ -255,7 +256,8 @@ function Inspect({
   onOpen: (dim: Dimension, value: string) => void
   onClose: () => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const compact = (value: number) => compactFor(value, i18n.language)
   const data = useQuery(q.firewallInspect(project, range, dim, value, by))
   const d = data.data
   // The network's name, which only the lists carry.
@@ -390,11 +392,13 @@ function CopyButton({ text }: { text: string }) {
 
 /* ── the shortcuts ───────────────────────────────────────────── */
 
+const DEFAULT_TRAFFIC_BLOCK_NOTE = 'Blocked from Traffic'
+
 function BlockDialog({ project, ip, onClose }: { project: string; ip: string; onClose: () => void }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { stage } = useFirewallChange(project)
-  const [notes, setNotes] = useState('Blocked from Traffic')
+  const [notes, setNotes] = useState<string | null>(null)
   return (
     <ConfirmDialog
       title={t('fire.blockNamed', { address: ip })}
@@ -404,13 +408,13 @@ function BlockDialog({ project, ip, onClose }: { project: string; ip: string; on
       destructive
       onClose={onClose}
       onConfirm={async () => {
-        const r = await stage([{ action: 'ip.insert', value: { hostname: '*', ip, action: 'deny', notes: notes.trim() } }], t('fire.blockNamedFailed', { address: ip }))
+        const r = await stage([{ action: 'ip.insert', value: { hostname: '*', ip, action: 'deny', notes: (notes ?? DEFAULT_TRAFFIC_BLOCK_NOTE).trim() } }], t('fire.blockNamedFailed', { address: ip }))
         if (!r) return false
         stagedToast(t, t('fire.namedWillBeBlocked', { address: ip }), project, (o) => void navigate(o))
       }}
     >
       <Field label={t('fire.note')}>
-        <Input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} placeholder={t('fire.blockReasonPlaceholder')} />
+        <Input value={notes ?? t('fire.blockedFromTraffic')} onChange={(e) => setNotes(e.target.value)} maxLength={500} placeholder={t('fire.blockReasonPlaceholder')} />
       </Field>
     </ConfirmDialog>
   )

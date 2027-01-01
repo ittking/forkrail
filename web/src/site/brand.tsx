@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { Globe } from 'lucide-react'
 import { cn } from '#/lib/utils'
+import { useSiteText } from '#/site/localize'
 
 /**
  * Official forkrail mark: 11 rounded squares arranged on a 4x4 grid.
@@ -25,13 +26,14 @@ export function ForkrailLogo({ className }: { className?: string }) {
 }
 
 export function Wordmark({ className, showBeta = false }: { className?: string; showBeta?: boolean }) {
+  const tx = useSiteText()
   return (
     <span className={cn('inline-flex h-6 items-center gap-2.5 text-foreground', className)}>
       <ForkrailLogo className="size-[18px] text-foreground" />
       <span className="font-display text-[1.125rem] leading-none font-semibold tracking-[-0.02em]">forkrail</span>
       {showBeta && (
         <span className="rounded-full border border-signal-line bg-signal-soft px-2 py-0.5 font-mono text-[10px] font-medium text-signal-ink">
-          Beta
+          {tx('Beta')}
         </span>
       )}
     </span>

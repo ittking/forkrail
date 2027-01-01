@@ -2882,5 +2882,7 @@
   "millisecondsValue": [
     "{{amount}} ms",
     "{{amount}} 毫秒"
-  ]
+  ],
+  "chartSaved": ["Saved", "节省"],
+  "machineInRegion": ["{{name}} in {{region}}", "{{region}} 的 {{name}}"]
 }

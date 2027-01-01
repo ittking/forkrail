@@ -81,11 +81,11 @@ function SendingCard({ config, serverNow }: { config: EmailConfig; serverNow: nu
   let problem: string | null = null
   try {
     checkEmailInput(input)
-    if (mode === 'smtp' && !smtpUser.trim()) problem = "The SMTP server's username"
-    else if (mode === 'smtp' && !smtpPassword && !config.passwordSaved) problem = "The SMTP server's password"
+    if (mode === 'smtp' && !smtpUser.trim()) problem = tr('settings.smtpUsernameRequired')
+    else if (mode === 'smtp' && !smtpPassword && !config.passwordSaved) problem = tr('settings.smtpPasswordRequired')
     // The saved password goes only to the server and user it was saved for (server/notifications.ts).
     else if (mode === 'smtp' && !smtpPassword && (smtpHost.trim().toLowerCase() !== config.smtpHost || Number(smtpPort) !== config.smtpPort || smtpSecurity !== config.smtpSecurity || smtpUser.trim() !== config.smtpUser)) {
-      problem = "The SMTP server's password, again for a new server or user"
+      problem = tr('settings.smtpPasswordChanged')
     }
   } catch (e) {
     problem = localizeError((e as Error).message, i18n.language)
@@ -124,7 +124,7 @@ function SendingCard({ config, serverNow }: { config: EmailConfig; serverNow: nu
     <SettingCard
       title={tr('settings.sendingEmail')}
       description={tr('settings.howTheSendsNotificationsAndThe', { v0: (i18n.language === 'zh-CN' ? (onServer ? '服务器' : '系统') : INSTALL), v1: onServer ? tr('settings.yourOwnProvider') : tr('settings.yourOwnAwsAccountOrYour') })}
-      hint={dirty && problem ? <span className="text-error">{localizeError(problem, i18n.language)}</span> : config.updatedAt ? tr('settings.savedBy', { v0: config.updatedBy ?? tr('settings.someone'), v1: ago(config.updatedAt, now, i18n.language) }) : tr('settings.offUntilItSSetUp')}
+      hint={dirty && problem ? <span className="text-error">{problem}</span> : config.updatedAt ? tr('settings.savedBy', { v0: config.updatedBy ?? tr('settings.someone'), v1: ago(config.updatedAt, now, i18n.language) }) : tr('settings.offUntilItSSetUp')}
       action={<SaveButton dirty={dirty && !problem} busy={busy} onClick={() => void save()} />}
     >
       <Segmented value={mode} onChange={setMode} options={MODES.filter((m) => !onServer || m.value !== 'ses').map(m => m.value === 'off' ? { ...m, label: tr('settings.off') } : m)} label={tr('settings.howEmailIsSent')} />

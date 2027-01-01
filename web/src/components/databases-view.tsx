@@ -378,7 +378,7 @@ export function CreateDatabaseDialog({ partner, onBack, onClose }: { partner: Db
                   <Field>
                     <div className="flex items-center justify-between gap-3">
                       <FieldLabel>
-                        Read regions <span className="font-normal text-muted-foreground">{t('storage.optionOptional')}</span>
+                        {t('storage.readRegions')} <span className="font-normal text-muted-foreground">{t('storage.optionOptional')}</span>
                       </FieldLabel>
                       <Button size="sm" variant="ghost" className="-my-1" onClick={() => setChoosingReads((c) => !c)}>
                         {choosingReads ? t('storage.done') : readRegions.length ? t('storage.change') : t('storage.add')}
@@ -898,7 +898,7 @@ function ConnectForm({ db, onDone, cancel, onCancel }: { db: Pick<Database, 'id'
         </Field>
         <Field>
           <FieldLabel htmlFor="db-prefix">
-            Env var prefix <span className="font-normal text-muted-foreground">{t('storage.optionOptional')}</span>
+            {t('storage.envPrefix')} <span className="font-normal text-muted-foreground">{t('storage.optionOptional')}</span>
           </FieldLabel>
           <Input id="db-prefix" value={prefix} placeholder={t('storage.none')} className="font-mono" onChange={(e) => setPrefix(e.target.value.toUpperCase())} />
           <FieldDescription>{prefixOk ? <span className="font-mono break-all">{envs.slice(0, 2).join(', ')}{envs.length > 2 && ', ' + t('storage.andMore', { count: envs.length - 2 })}</span> : browserPrefix ? t('storage.dbPrefixPublic', { prefix: browserPrefix }) : t('storage.envPrefixCharacters')}</FieldDescription>

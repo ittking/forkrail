@@ -95,6 +95,7 @@ function DeploymentView({
   const { project, id } = Route.useParams()
   const { t, i18n } = useTranslation()
   const { deployment: d, domains, record } = data
+  const runtime = runtimeLabel(d.runtime, d.framework, t)
   // A Next.js deployment's build, from its manifest (null for any other, or where it can't be read).
   const { build: next } = useNextBuild(d)
   const resourceContents = contents(d, record, t, next)
@@ -346,22 +347,22 @@ function DeploymentView({
               ) : d.next ? (
                 <>
                   <FrameworkName name={`Next.js ${d.next.version}`} markClassName="size-4" />
-                  <span className="block text-xs text-muted-foreground">{d.next.server ? nextServerLabel(d.next.server, t) : runtimeLabel(d.runtime, d.framework)}</span>
+                  <span className="block text-xs text-muted-foreground">{d.next.server ? nextServerLabel(d.next.server, t) : runtime}</span>
                 </>
               ) : (
               <>
-              {d.framework && d.framework !== 'Other' ? <FrameworkName name={d.framework} markClassName="size-4" /> : d.runtime === 'static' ? t('deploy.staticSite') : runtimeLabel(d.runtime, d.framework)}
+              {d.framework && d.framework !== 'Other' ? <FrameworkName name={d.framework} markClassName="size-4" /> : d.runtime === 'static' ? t('deploy.staticSite') : runtime}
               <span className="block font-mono text-xs text-muted-foreground">
                 {d.runtime === 'static'
                   ? t('deploy.staticSite')
                   : d.outline
-                    ? runtimeLabel(d.runtime, d.framework)
+                    ? runtime
                     : d.functions?.length
                       ? d.functions[0].startsWith('/')
-                        ? t('deploy.runtimeWithRoutes', { runtime: runtimeLabel(d.runtime, d.framework), routes: t(onServer ? 'deploy.routeCount' : 'deploy.functionCount', { count: d.functions.length }) })
+                        ? t('deploy.runtimeWithRoutes', { runtime, routes: t(onServer ? 'deploy.routeCount' : 'deploy.functionCount', { count: d.functions.length }) })
                         : t('deploy.routesInApi', { routes: t(onServer ? 'deploy.routeCount' : 'deploy.functionCount', { count: d.functions.length }) })
                       : d.framework && d.framework !== 'Other'
-                        ? `${runtimeLabel(d.runtime, d.framework)} · ${d.entry}`
+                        ? `${runtime} · ${d.entry}`
                         : d.entry}
               </span>
               </>

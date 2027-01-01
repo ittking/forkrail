@@ -251,14 +251,14 @@ function scaleOf(item: UsageItem | undefined, max: number): { scale: number; uni
 }
 
 /** An axis' numbers: as many decimals as its steps need, the same on every tick. */
-function axisOf(item: UsageItem | undefined, max: number): (v: number) => string {
+function axisOf(item: UsageItem | undefined, max: number, language: string): (v: number) => string {
   const { scale } = scaleOf(item, max)
   const m = max * scale
   if (!item) {
     const digits = m >= 20 ? 0 : m >= 0.04 ? 2 : m >= 0.004 ? 3 : 4
     return (v) => (v === 0 ? '$0' : `$${v.toFixed(digits)}`)
   }
-  const short = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
+  const short = new Intl.NumberFormat(language === 'zh-CN' ? 'zh-CN' : 'en-US', { notation: 'compact', maximumFractionDigits: 1 })
   const digits = m >= 20 ? 0 : m >= 2 ? 1 : m >= 0.04 ? 2 : 3
   return (v) => (v === 0 ? '0' : m >= 10_000 ? short.format(v * scale) : (v * scale).toFixed(digits))
 }
@@ -606,7 +606,7 @@ function Daily({ u, m, shown, setShown }: { u: Usage; m: Period; shown: Shown; s
               upto={m.today}
               cumulative={mode === 'cumulative'}
               cumulativeLabel={(u.isCurrentMonth ?? true) ? t('metrics.monthToDate') : t('metrics.runningTotal')}
-              format={axisOf(item, peak)}
+              format={axisOf(item, peak, i18n.language)}
               tip={tip}
               height={220}
               label={t('metrics.perDayItem', { item: item ? itemLabel(item, t) : t('metrics.cost') })}
@@ -1042,7 +1042,7 @@ function ItemPage({ u, item, controls, back, fetching }: { u: Usage; item: Usage
                 upto={m.today}
                 cumulative={mode === 'cumulative'}
                 cumulativeLabel={(u.isCurrentMonth ?? true) ? t('metrics.monthToDate') : t('metrics.runningTotal')}
-                format={axisOf(of, peak)}
+                format={axisOf(of, peak, i18n.language)}
                 tip={of ? (v) => usageQuantity(item.unit, v, i18n.language) : money}
                 height={220}
                 label={t('metrics.perDayItem', { item: itemLabel(item, t) })}
@@ -1098,6 +1098,13 @@ function ItemPage({ u, item, controls, back, fetching }: { u: Usage; item: Usage
 function Parts({ item }: { item: UsageItem }) {
   const { t, i18n } = useTranslation()
   const parts = item.parts ?? []
+  const partLabel = (label: string) => {
+    // Other machines come from the billing API as a name followed by its region.
+    const machine = item.key === 'other' && /^(.+) in ([a-z]{2}(?:-[a-z]+)+-\d+)$/.exec(label)
+    return machine
+      ? t('metrics.machineInRegion', { name: machine[1], region: machine[2] })
+      : partWords(label, t, i18n.language)
+  }
   const grouped = parts.some((p, k) => k > 0 && p.label === parts[k - 1].label)
   const groups: { label: string; rows: UsagePart[] }[] = []
   for (const p of parts) {
@@ -1133,7 +1140,7 @@ function Parts({ item }: { item: UsageItem }) {
                 {grouped && (
                   <tr className="border-b bg-muted/50">
                     <th scope="rowgroup" className="py-2 pr-3 pl-5 text-xs font-medium text-foreground">
-                      {partWords(g.label, t, i18n.language)}
+                      {partLabel(g.label)}
                     </th>
                     <td className="hidden sm:table-cell" />
                     <td className="tnum px-3 py-2 text-right text-xs font-medium whitespace-nowrap text-foreground">
@@ -1145,7 +1152,7 @@ function Parts({ item }: { item: UsageItem }) {
                 {g.rows.map((r, n) => (
                   <tr key={n} className="border-b last:border-b-0">
                     <td className="py-2.5 pr-3 pl-5">
-                      <span className="block text-foreground">{partWords(grouped ? (r.detail ?? r.label) : r.label, t, i18n.language)}</span>
+                      <span className="block text-foreground">{grouped && r.detail ? partWords(r.detail, t, i18n.language) : partLabel(r.label)}</span>
                       {!grouped && r.detail && <span className="block text-xs text-muted-foreground">{partWords(r.detail, t, i18n.language)}</span>}
                       {r.rate && <span className="block text-xs text-muted-foreground sm:hidden">{partWords(r.rate ?? '', t, i18n.language)}</span>}
                     </td>

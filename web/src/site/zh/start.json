@@ -342,7 +342,7 @@
   "What works the same": "行为相同的功能",
   "Git previews, branch URLs, production branch deploys, pull request comments, deploy hooks, `ignoreCommand` and `git.deploymentEnabled`.": "Git 预览、分支 URL、生产分支部署、拉取请求评论、部署钩子、`ignoreCommand` 和 `git.deploymentEnabled`。",
   "Promote, Instant Rollback, Redeploy, staged production deployments and deployment retention.": "提升至生产环境、即时回滚、重新部署、预发布生产部署，以及部署保留。",
-  "`vercel.json` routing (redirects, rewrites, headers, `cleanUrls`, `trailingSlash`, `routes`), bulk redirects, project routing rules, crons, Image Optimization, ISR, skew protection and Routing Middleware.": "`vercel.json` 路由配置（重定向、重写、HTTP 头、`cleanUrls`、`trailingSlash`、`routes`）、批量重定向、项目路由规则、定时任务、图片优化、ISR、版本错配保护和路由中间件。",
+  "`vercel.json` routing (redirects, rewrites, headers, `cleanUrls`, `trailingSlash`, `routes`), bulk redirects, project routing rules, crons, Image Optimization, ISR, skew protection and Routing Middleware.": "`vercel.json` 路由配置（重定向、重写、HTTP 头、`cleanUrls`、`trailingSlash`、`routes`）、批量重定向、项目路由规则、定时任务、图片优化、ISR、版本偏差保护和路由中间件。",
   "Environment variables per environment and per branch, with Vercel’s system variable names and the 64 KB limit.": "按环境和分支设置环境变量，沿用 Vercel 的系统变量名和 64 KB 上限。",
   "The firewall: custom rules, IP blocks, rate limits, Attack Mode, and a Vercel firewall export imports as it is.": "防火墙支持自定义规则、IP 封禁、速率限制和攻击模式。Vercel 导出的防火墙配置可直接导入。",
   "Response headers (`x-vercel-cache`, `x-vercel-id`), error codes (`FUNCTION_INVOCATION_TIMEOUT`, `FUNCTION_PAYLOAD_TOO_LARGE`) and request limits.": "响应头（`x-vercel-cache`、`x-vercel-id`）、错误代码（`FUNCTION_INVOCATION_TIMEOUT`、`FUNCTION_PAYLOAD_TOO_LARGE`）和请求限制。",

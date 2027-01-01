@@ -91,7 +91,7 @@ function SettingsPage() {
   const runtimeFramework = data.functions?.production?.framework
   const staticFramework = site && runtimeFramework && runtimeFramework !== 'Other' ? runtimeFramework : null
   const staticMark = frameworkOf(staticFramework)
-  const fallbackRuntime = !site && runtimeLabel(p.runtime, runtimeFramework) === 'Go or Rust'
+  const fallbackRuntime = p.runtime.startsWith('provided') && runtimeFramework !== 'Go' && runtimeFramework !== 'Rust'
 
   const nav: { label: string; section: Section }[] = [
     { label: t('project.general'), section: 'general' },
@@ -481,9 +481,9 @@ function BuildCards({ project, f }: { project: string; f: FunctionSettings }) {
     }
   }
 
-  const runtime = production && runtimeLabel(production.runtime, f.production?.framework)
+  const runtime = production && runtimeLabel(production.runtime, f.production?.framework, t)
   const built = production
-    ? t('project.frameworkBuilt', { runtime: production.runtime === 'static' ? (found ? t('project.staticWithFramework', { framework: found }) : t('project.staticSite')) : [found, runtime === 'Go or Rust' ? t('project.runtimeGoRust') : runtime].filter(Boolean).join(', ') })
+    ? t('project.frameworkBuilt', { runtime: production.runtime === 'static' ? (found ? t('project.staticWithFramework', { framework: found }) : t('project.staticSite')) : [found, runtime].filter(Boolean).join(', ') })
     : t('project.noProduction')
   const hint =
     saved === AUTO ? (

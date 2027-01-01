@@ -216,7 +216,7 @@ export function RoutingOverview({ project }: { project: string }) {
             key: 'function',
             icon: SquareFunction,
             title: t(onServer ? 'routing.app' : 'routing.function'),
-            description: d ? <>{runtimeLabel(d.runtime, d.framework)}{d.framework && <> · {d.framework}</>}{' · '}{t('routing.fallbackStep')}</> : t('routing.fallbackStep'),
+            description: d ? <>{runtimeLabel(d.runtime, d.framework, t)}{d.framework && <> · {d.framework}</>}{' · '}{t('routing.fallbackStep')}</> : t('routing.fallbackStep'),
             requests: steps.function ?? 0,
           },
         ]

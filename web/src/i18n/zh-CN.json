@@ -61,7 +61,7 @@
     "git": "Git",
     "email": "邮件",
     "backups": "备份",
-    "webhooks": "Webhooks",
+    "webhooks": "Webhook 通知",
     "spend": "费用管理",
     "updates": "更新",
     "integrations": "集成",

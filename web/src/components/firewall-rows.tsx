@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next'
 import type { ReactNode } from 'react'
 
 import { ACTION_META, type FwConfig, type Dimension, STOPPED, TRAFFIC_ACTIONS, type TopRow, type TrafficAction, ruleLabel } from '#/lib/firewall'
-import { compact, countryName, flag, num } from '#/lib/format'
+import { compactFor, countryName, flag, num } from '#/lib/format'
 import { cn } from '#/lib/utils'
 import { Sparkline } from './charts'
 import { Tag } from './common'
@@ -82,7 +82,7 @@ export const blockedOf = (r: Pick<TopRow, 'actions'>) => STOPPED.reduce((a, x) =
 export const mixText = (r: Pick<TopRow, 'actions'>, t: TFunction) =>
   TRAFFIC_ACTIONS.filter((a) => r.actions[a] > 0)
     .map((a) => t('fire.actionCount', { action: t(ACTION_META[a].label), count: num(r.actions[a]) }))
-    .join(', ')
+    .join(t('fire.listSeparator'))
 
 /**
  * A list of values, busiest first. A row opens the value (`onOpen`); `menu`
@@ -115,6 +115,7 @@ export function TopRows({
   className?: string
 }) {
   const { t, i18n } = useTranslation()
+  const compact = (value: number) => compactFor(value, i18n.language)
   return (
     <ul className={cn('px-2 py-1.5', className)}>
       {rows.map((r) => {

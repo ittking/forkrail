@@ -4,11 +4,13 @@ import { siteText } from './content'
 // The same URL serves either locale. Translate only descriptive metadata, never the
 // canonical URLs, JSON-LD property names or technical fields used by crawlers.
 function label(text: string): string {
+  const exact = siteText(text)
+  if (exact !== text) return exact
   for (const [suffix, localized] of [[' | forkrail docs', ' | forkrail 文档'], [' | forkrail', ' | forkrail'], [' (Markdown)', ' (Markdown)']]) {
     if (text.endsWith(suffix)) return label(text.slice(0, -suffix.length)) + localized
   }
   if (text.startsWith('forkrail vs ')) return siteText('forkrail vs {name}').replace('{name}', siteText(text.slice(12)))
-  return siteText(text)
+  return text
 }
 
 function article(key: string, value: unknown) {

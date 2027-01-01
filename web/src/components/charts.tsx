@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
-import { compact, day, hourMin } from '#/lib/format'
+import { compactFor, day, hourMin } from '#/lib/format'
 import { cn } from '#/lib/utils'
 
 /*
@@ -135,8 +135,8 @@ export function StackedColumns({
   series,
   bucketMs,
   height = 220,
-  format = compact,
-  unit = 'requests',
+  format: formatValue,
+  unit,
 }: {
   points: { t: number; values: number[] }[]
   series: Series[]
@@ -146,6 +146,7 @@ export function StackedColumns({
   unit?: string
 }) {
   const { t, i18n } = useTranslation()
+  const format = formatValue ?? ((value: number) => compactFor(value, i18n.language))
   const [ref, width] = useWidth<HTMLDivElement>()
   const [hover, setHover] = useState<number | null>(null)
   const pad = { top: 10, right: 2, bottom: 26, left: 40 }
@@ -163,7 +164,7 @@ export function StackedColumns({
   return (
     <div ref={ref} className="relative w-full select-none" style={{ height }} onMouseLeave={() => setHover(null)}>
       {width > 0 && (
-        <svg width={width} height={height} className="block" role="img" aria-label={t('shared.overTime', { unit })}>
+        <svg width={width} height={height} className="block" role="img" aria-label={t('shared.overTime', { unit: unit ?? t('observe.requestUnit') })}>
           {ticks.map((t) => (
             <g key={t}>
               <line x1={pad.left} x2={width - pad.right} y1={y(t)} y2={y(t)} stroke="var(--grid)" />
@@ -410,7 +411,7 @@ export function PairColumns({
           <TipRow color={series[1].color} label={series[1].label} value={format(h.b)} />
           {h.b > 0 && (
             <div className="mt-1.5 border-t border-border/60 pt-1.5">
-              <TipRow label="Saved" value={`${Math.round((1 - h.a / h.b) * 100)}%`} />
+              <TipRow label={t('metrics.chartSaved')} value={`${Math.round((1 - h.a / h.b) * 100)}%`} />
             </div>
           )}
         </Tooltip>
@@ -626,7 +627,7 @@ export function TrendLine({ values, color, className, label }: { values: number[
 /** `dense`: shorter rows, for a page of many panels. */
 export function BarList({
   items,
-  format = compact,
+  format: formatValue,
   empty,
   dense,
 }: {
@@ -635,7 +636,8 @@ export function BarList({
   empty?: string
   dense?: boolean
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const format = formatValue ?? ((value: number) => compactFor(value, i18n.language))
   const max = Math.max(1, ...items.map((i) => i.value))
   if (!items.length) return <p className="px-4 py-6 text-sm text-muted-foreground">{empty ?? t('shared.empty')}</p>
   return (
@@ -781,7 +783,7 @@ export function Timeline({
             {tip ? tip(h.t) : `${timeLabel(h.t, Math.min(bucketMs, 60_000), i18n.language)} – ${timeLabel(h.t + bucketMs, Math.min(bucketMs, 60_000), i18n.language)}`}
           </p>
           {series.map((s) => (
-            <TipRow key={s.key} color={s.color} label={series === TIMELINE_SERIES && s.key === 'ok' ? t('shared.success') : s.label} value={compact(h[s.key as 'ok' | 'client' | 'server'])} />
+            <TipRow key={s.key} color={s.color} label={series === TIMELINE_SERIES && s.key === 'ok' ? t('shared.success') : s.label} value={compactFor(h[s.key as 'ok' | 'client' | 'server'], i18n.language)} />
           ))}
         </Tooltip>
       )}

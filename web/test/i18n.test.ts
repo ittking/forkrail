@@ -94,3 +94,12 @@ test('deployment alerts preserve commit text and raw diagnostics', async () => {
   assert.deepEqual(localizeNotice(message, i.t, 'en'), original)
   assert.deepEqual(localizeNotice({ ...message, type: 'custom' }, i.t, 'zh-CN'), original)
 })
+
+test('the public site and dashboard use component menus for choices and suggestions', () => {
+  const root = new URL('../src/', import.meta.url)
+  for (const file of readdirSync(root, { recursive: true, encoding: 'utf8' })) {
+    if (!file.endsWith('.tsx')) continue
+    const source = readFileSync(new URL(file, root), 'utf8')
+    assert.doesNotMatch(source, /<(?:select|datalist|option)(?=[\s/>])/, file)
+  }
+})

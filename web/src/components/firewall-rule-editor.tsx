@@ -1,3 +1,4 @@
+import { SuggestionInput } from '#/components/ui/suggestion-input'
 /*
  * A firewall rule, added or changed in a dialog: its conditions (groups of
  * conditions, a group matching when all of its conditions do, the rule when
@@ -297,25 +298,18 @@ export function RuleEditor({
                               </SelectContent>
                             </Select>
                           ) : (
-                            <>
-                              <Input
-                                value={c.value}
-                                onChange={(e) => setCondition(g.uid, c.uid, { value: e.target.value })}
-                                placeholder={o?.values === 'many' ? t('fire.multipleValuePlaceholder', { example: conditionPlaceholder(type.placeholder, t) }) : c.op === 're' ? '^/(wp|admin)' : conditionPlaceholder(type.placeholder, t)}
-                                className="h-8 min-w-40 flex-1 font-mono text-xs md:text-xs"
-                                aria-label={o?.values === 'many' ? t('fire.commaSeparatedValues') : t('fire.value')}
-                                inputMode={type.kind === 'number' ? 'numeric' : undefined}
-                                list={type.choices ? `fw-choices-${c.type}` : undefined}
-                                spellCheck={false}
-                              />
-                              {type.choices && (
-                                <datalist id={`fw-choices-${c.type}`}>
-                                  {type.choices.map((x) => (
-                                    <option key={x} value={x} label={type.value === 'environment' ? t(x === 'production' ? 'fire.production' : 'fire.preview') : undefined} />
-                                  ))}
-                                </datalist>
-                              )}
-                            </>
+                            <SuggestionInput
+                              value={c.value}
+                              onValueChange={(value) => setCondition(g.uid, c.uid, { value })}
+                              placeholder={o?.values === 'many' ? t('fire.multipleValuePlaceholder', { example: conditionPlaceholder(type.placeholder, t) }) : c.op === 're' ? '^/(wp|admin)' : conditionPlaceholder(type.placeholder, t)}
+                              className="h-8 min-w-40 flex-1 font-mono text-xs md:text-xs"
+                              aria-label={o?.values === 'many' ? t('fire.commaSeparatedValues') : t('fire.value')}
+                              inputMode={type.kind === 'number' ? 'numeric' : undefined}
+                              suggestions={type.choices ?? []}
+                              commaSeparated={o?.values === 'many'}
+                              labelFor={type.value === 'environment' ? (x) => t(x === 'production' ? 'fire.production' : 'fire.preview') : undefined}
+                              spellCheck={false}
+                            />
                           )}
                           <Button
                             type="button"

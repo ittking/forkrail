@@ -730,5 +730,8 @@
   "whichVersion": ["Which version", "选择版本"],
   "windowSeconds": ["Window, seconds (10 to 3,600)", "时间窗口，单位为秒（10 至 3,600）"],
   "yourApp": ["Your app", "你的应用"],
-  "yourDeployment": ["Your deployment", "你的部署"]
+  "yourDeployment": ["Your deployment", "你的部署"],
+  "blockedFromTraffic": ["Blocked from Traffic", "从流量页面封禁"],
+  "listSeparator": [", ", "、"],
+  "movePositions": ["from {{from}} to {{to}}", "从第 {{from}} 位移到第 {{to}} 位"]
 }

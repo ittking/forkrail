@@ -479,13 +479,35 @@ function dnsProblem(message: string, t: TFunction, language: string) {
   return address ? t('routing.dnsTargetProblem', { target: address[1] }) : localizeError(message, language)
 }
 
+function certificateProblem(message: string, t: TFunction, language: string) {
+  const delegation = /^add the record (\S+ NS \S+)(?: \(its DNS couldn't be read: (.+)\))?$/.exec(message)
+  if (delegation) {
+    const record = delegation[1]
+    const error = delegation[2]
+    return error
+      ? t('project.dnsAddRecordLookupFailed', { record, error: localizeError(error, language), nest: false })
+      : t('project.dnsAddRecord', { record, nest: false })
+  }
+  const wildcardTarget = /^(\*\.\S+) doesn't point here yet$/.exec(message)
+  if (wildcardTarget) return t('project.dnsWildcardTarget', { domain: wildcardTarget[1], nest: false })
+  const wildcardRecord = /^a wildcard's certificate needs the record (\S+ CNAME \S+)$/.exec(message)
+  if (wildcardRecord) return t('project.dnsWildcardRecord', { record: wildcardRecord[1], nest: false })
+  const httpChallenge = /^it points here, but this router can't answer HTTP challenges; add (\S+ CNAME \S+)$/.exec(message)
+  if (httpChallenge) return t('project.dnsHttpChallengeUnavailable', { record: httpChallenge[1], nest: false })
+  const delegatedZone = /^the challenge is delegated, but the install's own zone can't be written: (.+)$/.exec(message)
+  if (delegatedZone) return t('project.dnsDelegatedZoneUnwritable', { error: localizeError(delegatedZone[1], language), nest: false })
+  const lookup = /^its DNS couldn't be read: (.+)$/.exec(message)
+  if (lookup) return t('project.dnsCertificateLookupFailed', { error: localizeError(lookup[1], language), nest: false })
+  return localizeError(message, language)
+}
+
 function Fix({ d }: { d: Domain }) {
   const { t, i18n } = useTranslation()
   const error = d.check?.error && d.certificate !== 'issued' ? d.check.error : null
   const errorLine = error && (
     <p className="flex items-start gap-2 text-xs text-muted-foreground">
       <TriangleAlert className={cn('mt-0.5 size-3.5 shrink-0', d.certificate === 'pending' ? 'text-warning' : 'text-error')} />
-      <span className="min-w-0 break-words">{localizeError(error, i18n.language)}</span>
+      <span className="min-w-0 break-words">{certificateProblem(error, t, i18n.language)}</span>
     </p>
   )
   if (d.config !== 'valid' || d.certificate === 'none') {

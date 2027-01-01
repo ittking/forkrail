@@ -2059,5 +2059,8 @@
   "updateSummary": [
     "{{when}}, {{who}}.",
     "{{when}}，{{who}}。"
-  ]
+  ],
+  "smtpUsernameRequired": ["The SMTP server's username", "请输入 SMTP 服务器的用户名"],
+  "smtpPasswordRequired": ["The SMTP server's password", "请输入 SMTP 服务器的密码"],
+  "smtpPasswordChanged": ["The SMTP server's password, again for a new server or user", "更换 SMTP 服务器或用户后，请重新输入密码"]
 }

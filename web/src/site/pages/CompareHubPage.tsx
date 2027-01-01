@@ -58,7 +58,7 @@ export function CompareHubPage() {
               )}
             >
               <div>
-                <div className="font-mono text-[11.5px] font-medium tracking-[0.08em] text-signal-ink uppercase">{tx('vs')} {c.name}</div>
+                <div className="font-mono text-[11.5px] font-medium tracking-[0.08em] text-signal-ink uppercase">{tx('vs {name}').replace('{name}', tx(c.name))}</div>
                 <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">{c.tagline}</p>
               </div>
               <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
@@ -81,10 +81,11 @@ export function CompareHubPage() {
           <table className="w-full min-w-[720px] border-collapse text-left">
             <thead>
               <tr className="border-b border-border">
-                <th className="px-5 py-4 sm:px-8" />
+                <th scope="col" className="px-5 py-4 sm:px-8"><span className="sr-only">{tx('Comparison criteria')}</span></th>
                 {COLUMNS.map((col, i) => (
                   <th
                     key={col}
+                    scope="col"
                     className={cn(
                       'border-l border-border px-5 py-4 font-mono text-[12px] font-medium tracking-[0.06em] uppercase',
                       i === 0 ? 'bg-signal-soft text-signal-ink' : 'text-muted-foreground',
@@ -98,7 +99,7 @@ export function CompareHubPage() {
             <tbody>
               {MATRIX.map((row, r) => (
                 <tr key={row.question} className={cn('transition-colors hover:bg-canvas', r < MATRIX.length - 1 && 'border-b border-border')}>
-                  <td className="px-5 py-4 text-[15px] text-foreground sm:px-8">{row.question}</td>
+                  <th scope="row" className="px-5 py-4 text-[15px] font-normal text-foreground sm:px-8">{row.question}</th>
                   {row.cells.map((cell, i) => (
                     <td key={i} className={cn('border-l border-border px-5 py-4', i === 0 && 'bg-signal-soft/40')}>
                       <CellView cell={cell} ours={i === 0} />

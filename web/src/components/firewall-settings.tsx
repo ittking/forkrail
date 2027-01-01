@@ -313,9 +313,9 @@ function ChangeRow({ c }: { c: FwChange }) {
         <Tag tone={CHANGE_TONE[c.change]} className="h-5 px-1.5 text-2xs">
           {t(`fire.${c.change}`)}
         </Tag>
-        <span className="font-medium">{c.kind === 'firewall' ? changeText(c, t) : c.label}</span>
+        <span className="font-medium">{c.kind === 'firewall' ? changeText(c, t) : c.kind === 'ip' ? c.label?.replace(/ on \*$/, t('fire.onEveryHostSuffix')) : c.label}</span>
         <span className="text-xs text-subtle">{c.kind === 'ip' ? t('fire.ipBlock') : c.kind === 'rule' ? t('fire.rule') : c.kind === 'list' ? t('fire.list') : c.kind === 'group' ? t('fire.group') : ''}</span>
-        {c.change === 'moved' && <span className="text-xs text-muted-foreground">{t('fire.diffFrom')} {c.from} {t('fire.diffTo')} {c.to}</span>}
+        {c.change === 'moved' && <span className="text-xs text-muted-foreground">{t('fire.movePositions', { from: c.from, to: c.to })}</span>}
         {c.group && <span className="text-xs text-muted-foreground">{groupMoveText(c.group, t)}</span>}
       </p>
       {c.change === 'changed' && b && a && b !== a ? (

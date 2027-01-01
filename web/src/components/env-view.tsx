@@ -1,3 +1,4 @@
+import { SuggestionInput } from '#/components/ui/suggestion-input'
 import { copyText } from '#/lib/clipboard'
 import type { TFunction } from 'i18next'
 import { localizeError } from '#/i18n/errors'
@@ -305,13 +306,13 @@ function TargetChoice({
         })}
         {previewOnly && <span className="text-xs text-muted-foreground">{t('project.envProdRestrictedNote')}</span>}
       </div>
-      {branch && (one || targets.includes('preview')) && <BranchChoice {...branch} idPrefix={idPrefix} onPreviewOnly={() => onChange(['preview'])} />}
+      {branch && (one || targets.includes('preview')) && <BranchChoice {...branch} onPreviewOnly={() => onChange(['preview'])} />}
     </div>
   )
 }
 
 /** Preview's branches: all of them, or one, typed or picked from the branches its previews came from. */
-function BranchChoice({ project, value, onChange, idPrefix, onPreviewOnly }: { project: string; value: Branch; onChange: (b: Branch) => void; idPrefix: string; onPreviewOnly: () => void }) {
+function BranchChoice({ project, value, onChange, onPreviewOnly }: { project: string; value: Branch; onChange: (b: Branch) => void; onPreviewOnly: () => void }) {
   const { t } = useTranslation()
   const { data } = useQuery(q.deployments(project))
   const seen = [...new Set((data?.deployments ?? []).filter((d) => d.target === 'preview' && d.git?.branch && d.git.branch !== 'HEAD').map((d) => d.git!.branch))].slice(0, 30)
@@ -341,11 +342,12 @@ function BranchChoice({ project, value, onChange, idPrefix, onPreviewOnly }: { p
             <InputGroupAddon>
               <GitBranch />
             </InputGroupAddon>
-            <InputGroupInput
+            <SuggestionInput
+              grouped
+              suggestions={seen}
               value={value}
-              onChange={(e) => onChange(e.target.value.trim())}
+              onValueChange={(branch) => onChange(branch.trim())}
               placeholder="feature/login"
-              list={`${idPrefix}-branches`}
               className="font-mono text-xs md:text-xs"
               aria-label={t('project.branch')}
               aria-invalid={!!problem}
@@ -355,11 +357,6 @@ function BranchChoice({ project, value, onChange, idPrefix, onPreviewOnly }: { p
             />
           </InputGroup>
         )}
-        <datalist id={`${idPrefix}-branches`}>
-          {seen.map((b) => (
-            <option key={b} value={b} />
-          ))}
-        </datalist>
       </div>
       {value !== null && (
         <p className={cn('text-xs text-muted-foreground', problem && 'text-error')}>{problem ? t('project.envBranchInvalid') : t('project.envBranchHint')}</p>
