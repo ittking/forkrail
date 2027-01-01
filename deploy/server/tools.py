@@ -102,6 +102,10 @@ def go(work, pins, out):
             # Its own tests and API notes aren't needed to build.
             if not rel or rel.endswith("/") or rel.startswith(("test/", "api/", "doc/")):
                 continue
+            # Go ships intentionally broken archive fixtures (invalid headers,
+            # CRCs and path encodings). The compiler does not need test archives.
+            if "/testdata/" in rel and rel.endswith((".tar", ".tgz", ".tar.gz", ".zip")):
+                continue
             # A module can't have another's go.mod in it: they're called this there.
             rel = "/".join(rel.split("/")[:-1] + ["go.mod"]) if rel.split("/")[-1] == "_go.mod" else rel
             parts = rel.split("/")[:-1]
