@@ -143,6 +143,22 @@ def bun(work, pins, out):
     under("bun", layer, out)
 
 
+def build_spawn(spawn):
+    """Use the native Linux toolchain when possible. The target runs glibc 2.34."""
+    native = sys.platform == "linux" and os.uname().machine == layers.MACHINE
+    cc = ["gcc"] if native else ["cargo-zigbuild", "zig", "cc", "--", "-target", f"{layers.MACHINE}-linux-gnu.2.34"]
+    subprocess.run([*cc, "-shared", "-fPIC", "-O2", "-s", "-o", spawn,
+                    f"{HERE}/../aws/builder/make-spawn.c", "-ldl"], check=True)
+    with open(spawn, "rb") as f:
+        if not layers.is_program(f.read(20)):
+            sys.exit("make-spawn.so targets the wrong architecture")
+    if native:
+        info = subprocess.check_output(["readelf", "--version-info", spawn], text=True)
+        for version in re.findall(r"GLIBC_([0-9.]+)", info):
+            if tuple(map(int, version.split("."))) > (2, 34):
+                sys.exit(f"make-spawn.so needs incompatible glibc {version}")
+
+
 def gcc(work, pins, out):
     """The compiler, from the image as it is, but with every name of a file a file of its own."""
     folder, layer = f"{work}/image", f"{work}/gcc.layer"
@@ -152,7 +168,7 @@ def gcc(work, pins, out):
     shutil.rmtree(folder)
     # A box refuses the calls make needs this for, as Lambda does.
     spawn = f"{work}/make-spawn.so"
-    subprocess.run(["cargo-zigbuild", "zig", "cc", "--", "-target", f"{layers.MACHINE}-linux-gnu.2.34", "-shared", "-fPIC", "-O2", "-s", "-o", spawn, f"{HERE}/../aws/builder/make-spawn.c"], check=True)
+    build_spawn(spawn)
     layers.gcc(layer, f"{work}/gcc-image.tar", spawn, f"public.ecr.aws/sam/build-provided.al2023@{pins['gcc']}")
     under("gcc", layer, out)
 

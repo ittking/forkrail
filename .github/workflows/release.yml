@@ -65,7 +65,15 @@ jobs:
           npm ci --no-audit --no-fund
           npm run typecheck
           npm test
-      - name: Build native packages from source
+      - name: Restore Rust build cache
+        id: rust_cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: target/release
+          key: orbit-x64-v1-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
+          restore-keys: |
+            orbit-x64-v1-
+      - name: Check native compiler and build the six Linux binaries
         run: |
           if ! command -v zstd >/dev/null; then
             sudo apt-get update
@@ -73,7 +81,15 @@ jobs:
           fi
           rustup toolchain install stable --profile minimal
           rustup override set stable
-          bash deploy/release/server.sh "$PWD/dist"
+          bash deploy/release/server.sh --compile-only
+      - name: Save compiler output before packaging
+        if: steps.rust_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: target/release
+          key: ${{ steps.rust_cache.outputs.cache-primary-key }}
+      - name: Package native tools and dashboard
+        run: bash deploy/release/linux-x64.sh "${{ needs.validate.outputs.version }}" "$PWD/dist"
       - name: Check release contents for legacy references
         run: python3 deploy/release/brand.py dist
       - name: Test a clean native installation and removal
