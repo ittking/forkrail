@@ -415,5 +415,7 @@
   "An image request’s `url`, `w` or `q` isn’t allowed by `images`. Add the width to `sizes`, or the host to `remotePatterns`.": "图片请求的 `url`、`w` 或 `q` 不符合 `images` 的配置。请将宽度添加到 `sizes`，或将主机添加到 `remotePatterns`。",
   "A `Range` lies outside the file. Request a range within the file.": "`Range` 指定的范围超出了文件边界。请请求文件范围内的数据。",
   "The request names two different hosts, or a port the router doesn’t answer on. Check the client’s URL and `Host` header.": "请求指定了两个不同的主机，或指定了路由器不提供服务的端口。请检查客户端使用的 URL 和 `Host` 标头。",
-  "A static file couldn’t be read from S3. Retry; if it persists, check the install’s bucket in AWS.": "无法从 S3 读取静态文件。请重试。如果问题持续存在，请在 AWS 中检查该安装实例使用的存储桶。"
+  "A static file couldn’t be read from S3. Retry; if it persists, check the install’s bucket in AWS.": "无法从 S3 读取静态文件。请重试。如果问题持续存在，请在 AWS 中检查该安装实例使用的存储桶。",
+  "Check it with `orbit --version`. The initial CLI release supports Ubuntu 24.04 (Linux x86_64).": "运行 `orbit --version` 确认安装。CLI 首发版本支持 Ubuntu 24.04（Linux x86_64）。",
+  "Sign a terminal in or out and check its identity. Use your install’s console URL. If you omit it, Orbit uses the last console you signed in to or prompts for an address.": "登录或退出终端并查看当前身份。请使用部署的后台 URL。省略地址时，Orbit 会使用上次登录的后台，或提示输入地址。"
 }

@@ -41,6 +41,7 @@ jobs:
             test -z "$TAG"
           fi
       - run: |
+          python3 deploy/release/brand.py
           PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s deploy/release -p 'test_*.py'
           bash deploy/auto-update/test.sh
           bash deploy/server/test-install.sh
@@ -73,6 +74,8 @@ jobs:
           rustup toolchain install stable --profile minimal
           rustup override set stable
           bash deploy/release/server.sh "$PWD/dist"
+      - name: Check release contents for legacy references
+        run: python3 deploy/release/brand.py dist
       - name: Test a clean native installation and removal
         timeout-minutes: 10
         run: bash deploy/release/smoke.sh

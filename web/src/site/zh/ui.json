@@ -351,12 +351,5 @@
   "vs {name}": "对比 {name}",
   "Ready to deploy your {name} project inside your own AWS account?": "准备好在自己的 AWS 账户中部署 {name} 项目了吗？",
   "Ubuntu 24.04 (Linux x86_64)": "Ubuntu 24.04（Linux x86_64）",
-  "Orbit releases are published on GitHub at `github.com/ittking/orbit`. See the [Quickstart](/docs/quickstart) to install it.": "Orbit 正式版本发布在 GitHub 上的 `github.com/ittking/orbit`。安装方法见[快速上手](/docs/quickstart)。",
-  "Run the install script on Ubuntu 24.04 (Linux x86_64).": "在 Ubuntu 24.04（Linux x86_64）上运行安装脚本。",
-  "The script downloads the newest release from GitHub, checks its SHA-256, and installs `orbit` in `~/.local/bin`. Set `ORBIT_BIN` to choose another folder. The initial release supports Ubuntu 24.04 (Linux x86_64).": "脚本从 GitHub 下载最新版本，校验 SHA-256，并将 `orbit` 安装到 `~/.local/bin`。可通过 `ORBIT_BIN` 指定其他目录。首发版本支持 Ubuntu 24.04（Linux x86_64）。",
-  "When setup finishes, open the console at the configured console origin. If a GitHub App is configured, choose **Continue with GitHub**. Whoever created the GitHub App is the install’s first owner.": "安装完成后，打开已配置的后台地址。如果已配置 GitHub App，请选择**使用 GitHub 继续**。GitHub App 的创建者是此部署的首位所有者。",
-  "Check it with `orbit --version`. The initial CLI release supports Ubuntu 24.04 (Linux x86_64).": "运行 `orbit --version` 确认安装。CLI 首发版本支持 Ubuntu 24.04（Linux x86_64）。",
-  "Sign a terminal in or out and check its identity. Use your install’s console URL. If you omit it, Orbit uses the last console you signed in to or prompts for an address.": "登录或退出终端并查看当前身份。请使用部署的后台 URL。省略地址时，Orbit 会使用上次登录的后台，或提示输入地址。",
-  "Or use the CLI:": "也可以使用 CLI：",
   "The router, builder and dashboard run in your account, in the AWS regions you choose. One command sets them up in about 15 minutes.": "路由器、构建服务和控制台部署在你的 AWS 账户和所选区域中。运行一条命令即可完成配置，约需 15 分钟。"
 }

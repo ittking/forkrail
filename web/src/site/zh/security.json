@@ -405,5 +405,6 @@
   "10 a drain": "每项转发配置 10 个",
   "Request size": "请求大小",
   "Up to 1 MB": "最多 1 MB",
-  "What drains send shows on the Usage page as the project’s outgoing data. While a drain takes build logs, one router reads them every 2 seconds and keeps its place in your install’s storage: about $0.45 a month in storage requests.": "转发的数据会作为项目的出站流量显示在用量页面上。启用构建日志转发时，一台路由器每 2 秒读取一次日志，并在实例的存储中记录读取进度。存储请求每月约花费 0.45 美元。"
+  "What drains send shows on the Usage page as the project’s outgoing data. While a drain takes build logs, one router reads them every 2 seconds and keeps its place in your install’s storage: about $0.45 a month in storage requests.": "转发的数据会作为项目的出站流量显示在用量页面上。启用构建日志转发时，一台路由器每 2 秒读取一次日志，并在实例的存储中记录读取进度。存储请求每月约花费 0.45 美元。",
+  "Or use the CLI:": "也可以使用 CLI："
 }
