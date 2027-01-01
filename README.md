@@ -9,12 +9,16 @@
 
 <h1 align="center">forkrail</h1>
 
+> **ittking/forkrail** · [Linux x86_64 发布与自动更新](deploy/auto-update/README.md) · [GitHub Actions](https://github.com/ittking/forkrail/actions/workflows/release.yml)
+>
+> 本分支的签名版本面向 Ubuntu 24.04 x86_64。下方的 forkrail.com 安装命令和其他平台说明来自上游。
+
 <p align="center">
   Open source Vercel and Netlify alternative that runs on your own AWS account or VPS
 </p>
 
 <p align="center">
-  <a href="https://github.com/forkrail/forkrail/releases/latest"><img src="https://img.shields.io/github/v/release/forkrail/forkrail?style=flat-square&label=release&color=18181b" alt="Latest release"></a>
+  <a href="https://github.com/ittking/forkrail/releases/latest"><img src="https://img.shields.io/github/v/release/ittking/forkrail?style=flat-square&label=release&color=18181b" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-18181b?style=flat-square" alt="Apache 2.0 licence"></a>
   <img src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-18181b?style=flat-square" alt="macOS, Linux and Windows">
   <img src="https://img.shields.io/badge/built%20with-Rust-18181b?style=flat-square&logo=rust" alt="Built with Rust">
