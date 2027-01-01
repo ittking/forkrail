@@ -32,6 +32,9 @@ printf '<!doctype html><title>Orbit VPS probe</title>\n' > "$tmp/example/index.h
 if ! sudo /usr/local/bin/orbit deploy "$tmp/example" --prod --project orbitprobe >"$tmp/deploy" 2>&1; then
   echo "Local sample deployment failed" >&2
   tail -40 "$tmp/deploy" | sed -E 's@https?://[^[:space:]]+@[url]@g; s@[A-Za-z0-9_+=/-]{32,}@[redacted]@g' >&2
+  sudo journalctl -u 'orbit-box-*.service' -n 50 --no-pager -o cat |
+    grep -Ei 'failed|GLIBC|exit|killed|memory|not found|permission|panic|denied|error' |
+    sed -E 's@https?://[^[:space:]]+@[url]@g; s@[A-Za-z0-9_+=/-]{32,}@[redacted]@g' >&2 || true
   exit 1
 fi
 curl --noproxy '*' -fsS --retry 6 --retry-delay 2 --retry-all-errors --max-time 15 \

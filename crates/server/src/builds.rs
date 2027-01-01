@@ -468,7 +468,9 @@ impl Builds {
                 () = self.gone(slot) => match told.try_recv() {
                     // It answered, and ended before that was seen.
                     Ok(answer) => answer,
-                    Err(_) => Err(failed("Runtime.ExitError", "the build's box ended: it may have run out of memory")),
+                    Err(_) if self.0.turns.lock().unwrap().get(&slot).is_some_and(|turn| turn.ran_out) =>
+                        Err(failed("Runtime.OutOfMemory", "the build's box ran out of memory")),
+                    Err(_) => Err(failed("Runtime.ExitError", &format!("build process stopped without an answer; check journalctl -u orbit-box-{slot}.service"))),
                 },
                 () = tokio::time::sleep(time + GRACE) => Err(timed_out(time)),
             },

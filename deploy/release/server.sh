@@ -16,7 +16,14 @@ with tempfile.TemporaryDirectory() as work:
     tools.build_spawn(work + "/make-spawn.so")
 CHECK
 CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 \
-  cargo build --locked --release -j 3 --bins -p orbit-cli -p orbit-router -p orbit-server \
+  cargo zigbuild --target x86_64-unknown-linux-gnu.2.34 --locked --release -j 3 --bins -p orbit-cli -p orbit-router -p orbit-server \
   -p orbit-helper -p orbit-builder -p orbit-runtime
+# The builder and runtime execute inside the AL2023 root, including the dashboard.
+for bin in orbit orbit-{router,helper,server,runtime,builder}; do
+  src="target/x86_64-unknown-linux-gnu/release/$bin"
+  newest=$(readelf --version-info "$src" | grep -oE 'GLIBC_[0-9.]+' | sort -V | tail -1)
+  [[ $(printf '%s\n' "$newest" GLIBC_2.34 | sort -V | tail -1) == GLIBC_2.34 ]] || { echo "$bin needs $newest"; exit 1; }
+  install -m755 "$src" "target/release/$bin"
+done
 if [[ ${1:-} == --compile-only ]]; then exit 0; fi
 bash deploy/release/linux-x64.sh "$(python3 deploy/release/artifacts.py version)" "$out"
