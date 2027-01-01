@@ -19,7 +19,9 @@ case "$arch" in x86_64 | aarch64) ;; *) echo "not a processor: $arch" >&2; exit 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/src" "$work/out"
-git -C "$web" archive --format=tar --prefix=forkrail-web/ HEAD | tar -xf - -C "$work/src"
+# A vendored dashboard lives under web/ in the release commit. Also support a standalone checkout.
+prefix=$(git -C "$web" rev-parse --show-prefix)
+git -C "$web" archive --format=tar --prefix=forkrail-web/ "HEAD:${prefix%/}" | tar -xf - -C "$work/src"
 cat > "$work/request.json" <<JSON
 {"id": "00000000", "project": "forkrail-web", "target": "production", "base_domain": "forkrail.invalid", "deployer": "forkrail release"}
 JSON

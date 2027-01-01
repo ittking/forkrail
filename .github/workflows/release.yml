@@ -8,10 +8,14 @@ on:
         required: true
         default: verify
         options: [verify, build, publish]
+      tag:
+        description: Existing main tag required for publish
+        type: string
+        default: ''
 permissions:
   contents: read
 concurrency:
-  group: forkrail-release
+  group: forkrail-release-${{ inputs.mode }}
   cancel-in-progress: false
 jobs:
   build:
@@ -29,6 +33,7 @@ jobs:
       - id: meta
         env:
           MODE: ${{ inputs.mode }}
+          TAG: ${{ inputs.tag }}
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("crates/cli/Cargo.toml","rb"))["package"]["version"])')
@@ -37,8 +42,30 @@ jobs:
           if [[ $MODE == publish ]]; then
             latest=$(gh api repos/ittking/forkrail/releases/latest --jq .tag_name)
             dpkg --compare-versions "$version" gt "${latest#v}"
-            test -z "$(git ls-remote origin refs/tags/v$version)"
+            test "$TAG" = "v$version"
+            test "$(gh api "repos/ittking/forkrail/commits/$TAG" --jq .sha)" = "$GITHUB_SHA"
           fi
+      - name: Test dashboard
+        working-directory: web
+        run: |
+          nvm_dir="$HOME/.nvm"
+          if [[ -s "$nvm_dir/nvm.sh" ]]; then
+            source "$nvm_dir/nvm.sh"
+            nvm install 24
+            dirname "$(which node)" >> "$GITHUB_PATH"
+          fi
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm test
+      - if: inputs.mode == 'verify'
+        name: Smoke test dashboard packaging with pinned Linux tools
+        run: |
+          mkdir -p target/release
+          curl -fsSL --retry 3 https://github.com/ittking/forkrail/releases/download/v0.6.6/forkrail-server-linux-x86_64.tar.gz -o "$RUNNER_TEMP/reference.tar.gz"
+          echo "b319e3906144bfbbd68a0a67c39d2ce1d3904b92f66756c9afd3f1eecb7171d1  $RUNNER_TEMP/reference.tar.gz" | sha256sum -c
+          tar xzf "$RUNNER_TEMP/reference.tar.gz" -C target/release ./forkrail ./forkrail-runtime
+          bash deploy/server/web.sh x86_64 "$PWD/target/release" "$PWD/web" "$RUNNER_TEMP/web.tgz"
+          bash deploy/server/image.sh x86_64 "$RUNNER_TEMP"
       - if: inputs.mode != 'verify'
         run: |
           rustup toolchain install stable --profile minimal
@@ -108,5 +135,6 @@ jobs:
           test "$(gh api repos/ittking/forkrail/commits/main --jq .sha)" = "$GITHUB_SHA"
           latest=$(gh api repos/ittking/forkrail/releases/latest --jq .tag_name)
           dpkg --compare-versions "$VERSION" gt "${latest#v}"
-          gh release create "v$VERSION" --target "$GITHUB_SHA" --draft --generate-notes --title "Forkrail $VERSION · Linux x86_64" dist/*
+          test "$(gh api "repos/ittking/forkrail/commits/v$VERSION" --jq .sha)" = "$GITHUB_SHA"
+          gh release create "v$VERSION" --verify-tag --draft --generate-notes --title "Forkrail $VERSION · Linux x86_64" dist/*
           gh release edit "v$VERSION" --draft=false --latest

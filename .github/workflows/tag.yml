@@ -1,0 +1,20 @@
+name: Release from main tag
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+  actions: write
+jobs:
+  dispatch:
+    if: github.repository == 'ittking/forkrail'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Dispatch the trusted main workflow for this stable tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ittking/forkrail
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(gh api repos/ittking/forkrail/commits/main --jq .sha)" = "$GITHUB_SHA"
+          gh workflow run release.yml --ref main -f mode=publish -f tag="$GITHUB_REF_NAME"
