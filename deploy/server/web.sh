@@ -21,7 +21,7 @@ trap 'rm -rf "$work"' EXIT
 mkdir "$work/src" "$work/out"
 # A vendored dashboard lives under web/ in the release commit. Also support a standalone checkout.
 prefix=$(git -C "$web" rev-parse --show-prefix)
-git -C "$web" archive --format=tar --prefix=forkrail-web/ "HEAD:${prefix%/}" | tar -xf - -C "$work/src"
+git -C "$(git -C "$web" rev-parse --show-toplevel)" archive --format=tar --prefix=forkrail-web/ "HEAD:${prefix%/}" | tar -xf - -C "$work/src"
 cat > "$work/request.json" <<JSON
 {"id": "00000000", "project": "forkrail-web", "target": "production", "base_domain": "forkrail.invalid", "deployer": "forkrail release"}
 JSON
