@@ -8,6 +8,10 @@
  * minutes a router warned of an attack.
  */
 
+import { ConfirmDialog, failed } from './staged'
+import type { TFunction } from 'i18next'
+import { remainingTime, firewallError, InfoTip, RangePicker, Unavailable, useAttackMode } from './firewall-section'
+import { useTranslation } from 'react-i18next'
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '#/lib/react-query'
@@ -16,28 +20,28 @@ import { toast } from 'sonner'
 
 import { askFirewall, q } from '#/lib/api'
 import { type FwRange, type Mitigations, SHIELD_RANGES, type ShieldLimits, type SystemBypass, untilSeconds } from '#/lib/firewall'
-import { ago, compact, dateTime, day, hourMin, num, until, useNow } from '#/lib/format'
+import { ago, compact, dateTime, hourMin, num, useNow } from '#/lib/format'
 import { changesProjects, membersOnly, useRole } from '#/lib/roles'
 import { cn } from '#/lib/utils'
-import { INSTALL, say } from '#/lib/place'
+import { say } from '#/lib/place'
 import { Button } from '#/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '#/components/ui/dialog'
 import { Input } from '#/components/ui/input'
 import { Legend, StackedColumns } from './charts'
 import { Panel, Segmented, Stat, Tag } from './common'
-import { InfoTip, RangePicker, Unavailable, useAttackMode } from './firewall-section'
 import { Bone, ChartSkeleton, StatsSkeleton } from './skeletons'
-import { ConfirmDialog, failed } from './staged'
 import { DdosNote } from './firewall-ddos-note'
 
 const SERIES = [
-  { key: 'requests', label: 'Requests', color: 'var(--error)' },
-  { key: 'connections', label: 'Connections', color: 'var(--tint-rose)' },
+  { key: 'requests', label: 'fire.requests', color: 'var(--error)' },
+  { key: 'connections', label: 'fire.connections', color: 'var(--tint-rose)' },
 ]
 
 export function FirewallDdos({ project, range }: { project: string; range: FwRange }) {
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const shield = useQuery(q.firewallShield(range))
+  const series = SERIES.map((series) => ({ ...series, label: t(series.label) }))
   const d = shield.data
   const now = useNow(d?.now ?? 0, 30_000)
   const setRange = (r: FwRange) => void navigate({ to: '/projects/$project/firewall/ddos', params: { project }, search: { range: r }, replace: true, resetScroll: false })
@@ -52,9 +56,9 @@ export function FirewallDdos({ project, range }: { project: string; range: FwRan
 
       <Panel className="mt-6 overflow-hidden">
         <Heading
-          title="Refused"
-          tag="All projects"
-          tip={`The limits count each address across every project on this ${INSTALL}, so these figures are the ${say('routers’', 'router’s')} own, not this project’s alone.`}
+          title={t('fire.refused')}
+          tag={t('fire.allProjects')}
+          tip={say(t('fire.ddosRefusedInstallTip'), t('fire.ddosRefusedServerTip'))}
           actions={
             <div className="flex items-center gap-2">
               {shield.isFetching && d && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
@@ -72,16 +76,16 @@ export function FirewallDdos({ project, range }: { project: string; range: FwRan
         ) : (
           <>
             <div className="grid grid-cols-2 gap-x-6 gap-y-5 p-5 sm:grid-cols-4">
-              <Stat label="Requests refused" value={compact(d.totals.requests)} />
-              <Stat label="Connections refused" value={compact(d.totals.connections)} />
-              <Stat label="Addresses blocked" value={num(d.totals.blocks)} />
-              <Stat label="Attack alerts" value={num(d.episodes.length)} tone={d.episodes.length ? 'error' : undefined} />
+              <Stat label={t('fire.requestsRefused')} value={compact(d.totals.requests)} />
+              <Stat label={t('fire.connectionsRefused')} value={compact(d.totals.connections)} />
+              <Stat label={t('fire.addressesBlocked')} value={num(d.totals.blocks)} />
+              <Stat label={t('fire.attackAlerts')} value={num(d.episodes.length)} tone={d.episodes.length ? 'error' : undefined} />
             </div>
             <div className="border-t px-3 pt-3 pb-2">
               <div className="mb-1 flex justify-end px-2">
-                <Legend series={SERIES} />
+                <Legend series={series} />
               </div>
-              <StackedColumns points={d.buckets.map((b) => ({ t: b.t, values: [b.requests, b.connections] }))} series={SERIES} bucketMs={d.bucketMs} height={190} unit="refused" />
+              <StackedColumns points={d.buckets.map((b) => ({ t: b.t, values: [b.requests, b.connections] }))} series={series} bucketMs={d.bucketMs} height={190} unit={t('fire.refusedUnit')} />
             </div>
           </>
         )}
@@ -89,7 +93,7 @@ export function FirewallDdos({ project, range }: { project: string; range: FwRan
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
         <Panel className="flex h-full min-w-0 flex-col overflow-hidden">
-          <Heading title="Top refused addresses" tip="An IPv6 address counts by its /64. Hover a row for when it was first and last seen." />
+          <Heading title={t('fire.topRefusedAddresses')} tip="An IPv6 address counts by its /64. Hover a row for when it was first and last seen." />
           {shield.isError ? (
             <Unavailable error={shield.error} compact />
           ) : !d ? (
@@ -102,38 +106,38 @@ export function FirewallDdos({ project, range }: { project: string; range: FwRan
               ))}
             </div>
           ) : d.addresses.length === 0 ? (
-            <EmptyState icon={ShieldCheck}>No address went over a limit</EmptyState>
+            <EmptyState icon={ShieldCheck}>{t('fire.noAddressExceededLimit')}</EmptyState>
           ) : (
             <>
               <div className="hidden grid-cols-[minmax(0,1fr)_80px_96px_60px_minmax(0,140px)] gap-x-4 border-b px-5 py-2 text-xs font-medium text-muted-foreground sm:grid">
-                <span>Address</span>
-                <span className="text-right">Requests</span>
-                <span className="text-right">Connections</span>
-                <span className="text-right">Blocks</span>
-                <span>Status</span>
+                <span>{t('fire.address')}</span>
+                <span className="text-right">{t('fire.requests')}</span>
+                <span className="text-right">{t('fire.connections')}</span>
+                <span className="text-right">{t('fire.blocks')}</span>
+                <span>{t('fire.status')}</span>
               </div>
               <ol>
                 {d.addresses.slice(0, 10).map((a) => (
                   <li
                     key={a.ip}
                     className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b px-5 py-2.5 text-sm last:border-0 sm:grid-cols-[minmax(0,1fr)_80px_96px_60px_minmax(0,140px)]"
-                    title={`First seen ${dateTime(a.first)}, last ${dateTime(a.last)}${a.regions.length ? `, on ${a.regions.join(' and ')}` : ''}`}
+                    title={t(a.regions.length ? 'fire.firstLastSeenRegions' : 'fire.firstLastSeen', { first: dateTime(a.first, i18n.language), last: dateTime(a.last, i18n.language), regions: new Intl.ListFormat(i18n.language).format(a.regions) })}
                   >
                     <span className="truncate font-mono text-xs text-foreground">{a.ip}</span>
                     <span className="tnum text-right text-xs sm:text-sm">
-                      {compact(a.requests)}
-                      <span className="text-subtle sm:hidden"> req, {compact(a.connections)} conn</span>
+                      <span className="hidden sm:inline">{compact(a.requests)}</span>
+                      <span className="sm:hidden">{t('fire.ddosRefusedCounts', { requests: compact(a.requests), connections: compact(a.connections) })}</span>
                     </span>
                     <span className="tnum hidden text-right sm:block">{compact(a.connections)}</span>
                     <span className="tnum hidden text-right sm:block">{a.blocks || '–'}</span>
                     <span className="col-span-2 sm:col-span-1">
                       {a.blockedUntil && a.blockedUntil > now ? (
-                        <Tag tone="error" title={`Until ${dateTime(a.blockedUntil)}`}>
+                        <Tag tone="error" title={t('fire.untilDate', { time: dateTime(a.blockedUntil, i18n.language) })}>
                           <Timer />
-                          Blocked, {until(a.blockedUntil, now).replace(/^in /, '')} left
+                          {t('fire.ddosBlockedRemaining', { duration: remainingTime(a.blockedUntil, now, t) })}
                         </Tag>
                       ) : (
-                        <span className="text-xs text-muted-foreground">Seen {ago(a.last, now)}</span>
+                        <span className="text-xs text-muted-foreground">{t('fire.seenAgo', { when: ago(a.last, now, i18n.language) })}</span>
                       )}
                     </span>
                   </li>
@@ -180,6 +184,7 @@ function EmptyState({ icon: Icon, children }: { icon: LucideIcon; children: Reac
  * an owner. A control function from before projects had their own answers the install's alone.
  */
 function Limits({ project }: { project: string }) {
+  const { t } = useTranslation()
   const { data, now } = useAttackMode(project)
   const role = useRole()
   const [editing, setEditing] = useState<'project' | 'install' | null>(null)
@@ -197,72 +202,72 @@ function Limits({ project }: { project: string }) {
       key: 'state',
       icon: paused ? ShieldOff : ShieldCheck,
       tone: paused ? 'warning' : 'success',
-      figure: paused ? 'Paused' : 'Active',
-      label: paused && pausedUntil ? `Until ${hourMin(pausedUntil)} UTC` : 'Always on, every project',
+      figure: paused ? t('fire.paused') : t('fire.active'),
+      label: paused && pausedUntil ? t('fire.untilUtc', { time: hourMin(pausedUntil) }) : t('fire.alwaysAllProjects'),
       tip: own
-        ? `${say('Every router', 'The router')} runs these limits in front of every project. A project with its own counts each address for itself; the others share the ${INSTALL}’s.`
-        : say('Every router runs these limits in front of every project, counting each address across all of them. Below them, the accelerator brings AWS Shield Standard against network floods.', 'The router runs these limits in front of every project, counting each address across all of them. A flood that fills the server’s own network connection is for whoever runs that network to stop.'),
+        ? say(t('fire.ddosOwnInstallTip'), t('fire.ddosOwnServerTip'))
+        : say(t('fire.sharedRouterLimits'), t('fire.sharedServerLimits')),
     },
     {
       key: 'connections',
       icon: Cable,
       figure: l ? num(l.connections) : '…',
-      label: 'open connections per address',
+      label: t('fire.openConnectionsPerAddress'),
       custom: changed('connections'),
-      tip: 'More connections from one address are closed as they arrive, before the TLS handshake.',
+      tip: t('fire.closeExcessConnections'),
     },
     {
       key: 'requests',
       icon: Siren,
       figure: l ? num(l.requests) : '…',
-      label: l ? `requests per ${l.window_s} s per address, then blocked ${blockText(l.block_s)}` : 'requests per 10 s per address',
+      label: l ? t('fire.requestsBeforeBlock', { seconds: l.window_s, duration: blockText(l.block_s, t) }) : t('fire.requestsPerTenSeconds'),
       custom: changed('requests') || changed('block_s'),
-      tip: own && l?.custom ? 'Past that, the address is blocked from this project: its requests here get 429. Other projects keep answering it.' : 'Past that, the address is blocked on every project: new connections are closed, and requests on open ones get 429.',
+      tip: own && l?.custom ? t('fire.projectBlockEffect') : t('fire.globalBlockEffect'),
     },
   ]
   return (
     <Panel className="overflow-hidden">
       <div className="grid sm:grid-cols-3">
-        {tiles.map((t) => (
-          <div key={t.key} className="flex items-center gap-4 border-b px-5 py-4 last:border-0 sm:border-r sm:border-b-0 sm:last:border-r-0">
-            <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl', t.tone === 'success' ? 'bg-success-soft text-success' : t.tone === 'warning' ? 'bg-warning-soft text-warning' : 'bg-muted text-muted-foreground')}>
-              <t.icon className="size-5" />
+        {tiles.map((tile) => (
+          <div key={tile.key} className="flex items-center gap-4 border-b px-5 py-4 last:border-0 sm:border-r sm:border-b-0 sm:last:border-r-0">
+            <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl', tile.tone === 'success' ? 'bg-success-soft text-success' : tile.tone === 'warning' ? 'bg-warning-soft text-warning' : 'bg-muted text-muted-foreground')}>
+              <tile.icon className="size-5" />
             </span>
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-2">
-                <span className={cn('display text-2xl leading-none', t.tone === 'success' ? 'text-success' : t.tone === 'warning' ? 'text-warning' : 'text-foreground')}>{t.figure}</span>
-                {t.custom && <Tag className="h-5 px-1.5 text-2xs">Custom</Tag>}
+                <span className={cn('display text-2xl leading-none', tile.tone === 'success' ? 'text-success' : tile.tone === 'warning' ? 'text-warning' : 'text-foreground')}>{tile.figure}</span>
+                {tile.custom && <Tag className="h-5 px-1.5 text-2xs">{t('fire.custom')}</Tag>}
               </p>
-              <p className="mt-1 text-sm text-muted-foreground">{t.label}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{tile.label}</p>
             </div>
-            <InfoTip>{t.tip}</InfoTip>
+            <InfoTip>{tile.tip}</InfoTip>
           </div>
         ))}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t bg-muted/30 px-5 py-2.5">
-        <p className="text-xs text-muted-foreground">{limitsWords(l)}</p>
+        <p className="text-xs text-muted-foreground">{limitsWords(l, t)}</p>
         <div className="flex flex-wrap items-center gap-2">
           {own && role === 'Owner' && (
             <Button size="sm" variant="ghost" onClick={() => setEditing('install')}>
-              {say('Install’s', 'Server’s')} limits
+              {say(t('fire.installLimits'), t('fire.serverLimits'))}
             </Button>
           )}
           {own ? (
             changesProjects(role) ? (
               <Button size="sm" variant="outline" onClick={() => setEditing('project')}>
                 <SlidersHorizontal />
-                Edit limits
+                {t('fire.editLimits')}
               </Button>
             ) : (
-              role && <p className="text-xs text-subtle">{membersOnly(role, 'changing these limits')}</p>
+              role && <p className="text-xs text-subtle">{membersOnly(role, t('fire.changingLimits'), t)}</p>
             )
           ) : role === 'Owner' ? (
-            <Button size="sm" variant="outline" disabled={!editable} title={editable || !data ? undefined : 'Needs the control function’s next release'} onClick={() => setEditing('install')}>
+            <Button size="sm" variant="outline" disabled={!editable} title={editable || !data ? undefined : t('fire.needsControlRelease')} onClick={() => setEditing('install')}>
               <SlidersHorizontal />
-              Edit limits
+              {t('fire.editLimits')}
             </Button>
           ) : (
-            role && <p className="text-xs text-subtle">An owner of the team can change them.</p>
+            role && <p className="text-xs text-subtle">{t('fire.limitsOwnerOnly')}</p>
           )}
         </div>
       </div>
@@ -275,18 +280,19 @@ function Limits({ project }: { project: string }) {
 const OLD_DEFAULTS: ShieldLimits = { connections: 256, requests: 5_000, window_s: 10, block_s: 600, defaults: { connections: 256, requests: 5_000, block_s: 600 }, custom: false }
 
 /** Under the limits: whose they are. */
-function limitsWords(l: ShieldLimits | undefined) {
-  if (l?.project) return l.custom ? 'This project’s own, counted for it alone.' : `The ${INSTALL}’s, as every project has until it sets its own.`
-  return l?.custom ? `Set for this ${INSTALL}, every project.` : `The defaults, for every project on this ${INSTALL}.`
+function limitsWords(l: ShieldLimits | undefined, t: TFunction) {
+  if (l?.project) return l.custom ? t('fire.projectOwnLimits') : say(t('fire.inheritedInstallLimits'), t('fire.inheritedServerLimits'))
+  return l?.custom ? say(t('fire.customInstallLimits'), t('fire.customServerLimits')) : say(t('fire.defaultInstallLimits'), t('fire.defaultServerLimits'))
 }
 
-const blockText = (s: number) => (s % 3600 === 0 ? `${s / 3600} h` : s % 60 === 0 ? `${s / 60} min` : `${s} s`)
+const blockText = (s: number, t: TFunction) => (s % 3600 === 0 ? t('fire.durationHours', { count: s / 3600 }) : s % 60 === 0 ? t('fire.durationMinutes', { count: s / 60 }) : t('fire.durationSeconds', { count: s }))
 
 /**
  * Change a project's own limits (`limits.project`: up to `limits.max`; a reset gives it the
  * install's again), or with `install` the install's, or put them back to the defaults.
  */
 function LimitsDialog({ project, limits, install, onClose }: { project: string; limits: ShieldLimits; install?: boolean; onClose: () => void }) {
+  const { t, i18n } = useTranslation()
   const client = useQueryClient()
   const [connections, setConnections] = useState(String(limits.connections))
   const [requests, setRequests] = useState(String(limits.requests))
@@ -310,7 +316,7 @@ function LimitsDialog({ project, limits, install, onClose }: { project: string; 
       // The install's answer is the install's view: the project's is asked again.
       if (!install) client.setQueryData(q.firewallMitigations(project).queryKey, (old: (Mitigations & { now: number }) | undefined) => (old ? { ...old, limits: r.limits } : old))
       void client.invalidateQueries({ queryKey: q.firewallMitigations(project).queryKey })
-      toast.success(reset ? (own ? `This project has the ${INSTALL}’s limits again` : 'Limits back to the defaults') : 'Limits saved', { description: say('Every router has them within a second.', 'In force now.') })
+      toast.success(reset ? (own ? say(t('fire.resetToInstallLimits'), t('fire.resetToServerLimits')) : t('fire.limitsReset')) : t('fire.limitsSaved'), { description: say(t('fire.allRoutersOneSecond'), t('fire.inForceNow')) })
       onClose()
     } catch (e) {
       setRefusal(e instanceof Error ? e.message : String(e))
@@ -324,7 +330,7 @@ function LimitsDialog({ project, limits, install, onClose }: { project: string; 
       <span className="flex items-baseline justify-between gap-3 text-sm font-medium">
         {label}
         <span className="text-xs font-normal text-subtle">
-          {own ? say('Install’s', 'Server’s') : 'Default'} {def}
+          {t(own ? say('fire.installDefaultNumber', 'fire.serverDefaultNumber') : 'fire.defaultNumber', { value: def })}
         </span>
       </span>
       <span className="flex items-center gap-2">
@@ -339,34 +345,34 @@ function LimitsDialog({ project, limits, install, onClose }: { project: string; 
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="sm:max-w-md" showCloseButton={!busy}>
         <DialogHeader>
-          <DialogTitle>{own ? 'This project’s DDoS limits' : 'DDoS limits'}</DialogTitle>
-          <DialogDescription>{own ? 'Per address, for this project alone. Saved limits apply at once.' : `Per address, counted over every project on this ${INSTALL}. Saved limits apply at once.`}</DialogDescription>
+          <DialogTitle>{own ? t('fire.projectDdosLimits') : t('fire.ddosLimits')}</DialogTitle>
+          <DialogDescription>{own ? t('fire.projectLimitDialogHint') : say(t('fire.installLimitDialogHint'), t('fire.serverLimitDialogHint'))}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
-          {field('Open connections', connections, setConnections, 'per address', num(d.connections), `${num(ranges.connections[0])} to ${num(ranges.connections[1])}`)}
-          {field('Requests', requests, setRequests, 'per address in 10 s', num(d.requests), `${num(ranges.requests[0])} to ${num(ranges.requests[1])}`)}
-          {field('Then blocked for', minutes, setMinutes, 'minutes', String(d.block_s / 60), '1 to 1,440')}
+          {field(t('fire.openConnections'), connections, setConnections, t('fire.perAddress'), num(d.connections), t('fire.numberRange', { min: num(ranges.connections[0]), max: num(ranges.connections[1]) }))}
+          {field(t('fire.requests'), requests, setRequests, t('fire.perAddressPerTenSeconds'), num(d.requests), t('fire.numberRange', { min: num(ranges.requests[0]), max: num(ranges.requests[1]) }))}
+          {field(t('fire.thenBlockedFor'), minutes, setMinutes, t('fire.minutes'), String(d.block_s / 60), t('fire.minutesRange'))}
         </div>
         {lowered && !bad && (
           <p className="flex gap-2 rounded-xl border border-warning/30 bg-warning-soft px-3.5 py-2.5 text-xs">
             <CircleAlert className="mt-px size-3.5 shrink-0 text-warning" />
-            Lower limits can block real visitors who share an address, such as an office or a mobile carrier.
+            {t('fire.lowLimitsWarning')}
           </p>
         )}
-        {refusal && <p className="text-xs text-error">{refusal}</p>}
+        {refusal && <p className="text-xs text-error">{firewallError(refusal, i18n.language)}</p>}
         <DialogFooter className="gap-2">
           {limits.custom && (
             <Button variant="ghost" className="sm:mr-auto" disabled={!!busy} onClick={() => void save(true)}>
               {busy === 'reset' && <Loader2 className="animate-spin" />}
-              {own ? `Use the ${INSTALL}’s` : 'Reset to defaults'}
+              {own ? say(t('fire.useInstallLimits'), t('fire.useServerLimits')) : t('fire.resetDefaults')}
             </Button>
           )}
           <Button variant="outline" onClick={onClose} disabled={!!busy}>
-            Cancel
+            {t('fire.cancel')}
           </Button>
           <Button disabled={!!busy || !!bad} onClick={() => void save(false)}>
             {busy === 'save' && <Loader2 className="animate-spin" />}
-            Save
+            {t('fire.save')}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -375,9 +381,10 @@ function LimitsDialog({ project, limits, install, onClose }: { project: string; 
 }
 
 function Episodes({ episodes, error, now }: { episodes?: { time: number; region: string; router: string; refused: number; blocks: number; addresses: number }[]; error: unknown; now: number }) {
+  const { t, i18n } = useTranslation()
   return (
     <Panel className="flex h-full min-w-0 flex-col overflow-hidden">
-      <Heading title="Attack alerts" tip={say('A router’s minute with over 10,000 refused, or an address newly blocked.', 'A minute with over 10,000 refused, or an address newly blocked.')} />
+      <Heading title={t('fire.attackAlerts')} tip={say(t('fire.routerAlertHint'), t('fire.serverAlertHint'))} />
       {error ? (
         <Unavailable error={error} compact />
       ) : !episodes ? (
@@ -386,7 +393,7 @@ function Episodes({ episodes, error, now }: { episodes?: { time: number; region:
           <Bone className="w-1/2" />
         </div>
       ) : episodes.length === 0 ? (
-        <EmptyState icon={BellOff}>No alerts</EmptyState>
+        <EmptyState icon={BellOff}>{t('fire.noAlerts')}</EmptyState>
       ) : (
         <ol className="divide-y">
           {episodes.slice(0, 8).map((e) => (
@@ -397,13 +404,13 @@ function Episodes({ episodes, error, now }: { episodes?: { time: number; region:
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
                   <span className="tnum font-medium">
-                    {day(e.time)}, {hourMin(e.time)} UTC
+                    {dateTime(e.time, i18n.language)}
                   </span>
-                  <span className="text-xs text-subtle">{ago(e.time, now)}</span>
+                  <span className="text-xs text-subtle">{ago(e.time, now, i18n.language)}</span>
                 </p>
                 <p className="tnum text-xs text-muted-foreground">
-                  {compact(e.refused)} refused, {num(e.addresses)} {e.addresses === 1 ? 'address' : 'addresses'}
-                  {e.blocks ? `, ${num(e.blocks)} blocked` : ''} · {e.region}
+                  {t('fire.episodeCounts', { refused: compact(e.refused), count: e.addresses })}
+                  {e.blocks ? t('fire.episodeBlockedSuffix', { count: num(e.blocks) }) : ''} · {e.region}
                 </p>
               </div>
             </li>
@@ -417,6 +424,7 @@ function Episodes({ episodes, error, now }: { episodes?: { time: number; region:
 /* ── system bypasses ─────────────────────────────────────────── */
 
 function SystemBypasses({ project }: { project: string }) {
+  const { t, i18n } = useTranslation()
   const { data, isError, error } = useAttackMode(project)
   const summary = useQuery(q.project(project))
   const client = useQueryClient()
@@ -446,7 +454,7 @@ function SystemBypasses({ project }: { project: string }) {
     setRefusal(null)
     try {
       save(await askFirewall<Mitigations>(project, { op: 'system_bypass_add', source_ip: source.trim(), domain: scope === 'all' ? '*' : domain.trim(), note: note.trim() }))
-      toast.success(`${source.trim()} is left alone`, { description: 'These limits skip it from now on. Your rules and IP blocks still apply.' })
+      toast.success(t('fire.bypassAdded', { address: source.trim() }), { description: t('fire.bypassAddedHint') })
       setSource('')
       setDomain('')
       setNote('')
@@ -461,7 +469,7 @@ function SystemBypasses({ project }: { project: string }) {
   return (
     <Panel className="mt-6 overflow-hidden">
       <Heading
-        title="System bypasses"
+        title={t('fire.systemBypasses')}
         tip="Addresses the limits above never block on this project: a partner’s servers, your own load tests, an uptime monitor. They apply at once. Your own rules and IP blocks still apply to them."
       />
       {isError ? (
@@ -472,28 +480,28 @@ function SystemBypasses({ project }: { project: string }) {
           <Bone className="w-1/3" />
         </div>
       ) : list.length === 0 ? (
-        <p className="px-5 py-6 text-sm text-muted-foreground">No bypasses yet.</p>
+        <p className="px-5 py-6 text-sm text-muted-foreground">{t('fire.noBypasses')}</p>
       ) : (
         <>
           <div className="hidden grid-cols-[minmax(0,180px)_minmax(0,200px)_minmax(0,1fr)_auto] gap-x-4 border-b px-5 py-2 text-xs font-medium text-muted-foreground sm:grid">
-            <span>Address</span>
-            <span>Host</span>
-            <span>Note</span>
+            <span>{t('fire.address')}</span>
+            <span>{t('fire.host')}</span>
+            <span>{t('fire.note')}</span>
             <span className="w-8" />
           </div>
           <ul className="divide-y">
             {list.map((b) => (
               <li key={b.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-5 py-3 sm:grid-cols-[minmax(0,180px)_minmax(0,200px)_minmax(0,1fr)_auto]">
                 <span className="truncate font-mono text-xs font-medium text-foreground">{b.source_ip}</span>
-                <span className="order-last col-span-2 truncate text-xs text-muted-foreground sm:order-none sm:col-span-1 sm:text-sm">{b.domain === '*' ? 'Every host' : <span className="font-mono text-xs">{b.domain}</span>}</span>
+                <span className="order-last col-span-2 truncate text-xs text-muted-foreground sm:order-none sm:col-span-1 sm:text-sm">{b.domain === '*' ? t('fire.everyHost') : <span className="font-mono text-xs">{b.domain}</span>}</span>
                 <span className="hidden min-w-0 sm:block">
-                  <span className="block truncate text-sm">{b.note || <span className="text-subtle">No note</span>}</span>
+                  <span className="block truncate text-sm">{b.note || <span className="text-subtle">{t('fire.noNote')}</span>}</span>
                   <span className="block truncate text-xs text-subtle">
-                    {b.added_by ? `Added by ${b.added_by}` : 'Added'}
-                    {b.added_at ? ` ${ago(Date.parse(b.added_at), now)}` : ''}
+                    {b.added_by ? t('fire.addedBy', { name: b.added_by }) : t('fire.added')}
+                    {b.added_at ? ` ${ago(Date.parse(b.added_at), now, i18n.language)}` : ''}
                   </span>
                 </span>
-                <Button variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-error" disabled={!may} title={may ? 'Remove' : undefined} aria-label={`Remove the bypass for ${b.source_ip}`} onClick={() => setRemoving(b)}>
+                <Button variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-error" disabled={!may} title={may ? t('fire.remove') : undefined} aria-label={t('fire.removeBypassFor', { address: b.source_ip })} onClick={() => setRemoving(b)}>
                   <Trash2 />
                 </Button>
               </li>
@@ -512,30 +520,30 @@ function SystemBypasses({ project }: { project: string }) {
           >
             <div className="flex flex-wrap items-end gap-2">
               <label className="grid gap-1.5">
-                <span className="text-xs font-medium text-muted-foreground">Address or range</span>
+                <span className="text-xs font-medium text-muted-foreground">{t('fire.addressOrRange')}</span>
                 <Input value={source} onChange={(e) => {
                     setSource(e.target.value)
                     setRefusal(null)
-                  }} placeholder="203.0.113.0/24" className="w-48 font-mono text-xs md:text-xs" spellCheck={false} title="An IPv4 or IPv6 address, or a CIDR range" />
+                  }} placeholder="203.0.113.0/24" className="w-48 font-mono text-xs md:text-xs" spellCheck={false} title={t('fire.addressOrRangeHint')} />
               </label>
               <div className="grid gap-1.5">
-                <span className="text-xs font-medium text-muted-foreground">On</span>
+                <span className="text-xs font-medium text-muted-foreground">{t('fire.hostScope')}</span>
                 <Segmented
-                  label="Which hosts"
+                  label={t('fire.whichHosts')}
                   value={scope}
                   onChange={(v) => {
                     setScope(v)
                     setRefusal(null)
                   }}
                   options={[
-                    { value: 'all', label: 'Every host' },
-                    { value: 'one', label: 'One domain' },
+                    { value: 'all', label: t('fire.everyHost') },
+                    { value: 'one', label: t('fire.oneDomain') },
                   ]}
                 />
               </div>
               {scope === 'one' && (
                 <label className="grid gap-1.5">
-                  <span className="text-xs font-medium text-muted-foreground">Domain</span>
+                  <span className="text-xs font-medium text-muted-foreground">{t('nav.domain')}</span>
                   <Input value={domain} onChange={(e) => {
                       setDomain(e.target.value)
                       setRefusal(null)
@@ -548,34 +556,34 @@ function SystemBypasses({ project }: { project: string }) {
                 </label>
               )}
               <label className="grid min-w-40 flex-1 gap-1.5">
-                <span className="text-xs font-medium text-muted-foreground">Note</span>
-                <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Partner’s servers" maxLength={200} />
+                <span className="text-xs font-medium text-muted-foreground">{t('fire.note')}</span>
+                <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('fire.partnerServersExample')} maxLength={200} />
               </label>
               <Button type="submit" variant="outline" disabled={!source.trim() || (scope === 'one' && !domain.trim()) || adding}>
                 {adding ? <Loader2 className="animate-spin" /> : <Plus />}
-                Add
+                {t('fire.add')}
               </Button>
             </div>
-            {refusal && <p className="text-xs text-error">{refusal}</p>}
+            {refusal && <p className="text-xs text-error">{firewallError(refusal, i18n.language)}</p>}
           </form>
         ) : (
-          role && <p className="text-xs text-muted-foreground">{membersOnly(role, 'changing system bypasses')}</p>
+          role && <p className="text-xs text-muted-foreground">{membersOnly(role, t('fire.changingBypasses'), t)}</p>
         )}
       </div>
       {removing && (
         <ConfirmDialog
-          title={`Remove the bypass for ${removing.source_ip}`}
-          description="These limits apply to it again at once."
-          label="Remove"
-          busy="Removing…"
+          title={t('fire.removeBypassFor', { address: removing.source_ip })}
+          description={t('fire.removeBypassHint')}
+          label={t('fire.remove')}
+          busy={t('fire.removing')}
           destructive
           onClose={() => setRemoving(null)}
           onConfirm={async () => {
             try {
               save(await askFirewall<Mitigations>(project, { op: 'system_bypass_remove', id: removing.id }))
-              toast.success(`${removing.source_ip} is held to the limits again`)
+              toast.success(t('fire.bypassRemoved', { address: removing.source_ip }))
             } catch (e) {
-              failed('The bypass wasn’t removed', e)
+              failed(t('fire.bypassRemoveFailed'), e, i18n.language)
               return false
             }
           }}
@@ -584,4 +592,3 @@ function SystemBypasses({ project }: { project: string }) {
     </Panel>
   )
 }
-

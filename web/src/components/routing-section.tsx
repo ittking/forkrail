@@ -1,3 +1,5 @@
+import { localizeError } from '#/i18n/errors'
+import { Trans, useTranslation } from 'react-i18next'
 /*
  * A project's routing, in its CDN section (cdn-section.tsx): the order every
  * request goes through (the router's, in crates/router/src/proxy.rs) and what
@@ -6,6 +8,7 @@
  * redeploy, each a tab of the section.
  */
 
+import type { TFunction } from 'i18next'
 import type { ReactNode } from 'react'
 import { Link, useHydrated } from '@tanstack/react-router'
 import { useQuery } from '#/lib/react-query'
@@ -15,9 +18,10 @@ import type { LucideIcon } from 'lucide-react'
 import { q } from '#/lib/api'
 import type { RoutingVersions } from '#/lib/routing'
 import { cn } from '#/lib/utils'
-import { say } from '#/lib/place'
+import { onServer } from '#/lib/place'
 import { Panel, PanelHeader, Tag, runtimeLabel, sectionLink } from './common'
 import { routingCount } from './routing-view'
+import { counted } from './staged'
 
 /** A tab's own heading: what it is, and its actions. */
 export function TabHeader({ title, description, actions }: { title?: ReactNode; description?: ReactNode; actions?: ReactNode }) {
@@ -32,30 +36,30 @@ export function TabHeader({ title, description, actions }: { title?: ReactNode; 
   )
 }
 
-const number = (n: number) => n.toLocaleString('en-US')
-const compactNumber = (n: number) => (n < 10_000 ? number(n) : new Intl.NumberFormat('en-US', { notation: 'compact', maximumSignificantDigits: 3 }).format(n))
-
 /**
  * Where a rule the router logged came from, from its name (crates/common/src/rules): the
  * project's own lists, the deployment's vercel.json, or its framework's routes
  * (`TanStack Start's routes[2]`), so a count is never shown apart from what made it.
  */
-export function ruleOrigin(rule: string): { name: string; from: string } {
-  if (rule === 'project bulk redirects') return { name: 'Bulk redirects', from: 'Project' }
+export function ruleOrigin(rule: string, t?: TFunction): { name: string; from: string } {
+  if (rule === 'project bulk redirects') return { name: t?.('routing.bulkRedirects') ?? 'Bulk redirects', from: t?.('routing.project') ?? 'Project' }
   const own = /^project rule "(.*)"$/.exec(rule)
-  if (own) return { name: own[1], from: 'Routing rules' }
-  if (rule === 'bulk redirects') return { name: 'Bulk redirects', from: 'vercel.json' }
+  if (own) return { name: own[1], from: t?.('routing.routingRules') ?? 'Routing rules' }
+  if (rule === 'bulk redirects') return { name: t?.('routing.bulkRedirects') ?? 'Bulk redirects', from: 'vercel.json' }
   const framework = /^(.+)'s routes\[(\d+)\]$/.exec(rule) ?? /^(.+)'s route$/.exec(rule)
-  if (framework) return { name: framework[2] ? `Route ${Number(framework[2]) + 1}` : 'Route', from: framework[1] }
-  if (rule === 'domain') return { name: 'Domain redirect', from: 'Domains' }
+  if (framework) {
+    const number = framework[2] ? Number(framework[2]) + 1 : null
+    return { name: number === null ? (t?.('routing.route') ?? 'Route') : (t?.('routing.routeNumber', { number }) ?? `Route ${number}`), from: framework[1] }
+  }
+  if (rule === 'domain') return { name: t?.('routing.domainRedirect') ?? 'Domain redirect', from: t?.('nav.domains') ?? 'Domains' }
   return { name: rule, from: 'vercel.json' }
 }
 
 /** How many are live, and whether changes wait to be published. */
-function liveState(v: RoutingVersions | undefined, unit: [string, string]) {
+function liveState(v: RoutingVersions | undefined, set: 'redirects' | 'routes', t: TFunction, language: string) {
   if (!v) return { live: null as number | null, staged: false }
   const live = v.versions.find((x) => x.id === v.live)?.count ?? 0
-  return { live, staged: !!v.staging, text: live ? `${number(live)} ${live === 1 ? unit[0] : unit[1]} live` : 'None yet' }
+  return { live, staged: !!v.staging, text: live ? t('routing.itemsLive', { items: counted(set, live, t, language) }) : t('routing.noneYet') }
 }
 
 type Step = {
@@ -70,6 +74,9 @@ type Step = {
 }
 
 export function RoutingOverview({ project }: { project: string }) {
+  const { t, i18n } = useTranslation()
+  const number = (n: number) => n.toLocaleString(i18n.language)
+  const compactNumber = (n: number) => (n < 10_000 ? number(n) : new Intl.NumberFormat(i18n.language, { notation: 'compact', maximumSignificantDigits: 3 }).format(n))
   // The page draws what it has once it's in the browser: the server may render before the data
   // arrives and the browser after, and the two must start out the same.
   const hydrated = useHydrated()
@@ -91,11 +98,11 @@ export function RoutingOverview({ project }: { project: string }) {
   const top = trafficData?.rules ?? []
   // A framework's routes come with its build, not its vercel.json: named when one of them answered
   // today, or when the deployment has routes and a framework but its vercel.json has none.
-  const answeredBy = top.map((t) => ruleOrigin(t.rule).from).find((f) => !['vercel.json', 'Project', 'Routing rules', 'Domains'].includes(f))
+  const answeredBy = top.map((row) => ruleOrigin(row.rule).from).find((source) => !['vercel.json', 'Project', 'Routing rules', 'Domains'].includes(source))
   const frameworkRoutes = answeredBy ?? (d?.routing && !ownRules && d.framework ? d.framework : null)
   const hasFunction = !!d && d.runtime !== 'static'
-  const r = liveState(hydrated ? redirects.data : undefined, ['redirect', 'redirects'])
-  const ru = liveState(hydrated ? rules.data : undefined, ['rule', 'rules'])
+  const r = liveState(hydrated ? redirects.data : undefined, 'redirects', t, i18n.language)
+  const ru = liveState(hydrated ? rules.data : undefined, 'routes', t, i18n.language)
   const loading = <span className="text-subtle">…</span>
 
   const manage = (to: '/projects/$project/cdn/redirects' | '/projects/$project/cdn/rules', label: string) => (
@@ -103,7 +110,7 @@ export function RoutingOverview({ project }: { project: string }) {
       {label} <ArrowRight className="size-3" />
     </Link>
   )
-  const staged = <Tag tone="warning">Unpublished changes</Tag>
+  const staged = <Tag tone="warning">{t('routing.unpublished')}</Tag>
 
   // The edge cache is a step only on an install with CloudFront in front of its routers.
   const atEdge = hydrated && !!edge.data?.cdn?.edge
@@ -113,8 +120,8 @@ export function RoutingOverview({ project }: { project: string }) {
           {
             key: 'edge',
             icon: Globe,
-            title: 'Edge cache',
-            description: 'Files and answers kept near the visitor. A hit never goes further.',
+            title: t('routing.edgeCache'),
+            description: t('routing.edgeCacheStep'),
             requests: edge.data?.cdn?.totals.hits ?? 0,
           },
         ]
@@ -122,15 +129,15 @@ export function RoutingOverview({ project }: { project: string }) {
     {
       key: 'firewall',
       icon: Shield,
-      title: 'Firewall',
-      description: 'Blocks, challenges and rate limits.',
+      title: t('nav.firewall'),
+      description: t('routing.firewallStep'),
       requests: steps.firewall ?? 0,
     },
     {
       key: 'project_bulk',
       icon: CornerDownRight,
-      title: 'Bulk redirects',
-      description: 'Exact paths and where they go.',
+      title: t('routing.bulkRedirects'),
+      description: t('routing.bulkRedirectsStep'),
       tags: (
         <>
           <Tag tone={r.live ? 'signal' : 'plain'}>{r.text ?? loading}</Tag>
@@ -138,13 +145,13 @@ export function RoutingOverview({ project }: { project: string }) {
         </>
       ),
       requests: steps.project_bulk ?? 0,
-      link: manage('/projects/$project/cdn/redirects', r.live ? 'Manage' : 'Add redirects'),
+      link: manage('/projects/$project/cdn/redirects', r.live ? t('routing.manage') : t('routing.addRedirects')),
     },
     {
       key: 'project_rules',
       icon: Signpost,
-      title: 'Routing rules',
-      description: 'Rewrite, redirect, answer with a status or change headers.',
+      title: t('routing.routingRules'),
+      description: t('routing.routingRulesStep'),
       tags: (
         <>
           <Tag tone={ru.live ? 'signal' : 'plain'}>{ru.text ?? loading}</Tag>
@@ -152,13 +159,13 @@ export function RoutingOverview({ project }: { project: string }) {
         </>
       ),
       requests: steps.project_rules ?? 0,
-      link: manage('/projects/$project/cdn/rules', ru.live ? 'Manage' : 'Add rules'),
+      link: manage('/projects/$project/cdn/rules', ru.live ? t('routing.manage') : t('routing.addRules')),
     },
     {
       key: 'deployment',
       icon: FileText,
-      title: 'The deployment’s routes',
-      description: production ? 'From its vercel.json and its framework. Each deploy sets them.' : 'No production deployment yet.',
+      title: t('routing.deploymentRoutes'),
+      description: production ? t('routing.deploymentRoutesStep') : t('routing.noProductionDeployment'),
       tags: production && (
         <>
           {!deploymentData ? (
@@ -167,16 +174,16 @@ export function RoutingOverview({ project }: { project: string }) {
             <>
               {ownRules > 0 && (
                 <Tag>
-                  <span className="font-mono">vercel.json</span> · {number(ownRules)} {ownRules === 1 ? 'rule' : 'rules'}
+                  <span className="font-mono">vercel.json</span> · {counted('routes', ownRules, t, i18n.language)}
                 </Tag>
               )}
-              {frameworkRoutes && <Tag>{frameworkRoutes}’s routes</Tag>}
+              {frameworkRoutes && <Tag>{t('routing.frameworkRoutes', { framework: frameworkRoutes })}</Tag>}
               {bulkPath && (
                 <Tag>
-                  bulk redirects from <span className="font-mono">{bulkPath}</span>
+                  <Trans i18nKey="routing.bulkRedirectSource" components={{ source: <span className="font-mono" /> }} values={{ source: bulkPath }} />
                 </Tag>
               )}
-              {!ownRules && !frameworkRoutes && !bulkPath && <Tag>None</Tag>}
+              {!ownRules && !frameworkRoutes && !bulkPath && <Tag>{t('routing.none')}</Tag>}
             </>
           )}
         </>
@@ -191,8 +198,8 @@ export function RoutingOverview({ project }: { project: string }) {
     {
       key: 'static',
       icon: Box,
-      title: 'Static files',
-      description: d?.staticFiles ? `${number(d.staticFiles.files)} files.` : 'None in this deployment.',
+      title: t('routing.staticFiles'),
+      description: d?.staticFiles ? t('routing.fileCount', { count: d.staticFiles.files, number: number(d.staticFiles.files) }) : t('routing.noStaticFiles'),
       requests: steps.static ?? 0,
       quiet: !!d && !d.staticFiles,
     },
@@ -201,15 +208,15 @@ export function RoutingOverview({ project }: { project: string }) {
           {
             key: 'cache',
             icon: Database,
-            title: 'Server cache',
-            description: say('Pages and answers the routers keep. A hit never reaches the function.', 'Pages and answers the router keeps. A hit never reaches the app.'),
+            title: t('routing.serverCache'),
+            description: t(onServer ? 'routing.serverCacheStep' : 'routing.serverCacheAwsStep'),
             requests: steps.cache ?? 0,
           },
           {
             key: 'function',
             icon: SquareFunction,
-            title: say('The function', 'The app'),
-            description: d ? `${runtimeLabel(d.runtime, d.framework)}${d.framework ? ` · ${d.framework}` : ''}: whatever the steps above didn’t answer.` : 'Whatever the steps above didn’t answer.',
+            title: t(onServer ? 'routing.app' : 'routing.function'),
+            description: d ? <>{runtimeLabel(d.runtime, d.framework)}{d.framework && <> · {d.framework}</>}{' · '}{t('routing.fallbackStep')}</> : t('routing.fallbackStep'),
             requests: steps.function ?? 0,
           },
         ]
@@ -217,8 +224,8 @@ export function RoutingOverview({ project }: { project: string }) {
     {
       key: 'router',
       icon: TriangleAlert,
-      title: hasFunction ? 'Answered by the router' : 'Not found',
-      description: hasFunction ? 'A 404 for a path nothing serves, a bad request, or // sent to /.' : 'Nothing matched (the 404 page), or // sent to /.',
+      title: hasFunction ? t('routing.routerAnswer') : t('routing.notFound'),
+      description: hasFunction ? t('routing.routerStep') : t('routing.notFoundStep'),
       requests: steps.router ?? 0,
     },
   ]
@@ -226,7 +233,7 @@ export function RoutingOverview({ project }: { project: string }) {
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <Panel>
-        <PanelHeader title="Routing order" description="On the right, the requests each step answered in the last 24 hours." />
+        <PanelHeader title={t('routing.routingOrder')} description={t('routing.routingOrderHint')} />
         <ol className="px-5 py-2">
           {list.map((s, i) => (
             <li key={s.key} className="relative flex gap-4 py-4">
@@ -247,7 +254,7 @@ export function RoutingOverview({ project }: { project: string }) {
                   </p>
                   {/* Only a step that answered something has a number: a column of zeros says nothing. */}
                   {(s.requests ?? 0) > 0 && (
-                    <p className="text-sm tabular-nums text-foreground" title={`${number(s.requests ?? 0)} requests in the last 24 hours`}>
+                    <p className="text-sm tabular-nums text-foreground" title={t('routing.requestsLastDay', { count: s.requests ?? 0, number: number(s.requests ?? 0) })}>
                       {compactNumber(s.requests ?? 0)}
                     </p>
                   )}
@@ -263,26 +270,26 @@ export function RoutingOverview({ project }: { project: string }) {
             </li>
           ))}
         </ol>
-        {traffic.isError && <p className="border-t px-5 py-3 text-xs text-error">The request counts couldn’t be read: {(traffic.error as Error).message}</p>}
+        {traffic.isError && <p className="border-t px-5 py-3 text-xs text-error">{t('routing.requestCountsFailed', { error: localizeError((traffic.error as Error).message, i18n.language) })}</p>}
       </Panel>
 
       <div className="grid gap-6">
         <Panel>
-          <PanelHeader title="Most used rules" description="Last 24 hours" />
+          <PanelHeader title={t('routing.mostUsedRules')} description={t('routing.lastDay')} />
           {top.length === 0 ? (
-            <p className="px-5 py-6 text-sm text-muted-foreground">{trafficData ? 'No rule answered a request in the last day.' : '…'}</p>
+            <p className="px-5 py-6 text-sm text-muted-foreground">{trafficData ? t('routing.noRulesUsed') : '…'}</p>
           ) : (
             <ul className="divide-y">
-              {top.map((t) => {
-                const o = ruleOrigin(t.rule)
+              {top.map((row) => {
+                const o = ruleOrigin(row.rule, t)
                 return (
-                  <li key={t.rule} className="flex items-center justify-between gap-3 px-5 py-2.5" title={t.rule}>
+                  <li key={row.rule} className="flex items-center justify-between gap-3 px-5 py-2.5" title={row.rule}>
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="min-w-0 truncate text-sm text-foreground">{o.name}</span>
                       <Tag className="h-5 shrink-0 px-1.5 text-2xs">{o.from}</Tag>
                     </span>
-                    <span className="shrink-0 text-xs tabular-nums text-muted-foreground" title={`${number(t.requests)} requests`}>
-                      {compactNumber(t.requests)}
+                    <span className="shrink-0 text-xs tabular-nums text-muted-foreground" title={t('routing.requestCount', { count: row.requests, number: number(row.requests) })}>
+                      {compactNumber(row.requests)}
                     </span>
                   </li>
                 )
@@ -291,7 +298,7 @@ export function RoutingOverview({ project }: { project: string }) {
           )}
           <div className="border-t px-5 py-3">
             <Link to="/projects/$project/logs" params={{ project }} search={{ view: 'all' }} className={cn(sectionLink, 'inline-flex items-center gap-1')}>
-              See them in the logs <ArrowRight className="size-3" />
+              {t('routing.seeRuleLogs')} <ArrowRight className="size-3" />
             </Link>
           </div>
         </Panel>

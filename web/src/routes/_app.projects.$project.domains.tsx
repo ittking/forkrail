@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { Page } from '#/components/common'
@@ -23,8 +24,9 @@ function ProjectDomains() {
 }
 
 function DomainsPending() {
+  const { t } = useTranslation()
   return (
-    <PageSkeleton title="Domains" description="Production, a branch or a redirect, on your own domains.">
+    <PageSkeleton title={t('nav.domains')} description={t('routing.projectDomainsIntro')}>
       <PanelSkeleton rows={3} />
     </PageSkeleton>
   )

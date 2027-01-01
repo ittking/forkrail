@@ -1,3 +1,7 @@
+import { copyText } from '#/lib/clipboard'
+import { type TFunction } from 'i18next'
+import { localizeError } from '#/i18n/errors'
+import { Trans, useTranslation } from 'react-i18next'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { ChevronDown, Ellipsis, GitBranch, GitCommitHorizontal, Search, Terminal, Webhook } from 'lucide-react'
@@ -22,18 +26,19 @@ import { Tag } from './common'
 import { BuiltWith } from './logos'
 import { PersonAvatar, ProjectLogo } from './project-logo'
 import { ProjectName, useProjectTitles } from './project-name'
-import { DeployStatus, Dot, deployLabel } from './status'
+import { DeployStatus, Dot } from './status'
 
 /** How a deployment was asked for, in a few words. */
-export function madeBy(d: Pick<Deployment, 'via' | 'deployHook'>) {
-  if (d.via === 'hook') return d.deployHook ? `Deploy hook: ${d.deployHook.name}` : 'Deploy hook'
-  return d.via === 'dashboard' ? 'From the dashboard' : d.via === 'git' ? 'Pushed to GitHub' : 'forkrail deploy'
+export function madeBy(d: Pick<Deployment, 'via' | 'deployHook'>, t: TFunction) {
+  if (d.via === 'hook') return d.deployHook ? t('deploy.viaNamedHook', { name: d.deployHook.name }) : t('deploy.viaHook')
+  return d.via === 'dashboard' ? t('deploy.viaDashboard') : d.via === 'git' ? t('deploy.viaGit') : 'forkrail deploy'
 }
 
 const STATUSES: Status[] = ['ready', 'building', 'error', 'canceled']
 const STATUS_DOT: Record<Status, string> = { ready: 'text-success', building: 'text-warning', error: 'text-error', canceled: 'text-neutral', queued: 'text-neutral' }
 
 export function DeploymentsTable({ deployments, now, showProject = false }: { deployments: Deployment[]; now: number; showProject?: boolean }) {
+  const { t } = useTranslation()
   const [target, setTarget] = useState<'all' | Target>('all')
   const [statuses, setStatuses] = useState<Status[]>([])
   const [text, setText] = useState('')
@@ -71,31 +76,31 @@ export function DeploymentsTable({ deployments, now, showProject = false }: { de
           <InputGroupInput
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={showProject ? 'Search by project, id or commit…' : 'Search by id or commit…'}
-            aria-label="Search deployments"
+            placeholder={showProject ? t('deploy.searchProjectDeployments') : t('deploy.searchProjectDeploymentIds')}
+            aria-label={t('deploy.searchDeployments')}
           />
         </InputGroup>
         <Select value={target} onValueChange={(v) => setTarget(v as 'all' | Target)}>
-          <SelectTrigger className="w-44">
+          <SelectTrigger className="w-44" aria-label={t('deploy.environment')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All environments</SelectItem>
-            <SelectItem value="production">Production</SelectItem>
-            <SelectItem value="preview">Preview</SelectItem>
+            <SelectItem value="all">{t('deploy.allEnvironments')}</SelectItem>
+            <SelectItem value="production">{t('deploy.production')}</SelectItem>
+            <SelectItem value="preview">{t('deploy.preview')}</SelectItem>
           </SelectContent>
         </Select>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" className="gap-2 font-normal">
               {statuses.length === 0 ? (
-                'Status'
+                t('deploy.status')
               ) : (
                 <span className="flex items-center gap-1">
                   {statuses.map((s) => (
                     <Dot key={s} className={cn(STATUS_DOT[s], 'size-2')} />
                   ))}
-                  <span className="ml-1">{statuses.length === 1 ? deployLabel(statuses[0]) : `${statuses.length} statuses`}</span>
+                  <span className="ml-1">{statuses.length === 1 ? t('status.' + statuses[0]) : t('deploy.selectedStatuses', { count: statuses.length })}</span>
                 </span>
               )}
               <ChevronDown className="text-muted-foreground" />
@@ -110,14 +115,14 @@ export function DeploymentsTable({ deployments, now, showProject = false }: { de
                 onCheckedChange={(on) => setStatuses((cur) => (on ? [...cur, s] : cur.filter((x) => x !== s)))}
               >
                 <Dot className={STATUS_DOT[s]} />
-                {deployLabel(s)}
+                {t('status.' + s)}
                 <span className="tnum ml-auto text-xs text-muted-foreground">{counts[s] ?? 0}</span>
               </DropdownMenuCheckboxItem>
             ))}
             {statuses.length > 0 && (
               <>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => setStatuses([])}>Clear</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setStatuses([])}>{t('deploy.clear')}</DropdownMenuItem>
               </>
             )}
           </DropdownMenuContent>
@@ -130,8 +135,8 @@ export function DeploymentsTable({ deployments, now, showProject = false }: { de
         ))}
         {rows.length === 0 && (
           <div className="px-4 py-14 text-center">
-            <p className="text-sm font-medium">No deployments match</p>
-            <p className="mt-1 text-sm text-muted-foreground">Search by part of an id, or show every status and environment.</p>
+            <p className="text-sm font-medium">{t('deploy.noMatchingDeployments')}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{t('deploy.noMatchingDeploymentsHelp')}</p>
             <Button
               variant="outline"
               size="sm"
@@ -142,7 +147,7 @@ export function DeploymentsTable({ deployments, now, showProject = false }: { de
                 setTarget('all')
               }}
             >
-              Clear filters
+              {t('deploy.clearFilters')}
             </Button>
           </div>
         )}
@@ -166,6 +171,7 @@ function Row({
   move: DeploymentAction | null
   act: (kind: DeploymentAction, d: Deployment) => void
 }) {
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const took = d.readyAt ? d.readyAt - d.createdAt : d.status === 'building' ? now - d.createdAt : null
   const open = () => navigate({ to: '/projects/$project/deployments/$id', params: { project: d.project, id: d.id } })
@@ -188,15 +194,15 @@ function Row({
             <span className={cn('font-mono text-xs', showProject && 'font-normal text-muted-foreground')}>{d.id}</span>
           </Link>
           <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-            {d.target === 'production' ? 'Production' : 'Preview'}
+            {d.target === 'production' ? t('deploy.production') : t('deploy.preview')}
             {d.current && (
               <Tag tone="signal" className="h-5 px-1.5">
-                Current
+                {t('deploy.current')}
               </Tag>
             )}
             {d.staged && (
-              <Tag tone="warning" className="h-5 px-1.5" title="Published without its domains: Promote puts it live">
-                Staged
+              <Tag tone="warning" className="h-5 px-1.5" title={t('deploy.stagedTooltip')}>
+                {t('deploy.staged')}
               </Tag>
             )}
           </div>
@@ -221,10 +227,10 @@ function Row({
               <span className="font-mono">{d.git.sha}</span>
               {d.redeployOf ? (
                 <span className="shrink-0 whitespace-nowrap">
-                  · Redeploy of <span className="font-mono text-signal-ink">{d.redeployOf}</span>
+                  · <Trans t={t} i18nKey="deploy.redeployOf" values={{ id: d.redeployOf }} components={{ id: <span className="font-mono text-signal-ink" /> }} />
                 </span>
               ) : (
-                d.deployHook && <span className="min-w-0 truncate">· {madeBy(d)}</span>
+                d.deployHook && <span className="min-w-0 truncate">· {madeBy(d, t)}</span>
               )}
             </p>
           </>
@@ -241,10 +247,10 @@ function Row({
                 <span className="truncate">
                   {d.redeployOf ? (
                     <>
-                      Redeploy of <span className="font-mono text-signal-ink">{d.redeployOf}</span>
+                      <Trans t={t} i18nKey="deploy.redeployOf" values={{ id: d.redeployOf }} components={{ id: <span className="font-mono text-signal-ink" /> }} />
                     </>
                   ) : (
-                    madeBy(d)
+                    madeBy(d, t)
                   )}
                 </span>
               </p>
@@ -260,7 +266,7 @@ function Row({
             )}
           </>
         )}
-        {d.error && <p className="mt-1 truncate text-xs text-error">{d.error}</p>}
+        {d.error && <p className="mt-1 truncate text-xs text-error">{localizeError(d.error, i18n.language)}</p>}
       </div>
 
       <div className="flex flex-col items-end gap-1 text-xs text-muted-foreground md:flex-row md:items-center md:justify-end md:gap-2">
@@ -269,8 +275,8 @@ function Row({
         </span>
         {/* The time ends where the avatar starts, and the avatar sits at the row's edge: every row's lines up, whatever the time says. */}
         <span className="flex items-center justify-end gap-2">
-          <span className="tnum truncate text-right whitespace-nowrap" title={dateTime(d.createdAt)}>
-            {ago(d.createdAt, now)}
+          <span className="tnum truncate text-right whitespace-nowrap" title={dateTime(d.createdAt, i18n.language)}>
+            {ago(d.createdAt, now, i18n.language)}
           </span>
           {d.creator ? <PersonAvatar handle={d.creator} /> : <span className="size-5 shrink-0" aria-hidden />}
         </span>
@@ -279,28 +285,28 @@ function Row({
       <div className="relative z-10">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`Actions for ${d.id}`}>
+            <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={t('deploy.actionsFor', { name: d.id })}>
               <Ellipsis />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52">
-            <DropdownMenuItem onSelect={open}>Inspect deployment</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => window.open(`https://${d.url}`, '_blank', 'noopener,noreferrer')}>Visit</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => navigator.clipboard?.writeText(`https://${d.url}`)}>Copy URL</DropdownMenuItem>
+            <DropdownMenuItem onSelect={open}>{t('deploy.inspectDeployment')}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => window.open(`https://${d.url}`, '_blank', 'noopener,noreferrer')}>{t('projects.visit')}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => copyText(`https://${d.url}`, t)}>{t('deploy.copyUrl')}</DropdownMenuItem>
             <DropdownMenuSeparator />
-            {move === 'promote' && <DropdownMenuItem onSelect={() => act('promote', d)}>Promote to production</DropdownMenuItem>}
-            {move === 'rollback' && <DropdownMenuItem onSelect={() => act('rollback', d)}>Instant rollback</DropdownMenuItem>}
+            {move === 'promote' && <DropdownMenuItem onSelect={() => act('promote', d)}>{t('deploy.promoteProduction')}</DropdownMenuItem>}
+            {move === 'rollback' && <DropdownMenuItem onSelect={() => act('rollback', d)}>{t('deploy.rollback')}</DropdownMenuItem>}
             <DropdownMenuItem disabled={d.status !== 'ready'} onSelect={() => act('redeploy', d)}>
-              Redeploy
+              {t('deploy.redeploy')}
             </DropdownMenuItem>
             {d.remote && (d.status === 'building' || d.status === 'queued') && (
               <DropdownMenuItem variant="destructive" onSelect={() => act('cancel', d)}>
-                Cancel deployment
+                {t('deploy.cancelDeployment')}
               </DropdownMenuItem>
             )}
             {deletable(d) && (
               <DropdownMenuItem variant="destructive" onSelect={() => act('delete', d)}>
-                Delete
+                {t('deploy.delete')}
               </DropdownMenuItem>
             )}
           </DropdownMenuContent>

@@ -1,3 +1,4 @@
+import { copyText } from '#/lib/clipboard'
 import { useTranslation } from 'react-i18next'
 import { useState, type ReactNode } from 'react'
 import { Check, Copy } from 'lucide-react'
@@ -227,7 +228,7 @@ export function Copyable({ text, display, className, mono = true }: { text: stri
         type="button"
         aria-label={t('common.copy', { text })}
         onClick={() => {
-          navigator.clipboard?.writeText(text).then(() => {
+          copyText(text, t, () => {
             setDone(true)
             setTimeout(() => setDone(false), 1200)
           })
@@ -242,9 +243,10 @@ export function Copyable({ text, display, className, mono = true }: { text: stri
 
 /** Beside a control that doesn't work yet, which is disabled: it comes in a later release. */
 export function Soon({ className }: { className?: string }) {
+  const { t } = useTranslation()
   return (
-    <Tag className={cn('h-5 px-1.5 text-2xs', className)} title="Not available yet">
-      Soon
+    <Tag className={cn('h-5 px-1.5 text-2xs', className)} title={t('shared.notYet')}>
+      {t('shared.soon')}
     </Tag>
   )
 }
@@ -264,13 +266,14 @@ export function Page({ children, className, wide }: { children: ReactNode; class
 
 /** A 404 inside the app: for an address, a project or a deployment that isn't there. */
 export function NotFoundPage() {
+  const { t } = useTranslation()
   return (
     <div className="mx-auto flex max-w-md flex-col items-center px-6 py-28 text-center">
       <p className="display text-5xl text-subtle">404</p>
-      <h1 className="mt-3 text-xl font-semibold">This page doesn't exist</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Check the address, or find the project with ⌘K.</p>
+      <h1 className="mt-3 text-xl font-semibold">{t('shared.missing')}</h1>
+      <p className="mt-2 text-sm text-muted-foreground">{t('shared.check')}</p>
       <a href="/" className="mt-6 inline-flex h-9 items-center rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/88">
-        Back to projects
+        {t('shared.back')}
       </a>
     </div>
   )

@@ -7,6 +7,10 @@
  * -settings.tsx; what they read is lib/firewall.ts.
  */
 
+import { failed } from './staged'
+import type { TFunction } from 'i18next'
+import { localizeError } from '#/i18n/errors'
+import { useTranslation } from 'react-i18next'
 import { useState, type ReactNode } from 'react'
 import { Link, useHydrated } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '#/lib/react-query'
@@ -15,7 +19,7 @@ import { toast } from 'sonner'
 
 import { askFirewall, q } from '#/lib/api'
 import { ACTION_META, FW_RANGES, type FwChange, type FwRange, type FwStaged, type Mitigations, type TrafficAction, untilSeconds } from '#/lib/firewall'
-import { dateTime, until, useNow } from '#/lib/format'
+import { dateTime, useNow } from '#/lib/format'
 import { changesProjects, membersOnly, useRole } from '#/lib/roles'
 import { cn } from '#/lib/utils'
 import { Button } from '#/components/ui/button'
@@ -23,39 +27,39 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Tooltip, TooltipContent, TooltipTrigger } from '#/components/ui/tooltip'
 import type { FirewallOp } from '#/server/control'
 import { Segmented, Tag } from './common'
-import { failed } from './staged'
 
-export const FIREWALL_DESCRIPTION = 'Every request is checked here before it reaches your deployment.'
+export const FIREWALL_DESCRIPTION = 'fire.firewallDescription'
 
 const TABS = [
-  { to: '/projects/$project/firewall', label: 'Overview', exact: true },
-  { to: '/projects/$project/firewall/traffic', label: 'Traffic', exact: false },
-  { to: '/projects/$project/firewall/blocked', label: 'Blocked', exact: false },
-  { to: '/projects/$project/firewall/ddos', label: 'DDoS', exact: false },
-  { to: '/projects/$project/firewall/settings', label: 'Rule Settings', exact: false },
+  { to: '/projects/$project/firewall', label: 'nav.overview', exact: true },
+  { to: '/projects/$project/firewall/traffic', label: 'fire.traffic', exact: false },
+  { to: '/projects/$project/firewall/blocked', label: 'fire.blocked', exact: false },
+  { to: '/projects/$project/firewall/ddos', label: 'fire.ddos', exact: false },
+  { to: '/projects/$project/firewall/settings', label: 'fire.ruleSettings', exact: false },
 ] as const
 
 /** The section's tabs, as links that keep the chosen window. */
 export function FirewallTabs({ project, range, pending }: { project: string; range?: FwRange; pending?: number }) {
+  const { t } = useTranslation()
   const hydrated = useHydrated()
   return (
-    <nav aria-label="Firewall" className="scroll-thin -mx-1 mb-7 flex gap-1 overflow-x-auto border-b px-1">
-      {TABS.map((t) => (
+    <nav aria-label={t('nav.firewall')} className="scroll-thin -mx-1 mb-7 flex gap-1 overflow-x-auto border-b px-1">
+      {TABS.map((tab) => (
         <Link
-          key={t.to}
-          to={t.to}
+          key={tab.to}
+          to={tab.to}
           params={{ project }}
           search={range ? { range } : {}}
-          activeOptions={{ exact: t.exact, includeSearch: false }}
+          activeOptions={{ exact: tab.exact, includeSearch: false }}
           className={cn(
             'relative -mb-px inline-flex h-10 shrink-0 items-center gap-1.5 rounded-t-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground',
             'after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-signal after:opacity-0 after:transition-opacity',
             'data-[status=active]:text-foreground data-[status=active]:after:opacity-100',
           )}
         >
-          {t.label}
-          {t.to === '/projects/$project/firewall/settings' && hydrated && pending ? (
-            <span className="tnum inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-warning-soft px-1 text-2xs font-semibold text-warning" title={`${pending} unpublished`}>
+          {t(tab.label)}
+          {tab.to === '/projects/$project/firewall/settings' && hydrated && pending ? (
+            <span className="tnum inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-warning-soft px-1 text-2xs font-semibold text-warning" title={t('fire.unpublishedBadge', { count: pending })}>
               {pending}
             </span>
           ) : null}
@@ -79,12 +83,13 @@ export function FirewallTabHeader({ title, description, actions }: { title?: Rea
 }
 
 export function RangePicker({ value, onChange }: { value: FwRange; onChange: (r: FwRange) => void }) {
+  const { t } = useTranslation()
   return (
     <Segmented
-      label="Time window"
+      label={t('fire.timeWindow')}
       value={value}
       onChange={onChange}
-      options={(Object.keys(FW_RANGES) as FwRange[]).map((r) => ({ value: r, label: FW_RANGES[r].short, title: FW_RANGES[r].label }))}
+      options={(Object.keys(FW_RANGES) as FwRange[]).map((r) => ({ value: r, label: t(FW_RANGES[r].short), title: t(FW_RANGES[r].label) }))}
     />
   )
 }
@@ -96,10 +101,11 @@ export function Lamp({ action, className }: { action: TrafficAction; className?:
 
 /** An action as a small label, its lamp first. */
 export function ActionTag({ action, suffix, className }: { action: TrafficAction; suffix?: ReactNode; className?: string }) {
+  const { t } = useTranslation()
   return (
-    <Tag className={cn('gap-1.5', className)} title={ACTION_META[action].about}>
+    <Tag className={cn('gap-1.5', className)} title={t(ACTION_META[action].about)}>
       <Lamp action={action} />
-      {ACTION_META[action].label}
+      {t(ACTION_META[action].label)}
       {suffix}
     </Tag>
   )
@@ -118,12 +124,13 @@ export function DoesTag({ action, label, suffix, className }: { action: TrafficA
 
 /** A panel's message when its data can't be read: what's wrong, said once. */
 export function Unavailable({ error, className, compact }: { error: unknown; className?: string; compact?: boolean }) {
+  const { t, i18n } = useTranslation()
   return (
     <p className={cn('flex items-start gap-2 text-sm text-muted-foreground', compact ? 'px-4 py-5' : 'px-5 py-8', className)}>
       <CircleAlert className="mt-0.5 size-4 shrink-0 text-subtle" />
       <span>
-        <span className="font-medium text-foreground">Unavailable. </span>
-        {error instanceof Error ? error.message : String(error)}
+        <span className="font-medium text-foreground">{t('fire.unavailable')} </span>
+        {firewallError(error, i18n.language)}
       </span>
     </p>
   )
@@ -135,6 +142,7 @@ export function Unavailable({ error, className, compact }: { error: unknown; cla
  * when the caller shows the refusal itself and gets it as an error).
  */
 export function useFirewallChange(project: string) {
+  const { i18n } = useTranslation()
   const client = useQueryClient()
   async function ask<T>(request: FirewallOp, failure: string, opts: { quiet?: boolean } = {}): Promise<T | null> {
     try {
@@ -143,7 +151,7 @@ export function useFirewallChange(project: string) {
       return result
     } catch (e) {
       if (opts.quiet) throw e
-      failed(failure, e)
+      failed(failure, e, i18n.language)
       return null
     }
   }
@@ -155,37 +163,39 @@ export function useFirewallChange(project: string) {
 }
 
 /** Toast that a change is staged, with the way to publish it. */
-export function stagedToast(title: string, project: string, navigate: (o: { to: '/projects/$project/firewall/settings'; params: { project: string } }) => void) {
+export function stagedToast(t: TFunction, title: string, project: string, navigate: (o: { to: '/projects/$project/firewall/settings'; params: { project: string } }) => void) {
   toast.success(title, {
-    description: 'Staged: nothing changes for visitors until it’s published.',
-    action: { label: 'Review', onClick: () => navigate({ to: '/projects/$project/firewall/settings', params: { project } }) },
+    description: t('fire.stagedNoEffect'),
+    action: { label: t('fire.review'), onClick: () => navigate({ to: '/projects/$project/firewall/settings', params: { project } }) },
   })
 }
 
 /** "3 unpublished changes". */
-export const pendingText = (n: number) => `${n} unpublished change${n === 1 ? '' : 's'}`
+export const pendingText = (t: TFunction, count: number) => t('fire.unpublishedChanges', { count })
 
 /** A change in a few words: "Added rule Login attempts". */
-export function changeText(c: FwChange) {
-  const what = c.kind === 'rule' ? 'rule' : c.kind === 'ip' ? 'IP block' : c.kind === 'list' ? 'list' : c.kind === 'group' ? 'group' : 'custom rules'
+export function changeText(c: FwChange, t: TFunction) {
+  const what = c.kind === 'rule' ? t('fire.changeKindRule') : c.kind === 'ip' ? t('fire.ipBlock') : c.kind === 'list' ? t('fire.changeKindList') : c.kind === 'group' ? t('fire.changeKindGroup') : t('fire.changeKindCustomRules')
   switch (c.change) {
     case 'on':
-      return 'Turned custom rules on'
+      return t('fire.customRulesTurnedOn')
     case 'off':
-      return 'Turned custom rules off'
+      return t('fire.customRulesTurnedOff')
     case 'moved':
-      return `Moved rule ${c.label} from ${c.from} to ${c.to}`
+      return t('fire.movedRuleBetweenPositions', { name: c.label, from: c.from, to: c.to })
     default:
-      return `${c.change[0].toUpperCase()}${c.change.slice(1)} ${what} ${(c.label ?? c.id ?? '').replace(/ on \*$/, ' on every host')}`.trim()
+      return t(c.change === 'added' ? 'fire.changeAdded' : c.change === 'removed' ? 'fire.changeRemoved' : 'fire.changeChanged', {
+        kind: what, name: (c.label ?? c.id ?? '').replace(/ on \*$/, t('fire.onEveryHostSuffix')),
+      }).trim()
   }
 }
 
 /* ── attack mode ─────────────────────────────────────────────── */
 
 const LENGTHS = [
-  { value: '1h', label: '1 hour' },
-  { value: '6h', label: '6 hours' },
-  { value: '24h', label: '24 hours' },
+  { value: '1h', label: 'fire.oneHour' },
+  { value: '6h', label: 'fire.sixHours' },
+  { value: '24h', label: 'fire.twentyFourHours' },
 ] as const
 type Length = (typeof LENGTHS)[number]['value']
 
@@ -203,6 +213,7 @@ export function useAttackMode(project: string) {
 
 /** On the page header: attack mode's state, and the way to turn it on or off. */
 export function AttackModeButton({ project }: { project: string }) {
+  const { t, i18n } = useTranslation()
   const { data, on, end, now } = useAttackMode(project)
   const [open, setOpen] = useState(false)
   if (!data) return null
@@ -213,11 +224,11 @@ export function AttackModeButton({ project }: { project: string }) {
         size="sm"
         className={cn(on && 'border-warning/40 bg-warning-soft text-warning hover:bg-warning-soft hover:text-warning')}
         onClick={() => setOpen(true)}
-        title={on && end ? `On until ${dateTime(end)}` : 'Challenge every visitor while you’re under attack'}
+        title={on && end ? t('fire.onUntilDate', { time: dateTime(end, i18n.language) }) : t('fire.attackButtonHint')}
       >
         {on ? <ShieldAlert /> : <ShieldCheck />}
-        Attack mode
-        <span className={cn('font-normal', on ? 'text-warning' : 'text-muted-foreground')}>{on && end ? until(end, now).replace(/^in /, '') + ' left' : 'Off'}</span>
+        {t('fire.attackMode')}
+        <span className={cn('font-normal', on ? 'text-warning' : 'text-muted-foreground')}>{on && end ? t('fire.remaining', { duration: remainingTime(end, now, t) }) : t('fire.off')}</span>
       </Button>
       {open && <AttackModeDialog project={project} onClose={() => setOpen(false)} />}
     </>
@@ -226,6 +237,7 @@ export function AttackModeButton({ project }: { project: string }) {
 
 /** Turn attack mode on for a while, or off. */
 export function AttackModeDialog({ project, onClose }: { project: string; onClose: () => void }) {
+  const { t, i18n } = useTranslation()
   const { data, on, end, now } = useAttackMode(project)
   const role = useRole()
   const may = changesProjects(role)
@@ -239,12 +251,12 @@ export function AttackModeDialog({ project, onClose }: { project: string; onClos
       const m = await askFirewall<Mitigations>(project, request)
       client.setQueryData(q.firewallMitigations(project).queryKey, { ...m, now: Date.now() })
       void client.invalidateQueries({ queryKey: ['firewall-traffic', project] })
-      toast.success(m.attack_mode ? 'Attack mode is on' : 'Attack mode is off', {
-        description: m.attack_mode ? `Until ${dateTime((m.attack_mode_until ?? 0) * 1000)}.` : undefined,
+      toast.success(m.attack_mode ? t('fire.attackModeOn') : t('fire.attackModeOff'), {
+        description: m.attack_mode ? t('fire.untilDatePeriod', { time: dateTime((m.attack_mode_until ?? 0) * 1000, i18n.language) }) : undefined,
       })
       onClose()
     } catch (e) {
-      failed(which === 'off' ? 'Attack mode wasn’t turned off' : 'Attack mode wasn’t turned on', e)
+      failed(which === 'off' ? t('fire.attackModeOffFailed') : t('fire.attackModeOnFailed'), e, i18n.language)
     } finally {
       setBusy(null)
     }
@@ -256,37 +268,39 @@ export function AttackModeDialog({ project, onClose }: { project: string; onClos
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {on ? <ShieldAlert className="size-5 text-warning" /> : <ShieldCheck className="size-5 text-muted-foreground" />}
-            Attack mode
+            {t('fire.attackMode')}
             <Tag tone={on ? 'warning' : 'plain'} className="ml-1">
-              {on ? 'On' : 'Off'}
+              {on ? t('fire.on') : t('fire.off')}
             </Tag>
           </DialogTitle>
-          <DialogDescription>Every visitor solves a browser challenge before reaching this project.</DialogDescription>
+          <DialogDescription>{t('fire.attackDialogHint')}</DialogDescription>
         </DialogHeader>
 
         {on && end && (
           <p className="rounded-xl border border-warning/30 bg-warning-soft px-3.5 py-2.5 text-sm">
-            On until <span className="font-medium">{dateTime(end)}</span> <span className="text-muted-foreground">({until(end, now).replace(/^in /, '')} left{data?.changed_by ? `, by ${data.changed_by}` : ''})</span>
+            {t(data?.changed_by ? 'fire.attackTimeChangedBy' : 'fire.attackTimeStatus', {
+              time: dateTime(end, i18n.language), duration: remainingTime(end, now, t), name: data?.changed_by,
+            })}
           </p>
         )}
 
         {may ? (
           <div className="grid gap-2">
-            <p className="text-xs font-medium text-muted-foreground">{on ? 'Keep it on, from now, for' : 'Turn on for'}</p>
-            <Segmented label="How long" value={length} onChange={setLength} options={LENGTHS.map((l) => ({ value: l.value, label: l.label }))} className="w-full [&>*]:flex-1" />
+            <p className="text-xs font-medium text-muted-foreground">{on ? t('fire.keepOnForHint') : t('fire.turnOnForHint')}</p>
+            <Segmented label={t('fire.howLong')} value={length} onChange={setLength} options={LENGTHS.map((l) => ({ value: l.value, label: t(l.label) }))} className="w-full [&>*]:flex-1" />
           </div>
         ) : (
-          role && <p className="text-sm text-muted-foreground">{membersOnly(role, 'turning attack mode on or off')}</p>
+          role && <p className="text-sm text-muted-foreground">{membersOnly(role, t('fire.turningAttackMode'), t)}</p>
         )}
 
         <ul className="grid gap-1.5 text-xs text-muted-foreground">
           <li className="flex gap-2">
             <CircleAlert className="mt-px size-3.5 shrink-0 text-warning" />
-            API clients and scripts can’t solve it: they get the challenge page instead of an answer.
+            {t('fire.attackChallengeClients')}
           </li>
           <li className="flex gap-2">
             <ShieldCheck className="mt-px size-3.5 shrink-0 text-success" />
-            Crons, verified search crawlers, Stripe and GitHub webhooks and system bypasses still get through.
+            {t('fire.attackExceptions')}
           </li>
         </ul>
 
@@ -294,16 +308,16 @@ export function AttackModeDialog({ project, onClose }: { project: string; onClos
           {on && may && (
             <Button variant="ghost" className="text-error hover:text-error sm:mr-auto" disabled={!!busy} onClick={() => void turn({ op: 'attack_mode', off: true }, 'off')}>
               {busy === 'off' && <Loader2 className="animate-spin" />}
-              Turn off
+              {t('fire.turnOff')}
             </Button>
           )}
           <Button variant="outline" onClick={onClose} disabled={!!busy}>
-            {may ? 'Cancel' : 'Close'}
+            {may ? t('fire.cancel') : t('fire.close')}
           </Button>
           {may && (
             <Button disabled={!!busy || !data} onClick={() => void turn({ op: 'attack_mode', duration: length }, 'on')}>
               {busy === 'on' && <Loader2 className="animate-spin" />}
-              {on ? `Keep on for ${LENGTHS.find((l) => l.value === length)!.label}` : `Turn on for ${LENGTHS.find((l) => l.value === length)!.label}`}
+              {on ? t('fire.keepOnFor', { duration: t(LENGTHS.find((l) => l.value === length)!.label) }) : t('fire.turnOnFor', { duration: t(LENGTHS.find((l) => l.value === length)!.label) })}
             </Button>
           )}
         </DialogFooter>
@@ -313,15 +327,37 @@ export function AttackModeDialog({ project, onClose }: { project: string; onClos
 }
 
 /** A small ⓘ that says more on hover: the explanation a heading would otherwise carry. */
-export function InfoTip({ children, className, label = 'More about this' }: { children: ReactNode; className?: string; label?: string }) {
+export function InfoTip({ children, className, label }: { children: ReactNode; className?: string; label?: string }) {
+  const { t } = useTranslation()
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button type="button" aria-label={label} className={cn('inline-flex size-5 shrink-0 items-center justify-center rounded-full text-subtle transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50', className)}>
+        <button type="button" aria-label={label ?? t('fire.moreAboutThis')} className={cn('inline-flex size-5 shrink-0 items-center justify-center rounded-full text-subtle transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50', className)}>
           <Info className="size-3.5" />
         </button>
       </TooltipTrigger>
       <TooltipContent className="block max-w-72 text-left leading-relaxed">{children}</TooltipContent>
     </Tooltip>
   )
+}
+
+
+export function firewallError(error: unknown, language: string) {
+  return localizeError(error instanceof Error ? error.message : String(error), language)
+}
+
+
+
+export function remainingTime(end: number, now: number, t: TFunction) {
+  const seconds = Math.max(0, Math.round((end - now) / 1000))
+  if (seconds < 60) return t('fire.durationSeconds', { count: seconds })
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return t('fire.durationMinutes', { count: minutes })
+  const hours = Math.floor(minutes / 60)
+  const days = Math.floor(hours / 24)
+  const first = days ? t('fire.durationDays', { count: days }) : t('fire.durationHours', { count: hours })
+  const rest = days ? hours % 24 : minutes % 60
+  if (!rest) return first
+  const second = t(days ? 'fire.durationHours' : 'fire.durationMinutes', { count: rest })
+  return t('fire.durationParts', { first, second })
 }

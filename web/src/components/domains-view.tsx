@@ -1,3 +1,6 @@
+import { localizeError } from '#/i18n/errors'
+import { Trans, useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 /*
  * Domains: whether each one's live DNS points here (its configuration), its
  * certificate, shown apart and quietly, and the records to set when something
@@ -74,11 +77,12 @@ function pollEvery(domains: Domain[]) {
  * with its certificate being generated, or done.
  */
 function ConfigTag({ d, short }: { d: Domain; short?: boolean }) {
+  const { t } = useTranslation()
   if (d.config === 'checking') {
     return (
       <Tag>
         <Loader2 className="animate-spin" />
-        {short ? 'Checking' : 'Checking DNS…'}
+        {short ? t('routing.checking') : t('routing.checkingDns')}
       </Tag>
     )
   }
@@ -86,7 +90,7 @@ function ConfigTag({ d, short }: { d: Domain; short?: boolean }) {
     return (
       <Tag tone="error">
         <CircleAlert />
-        {short ? 'Invalid' : 'Invalid configuration'}
+        {short ? t('routing.invalid') : t('routing.invalidConfig')}
       </Tag>
     )
   }
@@ -94,54 +98,58 @@ function ConfigTag({ d, short }: { d: Domain; short?: boolean }) {
     return (
       <Tag tone="signal">
         <Loader2 className="animate-spin" />
-        {short ? 'Certificate…' : 'Getting certificate…'}
+        {short ? t('routing.certificateShort') : t('routing.getCertificate')}
       </Tag>
     )
   }
   return (
     <Tag tone="success">
       <CircleCheck />
-      {short ? 'Valid' : 'Valid configuration'}
+      {short ? t('routing.valid') : t('routing.validConfig')}
     </Tag>
   )
 }
 
 /** The certificate, quietly: a few words beside the domain, its details on hover. */
 function CertNote({ d, now }: { d: Domain; now: number }) {
+  const { t, i18n } = useTranslation()
   // The router looks every `every` seconds but rewrites its status only when something changes.
-  const looked = d.check
-    ? d.check.every
-      ? `Checked every ${d.check.every < 60 ? `${d.check.every} s` : `${Math.round(d.check.every / 60)} min`}`
-      : `Checked ${ago(d.check.at, now)}${d.check.next && d.check.next > now ? `, next ${dateTime(d.check.next)}` : ''}`
+  const check = d.check
+  const pulse = check?.every
+  const units = (value: number, unit: 'second' | 'minute') => new Intl.NumberFormat(i18n.language, { style: 'unit', unit }).format(value)
+  const looked = check
+    ? pulse
+      ? t('routing.checkedEvery', { duration: pulse < 60 ? units(pulse, 'second') : units(Math.round(pulse / 60), 'minute') })
+      : t(check.next && check.next > now ? 'routing.checkedNext' : 'routing.checkedAgo', { time: ago(check.at, now, i18n.language), next: check.next ? dateTime(check.next, i18n.language) : '' })
     : undefined
-  const about = [d.cert ? `${d.cert.issuer}, until ${dateTime(d.cert.expiresAt)}` : undefined, looked].filter(Boolean).join('. ') || undefined
+  const about = [d.cert ? t('routing.certIssuer', { issuer: d.cert.issuer, date: dateTime(d.cert.expiresAt, i18n.language) }) : undefined, looked].filter(Boolean).join(' · ') || undefined
   switch (d.certificate) {
     case 'issued':
       return (
         <span className="inline-flex items-center gap-1" title={about}>
           <ShieldCheck className="size-3.5" />
-          {d.cert ? `Certificate until ${day(d.cert.expiresAt)}` : 'Certificate issued'}
+          {d.cert ? t('routing.certUntil', { date: day(d.cert.expiresAt, i18n.language) }) : t('routing.certificateIssued')}
         </span>
       )
     case 'pending':
       return (
         <span className="inline-flex items-center gap-1" title={about}>
           <Loader2 className="size-3.5 animate-spin" />
-          Certificate pending
+          {t('routing.certificatePending')}
         </span>
       )
     case 'renewal-failed':
       return (
         <span className="inline-flex items-center gap-1 font-medium text-error" title={about}>
           <ShieldAlert className="size-3.5" />
-          Renewal failed{d.cert ? `, expires ${day(d.cert.expiresAt)}` : ''}
+          {d.cert ? t('routing.renewalFailedExpiry', { date: day(d.cert.expiresAt, i18n.language) }) : t('routing.renewalFailed')}
         </span>
       )
     case 'none':
       return (
         <span className="inline-flex items-center gap-1" title={about}>
           <ShieldOff className="size-3.5" />
-          No certificate yet
+          {t('routing.noCertificate')}
         </span>
       )
   }
@@ -149,12 +157,13 @@ function CertNote({ d, now }: { d: Domain; now: number }) {
 
 /** What a domain does, in a few words. */
 function ModeLine({ d }: { d: Domain }) {
+  const { t } = useTranslation()
   const m = d.mode
   if (m.kind === 'redirect') {
     return (
       <span className="inline-flex min-w-0 items-center gap-1">
         <CornerDownRight className="size-3.5 shrink-0" />
-        Redirects to <span className="truncate font-medium text-foreground">{m.to}</span>
+        <Trans i18nKey="routing.domainRedirectRich" components={{ domain: <span className="truncate font-medium text-foreground" /> }} values={{ domain: m.to }} />
         <span className="tnum">({m.status})</span>
       </span>
     )
@@ -164,15 +173,15 @@ function ModeLine({ d }: { d: Domain }) {
       {m.kind === 'branch' ? <GitBranch className="size-3.5 shrink-0" /> : <Globe className="size-3.5 shrink-0" />}
       {m.kind === 'branch' ? (
         <>
-          Branch <span className="truncate font-mono text-foreground">{m.branch}</span>
+          <Trans i18nKey="routing.domainBranchRich" components={{ branch: <span className="truncate font-mono text-foreground" /> }} values={{ name: m.branch }} />
         </>
       ) : d.kind === 'forkrail' ? (
-        'Built in'
+        t('routing.builtIn')
       ) : (
-        'Production'
+        t('routing.production')
       )}
       {/* Its project has only previews so far: nothing answers here until one goes to production. */}
-      {m.kind === 'production' && !d.serves && <span className="whitespace-nowrap text-subtle">· no production deployment yet</span>}
+      {m.kind === 'production' && !d.serves && <span className="whitespace-nowrap text-subtle">· {t('routing.noProductionDeployment')}</span>}
     </span>
   )
 }
@@ -190,6 +199,7 @@ type Actions = {
 }
 
 export function DomainsView({ project }: { project?: string }) {
+  const { t } = useTranslation()
   const { data: answered } = useSuspenseQuery({
     ...q.domains(project),
     refetchInterval: (query) => pollEvery(withChanges(query.state.data?.domains ?? [], project)),
@@ -209,9 +219,9 @@ export function DomainsView({ project }: { project?: string }) {
 
   const check = async (d: Domain) => {
     setAsking(d.name)
-    const r = await change({ op: 'check', domain: d.name }, `${d.name} wasn't checked`)
+    const r = await change({ op: 'check', domain: d.name }, t('routing.domainCheckFailed', { domain: d.name }))
     setAsking(null)
-    if (r) toast.success(`Checking ${d.name}`, { description: 'Its DNS and certificate, within seconds.' })
+    if (r) toast.success(t('routing.domainChecking', { domain: d.name }), { description: t('routing.dnsCheckStarted') })
   }
   const actions: Actions = { may, mayCheck, asking, check, edit: setEditing, remove: setRemoving }
 
@@ -225,18 +235,18 @@ export function DomainsView({ project }: { project?: string }) {
   return (
     <>
       <PageHeader
-        title="Domains"
-        description={project ? 'Production, a branch or a redirect, on your own domains.' : 'Every domain across your projects.'}
+        title={t('nav.domains')}
+        description={project ? t('routing.projectDomainsIntro') : t('routing.teamDomainsIntro')}
         actions={
           may && (
             <Button onClick={() => setAdding(true)}>
               <Plus />
-              Add domain
+              {t('routing.addDomain')}
             </Button>
           )
         }
       />
-      {!may && role && <p className="-mt-4 mb-6 max-w-2xl text-xs text-muted-foreground">{membersOnly(role, 'adding and changing domains')}</p>}
+      {!may && role && <p className="-mt-4 mb-6 max-w-2xl text-xs text-muted-foreground">{membersOnly(role, t('routing.changeDomains'), t)}</p>}
       {project ? (
         <ProjectDomains project={project} domains={data.domains} now={now} actions={actions} lit={lit} onAdd={() => setAdding(true)} />
       ) : (
@@ -250,6 +260,7 @@ export function DomainsView({ project }: { project?: string }) {
 }
 
 function ProjectDomains({ project, domains, now, actions, lit, onAdd }: { project: string; domains: Domain[]; now: number; actions: Actions; lit: string; onAdd: () => void }) {
+  const { t } = useTranslation()
   const custom = domains.filter((d) => d.kind === 'custom')
   return (
     <div className="flex flex-col gap-4">
@@ -258,14 +269,14 @@ function ProjectDomains({ project, domains, now, actions, lit, onAdd }: { projec
           <span className="flex size-10 items-center justify-center rounded-full bg-signal-soft text-signal-ink">
             <Globe className="size-5" />
           </span>
-          <p className="mt-4 text-base font-semibold">No custom domains yet</p>
+          <p className="mt-4 text-base font-semibold">{t('routing.noCustomDomains')}</p>
           <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
-            Serve <ProjectName id={project} /> on example.com, api.example.com or *.example.com.
+            <Trans i18nKey="routing.serveCustomDomain" components={{ project: <ProjectName id={project} /> }} />
           </p>
           {actions.may && (
             <Button className="mt-5" variant="outline" onClick={onAdd}>
               <Plus />
-              Add domain
+              {t('routing.addDomain')}
             </Button>
           )}
         </div>
@@ -280,6 +291,7 @@ function ProjectDomains({ project, domains, now, actions, lit, onAdd }: { projec
 type Filter = 'all' | 'attention'
 
 function TeamDomains({ domains, now, actions }: { domains: Domain[]; now: number; actions: Actions }) {
+  const { t, i18n } = useTranslation()
   const [text, setText] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const attention = domains.filter((d) => !done(d) || d.certificate === 'renewal-failed')
@@ -294,15 +306,15 @@ function TeamDomains({ domains, now, actions }: { domains: Domain[]; now: number
           <InputGroupAddon>
             <Search />
           </InputGroupAddon>
-          <InputGroupInput value={text} onChange={(e) => setText(e.target.value)} placeholder="Search domains…" aria-label="Search domains" />
+          <InputGroupInput value={text} onChange={(e) => setText(e.target.value)} placeholder={t('routing.searchDomainsPlaceholder')} aria-label={t('routing.searchDomains')} />
         </InputGroup>
         <Segmented
-          label="Which domains"
+          label={t('routing.whichDomains')}
           value={filter}
           onChange={setFilter}
           options={[
-            { value: 'all', label: 'All', count: domains.length },
-            { value: 'attention', label: 'Needs a look', count: attention.length },
+            { value: 'all', label: t('routing.all'), count: domains.length },
+            { value: 'attention', label: t('routing.needsAttention'), count: attention.length },
           ]}
         />
       </div>
@@ -310,12 +322,12 @@ function TeamDomains({ domains, now, actions }: { domains: Domain[]; now: number
         <table className="w-full min-w-[860px] text-left text-sm">
           <thead>
             <tr className="border-b text-xs text-muted-foreground">
-              <th className="py-2.5 pr-3 pl-5 font-medium">Domain</th>
-              <th className="px-3 py-2.5 font-medium">Project</th>
-              <th className="px-3 py-2.5 font-medium">Configuration</th>
-              <th className="px-3 py-2.5 font-medium">Does</th>
-              <th className="px-3 py-2.5 font-medium">Certificate</th>
-              <th className="px-3 py-2.5 font-medium">Added</th>
+              <th className="py-2.5 pr-3 pl-5 font-medium">{t('nav.domain')}</th>
+              <th className="px-3 py-2.5 font-medium">{t('routing.project')}</th>
+              <th className="px-3 py-2.5 font-medium">{t('routing.configuration')}</th>
+              <th className="px-3 py-2.5 font-medium">{t('routing.effect')}</th>
+              <th className="px-3 py-2.5 font-medium">{t('routing.certificate')}</th>
+              <th className="px-3 py-2.5 font-medium">{t('routing.added')}</th>
               <th className="w-10 px-2 py-2.5" />
             </tr>
           </thead>
@@ -328,7 +340,7 @@ function TeamDomains({ domains, now, actions }: { domains: Domain[]; now: number
                       {d.name}
                     </Link>
                     {!d.wildcard && (
-                      <a href={`https://${d.name}`} target="_blank" rel="noreferrer" aria-label={`Visit ${d.name}`} className="shrink-0 text-subtle hover:text-foreground">
+                      <a href={`https://${d.name}`} target="_blank" rel="noreferrer" aria-label={t('routing.visitDomain', { domain: d.name })} className="shrink-0 text-subtle hover:text-foreground">
                         <ArrowUpRight className="size-3.5" />
                       </a>
                     )}
@@ -346,8 +358,8 @@ function TeamDomains({ domains, now, actions }: { domains: Domain[]; now: number
                 <td className="max-w-[220px] px-3 py-2.5 text-xs text-muted-foreground">
                   <ModeLine d={d} />
                 </td>
-                <td className="px-3 py-2.5 text-xs text-muted-foreground">{d.kind === 'custom' ? <CertNote d={d} now={now} /> : 'Wildcard certificate'}</td>
-                <td className="px-3 py-2.5 text-xs text-muted-foreground">{d.addedAt ? ago(d.addedAt, now) : '—'}</td>
+                <td className="px-3 py-2.5 text-xs text-muted-foreground">{d.kind === 'custom' ? <CertNote d={d} now={now} /> : t('routing.wildcardCertificate')}</td>
+                <td className="px-3 py-2.5 text-xs text-muted-foreground">{d.addedAt ? ago(d.addedAt, now, i18n.language) : '—'}</td>
                 <td className="px-2 py-2.5">
                   <DomainMenu d={d} actions={actions} />
                 </td>
@@ -357,7 +369,7 @@ function TeamDomains({ domains, now, actions }: { domains: Domain[]; now: number
         </table>
         {rows.length === 0 && (
           <p className="px-4 py-12 text-center text-sm text-muted-foreground">
-            {text ? `No domain matches “${text}”.` : filter === 'attention' ? 'Every domain is set up.' : 'No domains yet.'}
+            {text ? t('routing.domainNotFound', { query: text }) : filter === 'attention' ? t('routing.allDomainsReady') : t('routing.noDomains')}
           </p>
         )}
       </div>
@@ -368,29 +380,30 @@ function TeamDomains({ domains, now, actions }: { domains: Domain[]; now: number
 /* ── one domain ──────────────────────────────────────────────── */
 
 function DomainMenu({ d, actions }: { d: Domain; actions: Actions }) {
+  const { t } = useTranslation()
   const custom = d.kind === 'custom'
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`Actions for ${d.name}`}>
+        <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={t('routing.itemActions', { name: d.name })}>
           <Ellipsis />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
         <DropdownMenuItem disabled={d.wildcard} onSelect={() => window.open(`https://${d.name}`, '_blank', 'noopener')}>
-          Visit <ArrowUpRight className="ml-auto" />
+          {t('routing.visit')} <ArrowUpRight className="ml-auto" />
         </DropdownMenuItem>
         {custom && actions.mayCheck && (
           <DropdownMenuItem disabled={actions.asking === d.name} onSelect={() => actions.check(d)}>
-            Check again <RefreshCw className="ml-auto" />
+            {t('routing.checkAgain')} <RefreshCw className="ml-auto" />
           </DropdownMenuItem>
         )}
         {custom && actions.may && (
           <>
-            <DropdownMenuItem onSelect={() => actions.edit(d)}>Edit</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => actions.edit(d)}>{t('routing.edit')}</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onSelect={() => actions.remove(d)}>
-              Remove
+              {t('routing.remove')}
             </DropdownMenuItem>
           </>
         )}
@@ -400,6 +413,7 @@ function DomainMenu({ d, actions }: { d: Domain; actions: Actions }) {
 }
 
 function DomainCard({ d, now, actions, lit }: { d: Domain; now: number; actions: Actions; lit: boolean }) {
+  const { t, i18n } = useTranslation()
   const busy = checking(d, now) || actions.asking === d.name
   const custom = d.kind === 'custom'
   return (
@@ -417,17 +431,17 @@ function DomainCard({ d, now, actions, lit }: { d: Domain; now: number; actions:
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             <ModeLine d={d} />
             {d.mode.kind !== 'redirect' && d.serves && (
-              <Link to="/projects/$project/deployments/$id" params={{ project: d.project, id: d.serves }} className="font-mono hover:text-foreground hover:underline" title="The deployment it serves">
+              <Link to="/projects/$project/deployments/$id" params={{ project: d.project, id: d.serves }} className="font-mono hover:text-foreground hover:underline" title={t('routing.servedDeployment')}>
                 {d.serves}
               </Link>
             )}
             <span aria-hidden>·</span>
-            {custom ? <CertNote d={d} now={now} /> : <span>Wildcard certificate</span>}
+            {custom ? <CertNote d={d} now={now} /> : <span>{t('routing.wildcardCertificate')}</span>}
             {custom && d.addedAt && (
-              <span className="inline-flex items-center gap-1.5" title={dateTime(d.addedAt)}>
+              <span className="inline-flex items-center gap-1.5" title={dateTime(d.addedAt, i18n.language)}>
                 <span aria-hidden>·</span>
-                {d.addedBy && <PersonAvatar handle={d.addedBy} verb="Added by" className="size-4" />}
-                added {ago(d.addedAt, now)}
+                {d.addedBy && <PersonAvatar handle={d.addedBy} verb={t('routing.addedBy')} className="size-4" />}
+                {t('routing.domainAddedAgo', { time: ago(d.addedAt, now, i18n.language) })}
               </span>
             )}
           </p>
@@ -437,7 +451,7 @@ function DomainCard({ d, now, actions, lit }: { d: Domain; now: number; actions:
           {custom && actions.mayCheck && (
             <Button variant="outline" size="sm" disabled={busy} onClick={() => actions.check(d)}>
               <RefreshCw className={cn(busy && 'animate-spin')} />
-              {busy ? 'Checking…' : 'Check again'}
+              {busy ? t('routing.checkingNow') : t('routing.checkAgain')}
             </Button>
           )}
           <DomainMenu d={d} actions={actions} />
@@ -453,28 +467,41 @@ function DomainCard({ d, now, actions, lit }: { d: Domain; now: number; actions:
  * gave one, and the records. Once DNS points here the records fold away, and
  * only a certificate on its way or a failed renewal is said.
  */
+function dnsProblem(message: string, t: TFunction, language: string) {
+  switch (message) {
+    case "Turn off Cloudflare's proxy for this record (DNS only)": return t('routing.dnsProxyProblem')
+    case 'No DNS records yet': return t('routing.dnsNoRecords')
+    case 'Remove its AAAA (IPv6) records': return t('routing.dnsRemoveIpv6')
+  }
+  const cname = /^It's a CNAME to (.+)$/.exec(message)
+  if (cname) return t('routing.dnsCnameProblem', { target: cname[1] })
+  const address = /^It points to (.+)$/.exec(message)
+  return address ? t('routing.dnsTargetProblem', { target: address[1] }) : localizeError(message, language)
+}
+
 function Fix({ d }: { d: Domain }) {
+  const { t, i18n } = useTranslation()
   const error = d.check?.error && d.certificate !== 'issued' ? d.check.error : null
   const errorLine = error && (
     <p className="flex items-start gap-2 text-xs text-muted-foreground">
       <TriangleAlert className={cn('mt-0.5 size-3.5 shrink-0', d.certificate === 'pending' ? 'text-warning' : 'text-error')} />
-      <span className="min-w-0 break-words">{error}</span>
+      <span className="min-w-0 break-words">{localizeError(error, i18n.language)}</span>
     </p>
   )
   if (d.config !== 'valid' || d.certificate === 'none') {
-    const at = d.dns.host === 'cloudflare' ? 'Cloudflare' : 'your DNS provider'
+    const at = d.dns.host === 'cloudflare' ? 'Cloudflare' : t('routing.dnsProvider')
     const reason =
       d.config === 'checking'
-        ? `Looking up its DNS… Meanwhile, the record it needs:`
+        ? t('routing.dnsLookupHint')
         : d.config !== 'invalid'
         ? d.wildcard
-          ? 'Its certificate needs the _acme-challenge record.'
+          ? t('routing.acmeRecordHint')
           : null
         : d.dns.proxied
-          ? "Turn off Cloudflare's proxy for this record (DNS only)."
+          ? t('routing.disableProxy')
           : d.dns.problem && d.dns.problem !== 'No DNS records yet'
-            ? `${d.dns.problem}: change it to this record at ${at}.`
-            : `Add this record at ${at}.`
+            ? t('routing.dnsChangeRecord', { problem: dnsProblem(d.dns.problem, t, i18n.language), provider: at })
+            : t('routing.dnsAddRecord', { provider: at })
     // The router's reason only when it says more than the live look does (Let's Encrypt's word, a wait).
     const routerSays = d.config === 'invalid' && error && /^(DNS doesn't point here|it's proxied by Cloudflare|its DNS couldn't be read)/.test(error) ? null : errorLine
     return (
@@ -494,14 +521,14 @@ function Fix({ d }: { d: Domain }) {
     <>
       {(d.certificate === 'pending' || error) && (
         <div className="flex flex-col gap-2 border-t bg-muted/40 px-5 py-3">
-          {d.certificate === 'pending' && <p className="text-sm text-foreground">Getting its certificate…</p>}
+          {d.certificate === 'pending' && <p className="text-sm text-foreground">{t('routing.gettingCertificate')}</p>}
           {errorLine}
         </div>
       )}
       <Collapsible className="border-t">
         <CollapsibleTrigger className="group flex w-full items-center gap-1 px-5 py-2.5 text-xs text-muted-foreground hover:text-foreground">
           <ChevronRight className="size-3.5 transition-transform group-data-[state=open]:rotate-90" />
-          DNS records
+          {t('routing.dnsRecords')}
         </CollapsibleTrigger>
         <CollapsibleContent className="px-5 pb-4">
           <Records d={d} />
@@ -516,6 +543,7 @@ function Fix({ d }: { d: Domain }) {
  * there: Cloudflare fills in the account (asking which, if there are several).
  */
 function OpenAtCloudflare({ zone }: { zone: string }) {
+  const { t } = useTranslation()
   return (
     <Button
       asChild
@@ -524,7 +552,7 @@ function OpenAtCloudflare({ zone }: { zone: string }) {
       className="border-signal-line bg-signal-soft text-signal-ink shadow-[0_0_0_3px_var(--signal-soft),0_0_18px_-4px_var(--signal)] hover:bg-signal-soft hover:text-signal-ink hover:shadow-[0_0_0_3px_var(--signal-line),0_0_22px_-4px_var(--signal)]"
     >
       <a href={`https://dash.cloudflare.com/?to=/:account/${encodeURIComponent(zone)}/dns/records`} target="_blank" rel="noreferrer">
-        Open Cloudflare DNS
+        {t('routing.openCloudflareDns')}
         <ArrowUpRight />
       </a>
     </Button>
@@ -537,6 +565,7 @@ function OpenAtCloudflare({ zone }: { zone: string }) {
  * wildcard can't do without that one: it's in the table, marked required.
  */
 function Records({ d }: { d: Domain }) {
+  const { t } = useTranslation()
   const serve = d.records.filter((r) => r.purpose === 'serve')
   const challenge = d.records.find((r) => r.purpose === 'certificate')
   return (
@@ -546,7 +575,7 @@ function Records({ d }: { d: Domain }) {
         <Collapsible className="mt-2">
           <CollapsibleTrigger className="group flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
             <ChevronRight className="size-3.5 transition-transform group-data-[state=open]:rotate-90" />
-            Get the certificate before moving DNS
+            {t('routing.getCertificateBeforeDns')}
           </CollapsibleTrigger>
           <CollapsibleContent className="pt-2">
             <RecordTable rows={[challenge]} />
@@ -558,15 +587,16 @@ function Records({ d }: { d: Domain }) {
 }
 
 function RecordTable({ rows }: { rows: DomainRecord[] }) {
+  const { t } = useTranslation()
   return (
     <div className="scroll-thin overflow-x-auto rounded-xl bg-card shadow-card">
       <table className="w-full min-w-[560px] text-left text-xs">
         <thead>
           <tr className="border-b text-muted-foreground">
-            <th className="px-4 py-2 font-medium">Type</th>
-            <th className="px-3 py-2 font-medium">Name</th>
-            <th className="px-3 py-2 font-medium">Value</th>
-            <th className="px-3 py-2 pr-4 font-medium">Proxy</th>
+            <th className="px-4 py-2 font-medium">{t('routing.recordType')}</th>
+            <th className="px-3 py-2 font-medium">{t('common.name')}</th>
+            <th className="px-3 py-2 font-medium">{t('routing.value')}</th>
+            <th className="px-3 py-2 pr-4 font-medium">{t('routing.proxy')}</th>
           </tr>
         </thead>
         <tbody>
@@ -578,7 +608,7 @@ function RecordTable({ rows }: { rows: DomainRecord[] }) {
                   <Copyable text={r.name} />
                   {r.purpose === 'certificate' && r.required && (
                     <Tag tone="warning" className="h-5 px-1.5 text-2xs">
-                      Required
+                      {t('routing.recordRequired')}
                     </Tag>
                   )}
                 </span>
@@ -586,8 +616,8 @@ function RecordTable({ rows }: { rows: DomainRecord[] }) {
               <td className="px-3 py-2">
                 <Copyable text={r.value} />
               </td>
-              <td className="px-3 py-2 pr-4 font-mono whitespace-nowrap" title="On Cloudflare the record must be DNS only">
-                Off (DNS only)
+              <td className="px-3 py-2 pr-4 font-mono whitespace-nowrap" title={t('routing.offCloudflareProxyHint')}>
+                {t('routing.dnsOnly')}
               </td>
             </tr>
           ))}
@@ -599,28 +629,29 @@ function RecordTable({ rows }: { rows: DomainRecord[] }) {
 
 /** Remove a domain, after saying what that does. Refused while others redirect to it. */
 function RemoveDialog({ d, domains, onClose }: { d: Domain; domains: Domain[]; onClose: () => void }) {
+  const { t, i18n } = useTranslation()
   const change = useDomainChange()
   const from = domains.filter((x) => x.mode.kind === 'redirect' && x.mode.to === d.name).map((x) => x.name)
   return (
     <ConfirmDialog
-      title={`Remove ${d.name}`}
-      description="It stops being served within seconds. Point its DNS elsewhere too."
-      label="Remove"
-      busy="Removing…"
+      title={t('routing.removeDomain', { domain: d.name })}
+      description={t('routing.removeDomainHint')}
+      label={t('routing.remove')}
+      busy={t('routing.removing')}
       destructive
       disabled={from.length > 0}
       onClose={onClose}
       onConfirm={async () => {
-        const r = await change({ op: 'remove', domain: d.name }, `${d.name} wasn't removed`)
+        const r = await change({ op: 'remove', domain: d.name }, t('routing.domainRemoveFailed', { domain: d.name }))
         if (!r) return false
-        toast.success(`Removed ${d.name}`)
+        toast.success(t('routing.domainRemoved', { domain: d.name }))
       }}
     >
       {from.length > 0 && (
         <p className="flex items-start gap-2 rounded-xl border border-error/25 bg-error-soft p-3 text-sm text-foreground">
           <CircleAlert className="mt-0.5 size-4 shrink-0 text-error" />
           <span>
-            {from.join(', ')} redirect{from.length === 1 ? 's' : ''} to it: change or remove {from.length === 1 ? 'it' : 'them'} first.
+            {t('routing.domainRedirectBlock', { count: from.length, domains: new Intl.ListFormat(i18n.language).format(from) })}
           </span>
         </p>
       )}

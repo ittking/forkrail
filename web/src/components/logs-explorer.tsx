@@ -1,3 +1,5 @@
+import { Trans, useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useHydrated, Link } from '@tanstack/react-router'
 import { keepPreviousData, useQuery } from '#/lib/react-query'
@@ -9,22 +11,22 @@ import { RAN_CODE, type Deployment, type LineFacet, type LineFilters, type LogLi
 import { onServer, say } from '#/lib/place'
 
 /** What answered a request, in words (the `served` facet). */
-const SERVED_LABEL: Record<string, string> = {
-  function: say('Function', 'App'),
-  static: 'Static file',
-  cache: 'Response cache',
-  image: 'Image optimization',
-  middleware: 'Routing Middleware',
-  redirect: 'Redirect',
-  external: 'External rewrite',
-  overflow: 'The app’s other address',
-  blocked: 'Firewall',
-  analytics: 'Web Analytics',
-  paused: 'Paused project',
-  router: 'Router (404 or a rule’s status)',
-}
+const makeServedLabels = (t: TFunction): Record<string, string> => ({
+  function: say(t('observe.function'), t('observe.app')),
+  static: t('observe.staticFile'),
+  cache: t('observe.responseCache'),
+  image: t('observe.imageOptimization'),
+  middleware: t('observe.routingMiddleware'),
+  redirect: t('observe.redirect'),
+  external: t('observe.externalRewrite'),
+  overflow: t('observe.appOtherAddress'),
+  blocked: t('nav.firewall'),
+  analytics: t('observe.webAnalytics'),
+  paused: t('observe.pausedProject'),
+  router: t('observe.routerResponse'),
+})
 /** What answered, short, for All traffic's column; and its mark's colour. */
-const SERVED_SHORT: Record<string, string> = { router: 'Router', analytics: 'Analytics', paused: 'Paused', image: 'Image', middleware: 'Middleware', cache: 'Cache', overflow: 'Other address' }
+const makeServedShortLabels = (t: TFunction): Record<string, string> => ({ router: t('observe.router'), analytics: t('nav.analytics'), paused: t('observe.paused'), image: t('observe.image'), middleware: t('observe.middleware'), cache: t('nav.cache'), overflow: t('observe.otherAddress') })
 const SERVED_MARK: Record<string, string> = {
   function: 'text-signal-mark',
   middleware: 'text-signal-mark',
@@ -42,92 +44,92 @@ const SERVED_MARK: Record<string, string> = {
 const isRan = (served: string) => (RAN_CODE as readonly string[]).includes(served)
 
 /** What kind of request it was (the `type` facet: `RequestType`). */
-const TYPE_LABEL: Record<string, string> = { page: 'Page', api: 'API endpoint', server_fn: 'Server function', rsc: 'Server components', cron: 'Schedule run' }
+const makeTypeLabels = (t: TFunction): Record<string, string> => ({ page: t('observe.page'), api: t('observe.apiEndpoint'), server_fn: t('observe.serverFunction'), rsc: t('observe.serverComponents'), cron: t('observe.scheduleRun') })
 
 /** A request's printed output at its worst (the `output` facet). */
-const OUTPUT_LABEL: Record<string, string> = { error: 'Has errors', warning: 'Has warnings', info: 'Info only' }
+const makeOutputLabels = (t: TFunction): Record<string, string> => ({ error: t('observe.hasErrors'), warning: t('observe.hasWarnings'), info: t('observe.infoOnly') })
 const OUTPUT_MARK: Record<string, string> = { error: 'text-error', warning: 'text-warning', info: 'text-neutral' }
-const LEVEL_LABEL: Record<string, string> = { info: 'Info', warning: 'Warning', error: 'Error' }
+const makeLevelLabels = (t: TFunction): Record<string, string> => ({ info: t('observe.info'), warning: t('observe.warning'), error: t('status.error') })
 
 /** The views, as the dropdown names them. */
-const VIEWS: { key: LogView; label: string; icon: LucideIcon; help: string }[] = [
-  { key: 'requests', label: 'Requests', icon: SquareFunction, help: 'Page loads and API calls that ran your code' },
-  { key: 'all', label: 'All traffic', icon: Globe, help: 'Every request: files, server function calls and blocked ones too' },
-  { key: 'runtime', label: 'Runtime logs', icon: SquareTerminal, help: 'Every line your code printed' },
+const makeViews = (t: TFunction): { key: LogView; label: string; icon: LucideIcon; help: string }[] => [
+  { key: 'requests', label: t('observe.requests'), icon: SquareFunction, help: t('observe.ranCodeHint') },
+  { key: 'all', label: t('observe.allTraffic'), icon: Globe, help: t('observe.allTrafficHint') },
+  { key: 'runtime', label: t('observe.runtimeLogs'), icon: SquareTerminal, help: t('observe.runtimeLogsHint') },
 ]
-const LINE_SERIES: Series[] = [
-  { key: 'ok', label: 'Info', color: 'var(--series)' },
-  { key: 'client', label: 'Warning', color: 'var(--warning)' },
-  { key: 'server', label: 'Error', color: 'var(--error)' },
+const makeLineSeries = (t: TFunction): Series[] => [
+  { key: 'ok', label: t('observe.info'), color: 'var(--series)' },
+  { key: 'client', label: t('observe.warning'), color: 'var(--warning)' },
+  { key: 'server', label: t('status.error'), color: 'var(--error)' },
 ]
 
 /** What the routers' response cache did, in words (its cache-status header's value). */
-const CACHE_LABEL: Record<string, string> = {
-  HIT: 'Hit',
-  STALE: 'Stale, made again behind it',
-  PRERENDER: "The build's page",
-  MISS: 'Miss',
-  REVALIDATED: 'Revalidated now',
-  BYPASS: 'Bypassed',
-  background: 'Made again by the router',
-  peer: 'Made for another router',
-}
-const CACHE_HELP: Record<string, string> = {
-  HIT: say('Served from what the routers kept; its function didn’t run.', 'Served from what the router kept; the app wasn’t asked.'),
-  STALE: 'Served from what was kept, past its time; the page is being made again behind it.',
-  PRERENDER: say('The page the build made, served until the function makes one.', 'The page the build made, served until the app makes one.'),
-  MISS: say('Its function', 'The app') + ' answered; a page the cache keeps is kept from it.',
-  REVALIDATED: 'Made again on demand (the page’s bypass token), and kept.',
-  BYPASS: say('Sent to its function', 'Sent to the app') + ' every time: draft mode, or an answer that asks not to be kept.',
-  background: 'A page the router made again itself, after serving the stale one.',
-  peer: 'A page made here for another router, which asked for it.',
-}
+const makeCacheLabels = (t: TFunction): Record<string, string> => ({
+  HIT: t('observe.hit'),
+  STALE: t('observe.staleRegenerating'),
+  PRERENDER: t('observe.prerendered'),
+  MISS: t('observe.miss'),
+  REVALIDATED: t('observe.revalidated'),
+  BYPASS: t('observe.bypassed'),
+  background: t('observe.cacheRegenerated'),
+  peer: t('observe.cachePeer'),
+})
+const makeCacheHelp = (t: TFunction): Record<string, string> => ({
+  HIT: say(t('observe.cacheHitCloud'), t('observe.cacheHitServer')),
+  STALE: t('observe.cacheStaleHint'),
+  PRERENDER: say(t('observe.cachePrerenderCloud'), t('observe.cachePrerenderServer')),
+  MISS: t(onServer ? 'observe.cacheMissServer' : 'observe.cacheMissCloud'),
+  REVALIDATED: t('observe.cacheRevalidatedHint'),
+  BYPASS: t(onServer ? 'observe.cacheBypassServer' : 'observe.cacheBypassCloud'),
+  background: t('observe.cacheBackgroundHint'),
+  peer: t('observe.cachePeerHint'),
+})
 /** A cache status as a tag: what was served from the cache stands out. */
 const cacheTone = (v: string) => (v === 'HIT' || v === 'PRERENDER' ? 'success' : v === 'STALE' ? 'warning' : v === 'REVALIDATED' ? 'signal' : 'plain') as 'success' | 'warning' | 'signal' | 'plain'
 const cacheShort = (v: string) => ({ background: 'BACKGROUND', peer: 'PEER' })[v] ?? v
 
 /** What Routing Middleware said. */
-const MIDDLEWARE_LABEL: Record<string, string> = {
-  next: 'Went on',
-  rewrite: 'Rewrote it',
-  external: 'Rewrote it elsewhere',
-  redirect: 'Redirected',
-  answer: 'Answered',
-  failed: 'Failed',
-  timeout: 'Timed out',
-  unavailable: 'Unavailable',
-  too_large: 'Body too large',
-}
+const makeMiddlewareLabels = (t: TFunction): Record<string, string> => ({
+  next: t('observe.passedThrough'),
+  rewrite: t('observe.rewrote'),
+  external: t('observe.rewroteElsewhere'),
+  redirect: t('observe.redirected'),
+  answer: t('observe.answered'),
+  failed: t('observe.failed'),
+  timeout: t('observe.timedOut'),
+  unavailable: t('observe.unavailable'),
+  too_large: t('observe.bodyTooLarge'),
+})
 const middlewareFailed = (v: string) => ['failed', 'timeout', 'unavailable', 'too_large'].includes(v)
 
 /** What skew protection made of a request that named a deployment. */
-const SKEW_LABEL: Record<string, string> = {
-  pinned: 'Pinned to its deployment',
-  current: 'Named the current one',
-  document: 'A page load: not pinned',
-  cross_site: 'From another site: not pinned',
-  environment: 'Another environment: not pinned',
-  threshold: 'Before the threshold: not pinned',
-  expired: 'Too old: not pinned',
-  unknown: 'Unknown deployment',
-}
+const makeSkewLabels = (t: TFunction): Record<string, string> => ({
+  pinned: t('observe.pinnedDeployment'),
+  current: t('observe.namedCurrentDeployment'),
+  document: t('observe.notPinnedDocument'),
+  cross_site: t('observe.notPinnedCrossSite'),
+  environment: t('observe.notPinnedEnvironment'),
+  threshold: t('observe.notPinnedThreshold'),
+  expired: t('observe.notPinnedExpired'),
+  unknown: t('observe.unknownDeployment'),
+})
 
 /** An image request's source, width and quality, from its query. */
-function imageOf(r: LogRow) {
+function imageOf(r: LogRow, t: TFunction) {
   if (!r.outcome.startsWith('image_')) return null
   const p = new URLSearchParams(r.query.replace(/^\?/, ''))
   const url = p.get('url') ?? ''
-  return { url, name: url.split('/').pop() || url || 'image', width: p.get('w'), quality: p.get('q') }
+  return { url, name: url.split('/').pop() || url || t('observe.runtimeImageFallback'), width: p.get('w'), quality: p.get('q') }
 }
-const IMAGE_RESULT: Record<string, string> = {
-  image_hit: 'Served from what’s kept',
-  image_miss: 'Resized now',
-  image_stale: 'Served stale, resized again behind it',
-  image_refused: 'Refused',
-  image_failed: 'Failed',
-}
+const makeImageResults = (t: TFunction): Record<string, string> => ({
+  image_hit: t('observe.imageHit'),
+  image_miss: t('observe.imageResized'),
+  image_stale: t('observe.imageStale'),
+  image_refused: t('observe.refused'),
+  image_failed: t('observe.failed'),
+})
 import type { LogRow, LogUpdate } from '#/lib/data/types'
-import { bytes, clockMs, compact, countryName, day, flag, hourMin, ms, rate } from '#/lib/format'
+import { bytes, clockMs, compactFor, day, flag, hourMin, ms, num, rate } from '#/lib/format'
 import { cn } from '#/lib/utils'
 import { Button } from '#/components/ui/button'
 import { Checkbox } from '#/components/ui/checkbox'
@@ -136,9 +138,10 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '#/components/ui/in
 import { Popover, PopoverContent, PopoverTrigger } from '#/components/ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/components/ui/select'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '#/components/ui/sheet'
-import { Legend, TIMELINE_LEGEND, Timeline, type Series } from './charts'
+import { Legend, Timeline, type Series } from './charts'
 import { Logo, Tag, runtimeLabel } from './common'
 import { LogText } from './log-text'
+import { countryLabel } from './observability-tabs'
 import { BuiltWith, frameworkLabel } from './logos'
 import { ProjectLogo } from './project-logo'
 import { ProjectName, useProjectTitles } from './project-name'
@@ -155,11 +158,11 @@ const TAIL_MS = 2_000
  */
 const TAIL_WINDOW_MS = 15_000
 
-const plural = (n: number, one: string) => `${n.toLocaleString('en-US')} ${one}${n === 1 ? '' : 's'}`
-
 /** "12 lines and 3 calls", of what the router didn't keep. */
-function notKept(lines: number, calls: number) {
-  return [lines > 0 && plural(lines, 'line'), calls > 0 && plural(calls, 'call')].filter(Boolean).join(' and ')
+function notKept(lines: number, calls: number, t: TFunction) {
+  const lineCount = lines > 0 ? t('observe.lineCount', { count: lines, shown: num(lines) }) : ''
+  const callCount = calls > 0 ? t('observe.callCount', { count: calls, shown: num(calls) }) : ''
+  return lineCount && callCount ? t('observe.droppedOutput', { lines: lineCount, calls: callCount }) : lineCount || callCount
 }
 
 /** Rows with the tail's news merged in: new requests in their place by time, and the lines and calls that arrived for ones already shown. */
@@ -175,8 +178,8 @@ function merge(old: LogRow[], added: LogRow[], updates: LogUpdate[]) {
   return [...fresh, ...rows].sort((a, b) => b.time - a.time).slice(0, MAX_ROWS)
 }
 
-const START_LABEL: Record<string, string> = { warm: say('Warm', 'Running'), thaw: say('Quick start', 'Woken'), cold: say('Cold start', 'Started') }
-const REGION_NAME: Record<string, string> = { 'us-east-1': 'N. Virginia', 'us-west-1': 'N. California', 'eu-central-1': 'Frankfurt' }
+const makeStartLabels = (t: TFunction): Record<string, string> => ({ warm: say(t('observe.warm'), t('observe.running')), thaw: say(t('observe.quickStart'), t('observe.woken')), cold: say(t('observe.coldStart'), t('observe.started')) })
+const makeRegionNames = (t: TFunction): Record<string, string> => ({ 'us-east-1': t('observe.virginia'), 'us-west-1': t('observe.california'), 'eu-central-1': t('observe.frankfurt') })
 const statusClass = (v: string) => statusTone(v === '2xx' ? 200 : v === '3xx' ? 301 : v === '4xx' ? 404 : 500)
 
 /**
@@ -198,74 +201,84 @@ type Facet = {
   label?: (v: string) => ReactNode
 }
 
-const FACETS: Facet[] = [
-  {
-    key: 'status',
-    title: 'Status',
-    icon: CircleDot,
-    label: (v) => (
-      <span className="flex items-center gap-2">
-        <Dot className={statusClass(v)} />
-        {v}
-      </span>
-    ),
-  },
-  {
-    key: 'project',
-    title: 'Project',
-    icon: Boxes,
-    teamOnly: true,
-    label: (v) => (
-      <span className="flex min-w-0 items-center gap-2">
-        <ProjectLogo name={v} className="size-5" />
-        <span className="truncate">{v}</span>
-      </span>
-    ),
-  },
-  { key: 'route', title: 'Path', icon: Waypoints, label: (v) => <span className="font-mono text-xs">{v}</span> },
-  { key: 'type', title: 'Type', icon: Shapes, whenVaried: true, text: (v) => TYPE_LABEL[v] ?? v },
-  { key: 'served', title: 'Served by', icon: Server, text: (v) => SERVED_LABEL[v] ?? v },
-  { key: 'method', title: 'Method', icon: ArrowRightLeft, whenVaried: true, label: (v) => <span className="font-mono text-xs">{v}</span> },
-  { key: 'environment', title: 'Environment', icon: Layers, text: (v) => (v === 'production' ? 'Production' : 'Preview') },
-  // Values are ids; a project's page names them from its deployments (`withDeploymentNames`).
-  { key: 'deploy', title: 'Deployment', icon: GitBranch, projectOnly: true, whenVaried: true },
-  { key: 'host', title: 'Domain', icon: Link2, whenVaried: true, label: (v) => <span className="truncate font-mono text-xs">{v}</span> },
-  { key: 'start', title: 'Start', icon: Zap, text: (v) => START_LABEL[v] ?? v },
-  {
-    key: 'output',
-    title: 'Output',
-    icon: SquareTerminal,
-    whenUsed: true,
-    text: (v) => OUTPUT_LABEL[v] ?? v,
-    label: (v) => (
-      <span className="flex items-center gap-2">
-        <Dot className={OUTPUT_MARK[v] ?? 'text-neutral'} />
-        {OUTPUT_LABEL[v] ?? v}
-      </span>
-    ),
-  },
-  { key: 'region', title: 'Region', icon: MapPin, text: (v) => REGION_NAME[v] ?? v, label: (v) => (REGION_NAME[v] ? `${REGION_NAME[v]} (${v})` : v) },
-  { key: 'country', title: 'Country', icon: Globe, text: countryName, label: (v) => `${flag(v)} ${countryName(v)}` },
-  // Its values are keys; the logs page names them from the project's schedules (`withScheduleNames`).
-  { key: 'schedule', title: 'Schedule', icon: CalendarClock, projectOnly: true },
-  {
-    key: 'cache',
-    title: 'Cache',
-    icon: Database,
-    whenUsed: true,
-    text: (v) => CACHE_LABEL[v] ?? v,
-    label: (v) => (
-      <span className="flex items-center gap-2">
-        <Tag tone={cacheTone(v)} className="font-mono">
-          {cacheShort(v)}
-        </Tag>
-        <span className="truncate text-muted-foreground">{CACHE_LABEL[v] ?? ''}</span>
-      </span>
-    ),
-  },
-  { key: 'middleware', title: 'Middleware', icon: RouteIcon, whenUsed: true, text: (v) => MIDDLEWARE_LABEL[v] ?? v },
-  { key: 'skew', title: 'Skew protection', icon: Pin, whenUsed: true, text: (v) => SKEW_LABEL[v] ?? v },
-]
+const makeRequestFacets = (t: TFunction, language: string): Facet[] => {
+  const typeLabels = makeTypeLabels(t)
+  const servedLabels = makeServedLabels(t)
+  const startLabels = makeStartLabels(t)
+  const outputLabels = makeOutputLabels(t)
+  const regionNames = makeRegionNames(t)
+  const cacheLabels = makeCacheLabels(t)
+  const middlewareLabels = makeMiddlewareLabels(t)
+  const skewLabels = makeSkewLabels(t)
+  return [
+    {
+      key: 'status',
+      title: t('observe.status'),
+      icon: CircleDot,
+      label: (v) => (
+        <span className="flex items-center gap-2">
+          <Dot className={statusClass(v)} />
+          {v}
+        </span>
+      ),
+    },
+    {
+      key: 'project',
+      title: t('projects.project'),
+      icon: Boxes,
+      teamOnly: true,
+      label: (v) => (
+        <span className="flex min-w-0 items-center gap-2">
+          <ProjectLogo name={v} className="size-5" />
+          <span className="truncate">{v}</span>
+        </span>
+      ),
+    },
+    { key: 'route', title: t('observe.path'), icon: Waypoints, label: (v) => <span className="font-mono text-xs">{v}</span> },
+    { key: 'type', title: t('observe.type'), icon: Shapes, whenVaried: true, text: (v) => typeLabels[v] ?? v },
+    { key: 'served', title: t('observe.servedBy'), icon: Server, text: (v) => servedLabels[v] ?? v },
+    { key: 'method', title: t('observe.method'), icon: ArrowRightLeft, whenVaried: true, label: (v) => <span className="font-mono text-xs">{v}</span> },
+    { key: 'environment', title: t('observe.environment'), icon: Layers, text: (v) => (v === 'production' ? t('observe.production') : t('observe.preview')) },
+    // Values are ids; a project's page names them from its deployments (`withDeploymentNames`).
+    { key: 'deploy', title: t('observe.deployment'), icon: GitBranch, projectOnly: true, whenVaried: true },
+    { key: 'host', title: t('observe.domain'), icon: Link2, whenVaried: true, label: (v) => <span className="truncate font-mono text-xs">{v}</span> },
+    { key: 'start', title: t('observe.start'), icon: Zap, text: (v) => startLabels[v] ?? v },
+    {
+      key: 'output',
+      title: t('observe.output'),
+      icon: SquareTerminal,
+      whenUsed: true,
+      text: (v) => outputLabels[v] ?? v,
+      label: (v) => (
+        <span className="flex items-center gap-2">
+          <Dot className={OUTPUT_MARK[v] ?? 'text-neutral'} />
+          {outputLabels[v] ?? v}
+        </span>
+      ),
+    },
+    { key: 'region', title: t('observe.region'), icon: MapPin, text: (v) => regionNames[v] ?? v, label: (v) => (regionNames[v] ? `${regionNames[v]} (${v})` : v) },
+    { key: 'country', title: t('observe.country'), icon: Globe, text: (v) => countryLabel(v, language), label: (v) => `${flag(v)} ${countryLabel(v, language)}` },
+    // Its values are keys; the logs page names them from the project's schedules (`withScheduleNames`).
+    { key: 'schedule', title: t('observe.schedule'), icon: CalendarClock, projectOnly: true },
+    {
+      key: 'cache',
+      title: t('nav.cache'),
+      icon: Database,
+      whenUsed: true,
+      text: (v) => cacheLabels[v] ?? v,
+      label: (v) => (
+        <span className="flex items-center gap-2">
+          <Tag tone={cacheTone(v)} className="font-mono">
+            {cacheShort(v)}
+          </Tag>
+          <span className="truncate text-muted-foreground">{cacheLabels[v] ?? ''}</span>
+        </span>
+      ),
+    },
+    { key: 'middleware', title: t('observe.middleware'), icon: RouteIcon, whenUsed: true, text: (v) => middlewareLabels[v] ?? v },
+    { key: 'skew', title: t('observe.skewProtection'), icon: Pin, whenUsed: true, text: (v) => skewLabels[v] ?? v },
+  ]
+}
 
 /** The Schedule facet with each key's label (a named schedule's name, a cron's path), where the project's schedules are known. */
 function withScheduleNames(f: Facet, names: Map<string, { label: string; cron: boolean }>): Facet {
@@ -300,11 +313,11 @@ function withProjectNames(f: Facet, title: (id: string) => string): Facet {
  * The Deployment facet with each deployment as its short id and what it is: production now,
  * its Git branch, or its target. Its values stay ids.
  */
-function withDeploymentNames(f: Facet, deployments: Map<string, Deployment>): Facet {
+function withDeploymentNames(f: Facet, deployments: Map<string, Deployment>, t: TFunction): Facet {
   if (f.key !== 'deploy') return f
   const what = (v: string) => {
     const d = deployments.get(v)
-    return !d ? '' : d.current ? 'Production' : (d.git?.branch ?? (d.target === 'production' ? 'Production, earlier' : 'Preview'))
+    return !d ? '' : d.current ? t('observe.production') : (d.git?.branch ?? (d.target === 'production' ? t('observe.earlierProduction') : t('observe.preview')))
   }
   return {
     ...f,
@@ -388,6 +401,19 @@ function useLinger(on: boolean, ms: number) {
  * height, its deployment fixed rather than a filter that can be cleared.
  */
 export function LogsExplorer({ project, start, embedded, onView }: { project?: string; start?: LogsStart; embedded?: boolean; onView?: (view: LogView) => void }) {
+  const { t, i18n } = useTranslation()
+  const compact = (value: number) => compactFor(value, i18n.language)
+  const views = makeViews(t)
+  const requestSeries: Series[] = [
+    { key: 'ok', label: t('observe.okHttp'), color: 'var(--series)' },
+    { key: 'client', label: '4xx', color: 'var(--warning)' },
+    { key: 'server', label: '5xx', color: 'var(--error)' },
+  ]
+  const requestFacets = makeRequestFacets(t, i18n.language)
+  const servedLabels = makeServedLabels(t)
+  const servedShortLabels = makeServedShortLabels(t)
+  const middlewareLabels = makeMiddlewareLabels(t)
+  const imageResults = makeImageResults(t)
   const [range, setRange] = useState<LogRange>(start?.range ?? '1h')
   const [sel, setSel] = useState<LogWindow | null>(null)
   const [facets, setFacets] = useState<Partial<Record<LogFacet, string[]>>>(start?.facets ?? {})
@@ -600,7 +626,7 @@ export function LogsExplorer({ project, start, embedded, onView }: { project?: s
   return (
     <div className={cn('flex min-h-[560px] min-w-0', embedded ? 'h-[min(calc(100dvh-var(--chrome)-5rem),880px)]' : 'h-[calc(100dvh-var(--chrome))]')}>
       <div className="flex min-w-0 flex-1 flex-col">
-        <h1 className="sr-only">Logs</h1>
+        <h1 className="sr-only">{t('nav.logs')}</h1>
         <div className="shrink-0 border-b px-4 pt-4 pb-3 md:px-8">
           <div className="flex flex-wrap items-center gap-2">
             <InputGroup className="min-w-[200px] flex-1">
@@ -610,23 +636,23 @@ export function LogsExplorer({ project, start, embedded, onView }: { project?: s
               <InputGroupInput
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder={runtime ? 'Search output and request ids…' : project ? 'Search paths, request ids and output…' : 'Search projects, paths, request ids and output…'}
-                aria-label="Search logs"
+                placeholder={runtime ? t('observe.searchOutput') : project ? t('observe.searchProjectLogs') : t('observe.searchAllLogs')}
+                aria-label={t('observe.searchLogs')}
               />
               {text && (
                 <InputGroupAddon align="inline-end">
-                  <button type="button" onClick={() => setText('')} aria-label="Clear search" className="text-muted-foreground hover:text-foreground">
+                  <button type="button" onClick={() => setText('')} aria-label={t('observe.clearSearch')} className="text-muted-foreground hover:text-foreground">
                     <X className="size-4" />
                   </button>
                 </InputGroupAddon>
               )}
             </InputGroup>
             <Select value={view} onValueChange={(v) => pickView(v as LogView)}>
-              <SelectTrigger className="w-44" aria-label="View">
+              <SelectTrigger className="w-44" aria-label={t('observe.view')}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent align="end" className="min-w-64">
-                {VIEWS.map((v) => (
+                {views.map((v) => (
                   <SelectItem key={v.key} value={v.key} title={v.help}>
                     <v.icon className="text-muted-foreground" />
                     {v.label}
@@ -641,13 +667,13 @@ export function LogsExplorer({ project, start, embedded, onView }: { project?: s
                 setSel(null)
               }}
             >
-              <SelectTrigger className="w-44">
+              <SelectTrigger className="w-44" aria-label={t('observe.window')}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {Object.entries(LOG_RANGES).map(([k, r]) => (
+                {Object.keys(LOG_RANGES).map((k) => (
                   <SelectItem key={k} value={k}>
-                    {r.label}
+                    {t(`observe.range_${k}`)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -657,13 +683,13 @@ export function LogsExplorer({ project, start, embedded, onView }: { project?: s
               aria-pressed={following}
               disabled={!!sel}
               onClick={() => setLive((on) => !on)}
-              title={sel ? 'Clear the selected range to follow new requests' : following ? 'Following new requests. Click to pause.' : 'Paused. Click to follow new requests.'}
+              title={sel ? t('observe.clearRangeToFollow') : following ? t('observe.followingRequests') : t('observe.pausedRequests')}
               className={cn(following && 'border-signal-line bg-signal-soft text-signal-ink hover:bg-signal-soft')}
             >
               <Dot className={following ? 'text-signal-mark' : 'text-neutral'} pulse={following} />
-              Live
+              {t('observe.live')}
             </Button>
-            <Button variant="outline" size="icon" onClick={refresh} aria-label="Refresh" title="Refresh">
+            <Button variant="outline" size="icon" onClick={refresh} aria-label={t('observe.refresh')} title={t('observe.refresh')}>
               <RefreshCw className={cn('text-muted-foreground', reading && 'animate-spin text-foreground')} />
             </Button>
           </div>
@@ -676,23 +702,22 @@ export function LogsExplorer({ project, start, embedded, onView }: { project?: s
             <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
               {s ? (
                 <span className="tnum">
-                  <span className="font-medium text-foreground">{compact(s.total)}</span> requests
-                  {sel ? ' in the selected range' : ''}, <span className={cn(errPct >= 1 && 'font-medium text-error')}>{rate(errPct)} server errors</span>
-                  {!sel && <span className="hidden text-subtle lg:inline"> Drag across the chart to zoom in.</span>}
+                  <Trans i18nKey="observe.requestLogSummary" components={{ amount: <span className="font-medium text-foreground" />, rate: <span className={cn(errPct >= 1 && 'font-medium text-error')} /> }} values={{ total: compact(s.total), range: sel ? t('observe.inSelectedRange') : '', errors: rate(errPct) }} />
+                  {!sel && <span className="hidden text-subtle lg:inline"> {t('observe.chartZoom')}</span>}
                 </span>
               ) : (
                 <Bone className="h-3 w-52" />
               )}
-              <Legend series={TIMELINE_LEGEND} />
+              <Legend series={requestSeries} />
             </div>
-            {s ? <Timeline buckets={s.buckets} bucketMs={s.bucketMs} selection={sel} onSelect={setSel} /> : <ChartSkeleton height={104} bars={60} />}
+            {s ? <Timeline buckets={s.buckets} bucketMs={s.bucketMs} selection={sel} onSelect={setSel} series={requestSeries} /> : <ChartSkeleton height={104} bars={60} />}
           </div>
           </>
           )}
 
           <FilterRow>
             {runtime && <LineFacetButtons lines={lines} project={project} title={title} />}
-            {!runtime && FACETS.filter(
+            {!runtime && requestFacets.filter(
               (f) =>
                 !(project && f.teamOnly) &&
                 !(f.projectOnly && !project) &&
@@ -702,7 +727,7 @@ export function LogsExplorer({ project, start, embedded, onView }: { project?: s
             ).map((f) => (
               <FacetButton
                 key={f.key}
-                facet={withDeploymentNames(withProjectNames(withScheduleNames(f, scheduleNames), title), deploymentNames)}
+                facet={withDeploymentNames(withProjectNames(withScheduleNames(f, scheduleNames), title), deploymentNames, t)}
                 chosen={facets[f.key] ?? []}
                 values={s?.facets[f.key] ?? []}
                 onToggle={(v, on) => toggle(f.key, v, on)}
@@ -712,17 +737,17 @@ export function LogsExplorer({ project, start, embedded, onView }: { project?: s
             {sel && (
               <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-signal-line bg-signal-soft pr-1 pl-3 text-sm whitespace-nowrap text-signal-ink">
                 <span className="tnum">
-                  {hourMin(sel.from)} to {hourMin(sel.to)}
+                  {t('observe.timeRange', { from: hourMin(sel.from), to: hourMin(sel.to) })}
                 </span>
-                <button type="button" onClick={() => setSel(null)} aria-label="Clear the selected range" className="flex size-6 items-center justify-center rounded-full hover:bg-foreground/10">
+                <button type="button" onClick={() => setSel(null)} aria-label={t('observe.clearSelectedRange')} className="flex size-6 items-center justify-center rounded-full hover:bg-foreground/10">
                   <X className="size-3.5" />
                 </button>
               </span>
             )}
             {deployment && !embedded && (
               <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-signal-line bg-signal-soft pr-1 pl-3 text-sm whitespace-nowrap text-signal-ink">
-                Deployment <span className="font-mono text-xs">{deployment}</span>
-                <button type="button" onClick={() => setDeployment(undefined)} aria-label="Show every deployment's requests" className="flex size-6 items-center justify-center rounded-full hover:bg-foreground/10">
+                {t('observe.deployment')} <span className="font-mono text-xs">{deployment}</span>
+                <button type="button" onClick={() => setDeployment(undefined)} aria-label={t('observe.showAllDeploymentRequests')} className="flex size-6 items-center justify-center rounded-full hover:bg-foreground/10">
                   <X className="size-3.5" />
                 </button>
               </span>
@@ -738,7 +763,7 @@ export function LogsExplorer({ project, start, embedded, onView }: { project?: s
                 }}
                 className="ml-1 shrink-0 text-sm whitespace-nowrap text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
               >
-                Clear filters
+                {t('observe.clearFilters')}
               </button>
             )}
           </FilterRow>
@@ -752,13 +777,13 @@ export function LogsExplorer({ project, start, embedded, onView }: { project?: s
             <table className="w-full table-fixed border-collapse text-left text-sm">
               <thead className="sticky top-0 z-10 bg-background">
                 <tr className="border-b text-xs text-muted-foreground">
-                  <th className="w-[132px] py-2 pr-2 pl-4 font-medium md:pl-8">Time (UTC)</th>
-                  <th className="w-[64px] px-2 py-2 font-medium">Status</th>
-                  {!project && <th className="hidden w-[150px] px-2 py-2 font-medium sm:table-cell">Project</th>}
-                  {view === 'all' && <th className="hidden w-[124px] px-2 py-2 font-medium md:table-cell">Served by</th>}
-                  <th className="px-2 py-2 font-medium">Request</th>
-                  <th className={cn('w-[34%] px-2 py-2 font-medium', open ? 'hidden 2xl:table-cell' : 'hidden lg:table-cell')}>Message</th>
-                  <th className="w-[92px] px-2 py-2 pr-4 text-right font-medium md:pr-8">Duration</th>
+                  <th className="w-[132px] py-2 pr-2 pl-4 font-medium md:pl-8">{t('observe.timeUtc')}</th>
+                  <th className="w-[64px] px-2 py-2 font-medium">{t('observe.status')}</th>
+                  {!project && <th className="hidden w-[150px] px-2 py-2 font-medium sm:table-cell">{t('projects.project')}</th>}
+                  {view === 'all' && <th className="hidden w-[124px] px-2 py-2 font-medium md:table-cell">{t('observe.servedBy')}</th>}
+                  <th className="px-2 py-2 font-medium">{t('observe.request')}</th>
+                  <th className={cn('w-[34%] px-2 py-2 font-medium', open ? 'hidden 2xl:table-cell' : 'hidden lg:table-cell')}>{t('observe.message')}</th>
+                  <th className="w-[92px] px-2 py-2 pr-4 text-right font-medium md:pr-8">{t('observe.duration')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -789,9 +814,9 @@ export function LogsExplorer({ project, start, embedded, onView }: { project?: s
                     )}
                     {view === 'all' && (
                       <td className="hidden px-2 py-2 md:table-cell">
-                        <span className="flex min-w-0 items-center gap-2 text-xs" title={SERVED_LABEL[servedBy(r.outcome)]}>
+                        <span className="flex min-w-0 items-center gap-2 text-xs" title={servedLabels[servedBy(r.outcome)]}>
                           <Dot className={SERVED_MARK[servedBy(r.outcome)] ?? 'text-neutral'} />
-                          <span className="truncate">{SERVED_SHORT[servedBy(r.outcome)] ?? SERVED_LABEL[servedBy(r.outcome)] ?? servedBy(r.outcome)}</span>
+                          <span className="truncate">{servedShortLabels[servedBy(r.outcome)] ?? servedLabels[servedBy(r.outcome)] ?? servedBy(r.outcome)}</span>
                         </span>
                       </td>
                     )}
@@ -800,38 +825,40 @@ export function LogsExplorer({ project, start, embedded, onView }: { project?: s
                         <span className="w-8 shrink-0 font-mono text-2xs font-medium text-muted-foreground">{r.method}</span>
                         <RequestPath r={r} />
                         {view === 'requests' && r.outcome === 'cache' && (
-                          <span className="inline-flex shrink-0 items-center gap-1 self-center text-2xs text-muted-foreground" title={`Served from the response cache${r.cache ? ` (${r.cache})` : ''}: ${say("the function didn't run", 'the app wasn’t asked')}`}>
+                          <span className="inline-flex shrink-0 items-center gap-1 self-center text-2xs text-muted-foreground" title={t(onServer ? 'observe.cachedServerTip' : 'observe.cachedFunctionTip', { status: r.cache ? ` (${r.cache})` : '' })}>
                             <Database className="size-3.5 text-success" />
-                            <span className="hidden sm:inline">Cached</span>
+                            <span className="hidden sm:inline">{t('observe.cached')}</span>
                           </span>
                         )}
                         {r.middleware && (
-                          <span className={cn('inline-flex shrink-0 items-center gap-1 self-center text-2xs', middlewareFailed(r.middleware) ? 'text-error' : 'text-muted-foreground')} title={`Middleware: ${MIDDLEWARE_LABEL[r.middleware] ?? r.middleware}${r.middlewareMs != null ? `, ${r.middlewareMs} ms` : ''}`}>
+                          <span className={cn('inline-flex shrink-0 items-center gap-1 self-center text-2xs', middlewareFailed(r.middleware) ? 'text-error' : 'text-muted-foreground')} title={r.middlewareMs == null
+                            ? t('observe.middlewareTip', { result: middlewareLabels[r.middleware] ?? r.middleware })
+                            : t('observe.middlewareTimedTip', { result: middlewareLabels[r.middleware] ?? r.middleware, ms: r.middlewareMs })}>
                             <RouteIcon className="size-3.5 text-signal-mark" />
-                            <span className="tnum hidden sm:inline">{r.middlewareMs != null ? `${r.middlewareMs} ms` : MIDDLEWARE_LABEL[r.middleware]}</span>
+                            <span className="tnum hidden sm:inline">{r.middlewareMs != null ? `${r.middlewareMs} ms` : middlewareLabels[r.middleware]}</span>
                           </span>
                         )}
                         {r.skew === 'pinned' && (
-                          <span className="inline-flex shrink-0 items-center gap-1 self-center text-2xs text-muted-foreground" title={`Pinned to ${r.deployment}, the deployment its page came from`}>
+                          <span className="inline-flex shrink-0 items-center gap-1 self-center text-2xs text-muted-foreground" title={t('observe.pinnedTip', { deployment: r.deployment })}>
                             <Pin className="size-3.5 text-signal-mark" />
-                            <span className="hidden sm:inline">Pinned</span>
+                            <span className="hidden sm:inline">{t('observe.pinned')}</span>
                           </span>
                         )}
                         {r.schedule && (
-                          <span className="inline-flex shrink-0 items-center gap-1 self-center text-2xs text-muted-foreground" title={`A run of ${scheduleNames.get(r.schedule)?.label ?? r.schedule}`}>
+                          <span className="inline-flex shrink-0 items-center gap-1 self-center text-2xs text-muted-foreground" title={t('observe.scheduleRunTip', { name: scheduleNames.get(r.schedule)?.label ?? r.schedule })}>
                             <CalendarClock className="size-3.5 text-signal-mark" />
-                            <span className="hidden sm:inline">{r.scheduleRun?.startsWith('manual-') ? 'Run now' : 'Schedule'}</span>
+                            <span className="hidden sm:inline">{r.scheduleRun?.startsWith('manual-') ? t('observe.runNow') : t('observe.schedule')}</span>
                           </span>
                         )}
                       </div>
                     </td>
                     <td className={cn('max-w-0 truncate px-2 py-2 font-mono text-xs text-muted-foreground', open ? 'hidden 2xl:table-cell' : 'hidden lg:table-cell')}>
-                      {imageOf(r) ? (
-                        <span className="font-sans">{IMAGE_RESULT[r.outcome] ?? r.outcome}</span>
+                      {imageOf(r, t) ? (
+                        <span className="font-sans">{imageResults[r.outcome] ?? r.outcome}</span>
                       ) : r.appLines[0] ? (
                         <span className={cn(r.appLines[0].stream === 'stderr' && 'text-error')}>{r.appLines[0].line}</span>
                       ) : r.linesDropped ? (
-                        <span className="text-subtle">{plural(r.linesDropped, 'line')} not kept</span>
+                        <span className="text-subtle">{t('observe.notKept', { output: t('observe.lineCount', { count: r.linesDropped, shown: num(r.linesDropped) }) })}</span>
                       ) : (
                         <span className="text-subtle">—</span>
                       )}
@@ -845,18 +872,18 @@ export function LogsExplorer({ project, start, embedded, onView }: { project?: s
               <div className="px-4 py-20 text-center">
                 {view === 'requests' && !filtering && !q_ ? (
                   <>
-                    <p className="text-sm font-medium">Nothing ran your code in this range</p>
+                    <p className="text-sm font-medium">{t('observe.noCodeRan')}</p>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      Files, server function calls and blocked requests are under All traffic.{' '}
+                      {t('observe.allTrafficEmptyHint')}{' '}
                       <button type="button" onClick={() => pickView('all')} className="font-medium text-signal-ink underline-offset-4 hover:underline">
-                        See all traffic
+                        {t('observe.seeAllTraffic')}
                       </button>
                     </p>
                   </>
                 ) : (
                   <>
-                    <p className="text-sm font-medium">No requests match</p>
-                    <p className="mt-1 text-sm text-muted-foreground">Widen the time range or clear a filter.</p>
+                    <p className="text-sm font-medium">{t('observe.noMatchingRequests')}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">{t('observe.broadenLogFilters')}</p>
                   </>
                 )}
               </div>
@@ -864,10 +891,10 @@ export function LogsExplorer({ project, start, embedded, onView }: { project?: s
             {rows.length > 0 && (
               <div className="flex justify-center p-3">
                 {exhausted ? (
-                  <p className="text-xs text-subtle">No older requests in this range</p>
+                  <p className="text-xs text-subtle">{t('observe.noOlderRequests')}</p>
                 ) : (
                   <Button size="sm" variant="outline" onClick={loadOlder} disabled={loadingOlder}>
-                    {loadingOlder ? 'Loading…' : 'Load more'}
+                    {loadingOlder ? t('observe.loadingBusy') : t('common.more')}
                   </Button>
                 )}
               </div>
@@ -879,7 +906,7 @@ export function LogsExplorer({ project, start, embedded, onView }: { project?: s
       </div>
 
       {open && wide && (
-        <aside className="flex w-[420px] shrink-0 flex-col border-l bg-card" aria-label="Request details">
+        <aside className="flex w-[420px] shrink-0 flex-col border-l bg-card" aria-label={t('observe.requestDetails')}>
           <RequestHeader row={open} {...nav} />
           <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">
             <RequestFacts row={open} showProject={!project} />
@@ -889,7 +916,7 @@ export function LogsExplorer({ project, start, embedded, onView }: { project?: s
       <Sheet open={!!open && !wide} onOpenChange={(o) => !o && setSelected(null)}>
         <SheetContent className="w-full gap-0 p-0 sm:max-w-lg" showCloseButton={false}>
           <SheetHeader className="sr-only">
-            <SheetTitle>Request details</SheetTitle>
+            <SheetTitle>{t('observe.requestDetails')}</SheetTitle>
           </SheetHeader>
           {open && (
             <>
@@ -911,7 +938,8 @@ export function LogsExplorer({ project, start, embedded, onView }: { project?: s
  * served from what they keep, the picture and the width, a line of its own.
  */
 function RequestPath({ r }: { r: LogRow }) {
-  const image = imageOf(r)
+  const { t } = useTranslation()
+  const image = imageOf(r, t)
   // A TanStack Start server function, called by its id: the id cut short, and what it is.
   const fn = /^\/_serverFn\/([0-9a-f]{12,})/.exec(r.path)
   if (fn)
@@ -921,7 +949,7 @@ function RequestPath({ r }: { r: LogRow }) {
           /_serverFn/{fn[1].slice(0, 8)}
           <span className="text-subtle">…</span>
         </span>
-        <span className="hidden shrink-0 self-center text-2xs text-muted-foreground sm:inline">Server function</span>
+        <span className="hidden shrink-0 self-center text-2xs text-muted-foreground sm:inline">{t('observe.serverFunction')}</span>
       </span>
     )
   if (!image) return <span className="truncate font-mono text-xs">{r.path}</span>
@@ -930,7 +958,7 @@ function RequestPath({ r }: { r: LogRow }) {
       <ImageIcon className={cn('size-3.5 shrink-0 self-center', r.outcome === 'image_miss' || r.outcome === 'image_stale' ? 'text-signal-mark' : 'text-muted-foreground')} aria-hidden />
       <span className="truncate font-mono text-xs">{image.name}</span>
       {image.width && <span className="tnum hidden shrink-0 font-mono text-2xs text-muted-foreground sm:inline">{image.width}w</span>}
-      {(r.outcome === 'image_miss' || r.outcome === 'image_stale') && <span className="hidden shrink-0 text-2xs text-signal-ink sm:inline">resized</span>}
+      {(r.outcome === 'image_miss' || r.outcome === 'image_stale') && <span className="hidden shrink-0 text-2xs text-signal-ink sm:inline">{t('observe.resized')}</span>}
     </span>
   )
 }
@@ -1089,6 +1117,9 @@ type Lines = ReturnType<typeof useLines>
 
 /** The Runtime logs view's count line and chart: lines by level over time. */
 function LinesHeader({ lines, sel, setSel }: { lines: Lines; project?: string; title: (id: string) => string; sel: LogWindow | null; setSel: (s: LogWindow | null) => void }) {
+  const { t, i18n } = useTranslation()
+  const compact = (value: number) => compactFor(value, i18n.language)
+  const lineSeries = makeLineSeries(t)
   const s = lines.stats
   const buckets = useMemo(() => s?.buckets.map((b) => ({ t: b.t, ok: b.info, client: b.warning, server: b.error })), [s])
   return (
@@ -1096,42 +1127,44 @@ function LinesHeader({ lines, sel, setSel }: { lines: Lines; project?: string; t
       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         {s ? (
           <span className="tnum">
-            <span className="font-medium text-foreground">{compact(s.total)}</span> {s.total === 1 ? 'line' : 'lines'}
-            {sel ? ' in the selected range' : ''}, <span className={cn(s.errors > 0 && 'font-medium text-error')}>{plural(s.errors, 'error')}</span>
-            {!sel && <span className="hidden text-subtle lg:inline"> Drag across the chart to zoom in.</span>}
+            <Trans i18nKey="observe.runtimeLogSummary" components={{ amount: <span className="font-medium text-foreground" />, error: <span className={cn(s.errors > 0 && 'font-medium text-error')} /> }} values={{ lines: t('observe.lineCount', { count: s.total, shown: compact(s.total) }), range: sel ? t('observe.inSelectedRange') : '', errors: t('observe.errorCount', { count: s.errors, shown: num(s.errors) }) }} />
+            {!sel && <span className="hidden text-subtle lg:inline"> {t('observe.chartZoom')}</span>}
           </span>
         ) : (
           <Bone className="h-3 w-52" />
         )}
-        <Legend series={LINE_SERIES} />
+        <Legend series={lineSeries} />
       </div>
-      {s && buckets ? <Timeline buckets={buckets} bucketMs={s.bucketMs} selection={sel} onSelect={setSel} series={LINE_SERIES} /> : <ChartSkeleton height={104} bars={60} />}
+      {s && buckets ? <Timeline buckets={buckets} bucketMs={s.bucketMs} selection={sel} onSelect={setSel} series={lineSeries} /> : <ChartSkeleton height={104} bars={60} />}
     </div>
   )
 }
 
 /** The Runtime logs view's filters: the level, and on the team's page the project. */
 function LineFacetButtons({ lines, project, title }: { lines: Lines; project?: string; title: (id: string) => string }) {
+  const { t, i18n } = useTranslation()
+  const levelLabels = makeLevelLabels(t)
+  const requestFacets = makeRequestFacets(t, i18n.language)
   const s = lines.stats
   const level: Facet = {
     key: 'status',
-    title: 'Level',
+    title: t('observe.level'),
     icon: CircleDot,
-    text: (v) => LEVEL_LABEL[v] ?? v,
+    text: (v) => levelLabels[v] ?? v,
     label: (v) => (
       <span className="flex items-center gap-2">
         <Dot className={LEVEL_MARK[v] ?? 'text-neutral'} />
-        {LEVEL_LABEL[v] ?? v}
+        {levelLabels[v] ?? v}
       </span>
     ),
   }
-  const projectFacet = withProjectNames(FACETS.find((f) => f.key === 'project')!, title)
+  const projectFacet = withProjectNames(requestFacets.find((f) => f.key === 'project')!, title)
   const programFacet: Facet = {
     key: 'served',
-    title: 'Program',
+    title: t('observe.program'),
     icon: SquareTerminal,
-    text: (v) => v || 'The app',
-    label: (v) => (v ? <span className="truncate font-mono text-xs">{v}</span> : 'The app'),
+    text: (v) => v || t('observe.theApp'),
+    label: (v) => (v ? <span className="truncate font-mono text-xs">{v}</span> : t('observe.theApp')),
   }
   const programs = s?.facets.program ?? []
   // Every level is listed, with what this range has of it, so Error is a click away even at none.
@@ -1163,17 +1196,19 @@ function LineFacetButtons({ lines, project, title }: { lines: Lines; project?: s
 
 /** One row per printed line: when, its level, the request it was printed for, and the line. A click opens that request. */
 function LinesTable({ lines, project, title, openLine, onOpen }: { lines: Lines; project?: string; title: (id: string) => string; openLine: string | null; onOpen: (l: LogLine) => void }) {
+  const { t } = useTranslation()
+  const levelLabels = makeLevelLabels(t)
   const projectName = project ? title(project) : null
   return (
     <div className="scroll-thin min-h-0 flex-1 overflow-auto">
       <table className="w-full table-fixed border-collapse text-left text-sm">
         <thead className="sticky top-0 z-10 bg-background">
           <tr className="border-b text-xs text-muted-foreground">
-            <th className="w-[132px] py-2 pr-2 pl-4 font-medium md:pl-8">Time (UTC)</th>
-            <th className="w-[92px] px-2 py-2 font-medium">Level</th>
-            {!project && <th className="hidden w-[150px] px-2 py-2 font-medium sm:table-cell">Project</th>}
-            <th className="hidden w-[30%] px-2 py-2 font-medium md:table-cell">Request</th>
-            <th className="px-2 py-2 pr-4 font-medium md:pr-8">Message</th>
+            <th className="w-[132px] py-2 pr-2 pl-4 font-medium md:pl-8">{t('observe.timeUtc')}</th>
+            <th className="w-[92px] px-2 py-2 font-medium">{t('observe.level')}</th>
+            {!project && <th className="hidden w-[150px] px-2 py-2 font-medium sm:table-cell">{t('projects.project')}</th>}
+            <th className="hidden w-[30%] px-2 py-2 font-medium md:table-cell">{t('observe.request')}</th>
+            <th className="px-2 py-2 pr-4 font-medium md:pr-8">{t('observe.message')}</th>
           </tr>
         </thead>
         <tbody>
@@ -1183,7 +1218,7 @@ function LinesTable({ lines, project, title, openLine, onOpen }: { lines: Lines;
               key={l.id}
               onClick={() => onOpen(l)}
               aria-selected={openLine === l.id}
-              title={l.request ? undefined : l.program ? `Printed by ${l.program}, a program that always runs` : 'Printed outside a request: at startup, or by work in the background'}
+              title={l.request ? undefined : l.program ? t('observe.programOutput', { program: l.program }) : t('observe.backgroundLog')}
               className={cn(
                 'border-b border-border/50 transition-colors',
                 l.request ? 'cursor-pointer hover:bg-muted/50' : 'cursor-default',
@@ -1197,7 +1232,7 @@ function LinesTable({ lines, project, title, openLine, onOpen }: { lines: Lines;
               <td className="px-2 py-2 align-top">
                 <span className={cn('flex items-center gap-2 text-xs', l.level === 'error' ? 'text-error' : l.level === 'warning' ? 'text-warning' : 'text-muted-foreground')}>
                   <Dot className={LEVEL_MARK[l.level]} />
-                  {LEVEL_LABEL[l.level]}
+                  {levelLabels[l.level]}
                 </span>
               </td>
               {!project && (
@@ -1219,7 +1254,7 @@ function LinesTable({ lines, project, title, openLine, onOpen }: { lines: Lines;
                 ) : l.program ? (
                   <span className="block truncate font-mono text-xs text-muted-foreground">{l.program}</span>
                 ) : (
-                  <span className="text-xs text-subtle">No request</span>
+                  <span className="text-xs text-subtle">{t('observe.noRequest')}</span>
                 )}
               </td>
               <td className={cn('max-w-0 px-2 py-2 pr-4 font-mono text-xs md:pr-8', l.level === 'error' ? 'text-error' : 'text-foreground')}>
@@ -1235,14 +1270,14 @@ function LinesTable({ lines, project, title, openLine, onOpen }: { lines: Lines;
         <div className="px-4 py-20 text-center">
           {lines.filtered ? (
             <>
-              <p className="text-sm font-medium">No lines match</p>
-              <p className="mt-1 text-sm text-muted-foreground">Widen the time range or clear a filter.</p>
+              <p className="text-sm font-medium">{t('observe.noMatchingLines')}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{t('observe.broadenLogFilters')}</p>
             </>
           ) : (
             <>
-              <p className="text-sm font-medium">{projectName ? `${projectName} printed nothing in this range` : 'Nothing was printed in this range'}</p>
+              <p className="text-sm font-medium">{projectName ? t('observe.noProjectOutput', { project: projectName }) : t('observe.noOutput')}</p>
               <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-                What your {say('functions print', 'app prints')} (console.log, print, a logger) shows here, one row per line. Requests that printed nothing are still under Requests.
+                {t(onServer ? 'observe.appLogHint' : 'observe.functionLogHint')}
               </p>
             </>
           )}
@@ -1251,10 +1286,10 @@ function LinesTable({ lines, project, title, openLine, onOpen }: { lines: Lines;
       {lines.rows.length > 0 && (
         <div className="flex justify-center p-3">
           {lines.exhausted ? (
-            <p className="text-xs text-subtle">No older lines in this range</p>
+            <p className="text-xs text-subtle">{t('observe.noOlderLines')}</p>
           ) : (
             <Button size="sm" variant="outline" onClick={lines.loadOlder} disabled={lines.loadingOlder}>
-              {lines.loadingOlder ? 'Loading…' : 'Load more'}
+              {lines.loadingOlder ? t('observe.loadingBusy') : t('common.more')}
             </Button>
           )}
         </div>
@@ -1271,6 +1306,7 @@ function LinesTable({ lines, project, title, openLine, onOpen }: { lines: Lines;
  * (a swipe, a trackpad, or the arrows), and the edge it hides behind fades out.
  */
 function FilterRow({ children }: { children: ReactNode }) {
+  const { t } = useTranslation()
   const ref = useRef<HTMLDivElement>(null)
   const [more, setMore] = useState({ left: false, right: false })
   useEffect(() => {
@@ -1301,16 +1337,16 @@ function FilterRow({ children }: { children: ReactNode }) {
   const fade = `linear-gradient(to right, ${more.left ? 'transparent 1rem, black 4.5rem' : 'black 0'}, ${more.right ? 'black calc(100% - 4.5rem), transparent calc(100% - 1rem)' : 'black 100%'})`
   return (
     <div className="relative -mx-4 mt-3 md:-mx-8">
-      <div ref={ref} role="group" aria-label="Filters" className="no-scrollbar flex items-center gap-1.5 overflow-x-auto px-4 md:px-8" style={{ maskImage: fade, WebkitMaskImage: fade }}>
+      <div ref={ref} role="group" aria-label={t('observe.filters')} className="no-scrollbar flex items-center gap-1.5 overflow-x-auto px-4 md:px-8" style={{ maskImage: fade, WebkitMaskImage: fade }}>
         {children}
       </div>
       {more.left && (
-        <button type="button" onClick={() => by(-1)} aria-label="Show earlier filters" className="absolute top-1/2 left-2 flex size-7 -translate-y-1/2 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-card hover:text-foreground md:left-4">
+        <button type="button" onClick={() => by(-1)} aria-label={t('observe.earlierFilters')} className="absolute top-1/2 left-2 flex size-7 -translate-y-1/2 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-card hover:text-foreground md:left-4">
           <ChevronLeft className="size-4" />
         </button>
       )}
       {more.right && (
-        <button type="button" onClick={() => by(1)} aria-label="Show more filters" className="absolute top-1/2 right-2 flex size-7 -translate-y-1/2 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-card hover:text-foreground md:right-4">
+        <button type="button" onClick={() => by(1)} aria-label={t('observe.moreFilters')} className="absolute top-1/2 right-2 flex size-7 -translate-y-1/2 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-card hover:text-foreground md:right-4">
           <ChevronRight className="size-4" />
         </button>
       )}
@@ -1331,6 +1367,8 @@ function FacetButton({
   onToggle: (v: string, on: boolean) => void
   onClear: () => void
 }) {
+  const { t, i18n } = useTranslation()
+  const compact = (value: number) => compactFor(value, i18n.language)
   const [find, setFind] = useState('')
   const Icon = facet.icon
   const text = (v: string) => facet.text?.(v) ?? v
@@ -1360,12 +1398,12 @@ function FacetButton({
               <InputGroupAddon>
                 <Search />
               </InputGroupAddon>
-              <InputGroupInput value={find} onChange={(e) => setFind(e.target.value)} placeholder={`Find a ${facet.title.toLowerCase()}`} aria-label={`Find a ${facet.title.toLowerCase()}`} />
+              <InputGroupInput value={find} onChange={(e) => setFind(e.target.value)} placeholder={t('observe.findFacet', { facet: facet.title.toLowerCase() })} aria-label={t('observe.findFacet', { facet: facet.title.toLowerCase() })} />
             </InputGroup>
           </div>
         )}
         <div className="scroll-thin max-h-72 overflow-y-auto p-1.5">
-          {list.length === 0 && <p className="px-2 py-3 text-sm text-muted-foreground">{all.length ? 'Nothing matches' : 'Nothing in this range'}</p>}
+          {list.length === 0 && <p className="px-2 py-3 text-sm text-muted-foreground">{all.length ? t('observe.nothingMatches') : t('observe.nothingInRange')}</p>}
           {list.map(({ value, count }) => (
             <label key={value} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm hover:bg-muted">
               <Checkbox checked={chosen.includes(value)} onCheckedChange={(c) => onToggle(value, c === true)} />
@@ -1377,7 +1415,7 @@ function FacetButton({
         {on && (
           <div className="border-t p-1.5">
             <button type="button" onClick={onClear} className="w-full rounded-lg px-2 py-1.5 text-left text-sm text-muted-foreground hover:bg-muted hover:text-foreground">
-              Clear
+              {t('observe.clear')}
             </button>
           </div>
         )}
@@ -1419,6 +1457,7 @@ const outputText = (r: LogRow) => r.appLines.map((l) => `${clockMs(startedAt(r) 
 
 /** What the request was, above its details: method, path and status, and the ways to move on. */
 function RequestHeader({ row, onPrev, onNext, onClose }: { row: LogRow; onPrev?: () => void; onNext?: () => void; onClose: () => void }) {
+  const { t } = useTranslation()
   const r = useWholeRequest(row)
   const tone = r.status >= 500 || r.status === 0 ? 'error' : r.status >= 400 ? 'warning' : 'success'
   return (
@@ -1428,31 +1467,31 @@ function RequestHeader({ row, onPrev, onNext, onClose }: { row: LogRow; onPrev?:
         {r.path}
       </span>
       <Tag tone={tone} className="tnum font-mono">
-        {r.status || 'No answer'}
+        {r.status || t('observe.noAnswer')}
       </Tag>
       <div className="flex shrink-0 items-center">
-        <Button variant="ghost" size="icon-sm" onClick={onPrev} disabled={!onPrev} aria-label="Newer request" title="Newer request (↑)">
+        <Button variant="ghost" size="icon-sm" onClick={onPrev} disabled={!onPrev} aria-label={t('observe.newerRequest')} title={t('observe.newerRequestShortcut')}>
           <ChevronUp />
         </Button>
-        <Button variant="ghost" size="icon-sm" onClick={onNext} disabled={!onNext} aria-label="Older request" title="Older request (↓)">
+        <Button variant="ghost" size="icon-sm" onClick={onNext} disabled={!onNext} aria-label={t('observe.olderRequest')} title={t('observe.olderRequestShortcut')}>
           <ChevronDown />
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label="Copy" title="Copy">
+            <Button variant="ghost" size="icon-sm" aria-label={t('observe.copy')} title={t('observe.copy')}>
               <Copy />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
-            <DropdownMenuItem onSelect={() => copy(r.id)}>Request ID</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => copy(r.id)}>{t('observe.requestId')}</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => copy(`https://${r.host}${r.path}${r.query}`)}>URL</DropdownMenuItem>
             <DropdownMenuItem disabled={!r.appLines.length} onSelect={() => copy(outputText(r))}>
-              Logs
+              {t('nav.logs')}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => copy(JSON.stringify(r, null, 2))}>Everything, as JSON</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => copy(JSON.stringify(r, null, 2))}>{t('observe.copyAsJson')}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close details" title="Close (Esc)">
+        <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label={t('observe.closeDetails')} title={t('observe.closeShortcut')}>
           <X />
         </Button>
       </div>
@@ -1489,19 +1528,20 @@ function useFormatted() {
  * its lines need, up to half the list.
  */
 function OutputDock({ row, inline }: { row: LogRow; inline?: boolean }) {
+  const { t } = useTranslation()
   const r = useWholeRequest(row)
   const [shut, setShut] = useState(false)
   const [tall, setTall] = useState(false)
   const [formatted, setFormatted] = useFormatted()
-  const missing = notKept(r.linesDropped ?? 0, r.callsDropped ?? 0)
+  const missing = notKept(r.linesDropped ?? 0, r.callsDropped ?? 0, t)
   const started = startedAt(r)
   return (
-    <section className={cn('flex min-h-0 shrink-0 flex-col border-console-line bg-console', inline ? 'border-b' : cn('border-t', tall ? 'max-h-[80%]' : 'max-h-[48%]'))} aria-label="Logs">
+    <section className={cn('flex min-h-0 shrink-0 flex-col border-console-line bg-console', inline ? 'border-b' : cn('border-t', tall ? 'max-h-[80%]' : 'max-h-[48%]'))} aria-label={t('nav.logs')}>
       <div className="flex shrink-0 items-center gap-2 bg-console-bar py-1.5 pr-3 pl-4 md:pl-8">
         <SquareTerminal className="size-4 shrink-0 text-signal-mark" aria-hidden />
-        <h2 className="title text-sm">Logs</h2>
-        <span className="tnum text-xs text-muted-foreground">{plural(r.appLines.length, 'line')}</span>
-        {missing && <Tag tone="warning">{missing} not kept</Tag>}
+        <h2 className="title text-sm">{t('nav.logs')}</h2>
+        <span className="tnum text-xs text-muted-foreground">{t('observe.lineCount', { count: r.appLines.length, shown: num(r.appLines.length) })}</span>
+        {missing && <Tag tone="warning">{t('observe.notKept', { output: missing })}</Tag>}
         <span className="ml-auto flex items-center">
           {r.appLines.length > 0 && (
             <>
@@ -1510,21 +1550,21 @@ function OutputDock({ row, inline }: { row: LogRow; inline?: boolean }) {
                 size="xs"
                 aria-pressed={formatted}
                 onClick={() => setFormatted(!formatted)}
-                title={formatted ? 'Long objects are laid out a line per entry. Click to show lines as printed.' : 'Lines are shown as printed. Click to lay long objects out.'}
+                title={formatted ? t('observe.expandedOutput') : t('observe.originalOutput')}
                 className={formatted ? 'text-foreground' : 'text-muted-foreground'}
               >
                 <Braces className={cn(formatted && 'text-signal-mark')} />
-                Format
+                {t('observe.format')}
               </Button>
-              <CopyText text={outputText(r)} label="Copy" />
+              <CopyText text={outputText(r)} label={t('observe.copy')} />
             </>
           )}
           {!inline && (
             <>
-              <Button variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={() => (setTall((t) => !t), setShut(false))} aria-label={tall ? 'Smaller' : 'Larger'} title={tall ? 'Smaller' : 'Larger'}>
+              <Button variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={() => (setTall((t) => !t), setShut(false))} aria-label={tall ? t('observe.smaller') : t('observe.larger')} title={tall ? t('observe.smaller') : t('observe.larger')}>
                 {tall ? <Minimize2 /> : <Maximize2 />}
               </Button>
-              <Button variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={() => setShut((x) => !x)} aria-expanded={!shut} aria-label={shut ? 'Show logs' : 'Hide logs'} title={shut ? 'Show logs' : 'Hide logs'}>
+              <Button variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={() => setShut((x) => !x)} aria-expanded={!shut} aria-label={shut ? t('observe.showLogs') : t('observe.hideLogs')} title={shut ? t('observe.showLogs') : t('observe.hideLogs')}>
                 {shut ? <ChevronUp /> : <ChevronDown />}
               </Button>
             </>
@@ -1543,11 +1583,11 @@ function OutputDock({ row, inline }: { row: LogRow; inline?: boolean }) {
             )
           })}
           {r.appLines.length === 0 && (
-            <p className="px-4 py-2 font-sans text-sm text-muted-foreground md:pl-8">{r.linesDropped ? 'None of the lines the app printed for this request were kept.' : 'The app printed nothing for this request.'}</p>
+            <p className="px-4 py-2 font-sans text-sm text-muted-foreground md:pl-8">{r.linesDropped ? t('observe.noLinesKept') : t('observe.noOutputForRequest')}</p>
           )}
           {missing && (
             <p className="mt-1.5 border-t border-console-line px-4 pt-2.5 pb-1 font-sans text-xs text-muted-foreground md:pl-8" role="note">
-              <span className="font-medium text-warning">{missing} not kept.</span> A request keeps its first 256 lines and 1 MB of output.
+              <span className="font-medium text-warning">{t('observe.notKeptPeriod', { output: missing })}</span> {t('observe.outputLimits')}
             </p>
           )}
         </div>
@@ -1564,6 +1604,15 @@ function OutputDock({ row, inline }: { row: LogRow; inline?: boolean }) {
  * parameters, timing, calls out) open on request.
  */
 function RequestFacts({ row, showProject }: { row: LogRow; showProject: boolean }) {
+  const { t, i18n } = useTranslation()
+  const startLabels = makeStartLabels(t)
+  const servedLabels = makeServedLabels(t)
+  const imageResults = makeImageResults(t)
+  const middlewareLabels = makeMiddlewareLabels(t)
+  const cacheHelp = makeCacheHelp(t)
+  const cacheLabels = makeCacheLabels(t)
+  const skewLabels = makeSkewLabels(t)
+  const regionNames = makeRegionNames(t)
   const r = useWholeRequest(row)
   const ref = useQuery(q.projectNames()).data?.find((p) => p.name === r.project)
   // The project's limits are known for its production deployment; a preview may have its own.
@@ -1573,39 +1622,39 @@ function RequestFacts({ row, showProject }: { row: LogRow; showProject: boolean 
   const callMs = r.outgoing.reduce((a, o) => a + o.ms, 0)
   const tone = r.status >= 500 || r.status === 0 ? 'error' : r.status >= 400 ? 'warning' : 'success'
   const started = startedAt(r)
-  const start = r.startKnown === false ? null : START_LABEL[r.start]
+  const start = r.startKnown === false ? null : startLabels[r.start]
   // What ran at the project's other address: how, and with how much, is that one's to know.
   const away = servedBy(r.outcome) === 'overflow'
   const mono = 'font-mono text-xs break-all'
-  const image = imageOf(r)
+  const image = imageOf(r, t)
   return (
     <div className="flex flex-col p-4">
-      <Stop icon={<ArrowDownLeft />} title="Request started" meta={`${day(started)}, ${clockMs(started)} UTC`} copy={new Date(started).toISOString()}>
-        <Fact k="Request ID" copy={r.id}>
+      <Stop icon={<ArrowDownLeft />} title={t('observe.requestStarted')} meta={t('observe.requestStartTime', { day: day(started, i18n.language), time: clockMs(started) })} copy={new Date(started).toISOString()}>
+        <Fact k={t('observe.requestId')} copy={r.id}>
           <span className={mono}>{r.id}</span>
         </Fact>
-        <Fact k="Path" copy={r.path}>
+        <Fact k={t('observe.path')} copy={r.path}>
           <span className={mono}>{r.path}</span>
         </Fact>
-        <Fact k="Host" copy={r.host}>
+        <Fact k={t('observe.host')} copy={r.host}>
           <span className={mono}>{r.host}</span>
         </Fact>
         {showProject && (
-          <Fact k="Project" copy={r.project}>
+          <Fact k={t('projects.project')} copy={r.project}>
             <Link to="/projects/$project" params={{ project: r.project }} onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-2 font-medium hover:underline">
               <ProjectLogo name={r.project} className="size-5" />
               <ProjectName id={r.project} />
             </Link>
           </Fact>
         )}
-        <Fact k="User agent" copy={r.agent}>
+        <Fact k={t('observe.userAgent')} copy={r.agent}>
           <span className={mono}>{r.agent || '—'}</span>
         </Fact>
         {params.length > 0 && (
-          <Fold title="Search params" count={params.length} action={<CopyText text={r.query.replace(/^\?/, '')} label="Copy all" />}>
+          <Fold title={t('observe.searchParams')} count={params.length} action={<CopyText text={r.query.replace(/^\?/, '')} label={t('observe.copyAll')} />}>
             {params.map(([k, v], i) => (
               <Fact key={i} k={k} copy={v} mono>
-                <span className={mono}>{v || <span className="text-subtle">empty</span>}</span>
+                <span className={mono}>{v || <span className="text-subtle">{t('observe.emptyValue')}</span>}</span>
               </Fact>
             ))}
           </Fold>
@@ -1616,86 +1665,86 @@ function RequestFacts({ row, showProject }: { row: LogRow; showProject: boolean 
       <Route r={r} start={start} />
       <Coupling />
 
-      <Stop icon={image ? <ImageIcon /> : <SquareFunction />} title={servedBy(r.outcome) === 'function' ? say('Function', 'App') : (SERVED_LABEL[servedBy(r.outcome)] ?? 'Router')}>
+      <Stop icon={image ? <ImageIcon /> : <SquareFunction />} title={servedBy(r.outcome) === 'function' ? say(t('observe.function'), t('observe.app')) : (servedLabels[servedBy(r.outcome)] ?? t('observe.router'))}>
         {servedBy(r.outcome) !== 'function' && (
-          <Fact k="Served by" copy={r.outcome}>
-            {SERVED_LABEL[servedBy(r.outcome)]} <span className="ml-1 font-mono text-xs text-muted-foreground">{r.outcome}</span>
+          <Fact k={t('observe.servedBy')} copy={r.outcome}>
+            {servedLabels[servedBy(r.outcome)]} <span className="ml-1 font-mono text-xs text-muted-foreground">{r.outcome}</span>
           </Fact>
         )}
         {image && (
           <>
-            <Fact k="Result" copy={IMAGE_RESULT[r.outcome]}>
-              {IMAGE_RESULT[r.outcome] ?? r.outcome}
+            <Fact k={t('observe.result')} copy={imageResults[r.outcome]}>
+              {imageResults[r.outcome] ?? r.outcome}
             </Fact>
-            <Fact k="Source" copy={image.url}>
+            <Fact k={t('observe.source')} copy={image.url}>
               <span className={mono}>{image.url || '—'}</span>
             </Fact>
             {image.width && (
-              <Fact k="Width" copy={image.width}>
+              <Fact k={t('observe.width')} copy={image.width}>
                 <span className="tnum">{image.width} px</span>
               </Fact>
             )}
             {image.quality && (
-              <Fact k="Quality" copy={image.quality}>
+              <Fact k={t('observe.quality')} copy={image.quality}>
                 <span className="tnum">{image.quality}</span>
               </Fact>
             )}
           </>
         )}
         {r.middleware && (
-          <Fact k="Middleware" copy={r.middleware}>
-            <span className={cn(middlewareFailed(r.middleware) && 'text-error')}>{MIDDLEWARE_LABEL[r.middleware] ?? r.middleware}</span>
+          <Fact k={t('observe.middleware')} copy={r.middleware}>
+            <span className={cn(middlewareFailed(r.middleware) && 'text-error')}>{middlewareLabels[r.middleware] ?? r.middleware}</span>
             {r.middlewareMs != null && <span className="tnum ml-2 text-xs text-muted-foreground">{ms(r.middlewareMs)}</span>}
           </Fact>
         )}
         {r.cache && (
-          <Fact k="Cache" copy={r.cache}>
-            <span className="inline-flex items-center gap-2" title={CACHE_HELP[r.cache]}>
+          <Fact k={t('nav.cache')} copy={r.cache}>
+            <span className="inline-flex items-center gap-2" title={cacheHelp[r.cache]}>
               <Tag tone={cacheTone(r.cache)} className="font-mono text-2xs">
                 {cacheShort(r.cache)}
               </Tag>
-              <span className="text-xs text-muted-foreground">{CACHE_LABEL[r.cache] ?? ''}</span>
+              <span className="text-xs text-muted-foreground">{cacheLabels[r.cache] ?? ''}</span>
             </span>
           </Fact>
         )}
         {r.skew && (
-          <Fact k="Skew protection" copy={r.skew}>
-            {SKEW_LABEL[r.skew] ?? r.skew}
+          <Fact k={t('observe.skewProtection')} copy={r.skew}>
+            {skewLabels[r.skew] ?? r.skew}
           </Fact>
         )}
         {r.rule && (
-          <Fact k="Rule" copy={r.rule}>
+          <Fact k={t('observe.rule')} copy={r.rule}>
             <span className={mono}>{r.rule}</span>
           </Fact>
         )}
         {r.schedule && <ScheduleFacts r={r} />}
-        <Fact k="Route" copy={r.route}>
+        <Fact k={t('observe.route')} copy={r.route}>
           <span className={mono}>{r.route || '—'}</span>
         </Fact>
-        <Fact k="Deployment" copy={r.deployment}>
+        <Fact k={t('observe.deployment')} copy={r.deployment}>
           <Link to="/projects/$project/deployments/$id" params={{ project: r.project, id: r.deployment }} onClick={(e) => e.stopPropagation()} className="font-mono text-xs hover:underline">
             {r.deployment}
           </Link>
-          <span className="ml-2 text-xs text-muted-foreground">{r.environment === 'production' ? 'Production' : 'Preview'}</span>
+          <span className="ml-2 text-xs text-muted-foreground">{r.environment === 'production' ? t('observe.production') : t('observe.preview')}</span>
         </Fact>
         {ref && !away && (
-          <Fact k="Runtime" copy={runtimeLabel(ref.runtime)}>
+          <Fact k={t('observe.runtime')} copy={runtimeLabel(ref.runtime)}>
             <BuiltWith runtime={ref.runtime} framework={['node', 'python', 'static', 'go', 'rust'].includes(ref.framework) ? null : frameworkLabel(ref.framework)} />
           </Fact>
         )}
         {!away && (
-          <Fact k="Start" copy={start}>
+          <Fact k={t('observe.start')} copy={start}>
             {start ?? '—'}
-            {start && r.queueMs >= 1 && <span className="ml-2 text-xs text-muted-foreground">waited {ms(r.queueMs)}</span>}
+            {start && r.queueMs >= 1 && <span className="ml-2 text-xs text-muted-foreground">{t('observe.waitedDuration', { duration: ms(r.queueMs) })}</span>}
           </Fact>
         )}
         {!onServer && (
-          <Fact k="Region" copy={r.region}>
-            {REGION_NAME[r.region] ?? r.region} <span className="ml-1 font-mono text-xs text-muted-foreground">{r.region}</span>
+          <Fact k={t('observe.region')} copy={r.region}>
+            {regionNames[r.region] ?? r.region} <span className="ml-1 font-mono text-xs text-muted-foreground">{r.region}</span>
           </Fact>
         )}
         {!away && (
-          <Fact k={limits ? 'Duration / maximum' : 'Duration'} copy={ms(r.workerMs)} fill={limits ? r.workerMs / (limits.maxDurationS * 1000) : undefined}>
+          <Fact k={limits ? t('observe.durationMax') : t('observe.duration')} copy={ms(r.workerMs)} fill={limits ? r.workerMs / (limits.maxDurationS * 1000) : undefined}>
             <span className="tnum">
               {ms(r.workerMs)}
               {limits && <span className="text-muted-foreground"> / {limits.maxDurationS} s</span>}
@@ -1703,7 +1752,7 @@ function RequestFacts({ row, showProject }: { row: LogRow; showProject: boolean 
           </Fact>
         )}
         {(r.memMb != null || limits) && (
-          <Fact k={limits ? 'Memory / maximum' : 'Memory'} copy={r.memMb != null ? `${r.memMb} MB` : null} fill={limits && r.memMb != null ? r.memMb / limits.memoryMb : undefined}>
+          <Fact k={limits ? t('observe.memoryMax') : t('observe.memory')} copy={r.memMb != null ? `${r.memMb} MB` : null} fill={limits && r.memMb != null ? r.memMb / limits.memoryMb : undefined}>
             <span className="tnum">
               {r.memMb != null ? `${r.memMb} MB` : '—'}
               {limits && <span className="text-muted-foreground"> / {limits.memoryMb} MB</span>}
@@ -1716,17 +1765,17 @@ function RequestFacts({ row, showProject }: { row: LogRow; showProject: boolean 
           </Fact>
         )}
         {r.attempts > 1 && (
-          <Fact k="Attempts" copy={r.attempts}>
+          <Fact k={t('observe.attempts')} copy={r.attempts}>
             {r.attempts}
           </Fact>
         )}
-        <Fold title="Timing" summary={`first byte at ${ms(r.ttfbMs)}`}>
+        <Fold title={t('observe.timing')} summary={t('observe.firstByteAtLower', { duration: ms(r.ttfbMs) })}>
           <div className="px-3.5 pt-1 pb-3">
             <Waterfall r={r} span={span} />
           </div>
         </Fold>
         {r.outgoing.length > 0 && (
-          <Fold title="External APIs" count={r.outgoing.length} summary={`${ms(callMs)} in all`}>
+          <Fold title={t('observe.externalApis')} count={r.outgoing.length} summary={t('observe.totalCallDuration', { duration: ms(callMs) })}>
             <ul className="flex flex-col">
               {r.outgoing.map((o, i) => (
                 <Call key={i} o={o} />
@@ -1737,7 +1786,7 @@ function RequestFacts({ row, showProject }: { row: LogRow; showProject: boolean 
       </Stop>
 
       <Coupling />
-      <Outcome tone={tone} title={`Response finished in ${ms(r.totalMs)}`} meta={`${r.status || 'no answer'}, ${bytes(r.bytesOut)}`} copy={String(r.status || '')} />
+      <Outcome tone={tone} title={t('observe.responseFinished', { duration: ms(r.totalMs) })} meta={t('observe.responseSummary', { status: r.status || t('observe.noAnswer').toLowerCase(), bytes: bytes(r.bytesOut) })} copy={String(r.status || '')} />
     </div>
   )
 }
@@ -1747,6 +1796,7 @@ function RequestFacts({ row, showProject }: { row: LogRow; showProject: boolean 
  * text selection copies nothing: someone was taking part of the value.
  */
 function useCopy(value: string | null) {
+  const { t } = useTranslation()
   const [done, setDone] = useState(false)
   const go = () => {
     if (!value || window.getSelection()?.toString()) return
@@ -1758,7 +1808,7 @@ function useCopy(value: string | null) {
     ? {
         role: 'button',
         tabIndex: 0,
-        title: 'Click to copy',
+        title: t('observe.clickToCopy'),
         onClick: go,
         onKeyDown: (e: React.KeyboardEvent) => {
           if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) (e.preventDefault(), go())
@@ -1770,10 +1820,11 @@ function useCopy(value: string | null) {
 
 /** What a copied row says, over the row itself, so nothing moves. */
 function Copied({ className }: { className?: string }) {
+  const { t } = useTranslation()
   return (
     <span role="status" className={cn('absolute inset-0 z-10 flex items-center gap-1.5 bg-muted px-3.5 font-sans text-sm font-medium text-success', className)}>
       <Check className="size-3.5" />
-      Copied to clipboard
+      {t('observe.copiedToClipboard')}
     </span>
   )
 }
@@ -1785,6 +1836,7 @@ function Coupling() {
 
 /** The small text at the right of a stop's title: when, or how it went. It copies too. */
 function Meta({ text, copy: value }: { text: string; copy?: string }) {
+  const { t } = useTranslation()
   const { done, props, can } = useCopy(value || null)
   return (
     <span
@@ -1795,7 +1847,7 @@ function Meta({ text, copy: value }: { text: string; copy?: string }) {
         done && 'font-sans font-medium text-success hover:text-success',
       )}
     >
-      {done ? 'Copied' : text}
+      {done ? t('observe.copied') : text}
     </span>
   )
 }
@@ -1835,15 +1887,17 @@ function Outcome({ tone, title, meta, copy: text }: { tone: keyof typeof TONE; t
 
 /** The router and the function a request went through, by where they are; on a server of one's own both are on it. */
 function useRouteWords(r: LogRow): { router: string; routerNote: string; place?: string; note?: string; meta?: string } {
+  const { t } = useTranslation()
+  const regionNames = makeRegionNames(t)
   if (onServer) {
     // One that the server had no time for may have run at the project's other address (Settings → Resources).
     const served = servedBy(r.outcome)
-    return { router: 'Router', routerNote: 'This server', ...(served === 'overflow' ? { place: 'The app', note: 'Its other address' } : served === 'function' && r.region ? { place: 'The app', note: 'This server' } : {}) }
+    return { router: t('observe.router'), routerNote: t('observe.thisServer'), ...(served === 'overflow' ? { place: t('observe.theApp'), note: t('observe.itsOtherAddress') } : served === 'function' && r.region ? { place: t('observe.theApp'), note: t('observe.thisServer') } : {}) }
   }
   return {
-    router: REGION_NAME[r.routerRegion] ?? r.routerRegion,
-    routerNote: `Router ${r.routerRegion}`,
-    ...(r.region ? { place: REGION_NAME[r.region] ?? r.region, note: `Function ${r.region}` } : {}),
+    router: regionNames[r.routerRegion] ?? r.routerRegion,
+    routerNote: t('observe.routerRegion', { region: r.routerRegion }),
+    ...(r.region ? { place: regionNames[r.region] ?? r.region, note: t('observe.functionRegion', { region: r.region }) } : {}),
     meta: r.routerRegion,
   }
 }
@@ -1854,39 +1908,40 @@ function useRouteWords(r: LogRow): { router: string; routerNote: string; place?:
  * The lamp on the line travels it once when the request is opened.
  */
 function Route({ r, start }: { r: LogRow; start: string | null }) {
+  const { t, i18n } = useTranslation()
   if (r.schedule) return <RunRoute r={r} start={start} />
   const known = !!r.country && r.country !== '-'
-  const country = known ? countryName(r.country) : ''
+  const country = known ? countryLabel(r.country, i18n.language) : ''
   const city = r.city && r.city !== '-' && r.city !== 'Unknown' ? r.city : ''
-  const place = [city, country].filter(Boolean).join(', ')
+  const place = [city, country].filter(Boolean).join(i18n.language === 'zh-CN' ? '，' : ', ')
   const { router, routerNote, place: ran, note: ranNote, meta } = useRouteWords(r)
   return (
-    <Stop icon={<Waypoints />} title={`Received ${meta ? `in ${router}` : 'by this server'}`} meta={meta} copy={meta}>
+    <Stop icon={<Waypoints />} title={meta ? t('observe.receivedInRegion', { region: router }) : t('observe.receivedByServer')} meta={meta} copy={meta}>
       <div className="relative px-2 pt-4 pb-3">
         <span aria-hidden className="route-lamp absolute top-[27px] left-[calc(100%/6)] size-1.5 rounded-full bg-signal-mark" />
         <ol className="grid grid-cols-3">
-          <Station name={city.split(',')[0] || country || 'Unknown place'} note={city ? country : 'Caller'} copy={place || null} leg={r.entry === 'tester' ? 'Port 8080' : 'HTTPS'}>
+          <Station name={city.split(',')[0] || country || t('observe.unknownPlace')} note={city ? country : t('observe.caller')} copy={place || null} leg={r.entry === 'tester' ? t('observe.port8080') : 'HTTPS'}>
             {known ? <span className="text-sm leading-none">{flag(r.country)}</span> : <Globe className="size-3.5 text-muted-foreground" />}
           </Station>
           <Station name={router} note={routerNote} copy={meta ?? null} leg={start ?? undefined} lit>
             <Logo className="size-3.5" />
           </Station>
-          <Station name={ran ?? say('No function', 'App not asked')} note={ranNote ?? 'Answered by the router'} copy={(meta && r.region) || null} last>
+          <Station name={ran ?? say(t('observe.noFunction'), t('observe.appNotAsked'))} note={ranNote ?? t('observe.answeredByRouter')} copy={(meta && r.region) || null} last>
             <SquareFunction className="size-3.5 text-muted-foreground" />
           </Station>
         </ol>
       </div>
       {place && (
-        <Fact k="From" copy={place}>
+        <Fact k={t('observe.from')} copy={place}>
           <span aria-hidden>{flag(r.country)}</span> {place}
         </Fact>
       )}
       {r.asOrg && (
-        <Fact k="Network" copy={r.asOrg}>
+        <Fact k={t('observe.network')} copy={r.asOrg}>
           {r.asOrg}
         </Fact>
       )}
-      {r.entry === 'tester' && <p className="px-3.5 py-2 text-xs text-muted-foreground">A test request, sent to a router's port 8080.</p>}
+      {r.entry === 'tester' && <p className="px-3.5 py-2 text-xs text-muted-foreground">{t('observe.routerTestHint')}</p>}
     </Stop>
   )
 }
@@ -1896,26 +1951,27 @@ function Route({ r, start }: { r: LogRow; start: string | null }) {
  * took the run, which sends the request on as a visitor's would go.
  */
 function RunRoute({ r, start }: { r: LogRow; start: string | null }) {
+  const { t } = useTranslation()
   const { router, routerNote, place: ran, note: ranNote, meta } = useRouteWords(r)
   const manual = !!r.scheduleRun?.startsWith('manual-')
   return (
-    <Stop icon={<Waypoints />} title={`Run ${meta ? `in ${router}` : 'by this server'}`} meta={meta} copy={meta}>
+    <Stop icon={<Waypoints />} title={meta ? t('observe.runInRegion', { region: router }) : t('observe.runByServer')} meta={meta} copy={meta}>
       <div className="relative px-2 pt-4 pb-3">
         <span aria-hidden className="route-lamp absolute top-[27px] left-[calc(100%/6)] size-1.5 rounded-full bg-signal-mark" />
         <ol className="grid grid-cols-3">
-          <Station name={manual ? 'Run now' : 'Schedule'} note={manual ? 'Asked for' : 'On time'} copy={r.schedule ?? null} leg="Schedule">
+          <Station name={manual ? t('observe.runNow') : t('observe.schedule')} note={manual ? t('observe.askedFor') : t('observe.onTime')} copy={r.schedule ?? null} leg={t('observe.schedule')}>
             <CalendarClock className="size-3.5 text-signal-mark" />
           </Station>
           <Station name={router} note={routerNote} copy={meta ?? null} leg={start ?? undefined} lit>
             <Logo className="size-3.5" />
           </Station>
-          <Station name={ran ?? 'Didn’t start'} note={ranNote ?? 'No request was sent'} copy={(meta && r.region) || null} last>
+          <Station name={ran ?? t('observe.didNotStart')} note={ranNote ?? t('observe.noRequestSent')} copy={(meta && r.region) || null} last>
             <SquareFunction className="size-3.5 text-muted-foreground" />
           </Station>
         </ol>
       </div>
       <p className="px-3.5 py-2 text-xs text-muted-foreground">
-        {manual ? 'Someone ran this schedule now, from the dashboard or a terminal.' : 'A run of one of production’s schedules, sent by forkrail at its time.'}
+        {manual ? t('observe.manualScheduleHint') : t('observe.automaticScheduleHint')}
       </p>
     </Stop>
   )
@@ -1923,13 +1979,14 @@ function RunRoute({ r, start }: { r: LogRow; start: string | null }) {
 
 /** A run's schedule (named as the project's config names it), its run id, and how late it was taken. */
 function ScheduleFacts({ r }: { r: LogRow }) {
+  const { t } = useTranslation()
   const { data } = useQuery({ ...q.schedules(r.project), refetchInterval: false, retry: false })
   const item = data?.list.schedules.find((x) => x.key === r.schedule)
   const manual = !!r.scheduleRun?.startsWith('manual-')
-  const why = r.outcome === 'schedule_expired' ? 'It was too late to start' : r.outcome === 'schedule_gone' ? 'Production no longer has this schedule' : null
+  const why = r.outcome === 'schedule_expired' ? t('observe.tooLateToStart') : r.outcome === 'schedule_gone' ? t('observe.scheduleRemoved') : null
   return (
     <>
-      <Fact k="Schedule" copy={r.schedule}>
+      <Fact k={t('observe.schedule')} copy={r.schedule}>
         <Link
           to="/projects/$project/schedules/$schedule"
           params={{ project: r.project, schedule: r.schedule! }}
@@ -1938,21 +1995,21 @@ function ScheduleFacts({ r }: { r: LogRow }) {
         >
           {item?.label ?? r.schedule}
         </Link>
-        <span className="ml-2 text-xs text-muted-foreground">{manual ? 'Run now' : 'Scheduled'}</span>
+        <span className="ml-2 text-xs text-muted-foreground">{manual ? t('observe.runNow') : t('observe.scheduled')}</span>
       </Fact>
       {r.scheduleRun && (
-        <Fact k="Run" copy={r.scheduleRun}>
+        <Fact k={t('observe.run')} copy={r.scheduleRun}>
           <span className="font-mono text-xs break-all">{r.scheduleRun}</span>
         </Fact>
       )}
       {r.scheduleDelayMs != null && (
-        <Fact k="Delay" copy={ms(r.scheduleDelayMs)}>
+        <Fact k={t('observe.delay')} copy={ms(r.scheduleDelayMs)}>
           <span className="tnum">{ms(r.scheduleDelayMs)}</span>
-          <span className="ml-1.5 text-xs text-muted-foreground">after its time</span>
+          <span className="ml-1.5 text-xs text-muted-foreground">{t('observe.afterScheduledTime')}</span>
         </Fact>
       )}
       {why && (
-        <Fact k="Didn’t start" copy={r.outcome}>
+        <Fact k={t('observe.didNotStart')} copy={r.outcome}>
           {why}
         </Fact>
       )}
@@ -1962,6 +2019,7 @@ function ScheduleFacts({ r }: { r: LogRow }) {
 
 /** One station of the route: its mark on the line, its name, and what it is. `leg` names the stretch to the next one. */
 function Station({ name, note, copy: text, leg, lit, last, children }: { name: string; note: string; copy: string | null; leg?: string; lit?: boolean; last?: boolean; children: ReactNode }) {
+  const { t } = useTranslation()
   const { done, props, can } = useCopy(text)
   return (
     <li {...props} className={cn('relative flex min-w-0 flex-col items-center rounded-xl px-1.5 pb-1 text-center outline-none', can && 'cursor-copy transition-colors hover:bg-muted/70 focus-visible:bg-muted/70')}>
@@ -1973,7 +2031,7 @@ function Station({ name, note, copy: text, leg, lit, last, children }: { name: s
       )}
       <span className={cn('relative z-10 flex size-7 items-center justify-center rounded-full bg-card shadow-card', lit && 'bg-foreground text-background')}>{children}</span>
       <span className={cn('mt-2 w-full truncate text-xs font-medium', done && 'text-success')} title={name}>
-        {done ? 'Copied' : name}
+        {done ? t('observe.copied') : name}
       </span>
       <span className="w-full truncate text-2xs text-muted-foreground" title={note}>
         {note}
@@ -2049,6 +2107,7 @@ function Fold({ title, count, summary, action, children }: { title: string; coun
 }
 
 function CopyText({ text, label }: { text: string; label: string }) {
+  const { t } = useTranslation()
   const [done, setDone] = useState(false)
   return (
     <Button
@@ -2062,16 +2121,17 @@ function CopyText({ text, label }: { text: string; label: string }) {
       }}
     >
       {done ? <Check className="text-success" /> : <Copy />}
-      {done ? 'Copied' : label}
+      {done ? t('observe.copied') : label}
     </Button>
   )
 }
 
 function Waterfall({ r, span }: { r: LogRow; span: number }) {
+  const { t } = useTranslation()
   const bar = (from: number, len: number) => ({ left: `${(from / span) * 100}%`, width: `${Math.max(0.8, (len / span) * 100)}%` })
   const items: { label: string; from: number; len: number; color: string }[] = [
-    { label: r.startKnown === false ? 'Waiting' : r.start === 'cold' ? say('Cold start', 'Starting') : r.start === 'thaw' ? say('Quick start', 'Waking') : 'Queue', from: 0, len: r.queueMs, color: 'var(--neutral)' },
-    { label: say('Function', 'App'), from: r.queueMs, len: r.workerMs, color: 'var(--series)' },
+    { label: r.startKnown === false ? t('observe.waiting') : r.start === 'cold' ? say(t('observe.coldStart'), t('observe.starting')) : r.start === 'thaw' ? say(t('observe.quickStart'), t('observe.waking')) : t('observe.queue'), from: 0, len: r.queueMs, color: 'var(--neutral)' },
+    { label: say(t('observe.function'), t('observe.app')), from: r.queueMs, len: r.workerMs, color: 'var(--series)' },
     ...r.outgoing.map((o) => ({ label: o.host.replace(/^www\./, ''), from: o.at, len: o.ms, color: o.status >= 400 || o.status === 0 ? 'var(--error)' : 'var(--tint-teal)' })),
   ]
   return (
@@ -2085,7 +2145,7 @@ function Waterfall({ r, span }: { r: LogRow; span: number }) {
           <span className="tnum text-right text-muted-foreground">{ms(it.len)}</span>
         </div>
       ))}
-      <p className="tnum mt-1 text-xs text-muted-foreground">First byte at {ms(r.ttfbMs)}</p>
+      <p className="tnum mt-1 text-xs text-muted-foreground">{t('observe.firstByteAt', { duration: ms(r.ttfbMs) })}</p>
     </div>
   )
 }

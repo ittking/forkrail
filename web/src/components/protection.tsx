@@ -1,3 +1,5 @@
+import { localizeError } from '#/i18n/errors'
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { Check, Copy, KeyRound, Link2, Trash2 } from 'lucide-react'
@@ -13,35 +15,36 @@ import { Switch } from '#/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/components/ui/select'
 import { Textarea } from '#/components/ui/textarea'
 import { addBypassSecret, changeProtection, fetchShareLink, q, removeBypassSecret, revokeShareLink, setProtectionPassword } from '#/lib/api'
-import { INSTALL, say } from '#/lib/place'
+import { say } from '#/lib/place'
 
 type Scope = 'standard' | 'all' | 'off'
 type OnScope = Exclude<Scope, 'off'>
 type TrustedScope = 'standard' | 'all' | 'production'
 
 const SCOPES: [OnScope, string, string][] = [
-  ['standard', 'Standard Protection', 'Everything but the production domains: previews, branch URLs and past production deployments.'],
-  ['all', 'All Deployments', 'Every URL of the project, production domains included.'],
+  ['standard', 'project.scopeStandard', 'project.scopeStandardDesc'],
+  ['all', 'project.scopeAll', 'project.scopeAllDesc'],
 ]
 const TRUSTED_SCOPES: [TrustedScope, string, string][] = [
-  ['standard', 'Standard Protection', 'Everything but the production domains.'],
-  ['all', 'All Deployments', 'Every URL, production domains included.'],
-  ['production', 'Production only', 'Only the production domains.'],
+  ['standard', 'project.scopeStandard', 'project.scopeTrustedStandard'],
+  ['all', 'project.scopeAll', 'project.scopeTrustedAll'],
+  ['production', 'project.scopeProduction', 'project.scopeTrustedProduction'],
 ]
 
 /** A scope picker: the chosen one's name in the trigger, each one's reach in the list. */
 function ScopeSelect<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: [T, string, string][]; label: string }) {
+  const { t } = useTranslation()
   return (
     <Select value={value} onValueChange={(v) => onChange(v as T)}>
       <SelectTrigger className="w-full max-w-64" aria-label={label}>
-        <SelectValue>{options.find(([v]) => v === value)?.[1]}</SelectValue>
+        <SelectValue>{t(options.find(([v]) => v === value)?.[1] ?? '')}</SelectValue>
       </SelectTrigger>
       <SelectContent className="max-w-sm">
         {options.map(([v, name, what]) => (
           <SelectItem key={v} value={v} className="items-start py-2">
             <span className="flex flex-col gap-0.5">
-              <span className="font-medium">{name}</span>
-              <span className="text-xs whitespace-normal text-muted-foreground">{what}</span>
+              <span className="font-medium">{t(name)}</span>
+              <span className="text-xs whitespace-normal text-muted-foreground">{t(what)}</span>
             </span>
           </SelectItem>
         ))}
@@ -56,7 +59,7 @@ const lines = (text: string) =>
     .map((l) => l.trim())
     .filter(Boolean)
 
-const when = (ms: number) => (ms ? new Date(ms).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '')
+const when = (ms: number, language: string) => (ms ? new Date(ms).toLocaleDateString(language, { year: 'numeric', month: 'short', day: 'numeric' }) : '')
 
 /**
  * Settings → Deployment Protection: who may open the project's deployments.
@@ -64,6 +67,7 @@ const when = (ms: number) => (ms ? new Date(ms).toLocaleDateString(undefined, { 
  * bypass secret's env var, which the next deploy gets).
  */
 export function ProtectionCards({ project }: { project: string }) {
+  const { t, i18n } = useTranslation()
   const client = useQueryClient()
   const { data } = useSuspenseQuery(q.protection(project))
   const p = data.protection
@@ -84,14 +88,26 @@ export function ProtectionCards({ project }: { project: string }) {
   const [changing, setChanging] = useState(false)
 
   const run = async (what: string, change: () => Promise<unknown>, done?: string) => {
+    const labels: Record<string, string> = {
+      'Authentication': t('project.protectionAuth'),
+      'Password scope': t('project.protectionPasswordScope'),
+      'Password': t('project.protectionPassword'),
+      'Trusted IPs': t('project.protectionTrusted'),
+      'OPTIONS Allowlist': t('project.protectionOptions'),
+      'Exceptions': t('project.protectionExceptionsLabel'),
+      'Bypass secret': t('project.protectionSecret'),
+      'Share link': t('project.protectionShareLink'),
+      'Sign out': t('nav.signOut'),
+    }
+    const setting = labels[what] ?? what
     setBusy(what)
     try {
       await change()
       await client.invalidateQueries({ queryKey: ['protection', project] })
-      toast.success(done ?? `${what} saved`, { description: say('The routers apply it within seconds.', 'In force within seconds.') })
+      toast.success(done ?? t('project.settingSaved', { setting }), { description: say(t('project.protectionImmediateRouter'), t('project.protectionImmediate')) })
       return true
     } catch (e) {
-      toast.error(`${what}: not saved`, { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('project.settingFailed', { setting }), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
       return false
     } finally {
       setBusy(null)
@@ -103,15 +119,15 @@ export function ProtectionCards({ project }: { project: string }) {
   return (
     <>
       <SettingCard
-        title="forkrail Authentication"
-        description="Visitors must be signed in to forkrail and be a member of this team to open the deployments it covers."
+        title={t('project.protectionAuth')}
+        description={t('project.protectionAuthDesc')}
         hint={
           !data.ready
-            ? `Not set up on this ${INSTALL} yet: an owner runs ` + say('`forkrail --aws protection setup --login <dashboard URL>`', '`forkrail protection setup --login <dashboard URL>` on the server') + '.'
+            ? say(t('project.protectionSetupAws', { command: 'forkrail --aws protection setup --login <dashboard URL>' }), t('project.protectionSetupServer', { command: 'forkrail protection setup --login <dashboard URL>' }))
             : !data.own
-              ? `Following the ${INSTALL}'s default (${data.default === 'off' ? 'off' : SCOPES.find(([v]) => v === data.default)?.[1]}) until saved here.`
+              ? t('project.protectionDefault', { install: say(t('project.installAccount'), t('project.installServer')), scope: data.default === 'off' ? t('project.off') : t(SCOPES.find(([v]) => v === data.default)?.[1] ?? '') })
               : signIn
-                ? 'Browsers without access are sent to a sign-in page; other clients get 401.'
+                ? t('project.protectionAuthHint')
                 : undefined
         }
         action={
@@ -134,21 +150,21 @@ export function ProtectionCards({ project }: { project: string }) {
       >
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           <label className="flex items-center gap-2.5 text-sm font-medium">
-            <Switch checked={signIn} onCheckedChange={setSignIn} aria-label="Require sign-in" />
-            Require sign-in
+            <Switch checked={signIn} onCheckedChange={setSignIn} aria-label={t('project.protectionRequire')} />
+            {t('project.protectionRequire')}
           </label>
-          {signIn && <ScopeSelect value={scope} onChange={setScope} options={SCOPES} label="Deployments covered" />}
+          {signIn && <ScopeSelect value={scope} onChange={setScope} options={SCOPES} label={t('project.protectionCovered')} />}
         </div>
       </SettingCard>
 
       <SettingCard
-        title="Password Protection"
-        description="Visitors without a forkrail account open the deployments it covers by entering this password."
+        title={t('project.protectionPasswordTitle')}
+        description={t('project.protectionPasswordDesc')}
         hint={
           signInNow
-            ? `Covers the same deployments as forkrail Authentication (${SCOPES.find(([v]) => v === scope)?.[1]}).${data.password ? ' Changing the password or turning it off ends the access the old one gave.' : ''}`
+            ? t('project.protectionPasswordScopeHint', { scope: t(SCOPES.find(([v]) => v === scope)?.[1] ?? '') }) + (data.password ? ' ' + t('project.protectionPasswordHint') : '')
             : data.password
-              ? 'Changing the password or turning it off ends the access the old one gave.'
+              ? t('project.protectionPasswordHint')
               : undefined
         }
       >
@@ -161,19 +177,19 @@ export function ProtectionCards({ project }: { project: string }) {
                 if (data.password) void patch('Password scope', { scope: v, members: false })
               }}
               options={SCOPES}
-              label="Deployments the password covers"
+              label={t('project.protectionPasswordCovered')}
             />
           </div>
         )}
         {data.password && !changing ? (
           <div className="flex flex-wrap items-center gap-3">
             <Badge variant="outline" className="h-7 px-2.5 text-sm font-normal">
-              On
+              {t('project.on')}
             </Badge>
-            <span className="text-sm text-muted-foreground">A password is set. Only its hash is kept, so it can't be shown.</span>
+            <span className="text-sm text-muted-foreground">{t('project.protectionPasswordSet')}</span>
             <span className="ml-auto flex gap-2">
               <Button size="sm" variant="outline" disabled={!!busy} onClick={() => setChanging(true)}>
-                Change password
+                {t('project.protectionChangePassword')}
               </Button>
               <Button
                 size="sm"
@@ -187,11 +203,11 @@ export function ProtectionCards({ project }: { project: string }) {
                       // The password was the only way in: nothing is left to guard.
                       if (!signInNow) await changeProtection({ data: { project, patch: { scope: 'off', members: true } } })
                     },
-                    'Password protection turned off',
+                    t('project.protectionPasswordOff'),
                   )
                 }
               >
-                Turn off
+                {t('project.turnOff')}
               </Button>
             </span>
           </div>
@@ -201,10 +217,10 @@ export function ProtectionCards({ project }: { project: string }) {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder={data.password ? 'The new password' : 'A password, at least 8 characters'}
+              placeholder={data.password ? t('project.protectionNewPassword') : t('project.protectionPasswordMin')}
               autoComplete="new-password"
               className="max-w-sm"
-              aria-label="Password"
+              aria-label={t('project.protectionPassword')}
             />
             <Button
               size="sm"
@@ -215,13 +231,13 @@ export function ProtectionCards({ project }: { project: string }) {
                   // With sign-in off, the password is the only way in: protect its scope now.
                   if (!signInNow && !data.password) await changeProtection({ data: { project, patch: { scope, members: false } } })
                 }
-                if (await run('Password', turnOn, data.password ? 'Password changed' : 'Password protection turned on')) {
+                if (await run('Password', turnOn, data.password ? t('project.protectionPasswordChanged') : t('project.protectionPasswordOn'))) {
                   setPassword('')
                   setChanging(false)
                 }
               }}
             >
-              {busy === 'Password' ? 'Saving…' : data.password ? 'Save new password' : 'Turn on'}
+              {busy === 'Password' ? t('project.saving') : data.password ? t('project.protectionSavePassword') : t('project.turnOn')}
             </Button>
             {changing && (
               <Button
@@ -232,7 +248,7 @@ export function ProtectionCards({ project }: { project: string }) {
                   setPassword('')
                 }}
               >
-                Cancel
+                {t('project.cancel')}
               </Button>
             )}
           </div>
@@ -240,14 +256,14 @@ export function ProtectionCards({ project }: { project: string }) {
       </SettingCard>
 
       <SettingCard
-        title="Trusted IPs"
-        description="Only these addresses may open the deployments it covers, signed in or not; anyone else gets 404. A bypass secret or a share link still works from anywhere."
-        hint="One address or CIDR range a line, IPv4 or IPv6."
+        title={t('project.protectionTrusted')}
+        description={t('project.protectionTrustedDesc')}
+        hint={t('project.protectionTrustedHint')}
         action={
           <span className="flex items-center gap-2">
             {p.trusted_ips && (
-              <Button size="sm" variant="outline" disabled={!!busy} onClick={() => patch('Trusted IPs', { trusted_ips: null }, 'Trusted IPs removed')}>
-                Remove
+              <Button size="sm" variant="outline" disabled={!!busy} onClick={() => patch('Trusted IPs', { trusted_ips: null }, t('project.protectionTrustedRemoved'))}>
+                {t('project.remove')}
               </Button>
             )}
             <SaveButton
@@ -259,35 +275,34 @@ export function ProtectionCards({ project }: { project: string }) {
         }
       >
         <div className="flex flex-col gap-3">
-          <Textarea value={trusted} onChange={(e) => setTrusted(e.target.value)} placeholder={'203.0.113.0/24\n2001:db8::/32'} rows={3} className="max-w-lg font-mono text-xs" aria-label="Trusted IPs" />
-          {lines(trusted).length > 0 && <ScopeSelect value={trustedScope} onChange={setTrustedScope} options={TRUSTED_SCOPES} label="Deployments the trusted IPs cover" />}
+          <Textarea value={trusted} onChange={(e) => setTrusted(e.target.value)} placeholder={'203.0.113.0/24\n2001:db8::/32'} rows={3} className="max-w-lg font-mono text-xs" aria-label={t('project.protectionTrusted')} />
+          {lines(trusted).length > 0 && <ScopeSelect value={trustedScope} onChange={setTrustedScope} options={TRUSTED_SCOPES} label={t('project.protectionTrustedCovered')} />}
         </div>
       </SettingCard>
 
       <SettingCard
-        title="OPTIONS Allowlist"
-        description="OPTIONS requests to paths starting with these pass without access, for browsers' CORS preflights."
-        hint="One path a line, starting with /."
+        title={t('project.protectionOptions')}
+        description={t('project.protectionOptionsDesc')}
+        hint={t('project.protectionOptionsHint')}
         action={<SaveButton busy={busy === 'OPTIONS Allowlist'} dirty={options.trim() !== (p.options_paths ?? []).join('\n')} onClick={() => patch('OPTIONS Allowlist', { options_paths: lines(options) })} />}
       >
-        <Textarea value={options} onChange={(e) => setOptions(e.target.value)} placeholder="/api/" rows={2} className="max-w-lg font-mono text-xs" aria-label="OPTIONS paths" />
+        <Textarea value={options} onChange={(e) => setOptions(e.target.value)} placeholder="/api/" rows={2} className="max-w-lg font-mono text-xs" aria-label={t('project.protectionOptionsPaths')} />
       </SettingCard>
 
       <SettingCard
-        title="Deployment Protection Exceptions"
-        description="Hosts of this project that stay public whatever the protection, such as a branch URL shared with a client."
-        hint="One host a line."
+        title={t('project.protectionExceptions')}
+        description={t('project.protectionExceptionsDesc')}
+        hint={t('project.protectionExceptionsHint')}
         action={<SaveButton busy={busy === 'Exceptions'} dirty={exceptions.trim() !== (p.exceptions ?? []).join('\n')} onClick={() => patch('Exceptions', { exceptions: lines(exceptions) })} />}
       >
-        <Textarea value={exceptions} onChange={(e) => setExceptions(e.target.value)} placeholder={`${project}-git-staging.example.com`} rows={2} className="max-w-lg font-mono text-xs" aria-label="Exceptions" />
+        <Textarea value={exceptions} onChange={(e) => setExceptions(e.target.value)} placeholder={`${project}-git-staging.example.com`} rows={2} className="max-w-lg font-mono text-xs" aria-label={t('project.protectionExceptionsLabel')} />
       </SettingCard>
 
       <SettingCard
-        title="Protection Bypass for Automation"
+        title={t('project.protectionBypass')}
         description={
           <>
-            Tests and webhooks send a secret as the <code className="font-mono text-xs">x-forkrail-protection-bypass</code> header or query parameter;{' '}
-            <code className="font-mono text-xs">x-forkrail-set-bypass-cookie: true</code> keeps it as a cookie. One of them reaches deployments as FORKRAIL_AUTOMATION_BYPASS_SECRET from the next deploy.
+            {t('project.protectionBypassDesc', { header: 'x-forkrail-protection-bypass', cookie: 'x-forkrail-set-bypass-cookie: true', variable: 'FORKRAIL_AUTOMATION_BYPASS_SECRET' })}
           </>
         }
       >
@@ -297,16 +312,16 @@ export function ProtectionCards({ project }: { project: string }) {
               {data.bypassRows.map((r) => (
                 <li key={r.hash} className="flex flex-wrap items-center gap-3 px-3 py-2.5 text-sm">
                   <KeyRound className="size-4 text-muted-foreground" />
-                  <span className="font-medium">{r.name || 'Unnamed'}</span>
+                  <span className="font-medium">{r.name || t('project.unnamed')}</span>
                   <span className="font-mono text-xs text-muted-foreground">{r.hash.slice(0, 12)}…</span>
                   {r.env && <Badge variant="outline">FORKRAIL_AUTOMATION_BYPASS_SECRET</Badge>}
-                  <span className="ml-auto text-xs text-muted-foreground">{[r.createdBy, when(r.createdAt)].filter(Boolean).join(' · ')}</span>
+                  <span className="ml-auto text-xs text-muted-foreground">{[r.createdBy, when(r.createdAt, i18n.language)].filter(Boolean).join(' · ')}</span>
                   <Button
                     size="icon-sm"
                     variant="ghost"
-                    aria-label="Remove secret"
+                    aria-label={t('project.protectionRemoveSecret')}
                     disabled={!!busy}
-                    onClick={() => run('Bypass secret', () => removeBypassSecret({ data: { project, hash: r.hash } }), 'Secret removed')}
+                    onClick={() => run('Bypass secret', () => removeBypassSecret({ data: { project, hash: r.hash } }), t('project.protectionSecretRemoved'))}
                   >
                     <Trash2 />
                   </Button>
@@ -315,10 +330,10 @@ export function ProtectionCards({ project }: { project: string }) {
             </ul>
           )}
           <div className="flex flex-wrap items-center gap-3">
-            <Input value={secretName} onChange={(e) => setSecretName(e.target.value)} placeholder="Name, e.g. Playwright" className="max-w-56" aria-label="Secret name" />
+            <Input value={secretName} onChange={(e) => setSecretName(e.target.value)} placeholder={t('project.protectionSecretExample')} className="max-w-56" aria-label={t('project.protectionSecretName')} />
             <label className="flex items-center gap-2 text-sm">
               <Checkbox checked={secretEnv} onCheckedChange={(v) => setSecretEnv(v === true)} />
-              Use as FORKRAIL_AUTOMATION_BYPASS_SECRET
+              {t('project.protectionSecretEnv')}
             </label>
             <Button
               size="sm"
@@ -331,29 +346,29 @@ export function ProtectionCards({ project }: { project: string }) {
                   setSecretName('')
                   await client.invalidateQueries({ queryKey: ['protection', project] })
                 } catch (e) {
-                  toast.error('No secret made', { description: (e as Error).message, duration: 15_000 })
+                  toast.error(t('project.protectionSecretFailed'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
                 } finally {
                   setBusy(null)
                 }
               }}
             >
-              Add secret
+              {t('project.protectionAddSecret')}
             </Button>
           </div>
         </div>
       </SettingCard>
 
-      <SettingCard title="Shareable Links" description="Links made from a deployment's page open it for anyone holding them, until they're taken back here." hint={data.shares.length ? undefined : 'None yet: use Share on a deployment.'}>
+      <SettingCard title={t('project.protectionShareable')} description={t('project.protectionShareableDesc')} hint={data.shares.length ? undefined : t('project.protectionNoShares')}>
         {data.shares.length > 0 && (
           <ul className="divide-y rounded-lg border">
             {data.shares.map((s) => (
               <li key={s.id} className="flex flex-wrap items-center gap-3 px-3 py-2.5 text-sm">
                 <Link2 className="size-4 text-muted-foreground" />
                 <span className="min-w-0 truncate font-mono text-xs">{s.host}</span>
-                <span className="ml-auto text-xs text-muted-foreground">{[s.createdBy, when(s.createdAt)].filter(Boolean).join(' · ')}</span>
+                <span className="ml-auto text-xs text-muted-foreground">{[s.createdBy, when(s.createdAt, i18n.language)].filter(Boolean).join(' · ')}</span>
                 <CopyLink load={async () => (await fetchShareLink({ data: { project, id: s.id } })).url} />
-                <Button size="sm" variant="outline" disabled={!!busy} onClick={() => run('Share link', () => revokeShareLink({ data: { project, id: s.id } }), 'Link taken back')}>
-                  Revoke
+                <Button size="sm" variant="outline" disabled={!!busy} onClick={() => run('Share link', () => revokeShareLink({ data: { project, id: s.id } }), t('project.protectionRevoked'))}>
+                  {t('project.revoke')}
                 </Button>
               </li>
             ))}
@@ -363,11 +378,11 @@ export function ProtectionCards({ project }: { project: string }) {
 
       <SettingCard
         danger
-        title="Sign everyone out"
-        description="Ends every access given so far: team sign-ins, the password's and share links' cookies. Bypass secrets keep working."
+        title={t('project.protectionSignEveryoneOut')}
+        description={t('project.protectionSignOutDesc')}
         action={
-          <Button size="sm" variant="destructive" disabled={!!busy} onClick={() => patch('Sign out', { sign_out: true }, 'Everyone was signed out')}>
-            Sign everyone out
+          <Button size="sm" variant="destructive" disabled={!!busy} onClick={() => patch('Sign out', { sign_out: true }, t('project.protectionSignedOut'))}>
+            {t('project.protectionSignEveryoneOut')}
           </Button>
         }
       />
@@ -375,12 +390,12 @@ export function ProtectionCards({ project }: { project: string }) {
       <Dialog open={shown !== null} onOpenChange={(open) => !open && setShown(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Your bypass secret</DialogTitle>
-            <DialogDescription>Copy it now: it isn't shown again. Only its hash is kept.</DialogDescription>
+            <DialogTitle>{t('project.protectionYourSecret')}</DialogTitle>
+            <DialogDescription>{t('project.protectionCopyNow')}</DialogDescription>
           </DialogHeader>
           <code className="block rounded-lg border bg-muted/40 px-3 py-2.5 font-mono text-sm break-all">{shown}</code>
           <DialogFooter>
-            <CopyLink load={async () => shown ?? ''} label="Copy secret" />
+            <CopyLink load={async () => shown ?? ''} label={t('project.protectionCopySecret')} />
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -389,7 +404,8 @@ export function ProtectionCards({ project }: { project: string }) {
 }
 
 /** A button that copies what `load` gives. */
-export function CopyLink({ load, label = 'Copy link' }: { load: () => Promise<string>; label?: string }) {
+export function CopyLink({ load, label }: { load: () => Promise<string>; label?: string }) {
+  const { t, i18n } = useTranslation()
   const [copied, setCopied] = useState(false)
   return (
     <Button
@@ -401,12 +417,12 @@ export function CopyLink({ load, label = 'Copy link' }: { load: () => Promise<st
           setCopied(true)
           setTimeout(() => setCopied(false), 1500)
         } catch (e) {
-          toast.error('Not copied', { description: (e as Error).message })
+          toast.error(t('project.copyFailed'), { description: localizeError((e as Error).message, i18n.language) })
         }
       }}
     >
       {copied ? <Check /> : <Copy />}
-      {copied ? 'Copied' : label}
+      {copied ? t('project.copied') : label ?? t('project.copyLink')}
     </Button>
   )
 }

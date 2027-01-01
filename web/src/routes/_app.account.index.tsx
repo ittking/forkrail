@@ -1,3 +1,6 @@
+import { Trans, useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
+import { localizeError } from '#/i18n/errors'
 import { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
@@ -29,17 +32,18 @@ export const Route = createFileRoute('/_app/account/')({
   component: Account,
 })
 
-const ROLE = { owner: 'Owner', member: 'Member', developer: 'Developer', viewer: 'Viewer' }
+const ROLE = { owner: 'account.roleOwner', member: 'account.roleMember', developer: 'account.roleDeveloper', viewer: 'account.roleViewer' } as const
 
 /** A browser and system from a user-agent string, as much as a person needs to recognise it. */
-function device(agent: string | null) {
-  if (!agent) return 'A browser'
-  const browser = /Edg\//.test(agent) ? 'Edge' : /Firefox\//.test(agent) ? 'Firefox' : /Chrome\//.test(agent) ? 'Chrome' : /Safari\//.test(agent) ? 'Safari' : 'A browser'
+function device(agent: string | null, t: TFunction) {
+  if (!agent) return t('account.aBrowser')
+  const browser = /Edg\//.test(agent) ? 'Edge' : /Firefox\//.test(agent) ? 'Firefox' : /Chrome\//.test(agent) ? 'Chrome' : /Safari\//.test(agent) ? 'Safari' : t('account.aBrowser')
   const system = /iPhone|iPad/.test(agent) ? 'iOS' : /Android/.test(agent) ? 'Android' : /Mac OS X/.test(agent) ? 'macOS' : /Windows/.test(agent) ? 'Windows' : /Linux/.test(agent) ? 'Linux' : ''
-  return system ? `${browser} on ${system}` : browser
+  return system ? t('account.browserOnSystem', { browser, system }) : browser
 }
 
 function Account() {
+  const { t, i18n } = useTranslation()
   const { error } = Route.useSearch()
   const { data } = useSuspenseQuery(q.account())
   const dashboard = useDashboard()
@@ -53,10 +57,10 @@ function Account() {
     setBusy(id)
     try {
       await revokeTerminal({ data: { id } })
-      toast.success(`${name} is signed out`)
+      toast.success(t('account.terminalSignedOut', { name }))
       await client.invalidateQueries({ queryKey: ['account'] })
     } catch (e) {
-      toast.error('Not signed out', { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('account.notSignedOut'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
     } finally {
       setBusy(null)
     }
@@ -69,7 +73,7 @@ function Account() {
       toast.success(done)
       await client.invalidateQueries({ queryKey: ['account'] })
     } catch (e) {
-      toast.error('Not signed out', { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('account.notSignedOut'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
     } finally {
       setBusy(null)
     }
@@ -78,13 +82,13 @@ function Account() {
   return (
     <div className="flex flex-col gap-6">
       <SettingCard
-        title="You"
+        title={t('account.you')}
         hint={
           viewer.via === 'github'
-            ? 'Your name and picture come from your GitHub profile, each time you sign in.'
+            ? t('account.profileGitHub')
             : viewer.via === 'link'
-              ? 'You have no GitHub account here, so what you’re called is the name you sign in with.'
-              : 'This dashboard is running on your own machine, without sign-in.'
+              ? t('account.profileLink')
+              : t('account.profileLocal')
         }
       >
         <div className="flex items-center gap-4">
@@ -93,13 +97,13 @@ function Account() {
             <p className="flex items-center gap-2 font-medium">
               <span className="truncate">{viewer.name}</span>
               <Badge variant="outline" className="font-normal">
-                {ROLE[viewer.role]}
+                {t(ROLE[viewer.role])}
               </Badge>
             </p>
             {viewer.via === 'link' ? (
               data.github && (
                 <a href="/auth/github?link=1&next=/account" className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-                  Sign in with your GitHub account, too
+                  {t('account.linkGitHub')}
                 </a>
               )
             ) : (
@@ -109,7 +113,7 @@ function Account() {
             )}
           </div>
         </div>
-        {error && <p className="mt-4 rounded-xl border border-error/30 bg-error-soft px-4 py-3 text-sm">That GitHub account belongs to someone else on this team, so it wasn't added to yours.</p>}
+        {error && <p className="mt-4 rounded-xl border border-error/30 bg-error-soft px-4 py-3 text-sm">{t('account.githubTaken')}</p>}
       </SettingCard>
 
       {data.password && <PasswordCard password={data.password} login={viewer.login} />}
@@ -118,34 +122,34 @@ function Account() {
         <section className="overflow-hidden rounded-2xl bg-card shadow-card">
           <div className="flex items-center justify-between gap-3 border-b px-5 py-3.5">
             <div>
-              <h2 className="title">Where you’re signed in</h2>
-              <p className="mt-1 text-sm text-muted-foreground">A browser stays signed in for 30 days after you last used it.</p>
+              <h2 className="title">{t('account.signedInDevices')}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">{t('account.browserSessionExpiry')}</p>
             </div>
-            <Button size="sm" variant="outline" disabled={!others.length || busy !== null} onClick={() => end({ others: true }, 'Signed out everywhere else')}>
+            <Button size="sm" variant="outline" disabled={!others.length || busy !== null} onClick={() => end({ others: true }, t('account.otherSessionsEnded'))}>
               {busy === 'others' && <Loader2 className="animate-spin" />}
-              Sign out the others
+              {t('account.endOtherSessions')}
             </Button>
           </div>
           {sessions.map((s) => (
             <div key={s.id} className="flex items-center gap-3 border-b px-5 py-3 last:border-0">
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 text-sm font-medium">
-                  <span className="truncate">{device(s.agent)}</span>
+                  <span className="truncate">{device(s.agent, t)}</span>
                   {s.current && (
                     <Badge variant="secondary" className="font-normal">
-                      This browser
+                      {t('account.thisBrowser')}
                     </Badge>
                   )}
                 </p>
-                <p className="truncate text-xs text-muted-foreground" title={`Signed in ${dateTime(s.createdAt)}`}>
+                <p className="truncate text-xs text-muted-foreground" title={t('account.signedInAt', { when: dateTime(s.createdAt, i18n.language) })}>
                   {s.ip ? `${s.ip} · ` : ''}
-                  {s.current ? 'in use now' : `last used ${ago(s.lastSeenAt, now)}`} · signed in {ago(s.createdAt, now)}
+                  {s.current ? t('account.sessionInUse') : t('account.lastUsed', { when: ago(s.lastSeenAt, now, i18n.language) })} · {t('account.signedInAgo', { when: ago(s.createdAt, now, i18n.language) })}
                 </p>
               </div>
               {!s.current && (
-                <Button size="sm" variant="ghost" disabled={busy !== null} onClick={() => end({ id: s.id }, 'That browser is signed out')}>
+                <Button size="sm" variant="ghost" disabled={busy !== null} onClick={() => end({ id: s.id }, t('account.browserSessionEnded'))}>
                   {busy === s.id && <Loader2 className="animate-spin" />}
-                  Sign out
+                  {t('nav.signOut')}
                 </Button>
               )}
             </div>
@@ -156,28 +160,28 @@ function Account() {
       {viewer.via !== 'local' && (
         <section className="overflow-hidden rounded-2xl bg-card shadow-card">
           <div className="border-b px-5 py-3.5">
-            <h2 className="title">Terminals</h2>
+            <h2 className="title">{t('account.terminals')}</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Machines where you ran <code className="font-mono text-[0.92em] text-foreground">forkrail login</code>. Each deploys as you, with your role, and stays signed in for 90 days after it was last used.
+              <Trans i18nKey="account.terminalSessionExpiry" components={{ cmd: <code className="font-mono text-[0.92em] text-foreground" /> }} />
             </p>
           </div>
           {terminals.length === 0 && (
             <p className="px-5 py-4 text-sm text-muted-foreground">
-              None yet. In a terminal, run <code className="font-mono text-[0.92em] text-foreground">{loginLine(dashboard)}</code> and approve it here.
+              <Trans i18nKey="account.terminalEmpty" components={{ cmd: <code className="font-mono text-[0.92em] text-foreground" /> }} values={{ command: loginLine(dashboard) }} />
             </p>
           )}
-          {terminals.map((t) => (
-            <div key={t.id} className="flex items-center gap-3 border-b px-5 py-3 last:border-0">
+          {terminals.map((terminal) => (
+            <div key={terminal.id} className="flex items-center gap-3 border-b px-5 py-3 last:border-0">
               <div className="min-w-0 flex-1">
-                <p className="truncate font-mono text-sm font-medium">{t.name}</p>
-                <p className="truncate text-xs text-muted-foreground" title={`Signed in ${dateTime(t.createdAt)}`}>
-                  {t.ip ? `${t.ip} · ` : ''}
-                  {t.lastUsedAt ? `last used ${ago(t.lastUsedAt, now)}` : 'not used yet'} · signed in {ago(t.createdAt, now)}
+                <p className="truncate font-mono text-sm font-medium">{terminal.name}</p>
+                <p className="truncate text-xs text-muted-foreground" title={t('account.signedInAt', { when: dateTime(terminal.createdAt, i18n.language) })}>
+                  {terminal.ip ? `${terminal.ip} · ` : ''}
+                  {terminal.lastUsedAt ? t('account.lastUsed', { when: ago(terminal.lastUsedAt, now, i18n.language) }) : t('account.sessionUnused')} · {t('account.signedInAgo', { when: ago(terminal.createdAt, now, i18n.language) })}
                 </p>
               </div>
-              <Button size="sm" variant="ghost" disabled={busy !== null} onClick={() => signOutTerminal(t.id, t.name)}>
-                {busy === t.id && <Loader2 className="animate-spin" />}
-                Sign out
+              <Button size="sm" variant="ghost" disabled={busy !== null} onClick={() => signOutTerminal(terminal.id, terminal.name)}>
+                {busy === terminal.id && <Loader2 className="animate-spin" />}
+                {t('nav.signOut')}
               </Button>
             </div>
           ))}
@@ -191,6 +195,7 @@ function Account() {
 
 /** On a server of one's own: a name and a password to sign in with, in place of a link each time. */
 function PasswordCard({ password, login }: { password: { name: string | null; set: boolean; asks: boolean }; login: string }) {
+  const { t, i18n } = useTranslation()
   const client = useQueryClient()
   const [name, setName] = useState(password.name ?? login)
   const [next, setNext] = useState('')
@@ -202,25 +207,25 @@ function PasswordCard({ password, login }: { password: { name: string | null; se
     setBusy(true)
     try {
       await setMyPassword({ data: { name, password: next, old } })
-      toast.success(password.set ? 'Password changed' : 'Password set', { description: 'Every other browser you were signed in on is signed out.' })
+      toast.success(password.set ? t('account.passwordChanged') : t('account.passwordSet'), { description: t('account.passwordOtherSessionsEnded') })
       setNext('')
       setOld('')
       await Promise.all([client.invalidateQueries({ queryKey: ['account'] }), client.invalidateQueries({ queryKey: ['shell'] })])
     } catch (e) {
-      toast.error('Not saved', { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('account.notSaved'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
     } finally {
       setBusy(false)
     }
   }
   return (
     <SettingCard
-      title={password.set ? 'Your password' : 'Choose a password'}
-      description={password.set ? 'You sign in here with it from any browser.' : 'With a name and a password you can sign in here from any browser. Without one, you need a new link each time.'}
-      hint="At least 10 characters."
+      title={password.set ? t('account.yourPassword') : t('account.choosePassword')}
+      description={password.set ? t('account.passwordSignInHint') : t('account.setPasswordHint')}
+      hint={t('account.passwordMinLength')}
       action={
         <Button size="sm" form="password-form" type="submit" disabled={!ready || busy}>
           {busy && <Loader2 className="animate-spin" />}
-          {password.set ? 'Change it' : 'Save'}
+          {password.set ? t('account.changePassword') : t('account.save')}
         </Button>
       }
     >
@@ -233,17 +238,17 @@ function PasswordCard({ password, login }: { password: { name: string | null; se
         }}
       >
         <div className="grid gap-1.5">
-          <Label htmlFor="sign-in-name">Name</Label>
+          <Label htmlFor="sign-in-name">{t('common.name')}</Label>
           <Input id="sign-in-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={64} />
         </div>
         {password.asks && (
           <div className="grid gap-1.5">
-            <Label htmlFor="old-password">Current password</Label>
+            <Label htmlFor="old-password">{t('account.currentPassword')}</Label>
             <Input id="old-password" type="password" value={old} onChange={(e) => setOld(e.target.value)} autoComplete="current-password" maxLength={256} />
           </div>
         )}
         <div className="grid gap-1.5">
-          <Label htmlFor="new-password">{password.set ? 'New password' : 'Password'}</Label>
+          <Label htmlFor="new-password">{password.set ? t('account.newPassword') : t('auth.password')}</Label>
           <Input id="new-password" type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" maxLength={256} />
         </div>
       </form>

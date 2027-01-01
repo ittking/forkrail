@@ -28,6 +28,7 @@ const LABELS: Record<string, string> = {
   deployments: 'nav.deployments',
   logs: 'nav.logs',
   observability: 'nav.observability',
+  analytics: 'nav.analytics',
   domains: 'nav.domains',
   redirects: 'nav.redirects',
   routing: 'nav.routing',

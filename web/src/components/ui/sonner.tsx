@@ -1,13 +1,16 @@
+import { useTranslation } from 'react-i18next'
 import { useTheme } from "#/lib/theme"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
 const Toaster = ({ ...props }: ToasterProps) => {
+  const { t } = useTranslation()
   const { resolved } = useTheme()
 
   return (
     <Sonner
       theme={resolved}
+      containerAriaLabel={t('shared.toast')}
       className="toaster group"
       icons={{
         success: (
@@ -37,6 +40,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
         } as React.CSSProperties
       }
       toastOptions={{
+        closeButtonAriaLabel: t('shared.close'),
         // Larger than sonner's 13 px text and 24 px buttons, so a toast reads at a glance and its
         // button is easy to hit.
         classNames: {

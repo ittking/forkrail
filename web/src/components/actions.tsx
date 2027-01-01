@@ -4,6 +4,8 @@
  * success every query is fetched again, and a new deployment opens.
  */
 
+import { localizeError } from '#/i18n/errors'
+import { Trans, useTranslation } from 'react-i18next'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
@@ -14,7 +16,7 @@ import { cancelDeployment, fetchRedeploys, promoteDeployment, redeployDeployment
 import type { Deployment } from '#/lib/data/types'
 import { ago } from '#/lib/format'
 import { cantDo, useRole } from '#/lib/roles'
-import { say } from '#/lib/place'
+import { onServer } from '#/lib/place'
 import { Button } from '#/components/ui/button'
 import { Checkbox } from '#/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '#/components/ui/dialog'
@@ -24,10 +26,11 @@ export type DeploymentAction = 'promote' | 'rollback' | 'redeploy' | 'cancel' | 
 
 /** A deployment's menus open one of these; render `dialogs` once beside them. */
 export function useDeploymentActions() {
+  const { t } = useTranslation()
   const [open, setOpen] = useState<{ kind: DeploymentAction; d: Deployment } | null>(null)
   const close = () => setOpen(null)
   const role = useRole()
-  const refusal = open ? cantDo(role, open.kind, open.d) : null
+  const refusal = open ? cantDo(role, open.kind, open.d, t) : null
   const dialogs = !open ? null : refusal ? (
     <RefusedDialog kind={open.kind} why={refusal} onClose={close} />
   ) : open.kind === 'promote' ? (
@@ -122,6 +125,7 @@ function useDone() {
 }
 
 function ActionDialog({ title, description, working, onClose, actions }: { title: ReactNode; description: ReactNode; working: boolean; onClose: () => void; actions: ReactNode }) {
+  const { t } = useTranslation()
   return (
     <Dialog open onOpenChange={(open) => !open && !working && onClose()}>
       <DialogContent className="sm:max-w-lg" showCloseButton={!working}>
@@ -133,7 +137,7 @@ function ActionDialog({ title, description, working, onClose, actions }: { title
         </DialogHeader>
         <DialogFooter className="mt-2">
           <Button type="button" variant="outline" onClick={onClose} disabled={working}>
-            Cancel
+            {t('deploy.cancel')}
           </Button>
           {actions}
         </DialogFooter>
@@ -156,11 +160,11 @@ function Busy({ busy, label, children }: { busy: boolean; label: string; childre
 
 const Id = ({ children }: { children: ReactNode }) => <code className="rounded-md bg-muted px-1 py-0.5 font-mono text-xs text-foreground">{children}</code>
 
-function failed(what: string, error: string) {
-  toast.error(`${what} failed`, { description: error, duration: 15_000 })
+function failed(title: string, error: string, language: string) {
+  toast.error(title, { description: localizeError(error, language), duration: 15_000 })
 }
 
-const TITLES: Record<DeploymentAction, string> = { promote: 'Promote to production', rollback: 'Instant rollback', redeploy: 'Redeploy', cancel: 'Cancel deployment', delete: 'Delete deployment' }
+const TITLES: Record<DeploymentAction, string> = { promote: 'deploy.promoteProduction', rollback: 'deploy.rollback', redeploy: 'deploy.redeploy', cancel: 'deploy.cancelDeployment', delete: 'deploy.deleteDeployment' }
 
 /** Whether a deployment can be deleted: anything but production, once it isn't building. */
 export function deletable(d: Deployment) {
@@ -169,11 +173,12 @@ export function deletable(d: Deployment) {
 
 /** In place of an action the asker's role doesn't allow: why, before anything is asked. */
 function RefusedDialog({ kind, why, onClose }: { kind: DeploymentAction; why: string; onClose: () => void }) {
+  const { t } = useTranslation()
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{TITLES[kind]}</DialogTitle>
+          <DialogTitle>{t(TITLES[kind])}</DialogTitle>
           <DialogDescription asChild>
             <div className="space-y-2 text-sm text-muted-foreground">
               <p>{why}</p>
@@ -182,7 +187,7 @@ function RefusedDialog({ kind, why, onClose }: { kind: DeploymentAction; why: st
         </DialogHeader>
         <DialogFooter className="mt-2">
           <Button type="button" variant="outline" onClick={onClose}>
-            Close
+            {t('deploy.close')}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -191,6 +196,7 @@ function RefusedDialog({ kind, why, onClose }: { kind: DeploymentAction; why: st
 }
 
 export function PromoteDialog({ d, onClose }: { d: Deployment; onClose: () => void }) {
+  const { t, i18n } = useTranslation()
   const done = useDone()
   const name = useProjectName(d.project)
   const [differs, setDiffers] = useState<string[] | null>(null)
@@ -201,12 +207,12 @@ export function PromoteDialog({ d, onClose }: { d: Deployment; onClose: () => vo
     setWorking('republish')
     try {
       const r = await redeployDeployment({ data: { id: d.id, production: true } })
-      if (!r.ok) return failed('Promote', r.error)
-      toast.success(`${name}: deployment ${r.result.id} is building`, { description: `${d.id}'s source with production's environment variables. It serves production once it's ready.` })
+      if (!r.ok) return failed(t('deploy.promoteFailed'), r.error, i18n.language)
+      toast.success(t('deploy.deploymentBuilding', { name, id: r.result.id }), { description: t('deploy.promoteBuildingSource', { id: d.id }) })
       onClose()
       await done(d.project, r.result.id)
     } catch (e) {
-      failed('Promote', (e as Error).message)
+      failed(t('deploy.promoteFailed'), (e as Error).message, i18n.language)
     } finally {
       setWorking(null)
     }
@@ -216,7 +222,7 @@ export function PromoteDialog({ d, onClose }: { d: Deployment; onClose: () => vo
   // it's recorded, while it publishes.
   const republish = () => {
     onClose()
-    const id = toast.loading(`${name}: publishing ${d.id} for production…`, { description: "Its build with production's environment variables: about 15 seconds." })
+    const id = toast.loading(t('deploy.publishingForProduction', { name, id: d.id }), { description: t('deploy.promotePublishTiming') })
     const asked = promoteDeployment({ data: { id: d.id, previewEnv: 'republish' } })
     let opened = false
     void recordedFirst(d, asked).then((made) => {
@@ -227,12 +233,12 @@ export function PromoteDialog({ d, onClose }: { d: Deployment; onClose: () => vo
     })
     void asked
       .then(async (r) => {
-        if (!r.ok) return toast.error('Promote failed', { id, description: r.error, duration: 15_000 })
+        if (!r.ok) return toast.error(t('deploy.promoteFailed'), { id, description: localizeError(r.error, i18n.language), duration: 15_000 })
         const fresh = r.result.kind === 'republished' ? r.result.id : undefined
-        toast.success(`${name}: production is ${fresh ?? d.id}`, { id, description: `${d.id}'s build, published with production's environment variables.` })
+        toast.success(t('deploy.productionIs', { name, id: fresh ?? d.id }), { id, description: t('deploy.promotedBuild', { id: d.id }) })
         await done(d.project, opened ? undefined : fresh)
       })
-      .catch((e) => toast.error('Promote failed', { id, description: (e as Error).message, duration: 15_000 }))
+      .catch((e) => toast.error(t('deploy.promoteFailed'), { id, description: localizeError((e as Error).message, i18n.language), duration: 15_000 }))
   }
   const run = async (previewEnv: 'refuse' | 'keep' | 'republish') => {
     if (previewEnv === 'republish') return d.rebuilds ? rebuild() : republish()
@@ -241,17 +247,17 @@ export function PromoteDialog({ d, onClose }: { d: Deployment; onClose: () => vo
       const r = await promoteDeployment({ data: { id: d.id, previewEnv } })
       if (!r.ok) {
         if (r.code === 'preview_env_differs') setDiffers(r.keys ?? [])
-        else failed('Promote', r.error)
+        else failed(t('deploy.promoteFailed'), r.error, i18n.language)
         return
       }
       const fresh = r.result.kind === 'republished' ? r.result.id : undefined
-      toast.success(`${name}: production is ${fresh ?? d.id}`, {
-        description: fresh ? `${d.id}'s build, published with production's environment variables.` : 'Its domains serve it within a few seconds.',
+      toast.success(t('deploy.productionIs', { name, id: fresh ?? d.id }), {
+        description: fresh ? t('deploy.promotedBuild', { id: d.id }) : t('deploy.productionDomainsSwitch'),
       })
       onClose()
       await done(d.project, fresh)
     } catch (e) {
-      failed('Promote', (e as Error).message)
+      failed(t('deploy.promoteFailed'), (e as Error).message, i18n.language)
     } finally {
       setWorking(null)
     }
@@ -259,13 +265,13 @@ export function PromoteDialog({ d, onClose }: { d: Deployment; onClose: () => vo
   if (differs) {
     return (
       <ActionDialog
-        title="Production's variables differ"
+        title={t('deploy.productionVariablesDiffer')}
         working={!!working}
         onClose={onClose}
         description={
           <>
             <p>
-              <Id>{d.id}</Id> was built with the preview's environment variables, which differ from production's in:
+              <Trans t={t} i18nKey="deploy.differentEnvKeys" values={{ id: d.id }} components={{ id: <Id children={null} /> }} />
             </p>
             <p className="flex flex-wrap gap-1.5">
               {differs.map((k) => (
@@ -274,13 +280,11 @@ export function PromoteDialog({ d, onClose }: { d: Deployment; onClose: () => vo
             </p>
             {d.rebuilds ? (
               <p>
-                Promoting builds its source again as a new production deployment with production's variables. Its page opens while it builds, and production switches
-                once it's ready. Or production can run with the preview's variables now.
+                {t('deploy.promoteRebuildExplanation')}
               </p>
             ) : (
               <p>
-                Promoting publishes its build again as a new production deployment with production's variables, in about 15 seconds. Or production can run with the
-                preview's variables now.
+                {t('deploy.promoteRepublishExplanation')}
               </p>
             )}
           </>
@@ -288,13 +292,13 @@ export function PromoteDialog({ d, onClose }: { d: Deployment; onClose: () => vo
         actions={
           <>
             <Button variant="outline" disabled={!!working} onClick={() => run('keep')}>
-              <Busy busy={working === 'keep'} label="Promoting…">
-                Use the preview's
+              <Busy busy={working === 'keep'} label={t('deploy.promoting')}>
+                {t('deploy.usePreviewVariables')}
               </Busy>
             </Button>
             <Button disabled={!!working} onClick={() => run('republish')}>
-              <Busy busy={working === 'republish'} label="Starting…">
-                {d.rebuilds ? "Rebuild with production's" : "Publish with production's"}
+              <Busy busy={working === 'republish'} label={t('deploy.starting')}>
+                {d.rebuilds ? t('deploy.rebuildProductionVariables') : t('deploy.publishProductionVariables')}
               </Busy>
             </Button>
           </>
@@ -304,22 +308,22 @@ export function PromoteDialog({ d, onClose }: { d: Deployment; onClose: () => vo
   }
   return (
     <ActionDialog
-      title="Promote to production"
+      title={t('deploy.promoteProduction')}
       working={!!working}
       onClose={onClose}
       description={
         <>
           <p>
-            <span className="font-medium text-foreground">{name}</span>'s production domains will serve <Id>{d.id}</Id> within a few seconds.
+            <Trans t={t} i18nKey="deploy.productionSwitch" values={{ name, id: d.id }} components={{ project: <span className="font-medium text-foreground" />, id: <Id children={null} /> }} />
           </p>
-          {d.target === 'preview' && <p>A preview runs with the variables it was built with. If they aren't production's, you'll be asked what to do first.</p>}
-          {d.staged && <p>It was published without its domains and has been waiting for this: nothing is built again.</p>}
+          {d.target === 'preview' && <p>{t('deploy.promotePreviewVariables')}</p>}
+          {d.staged && <p>{t('deploy.stagedNoRebuild')}</p>}
         </>
       }
       actions={
         <Button disabled={!!working} onClick={() => run('refuse')}>
-          <Busy busy={working === 'refuse'} label="Promoting…">
-            Promote
+          <Busy busy={working === 'refuse'} label={t('deploy.promoting')}>
+            {t('deploy.promote')}
           </Busy>
         </Button>
       }
@@ -328,6 +332,7 @@ export function PromoteDialog({ d, onClose }: { d: Deployment; onClose: () => vo
 }
 
 export function RollbackDialog({ d, onClose }: { d: Deployment; onClose: () => void }) {
+  const { t, i18n } = useTranslation()
   const done = useDone()
   const name = useProjectName(d.project)
   const [working, setWorking] = useState(false)
@@ -335,34 +340,33 @@ export function RollbackDialog({ d, onClose }: { d: Deployment; onClose: () => v
     setWorking(true)
     try {
       const r = await rollbackProject({ data: { project: d.project, to: d.id } })
-      if (!r.ok) return failed('Rollback', r.error)
-      toast.success(`${name}: rolled back to ${d.id}`, { description: 'Its domains serve it within a few seconds.' })
+      if (!r.ok) return failed(t('deploy.rollbackFailed'), r.error, i18n.language)
+      toast.success(t('deploy.rolledBack', { name, id: d.id }), { description: t('deploy.productionDomainsSwitch') })
       await done(d.project)
       onClose()
     } catch (e) {
-      failed('Rollback', (e as Error).message)
+      failed(t('deploy.rollbackFailed'), (e as Error).message, i18n.language)
     } finally {
       setWorking(false)
     }
   }
   return (
     <ActionDialog
-      title="Instant rollback"
+      title={t('deploy.rollback')}
       working={working}
       onClose={onClose}
       description={
         <>
           <p>
-            <span className="font-medium text-foreground">{name}</span>'s production domains will serve <Id>{d.id}</Id>, deployed {ago(d.createdAt, Date.now())}, within a few
-            seconds.
+            <Trans t={t} i18nKey="deploy.rollbackSwitch" values={{ name, id: d.id, when: ago(d.createdAt, Date.now(), i18n.language) }} components={{ project: <span className="font-medium text-foreground" />, id: <Id children={null} /> }} />
           </p>
-          <p>It runs as it was deployed: its own code, environment variables and settings. Nothing is built or published.</p>
+          <p>{t('deploy.rollbackExplanation')}</p>
         </>
       }
       actions={
         <Button disabled={working} onClick={run}>
-          <Busy busy={working} label="Rolling back…">
-            Roll back
+          <Busy busy={working} label={t('deploy.rollingBack')}>
+            {t('deploy.rollBack')}
           </Busy>
         </Button>
       }
@@ -371,20 +375,23 @@ export function RollbackDialog({ d, onClose }: { d: Deployment; onClose: () => v
 }
 
 export function RedeployDialog({ d, onClose }: { d: Deployment; onClose: () => void }) {
+  const { t, i18n } = useTranslation()
   const done = useDone()
   const name = useProjectName(d.project)
   const [working, setWorking] = useState(false)
   const [useCache, setUseCache] = useState(true)
   const production = d.target === 'production'
+  const target = t(production ? 'deploy.productionInSentence' : 'deploy.previewInSentence')
+  const settings = t(onServer ? 'deploy.resourceLimits' : 'deploy.functionSettings')
   const answered = (r: Awaited<ReturnType<typeof redeployDeployment>>) => {
-    if (!r.ok) return failed('Redeploy', r.error)
+    if (!r.ok) return failed(t('deploy.redeployFailed'), r.error, i18n.language)
     if (r.result.building) {
-      toast.success(`${name}: deployment ${r.result.id} is building`, {
-        description: production ? `${d.id}'s source, built again. It serves production once it's ready.` : `${d.id}'s source, built again as a new ${d.target}.`,
+      toast.success(t('deploy.deploymentBuilding', { name, id: r.result.id }), {
+        description: production ? t('deploy.redeployBuildingProduction', { id: d.id }) : t('deploy.redeployBuildingPreview', { id: d.id }),
       })
     } else {
-      toast.success(`${name}: deployment ${r.result.id} is ready`, {
-        description: r.result.live ? 'It serves production now.' : `A new ${d.target} with ${d.id}'s build.`,
+      toast.success(t('deploy.deploymentReady', { name, id: r.result.id }), {
+        description: r.result.live ? t('deploy.servingProductionNow') : t('deploy.redeployReady', { target, id: d.id }),
       })
     }
     return r.result.id
@@ -398,7 +405,7 @@ export function RedeployDialog({ d, onClose }: { d: Deployment; onClose: () => v
       const opened = d.rebuilds ? null : await recordedFirst(d, asked)
       if (opened) {
         onClose()
-        void asked.then(answered, (e: Error) => failed('Redeploy', e.message)).then(() => done(d.project))
+        void asked.then(answered, (e: Error) => failed(t('deploy.redeployFailed'), e.message, i18n.language)).then(() => done(d.project))
         await done(d.project, opened)
         return
       }
@@ -407,52 +414,47 @@ export function RedeployDialog({ d, onClose }: { d: Deployment; onClose: () => v
       await done(d.project, id)
       onClose()
     } catch (e) {
-      failed('Redeploy', (e as Error).message)
+      failed(t('deploy.redeployFailed'), (e as Error).message, i18n.language)
     } finally {
       setWorking(false)
     }
   }
   return (
     <ActionDialog
-      title="Redeploy"
+      title={t('deploy.redeploy')}
       working={working}
       onClose={onClose}
       description={
         d.rebuilds ? (
           <>
             <p>
-              Builds <Id>{d.id}</Id>'s source again in the builder, as a new {production ? 'production' : 'preview'} deployment with{' '}
-              <span className="font-medium text-foreground">{name}</span>'s environment variables and {say('function settings', 'resource limits')} as they are now, not the ones{' '}
-              <Id>{d.id}</Id> was made with. It's how a change to them reaches a deployment.
+              <Trans t={t} i18nKey="deploy.redeployBuildExplanation" values={{ id: d.id, target, name, settings }} components={{ id: <Id children={null} />, project: <span className="font-medium text-foreground" /> }} />
             </p>
-            {production && <p>It serves production once it's built and published. The build log shows it as it goes.</p>}
-            <p>To put a deployment back exactly as it was, use Instant rollback or Promote instead.</p>
+            {production && <p>{t('deploy.redeployProductionReady')}</p>}
+            <p>{t('deploy.restoreDeploymentHint')}</p>
             <label className="flex items-center gap-2 pt-1 text-foreground">
               <Checkbox checked={useCache} onCheckedChange={(c) => setUseCache(c === true)} disabled={working} />
-              Use the existing build cache
+              {t('deploy.useExistingBuildCache')}
             </label>
-            {!useCache && <p>The dependencies are installed from scratch, and kept as the project's new build cache.</p>}
+            {!useCache && <p>{t('deploy.refreshBuildCache')}</p>}
           </>
         ) : (
           <>
             <p>
-              Publishes <Id>{d.id}</Id>'s build again as a new {production ? 'production' : 'preview'} deployment, with{' '}
-              <span className="font-medium text-foreground">{name}</span>'s environment variables and {say('function settings', 'resource limits')} as they are now, not the ones{' '}
-              <Id>{d.id}</Id> was made with. It's how a change to them reaches a deployment.
+              <Trans t={t} i18nKey="deploy.redeployPublishExplanation" values={{ id: d.id, target, name, settings }} components={{ id: <Id children={null} />, project: <span className="font-medium text-foreground" /> }} />
             </p>
-            <p>Its page opens while it publishes{production ? ", and it serves production as soon as it's published, in about 15 seconds" : ''}.</p>
+            <p>{t(production ? 'deploy.republishProductionTiming' : 'deploy.republishPreviewTiming')}</p>
             <p>
-              <Id>{d.id}</Id> was built where it was deployed from, so its source isn't here to build again: anything a framework reads while building keeps its old value. Deploy
-              with <code className="font-mono text-xs">forkrail deploy --remote</code> for deployments that redeploy with a new build.
+              <Trans t={t} i18nKey="deploy.redeploySourceUnavailable" values={{ id: d.id }} components={{ id: <Id children={null} />, command: <code className="font-mono text-xs" /> }} />
             </p>
-            <p>To put a deployment back exactly as it was, use Instant rollback or Promote instead.</p>
+            <p>{t('deploy.restoreDeploymentHint')}</p>
           </>
         )
       }
       actions={
         <Button disabled={working} onClick={run}>
-          <Busy busy={working} label="Starting…">
-            Redeploy
+          <Busy busy={working} label={t('deploy.starting')}>
+            {t('deploy.redeploy')}
           </Busy>
         </Button>
       }
@@ -461,6 +463,7 @@ export function RedeployDialog({ d, onClose }: { d: Deployment; onClose: () => v
 }
 
 export function CancelDialog({ d, onClose }: { d: Deployment; onClose: () => void }) {
+  const { t, i18n } = useTranslation()
   const done = useDone()
   const name = useProjectName(d.project)
   const [working, setWorking] = useState(false)
@@ -468,32 +471,32 @@ export function CancelDialog({ d, onClose }: { d: Deployment; onClose: () => voi
     setWorking(true)
     try {
       const r = await cancelDeployment({ data: { id: d.id } })
-      if (!r.ok) return failed('Cancel', r.error)
-      toast.success(`${name}: deployment ${d.id} is canceled`, { description: 'The builder stops it within a few seconds.' })
+      if (!r.ok) return failed(t('deploy.cancelFailed'), r.error, i18n.language)
+      toast.success(t('deploy.deploymentCanceled', { name, id: d.id }), { description: t('deploy.builderStopsSoon') })
       await done(d.project)
       onClose()
     } catch (e) {
-      failed('Cancel', (e as Error).message)
+      failed(t('deploy.cancelFailed'), (e as Error).message, i18n.language)
     } finally {
       setWorking(false)
     }
   }
   return (
     <ActionDialog
-      title="Cancel deployment"
+      title={t('deploy.cancelDeployment')}
       working={working}
       onClose={onClose}
       description={
         <>
           <p>
-            Stops <Id>{d.id}</Id>'s build. Nothing is published, and its log keeps what it printed until then.
+            <Trans t={t} i18nKey="deploy.cancelExplanation" values={{ id: d.id }} components={{ id: <Id children={null} /> }} />
           </p>
         </>
       }
       actions={
         <Button variant="destructive" disabled={working} onClick={run}>
-          <Busy busy={working} label="Canceling…">
-            Cancel deployment
+          <Busy busy={working} label={t('deploy.canceling')}>
+            {t('deploy.cancelDeployment')}
           </Busy>
         </Button>
       }
@@ -502,6 +505,7 @@ export function CancelDialog({ d, onClose }: { d: Deployment; onClose: () => voi
 }
 
 export function DeleteDialog({ d, onClose }: { d: Deployment; onClose: () => void }) {
+  const { t, i18n } = useTranslation()
   const client = useQueryClient()
   const name = useProjectName(d.project)
   const navigate = useNavigate()
@@ -510,35 +514,35 @@ export function DeleteDialog({ d, onClose }: { d: Deployment; onClose: () => voi
     setWorking(true)
     try {
       const r = await removeDeployment({ data: { id: d.id } })
-      if (!r.ok) return failed('Delete', r.error)
-      toast.success(`${name}: deployment ${d.id} is deleted`)
+      if (!r.ok) return failed(t('deploy.deleteFailed'), r.error, i18n.language)
+      toast.success(t('deploy.deploymentDeleted', { name, id: d.id }))
       // Its own page has nothing left to show: back to the list.
       if (window.location.pathname.endsWith(`/deployments/${d.id}`)) await navigate({ to: '/projects/$project/deployments', params: { project: d.project } })
       void client.invalidateQueries()
       onClose()
     } catch (e) {
-      failed('Delete', (e as Error).message)
+      failed(t('deploy.deleteFailed'), (e as Error).message, i18n.language)
     } finally {
       setWorking(false)
     }
   }
   return (
     <ActionDialog
-      title="Delete deployment"
+      title={t('deploy.deleteDeployment')}
       working={working}
       onClose={onClose}
       description={
         <>
           <p>
-            <Id>{d.url}</Id> stops answering at once, and <Id>{d.id}</Id>'s build log and files go with it. This can't be undone.
+            <Trans t={t} i18nKey="deploy.deleteExplanation" values={{ url: d.url, id: d.id }} components={{ url: <Id children={null} />, id: <Id children={null} /> }} />
           </p>
-          {d.target === 'production' && <p>It's an earlier production deployment: production can't be rolled back to it afterwards.</p>}
+          {d.target === 'production' && <p>{t('deploy.deletePreviousProduction')}</p>}
         </>
       }
       actions={
         <Button variant="destructive" disabled={working} onClick={run}>
-          <Busy busy={working} label="Deleting…">
-            Delete deployment
+          <Busy busy={working} label={t('deploy.deleting')}>
+            {t('deploy.deleteDeployment')}
           </Busy>
         </Button>
       }

@@ -4,6 +4,7 @@
  * server/roles.ts); this only saves someone a click that would be refused.
  */
 
+import { type TFunction } from 'i18next'
 import { useQuery } from './react-query'
 
 import { q } from './api'
@@ -25,14 +26,15 @@ export function changesProjects(role: RoleLabel | null) {
 }
 
 /** What someone who can't is told in place of the controls. */
-export function membersOnly(role: RoleLabel | null, what: string) {
+export function membersOnly(role: RoleLabel | null, what: string, t?: TFunction) {
+  if (t) return t(role === 'Developer' ? 'deploy.developerMembersOnly' : 'deploy.viewerMembersOnly', { action: what })
   return `Your role is ${role === 'Developer' ? 'developer' : 'viewer'}: ${what} is a member's to do. An owner of the team can make you one.`
 }
 
 /** Why someone with `role` can't take `action` on a deployment, or null if they can. */
-export function cantDo(role: RoleLabel | null, action: 'promote' | 'rollback' | 'redeploy' | 'cancel' | 'delete', d: Pick<Deployment, 'target'>): string | null {
-  if (role === 'Viewer') return VIEWER
+export function cantDo(role: RoleLabel | null, action: 'promote' | 'rollback' | 'redeploy' | 'cancel' | 'delete', d: Pick<Deployment, 'target'>, t?: TFunction): string | null {
+  if (role === 'Viewer') return (t?.('deploy.viewerRefusal') ?? VIEWER)
   if (role !== 'Developer') return null
   // A preview is a developer's to build again, stop or delete; anything that is or becomes production isn't.
-  return (action === 'redeploy' || action === 'cancel' || action === 'delete') && d.target === 'preview' ? null : DEVELOPER
+  return (action === 'redeploy' || action === 'cancel' || action === 'delete') && d.target === 'preview' ? null : (t?.('deploy.developerRefusal') ?? DEVELOPER)
 }

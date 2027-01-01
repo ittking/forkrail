@@ -1,0 +1,2063 @@
+{
+  "people_one": [
+    "{{count}} person",
+    "{{count}} 人"
+  ],
+  "people_other": [
+    "{{count}} people",
+    "{{count}} 人"
+  ],
+  "allOfThisServerEncryptedTo": [
+    "All of this server, encrypted, to a bucket of yours each night: projects with the versions you can go back to, settings, secrets, domains, files, disks, databases and who may sign in.",
+    "每晚加密备份整台服务器至你的存储桶，包括项目及可回退版本、设置、密钥、域名、文件、磁盘、数据库和登录权限。"
+  ],
+  "backups": [
+    "Backups",
+    "备份"
+  ],
+  "onlyAnOwnerOfTheTeam": [
+    "Only an owner of the team sees and changes this.",
+    "只有团队所有者可以查看和更改此设置。"
+  ],
+  "yourRecoveryKey": [
+    "Your recovery key",
+    "恢复密钥"
+  ],
+  "itOpensTheBackupsKeepIt": [
+    "It opens the backups. Keep it somewhere else than on this server, in a password manager for example: it’s shown only now, and without it nobody can read them, you included.",
+    "请将恢复密钥保存在服务器之外，例如密码管理器中。密钥仅显示一次，丢失后任何人都无法读取备份。"
+  ],
+  "changingWhereBackupsGoMakesA": [
+    "Changing where backups go makes a new one, for those made from then on.",
+    "更改备份位置后，新的备份将使用新的恢复密钥。"
+  ],
+  "iVeSavedIt": [
+    "I’ve saved it",
+    "我已保存"
+  ],
+  "backupsWerenTTurnedOn": [
+    "Backups weren’t turned on",
+    "未能开启备份"
+  ],
+  "aSmallFileIsWrittenThere": [
+    "A small file is written there and read again first, to see that it works.",
+    "我们会先写入并读取一个小文件，测试存储是否可用。"
+  ],
+  "cancel": [
+    "Cancel",
+    "取消"
+  ],
+  "save": [
+    "Save",
+    "保存"
+  ],
+  "turnOnBackups": [
+    "Turn on backups",
+    "开启备份"
+  ],
+  "storageAddress": [
+    "Storage address",
+    "存储服务地址"
+  ],
+  "anyStorageThatSpeaksSCloudflare": [
+    "Any storage that speaks S3: Cloudflare R2, Backblaze B2, Hetzner, MinIO. Leave it empty for Amazon S3.",
+    "支持兼容 S3 的存储服务，包括 Cloudflare R2、Backblaze B2、Hetzner 和 MinIO。使用 Amazon S3 时请留空。"
+  ],
+  "bucket": [
+    "Bucket",
+    "存储桶"
+  ],
+  "region": [
+    "Region",
+    "区域"
+  ],
+  "accessKeyId": [
+    "Access key ID",
+    "访问密钥 ID"
+  ],
+  "secretAccessKey": [
+    "Secret access key",
+    "访问密钥"
+  ],
+  "useAKeyOfItsOwn": [
+    "Use a key of its own that may read, write and delete in this bucket and nothing else. It’s kept encrypted on this server.",
+    "请使用仅能在此存储桶中读写和删除数据的专用密钥。密钥将加密保存在这台服务器上。"
+  ],
+  "eachNightAtUtcThoseOf": [
+    "Each night at 02:40 UTC. Those of the last seven days are kept, and one a week for the four weeks before.",
+    "每天 02:40 UTC 备份。保留最近 7 天的每日备份，以及此前 4 周每周一份的备份。"
+  ],
+  "keepThemOn": [
+    "Keep them on",
+    "保持开启"
+  ],
+  "backupsWerenTTurnedOff": [
+    "Backups weren’t turned off",
+    "关闭备份失败"
+  ],
+  "turnOff": [
+    "Turn off",
+    "关闭"
+  ],
+  "change": [
+    "Change",
+    "更改"
+  ],
+  "noBackupWasStarted": [
+    "No backup was started",
+    "未能启动备份"
+  ],
+  "backingUp": [
+    "Backing up…",
+    "正在备份…"
+  ],
+  "backUpNow": [
+    "Back up now",
+    "立即备份"
+  ],
+  "lastBackup": [
+    "Last backup",
+    "上次备份"
+  ],
+  "in": [
+    "in",
+    "耗时"
+  ],
+  "files": [
+    "files",
+    "个文件"
+  ],
+  "and": [
+    "and",
+    "和"
+  ],
+  "sentIn": [
+    "sent in",
+    "上传耗时"
+  ],
+  "theFirstOneIsBeingMade": [
+    "The first one is being made",
+    "正在创建第一份备份"
+  ],
+  "noneYet": [
+    "None yet",
+    "暂无"
+  ],
+  "thoseFromBeforeAreIn": [
+    "Those from before are in {{v0}}/{{v1}}",
+    "以前的备份位于 {{v0}}/{{v1}}"
+  ],
+  "thisServerWasBroughtBackFrom": [
+    "This server was brought back from the one of",
+    "本服务器已从以下备份恢复"
+  ],
+  "canItBeBroughtBack": [
+    "Can it be brought back?",
+    "可以恢复吗？"
+  ],
+  "no": [
+    "No",
+    "否"
+  ],
+  "yes": [
+    "Yes",
+    "是"
+  ],
+  "triedAndAgainEachWeek": [
+    "Tried {{v0}}, and again each week",
+    "{{v0}}已测试，以后每周测试一次"
+  ],
+  "triedWithTheFirstOneThen": [
+    "Tried with the first one, then each week",
+    "首次备份后测试，此后每周一次"
+  ],
+  "theLastBackupIsMissing": [
+    "The last backup is missing",
+    "上次备份缺少"
+  ],
+  "oneProjectSDisk": [
+    "one project’s disk",
+    "一个项目的磁盘"
+  ],
+  "projectsDisks": [
+    "{{v0}} projects’ disks",
+    "{{v0}} 个项目的磁盘"
+  ],
+  "theNewestTryFailed": [
+    "The newest try failed {{v0}}: {{v1}}",
+    "最近一次尝试失败于{{v0}}，原因是 {{v1}}"
+  ],
+  "noMoreAreMadeAndThose": [
+    "No more are made, and those in the bucket stay there until you delete them. Turning them on again starts a new folder with a new recovery key.",
+    "关闭后将停止创建备份，已有备份会保留在存储桶中，直到你手动删除。重新开启时将创建新的文件夹和恢复密钥。"
+  ],
+  "bringOneBack": [
+    "Bring one back",
+    "恢复备份"
+  ],
+  "onANewServerWithForkrail": [
+    "On a new server with forkrail on it, or on this one, as root. It takes the newest, or the one that --name names, and asks for the access key and the recovery key.",
+    "请以 root 身份在已安装 forkrail 的新服务器或当前服务器上执行。默认恢复最新备份，也可用 --name 指定。根据提示输入访问密钥和恢复密钥。"
+  ],
+  "off": [
+    "Off",
+    "关闭"
+  ],
+  "email": [
+    "Email",
+    "邮件"
+  ],
+  "howTheSendsItsEmailNotifications": [
+    "How the {{v0}} sends its email: notifications, and the links that verify an address. {{v1}}",
+    "{{v0}}用于发送通知和验证邮箱链接的方式。{{v1}}"
+  ],
+  "offOrAnSmtpServer": [
+    "Off, or an SMTP server.",
+    "可关闭邮件或使用 SMTP 服务器。"
+  ],
+  "offAmazonSesInTheInstall": [
+    "Off, Amazon SES in the install's own AWS account, or an SMTP server.",
+    "可关闭邮件、使用自己 AWS 账户下的 Amazon SES，或使用 SMTP 服务器。"
+  ],
+  "emailIsOff": [
+    "Email is off",
+    "邮件已关闭"
+  ],
+  "emailGoesOutThrough": [
+    "Email goes out through {{v0}}",
+    "通过 {{v0}} 发送邮件"
+  ],
+  "notificationsStayInTheBell": [
+    "Notifications stay in the bell.",
+    "仍可在通知中心查看消息。"
+  ],
+  "sendATestEmailToSee": [
+    "Send a test email to see it arrive.",
+    "发送一封测试邮件以确认能否收到。"
+  ],
+  "notSaved": [
+    "Not saved",
+    "保存失败"
+  ],
+  "sendingEmail": [
+    "Sending email",
+    "邮件发送"
+  ],
+  "howTheSendsNotificationsAndThe": [
+    "How the {{v0}} sends notifications and the links that verify an address: through {{v1}}, never through forkrail.",
+    "{{v0}}通过{{v1}}发送通知和邮箱验证链接，不经过 forkrail。"
+  ],
+  "yourOwnProvider": [
+    "your own provider",
+    "你自己的邮件服务商"
+  ],
+  "yourOwnAwsAccountOrYour": [
+    "your own AWS account or your own provider",
+    "你自己的 AWS 账户或邮件服务商"
+  ],
+  "savedBy": [
+    "Saved by {{v0}} {{v1}}.",
+    "{{v0}} 保存于{{v1}}。"
+  ],
+  "offUntilItSSetUp": [
+    "Off until it’s set up here.",
+    "配置完成前保持关闭。"
+  ],
+  "howEmailIsSent": [
+    "How email is sent",
+    "发信方式"
+  ],
+  "nobodyGetsEmailNotificationsStayIn": [
+    "Nobody gets email: notifications stay in the bell, and nobody can verify an address.",
+    "不发送邮件。通知仅在通知中心显示，用户无法验证邮箱。"
+  ],
+  "sendsThroughAmazonSesInThis": [
+    "Sends through Amazon SES in this install's own AWS account. The From address's domain is set up in SES below.",
+    "使用当前 AWS 账户下的 Amazon SES 发信。请在下方配置发件域名。"
+  ],
+  "whereSesSendsFromItsIdentities": [
+    "Where SES sends from. Its identities and sandbox are per region.",
+    "选择 SES 发信区域。各区域的身份验证和沙盒设置独立。"
+  ],
+  "anyProviderThatTakesSmtpResend": [
+    "Any provider that takes SMTP: Resend, Postmark, SendGrid, Mailgun, Google Workspace or your company's own server.",
+    "支持所有 SMTP 服务商，包括 Resend、Postmark、SendGrid、Mailgun、Google Workspace 或企业自建服务器。"
+  ],
+  "host": [
+    "Host",
+    "主机"
+  ],
+  "port": [
+    "Port",
+    "端口"
+  ],
+  "security": [
+    "Security",
+    "安全"
+  ],
+  "connectionSecurity": [
+    "Connection security",
+    "连接加密方式"
+  ],
+  "starttlsOnPortTlsOn": [
+    "STARTTLS on port 587, TLS on 465.",
+    "STARTTLS 使用 587 端口，TLS 使用 465 端口。"
+  ],
+  "manyCloudsBlockPort": [
+    "Many clouds block port 25.",
+    "许多云服务商会阻止 25 端口。"
+  ],
+  "portIsBlockedOnAwsLambda": [
+    "Port 25 is blocked on AWS Lambda.",
+    "AWS Lambda 禁用了 25 端口。"
+  ],
+  "username": [
+    "Username",
+    "用户名"
+  ],
+  "password": [
+    "Password",
+    "密码"
+  ],
+  "savedTypeToReplaceIt": [
+    "Saved: type to replace it",
+    "已保存，输入新密码可替换"
+  ],
+  "theSmtpPasswordOrApiKey": [
+    "The SMTP password or API key",
+    "SMTP 密码或 API 密钥"
+  ],
+  "passwordSavedLeaveItEmptyTo": [
+    "Password saved. Leave it empty to keep it. ",
+    "密码已保存。留空将保留原密码。"
+  ],
+  "keptEncryptedOnlyTheSenderCan": [
+    "Kept encrypted; only the sender can read it, never this page.",
+    "密码已加密存储，仅发信服务可读取，当前页面无权查看。"
+  ],
+  "fromAddress": [
+    "From address",
+    "发件人邮箱"
+  ],
+  "fromName": [
+    "From name",
+    "发件人名称"
+  ],
+  "verified": [
+    "Verified",
+    "已验证"
+  ],
+  "waitingForDns": [
+    "Waiting for DNS",
+    "等待 DNS 生效"
+  ],
+  "failed": [
+    "Failed",
+    "失败"
+  ],
+  "retrying": [
+    "Retrying",
+    "正在重试"
+  ],
+  "notStarted": [
+    "Not started",
+    "尚未开始"
+  ],
+  "isSetUpInSes": [
+    "{{v0}} is set up in SES",
+    "已在 SES 中配置 {{v0}}"
+  ],
+  "addItsThreeDkimRecordsAt": [
+    "Add its three DKIM records at your DNS host.",
+    "请在 DNS 服务商处添加三条 DKIM 记录。"
+  ],
+  "wasnTSetUp": [
+    "{{v0}} wasn't set up",
+    "未能配置 {{v0}}"
+  ],
+  "sesSendsOnlyFromADomain": [
+    "SES sends only from a domain it has verified, and signs with DKIM once the domain's records are in place.",
+    "SES 只能使用已验证的域名发信，域名记录生效后会使用 DKIM 签名。"
+  ],
+  "checkAgain": [
+    "Check again",
+    "重新检查"
+  ],
+  "region107": [
+    "Region {{v0}}.",
+    "区域 {{v0}}。"
+  ],
+  "domain": [
+    "Domain",
+    "域名"
+  ],
+  "notVerifiedYet": [
+    "Not verified yet",
+    "尚未验证"
+  ],
+  "notSetUp": [
+    "Not set up",
+    "尚未配置"
+  ],
+  "sending": [
+    "Sending",
+    "发送状态"
+  ],
+  "productionAccess": [
+    "Production access",
+    "生产环境权限"
+  ],
+  "sandbox": [
+    "Sandbox",
+    "沙盒"
+  ],
+  "of": [
+    "of",
+    "/"
+  ],
+  "inHours": [
+    "in 24 hours,",
+    "封每 24 小时，"
+  ],
+  "aSecond": [
+    "a second",
+    "封每秒"
+  ],
+  "sesDoesnTKnow": [
+    "SES doesn't know",
+    "SES 尚未识别"
+  ],
+  "yetSettingItUpMakesIt": [
+    "yet. Setting it up makes it an identity there and gives the DNS records that prove it's yours.",
+    "。完成设置后将创建发信身份，并提供验证域名所有权所需的 DNS 记录。"
+  ],
+  "setUp": [
+    "Set up",
+    "配置"
+  ],
+  "inSes": [
+    "in SES",
+    "到 SES"
+  ],
+  "addTheseThreeRecordsAt": [
+    "Add these three records at",
+    "请将这三条记录添加到"
+  ],
+  "sDnsHostSesChecksThem": [
+    "'s DNS host. SES checks them on its own, usually within an hour.",
+    "的 DNS 服务商处。SES 会自动检查，通常在一小时内完成。"
+  ],
+  "type": [
+    "Type",
+    "类型"
+  ],
+  "name": [
+    "Name",
+    "名称"
+  ],
+  "value": [
+    "Value",
+    "值"
+  ],
+  "thisAwsAccountIsInSes": [
+    "This AWS account is in SES's sandbox in",
+    "此 AWS 账户目前处于 SES 沙盒，所在区域为"
+  ],
+  "untilAwsGrantsProductionAccessSes": [
+    ": until AWS grants production access, SES delivers only to addresses verified in SES, and",
+    "。在 AWS 批准生产环境权限之前，SES 只能向已验证的地址发信，每天最多发送"
+  ],
+  "emailsADay": [
+    "emails a day.",
+    "封邮件。"
+  ],
+  "requestProductionAccessInTheAws": [
+    "Request production access in the AWS console",
+    "前往 AWS 控制台申请生产环境权限"
+  ],
+  "sendATestEmail": [
+    "Send a test email",
+    "发送测试邮件"
+  ],
+  "oneEmailSentTheWayNotifications": [
+    "One email sent the way notifications go out, to see that it arrives.",
+    "按照通知邮件的发送方式发送一封邮件，确认能否收到。"
+  ],
+  "turnEmailOnAboveFirst": [
+    "Turn email on above first.",
+    "请先在上方启用邮件。"
+  ],
+  "leftEmptyItGoesToYour": [
+    "Left empty, it goes to your verified address, {{v0}}.",
+    "留空将发送至已验证的邮箱 {{v0}}。"
+  ],
+  "typeAnAddressOrVerifyYour": [
+    "Type an address, or verify your own in Account → Notifications.",
+    "输入收件人邮箱，或在“账户 → 通知”中验证你的邮箱。"
+  ],
+  "sendTheTestTo": [
+    "Send the test to",
+    "测试邮件收件人"
+  ],
+  "sendTestEmail": [
+    "Send test email",
+    "发送测试邮件"
+  ],
+  "sentTo": [
+    "Sent to",
+    "已发送至"
+  ],
+  "itShouldArriveWithinAMinute": [
+    ". It should arrive within a minute; look in spam if it doesn't.",
+    "。预计一分钟内送达，若未收到，请检查垃圾邮件。"
+  ],
+  "notSent": [
+    "Not sent",
+    "发送失败"
+  ],
+  "to": [
+    " to {{v0}}",
+    "至 {{v0}}"
+  ],
+  "inItsSandboxSesSendsOnly": [
+    "In its sandbox SES sends only to addresses verified in SES: verify this one there, or ask AWS for production access.",
+    "SES 沙盒仅向已验证的地址发送邮件。请在 SES 中验证此邮箱，或向 AWS 申请生产环境权限。"
+  ],
+  "theSmtpServerRefusedTheUsername": [
+    "The SMTP server refused the username or password.",
+    "SMTP 服务器拒绝了用户名或密码。"
+  ],
+  "connectingGithubIsAnOwnerS": [
+    "Connecting GitHub is an owner’s to do.",
+    "只有所有者可以连接 GitHub。"
+  ],
+  "thatDidnTStartCheckThe": [
+    "That didn’t start. Check the organization’s name as GitHub writes it, and that this server isn’t connected already.",
+    "连接未启动。请检查组织名称是否与 GitHub 一致，并确认服务器尚未连接。"
+  ],
+  "thatDidnTStartThisServer": [
+    "That didn’t start. This server may be connected already: reload the page to see.",
+    "连接未启动。服务器可能已连接，请刷新页面确认。"
+  ],
+  "githubSAnswerCameTooLate": [
+    "GitHub’s answer came too late, or to another browser. Connect it again.",
+    "GitHub 的响应超时或发到了其他浏览器，请重新连接。"
+  ],
+  "githubMadeTheAppButIts": [
+    "GitHub made the app, but its keys didn’t get here. Delete it on GitHub, then connect it again.",
+    "GitHub 已创建应用，但密钥未送达。请先在 GitHub 上删除该应用，再重新连接。"
+  ],
+  "deletedTheAppOnGithubOr": [
+    "Deleted the app on GitHub, or want it under another account? Make a new one here. Connected projects need it installed again.",
+    "如果你在 GitHub 上删除了应用，或想换用其他账户，可以在这里重新创建。已连接的项目需要重新安装。"
+  ],
+  "everyPushToAConnectedRepository": [
+    "Every push to a connected repository deploys: its main branch to production, other branches to previews. People on the team can sign in here with their GitHub accounts, too.",
+    "每次推送都会触发部署。主分支部署到生产环境，其他分支部署到预览环境。团队成员也可以使用 GitHub 账户登录。"
+  ],
+  "theAppBelongsToYouAnd": [
+    "The app belongs to you, and its key stays on this server.",
+    "应用归你所有，密钥保存在这台服务器上。"
+  ],
+  "whichRepositoriesThisServerReadsIs": [
+    "Which repositories this server reads is an owner's or a member's to see.",
+    "仅团队所有者或成员可查看本服务器读取的仓库。"
+  ],
+  "githubCouldnTBeAsked": [
+    "GitHub couldn't be asked:",
+    "无法访问 GitHub。"
+  ],
+  "tryAgain": [
+    "Try again",
+    "重试"
+  ],
+  "addAnAccount": [
+    "Add an account",
+    "添加账户"
+  ],
+  "installOnGithub": [
+    "Install on GitHub",
+    "在 GitHub 上安装"
+  ],
+  "suspendedOnGithub": [
+    "suspended on GitHub",
+    "已在 GitHub 上暂停"
+  ],
+  "everyRepository": [
+    "every repository",
+    "所有仓库"
+  ],
+  "theRepositoriesChosenOnGithub": [
+    "the repositories chosen on GitHub",
+    "在 GitHub 上选择的仓库"
+  ],
+  "itIsnTInstalledOnA": [
+    "It isn't installed on a GitHub account yet, so no repository can be read. Install it on yours or your organization's.",
+    "尚未在任何 GitHub 账户下安装应用，因此无法读取仓库。请安装到个人或组织账户。"
+  ],
+  "washingtonDCUsa": [
+    "Washington, D.C., USA",
+    "美国华盛顿特区"
+  ],
+  "sanFranciscoUsa": [
+    "San Francisco, USA",
+    "美国旧金山"
+  ],
+  "whereYourAppsRun": [
+    "Where your apps run",
+    "应用运行位置"
+  ],
+  "inYourOwnAwsAccountWhere": [
+    "In your own AWS account, where you pay AWS directly, or in ours at the same prices. Moving between them keeps every domain and URL.",
+    "可以在自己的 AWS 账户中运行并直接向 AWS 付费，也可以按相同价格在我们的账户中运行。迁移时保留所有域名和网址。"
+  ],
+  "connectedWithTheAwsProfileForkrail": [
+    "Connected with the AWS profile \"{{v0}}\". forkrail Cloud comes later.",
+    "已通过 AWS 配置“{{v0}}”连接。forkrail Cloud 稍后推出。"
+  ],
+  "regions": [
+    "Regions",
+    "区域"
+  ],
+  "whereYourFunctionsCanRunEach": [
+    "Where your functions can run. Each project picks from these in its settings.",
+    "函数可用的运行区域。各项目可以在设置中从下列区域选择。"
+  ],
+  "moreRegionsAreComing": [
+    "More regions are coming.",
+    "更多区域即将推出。"
+  ],
+  "active": [
+    "Active",
+    "已启用"
+  ],
+  "theTeamIsNow": [
+    "The team is now “{{v0}}”",
+    "团队已更名为“{{v0}}”"
+  ],
+  "nameNotSaved": [
+    "Name not saved",
+    "名称保存失败"
+  ],
+  "teamName": [
+    "Team name",
+    "团队名称"
+  ],
+  "theNameShownInTheSidebar": [
+    "The name shown in the sidebar and at the top of every page.",
+    "显示在侧边栏和每个页面顶部的名称。"
+  ],
+  "upToCharacters": [
+    "Up to 32 characters.",
+    "最多 32 个字符。"
+  ],
+  "anOwnerOfTheTeamCan": [
+    "An owner of the team can change it.",
+    "只有团队所有者可以修改。"
+  ],
+  "itCanBeChangedOnceAn": [
+    "It can be changed once an owner has signed in",
+    "所有者登录后即可修改"
+  ],
+  "withGithub": [
+    " with GitHub.",
+    "（通过 GitHub）。"
+  ],
+  "teamUrl": [
+    "Team URL",
+    "团队网址"
+  ],
+  "yourTeamSAddressOnForkrail": [
+    "Your team's address on forkrail. Changing it moves the dashboard URL; project domains stay as they are.",
+    "修改后，后台地址会改变，项目域名保持不变。"
+  ],
+  "lowercaseLettersDigitsAndDashes": [
+    "Lowercase letters, digits and dashes.",
+    "支持小写字母、数字和连字符。"
+  ],
+  "teamId": [
+    "Team ID",
+    "团队 ID"
+  ],
+  "usedByTheCliAndThe": [
+    "Used by the CLI and the API to refer to this team.",
+    "命令行和 API 使用此 ID 标识团队。"
+  ],
+  "created": [
+    "Created {{v0}}",
+    "创建于{{v0}}"
+  ],
+  "deleteTeam": [
+    "Delete team",
+    "删除团队"
+  ],
+  "removesTheTeamItsProjectsTheir": [
+    "Removes the team, its {{v0}} projects, their deployments, domains and logs. The Lambda functions and routers in your AWS account are deleted too.",
+    "将删除团队及其 {{v0}} 个项目、相关部署、域名和日志。AWS 账户中对应的 Lambda 函数和路由器也将被删除。"
+  ],
+  "thisCanTBeUndone": [
+    "This can't be undone.",
+    "此操作无法撤销。"
+  ],
+  "member": [
+    "Member",
+    "成员"
+  ],
+  "deploysPromotesAndRollsBackAnd": [
+    "Deploys, promotes and rolls back, and changes settings and env vars.",
+    "可以部署、发布到生产环境、回滚，以及修改设置和环境变量。"
+  ],
+  "developer": [
+    "Developer",
+    "开发者"
+  ],
+  "deploysPreviewsAndChangesTheirEnv": [
+    "Deploys previews and changes their env vars. Reaches production only by merging to the production branch.",
+    "可以部署预览并更改预览环境变量。只有合并到生产分支后才能发布到生产环境。"
+  ],
+  "viewer": [
+    "Viewer",
+    "查看者"
+  ],
+  "seesEverythingAndChangesNothing": [
+    "Sees everything and changes nothing.",
+    "可以查看所有内容，但无权修改。"
+  ],
+  "owner": [
+    "Owner",
+    "所有者"
+  ],
+  "doesEverythingAMemberDoesAnd": [
+    "Does everything a member does, and manages members and the team.",
+    "拥有成员的全部权限，还可管理团队及其成员。"
+  ],
+  "members": [
+    "Members",
+    "成员"
+  ],
+  "everyoneHereHasOneOfFour": [
+    "Everyone here has one of four roles.",
+    "每位成员拥有以下四种角色之一。"
+  ],
+  "everyoneHereSignsInWithTheir": [
+    "Everyone here signs in with their GitHub account, with one of four roles.",
+    "所有人均通过 GitHub 账户登录，并拥有以下四种角色之一。"
+  ],
+  "anOwnerOfTheTeamAdds": [
+    "An owner of the team adds and removes members.",
+    "团队所有者可以添加和移除成员。"
+  ],
+  "membersAreKeptInTheS": [
+    "Members are kept in the {{v0}}’s database, which this deployment can’t reach yet.",
+    "成员信息保存在{{v0}}的数据库中，当前部署暂时无法访问。"
+  ],
+  "addThemByGithubAccount": [
+    "Add them by GitHub account",
+    "通过 GitHub 账户添加"
+  ],
+  "addSomeoneWithoutGithub": [
+    "Add someone without GitHub",
+    "添加无 GitHub 账户的成员"
+  ],
+  "notAdded": [
+    "Not added",
+    "添加失败"
+  ],
+  "addAMember": [
+    "Add a member",
+    "添加成员"
+  ],
+  "giveThemANameToSign": [
+    "Give them a name to sign in with. You get a link to send them: it signs them in once, and they choose a password.",
+    "为对方指定登录名。系统会生成一次性登录链接，请将链接发送给对方，让对方登录并设置密码。"
+  ],
+  "withGithubConnectedPeopleCanSign": [
+    "With GitHub connected, people can sign in with their GitHub accounts instead.",
+    "连接 GitHub 后，成员也可以通过 GitHub 账户登录。"
+  ],
+  "addAndGetTheLink": [
+    "Add and get the link",
+    "添加并获取链接"
+  ],
+  "nameOrEmailAddress": [
+    "Name or email address",
+    "姓名或邮箱地址"
+  ],
+  "sendThisLinkTo": [
+    "Send this link to",
+    "将此链接发送给"
+  ],
+  "whoeverOpensItIsSignedIn": [
+    "Whoever opens it is signed in as",
+    "打开链接的人将以此身份登录"
+  ],
+  "itWorksOnceWithinThreeDays": [
+    ". It works once, within three days, and isn't shown again.",
+    "。链接仅可在三天内使用一次，之后不再显示。"
+  ],
+  "done": [
+    "Done",
+    "完成"
+  ],
+  "role": [
+    "Role",
+    "角色"
+  ],
+  "canSignInNow": [
+    "{{v0}} can sign in now",
+    "{{v0}} 现在可以登录"
+  ],
+  "withTheGithubAccountAs": [
+    "With the GitHub account {{v0}}, as {{v1}}.",
+    "使用 GitHub 账户 {{v0}} 以{{v1}}身份登录。"
+  ],
+  "anOwner": [
+    "an owner",
+    "所有者"
+  ],
+  "anyoneYouAddSignsInWith": [
+    "Anyone you add signs in with their GitHub account; nobody else can. Each role is described below.",
+    "只有已添加的用户可以使用 GitHub 账户登录。各角色权限如下。"
+  ],
+  "theyNeedNoInvitationOnceAdded": [
+    "They need no invitation: once added, they open the dashboard and choose Continue with GitHub.",
+    "无需邀请。添加完成后，对方打开后台并选择“使用 GitHub 登录”即可。"
+  ],
+  "add": [
+    "Add",
+    "添加"
+  ],
+  "githubUsername": [
+    "GitHub username",
+    "GitHub 用户名"
+  ],
+  "aGithubUsernameHasLettersDigits": [
+    "A GitHub username has letters, digits and dashes.",
+    "GitHub 用户名仅支持字母、数字和连字符。"
+  ],
+  "lookingOnGithub": [
+    "Looking on GitHub…",
+    "正在 GitHub 上查找…"
+  ],
+  "githubHasNoAccountNamed": [
+    "GitHub has no account named",
+    "GitHub 上没有名为以下名称的账户"
+  ],
+  "anOrganizationNotAPerson": [
+    " · an organization, not a person",
+    "· 组织账户，不能作为个人添加"
+  ],
+  "alreadyAMember": [
+    " · already a member",
+    "· 已是成员"
+  ],
+  "noLinkMade": [
+    "No link made",
+    "未生成链接"
+  ],
+  "isNow": [
+    "{{v0}} is now {{v1}}",
+    "{{v0}} 的角色已改为{{v1}}"
+  ],
+  "roleNotChanged": [
+    "Role not changed",
+    "角色修改失败"
+  ],
+  "you": [
+    "You",
+    "你"
+  ],
+  "noGithubAccountHere": [
+    "no GitHub account here",
+    "未关联 GitHub 账户"
+  ],
+  "hasnTSignedInYet": [
+    " · hasn’t signed in yet",
+    "· 尚未登录"
+  ],
+  "lastHere": [
+    " · last here {{v0}}",
+    "· 上次访问于{{v0}}"
+  ],
+  "added": [
+    " · added {{v0}}",
+    "· 添加于{{v0}}"
+  ],
+  "oneOfTheSOwnersOnly": [
+    "One of the {{v0}}'s owners. Only someone who holds the {{v1}} changes that: forkrail owners rm {{v2}}",
+    "{{v0}}的所有者之一。只有{{v1}}管理员可以通过 forkrail owners rm {{v2}} 修改该权限"
+  ],
+  "awsAccount": [
+    "AWS account",
+    "AWS 账户"
+  ],
+  "install": [
+    "Install",
+    "系统"
+  ],
+  "server": [
+    "Server",
+    "服务器"
+  ],
+  "owner246": [
+    "owner",
+    "所有者"
+  ],
+  "sRole": [
+    "{{v0}}'s role",
+    "{{v0}} 的角色"
+  ],
+  "aNewSignInLinkFor": [
+    "A new sign-in link for {{v0}}",
+    "为 {{v0}} 生成新登录链接"
+  ],
+  "aNewSignInLink": [
+    "A new sign-in link",
+    "新的登录链接"
+  ],
+  "leaveTheTeam": [
+    "Leave the team",
+    "退出团队"
+  ],
+  "remove": [
+    "Remove {{v0}}",
+    "移除 {{v0}}"
+  ],
+  "isRemoved": [
+    "{{v0}} is removed",
+    "已移除 {{v0}}"
+  ],
+  "theyReSignedOutEverywhereWithin": [
+    "They’re signed out everywhere within half a minute.",
+    "该用户将在 30 秒内退出所有会话。"
+  ],
+  "notRemoved": [
+    "Not removed",
+    "移除失败"
+  ],
+  "leaveTheTeam255": [
+    "Leave the team?",
+    "退出团队？"
+  ],
+  "remove256": [
+    "Remove {{v0}}?",
+    "移除 {{v0}}？"
+  ],
+  "youLlBeSignedOutAnd": [
+    "You’ll be signed out and can’t sign in again until an owner adds you.",
+    "你将退出登录，只有所有者重新添加你之后才能登录。"
+  ],
+  "isSignedOutAndCanT": [
+    "{{v0}}{{v1}} is signed out and can’t sign in again until someone adds them. What they deployed stays as it is.",
+    "{{v0}}{{v1}} 将退出登录，重新加入团队前无法登录。已部署的内容不受影响。"
+  ],
+  "leave": [
+    "Leave",
+    "退出"
+  ],
+  "remove261": [
+    "Remove",
+    "移除"
+  ],
+  "teamSettings": [
+    "Team settings",
+    "团队设置"
+  ],
+  "general": [
+    "General",
+    "常规"
+  ],
+  "hosting": [
+    "Hosting",
+    "托管"
+  ],
+  "spendManagement": [
+    "Spend Management",
+    "费用管理"
+  ],
+  "deployments": [
+    "Deployments",
+    "部署"
+  ],
+  "integrations": [
+    "Integrations",
+    "集成"
+  ],
+  "agentsCli": [
+    "Agents & CLI",
+    "智能体与命令行"
+  ],
+  "updates": [
+    "Updates",
+    "更新"
+  ],
+  "forkrailIsOut": [
+    "forkrail {{v0}} is out",
+    "forkrail {{v0}} 已发布"
+  ],
+  "youHaveTheNewestRelease": [
+    "You have the newest release",
+    "当前已是最新版本"
+  ],
+  "theUpgraderDidnTStart": [
+    "The upgrader didn't start",
+    "升级程序未启动"
+  ],
+  "tryAgainInAMinuteIf": [
+    "Try again in a minute. If it keeps happening, run `forkrail upgrade` in a terminal.",
+    "请稍后重试。如果问题持续，请在终端运行 `forkrail upgrade`。"
+  ],
+  "couldnTCheckForANew": [
+    "Couldn't check for a new release",
+    "检查更新失败"
+  ],
+  "couldnTGoBack": [
+    "Couldn't go back",
+    "回退失败"
+  ],
+  "couldnTStartTheUpgrade": [
+    "Couldn't start the upgrade",
+    "无法启动升级"
+  ],
+  "itLooksOnceADay": [
+    "It looks once a day.",
+    "每天检查一次更新。"
+  ],
+  "itLooksOnceADayAnd": [
+    "It looks once a day and emails the alert address when one is out.",
+    "每天检查一次更新。发现新版本时会向告警邮箱发送通知。"
+  ],
+  "version": [
+    "Version",
+    "版本"
+  ],
+  "theReleaseOfForkrailThisServer": [
+    "The release of forkrail this server runs: its router, builds and this dashboard.",
+    "此服务器正在运行的 forkrail 版本，包括路由器、构建服务和管理后台。"
+  ],
+  "theReleaseOfForkrailThisTeam": [
+    "The release of forkrail this team runs: its router, builds and this dashboard.",
+    "此团队正在使用的 forkrail 版本，包括路由器、构建服务和管理后台。"
+  ],
+  "thisInstallIsFromBeforeReleases": [
+    "This install is from before releases were recorded.",
+    "当前安装早于版本记录功能，暂无版本信息。"
+  ],
+  "lookedForANewRelease": [
+    "Looked for a new release {{v0}}.",
+    "上次检查更新在{{v0}}。"
+  ],
+  "itHasnTLookedForA": [
+    "It hasn't looked for a new release yet.",
+    "尚未检查更新。"
+  ],
+  "anOwnerOfTheTeamCan287": [
+    "An owner of the team can upgrade.",
+    "团队所有者可以升级。"
+  ],
+  "checking": [
+    "Checking…",
+    "正在检查…"
+  ],
+  "checkNow": [
+    "Check now",
+    "立即检查"
+  ],
+  "orOlder": [
+    "0.1.6 or older",
+    "0.1.6 或更早版本"
+  ],
+  "upToDate": [
+    "Up to date",
+    "已是最新版本"
+  ],
+  "isOut": [
+    "is out",
+    "已发布"
+  ],
+  "since": [
+    "Since",
+    "自"
+  ],
+  "upgrade": [
+    "Upgrade",
+    "升级"
+  ],
+  "upgradeOnceFromATerminalWith": [
+    "Upgrade once from a terminal with AWS access to this install. After that, upgrades happen here.",
+    "请先在拥有此 AWS 账户访问权限的终端中升级一次。之后可以在这里升级。"
+  ],
+  "goingBack": [
+    "Going back",
+    "正在回退"
+  ],
+  "upgrading": [
+    "Upgrading",
+    "正在升级"
+  ],
+  "starting": [
+    "Starting…",
+    "正在启动…"
+  ],
+  "waitingForTheUpgraderToBegin": [
+    "Waiting for the upgrader to begin.",
+    "正在等待升级程序启动。"
+  ],
+  "tryingAgain": [
+    "Trying again",
+    "正在重试"
+  ],
+  "upgradingTo": [
+    "Upgrading to {{v0}}",
+    "正在升级至 {{v0}}"
+  ],
+  "wasRefused": [
+    "{{v0}} was refused",
+    "{{v0}} 的请求被拒绝"
+  ],
+  "askedNothingWasChanged": [
+    "Asked {{v0}}{{v1}}. Nothing was changed.",
+    "于{{v0}}发起{{v1}}。未做任何更改。"
+  ],
+  "by": [
+    ", by {{v0}}",
+    "，发起人 {{v0}}"
+  ],
+  "theUpgraderSaid": [
+    "The upgrader said",
+    "升级程序返回的信息"
+  ],
+  "aNewerReleaseThanTheThis": [
+    "A newer release than the {{v0}} this {{v1}} runs.",
+    "当前{{v1}}运行的是 {{v0}}，此版本更新。"
+  ],
+  "takesAboutMinutesYourAppsKeep": [
+    "Takes about 20 minutes. Your apps keep running while it does, and a step that fails puts back what was there.",
+    "约需 20 分钟。应用会继续运行，任何步骤失败都会还原该步骤的更改。"
+  ],
+  "takesAboutAMinuteAndVisitors": [
+    "Takes about a minute, and visitors get their answers all the while. If the new release doesn’t start here, this one comes back.",
+    "约需一分钟，期间服务保持可用。如果新版本无法启动，会自动恢复到当前版本。"
+  ],
+  "upgradeTo": [
+    "Upgrade to",
+    "升级至"
+  ],
+  "runningItCostsAbout": [
+    "Running it costs about $",
+    "每月运行费用约为 $"
+  ],
+  "aMonthPlusWhatYourApps": [
+    "a month, plus what your apps use.",
+    "，另计应用用量费用。"
+  ],
+  "upgradeTo313": [
+    "Upgrade to {{v0}}?",
+    "升级至 {{v0}}？"
+  ],
+  "theRouterBuildsAlertsAndThis": [
+    "The router, builds, alerts and this dashboard move to the new release, one at a time. Projects, deployments, domains and settings stay as they are.",
+    "路由器、构建服务、告警和后台将依次升级。项目、部署、域名和设置保持不变。"
+  ],
+  "theRouterBuildsAndThisDashboard": [
+    "The router, builds and this dashboard move to the new release. Projects, deployments, domains and settings stay as they are.",
+    "路由器、构建服务和后台将升级。项目、部署、域名和设置保持不变。"
+  ],
+  "afterwardsYouCanGoBackTo": [
+    "Afterwards you can go back to",
+    "升级后可回退至"
+  ],
+  "fromThisPage": [
+    "from this page.",
+    "，直接在此页面操作即可。"
+  ],
+  "goBackTo": [
+    "Go back to {{v0}}",
+    "回退至 {{v0}}"
+  ],
+  "runsSRouterBuildsAndDashboard": [
+    "Runs {{v0}}'s router, builds and dashboard again. Projects, deployments, domains and settings stay as they are.",
+    "重新运行 {{v0}} 版本的路由器、构建服务和后台。项目、部署、域名和设置保持不变。"
+  ],
+  "forWhenSomethingInTheNew": [
+    "For when something in the new release doesn’t work for you. You can upgrade again afterwards.",
+    "如果新版本有问题，可以先回退，之后仍可再次升级。"
+  ],
+  "goBack": [
+    "Go back",
+    "回退"
+  ],
+  "goBackTo322": [
+    "Go back to {{v0}}?",
+    "回退至 {{v0}}？"
+  ],
+  "toSettingsThatOnlyHasAre": [
+    "{{v0}} to {{v1}}{{v2}}. Settings that only {{v3}} has are kept for when you upgrade again.",
+    "{{v0}}到 {{v1}}{{v2}}。仅 {{v3}} 支持的设置将保留，供再次升级时使用。"
+  ],
+  "theRouterBuildsAlertsAndThis324": [
+    "The router, builds, alerts and this dashboard return",
+    "路由器、构建服务、告警和后台将恢复"
+  ],
+  "theRouterBuildsAndThisDashboard325": [
+    "The router, builds and this dashboard return",
+    "路由器、构建服务和后台将恢复"
+  ],
+  "oneAtATime": [
+    ", one at a time",
+    "，各项依次执行"
+  ],
+  "lastWentBackTo": [
+    "Last went back to {{v0}}",
+    "上次回退至 {{v0}}"
+  ],
+  "lastUpgradeTo": [
+    "Last upgrade, to {{v0}}",
+    "上次升级至 {{v0}}"
+  ],
+  "goingBackTo": [
+    "Going back to {{v0}}",
+    "正在回退至 {{v0}}"
+  ],
+  "upgradeTo330": [
+    "Upgrade to {{v0}}",
+    "升级至 {{v0}}"
+  ],
+  "fromATerminal": [
+    "from a terminal ({{v0}})",
+    "来自终端（{{v0}}）"
+  ],
+  "by332": [
+    "by {{v0}}",
+    "由 {{v0}} 发起"
+  ],
+  "finished": [
+    "Finished {{v0}}",
+    "完成于{{v0}}"
+  ],
+  "started": [
+    "Started {{v0}}",
+    "开始于{{v0}}"
+  ],
+  "thisPageIsFromTheDashboard": [
+    "This page is from the dashboard before. Reload to see the new one.",
+    "你正在查看旧版后台，请刷新以加载新版本。"
+  ],
+  "fixWhatItSaysThenTry": [
+    "Fix what it says, then try again: it carries on from the step that stopped. Or go back: everything it replaced returns to {{v0}}.",
+    "请按提示修复后重试，升级将从中断处继续。也可选择回退，将所有已替换的组件还原至 {{v0}}。"
+  ],
+  "fixWhatItSaysThenTry337": [
+    "Fix what it says, then try again.",
+    "请按提示修复后重试。"
+  ],
+  "itStoppedAnsweringPartwayTryAgain": [
+    "It stopped answering partway. Try again: it carries on from the step it was on.",
+    "升级程序中途停止响应。请重试，升级将从中断处继续。"
+  ],
+  "itStoppedAnsweringPartwayTryAgain339": [
+    "It stopped answering partway. Try again.",
+    "升级程序中途停止响应，请重试。"
+  ],
+  "youCanLeaveThisPageIt": [
+    "You can leave this page: it carries on without it.",
+    "可以离开此页面，任务会继续运行。"
+  ],
+  "reload": [
+    "Reload",
+    "刷新"
+  ],
+  "running": [
+    "Running",
+    "运行中"
+  ],
+  "stopped": [
+    "Stopped",
+    "已停止"
+  ],
+  "stoppedWhile": [
+    "Stopped while",
+    "停止时正在执行"
+  ],
+  "whatItDid": [
+    "What it did",
+    "操作记录"
+  ],
+  "nothingToChange": [
+    "nothing to change",
+    "无需更改"
+  ],
+  "aSignedHttpPostToYour": [
+    "A signed HTTP POST to your own endpoint when a deployment is made, succeeds, fails or moves, when the {{v0}} an attack, or when a certificate can’t be renewed.",
+    "当部署创建、成功、失败、切换，{{v0}}攻击，或证书无法续期时，向你的端点发送带签名的 HTTP POST 请求。"
+  ],
+  "routersDetect": [
+    "routers detect",
+    "路由器检测到"
+  ],
+  "routerDetects": [
+    "router detects",
+    "路由器检测到"
+  ],
+  "onlyAnOwnerOfTheTeam350": [
+    "Only an owner of the team sees and changes them.",
+    "只有团队所有者可以查看和更改这些设置。"
+  ],
+  "webhookDeleted": [
+    "Webhook deleted",
+    "Webhook 已删除"
+  ],
+  "getsNothingMore": [
+    "{{v0}} gets nothing more.",
+    "{{v0}} 将不再收到通知。"
+  ],
+  "notDeleted": [
+    "Not deleted",
+    "删除失败"
+  ],
+  "aTeamHasWebhooksAtMost": [
+    "A team has {{v0}} webhooks at most: delete one to add another.",
+    "每个团队最多可添加 {{v0}} 个 Webhook。请先删除一个。"
+  ],
+  "ofEachDeliveryCarriesAnX": [
+    "{{v0}} of {{v1}}. Each delivery carries an x-forkrail-signature header to check.",
+    "已使用 {{v0}} / {{v1}}。可通过每次请求中的 x-forkrail-signature 请求头验证签名。"
+  ],
+  "addWebhook": [
+    "Add webhook",
+    "添加 Webhook"
+  ],
+  "noWebhooksYet": [
+    "No webhooks yet.",
+    "暂无 Webhook。"
+  ],
+  "yourWebhookSSigningSecret": [
+    "Your webhook's signing secret",
+    "Webhook 签名密钥"
+  ],
+  "copyItNowItIsnT": [
+    "Copy it now: it isn't shown again. Your endpoint checks each delivery's",
+    "请立即复制，之后将无法再次查看。端点使用该密钥验证每次请求中的"
+  ],
+  "headerWithIt": [
+    "header with it.",
+    "请求头。"
+  ],
+  "for": [
+    "For",
+    "适用于"
+  ],
+  "copySecret": [
+    "Copy secret",
+    "复制密钥"
+  ],
+  "deleteThisWebhook": [
+    "Delete this webhook?",
+    "删除此 Webhook？"
+  ],
+  "getsNoMoreDeliveriesAndIts": [
+    "{{v0}} gets no more deliveries, and its delivery history goes with it.",
+    "{{v0}} 将不再收到请求，相关投递历史也会删除。"
+  ],
+  "delete": [
+    "Delete",
+    "删除"
+  ],
+  "noAnswer": [
+    "no answer",
+    "无响应"
+  ],
+  "answeredIn": [
+    "Answered {{v0}} in {{v1}}",
+    "返回 {{v0}}，耗时 {{v1}}"
+  ],
+  "theTestEventWasnTTaken": [
+    "The test event wasn't taken: {{v0}}{{v1}}",
+    "测试事件未送达。{{v0}}{{v1}}"
+  ],
+  "after": [
+    " after {{v0}}",
+    "，耗时 {{v0}}"
+  ],
+  "onlyAXxAnswerCountsAs": [
+    "Only a 2xx answer counts as delivered.",
+    "只有收到 2xx 响应才算投递成功。"
+  ],
+  "noTestEventSent": [
+    "No test event sent",
+    "测试事件发送失败"
+  ],
+  "allProjects": [
+    "All projects",
+    "全部项目"
+  ],
+  "projects": [
+    "{{v0}} projects: {{v1}}",
+    "{{v0}} 个项目，包括 {{v1}}"
+  ],
+  "by374": [
+    " by {{v0}}",
+    "由 {{v0}} 创建"
+  ],
+  "sendTestEvent": [
+    "Send test event",
+    "发送测试事件"
+  ],
+  "actionsFor": [
+    "Actions for {{v0}}",
+    "{{v0}} 的操作"
+  ],
+  "edit": [
+    "Edit",
+    "编辑"
+  ],
+  "copyUrl": [
+    "Copy URL",
+    "复制网址"
+  ],
+  "recentDeliveries": [
+    "Recent deliveries",
+    "最近的投递"
+  ],
+  "deliveries": [
+    "Deliveries",
+    "投递记录"
+  ],
+  "noDeliveriesYet": [
+    "No deliveries yet",
+    "暂无投递记录"
+  ],
+  "noAnswer382": [
+    "No answer",
+    "无响应"
+  ],
+  "testEvent": [
+    "Test event",
+    "测试事件"
+  ],
+  "theDeliveriesCouldnTBeRead": [
+    "The deliveries couldn't be read:",
+    "读取投递记录失败。"
+  ],
+  "nothingDeliveredInTheLastDays": [
+    "Nothing delivered in the last 30 days.",
+    "过去 30 天内没有投递。"
+  ],
+  "when": [
+    "When",
+    "时间"
+  ],
+  "event": [
+    "Event",
+    "事件"
+  ],
+  "answer": [
+    "Answer",
+    "响应"
+  ],
+  "took": [
+    "Took",
+    "耗时"
+  ],
+  "try": [
+    "Try",
+    "尝试次数"
+  ],
+  "theEndpointSAddress": [
+    "The endpoint’s address",
+    "端点地址"
+  ],
+  "webhookSaved": [
+    "Webhook saved",
+    "Webhook 已保存"
+  ],
+  "itsSecretStaysTheSame": [
+    "Its secret stays the same.",
+    "签名密钥保持不变。"
+  ],
+  "noWebhookAdded": [
+    "No webhook added",
+    "未能添加 Webhook"
+  ],
+  "editWebhook": [
+    "Edit webhook",
+    "编辑 Webhook"
+  ],
+  "addAWebhook": [
+    "Add a webhook",
+    "添加 Webhook"
+  ],
+  "changeWhereItGoesAndWhat": [
+    "Change where it goes and what it gets. Its signing secret stays the same.",
+    "修改接收地址和事件类型。签名密钥保持不变。"
+  ],
+  "eachDeliveryIsAPostSigned": [
+    "Each delivery is a POST, signed with a secret you get once this is added.",
+    "每次投递均为已签名的 POST 请求。添加后即可获得签名密钥。"
+  ],
+  "endpointUrl": [
+    "Endpoint URL",
+    "端点网址"
+  ],
+  "events": [
+    "Events",
+    "事件"
+  ],
+  "theServerNoProjectSentTo": [
+    "The server (no project: sent to every webhook that asks)",
+    "服务器事件（不关联项目，发送给所有订阅此事件的 Webhook）"
+  ],
+  "chooseAtLeastOneEvent": [
+    "Choose at least one event.",
+    "请至少选择一个事件。"
+  ],
+  "projects404": [
+    "Projects",
+    "项目"
+  ],
+  "allProjectsThoseMadeLaterToo": [
+    "All projects, those made later too",
+    "全部项目，包括后续创建的项目"
+  ],
+  "onlyTheProjectsChosen": [
+    "Only the projects chosen",
+    "仅选定项目"
+  ],
+  "findAProject": [
+    "Find a project",
+    "查找项目"
+  ],
+  "noProjectMatches": [
+    "No project matches.",
+    "未找到匹配的项目。"
+  ],
+  "chosen": [
+    "{{v0}} chosen.",
+    "已选择 {{v0}} 项。"
+  ],
+  "chooseAtLeastOne": [
+    "Choose at least one.",
+    "请至少选择一项。"
+  ],
+  "howToCheckADelivery": [
+    "How to check a delivery",
+    "如何验证投递"
+  ],
+  "eachPostCarries": [
+    "Each POST carries",
+    "每个 POST 请求均包含"
+  ],
+  "theHmacShaOfTheRaw": [
+    ": the HMAC-SHA1 of the raw body with your secret, in hex. Compare it in constant time before you trust the body.",
+    "，其值为使用密钥对原始请求体计算的 HMAC-SHA1 十六进制摘要。信任请求体前请使用恒定时间比较验证签名。"
+  ],
+  "theBodyIsJson": [
+    "The body is JSON:",
+    "请求体为 JSON"
+  ],
+  "answerWithAnyXxWithinSeconds": [
+    "Answer with any 2xx within 30 seconds. Anything else is tried again, with growing waits, for 24 hours.",
+    "请在 30 秒内返回 2xx 响应。否则系统将在 24 小时内重试，重试间隔逐渐增加。"
+  ],
+  "saving": [
+    "Saving…",
+    "保存中…"
+  ],
+  "settings": [
+    "Settings",
+    "设置"
+  ],
+  "connectedApps": [
+    "Connected apps",
+    "已连接的应用"
+  ],
+  "chatAppsSuchAsClaudeAnd": [
+    "Chat apps such as Claude and ChatGPT that you connected to Forkrail. Each works as you, with a member’s rights at most, and stays connected for 90 days after it was last used.",
+    "你连接到 Forkrail 的 Claude、ChatGPT 等聊天应用会以你的身份操作，权限最高为成员级别。连接在最后一次使用后的 90 天内有效。"
+  ],
+  "noneYetInTheAppS": [
+    "None yet. In the app’s connector settings, add",
+    "暂无连接。请在应用的连接器设置中添加"
+  ],
+  "andApproveItHere": [
+    "and approve it here.",
+    "，然后在此处授权。"
+  ],
+  "loading": [
+    "Loading…",
+    "加载中…"
+  ],
+  "isDisconnected": [
+    "{{v0}} is disconnected",
+    "已断开 {{v0}} 的连接"
+  ],
+  "notDisconnected": [
+    "Not disconnected",
+    "断开连接失败"
+  ],
+  "connected": [
+    "Connected {{v0}}",
+    "连接于{{v0}}"
+  ],
+  "lastUsed": [
+    "last used",
+    "上次使用"
+  ],
+  "connected427": [
+    "· connected",
+    "· 连接于"
+  ],
+  "disconnect": [
+    "Disconnect",
+    "断开连接"
+  ],
+  "docs": [
+    "Docs",
+    "文档"
+  ],
+  "deployAnyFolderFromYourTerminal": [
+    "Deploy any folder from your terminal, no Git needed. Coding agents use it too.",
+    "从终端部署任何文件夹，无需 Git。编程智能体也可以使用命令行。"
+  ],
+  "switchPlatform": ["On {{os}}?", "查看 {{os}} 安装命令"],
+  "macosOrLinux": [
+    "macOS or Linux",
+    "macOS 或 Linux"
+  ],
+  "thenInYourAppSFolder": [
+    "Then, in your app’s folder:",
+    "然后在应用目录中执行"
+  ],
+  "signedInTerminals": [
+    "Signed-in terminals",
+    "已登录的终端"
+  ],
+  "isSignedOut": [
+    "{{v0}} is signed out",
+    "{{v0}} 已退出登录"
+  ],
+  "notSignedOut": [
+    "Not signed out",
+    "退出登录失败"
+  ],
+  "noneYetRun": [
+    "None yet. Run",
+    "暂无。请运行"
+  ],
+  "signedIn": [
+    "Signed in {{v0}}{{v1}}",
+    "登录于{{v0}}{{v1}}"
+  ],
+  "from": [
+    " from {{v0}}",
+    "，来自 {{v0}}"
+  ],
+  "lastUsed443": [
+    "Last used {{v0}}",
+    "上次使用于{{v0}}"
+  ],
+  "notUsedYet": [
+    "Not used yet",
+    "尚未使用"
+  ],
+  "signedIn445": [
+    "· signed in",
+    "· 登录于"
+  ],
+  "signOut": [
+    "Sign out",
+    "退出登录"
+  ],
+  "codingAgents": [
+    "Coding agents",
+    "编程智能体"
+  ],
+  "addForkrailToYourAgentIt": [
+    "Add Forkrail to your agent. It deploys, reads build and runtime logs, and rolls back, as you.",
+    "将 Forkrail 添加到智能体。它可以代你部署、查看构建和运行日志并回滚。"
+  ],
+  "anotherAgent": [
+    "Another agent",
+    "其他智能体"
+  ],
+  "more": [
+    "more",
+    "更多"
+  ],
+  "addTo": [
+    "Add to",
+    "添加到"
+  ],
+  "agentsSignInThroughTheCli": [
+    "Agents sign in through the CLI, or ask you to when they first need to. Their deploys are previews unless you ask for production.",
+    "智能体通过命令行登录，或在首次需要时提示你登录。默认部署到预览环境，除非你明确要求发布到生产环境。"
+  ],
+  "claudeAndChatgpt": [
+    "Claude and ChatGPT",
+    "Claude 和 ChatGPT"
+  ],
+  "addForkrailAsACustomConnector": [
+    "Add Forkrail as a custom connector in Claude or ChatGPT. No CLI needed: the app signs in here and works as you, with a member’s rights at most.",
+    "在 Claude 或 ChatGPT 中将 Forkrail 添加为自定义连接器。无需安装 CLI，应用将在这里登录并以你的身份操作，权限最高为成员级别。"
+  ],
+  "noneYet455": [
+    "None yet.",
+    "暂无。"
+  ],
+  "macosAndLinux": [
+    "macOS and Linux",
+    "macOS 和 Linux"
+  ],
+  "copy": [
+    "Copy {{v0}}",
+    "复制 {{v0}}"
+  ],
+  "copied": [
+    "Copied {{v0}}",
+    "已复制{{v0}}"
+  ],
+  "yourBrowserDidnTLetThe": [
+    "Your browser didn’t let the page copy",
+    "浏览器不允许此页面复制内容"
+  ],
+  "thisInstallHasNoGithubApp": [
+    "This install has no GitHub App yet. Run",
+    "此环境尚未创建 GitHub 应用。请运行"
+  ],
+  "inATerminalOneClickOn": [
+    "in a terminal: one click on GitHub creates it, and your repositories are listed here afterwards.",
+    "，然后在 GitHub 上点击创建。完成后，此处会列出你的仓库。"
+  ],
+  "githubIsnTConnectedToThis": [
+    "GitHub isn't connected to this server yet. An owner of the team can connect it.",
+    "此服务器尚未连接 GitHub。团队所有者可以进行连接。"
+  ],
+  "connectGithubToThisServer": [
+    "Connect GitHub to this server",
+    "将 GitHub 连接到此服务器"
+  ],
+  "githubMakesAnAppForThis": [
+    "GitHub makes an app for this server alone. Click Create there, then choose the repositories it may read. There's nothing to copy.",
+    "GitHub 将为此服务器创建专用应用。点击“Create”后选择允许读取的仓库即可，无需复制任何信息。"
+  ],
+  "lettersDigitsAndDashes": [
+    "Letters, digits and dashes",
+    "字母、数字和连字符"
+  ],
+  "organizationOnGithub": [
+    "Organization on GitHub",
+    "GitHub 组织"
+  ],
+  "makeANewApp": [
+    "Make a new app",
+    "创建新应用"
+  ],
+  "connectGithub": [
+    "Connect GitHub",
+    "连接 GitHub"
+  ],
+  "underMyOwnAccount": [
+    "Under my own account",
+    "使用我的个人账户"
+  ],
+  "underAnOrganization": [
+    "Under an organization",
+    "使用组织账户"
+  ],
+  "theCommandThatAddsForkrailTo": [
+    "the command that adds forkrail to Claude Code",
+    "将 forkrail 添加到 Claude Code 的命令"
+  ],
+  "addTheServerForEveryProject": [
+    "Add the server, for every project:",
+    "为所有项目添加服务器"
+  ],
+  "orInstallThePluginWhichAdds": [
+    "Or install the plugin, which adds skills and /forkrail commands too:",
+    "或安装插件，同时获得技能和 /forkrail 命令"
+  ],
+  "theCommandThatAddsForkrailTo483": [
+    "the command that adds forkrail to Codex",
+    "将 forkrail 添加到 Codex 的命令"
+  ],
+  "addTheServer": [
+    "Add the server:",
+    "添加服务器"
+  ],
+  "orAddThePluginWithIts": [
+    "Or add the plugin, with its skills, and install it from /plugins:",
+    "或添加包含技能的插件，再从 /plugins 安装"
+  ],
+  "theJsonForCursorMcpJson": [
+    "the JSON for ~/.cursor/mcp.json, and asked Cursor to add it",
+    "~/.cursor/mcp.json 的 JSON，并已请求 Cursor 添加"
+  ],
+  "addToCursorOpensCursorWhich": [
+    "Add to Cursor opens Cursor, which asks to add forkrail. Or put this in ~/.cursor/mcp.json:",
+    "点击“添加到 Cursor”后在 Cursor 中确认添加 forkrail，或将以下内容写入 ~/.cursor/mcp.json"
+  ],
+  "theCommandThatAddsForkrailTo492": [
+    "the command that adds forkrail to OpenCode",
+    "将 forkrail 添加到 OpenCode 的命令"
+  ],
+  "orInOpencodeJson": [
+    "Or in opencode.json:",
+    "或写入 opencode.json"
+  ],
+  "theCommandThatAddsForkrailTo496": [
+    "the command that adds forkrail to Antigravity",
+    "将 forkrail 添加到 Antigravity 的命令"
+  ],
+  "addTheServerFromATerminal": [
+    "Add the server from a terminal:",
+    "在终端中添加服务器"
+  ],
+  "orInTheEditorTheAgent": [
+    "Or in the editor: the agent panel’s … menu → MCP Servers → Manage MCP Servers → View raw config, and add:",
+    "或在编辑器的智能体面板中依次打开 … → MCP Servers → Manage MCP Servers → View raw config，然后添加以下内容"
+  ],
+  "theCommandThatGivesPiMcp": [
+    "the command that gives Pi MCP servers; then add forkrail to ~/.config/mcp/mcp.json",
+    "为 Pi 启用 MCP 的命令，接下来将 forkrail 添加到 ~/.config/mcp/mcp.json"
+  ],
+  "piReachesMcpServersThroughAn": [
+    "Pi reaches MCP servers through an adapter. Install it, then restart Pi:",
+    "Pi 通过适配器连接 MCP 服务器。安装后重启 Pi"
+  ],
+  "addForkrailToConfigMcpMcp": [
+    "Add forkrail to ~/.config/mcp/mcp.json (or .mcp.json in the project):",
+    "将 forkrail 添加到 ~/.config/mcp/mcp.json 或项目中的 .mcp.json"
+  ],
+  "claudeAndChatgptChats": [
+    "Claude and ChatGPT chats",
+    "Claude 和 ChatGPT 对话"
+  ],
+  "theMcpServerSAddressTo": [
+    "the MCP server’s address to add as a connector",
+    "用于添加连接器的 MCP 服务器地址"
+  ],
+  "inClaudeClaudeAiOrThe": [
+    "In Claude (claude.ai or the desktop app) or ChatGPT, add a custom connector with this address. Any app that connects to remote MCP servers with a sign-in works the same way:",
+    "在 Claude（claude.ai 或桌面应用）或 ChatGPT 中，使用此地址添加自定义连接器。其他支持登录远程 MCP 服务器的应用也适用。"
+  ],
+  "theAppOpensThisDashboardApprove": [
+    "The app opens this dashboard: approve it there. It deploys files it sends (up to 3 MB) or one of the templates, as a preview unless you ask for production. For a bigger project, use your terminal.",
+    "应用会打开此后台，请在这里授权。可部署发送的文件（最多 3 MB）或模板。默认部署至预览环境，除非指定生产环境。更大的项目请使用终端。"
+  ],
+  "claudeCodeCanUseItWithout": [
+    "Claude Code can use it without the CLI too:",
+    "Claude Code 也能在不使用 CLI 的情况下连接"
+  ],
+  "theCommandThatAddsForkrailTo511": [
+    "the command that adds forkrail to Cline",
+    "将 forkrail 添加到 Cline 的命令"
+  ],
+  "fromTheClineCli": [
+    "From the Cline CLI:",
+    "在 Cline CLI 中执行"
+  ],
+  "inTheEditorTheMcpServers": [
+    "In the editor: the MCP Servers icon → Configure → Configure MCP Servers, and add:",
+    "在编辑器中依次点击 MCP Servers 图标 → Configure → Configure MCP Servers，然后添加以下内容"
+  ],
+  "theJsonForKiroSettingsMcp": [
+    "the JSON for ~/.kiro/settings/mcp.json",
+    "~/.kiro/settings/mcp.json 的 JSON"
+  ],
+  "addThisToKiroSettingsMcp": [
+    "Add this to ~/.kiro/settings/mcp.json (every workspace) or .kiro/settings/mcp.json (this one). Kiro connects when the file is saved.",
+    "将以下内容添加到 ~/.kiro/settings/mcp.json（所有工作区）或 .kiro/settings/mcp.json（当前工作区）。保存后 Kiro 会自动连接。"
+  ],
+  "theJsonForAmpSSettings": [
+    "the JSON for Amp’s settings.json",
+    "Amp 的 settings.json 配置"
+  ],
+  "addThisToAmpSSettings": [
+    "Add this to Amp’s settings: ~/.config/amp/settings.json on macOS and Linux, %APPDATA%\\amp\\settings.json on Windows.",
+    "将以下内容添加到 Amp 设置。macOS 和 Linux 使用 ~/.config/amp/settings.json，Windows 使用 %APPDATA%\\amp\\settings.json。"
+  ],
+  "theCodexCommandTCodeS": [
+    "the Codex command: T3 Code’s Codex sessions use it",
+    "Codex 命令，T3 Code 的 Codex 会话将使用它"
+  ],
+  "tCodeRunsCodexClaudeCode": [
+    "T3 Code runs Codex, Claude Code or OpenCode, and they bring their own servers. Add forkrail to the one you use there:",
+    "T3 Code 通过 Codex、Claude Code 或 OpenCode 使用各自的服务器。请将 forkrail 添加到对应的智能体"
+  ],
+  "orInTCodeSMcp": [
+    "Or in T3 Code’s MCP settings, add a server with the command forkrail and the argument mcp.",
+    "或在 T3 Code 的 MCP 设置里添加服务器，将命令设为 forkrail，参数设为 mcp。"
+  ],
+  "theCommandThatAddsForkrailTo526": [
+    "the command that adds forkrail to Gemini CLI",
+    "将 forkrail 添加到 Gemini CLI 的命令"
+  ],
+  "theCommandThatAddsForkrailTo528": [
+    "the command that adds forkrail to VS Code’s agent mode",
+    "将 forkrail 添加到 VS Code 智能体模式的命令"
+  ],
+  "forGithubCopilotSAgentMode": [
+    "For GitHub Copilot’s agent mode:",
+    "用于 GitHub Copilot 智能体模式"
+  ],
+  "theJsonForCodeiumWindsurfMcp": [
+    "the JSON for ~/.codeium/windsurf/mcp_config.json",
+    "~/.codeium/windsurf/mcp_config.json 的 JSON"
+  ],
+  "addThisToCodeiumWindsurfMcp": [
+    "Add this to ~/.codeium/windsurf/mcp_config.json:",
+    "将以下内容添加到 ~/.codeium/windsurf/mcp_config.json"
+  ],
+  "anyOtherAgentThatSpeaksMcp": [
+    "Any other agent that speaks MCP: a local (stdio) server with the command forkrail and the argument mcp. In JSON:",
+    "对于其他支持 MCP 的智能体，请添加本地 stdio 服务器，命令为 forkrail，参数为 mcp。JSON 配置如下"
+  ],
+  "someone": [
+    "someone",
+    "某位用户"
+  ],
+  "installCli": [
+    "Install",
+    "安装"
+  ],
+  "fromIp": [
+    " from {{ip}}",
+    "，来自 {{ip}}"
+  ],
+  "afterMs": [
+    " after {{time}}",
+    "，耗时 {{time}}"
+  ],
+  "hook_Deployments": [
+    "Deployments",
+    "部署"
+  ],
+  "hook_Spend": [
+    "Spend (a project's budget, or the team budget: that reaches every webhook that asks)",
+    "支出（项目预算或团队预算，团队预算事件会发送给所有订阅该事件的 Webhook）"
+  ],
+  "hook_Install": [
+    "The install (no project: sent to every webhook that asks)",
+    "安装环境（与项目无关，发送给所有订阅该事件的 Webhook）"
+  ],
+  "hook_deployment_created": [
+    "Deployment created",
+    "已创建部署"
+  ],
+  "hook_deployment_succeeded": [
+    "Deployment succeeded",
+    "部署成功"
+  ],
+  "hook_deployment_error": [
+    "Deployment failed",
+    "部署失败"
+  ],
+  "hook_deployment_canceled": [
+    "Deployment canceled",
+    "已取消部署"
+  ],
+  "hook_deployment_promoted": [
+    "Deployment promoted",
+    "已提升为生产部署"
+  ],
+  "hook_deployment_rollback": [
+    "Deployment rolled back",
+    "部署已回滚"
+  ],
+  "hook_attack_detected": [
+    "Attack detected",
+    "检测到攻击"
+  ],
+  "hook_domain_certificate_renew_failed": [
+    "Certificate renewal failed",
+    "证书续期失败"
+  ],
+  "hook_budget_reached": [
+    "Budget threshold reached (50%, 75%, 100% and on)",
+    "达到预算阈值（50%、75%、100% 等）"
+  ],
+  "hook_spend_paused": [
+    "Projects paused at a budget",
+    "项目因达到预算上限而暂停"
+  ],
+  "hook_spend_fast": [
+    "Fast spending",
+    "支出增长过快"
+  ],
+  "hook_budget_raised": [
+    "Default budget raised",
+    "默认预算已提高"
+  ],
+  "hook_server_disk_low": [
+    "Server’s disk nearly full",
+    "服务器磁盘即将用满"
+  ],
+  "hook_server_app_disk_low": [
+    "An app’s disk nearly full",
+    "应用磁盘即将用满"
+  ],
+  "hook_server_backup_failed": [
+    "Backup failed",
+    "备份失败"
+  ],
+  "hook_server_app_busy": [
+    "Too many visitors for the server",
+    "服务器访问量过大"
+  ],
+  "hook_server_overflow_failed": [
+    "Other address doesn’t answer",
+    "备用地址无响应"
+  ],
+  "update_release": [
+    "Get the new version and check it",
+    "下载并校验新版本"
+  ],
+  "update_server": [
+    "The router, builds and settings",
+    "路由、构建与设置"
+  ],
+  "update_dashboard": [
+    "Your dashboard",
+    "控制台"
+  ],
+  "backupSize": [
+    "{{size}} in {{files}} files",
+    "共 {{size}}，包含 {{files}} 个文件"
+  ],
+  "backupDisks_one": [
+    " and {{count}} disk",
+    "和 {{count}} 块磁盘"
+  ],
+  "backupDisks_other": [
+    " and {{count}} disks",
+    "和 {{count}} 块磁盘"
+  ],
+  "backupSent": [
+    ", {{bytes}} sent in {{duration}}",
+    "，已上传 {{bytes}}，耗时 {{duration}}"
+  ],
+  "update_access": [
+    "Access rules, keys and tables",
+    "访问规则、密钥和数据表"
+  ],
+  "update_analytics": [
+    "The log server",
+    "日志服务器"
+  ],
+  "update_router": [
+    "The router",
+    "路由器"
+  ],
+  "update_services": [
+    "Builds, deploys and alerts",
+    "构建、部署和告警"
+  ],
+  "update_copy": [
+    "Copy the new version into your account",
+    "将新版本复制到你的账户"
+  ],
+  "updateSummary": [
+    "{{when}}, {{who}}.",
+    "{{when}}，{{who}}。"
+  ]
+}

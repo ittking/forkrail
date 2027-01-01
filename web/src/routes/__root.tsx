@@ -1,3 +1,4 @@
+import { DashboardHead } from '#/i18n/dashboard-head'
 import { createServerFn } from '@tanstack/react-start'
 import { getCookie, getRequestHeader } from '@tanstack/react-start/server'
 import { useTranslation } from 'react-i18next'
@@ -63,7 +64,7 @@ function Document({ children }: { children: React.ReactNode }) {
   return (
     <html lang={isSite ? 'en' : i18n.language} data-place={onServer ? 'server' : undefined} suppressHydrationWarning>
       <head>
-        <HeadContent />
+        {isSite ? <HeadContent /> : <DashboardHead />}
         <script dangerouslySetInnerHTML={{ __html: getThemeInitScript(scope) }} />
         <script dangerouslySetInnerHTML={{ __html: platformInitScript }} />
       </head>

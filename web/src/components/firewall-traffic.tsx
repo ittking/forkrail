@@ -1,3 +1,4 @@
+import { copyText } from '#/lib/clipboard'
 /*
  * The Firewall section's Traffic: the window's busiest values of each
  * dimension (addresses, JA4 fingerprints, networks, countries, paths, user
@@ -9,6 +10,10 @@
  * draft, published from Settings.
  */
 
+import { ConfirmDialog } from './staged'
+import type { TFunction } from 'i18next'
+import { FirewallTabHeader, Lamp, RangePicker, Unavailable, stagedToast, useFirewallChange } from './firewall-section'
+import { useTranslation } from 'react-i18next'
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useQuery } from '#/lib/react-query'
@@ -42,23 +47,22 @@ import { StackedColumns } from './charts'
 import { Panel } from './common'
 import { RuleEditor } from './firewall-rule-editor'
 import { TopRows, TopRowsSkeleton, ValueLabel, blockedOf, valueText } from './firewall-rows'
-import { FirewallTabHeader, Lamp, RangePicker, Unavailable, stagedToast, useFirewallChange } from './firewall-section'
 import { Bone, ChartSkeleton } from './skeletons'
-import { ConfirmDialog } from './staged'
 
 /** Which requests the lists count (`acted`: the ones the firewall answered), and the value open beside them. */
 export type TrafficSearch = { show?: 'acted' | TrafficAction; dim?: Dimension; value?: string; by?: Dimension }
 
-const SHOW_LABEL = (show: TrafficSearch['show']) => (!show ? 'All requests' : show === 'acted' ? 'Blocked only' : ACTION_META[show].label)
+const SHOW_LABEL = (show: TrafficSearch['show'], t: TFunction) => (!show ? t('fire.allRequests') : show === 'acted' ? t('fire.blockedOnly') : t(ACTION_META[show].label))
 
 export function FirewallTraffic({ project, search }: { project: string; search: TrafficSearch & { range?: FwRange } }) {
+  const { t } = useTranslation()
   const range = search.range ?? '24h'
   const navigate = useNavigate()
   const view = useQuery(q.firewall(project))
   const config = view.data?.config
   const role = useRole()
   const may = changesProjects(role)
-  const why = membersOnly(role, 'changing the firewall')
+  const why = membersOnly(role, t('fire.changingFirewall'), t)
   const [limiting, setLimiting] = useState<FwRule | null>(null)
   const [blocking, setBlocking] = useState<string | null>(null)
   const actions = search.show === 'acted' ? ACTED : search.show ? [search.show] : undefined
@@ -89,17 +93,17 @@ export function FirewallTraffic({ project, search }: { project: string; search: 
         actions={
           <>
             <Select value={search.show ?? 'all'} onValueChange={(v) => go({ show: v === 'all' ? undefined : (v as TrafficSearch['show']) })}>
-              <SelectTrigger className="w-48" aria-label="Which requests to count">
-                <SelectValue>{SHOW_LABEL(search.show)}</SelectValue>
+              <SelectTrigger className="w-48" aria-label={t('fire.whichRequests')}>
+                <SelectValue>{SHOW_LABEL(search.show, t)}</SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All requests</SelectItem>
-                <SelectItem value="acted">Blocked only</SelectItem>
+                <SelectItem value="all">{t('fire.allRequests')}</SelectItem>
+                <SelectItem value="acted">{t('fire.blockedOnly')}</SelectItem>
                 <SelectSeparator />
                 {TRAFFIC_ACTIONS.map((a) => (
                   <SelectItem key={a} value={a}>
                     <Lamp action={a} />
-                    {ACTION_META[a].label}
+                    {t(ACTION_META[a].label)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -156,15 +160,16 @@ function TopPanel({
   onOpen: (value: string) => void
   shortcuts: Shortcuts
 }) {
+  const { t } = useTranslation()
   const top = useQuery(q.firewallTop(project, range, dim, actions))
   const rows = top.data?.rows ?? []
   return (
     <Panel className="flex h-full min-w-0 flex-col overflow-hidden">
       <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b px-5">
-        <h2 className="title">{DIMENSIONS[dim].plural}</h2>
+        <h2 className="title">{t(DIMENSIONS[dim].plural)}</h2>
         <span className="tnum flex items-center gap-2 text-xs text-muted-foreground">
           {top.isFetching && top.data && <Loader2 className="size-3.5 animate-spin" />}
-          {top.data ? `${compact(top.data.total)} requests` : ''}
+          {top.data ? t('fire.requestTotal', { count: compact(top.data.total) }) : ''}
         </span>
       </div>
       {top.isError ? (
@@ -172,7 +177,7 @@ function TopPanel({
       ) : !top.data ? (
         <TopRowsSkeleton />
       ) : rows.length === 0 ? (
-        <p className="flex flex-1 items-center justify-center px-5 py-8 text-center text-sm text-muted-foreground">No requests in this window.</p>
+        <p className="flex flex-1 items-center justify-center px-5 py-8 text-center text-sm text-muted-foreground">{t('fire.noRequestsInWindow')}</p>
       ) : (
         <TopRows dim={dim} rows={rows} config={config} onOpen={onOpen} blocked={!actions} tone={actions ? 'var(--error)' : undefined} menu={(r) => <RowMenu dim={dim} row={r} config={config} shortcuts={shortcuts} onOpen={() => onOpen(r.value)} />} />
       )}
@@ -181,12 +186,13 @@ function TopPanel({
 }
 
 function RowMenu({ dim, row, config, shortcuts, onOpen }: { dim: Dimension; row: TopRow; config?: FwConfig; shortcuts: Shortcuts; onOpen?: () => void }) {
-  const label = valueText(dim, row, config)
+  const { t, i18n } = useTranslation()
+  const label = valueText(dim, row, config, t, i18n.language)
   const limitable = !!conditionFor(dim, row.value) && !!row.value
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-sm" className="mr-1 shrink-0 text-muted-foreground opacity-70 group-hover:opacity-100 focus-visible:opacity-100" aria-label={`Actions for ${label}`}>
+        <Button variant="ghost" size="icon-sm" className="mr-1 shrink-0 text-muted-foreground opacity-70 group-hover:opacity-100 focus-visible:opacity-100" aria-label={t('fire.actionsFor', { name: label })}>
           <Ellipsis />
         </Button>
       </DropdownMenuTrigger>
@@ -194,24 +200,24 @@ function RowMenu({ dim, row, config, shortcuts, onOpen }: { dim: Dimension; row:
         {onOpen && (
           <DropdownMenuItem onSelect={onOpen}>
             <Search />
-            Look closer
+            {t('fire.lookCloser')}
           </DropdownMenuItem>
         )}
         {dim === 'ip' && (
           <DropdownMenuItem disabled={!shortcuts.may} onSelect={() => shortcuts.block(row.value)}>
             <Ban />
-            Block this address
+            {t('fire.blockAddress')}
           </DropdownMenuItem>
         )}
         {limitable && (
-          <DropdownMenuItem disabled={!shortcuts.may} onSelect={() => shortcuts.limit(dim, row.value, label)}>
+          <DropdownMenuItem disabled={!shortcuts.may} onSelect={() => shortcuts.limit(dim, row.value, valueText(dim, row, config, t, 'en'))}>
             <Gauge />
-            Rate limit…
+            {t('fire.rateLimitEllipsis')}
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem onSelect={() => void navigator.clipboard?.writeText(row.value)}>
+        <DropdownMenuItem onSelect={() => void copyText(row.value, t)}>
           <Copy />
-          Copy {dim === 'rule' ? 'id' : 'value'}
+          {t(dim === 'rule' ? 'fire.copyId' : 'fire.copyRowValue')}
         </DropdownMenuItem>
         {!shortcuts.may && (dim === 'ip' || limitable) && (
           <>
@@ -249,14 +255,14 @@ function Inspect({
   onOpen: (dim: Dimension, value: string) => void
   onClose: () => void
 }) {
+  const { t } = useTranslation()
   const data = useQuery(q.firewallInspect(project, range, dim, value, by))
   const d = data.data
   // The network's name, which only the lists carry.
   const asList = useQuery({ ...q.firewallTop(project, range, 'asn'), enabled: dim === 'asn' })
   const row = { value, label: dim === 'asn' ? asList.data?.rows.find((r) => r.value === value)?.label : undefined }
-  const label = valueText(dim, row, config)
   const total = d ? Object.values(d.totals).reduce((a, n) => a + n, 0) : 0
-  const series = TRAFFIC_ACTIONS.map((a) => ({ key: a, label: ACTION_META[a].label, color: ACTION_META[a].color }))
+  const series = TRAFFIC_ACTIONS.map((a) => ({ key: a, label: t(ACTION_META[a].label), color: ACTION_META[a].color }))
   const others = DIMENSION_KEYS.filter((x) => x !== dim)
   const limitable = !!conditionFor(dim, value) && !!value
   const stopped = d ? blockedOf({ actions: d.totals }) : 0
@@ -266,7 +272,7 @@ function Inspect({
       <SheetContent className="w-full gap-0 data-[side=right]:sm:max-w-xl" onOpenAutoFocus={(e) => e.preventDefault()}>
         <SheetHeader className="gap-2 border-b px-6 py-5 pr-14">
           <SheetDescription className="text-xs">
-            {DIMENSIONS[dim].label} · {FW_RANGES[range].label}
+            {t(DIMENSIONS[dim].label)} · {t(FW_RANGES[range].label)}
           </SheetDescription>
           <SheetTitle className="min-w-0 text-base leading-snug font-semibold">
             <ValueLabel dim={dim} row={row} config={config} wrap />
@@ -276,19 +282,19 @@ function Inspect({
             {dim === 'ip' && (
               <Button size="sm" variant="outline" disabled={!shortcuts.may} title={shortcuts.may ? undefined : shortcuts.why} onClick={() => shortcuts.block(value)}>
                 <Ban />
-                Block
+                {t('fire.block')}
               </Button>
             )}
             {limitable && (
-              <Button size="sm" variant="outline" disabled={!shortcuts.may} title={shortcuts.may ? undefined : shortcuts.why} onClick={() => shortcuts.limit(dim, value, label)}>
+              <Button size="sm" variant="outline" disabled={!shortcuts.may} title={shortcuts.may ? undefined : shortcuts.why} onClick={() => shortcuts.limit(dim, value, valueText(dim, row, config, t, 'en'))}>
                 <Gauge />
-                Rate limit…
+                {t('fire.rateLimitEllipsis')}
               </Button>
             )}
             {dim === 'rule' && (
               <Button size="sm" variant="outline" asChild>
                 <Link to="/projects/$project/firewall/blocked" params={{ project }} search={{ range, rule: value }}>
-                  See requests
+                  {t('fire.seeRequests')}
                 </Link>
               </Button>
             )}
@@ -306,41 +312,41 @@ function Inspect({
             <>
               <section className="border-b px-6 py-4">
                 <dl className="grid grid-cols-3 gap-4">
-                  <Figure label="Requests" value={num(total)} />
-                  <Figure label={d.clients === 1 ? 'Address' : 'Addresses'} value={num(d.clients)} />
-                  <Figure label="Blocked" value={num(stopped)} tone={stopped ? 'error' : undefined} />
+                  <Figure label={t('fire.requests')} value={num(total)} />
+                  <Figure label={d.clients === 1 ? t('fire.address') : t('fire.addresses')} value={num(d.clients)} />
+                  <Figure label={t('fire.blocked')} value={num(stopped)} tone={stopped ? 'error' : undefined} />
                 </dl>
                 <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5">
                   {TRAFFIC_ACTIONS.filter((a) => d.totals[a] > 0).map((a) => (
-                    <li key={a} className="flex items-center gap-1.5 text-xs text-muted-foreground" title={ACTION_META[a].about}>
+                    <li key={a} className="flex items-center gap-1.5 text-xs text-muted-foreground" title={t(ACTION_META[a].about)}>
                       <Lamp action={a} />
-                      {ACTION_META[a].label}
+                      {t(ACTION_META[a].label)}
                       <span className="tnum font-medium text-foreground">{compact(d.totals[a])}</span>
                     </li>
                   ))}
                 </ul>
                 <div className="-mx-2 mt-3">
-                  <StackedColumns points={d.buckets.map((b) => ({ t: b.t, values: series.map((s) => b.counts[s.key as TrafficAction]) }))} series={series} bucketMs={d.bucketMs} height={170} />
+                  <StackedColumns points={d.buckets.map((b) => ({ t: b.t, values: series.map((s) => b.counts[s.key as TrafficAction]) }))} series={series} bucketMs={d.bucketMs} height={170} unit={t('fire.requestsUnit')} />
                 </div>
               </section>
               <section className="py-3">
                 <div className="mb-1 flex items-center justify-between gap-3 px-6">
-                  <h3 className="text-sm font-semibold">Top {inSentence(DIMENSIONS[by].plural)}</h3>
+                  <h3 className="text-sm font-semibold">{t('fire.topDimension', { dimension: inSentence(t(DIMENSIONS[by].plural)) })}</h3>
                   <Select value={by} onValueChange={(v) => onBy(v as Dimension)}>
-                    <SelectTrigger size="sm" className="w-44" aria-label="Broken down by">
+                    <SelectTrigger size="sm" className="w-44" aria-label={t('fire.brokenDownBy')}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
                       {others.map((x) => (
                         <SelectItem key={x} value={x}>
-                          {DIMENSIONS[x].plural}
+                          {t(DIMENSIONS[x].plural)}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
                 {d.breakdown.length === 0 ? (
-                  <p className="px-6 py-4 text-sm text-muted-foreground">None.</p>
+                  <p className="px-6 py-4 text-sm text-muted-foreground">{t('fire.nonePeriod')}</p>
                 ) : (
                   <TopRows dim={by} rows={d.breakdown} config={config} onOpen={(v) => onOpen(by, v)} className="px-4" menu={(r: TopRow) => <RowMenu dim={by} row={r} config={config} shortcuts={shortcuts} />} />
                 )}
@@ -363,19 +369,21 @@ function Figure({ label, value, tone }: { label: string; value: string; tone?: '
 }
 
 function CopyButton({ text }: { text: string }) {
+  const { t } = useTranslation()
   const [done, setDone] = useState(false)
   return (
     <Button
       size="sm"
       variant="outline"
       onClick={() => {
-        void navigator.clipboard?.writeText(text)
-        setDone(true)
-        setTimeout(() => setDone(false), 1500)
+        void copyText(text, t, () => {
+          setDone(true)
+          setTimeout(() => setDone(false), 1500)
+        })
       }}
     >
       {done ? <Check /> : <Copy />}
-      {done ? 'Copied' : 'Copy'}
+      {done ? t('fire.copied') : t('fire.copy')}
     </Button>
   )
 }
@@ -383,29 +391,26 @@ function CopyButton({ text }: { text: string }) {
 /* ── the shortcuts ───────────────────────────────────────────── */
 
 function BlockDialog({ project, ip, onClose }: { project: string; ip: string; onClose: () => void }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { stage } = useFirewallChange(project)
   const [notes, setNotes] = useState('Blocked from Traffic')
   return (
     <ConfirmDialog
-      title={`Block ${ip}`}
-      description={
-        <>
-          An IP block that denies <span className="font-mono">{ip}</span> on every host of this project, before your rules. It’s staged: nothing changes until you publish it.
-        </>
-      }
-      label="Stage the block"
-      busy="Staging…"
+      title={t('fire.blockNamed', { address: ip })}
+      description={t('fire.blockFromTrafficHint', { address: ip })}
+      label={t('fire.stageBlock')}
+      busy={t('fire.staging')}
       destructive
       onClose={onClose}
       onConfirm={async () => {
-        const r = await stage([{ action: 'ip.insert', value: { hostname: '*', ip, action: 'deny', notes: notes.trim() } }], `${ip} wasn’t blocked`)
+        const r = await stage([{ action: 'ip.insert', value: { hostname: '*', ip, action: 'deny', notes: notes.trim() } }], t('fire.blockNamedFailed', { address: ip }))
         if (!r) return false
-        stagedToast(`${ip} will be blocked`, project, (o) => void navigate(o))
+        stagedToast(t, t('fire.namedWillBeBlocked', { address: ip }), project, (o) => void navigate(o))
       }}
     >
-      <Field label="Note">
-        <Input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} placeholder="Why it’s blocked" />
+      <Field label={t('fire.note')}>
+        <Input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} placeholder={t('fire.blockReasonPlaceholder')} />
       </Field>
     </ConfirmDialog>
   )

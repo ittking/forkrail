@@ -1,3 +1,5 @@
+import { localizeError } from '#/i18n/errors'
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '#/lib/react-query'
 import { Plus, X } from 'lucide-react'
@@ -12,8 +14,8 @@ import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group'
 import { q, saveSkewProtection } from '#/lib/api'
 import type { SkewSettings } from '#/lib/data/types'
 import { ago } from '#/lib/format'
-import { changesProjects, membersOnly, useRole } from '#/lib/roles'
-import { SKEW_DEFAULT_MAX_AGE_S, SKEW_MAX_ALLOWED_DOMAINS, ageWords, normalizeSkewDomain, validSkewDomain } from '#/lib/skew'
+import { changesProjects, useRole } from '#/lib/roles'
+import { SKEW_DEFAULT_MAX_AGE_S, SKEW_MAX_ALLOWED_DOMAINS, normalizeSkewDomain, validSkewDomain } from '#/lib/skew'
 import { say } from '#/lib/place'
 
 /** The maximum ages offered; a project's own other value is offered too. */
@@ -30,6 +32,13 @@ const NONE = 'none'
  * `forkrail project NAME --skew-protection …` does; it applies at once.
  */
 export function SkewProtectionCard({ project, s }: { project: string; s: SkewSettings }) {
+  const { t, i18n } = useTranslation()
+  const ageWords = (s: number) => {
+    const [unit, value] = s % 86_400 === 0 ? ['day', s / 86_400]
+      : s % 3_600 === 0 ? ['hour', s / 3_600]
+      : s % 60 === 0 ? ['minute', s / 60] : ['second', s]
+    return new Intl.NumberFormat(i18n.language, { style: 'unit', unit, unitDisplay: 'long' }).format(value)
+  }
   const client = useQueryClient()
   const role = useRole()
   const can = changesProjects(role)
@@ -48,7 +57,7 @@ export function SkewProtectionCard({ project, s }: { project: string; s: SkewSet
   const sameDomains = domains.length === s.allowedDomains.length && domains.every((d, i) => d === s.allowedDomains[i])
   const dirty = on !== shownOn || age !== savedAge || threshold !== savedThreshold || !sameDomains
   const candidate = normalizeSkewDomain(typed)
-  const typedProblem = typed.trim() && !validSkewDomain(candidate) ? 'A domain name (app.example.com), *.example.com, or * for every site' : null
+  const typedProblem = typed.trim() && !validSkewDomain(candidate) ? t('project.skewDomainInvalid') : null
   const ages = [...new Set([...AGES, ...(s.maxAgeDefault ? [] : [s.maxAgeS])])].filter((a) => a !== SKEW_DEFAULT_MAX_AGE_S).sort((a, b) => a - b)
   // A threshold is one of the project's deployments; it's only a choice among the ready ones.
   const deployments = (list?.deployments ?? []).filter((d) => d.status === 'ready').slice(0, 25)
@@ -71,50 +80,50 @@ export function SkewProtectionCard({ project, s }: { project: string; s: SkewSet
     try {
       const r = await saveSkewProtection({ data: { project, ...change } })
       if (!r.ok) {
-        toast.error("Skew protection wasn't saved", { description: r.error, duration: 15_000 })
+        toast.error(t('project.skewFailed'), { description: localizeError(r.error, i18n.language), duration: 15_000 })
         return
       }
       void client.invalidateQueries({ queryKey: ['settings', project] })
-      toast.success(on ? 'Skew protection saved' : 'Skew protection is off', {
-        description: on ? say('The routers pin', 'The router pins') + ' requests at once; apps are told it’s on from the next deployment.' : 'Requests go to the current deployment from now on.',
+      toast.success(on ? t('project.skewSaved') : t('project.skewDisabled'), {
+        description: on ? t('project.skewOnToast') : t('project.skewOffToast'),
       })
     } catch (e) {
-      toast.error("Skew protection wasn't saved", { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('project.skewFailed'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
     } finally {
       setSaving(false)
     }
   }
 
   const hint = !can
-    ? membersOnly(role, 'changing skew protection')
+    ? t('project.membersOnly', { role: role === 'Developer' ? t('project.developer') : t('project.viewer') })
     : !s.set
       ? s.onForNew
-        ? 'On for a new project: its first deployment turns it on and keeps it.' + say(' No cost: the routers do the pinning.', '')
-        : 'Never set, so off.' + say(' No cost: the routers do the pinning.', '')
+        ? t('project.skewNewDefault') + say(' ' + t('project.skewNoCost'), '')
+        : t('project.skewUnset') + say(' ' + t('project.skewNoCost'), '')
       : on
-        ? `Requests may reach a deployment up to ${ageWords(Number(age === DEFAULT ? SKEW_DEFAULT_MAX_AGE_S : age))} old.${say(' No cost: the routers do the pinning.', '')}`
-        : 'Off: every request goes to the current deployment.'
+        ? t('project.skewAgeHint', { age: ageWords(Number(age === DEFAULT ? SKEW_DEFAULT_MAX_AGE_S : age)) }) + say(' ' + t('project.skewNoCost'), '')
+        : t('project.skewOffHint')
 
   return (
     <SettingCard
-      title="Skew Protection"
-      description={`A page loaded before a new deployment keeps fetching from the deployment it came from, so a deploy never breaks it halfway. SvelteKit, Astro, Nuxt and React Router name their deployment in every request; the ${say('routers send', 'router sends')} such a request to it while it's younger than the maximum age.`}
+      title={t('project.skewTitle')}
+      description={t('project.skewDesc')}
       hint={hint}
       action={can ? <SaveButton busy={saving} dirty={dirty && !typedProblem} onClick={() => void save()} /> : undefined}
     >
       <label className="flex items-center gap-2.5 text-sm font-medium">
-        <Switch checked={on} onCheckedChange={setOn} disabled={!can} aria-label="Skew protection" />
-        {on ? 'On' : 'Off'}
-        {!s.set && s.onForNew && <span className="text-xs font-normal text-muted-foreground">by default, for a new project</span>}
+        <Switch checked={on} onCheckedChange={setOn} disabled={!can} aria-label={t('project.skewTitle')} />
+        {on ? t('project.on') : t('project.off')}
+        {!s.set && s.onForNew && <span className="text-xs font-normal text-muted-foreground">{t('project.skewNewHint')}</span>}
       </label>
 
       <div className={on ? 'mt-5 grid gap-5' : 'mt-5 grid gap-5 opacity-60'} aria-disabled={!on}>
         <div>
-          <p className="text-sm font-medium">Maximum age</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">How old a deployment may be, from when it was made, and still be pinned to. Search engines' crawlers get 60 days.</p>
+          <p className="text-sm font-medium">{t('project.skewMaxAge')}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{t('project.skewMaxAgeHint')}</p>
           <ToggleGroup type="single" variant="outline" value={age} onValueChange={(v) => v && setAge(v)} disabled={!can || !on} className="mt-2.5 flex-wrap" spacing={1}>
             <ToggleGroupItem value={DEFAULT} className="h-8 px-2.5 text-xs data-[state=on]:bg-foreground data-[state=on]:text-background">
-              Default ({ageWords(SKEW_DEFAULT_MAX_AGE_S)})
+              {t('project.defaultValue', { value: ageWords(SKEW_DEFAULT_MAX_AGE_S) })}
             </ToggleGroupItem>
             {ages.map((a) => (
               <ToggleGroupItem key={a} value={String(a)} className="h-8 px-2.5 text-xs data-[state=on]:bg-foreground data-[state=on]:text-background">
@@ -125,14 +134,14 @@ export function SkewProtectionCard({ project, s }: { project: string; s: SkewSet
         </div>
 
         <div>
-          <p className="text-sm font-medium">Deployment threshold</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">No request is pinned to this deployment or any made before it: for when one of them was broken and its pages should move on.</p>
+          <p className="text-sm font-medium">{t('project.skewThreshold')}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{t('project.skewThresholdHint')}</p>
           <Select value={threshold} onValueChange={setThreshold} disabled={!can || !on}>
-            <SelectTrigger className="mt-2.5 w-full sm:w-96" aria-label="Deployment threshold">
+            <SelectTrigger className="mt-2.5 w-full sm:w-96" aria-label={t('project.skewThreshold')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={NONE}>None</SelectItem>
+              <SelectItem value={NONE}>{t('project.none')}</SelectItem>
               {/* A threshold set to a deployment no longer listed stays a choice. */}
               {s.threshold && !deployments.some((d) => d.id === s.threshold?.deployment) && (
                 <SelectItem value={s.threshold.deployment}>
@@ -143,8 +152,8 @@ export function SkewProtectionCard({ project, s }: { project: string; s: SkewSet
                 <SelectItem key={d.id} value={d.id}>
                   <span className="font-mono text-xs">{d.id}</span>
                   <span className="text-muted-foreground">
-                    {d.target === 'production' ? 'Production' : 'Preview'}, {ago(d.createdAt, Date.now())}
-                    {d.current ? ', current' : ''}
+                    {d.target === 'production' ? t('project.production') : t('project.preview')}, {ago(d.createdAt, Date.now(), i18n.language)}
+                    {d.current ? t('project.skewCurrent') : ''}
                   </span>
                 </SelectItem>
               ))}
@@ -153,9 +162,9 @@ export function SkewProtectionCard({ project, s }: { project: string; s: SkewSet
         </div>
 
         <div>
-          <p className="text-sm font-medium">Allowed domains</p>
+          <p className="text-sm font-medium">{t('project.skewDomains')}</p>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Other sites whose pages may send pinned requests here, such as a checkout on its own domain. Up to {SKEW_MAX_ALLOWED_DOMAINS}; other sites' requests go to the current deployment.
+            {t('project.skewAllowedHint', { max: SKEW_MAX_ALLOWED_DOMAINS })}
           </p>
           {domains.length > 0 && (
             <ul className="mt-2.5 flex flex-wrap gap-1.5">
@@ -163,7 +172,7 @@ export function SkewProtectionCard({ project, s }: { project: string; s: SkewSet
                 <li key={d} className="inline-flex h-7 items-center gap-1 rounded-full border border-input bg-card pr-1 pl-2.5 font-mono text-xs">
                   {d}
                   {can && on && (
-                    <button type="button" onClick={() => setDomains(domains.filter((x) => x !== d))} aria-label={`Remove ${d}`} className="flex size-5 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground">
+                    <button type="button" onClick={() => setDomains(domains.filter((x) => x !== d))} aria-label={t('project.skewRemoveDomain', { domain: d })} className="flex size-5 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground">
                       <X className="size-3" />
                     </button>
                   )}
@@ -180,12 +189,12 @@ export function SkewProtectionCard({ project, s }: { project: string; s: SkewSet
               }}
             >
               <div className="min-w-0 flex-1">
-                <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="app.example.com" aria-label="Allowed domain" aria-invalid={!!typedProblem} disabled={!on || domains.length >= SKEW_MAX_ALLOWED_DOMAINS} spellCheck={false} autoComplete="off" />
+                <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="app.example.com" aria-label={t('project.skewAllowedDomain')} aria-invalid={!!typedProblem} disabled={!on || domains.length >= SKEW_MAX_ALLOWED_DOMAINS} spellCheck={false} autoComplete="off" />
                 {typedProblem && <p className="mt-1 text-xs text-error">{typedProblem}</p>}
               </div>
               <Button type="submit" variant="outline" disabled={!on || !candidate || !!typedProblem || domains.includes(candidate) || domains.length >= SKEW_MAX_ALLOWED_DOMAINS}>
                 <Plus />
-                Add
+                {t('project.add')}
               </Button>
             </form>
           )}

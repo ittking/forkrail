@@ -1,3 +1,5 @@
+import type { TFunction } from 'i18next'
+import { localizeError } from '#/i18n/errors'
 import { useTranslation } from 'react-i18next'
 /*
  * On a server of one's own: how busy the server is, in the projects page's margin, and the Usage
@@ -12,12 +14,13 @@ import { CircleAlert, CircleCheck, CircleX, FolderOpen, Loader2 } from 'lucide-r
 
 import { Lines } from '#/components/charts'
 import { Meter, Page, PageHeader, Panel, PanelHeader, SectionTitle, Segmented } from '#/components/common'
+import { metricDuration } from '#/components/infra-traffic'
 import { ProjectLogo } from '#/components/project-logo'
 import { ProjectName } from '#/components/project-name'
 import { Button } from '#/components/ui/button'
 import { fetchCheckUp, q } from '#/lib/api'
 import type { CheckUp, ServerNow, ServerProjectUse, ServerRoom } from '#/lib/data/types'
-import { ago, bytes, compact, duration } from '#/lib/format'
+import { ago, bytes, compact } from '#/lib/format'
 import { FILES } from '#/lib/ledger'
 import { useRole } from '#/lib/roles'
 import { useQuery } from '#/lib/react-query'
@@ -51,8 +54,6 @@ function Shares({ s }: { s: ServerNow }) {
   )
 }
 
-const NOTHING_YET = 'The first numbers come within a minute of the server starting.'
-
 /** The projects page's margin. */
 export function ServerBox({ className }: { className?: string }) {
   const { t } = useTranslation()
@@ -77,12 +78,13 @@ export function ServerBox({ className }: { className?: string }) {
 }
 
 const WINDOWS = [
-  { value: '1', label: '24 hours' },
-  { value: '7', label: '7 days' },
-  { value: '30', label: '30 days' },
+  { value: '1', label: 'metrics.hours24' },
+  { value: '7', label: 'metrics.days7' },
+  { value: '30', label: 'metrics.days30' },
 ] as const
 
 export function ServerUsagePage() {
+  const { t, i18n } = useTranslation()
   const [days, setDays] = useState<(typeof WINDOWS)[number]['value']>('7')
   const { server } = useSuspenseQuery(q.serverNow()).data
   const used = useQuery({ ...q.serverUsage(Number(days)), placeholderData: keepPreviousData })
@@ -91,24 +93,24 @@ export function ServerUsagePage() {
   const projects = used.data && withRoom(used.data.usage.projects, room.data)
   return (
     <Page>
-      <PageHeader title="Usage" description="How busy this server is, and what each project uses of it. It costs the same whatever they do." />
+      <PageHeader title={t('nav.usage')} description={t('metrics.serverUsageDesc')} />
       <div className="flex flex-col gap-6">
         <Panel>
-          <PanelHeader title="This server" description={server ? `Up ${duration(Math.round(server.uptimeS))}. Load ${server.load.map((l) => l.toFixed(2)).join(', ')}.` : NOTHING_YET} />
+          <PanelHeader title={t('usage.server')} description={server ? t('metrics.serverUpLoad', { uptime: metricDuration(Math.round(server.uptimeS), i18n.language), load: server.load.map((l) => l.toFixed(2)).join(', ') }) : t('usage.empty')} />
           {server && (
             <>
               <div className="grid gap-6 px-5 pt-4 pb-5 sm:grid-cols-3">
                 <Shares s={server} />
               </div>
               <div className="border-t px-4 py-4">
-                <p className="px-1 pb-1 text-xs text-muted-foreground">Processor, last hour</p>
+                <p className="px-1 pb-1 text-xs text-muted-foreground">{t('metrics.processorHour')}</p>
                 <Lines
                   points={server.cpu.map((p) => ({ t: p.t, values: [p.cpu] }))}
-                  series={[{ key: 'cpu', label: 'Processor', color: 'var(--series)' }]}
+                  series={[{ key: 'cpu', label: t('usage.cpu'), color: 'var(--series)' }]}
                   bucketMs={60_000}
                   format={(v) => `${Math.round(v)}%`}
                   height={160}
-                  label="The processor's use over the last hour"
+                  label={t('metrics.processorChart')}
                 />
               </div>
             </>
@@ -117,14 +119,14 @@ export function ServerUsagePage() {
         {role === 'Owner' && <CheckUpPanel />}
         <Panel>
           <PanelHeader
-            title="By project"
-            description="Processor is all the time the app took of it, its starts too. Running is how long the app’s copies were awake, and Memory what one of them held meanwhile. Disk is the versions kept, and the project’s own disk."
-            actions={<Segmented value={days} onChange={setDays} options={WINDOWS.map((w) => ({ ...w }))} label="Period" />}
+            title={t('metrics.byProject')}
+            description={t('metrics.serverProjectsDesc')}
+            actions={<Segmented value={days} onChange={setDays} options={WINDOWS.map((w) => ({ ...w, label: t(w.label) }))} label={t('metrics.period')} />}
           />
           {projects?.length ? (
             <Projects rows={projects} room={room.data} />
           ) : (
-            <p className="px-5 pb-6 text-sm text-muted-foreground">{projects ? 'No requests in this period.' : used.error ? `The server’s logs didn’t answer: ${used.error.message}` : 'Adding it up…'}</p>
+            <p className="px-5 pb-6 text-sm text-muted-foreground">{projects ? t('metrics.noRequestsPeriod') : used.error ? t('metrics.serverLogsFailed', { error: localizeError(used.error.message, i18n.language) }) : t('metrics.addingUsage')}</p>
           )}
         </Panel>
         {server && room.data && <OnTheDisk server={server} room={room.data} />}
@@ -136,13 +138,14 @@ export function ServerUsagePage() {
 /* ── whether all is well ─────────────────────────────────────── */
 
 const LEVEL = {
-  fail: { icon: CircleX, tone: 'text-error', word: 'Wrong' },
-  note: { icon: CircleAlert, tone: 'text-warning', word: 'Could be better' },
-  ok: { icon: CircleCheck, tone: 'text-success', word: 'Fine' },
+  fail: { icon: CircleX, tone: 'text-error', word: 'metrics.checkWrong' },
+  note: { icon: CircleAlert, tone: 'text-warning', word: 'metrics.checkNote' },
+  ok: { icon: CircleCheck, tone: 'text-success', word: 'metrics.checkFine' },
 } as const
 
 /** What `forkrail server doctor` finds: what's wrong first, and what's fine in one line. */
 function CheckUpPanel() {
+  const { t, i18n } = useTranslation()
   const client = useQueryClient()
   const { data, error } = useQuery(q.checkUp())
   const [busy, setBusy] = useState(false)
@@ -162,21 +165,33 @@ function CheckUpPanel() {
   return (
     <Panel>
       <PanelHeader
-        title="Check-up"
-        description={data ? `Looked ${ago(data.checkUp.at * 1000, data.now)}. The same as forkrail server doctor, on the server.` : 'Services, memory, disk, network, certificates, backups, and what keeps the server safe.'}
+        title={t('metrics.checkup')}
+        description={data ? t('metrics.checkupWhen', { when: ago(data.checkUp.at * 1000, data.now, i18n.language) }) : t('metrics.checkupDesc')}
         actions={
           <Button size="sm" variant="outline" onClick={again} disabled={busy || (!data && !why)}>
             {busy && <Loader2 className="animate-spin" />}
-            Look again
+            {t('metrics.checkAgain')}
           </Button>
         }
       />
-      {why ? <p className="px-5 pb-5 text-sm text-error">{why}</p> : data ? <Found of={data.checkUp} /> : <p className="px-5 pb-5 text-sm text-muted-foreground">Looking…</p>}
+      {why ? <p className="px-5 pb-5 text-sm text-error">{localizeError(why, i18n.language)}</p> : data ? <Found of={data.checkUp} /> : <p className="px-5 pb-5 text-sm text-muted-foreground">{t('metrics.checking')}</p>}
     </Panel>
   )
 }
 
 function Found({ of }: { of: CheckUp }) {
+  const { t, i18n } = useTranslation()
+  const labels: Record<string, string> = {
+    'Services': t('metrics.checkNameServices'),
+    'Processor': t('metrics.checkNameProcessor'),
+    'Memory': t('metrics.checkNameMemory'),
+    'Disk': t('metrics.checkNameDisk'),
+    'Network': t('metrics.checkNameNetwork'),
+    'Certificates': t('metrics.checkNameCertificates'),
+    'Backups': t('metrics.checkNameBackups'),
+    'Security': t('metrics.checkNameSecurity'),
+  }
+  const label = (name: string) => labels[name] ?? localizeError(name, i18n.language)
   const fine = of.found.filter((f) => f.level === 'ok')
   const rest = [...of.found.filter((f) => f.level === 'fail'), ...of.found.filter((f) => f.level === 'note')]
   return (
@@ -184,15 +199,15 @@ function Found({ of }: { of: CheckUp }) {
       {rest.map((f, i) => (
         <Line key={i} level={f.level}>
           <p>
-            <span className="font-medium">{f.name}:</span> {f.said}
+            <span className="font-medium">{label(f.name)}:</span> {localizeError(f.said, i18n.language)}
           </p>
-          {f.todo && <p className="mt-0.5 break-words text-muted-foreground">{f.todo}</p>}
+          {f.todo && <p className="mt-0.5 break-words text-muted-foreground">{localizeError(f.todo, i18n.language)}</p>}
         </Line>
       ))}
       {fine.length > 0 && (
         <Line level="ok">
           <p>
-            <span className="font-medium">{rest.length ? 'The rest is fine' : 'All is well'}:</span> {[...new Set(fine.map((f) => f.name))].join(', ')}
+            <span className="font-medium">{rest.length ? t('metrics.checkRestFine') : t('metrics.checkAllFine')}:</span> {[...new Set(fine.map((f) => label(f.name)))].join(', ')}
           </p>
         </Line>
       )}
@@ -201,10 +216,11 @@ function Found({ of }: { of: CheckUp }) {
 }
 
 function Line({ level, children }: { level: keyof typeof LEVEL; children: ReactNode }) {
+  const { t } = useTranslation()
   const { icon: Icon, tone, word } = LEVEL[level]
   return (
     <li className="flex gap-3 px-5 py-3">
-      <Icon className={cn('mt-0.5 size-4 shrink-0', tone)} aria-label={word} />
+      <Icon className={cn('mt-0.5 size-4 shrink-0', tone)} aria-label={t(word)} />
       <div className="min-w-0">{children}</div>
     </li>
   )
@@ -220,20 +236,21 @@ function withRoom(used: ServerProjectUse[], room: ServerRoom | undefined): Serve
 }
 
 function OnTheDisk({ server, room }: { server: ServerNow; room: ServerRoom }) {
+  const { t } = useTranslation()
   const projects = Object.values(room.projects)
   const known = [
-    { label: 'Versions of projects', value: projects.reduce((a, p) => a + p.versions, 0) },
-    { label: 'Static files, shared by versions', value: room.shared },
-    { label: 'Projects’ own disks', value: projects.reduce((a, p) => a + p.disk, 0) },
-    { label: 'Databases', value: room.databases },
-    { label: 'Files', value: room.files },
-    { label: 'Logs', value: room.logs },
+    { label: t('metrics.diskVersions'), value: projects.reduce((a, p) => a + p.versions, 0) },
+    { label: t('metrics.diskStatic'), value: room.shared },
+    { label: t('metrics.diskProjects'), value: projects.reduce((a, p) => a + p.disk, 0) },
+    { label: t('metrics.databases'), value: room.databases },
+    { label: t('metrics.files'), value: room.files },
+    { label: t('nav.logs'), value: room.logs },
   ]
   const rest = Math.max(0, server.diskUsed - known.reduce((a, k) => a + k.value, 0))
-  const rows = [...known.filter((k) => k.value > 0), { label: 'Forkrail, the system and the rest', value: rest }].sort((a, b) => b.value - a.value)
+  const rows = [...known.filter((k) => k.value > 0), { label: t('metrics.diskSystem'), value: rest }].sort((a, b) => b.value - a.value)
   return (
     <Panel>
-      <PanelHeader title="On the disk" description={`${bytes(server.diskUsed)} of ${bytes(server.diskTotal)} is used. How long a project keeps its old versions is in its settings, under Deployments.`} />
+      <PanelHeader title={t('metrics.diskBreakdown')} description={t('metrics.diskBreakdownDesc', { used: bytes(server.diskUsed), total: bytes(server.diskTotal) })} />
       <ul className="grid gap-x-8 gap-y-4 px-5 pt-1 pb-6 sm:grid-cols-2">
         {rows.map((r) => (
           <li key={r.label}>
@@ -249,26 +266,31 @@ function OnTheDisk({ server, room }: { server: ServerNow; room: ServerRoom }) {
   )
 }
 
-const seconds = (s: number) => (s < 1 ? `${Math.round(s * 1000)} ms` : s < 60 ? `${s.toFixed(1)} s` : duration(Math.round(s)))
+function seconds(s: number, t: TFunction, language: string) {
+  if (s < 1) return t('metrics.millisecondsValue', { amount: Math.round(s * 1000) })
+  if (s < 60) return t('metrics.secondsValue', { amount: s.toFixed(1) })
+  return metricDuration(Math.round(s), language)
+}
 
 const HEAD = 'px-3 py-2 text-right font-medium last:pr-5'
 const CELL = 'tnum px-3 py-2.5 text-right last:pr-5'
 
 function Projects({ rows, room }: { rows: ServerProjectUse[]; room: ServerRoom | undefined }) {
+  const { t, i18n } = useTranslation()
   const all = rows.reduce((a, r) => a + r.cpuS, 0)
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-xl text-sm">
         <thead className="border-y text-xs text-muted-foreground">
           <tr>
-            <th className={cn(HEAD, 'pl-5 text-left')}>Project</th>
-            <th className={HEAD}>Requests</th>
-            <th className={HEAD}>Processor</th>
-            <th className={HEAD}>Running</th>
-            <th className={HEAD}>Memory</th>
-            <th className={HEAD}>Disk</th>
-            <th className={HEAD}>In</th>
-            <th className={HEAD}>Out</th>
+            <th className={cn(HEAD, 'pl-5 text-left')}>{t('projects.project')}</th>
+            <th className={HEAD}>{t('projects.requests')}</th>
+            <th className={HEAD}>{t('usage.cpu')}</th>
+            <th className={HEAD}>{t('metrics.running')}</th>
+            <th className={HEAD}>{t('usage.memory')}</th>
+            <th className={HEAD}>{t('usage.disk')}</th>
+            <th className={HEAD}>{t('metrics.incoming')}</th>
+            <th className={HEAD}>{t('metrics.outgoing')}</th>
           </tr>
         </thead>
         <tbody>
@@ -279,10 +301,10 @@ function Projects({ rows, room }: { rows: ServerProjectUse[]; room: ServerRoom |
               </td>
               <td className={CELL}>{compact(r.requests)}</td>
               <td className={CELL}>
-                {seconds(r.cpuS)}
+                {seconds(r.cpuS, t, i18n.language)}
                 <Of part={r.cpuS} all={all} />
               </td>
-              <td className={CELL}>{seconds(r.openS)}</td>
+              <td className={CELL}>{seconds(r.openS, t, i18n.language)}</td>
               <td className={CELL}>{r.memMb === null ? '–' : bytes(r.memMb * 1024 * 1024)}</td>
               <td className={CELL}>{of(room, r.project)}</td>
               <td className={CELL}>{bytes(r.bytesIn)}</td>
@@ -297,6 +319,7 @@ function Projects({ rows, room }: { rows: ServerProjectUse[]; room: ServerRoom |
 
 /** One that's deleted has no page any more: whatever is still there keeps a version, so it takes room. */
 function Name({ project, room }: { project: string; room: ServerRoom | undefined }) {
+  const { t } = useTranslation()
   const row = 'flex min-w-0 items-center gap-2.5 font-medium'
   if (project === FILES) {
     return (
@@ -304,7 +327,7 @@ function Name({ project, room }: { project: string; room: ServerRoom | undefined
         <span className="flex size-6 items-center justify-center">
           <FolderOpen className="size-4 text-muted-foreground" />
         </span>
-        Files
+        {t('metrics.files')}
       </Link>
     )
   }
@@ -312,7 +335,7 @@ function Name({ project, room }: { project: string; room: ServerRoom | undefined
     return (
       <span className={row}>
         <ProjectLogo name={project} className="size-6 opacity-50" />
-        {project} <span className="text-xs font-normal text-muted-foreground">deleted</span>
+        {project} <span className="text-xs font-normal text-muted-foreground">{t('metrics.deleted')}</span>
       </span>
     )
   }

@@ -1,3 +1,5 @@
+import { localizeError } from '#/i18n/errors'
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
@@ -19,6 +21,7 @@ export const Route = createFileRoute('/_app/settings/')({
 })
 
 function General() {
+  const { t: tr, i18n } = useTranslation()
   const { data } = useSuspenseQuery(q.teamSettings())
   const client = useQueryClient()
   const { team } = data
@@ -29,10 +32,10 @@ function General() {
     setBusy(true)
     try {
       await renameTeam({ data: { name: clean } })
-      toast.success(`The team is now “${clean}”`)
+      toast.success(tr('settings.theTeamIsNow', { v0: clean }))
       await Promise.all([client.invalidateQueries({ queryKey: ['team-settings'] }), client.invalidateQueries({ queryKey: ['shell'] })])
     } catch (e) {
-      toast.error('Name not saved', { description: (e as Error).message, duration: 15_000 })
+      toast.error(tr('settings.nameNotSaved'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
     } finally {
       setBusy(false)
     }
@@ -40,9 +43,9 @@ function General() {
   return (
     <div className="flex flex-col gap-6">
       <SettingCard
-        title="Team name"
-        description="The name shown in the sidebar and at the top of every page."
-        hint={data.manage ? 'Up to 32 characters.' : data.stored ? 'An owner of the team can change it.' : 'It can be changed once an owner has signed in' + say(' with GitHub.', '.')}
+        title={tr('settings.teamName')}
+        description={tr('settings.theNameShownInTheSidebar')}
+        hint={data.manage ? tr('settings.upToCharacters') : data.stored ? tr('settings.anOwnerOfTheTeamCan') : tr('settings.itCanBeChangedOnceAn') + say(tr('settings.withGithub'), '.')}
         action={data.manage ? <SaveButton dirty={!!clean && clean !== team.name} busy={busy} onClick={save} /> : undefined}
       >
         <form
@@ -51,38 +54,38 @@ function General() {
             if (data.manage && clean && clean !== team.name) void save()
           }}
         >
-          <Input value={name} onChange={(e) => setName(e.target.value.slice(0, 32))} disabled={!data.manage || busy} className="max-w-sm" aria-label="Team name" />
+          <Input value={name} onChange={(e) => setName(e.target.value.slice(0, 32))} disabled={!data.manage || busy} className="max-w-sm" aria-label={tr('settings.teamName')} />
         </form>
       </SettingCard>
       {/* A server's dashboard is at the server's own address, and has the one team. */}
       {!onServer && <SettingCard
-        title="Team URL"
-        description="Your team's address on forkrail. Changing it moves the dashboard URL; project domains stay as they are."
-        hint="Lowercase letters, digits and dashes."
+        title={tr('settings.teamUrl')}
+        description={tr('settings.yourTeamSAddressOnForkrail')}
+        hint={tr('settings.lowercaseLettersDigitsAndDashes')}
         action={<Soon />}
       >
         <InputGroup className="max-w-sm">
           <InputGroupAddon>
             <InputGroupText>forkrail.com/</InputGroupText>
           </InputGroupAddon>
-          <InputGroupInput value={team.slug} disabled readOnly aria-label="Team URL" />
+          <InputGroupInput value={team.slug} disabled readOnly aria-label={tr('settings.teamUrl')} />
         </InputGroup>
       </SettingCard>}
-      <SettingCard title="Team ID" description="Used by the CLI and the API to refer to this team." hint={team.createdAt ? `Created ${dateTime(team.createdAt)}` : undefined}>
+      <SettingCard title={tr('settings.teamId')} description={tr('settings.usedByTheCliAndThe')} hint={team.createdAt ? tr('settings.created', { v0: dateTime(team.createdAt, i18n.language) }) : undefined}>
         <div className="inline-flex rounded-lg border bg-muted/40 px-3 py-1.5">
           <Copyable text={`team_${team.slug}`} />
         </div>
       </SettingCard>
       {!onServer && <SettingCard
         danger
-        title="Delete team"
-        description={`Removes the team, its ${data.projects} projects, their deployments, domains and logs. The Lambda functions and routers in your AWS account are deleted too.`}
-        hint="This can't be undone."
+        title={tr('settings.deleteTeam')}
+        description={tr('settings.removesTheTeamItsProjectsTheir', { v0: data.projects })}
+        hint={tr('settings.thisCanTBeUndone')}
         action={
           <span className="flex items-center gap-2">
             <Soon />
             <Button variant="destructive" size="sm" disabled>
-              Delete team
+              {tr('settings.deleteTeam')}
             </Button>
           </span>
         }

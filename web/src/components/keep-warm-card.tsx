@@ -6,6 +6,8 @@
  * seconds, without a redeploy.
  */
 
+import { localizeError } from '#/i18n/errors'
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '#/lib/react-query'
 import { Info } from 'lucide-react'
@@ -13,18 +15,36 @@ import { toast } from 'sonner'
 
 import { q, saveKeepWarm } from '#/lib/api'
 import type { FunctionSettings } from '#/lib/data/types'
-import { KEEP_WARM, keepWarmView, spanWords, type KeepWarmRegion, type KeepWarmSetting } from '#/lib/next'
-import { everyWords, keepWarmMonthly, keepWords, roughly, smallUsd } from '#/lib/keep-warm'
+import { KEEP_WARM, keepWarmView, type KeepWarmRegion, type KeepWarmSetting } from '#/lib/next'
+import { keepWarmMonthly, smallUsd } from '#/lib/keep-warm'
 import { ago, dateTime, useNow } from '#/lib/format'
-import { changesProjects, membersOnly, useRole } from '#/lib/roles'
+import { changesProjects, useRole } from '#/lib/roles'
 import { Switch } from '#/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '#/components/ui/toggle-group'
 import { SaveButton, SettingCard } from './settings'
 import { Dot } from './status'
 
+const duration = (language: string, unit: string, value: number) =>
+  new Intl.NumberFormat(language, { style: 'unit', unit, unitDisplay: 'long' }).format(value)
+
+function cadence(language: string, seconds: number) {
+  if (seconds >= 86_400 && seconds % 86_400 === 0) return duration(language, 'day', seconds / 86_400)
+  if (seconds >= 3_600 && seconds % 3_600 === 0) return duration(language, 'hour', seconds / 3_600)
+  if (seconds >= 60 && seconds % 60 === 0) return duration(language, 'minute', seconds / 60)
+  return duration(language, 'second', seconds)
+}
+
+function idleTime(language: string, ms: number) {
+  const minutes = Math.round(ms / 60_000)
+  if (minutes < 60) return duration(language, 'minute', Math.max(1, minutes))
+  const hours = Math.round(minutes / 60)
+  return hours < 48 ? duration(language, 'hour', hours) : duration(language, 'day', Math.round(hours / 24))
+}
+
 const COUNTS = [1, 2, 3, 5, 10]
 
 export function KeepWarmCard({ project, f, regions, memoryMb }: { project: string; f: FunctionSettings; regions: string[]; memoryMb: number }) {
+  const { t, i18n } = useTranslation()
   const client = useQueryClient()
   const role = useRole()
   const may = changesProjects(role)
@@ -38,19 +58,24 @@ export function KeepWarmCard({ project, f, regions, memoryMb }: { project: strin
   // value chosen again aren't a change; saving the default's value goes back to following it.
   const value: KeepWarmSetting = !on ? 0 : choice
   const wanted: KeepWarmSetting | null = value === saved.default ? null : value
+  const setting = savedChoice === 'auto'
+    ? t('project.warmSettingAuto')
+    : savedChoice === 0 ? t('project.off')
+      : savedChoice === 1 ? t('project.warmSettingOne', { count: savedChoice })
+      : t('project.warmSettingMany', { count: savedChoice })
   const dirty = value !== savedChoice
   const auto = on && choice === 'auto'
   // Automatic keeps at least one per region: its cost starts at one's, and rises with the busiest moment.
   const n = !on ? 0 : choice === 'auto' ? 1 : choice
   const monthly = n * regions.length * keepWarmMonthly(memoryMb)
-  const spread = `${n} × ${regions.length} ${regions.length === 1 ? 'region' : 'regions'} at ${memoryMb.toLocaleString('en-US')} MB, a keep-alive ${everyWords(KEEP_WARM.EVERY_S)}`
+  const spread = t('project.warmSpread', { environments: n, regions: regions.length === 1 ? t('project.regionCountOne', { count: regions.length }) : t('project.regionCountMany', { count: regions.length }), memory: memoryMb, interval: cadence(i18n.language, KEEP_WARM.EVERY_S) })
 
   const save = async () => {
     setBusy(true)
     try {
       const r = await saveKeepWarm({ data: { project, environments: wanted } })
       if (!r.ok) {
-        toast.error("Keep warm wasn't saved", { description: r.error, duration: 15_000 })
+        toast.error(t('project.warmFailed'), { description: localizeError(r.error, i18n.language), duration: 15_000 })
         return
       }
       client.setQueryData(q.settings(project).queryKey, (old) =>
@@ -58,9 +83,9 @@ export function KeepWarmCard({ project, f, regions, memoryMb }: { project: strin
       )
       void client.invalidateQueries({ queryKey: ['settings', project] })
       void client.invalidateQueries({ queryKey: ['keep-warm', project] })
-      toast.success('Keep warm saved', { description: 'The routers apply it within seconds. No redeploy needed.' })
+      toast.success(t('project.warmSaved'), { description: t('project.warmImmediate') })
     } catch (e) {
-      toast.error("Keep warm wasn't saved", { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('project.warmFailed'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
     } finally {
       setBusy(false)
     }
@@ -68,77 +93,77 @@ export function KeepWarmCard({ project, f, regions, memoryMb }: { project: strin
 
   return (
     <SettingCard
-      title="Keep warm"
-      description="Keeps environments ready for production, so a request after a quiet spell doesn't wait for a cold start. The keep-alives never reach your app and aren't in its logs."
+      title={t('project.warmTitle')}
+      description={t('project.warmDesc')}
       hint={
         may
           ? auto
-            ? `Follows production's busiest moment of the last day, at least one per region. At one, about ${smallUsd(monthly)} a month (${spread}), rising with the busiest moment.`
+            ? t('project.warmAutoCost', { cost: smallUsd(monthly), spread: spread })
             : on
-              ? `About ${smallUsd(monthly)} a month: ${spread}.`
-              : 'Off costs nothing; production starts cold after a few idle minutes.'
-          : membersOnly(role, 'changing keep warm')
+              ? t('project.warmCost', { cost: smallUsd(monthly), spread: spread })
+              : t('project.warmOffHint')
+          : t('project.membersOnly', { role: role === 'Developer' ? t('project.developer') : t('project.viewer') })
       }
       action={may ? <SaveButton busy={busy} dirty={dirty} onClick={save} /> : undefined}
     >
       <div className="flex flex-col gap-4">
         <label className="flex items-center gap-2.5 text-sm font-medium">
-          <Switch checked={on} onCheckedChange={setOn} disabled={!may} aria-label="Keep warm" />
-          {on ? 'On' : 'Off'}
+          <Switch checked={on} onCheckedChange={setOn} disabled={!may} aria-label={t('project.warmTitle')} />
+          {on ? t('project.on') : t('project.off')}
         </label>
         {on && (
           <div className="flex flex-col gap-2">
-            <p className="text-xs font-medium text-muted-foreground">Environments kept ready in each region</p>
+            <p className="text-xs font-medium text-muted-foreground">{t('project.warmPerRegion')}</p>
             <ToggleGroup type="single" variant="outline" value={String(choice)} onValueChange={(v) => v && setChoice(v === 'auto' ? 'auto' : Number(v))} className="flex-wrap" spacing={1} disabled={!may}>
               {[...new Set([...COUNTS, ...(choice === 'auto' ? [] : [choice])])]
                 .sort((a, b) => a - b)
                 .map((c) => (
                   <ToggleGroupItem key={c} value={String(c)} className="tnum h-8 px-2.5 text-xs data-[state=on]:bg-foreground data-[state=on]:text-background">
-                    {c}
-                    {c === saved.default ? ' (default)' : ''}
+                    {c === saved.default ? t('project.warmCountDefault', { count: c }) : c}
                   </ToggleGroupItem>
                 ))}
-              <ToggleGroupItem value="auto" className="h-8 px-2.5 text-xs data-[state=on]:bg-foreground data-[state=on]:text-background" title="As many as production's busiest moment of the last day">
-                Automatic
+              <ToggleGroupItem value="auto" className="h-8 px-2.5 text-xs data-[state=on]:bg-foreground data-[state=on]:text-background" title={t('project.warmAutoTitle')}>
+                {t('common.auto')}
               </ToggleGroupItem>
             </ToggleGroup>
             <p className="text-xs text-muted-foreground">
               {auto
-                ? `Automatic keeps as many in each region as production had in use at once at its busiest moment of the last day, at least one and at most ${KEEP_WARM.MAX}, so a burst that comes back finds them ready.`
-                : 'One is enough unless a quiet spell ends in a burst.'}{' '}
-              Traffic that keeps more busy counts, so a busy deployment gets no keep-alives. Paused after {spanWords(KEEP_WARM.UNUSED_AFTER_S)} without a request, and back with the next one.
+                ? t('project.warmAutoDetail', { max: KEEP_WARM.MAX })
+                : t('project.warmOneHint')}{' '}
+              {t('project.warmPauseHint', { duration: cadence(i18n.language, KEEP_WARM.UNUSED_AFTER_S) })}
             </p>
           </div>
         )}
-        <KeepWarmNow project={project} setting={saved.environments === null ? `Default: ${keepWords(null, saved.default).toLowerCase()}` : keepWords(saved.environments)} />
+        <KeepWarmNow project={project} off={savedChoice === 0} setting={saved.environments === null ? t('project.warmDefaultSetting', { setting }) : setting} />
       </div>
     </SettingCard>
   )
 }
 
 const STATE: Record<KeepWarmRegion['state'], { label: string; tone: string }> = {
-  kept: { label: 'Kept ready', tone: 'text-success' },
-  busy: { label: 'Kept by traffic', tone: 'text-success' },
-  paused: { label: 'Paused', tone: 'text-neutral' },
+  kept: { label: 'project.warmKept', tone: 'text-success' },
+  busy: { label: 'project.warmBusy', tone: 'text-success' },
+  paused: { label: 'project.warmPaused', tone: 'text-neutral' },
 }
 
 /** What the routers' keeper is doing for production now, region by region. */
-function KeepWarmNow({ project, setting }: { project: string; setting: string }) {
+function KeepWarmNow({ project, setting, off }: { project: string; setting: string; off: boolean }) {
+  const { t, i18n } = useTranslation()
   const { data } = useQuery(q.keepWarmState(project))
   const now = useNow(data?.now ?? Date.now(), 5_000)
   const state = data?.state
   return (
     <div className="rounded-xl border">
       <p className="flex flex-col gap-0.5 border-b px-3.5 py-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-        <span className="font-medium">Now</span>
+        <span className="font-medium">{t('project.warmNow')}</span>
         <span className="sm:text-right">{setting}</span>
       </p>
       {!data ? (
-        <p className="px-3.5 py-3 text-xs text-muted-foreground">Asking the routers…</p>
+        <p className="px-3.5 py-3 text-xs text-muted-foreground">{t('project.warmLoading')}</p>
       ) : !state ? (
         <p className="flex items-start gap-2 px-3.5 py-3 text-xs text-muted-foreground">
           <Info className="mt-px size-3.5 shrink-0" />
-          {setting.startsWith('Off') ? 'Nothing is kept: production starts cold after a few idle minutes.' : 'What the routers are doing for production shows here once they report it.'}
+          {off ? t('project.warmOffState') : t('project.warmWaiting')}
         </p>
       ) : (
         <ul>
@@ -146,23 +171,22 @@ function KeepWarmNow({ project, setting }: { project: string; setting: string })
             <li key={r.region} className="flex flex-col gap-0.5 border-b px-3.5 py-2.5 last:border-b-0 sm:flex-row sm:items-center sm:gap-4">
               <span className="flex shrink-0 items-center gap-2 text-sm whitespace-nowrap sm:w-56">
                 <Dot className={STATE[r.state].tone} />
-                <span className="font-medium">{STATE[r.state].label}</span>
+                <span className="font-medium">{t(STATE[r.state].label)}</span>
                 <span className="font-mono text-xs text-muted-foreground">{r.region}</span>
               </span>
               <span className="min-w-0 text-xs text-muted-foreground">
                 {r.state === 'paused' ? (
                   <>
-                    No request through this region’s router for {r.lastRequest ? roughly(now - r.lastRequest) : 'a long time'}: no keep-alives until the next one.
+                    {t('project.warmPausedDesc', { idle: r.lastRequest ? idleTime(i18n.language, now - r.lastRequest) : t('project.warmLongTime') })}
                   </>
                 ) : r.state === 'busy' ? (
                   <>
-                    Requests keep {r.environments === 1 ? 'it' : 'them'} warm, so none is sent · last request {r.lastRequest ? ago(r.lastRequest, now) : '—'}
+                    {t('project.warmBusyDesc', { when: r.lastRequest ? ago(r.lastRequest, now, i18n.language) : '—' })}
                   </>
                 ) : (
                   <>
-                    {r.environments} ready since <span title={r.since ? dateTime(r.since) : undefined}>{r.since ? ago(r.since, now) : '—'}</span> · last keep-alive{' '}
-                    <span title={r.lastKeepAlive ? dateTime(r.lastKeepAlive) : undefined}>{r.lastKeepAlive ? ago(r.lastKeepAlive, now) : '—'}</span>
-                    {r.restarted > 0 ? ` · ${r.restarted} replaced and started again` : ''}
+                    <span title={[r.since, r.lastKeepAlive].filter(Boolean).map((ts) => dateTime(ts!, i18n.language)).join(' · ')}>{t('project.warmKeptDesc', { count: r.environments, since: r.since ? ago(r.since, now, i18n.language) : '—', last: r.lastKeepAlive ? ago(r.lastKeepAlive, now, i18n.language) : '—' })}</span>
+                    {r.restarted > 0 ? t('project.warmRestarted', { count: r.restarted }) : ''}
                   </>
                 )}
               </span>

@@ -5,27 +5,32 @@
  * did it by name. Each row opens its request in the logs.
  */
 
+import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { keepPreviousData, useInfiniteQuery, useQuery } from '#/lib/react-query'
 import { ChevronRight, Loader2, X } from 'lucide-react'
 
 import { q } from '#/lib/api'
 import { ACTED, ACTION_META, type FwEvent, type FwRange, FW_RANGES, type TrafficAction, ruleLabel } from '#/lib/firewall'
-import { ago, clock, dateTime, day, flag, useNow } from '#/lib/format'
+import { ago, dateTime, flag, useNow } from '#/lib/format'
 import { cn } from '#/lib/utils'
 import { Button } from '#/components/ui/button'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '#/components/ui/select'
 import { Panel, Segmented, Tag } from './common'
 import { ActionTag, FirewallTabHeader, RangePicker, Unavailable } from './firewall-section'
 import { Bone } from './skeletons'
-import { DEFAULT_RULES } from '#/lib/default-rules'
+import { DEFAULT_RULES, defaultRuleName } from '#/lib/default-rules'
 
 /** One action, one rule or IP block by id. */
 export type BlockedSearch = { action?: TrafficAction; rule?: string }
 
-const ACTION_OPTIONS: { value: 'all' | TrafficAction; label: string }[] = [{ value: 'all', label: 'All' }, ...ACTED.map((a) => ({ value: a, label: ACTION_META[a].label }))]
 
 export function FirewallBlocked({ project, search }: { project: string; search: BlockedSearch & { range?: FwRange } }) {
+  const { t } = useTranslation()
+  const actionOptions: { value: 'all' | TrafficAction; label: string }[] = [
+    { value: 'all', label: t('fire.all') },
+    ...ACTED.map((action) => ({ value: action, label: t(ACTION_META[action].label) })),
+  ]
   const range = search.range ?? '24h'
   const navigate = useNavigate()
   const view = useQuery(q.firewall(project))
@@ -37,7 +42,7 @@ export function FirewallBlocked({ project, search }: { project: string; search: 
   const now = useNow(list.data?.pages[0]?.now ?? 0, 30_000)
   const go = (patch: Partial<BlockedSearch & { range: FwRange }>) =>
     void navigate({ to: '/projects/$project/firewall/blocked', params: { project }, search: { range: search.range, action: search.action, rule: search.rule, ...patch }, replace: true, resetScroll: false })
-  const chosen = search.rule ? ruleLabel(config, search.rule) : null
+  const chosen = search.rule ? ruleLabel(config, search.rule, t) : null
 
   return (
     <>
@@ -45,15 +50,15 @@ export function FirewallBlocked({ project, search }: { project: string; search: 
         actions={
           <>
             <Select value={search.rule ?? 'all'} onValueChange={(v) => go({ rule: v === 'all' ? undefined : v })}>
-              <SelectTrigger className="w-56" aria-label="Which rule">
-                <SelectValue>{chosen ? chosen.name : 'Every rule'}</SelectValue>
+              <SelectTrigger className="w-56" aria-label={t('fire.whichRule')}>
+                <SelectValue>{chosen ? chosen.name : t('fire.everyRule')}</SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Every rule</SelectItem>
-                <SelectItem value="attack_mode">Attack mode</SelectItem>
+                <SelectItem value="all">{t('fire.everyRule')}</SelectItem>
+                <SelectItem value="attack_mode">{t('fire.attackMode')}</SelectItem>
                 {config && config.rules.length > 0 && (
                   <SelectGroup>
-                    <SelectLabel>Rules</SelectLabel>
+                    <SelectLabel>{t('fire.rules')}</SelectLabel>
                     {config.rules.map((r) => (
                       <SelectItem key={r.id} value={r.id}>
                         {r.name}
@@ -63,17 +68,17 @@ export function FirewallBlocked({ project, search }: { project: string; search: 
                 )}
                 {defaults && (
                   <SelectGroup>
-                    <SelectLabel>Default rules</SelectLabel>
+                    <SelectLabel>{t('fire.defaultRules')}</SelectLabel>
                     {DEFAULT_RULES.map((r) => (
                       <SelectItem key={r.log_id} value={r.log_id}>
-                        {r.name}
+                        {defaultRuleName(r, t)}
                       </SelectItem>
                     ))}
                   </SelectGroup>
                 )}
                 {config && config.ips.length > 0 && (
                   <SelectGroup>
-                    <SelectLabel>IP blocks</SelectLabel>
+                    <SelectLabel>{t('fire.ipBlocks')}</SelectLabel>
                     {config.ips.map((x) => (
                       <SelectItem key={x.id} value={x.id}>
                         {x.ip}
@@ -91,11 +96,11 @@ export function FirewallBlocked({ project, search }: { project: string; search: 
 
       <Panel className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b px-5 py-3">
-          <Segmented label="Which answers" value={search.action ?? 'all'} onChange={(v) => go({ action: v === 'all' ? undefined : v })} options={ACTION_OPTIONS} className="max-w-full overflow-x-auto" />
+          <Segmented label={t('fire.whichAnswers')} value={search.action ?? 'all'} onChange={(v) => go({ action: v === 'all' ? undefined : v })} options={actionOptions} className="max-w-full overflow-x-auto" />
           {search.rule && (
             <button type="button" onClick={() => go({ rule: undefined })} className="inline-flex h-9 items-center gap-1 rounded-full border border-signal-line bg-signal-soft pr-1.5 pl-3.5 text-sm text-signal-ink">
               <span className="max-w-48 truncate">{chosen?.name ?? search.rule}</span>
-              <span className="flex size-6 items-center justify-center rounded-full hover:bg-foreground/10" aria-label="Every rule">
+              <span className="flex size-6 items-center justify-center rounded-full hover:bg-foreground/10" aria-label={t('fire.everyRule')}>
                 <X className="size-3.5" />
               </span>
             </button>
@@ -105,7 +110,7 @@ export function FirewallBlocked({ project, search }: { project: string; search: 
         {list.isError ? (
           <Unavailable error={list.error} />
         ) : !list.data ? (
-          <div aria-busy="true" aria-label="Loading">
+          <div aria-busy="true" aria-label={t('fire.loading')}>
             {Array.from({ length: 8 }, (_, i) => (
               <div key={i} className="flex items-center gap-4 border-b px-5 py-3.5 last:border-0">
                 <Bone className="w-28" />
@@ -117,29 +122,31 @@ export function FirewallBlocked({ project, search }: { project: string; search: 
           </div>
         ) : rows.length === 0 ? (
           <div className="px-5 py-14 text-center">
-            <p className="text-sm font-medium">Nothing {search.action ? ACTION_META[search.action].label.toLowerCase() : 'answered by the firewall'} in the {FW_RANGES[range].label.toLowerCase()}</p>
-            <p className="mt-1 text-sm text-muted-foreground">{search.action || search.rule ? 'Choose another action or rule, or a longer window.' : 'Every request went on to your deployment.'}</p>
+            <p className="text-sm font-medium">{search.action
+                ? t('fire.noActionInRange', { action: t(ACTION_META[search.action].label), range: t(FW_RANGES[range].label) })
+                : t('fire.noBlockedInRange', { range: t(FW_RANGES[range].label) })}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{search.action || search.rule ? t('fire.tryOtherFilters') : t('fire.allRequestsPassed')}</p>
           </div>
         ) : (
           <>
             <div className="hidden grid-cols-[150px_minmax(0,150px)_minmax(0,1fr)_120px_minmax(0,170px)_44px_16px] gap-x-4 border-b px-5 py-2 text-xs font-medium text-muted-foreground lg:grid">
-              <span>Time (UTC)</span>
-              <span>Client</span>
-              <span>Request</span>
-              <span>Action</span>
-              <span>Rule</span>
-              <span className="text-right">Status</span>
+              <span>{t('fire.timeUtc')}</span>
+              <span>{t('fire.client')}</span>
+              <span>{t('fire.request')}</span>
+              <span>{t('fire.action')}</span>
+              <span>{t('fire.rule')}</span>
+              <span className="text-right">{t('fire.status')}</span>
               <span />
             </div>
             <ol>
               {rows.map((e) => (
-                <EventRow key={e.id} project={project} e={e} now={now} rule={ruleLabel(config, e.rule)} />
+                <EventRow key={e.id} project={project} e={e} now={now} rule={ruleLabel(config, e.rule, t)} />
               ))}
             </ol>
             {list.hasNextPage && (
               <div className="flex justify-center border-t p-3">
                 <Button size="sm" variant="outline" disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
-                  {list.isFetchingNextPage ? 'Loading…' : 'Load more'}
+                  {list.isFetchingNextPage ? t('fire.loadingEllipsis') : t('common.more')}
                 </Button>
               </div>
             )}
@@ -151,6 +158,7 @@ export function FirewallBlocked({ project, search }: { project: string; search: 
 }
 
 function EventRow({ project, e, now, rule }: { project: string; e: FwEvent; now: number; rule: ReturnType<typeof ruleLabel> }) {
+  const { t, i18n } = useTranslation()
   return (
     <li className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 border-b px-5 py-3 text-sm transition-colors last:border-0 hover:bg-muted/50 lg:grid-cols-[150px_minmax(0,150px)_minmax(0,1fr)_120px_minmax(0,170px)_44px_16px]">
       <span className="min-w-0">
@@ -159,11 +167,11 @@ function EventRow({ project, e, now, rule }: { project: string; e: FwEvent; now:
           params={{ project }}
           search={{ request: e.id, at: e.time }}
           className="tnum font-mono text-xs whitespace-nowrap after:absolute after:inset-0"
-          title={`${dateTime(e.time)}. Open in the logs`}
+          title={t('fire.openInLogs', { time: dateTime(e.time, i18n.language) })}
         >
-          {day(e.time)}, {clock(e.time)}
+          {dateTime(e.time, i18n.language)}
         </Link>
-        <span className="ml-2 text-xs whitespace-nowrap text-subtle lg:hidden">{ago(e.time, now)}</span>
+        <span className="ml-2 text-xs whitespace-nowrap text-subtle lg:hidden">{ago(e.time, now, i18n.language)}</span>
       </span>
       <span className="justify-self-end lg:hidden">
         <ActionTag action={e.action} />
@@ -183,7 +191,7 @@ function EventRow({ project, e, now, rule }: { project: string; e: FwEvent; now:
         <span className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-subtle">
           <span className="max-w-[45%] shrink-0 truncate">{e.host}</span>
           {e.ja4 && (
-            <span className="min-w-0 truncate font-mono" title={`The client's TLS fingerprint (JA4): ${e.ja4}`}>
+            <span className="min-w-0 truncate font-mono" title={t('fire.ja4Tooltip', { fingerprint: e.ja4 })}>
               JA4 {e.ja4}
             </span>
           )}
@@ -196,7 +204,7 @@ function EventRow({ project, e, now, rule }: { project: string; e: FwEvent; now:
         <span className={cn('truncate text-foreground', rule.kind === 'unknown' && 'font-mono')} title={e.rule}>
           {rule.ip ? rule.ip.ip : rule.name}
         </span>
-        {rule.kind === 'ip' && <Tag className="h-5 shrink-0 px-1.5 text-2xs">IP block</Tag>}
+        {rule.kind === 'ip' && <Tag className="h-5 shrink-0 px-1.5 text-2xs">{t('fire.ipBlock')}</Tag>}
         <span className="tnum ml-auto font-mono text-muted-foreground lg:hidden">{e.status}</span>
       </span>
       <span className={cn('tnum hidden text-right font-mono text-xs lg:block', e.status >= 400 ? 'text-warning' : 'text-foreground')}>{e.status || '—'}</span>

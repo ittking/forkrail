@@ -1,8 +1,13 @@
+import { Trans, useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '#/lib/react-query'
 import { Check, Loader2, SquareTerminal, X } from 'lucide-react'
 
+import type { Locale } from '#/i18n/detect'
+import createMessages from '#/i18n/modules/create.json'
+import { localizeError } from '#/i18n/errors'
 import { Logo } from '#/components/common'
 import { Button } from '#/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '#/components/ui/card'
@@ -19,18 +24,18 @@ type Search = { code?: string }
  * not signed in passes through GitHub first and lands back here.
  */
 export const Route = createFileRoute('/cli/login')({
-  head: () => ({ meta: [{ title: 'Sign in a terminal – forkrail' }] }),
+  head: ({ matches }) => ({ meta: [{ title: createMessages.cliPageTitle[(matches[0]?.loaderData as { locale?: Locale } | undefined)?.locale === 'zh-CN' ? 1 : 0] }] }),
   validateSearch: (search: Record<string, unknown>): Search => ({ code: typeof search.code === 'string' ? search.code.slice(0, 40) : undefined }),
   component: CliLogin,
 })
 
-const ROLE = { owner: 'an owner', member: 'a member', developer: 'a developer', viewer: 'a viewer' }
+const ROLE = { owner: 'create.roleOwner', member: 'create.roleMember', developer: 'create.roleDeveloper', viewer: 'create.roleViewer' } as const
 const CAN = {
-  owner: 'deploy, promote and roll back any project',
-  member: 'deploy, promote and roll back any project',
-  developer: 'deploy previews of any project, and read its deployments and logs. It can’t deploy to production, promote or roll back',
-  viewer: 'list projects and deployments, and read build logs. It can’t deploy',
-}
+  owner: 'create.cliCanDeploy',
+  member: 'create.cliCanDeploy',
+  developer: 'create.cliCanPreview',
+  viewer: 'create.cliCanRead',
+} as const
 
 function Shell({ title, description, children }: { title: string; description?: React.ReactNode; children?: React.ReactNode }) {
   return (
@@ -49,13 +54,14 @@ function Shell({ title, description, children }: { title: string; description?: 
 
 /** No code in the address: type the one the terminal shows. */
 function AskCode({ wrong }: { wrong?: boolean }) {
+  const { t } = useTranslation()
   const navigate = Route.useNavigate()
   const [typed, setTyped] = useState('')
   return (
-    <Shell title="Sign in a terminal" description="Run forkrail login in a terminal, then type the code it shows.">
+    <Shell title={t('create.cliTitle')} description={t('create.cliGetCode')}>
       {wrong && (
         <p role="alert" className="rounded-lg bg-error-soft px-3 py-2.5 text-sm text-foreground ring-1 ring-error/25">
-          No login is waiting with that code. Codes last ten minutes and work once: run <code className="font-mono">forkrail login</code> again.
+          <Trans i18nKey="create.cliCodeInvalid" components={{ command: <code className="font-mono" /> }} />
         </p>
       )}
       <form
@@ -65,9 +71,9 @@ function AskCode({ wrong }: { wrong?: boolean }) {
           if (typed.trim()) void navigate({ search: { code: typed.trim() } })
         }}
       >
-        <Input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="BCDF-GHJK" aria-label="The code your terminal shows" className="font-mono tracking-widest uppercase" maxLength={12} />
+        <Input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="BCDF-GHJK" aria-label={t('create.cliCodeLabel')} className="font-mono tracking-widest uppercase" maxLength={12} />
         <Button type="submit" disabled={!typed.trim()}>
-          Continue
+          {t('create.continue')}
         </Button>
       </form>
     </Shell>
@@ -80,7 +86,14 @@ function CliLogin() {
   return <Decide code={code} />
 }
 
+function loginError(message: string, t: TFunction, language: string) {
+  if (message === "This dashboard is running without sign-in, so there's no account for a terminal to sign in as.") return t('create.cliNoAccount')
+  if (message === 'That code isn’t waiting any more. Run `forkrail login` again.') return t('create.cliExpired')
+  return localizeError(message, language)
+}
+
 function Decide({ code }: { code: string }) {
+  const { t, i18n } = useTranslation()
   const client = useQueryClient()
   const { data, isPending, error } = useQuery(q.cliLogin(code))
   const armed = useArmed()
@@ -90,32 +103,28 @@ function Decide({ code }: { code: string }) {
 
   if (isPending) {
     return (
-      <Shell title="Sign in a terminal">
+      <Shell title={t('create.cliTitle')}>
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" /> Looking for that login…
+          <Loader2 className="size-4 animate-spin" /> {t('create.cliLooking')}
         </p>
       </Shell>
     )
   }
-  if (error) return <Shell title="Sign in a terminal" description={error.message} />
+  if (error) return <Shell title={t('create.cliTitle')} description={loginError(error.message, t, i18n.language)} />
 
   const login = data.login
   const state = done ?? (login?.state === 'approved' ? 'yes' : login?.state === 'denied' ? 'no' : null)
   if (state === 'yes') {
     return (
-      <Shell title="The terminal is signed in" description="Go back to it: forkrail is ready there. You can close this tab.">
+      <Shell title={t('create.cliSignedIn')} description={t('create.cliSignedInInfo')}>
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <Check className="size-4 text-success" />
-          It’s listed under{' '}
-          <Link to="/account" className="text-foreground underline underline-offset-4">
-            Account
-          </Link>
-          , where you can sign it out.
+          <Trans i18nKey="create.cliAccountHint" components={{ account: <Link to="/account" className="text-foreground underline underline-offset-4" /> }} />
         </p>
       </Shell>
     )
   }
-  if (state === 'no') return <Shell title="Refused" description="That terminal wasn’t signed in. You can close this tab." />
+  if (state === 'no') return <Shell title={t('create.refused')} description={t('create.cliDenied')} />
   if (!login) return <AskCode wrong />
 
   const decide = async (approve: boolean) => {
@@ -133,7 +142,7 @@ function Decide({ code }: { code: string }) {
   }
 
   return (
-    <Shell title="Sign in this terminal?" description="A terminal ran forkrail login and is waiting for your answer.">
+    <Shell title={t('create.cliAllowTitle')} description={t('create.cliAllowInfo')}>
       <div className="rounded-xl bg-muted/60 px-4 py-3.5 ring-1 ring-border">
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <SquareTerminal className="size-4" />
@@ -145,22 +154,21 @@ function Decide({ code }: { code: string }) {
         </p>
       </div>
       <p className="text-sm text-muted-foreground">
-        Say yes only if <b className="font-medium text-foreground">your own terminal</b> shows this code. It will act as <b className="font-medium text-foreground">@{login.as}</b>, {ROLE[login.role]} of this team: it can{' '}
-        {CAN[login.role]}. You can sign it out under Account at any time.
+        <Trans i18nKey="create.cliPermission" components={{ terminal: <b className="font-medium text-foreground" />, account: <b className="font-medium text-foreground" /> }} values={{ account: `@${login.as}`, role: t(ROLE[login.role]), permissions: t(CAN[login.role]) }} />
       </p>
       {failed && (
         <p role="alert" className="rounded-lg bg-error-soft px-3 py-2.5 text-sm text-foreground ring-1 ring-error/25">
-          {failed}
+          {loginError(failed, t, i18n.language)}
         </p>
       )}
       <div className="flex gap-2">
         <Button className="flex-1" disabled={busy !== null || !armed} onClick={() => decide(true)}>
           {busy === 'yes' ? <Loader2 className="animate-spin" /> : <Check />}
-          Yes, sign it in
+          {t('create.cliYes')}
         </Button>
         <Button variant="outline" disabled={busy !== null} onClick={() => decide(false)}>
           {busy === 'no' ? <Loader2 className="animate-spin" /> : <X />}
-          No
+          {t('create.no')}
         </Button>
       </div>
     </Shell>

@@ -1,10 +1,11 @@
+import { useTranslation } from 'react-i18next'
 import { Info } from 'lucide-react'
 import { useState } from 'react'
 import { keepPreviousData, useQuery, useSuspenseQuery } from '#/lib/react-query'
 
 import { q } from '#/lib/api'
 import type { Range } from '#/lib/data/types'
-import { compact, ms, msFrom0, num, pct, rate } from '#/lib/format'
+import { compactFor, ms, msFrom0, num, pct, rate } from '#/lib/format'
 import { MW_RESULTS, MW_WORDS } from '#/lib/observability'
 import { cn } from '#/lib/utils'
 import { Legend, Lines, StackedColumns } from './charts'
@@ -22,6 +23,8 @@ const LATENCY_SERIES = [
  * failed, how long it took, and by path.
  */
 export function MiddlewareTab({ project, range }: { project?: string; range: Range }) {
+  const { t, i18n } = useTranslation()
+  const compact = (value: number) => compactFor(value, i18n.language)
   // The first window's numbers come with the page (drawn on the server as they hydrate); a later window's load with the last ones shown.
   const [first] = useState(range)
   useSuspenseQuery(q.middlewareStats(project, first))
@@ -33,44 +36,44 @@ export function MiddlewareTab({ project, range }: { project?: string; range: Ran
     return (
       <Panel className="flex items-start gap-2.5 px-5 py-6 text-sm text-muted-foreground">
         <Info className="mt-0.5 size-4 shrink-0" />
-        This install's request log doesn't record what the middleware did yet. It does once its analytics store is updated.
+        {t('observe.middlewareNotRecorded')}
       </Panel>
     )
   }
-  const t = m.totals
-  if (!t.requests) return <ObsEmpty>No middleware ran in this window. A Next.js app's middleware shows here once requests match it.</ObsEmpty>
-  const shown = MW_RESULTS.filter((k) => t.results[k] > 0)
-  const series = shown.map((k) => ({ key: k, label: MW_WORDS[k].label, color: MW_WORDS[k].color }))
-  const share = (n: number) => pct(shareOf(n, t.requests), 1)
+  const totals = m.totals
+  if (!totals.requests) return <ObsEmpty>{t('observe.noMiddleware')}</ObsEmpty>
+  const shown = MW_RESULTS.filter((k) => totals.results[k] > 0)
+  const series = shown.map((k) => ({ key: k, label: t(`observe.middlewareResult_${k}`), color: MW_WORDS[k].color }))
+  const share = (n: number) => pct(shareOf(n, totals.requests), 1)
   return (
     <div className={cn('flex flex-col gap-4 transition-opacity', isFetching && 'opacity-80')}>
       <StatStrip
         items={[
-          { label: 'Requests', value: compact(t.requests), sub: 'the middleware ran for' },
-          { label: MW_WORDS.next.label, value: share(t.results.next), sub: MW_WORDS.next.about, color: MW_WORDS.next.color },
-          { label: 'Rewrites', value: share(t.results.rewrite + t.results.external), sub: `${num(t.results.rewrite + t.results.external)} requests`, color: MW_WORDS.rewrite.color },
-          { label: 'Redirects', value: share(t.results.redirect), sub: `${num(t.results.redirect)} requests`, color: MW_WORDS.redirect.color },
-          { label: 'Failed', value: rate(shareOf(t.results.failed, t.requests)), sub: `${num(t.results.failed)} requests`, tone: shareOf(t.results.failed, t.requests) >= 1 ? 'error' : undefined },
-          { label: 'Time in middleware', value: ms(t.p50Ms), sub: `p50 · p95 ${ms(t.p95Ms)}` },
+          { label: t('observe.requests'), value: compact(totals.requests), sub: t('observe.middlewareRanFor') },
+          { label: t('observe.middlewareResult_next'), value: share(totals.results.next), sub: t('observe.middlewareContinuedHint'), color: MW_WORDS.next.color },
+          { label: t('observe.rewrites'), value: share(totals.results.rewrite + totals.results.external), sub: t('observe.requestCount', { count: totals.results.rewrite + totals.results.external, shown: num(totals.results.rewrite + totals.results.external) }), color: MW_WORDS.rewrite.color },
+          { label: t('observe.redirects'), value: share(totals.results.redirect), sub: t('observe.requestCount', { count: totals.results.redirect, shown: num(totals.results.redirect) }), color: MW_WORDS.redirect.color },
+          { label: t('observe.failed'), value: rate(shareOf(totals.results.failed, totals.requests)), sub: t('observe.requestCount', { count: totals.results.failed, shown: num(totals.results.failed) }), tone: shareOf(totals.results.failed, totals.requests) >= 1 ? 'error' : undefined },
+          { label: t('observe.middlewareTime'), value: ms(totals.p50Ms), sub: `p50 · p95 ${ms(totals.p95Ms)}` },
         ]}
       />
       <div className="grid gap-4 lg:grid-cols-2">
-        <ChartCard title="What the middleware did" legend={<Legend series={series} />}>
-          <StackedColumns points={m.series.map((p) => ({ t: p.t, values: shown.map((k) => p.results[k]) }))} series={series} bucketMs={m.bucketMs} height={200} />
+        <ChartCard title={t('observe.middlewareOutcomes')} legend={<Legend series={series} />}>
+          <StackedColumns format={compact} unit={t('observe.requestUnit')} points={m.series.map((p) => ({ t: p.t, values: shown.map((k) => p.results[k]) }))} series={series} bucketMs={m.bucketMs} height={200} />
         </ChartCard>
-        <ChartCard title="Time in middleware" description="Before the page or route ran" legend={<Legend series={LATENCY_SERIES} />}>
-          <Lines points={m.series.map((p) => ({ t: p.t, values: [p.p50, p.p95] }))} series={LATENCY_SERIES} bucketMs={m.bucketMs} format={msFrom0} label="Middleware time p50 and p95" height={200} />
+        <ChartCard title={t('observe.middlewareTime')} description={t('observe.beforePageOrRoute')} legend={<Legend series={LATENCY_SERIES} />}>
+          <Lines points={m.series.map((p) => ({ t: p.t, values: [p.p50, p.p95] }))} series={LATENCY_SERIES} bucketMs={m.bucketMs} format={msFrom0} label={t('observe.middlewarePercentiles')} height={200} />
         </ChartCard>
       </div>
       <TablePanel
-        title={project ? 'Paths' : 'Projects'}
-        description={project ? 'Busiest first, with what the middleware did with most of each' : 'Busiest first'}
+        title={project ? t('observe.paths') : t('nav.projects')}
+        description={project ? t('observe.middlewareBusiest') : t('observe.busiestFirst')}
         head={
           <>
-            <th className={TH}>{project ? 'Path' : 'Project'}</th>
-            <th className={TH}>Requests</th>
-            <th className={TH}>Mostly</th>
-            <th className={TH}>Failed</th>
+            <th className={TH}>{project ? t('observe.path') : t('projects.project')}</th>
+            <th className={TH}>{t('observe.requests')}</th>
+            <th className={TH}>{t('observe.mostly')}</th>
+            <th className={TH}>{t('observe.failed')}</th>
             <th className={TH}>p95</th>
           </>
         }
@@ -86,7 +89,7 @@ export function MiddlewareTab({ project, range }: { project?: string; range: Ran
             <td className={TD}>
               <span className="inline-flex items-center gap-1.5">
                 <span className="size-2 rounded-[2px]" style={{ background: MW_WORDS[p.result].color }} />
-                {MW_WORDS[p.result].label}
+                {t(`observe.middlewareResult_${p.result}`)}
               </span>
             </td>
             <td className={cn(TD, p.failed > 0 && 'font-medium text-error')}>{p.failed ? num(p.failed) : '—'}</td>

@@ -1,8 +1,9 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, useMatches } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 
 import { Page, Panel } from '#/components/common'
 import { projectTitle } from '#/components/project-name'
-import { SCHEDULES_DESCRIPTION, SchedulesView } from '#/components/schedules-view'
+import { initialWorkflowTitle, SchedulesView, useWorkflowPageTitle } from '#/components/schedules-view'
 import { q } from '#/lib/api'
 import { PageSkeleton, PanelSkeleton, StatsSkeleton } from '#/components/skeletons'
 
@@ -12,13 +13,16 @@ export const Route = createFileRoute('/_app/projects/$project/schedules/')({
     void context.queryClient.prefetchQuery(q.scheduleLast(params.project))
     void context.queryClient.prefetchQuery(q.env(params.project))
   },
-  head: ({ params, matches }) => ({ meta: [{ title: `Schedules – ${projectTitle(matches, params.project)} – forkrail` }] }),
+  head: ({ matches, params }) => ({ meta: [{ title: `${initialWorkflowTitle(matches, 'nav.schedules')} – ${projectTitle(matches, params.project)} – forkrail` }] }),
   pendingComponent: SchedulesPending,
   component: ProjectSchedules,
 })
 
 function ProjectSchedules() {
+  const { t } = useTranslation()
   const { project } = Route.useParams()
+  const projectName = projectTitle(useMatches(), project)
+  useWorkflowPageTitle(`${t('nav.schedules')} – ${projectName} – forkrail`)
   return (
     <Page>
       <SchedulesView project={project} />
@@ -27,8 +31,9 @@ function ProjectSchedules() {
 }
 
 function SchedulesPending() {
+  const { t } = useTranslation()
   return (
-    <PageSkeleton title="Schedules" description={SCHEDULES_DESCRIPTION}>
+    <PageSkeleton title={t('nav.schedules')} description={t('workflow.schedulesDescription')}>
       <Panel className="mb-4 p-5">
         <StatsSkeleton />
       </Panel>

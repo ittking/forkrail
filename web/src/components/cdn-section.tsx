@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 /*
  * A project's CDN section: one entry in the sidebar, four tabs. Overview
  * follows the window's requests to where each ended (a copy at the edge, the
@@ -17,7 +19,7 @@ import { keepPreviousData, useQuery } from '#/lib/react-query'
 import { ArrowRight, ArrowUpRight, Info } from 'lucide-react'
 
 import { q } from '#/lib/api'
-import { type CdnOverview, type CdnTotals, type NotCached, type PathStep, EDGE_PLACES, change, edgeName, placeName, share } from '#/lib/cdn'
+import { type CdnOverview, type CdnTotals, type NotCached, type PathStep, EDGE_PLACES, change, placeName, share } from '#/lib/cdn'
 import type { Range } from '#/lib/data/types'
 import { compact, bytes, ms, num } from '#/lib/format'
 import type { CacheStore } from '#/lib/next'
@@ -34,10 +36,10 @@ import { useObsRange } from './observability-tabs'
 import { ChartSkeleton, PanelSkeleton } from './skeletons'
 
 const TABS = [
-  { to: '/projects/$project/cdn', label: 'Overview', exact: true },
-  { to: '/projects/$project/cdn/caches', label: 'Cache', exact: false },
-  { to: '/projects/$project/cdn/redirects', label: 'Redirects', exact: false },
-  { to: '/projects/$project/cdn/rules', label: 'Routing rules', exact: false },
+  { to: '/projects/$project/cdn', label: "nav.overview", exact: true },
+  { to: '/projects/$project/cdn/caches', label: "nav.cache", exact: false },
+  { to: '/projects/$project/cdn/redirects', label: "nav.redirects", exact: false },
+  { to: '/projects/$project/cdn/rules', label: "routing.routingRules", exact: false },
 ] as const
 
 const TAB = cn(
@@ -48,15 +50,16 @@ const TAB = cn(
 
 /** The section's tabs, as links that keep the window, and on Overview and Cache the window at the row's end. */
 export function CdnTabs({ project }: { project: string }) {
+  const { t } = useTranslation()
   const range = useObsRange()
   const search = range === '24h' ? {} : { range }
   const ranged = useLocation({ select: (l) => /\/cdn(\/caches)?\/?$/.test(l.pathname) })
   return (
     <div className="mb-4 flex items-center gap-3 border-b">
-      <nav aria-label={say('CDN', 'Cache and routing')} className="scroll-thin -ml-1 flex min-w-0 flex-1 gap-0.5 overflow-x-auto pl-1">
-        {TABS.map((t) => (
-          <Link key={t.to} to={t.to} params={{ project }} search={search} activeOptions={{ exact: t.exact, includeSearch: false }} className={TAB}>
-            {t.label}
+      <nav aria-label={say(t('nav.cdn'), t('nav.cacheRouting'))} className="scroll-thin -ml-1 flex min-w-0 flex-1 gap-0.5 overflow-x-auto pl-1">
+        {TABS.map((tab) => (
+          <Link key={tab.to} to={tab.to} params={{ project }} search={search} activeOptions={{ exact: tab.exact, includeSearch: false }} className={TAB}>
+            {t(tab.label)}
           </Link>
         ))}
       </nav>
@@ -67,6 +70,7 @@ export function CdnTabs({ project }: { project: string }) {
 
 /** The window the numbers cover. */
 function Window() {
+  const { t } = useTranslation()
   const range = useObsRange()
   const navigate = useNavigate()
   const choose = (v: string) => {
@@ -76,13 +80,13 @@ function Window() {
   return (
     <div className="shrink-0 pb-1">
       <Select value={range} onValueChange={choose}>
-        <SelectTrigger size="sm" className="w-36" aria-label="Window">
+        <SelectTrigger size="sm" className="w-36" aria-label={t('routing.window')}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           {OBS_RANGES.map((r) => (
             <SelectItem key={r.value} value={r.value}>
-              {r.label}
+              {t(`routing.window-${r.value}`, { defaultValue: r.label })}
             </SelectItem>
           ))}
         </SelectContent>
@@ -100,6 +104,7 @@ const pct1 = (n: number) => `${n.toFixed(1)}%`
  * way. `points`: a rate's change in points, not in percent of itself.
  */
 function Change({ now, before, good, points }: { now: number; before: number | null | undefined; good: 'up' | 'down'; points?: boolean }) {
+  const { t } = useTranslation()
   const d = points ? (before == null ? null : now - before) : change(now, before)
   if (d == null || !Number.isFinite(d)) return null
   const flat = Math.abs(d) < 0.05
@@ -110,7 +115,7 @@ function Change({ now, before, good, points }: { now: number; before: number | n
         'tnum inline-flex h-5 items-center rounded-md px-1.5 text-2xs font-medium',
         better === null ? 'bg-muted text-muted-foreground' : better ? 'bg-success-soft text-success' : 'bg-error-soft text-error',
       )}
-      title="Against the window before"
+      title={t('routing.changeAgainstPrevious')}
     >
       {flat ? '0%' : `${d > 0 ? '+' : ''}${Math.abs(d) >= 100 ? Math.round(d) : d.toFixed(1)}%`}
     </span>
@@ -126,28 +131,28 @@ type CdnLink = '/projects/$project/cdn/caches' | '/projects/$project/cdn/redirec
 
 /** Each place a request can end, in the order a request meets them. */
 const STEPS: Record<PathStep, { label: string; color: string; to?: CdnLink }> = {
-  edge: { label: 'Edge cache', color: 'var(--series)', to: '/projects/$project/cdn/caches' },
-  firewall: { label: 'Firewall', color: 'var(--tint-rose)', to: '/projects/$project/firewall' },
-  rules: { label: 'Redirects and rules', color: 'var(--chart-3)', to: '/projects/$project/cdn/redirects' },
-  files: { label: 'Files', color: 'var(--tint-blue)' },
-  server: { label: 'Server cache', color: 'var(--tint-teal)', to: '/projects/$project/cdn/caches' },
-  app: { label: 'Your app', color: 'var(--warning)', to: '/projects/$project/observability' },
-  other: { label: 'Other', color: 'var(--baseline)' },
+  edge: { label: 'routing.edgeCache', color: 'var(--series)', to: '/projects/$project/cdn/caches' },
+  firewall: { label: "nav.firewall", color: 'var(--tint-rose)', to: '/projects/$project/firewall' },
+  rules: { label: "routing.redirectsAndRules", color: 'var(--chart-3)', to: '/projects/$project/cdn/redirects' },
+  files: { label: "routing.files", color: 'var(--tint-blue)' },
+  server: { label: 'routing.serverCache', color: 'var(--tint-teal)', to: '/projects/$project/cdn/caches' },
+  app: { label: 'routing.yourApp', color: 'var(--warning)', to: '/projects/$project/observability' },
+  other: { label: "routing.other", color: 'var(--baseline)' },
 }
 
 const REASONS: Record<NotCached, string> = {
-  miss: 'First request or expired',
-  no_header: 'No cache header',
-  private: 'Private or no-store',
-  cookie: 'Sets a cookie',
-  visitor: 'Depends on the visitor',
-  method: 'Not GET or HEAD',
-  error: 'Error answer',
-  page: 'Page the server cache keeps',
-  tags: 'Has cache tags',
-  off: 'Edge cache off',
-  gone: 'Visitor left first',
-  unrecorded: 'Before recording began',
+  miss: "routing.noCacheExpired",
+  no_header: "routing.noCacheHeader",
+  private: "routing.noCachePrivate",
+  cookie: "routing.noCacheCookie",
+  visitor: "routing.noCacheVisitor",
+  method: "routing.noCacheMethod",
+  error: "routing.noCacheError",
+  page: "routing.noCachePage",
+  tags: "routing.noCacheTags",
+  off: "routing.noCacheOff",
+  gone: "routing.noCacheGone",
+  unrecorded: "routing.noCacheUnrecorded",
 }
 
 /**
@@ -161,17 +166,18 @@ function useCdn(project: string, range: Range) {
 }
 
 export function CdnOverviewView({ project, range }: { project: string; range: Range }) {
+  const { t } = useTranslation()
   const { data, isFetching } = useCdn(project, range)
   if (!data) return <OverviewSkeleton />
   const c = data.cdn
   if (!c) return <NotRecorded />
-  const t = c.totals
+  const totals = c.totals
   const b = c.before
   // Without an edge, the cache's card only where something could have been kept: a site of
   // files alone has nothing for it.
   const cached = c.edge || c.series.some((p) => p.hits + p.misses + p.bypasses > 0)
   const corner = (to: '/projects/$project/observability' | '/projects/$project/cdn/caches' | '/projects/$project/firewall') => (
-    <Link to={to} params={{ project }} search={to === '/projects/$project/firewall' ? {} : range === '24h' ? {} : { range }} className="text-muted-foreground hover:text-foreground" aria-label="See more">
+    <Link to={to} params={{ project }} search={to === '/projects/$project/firewall' ? {} : range === '24h' ? {} : { range }} className="text-muted-foreground hover:text-foreground" aria-label={t('routing.seeMore')}>
       <ArrowUpRight className="size-4" />
     </Link>
   )
@@ -180,33 +186,33 @@ export function CdnOverviewView({ project, range }: { project: string; range: Ra
       <RequestPath cdn={c} project={project} range={range} />
       {!onServer && <Regions cdn={c} project={project} />}
       <div className={cn('grid gap-3', cached ? 'lg:grid-cols-3' : 'lg:grid-cols-2')}>
-        <FigureCard title="Requests" to={corner('/projects/$project/observability')}>
-          <Figure label="Requests" value={compact(t.requests)} change={<Change now={t.requests} before={b?.requests} good="up" />} trend={c.series.map((p) => p.requests)} />
+        <FigureCard title={t('routing.requests')} to={corner('/projects/$project/observability')}>
+          <Figure label={t('routing.requests')} value={compact(totals.requests)} change={<Change now={totals.requests} before={b?.requests} good="up" />} trend={c.series.map((p) => p.requests)} />
           <Figure
-            label="Errors (5xx)"
-            value={pct1(errRate(t))}
-            change={<Change now={errRate(t)} before={b ? errRate(b) : null} good="down" points />}
+            label={t('routing.errors5xx')}
+            value={pct1(errRate(totals))}
+            change={<Change now={errRate(totals)} before={b ? errRate(b) : null} good="down" points />}
             trend={c.series.map((p) => share(p.errors, p.requests))}
             color="var(--error)"
           />
-          <Figure label="Firewall" value={compact(t.blocked)} change={<Change now={t.blocked} before={b?.blocked} good="down" />} trend={c.series.map((p) => p.blocked)} color="var(--tint-rose)" />
+          <Figure label={t('nav.firewall')} value={compact(totals.blocked)} change={<Change now={totals.blocked} before={b?.blocked} good="down" />} trend={c.series.map((p) => p.blocked)} color="var(--tint-rose)" />
         </FigureCard>
         {cached && (
-          <FigureCard title={c.edge ? 'Edge cache' : 'Server cache'} to={corner('/projects/$project/cdn/caches')}>
-            <Figure label="Hit rate" value={pct1(hitRate(t))} change={<Change now={hitRate(t)} before={b ? hitRate(b) : null} good="up" points />} trend={c.series.map((p) => share(p.hits, p.hits + p.misses + p.bypasses))} />
+          <FigureCard title={c.edge ? t('routing.edgeCache') : t('routing.serverCache')} to={corner('/projects/$project/cdn/caches')}>
+            <Figure label={t('routing.hitRate')} value={pct1(hitRate(totals))} change={<Change now={hitRate(totals)} before={b ? hitRate(b) : null} good="up" points />} trend={c.series.map((p) => share(p.hits, p.hits + p.misses + p.bypasses))} />
             {c.split ? (
               <>
-                <Figure label="Misses" value={compact(t.misses)} change={<Change now={t.misses} before={c.beforeSplit ? b?.misses : null} good="down" />} trend={c.series.map((p) => p.misses)} color="var(--warning)" />
-                <Figure label="Bypasses" value={compact(t.bypasses)} change={<Change now={t.bypasses} before={c.beforeSplit ? b?.bypasses : null} good="down" />} trend={c.series.map((p) => p.bypasses)} color="var(--baseline)" />
+                <Figure label={t('routing.misses')} value={compact(totals.misses)} change={<Change now={totals.misses} before={c.beforeSplit ? b?.misses : null} good="down" />} trend={c.series.map((p) => p.misses)} color="var(--warning)" />
+                <Figure label={t('routing.bypasses')} value={compact(totals.bypasses)} change={<Change now={totals.bypasses} before={c.beforeSplit ? b?.bypasses : null} good="down" />} trend={c.series.map((p) => p.bypasses)} color="var(--baseline)" />
               </>
             ) : (
               // Where misses and bypasses aren't told apart, the hits and the rest.
               <>
-                <Figure label="Hits" value={compact(t.hits)} change={<Change now={t.hits} before={b?.hits} good="up" />} trend={c.series.map((p) => p.hits)} />
+                <Figure label={t('routing.hits')} value={compact(totals.hits)} change={<Change now={totals.hits} before={b?.hits} good="up" />} trend={c.series.map((p) => p.hits)} />
                 <Figure
-                  label="Not cached"
-                  value={compact(t.misses + t.bypasses)}
-                  change={<Change now={t.misses + t.bypasses} before={b ? b.misses + b.bypasses : null} good="down" />}
+                  label={t('routing.notCached')}
+                  value={compact(totals.misses + totals.bypasses)}
+                  change={<Change now={totals.misses + totals.bypasses} before={b ? b.misses + b.bypasses : null} good="down" />}
                   trend={c.series.map((p) => p.misses + p.bypasses)}
                   color="var(--warning)"
                 />
@@ -214,10 +220,10 @@ export function CdnOverviewView({ project, range }: { project: string; range: Ra
             )}
           </FigureCard>
         )}
-        <FigureCard title="Time to first byte (p90)">
-          <Figure label="All" value={t.ttfbP90 == null ? '—' : ms(t.ttfbP90)} change={t.ttfbP90 != null && <Change now={t.ttfbP90} before={b?.ttfbP90} good="down" />} trend={c.series.map((p) => p.ttfbP90 ?? 0)} />
-          <Figure label="Cached" value={t.ttfbCachedP90 == null ? '—' : ms(t.ttfbCachedP90)} change={t.ttfbCachedP90 != null && <Change now={t.ttfbCachedP90} before={b?.ttfbCachedP90} good="down" />} trend={c.series.map((p) => p.ttfbCachedP90 ?? 0)} color="var(--tint-teal)" />
-          <Figure label="Not cached" value={t.ttfbFreshP90 == null ? '—' : ms(t.ttfbFreshP90)} change={t.ttfbFreshP90 != null && <Change now={t.ttfbFreshP90} before={b?.ttfbFreshP90} good="down" />} trend={c.series.map((p) => p.ttfbFreshP90 ?? 0)} color="var(--warning)" />
+        <FigureCard title={t('routing.timeFirstByte')}>
+          <Figure label={t('routing.all')} value={totals.ttfbP90 == null ? '—' : ms(totals.ttfbP90)} change={totals.ttfbP90 != null && <Change now={totals.ttfbP90} before={b?.ttfbP90} good="down" />} trend={c.series.map((p) => p.ttfbP90 ?? 0)} />
+          <Figure label={t('routing.cached')} value={totals.ttfbCachedP90 == null ? '—' : ms(totals.ttfbCachedP90)} change={totals.ttfbCachedP90 != null && <Change now={totals.ttfbCachedP90} before={b?.ttfbCachedP90} good="down" />} trend={c.series.map((p) => p.ttfbCachedP90 ?? 0)} color="var(--tint-teal)" />
+          <Figure label={t('routing.notCached')} value={totals.ttfbFreshP90 == null ? '—' : ms(totals.ttfbFreshP90)} change={totals.ttfbFreshP90 != null && <Change now={totals.ttfbFreshP90} before={b?.ttfbFreshP90} good="down" />} trend={c.series.map((p) => p.ttfbFreshP90 ?? 0)} color="var(--warning)" />
         </FigureCard>
       </div>
       <NotCachedPanel cdn={c} />
@@ -227,6 +233,7 @@ export function CdnOverviewView({ project, range }: { project: string; range: Ra
 
 /** One figure of a card: its name, value and change on the left, its trend on the right. */
 function Figure({ label, value, change: moved, trend, color }: { label: string; value: ReactNode; change?: ReactNode; trend?: number[]; color?: string }) {
+  const { t } = useTranslation()
   return (
     <div className="grid grid-cols-[minmax(0,7rem)_1fr] items-center gap-3 px-4 py-2">
       <div className="min-w-0">
@@ -236,7 +243,7 @@ function Figure({ label, value, change: moved, trend, color }: { label: string; 
           {moved}
         </p>
       </div>
-      {trend ? <Sparkline values={trend} color={color} className="h-7" label={`${label} over the window`} /> : <span />}
+      {trend ? <Sparkline values={trend} color={color} className="h-7" label={t('routing.chartOverWindow', { label })} /> : <span />}
     </div>
   )
 }
@@ -256,7 +263,8 @@ function FigureCard({ title, to, children }: { title: string; to?: ReactNode; ch
 
 /** The window's requests by where each ended, and the share that never needed the app. */
 function RequestPath({ cdn, project, range }: { cdn: CdnOverview; project: string; range: Range }) {
-  const t = cdn.totals
+  const { t } = useTranslation()
+  const totals = cdn.totals
   const b = cdn.before
   const all = cdn.path.reduce((a, p) => a + p.requests, 0)
   const app = cdn.path.find((p) => p.step === 'app')
@@ -269,28 +277,28 @@ function RequestPath({ cdn, project, range }: { cdn: CdnOverview; project: strin
       <div className="flex flex-col gap-2.5 px-4 py-3">
         {/* The title, the figure the panel exists for, and the way to every step, on one line. */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <h2 className="title mr-2">Where requests ended</h2>
+          <h2 className="title mr-2">{t('routing.requestEnd')}</h2>
           {/* A static site answered at the edge says so; without an edge, what never needed an app. */}
           {app || !cdn.edge ? (
             <>
               <span className="display tnum text-xl leading-none">{pct1(without)}</span>
-              <span className="text-sm text-muted-foreground">served without your app</span>
+              <span className="text-sm text-muted-foreground">{t('routing.noAppNeeded')}</span>
               <Change now={without} before={withoutBefore} good="up" points />
             </>
           ) : (
             <>
-              <span className="display tnum text-xl leading-none">{pct1(hitRate(t))}</span>
-              <span className="text-sm text-muted-foreground">{say('answered at the edge', 'answered from the cache')}</span>
-              <Change now={hitRate(t)} before={b ? hitRate(b) : null} good="up" points />
+              <span className="display tnum text-xl leading-none">{pct1(hitRate(totals))}</span>
+              <span className="text-sm text-muted-foreground">{say(t('routing.edgeAnswered'), t('routing.cacheAnswered'))}</span>
+              <Change now={hitRate(totals)} before={b ? hitRate(b) : null} good="up" points />
             </>
           )}
           <Link to="/projects/$project/cdn/routing-order" params={{ project }} className={cn(sectionLink, 'ml-auto inline-flex items-center gap-1')}>
-            Routing order <ArrowRight className="size-3" />
+            {t('routing.routingOrder')} <ArrowRight className="size-3" />
           </Link>
         </div>
-        <div className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full" role="img" aria-label="Requests by where they ended">
+        <div className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full" role="img" aria-label={t('routing.requestEndGraphic')}>
           {cdn.path.map((p) => (
-            <span key={p.step} className="h-full first:rounded-l-full last:rounded-r-full" style={{ width: `${share(p.requests, all)}%`, minWidth: 3, background: STEPS[p.step].color }} title={`${STEPS[p.step].label}: ${pct1(share(p.requests, all))}`} />
+            <span key={p.step} className="h-full first:rounded-l-full last:rounded-r-full" style={{ width: `${share(p.requests, all)}%`, minWidth: 3, background: STEPS[p.step].color }} title={`${t(STEPS[p.step].label)}: ${pct1(share(p.requests, all))}`} />
           ))}
         </div>
         <ul className="flex flex-wrap gap-x-5 gap-y-1.5">
@@ -299,7 +307,7 @@ function RequestPath({ cdn, project, range }: { cdn: CdnOverview; project: strin
             const body = (
               <>
                 <span className="size-2 shrink-0 rounded-[2px]" style={{ background: s.color }} />
-                <span className="text-foreground">{s.label}</span>
+                <span className="text-foreground">{t(s.label)}</span>
                 <span className="tnum font-medium text-foreground">{pct1(share(p.requests, all))}</span>
                 <span className="tnum text-muted-foreground">{compact(p.requests)}</span>
               </>
@@ -324,6 +332,7 @@ function RequestPath({ cdn, project, range }: { cdn: CdnOverview; project: strin
 
 /** What the edge didn't answer from a copy: why, and the paths it happened to most. */
 function NotCachedPanel({ cdn }: { cdn: CdnOverview }) {
+  const { t } = useTranslation()
   const reasons = cdn.notCached
   const paths = cdn.notCachedPaths ?? []
   const all = (reasons ?? []).reduce((a, r) => a + r.requests, 0)
@@ -331,19 +340,19 @@ function NotCachedPanel({ cdn }: { cdn: CdnOverview }) {
   if (!reasons) return null
   return (
     <Panel className="min-w-0">
-      <PanelHeader title={say('Not cached at the edge', 'Not cached')} className="px-4 py-2" />
+      <PanelHeader title={say(t('routing.edgeNotCached'), t('routing.notCached'))} className="px-4 py-2" />
       {!reasons.length ? (
-        <p className="px-4 py-4 text-sm text-muted-foreground">Everything was cached.</p>
+        <p className="px-4 py-4 text-sm text-muted-foreground">{t('routing.fullyCached')}</p>
       ) : (
         <div className="grid gap-x-6 gap-y-3 px-1 py-2 lg:grid-cols-2">
           <div className="min-w-0">
-            <p className="mb-1.5 px-3 text-xs text-muted-foreground">Why</p>
-            <BarList dense items={reasons.map((r) => ({ key: r.reason, label: REASONS[r.reason], value: r.requests, extra: pct1(share(r.requests, all)) }))} />
+            <p className="mb-1.5 px-3 text-xs text-muted-foreground">{t('routing.why')}</p>
+            <BarList dense items={reasons.map((r) => ({ key: r.reason, label: t(REASONS[r.reason]), value: r.requests, extra: pct1(share(r.requests, all)) }))} />
           </div>
           {paths.length > 0 && (
             <div className="min-w-0">
-              <p className="mb-1.5 px-3 text-xs text-muted-foreground">Paths</p>
-              <BarList dense items={paths.map((p) => ({ key: p.path, label: <span className="font-mono text-xs">{p.path}</span>, value: p.requests, extra: REASONS[p.reason], title: p.path }))} />
+              <p className="mb-1.5 px-3 text-xs text-muted-foreground">{t('routing.paths')}</p>
+              <BarList dense items={paths.map((p) => ({ key: p.path, label: <span className="font-mono text-xs">{p.path}</span>, value: p.requests, extra: t(REASONS[p.reason]), title: p.path }))} />
             </div>
           )}
         </div>
@@ -353,11 +362,12 @@ function NotCachedPanel({ cdn }: { cdn: CdnOverview }) {
 }
 
 function NotRecorded() {
+  const { t } = useTranslation()
   return (
     <Panel>
       <p className="flex items-start gap-2.5 px-4 py-4 text-sm text-muted-foreground">
         <Info className="mt-0.5 size-4 shrink-0" />
-        {say('This install doesn’t record CDN numbers yet.', 'No numbers yet: they come with the first requests.')}
+        {say(t('routing.cdnNotRecorded'), t('routing.cdnNoRequests'))}
       </p>
     </Panel>
   )
@@ -390,7 +400,15 @@ function regionPlace(region: string) {
   return e ? { lat: e.lat, lon: e.lon } : null
 }
 
+function localizedPlace(city: string, country: string, t: TFunction) {
+  const slug = (name: string) => name.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '')
+  const cityLabel = t(`routing.city-${slug(city)}`, { defaultValue: city })
+  if (city === country) return cityLabel
+  return t('routing.placeName', { city: cityLabel, country: t(`routing.country-${slug(country)}`, { defaultValue: country }), defaultValue: placeName(city, country) })
+}
+
 function Regions({ cdn, project }: { cdn: CdnOverview; project: string }) {
+  const { t } = useTranslation()
   // Where the edge locations aren't recorded, the map shows the app's regions alone, and nothing without functions.
   const visitors = cdn.edges !== null
   const [chosen, setView] = useState<'edges' | 'functions'>('edges')
@@ -403,17 +421,17 @@ function Regions({ cdn, project }: { cdn: CdnOverview; project: string }) {
   const fns = [...cdn.functions, ...cdn.functionRegions.filter((r) => !cdn.functions.some((f) => f.region === r)).map((region) => ({ region, requests: 0 }))]
   const rows =
     view === 'edges'
-      ? edges.map((e) => ({ key: e.code, name: edgeName(e.code), code: null as string | null, share: share(e.requests, edgeTotal), cached: share(e.hits, e.requests) as number | null, place: EDGE_PLACES[e.code] ?? null }))
+      ? edges.map((e) => ({ key: e.code, name: EDGE_PLACES[e.code] ? localizedPlace(EDGE_PLACES[e.code].city, EDGE_PLACES[e.code].country, t) : e.code, code: null as string | null, share: share(e.requests, edgeTotal), cached: share(e.hits, e.requests) as number | null, place: EDGE_PLACES[e.code] ?? null }))
       : fns.map((f) => {
           const r = functionRegion(f.region)
-          return { key: f.region, name: r ? placeName(r.city, r.country) : f.region, code: r?.vercel ?? null, share: share(f.requests, fnTotal), cached: null, place: regionPlace(f.region) }
+          return { key: f.region, name: r ? localizedPlace(r.city, r.country, t) : f.region, code: r?.vercel ?? null, share: share(f.requests, fnTotal), cached: null, place: regionPlace(f.region) }
         })
   const shown = all ? rows : rows.slice(0, SHOWN)
   if (!visitors && !cdn.functions.length) return null
   const points = rows.filter((r) => r.place && r.share > 0).map((r) => ({ key: r.key, name: r.name, share: r.share, ...r.place! }))
   const changeRegions = (
     <Link to="/projects/$project/settings" params={{ project }} search={{ section: 'functions' }} className={cn(sectionLink, 'inline-flex items-center gap-1 text-xs')}>
-      Change regions <ArrowRight className="size-3" />
+      {t('routing.changeRegions')} <ArrowRight className="size-3" />
     </Link>
   )
   // The app's regions alone are a few at most: on one line above a map as wide as the panel.
@@ -421,7 +439,7 @@ function Regions({ cdn, project }: { cdn: CdnOverview; project: string }) {
     return (
       <Panel className="min-w-0 overflow-hidden">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b px-4 py-2">
-          <h2 className="title">Where your app ran</h2>
+          <h2 className="title">{t('routing.appRanWhere')}</h2>
           {rows.map((r) => (
             <span key={r.key} className="inline-flex items-center gap-1.5 text-sm">
               <span className="size-1.5 shrink-0 rounded-full" style={{ background: 'var(--series)' }} />
@@ -442,28 +460,28 @@ function Regions({ cdn, project }: { cdn: CdnOverview; project: string }) {
           {visitors ? (
             <Segmented
               className="h-8"
-              label="Which regions"
+              label={t('routing.whichRegions')}
               value={view}
               onChange={(v) => {
                 setView(v)
                 setAll(false)
               }}
               options={[
-                { value: 'edges', label: 'Visitors' },
-                { value: 'functions', label: 'Your app' },
+                { value: 'edges', label: t('routing.visitors') },
+                { value: 'functions', label: t('routing.yourApp') },
               ]}
             />
           ) : (
-            <h2 className="title flex h-8 items-center">Where your app ran</h2>
+            <h2 className="title flex h-8 items-center">{t('routing.appRanWhere')}</h2>
           )}
           {rows.length === 0 ? (
-            <p className="mt-3 text-sm text-muted-foreground">{view === 'edges' ? 'No requests in this window.' : 'This project has no functions.'}</p>
+            <p className="mt-3 text-sm text-muted-foreground">{view === 'edges' ? t('routing.noWindowRequests') : t('routing.noFunctions')}</p>
           ) : (
             <ul className="mt-2 flex flex-col">
               <li className="flex h-5 items-center gap-2.5 text-xs text-muted-foreground">
-                <span className="min-w-0 flex-1 pl-4">{view === 'edges' ? 'Location' : 'Region'}</span>
-                <span className="w-12 shrink-0 text-right">{view === 'edges' ? 'Share' : 'Runs'}</span>
-                {view === 'edges' && <span className="w-14 shrink-0 text-right">Cached</span>}
+                <span className="min-w-0 flex-1 pl-4">{view === 'edges' ? t('routing.location') : t('routing.region')}</span>
+                <span className="w-12 shrink-0 text-right">{view === 'edges' ? t('routing.share') : t('routing.runs')}</span>
+                {view === 'edges' && <span className="w-14 shrink-0 text-right">{t('routing.cached')}</span>}
               </li>
               {shown.map((r) => (
                 <li key={r.key} className="flex h-6 items-center gap-2.5 text-sm">
@@ -478,7 +496,7 @@ function Regions({ cdn, project }: { cdn: CdnOverview; project: string }) {
           )}
           {rows.length > SHOWN && (
             <button type="button" onClick={() => setAll((a) => !a)} className="mt-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
-              {all ? 'Show fewer' : `Show all ${rows.length}`}
+              {all ? t('routing.showFewer') : t('routing.showAll', { count: rows.length })}
             </button>
           )}
           {view === 'functions' && <p className="mt-2 text-muted-foreground">{changeRegions}</p>}
@@ -490,6 +508,7 @@ function Regions({ cdn, project }: { cdn: CdnOverview; project: string }) {
 }
 
 function RegionMap({ points, kind, wide }: { points: { key: string; name: string; share: number; lat: number; lon: number }[]; kind: 'edges' | 'functions'; wide?: boolean }) {
+  const { t } = useTranslation()
   const land = useMemo(() => landPath(), [])
   const most = Math.max(1, ...points.map((p) => p.share))
   const placed = points.map((p) => {
@@ -499,7 +518,7 @@ function RegionMap({ points, kind, wide }: { points: { key: string; name: string
   return (
     <div className={cn('flex min-w-0 items-center', wide ? 'px-4 py-1' : 'p-3')}>
       {/* As wide as the panel, the far north and south (past every region, above Stockholm and below Melbourne) are cut so it isn't taller than it needs. */}
-      <svg viewBox={`0 0 ${MAP.width} ${MAP_HEIGHT}`} preserveAspectRatio={wide ? 'xMidYMid slice' : undefined} className={cn('w-full', wide && 'aspect-[7/2]')} role="img" aria-label={kind === 'edges' ? 'Where requests were answered' : 'Where the functions ran'}>
+      <svg viewBox={`0 0 ${MAP.width} ${MAP_HEIGHT}`} preserveAspectRatio={wide ? 'xMidYMid slice' : undefined} className={cn('w-full', wide && 'aspect-[7/2]')} role="img" aria-label={kind === 'edges' ? t('routing.requestAnswerWhere') : t('routing.functionsWhere')}>
         <path d={land} stroke="color-mix(in oklch, var(--muted-foreground) 30%, transparent)" strokeWidth={2.5} strokeLinecap="round" fill="none" />
         {[...placed].sort((a, b) => b.r - a.r).map((p) => (
           <g key={p.key}>
@@ -516,19 +535,19 @@ function RegionMap({ points, kind, wide }: { points: { key: string; name: string
 /* ── Cache ───────────────────────────────────────────────────── */
 
 const EDGE_SERIES = [
-  { key: 'hits', label: 'Hit', color: 'var(--series)' },
-  { key: 'misses', label: 'Miss', color: 'var(--warning)' },
-  { key: 'bypasses', label: 'Bypass', color: 'var(--baseline)' },
+  { key: 'hits', label: "routing.hit", color: 'var(--series)' },
+  { key: 'misses', label: "routing.miss", color: 'var(--warning)' },
+  { key: 'bypasses', label: "routing.bypass", color: 'var(--baseline)' },
 ]
 /** Where misses and bypasses aren't told apart. */
 const EDGE_TWO = [
-  { key: 'hits', label: 'Hit', color: 'var(--series)' },
-  { key: 'rest', label: 'Not cached', color: 'var(--warning)' },
+  { key: 'hits', label: "routing.hit", color: 'var(--series)' },
+  { key: 'rest', label: 'routing.notCached', color: 'var(--warning)' },
 ]
 const SERVER_SERIES = [
-  { key: 'hits', label: 'Served', color: 'var(--tint-teal)' },
-  { key: 'revalidations', label: 'Revalidated', color: 'var(--series)' },
-  { key: 'misses', label: 'Miss', color: 'var(--warning)' },
+  { key: 'hits', label: "routing.served", color: 'var(--tint-teal)' },
+  { key: 'revalidations', label: "routing.revalidated", color: 'var(--series)' },
+  { key: 'misses', label: "routing.miss", color: 'var(--warning)' },
 ]
 
 function ChartTile({ title, figure, sub, children, legend, className }: { title: string; figure?: ReactNode; sub?: ReactNode; children: ReactNode; legend?: ReactNode; className?: string }) {
@@ -546,12 +565,15 @@ function ChartTile({ title, figure, sub, children, legend, className }: { title:
 }
 
 export function CdnCachesView({ project, range }: { project: string; range: Range }) {
+  const { t } = useTranslation()
   const { data, isFetching, hydrated } = useCdn(project, range)
   const { data: proj } = useQuery(q.project(project))
   // From hydration on, like the figures (`useCdn`).
   const production = hydrated ? proj?.deployments.find((d) => d.current) : undefined
   const next = production?.framework === 'Next.js'
   const dataCache = useQuery({ ...q.cacheStore(project, production?.id ?? '', 'production'), enabled: next }).data?.store
+  const edgeSeries = (data?.cdn?.split ? EDGE_SERIES : EDGE_TWO).map((series) => ({ ...series, label: t(series.label) }))
+  const serverSeries = SERVER_SERIES.map((series) => ({ ...series, label: t(series.label) }))
   const c = data?.cdn
   const isr = c?.isr && c.isr.totals.hits + c.isr.totals.misses > 0 ? c.isr : null
   // Without an edge, a Next.js project's server cache is the pages one (ISR) beside its data cache;
@@ -579,24 +601,24 @@ export function CdnCachesView({ project, range }: { project: string; range: Rang
           <>
             {edgeTile && !c.edge && !c.series.some((p) => p.hits + p.bypasses > 0) ? (
               <div className="lg:col-span-3">
-                <EmptyTile title="Server cache" text="Nothing reached the cache or your app in this window." />
+                <EmptyTile title={t('routing.serverCache')} text={t('routing.noCacheTraffic')} />
               </div>
             ) : edgeTile && (
               <ChartTile
                 className={next ? undefined : 'lg:col-span-3'}
-                title={c.edge ? 'Edge cache' : 'Server cache'}
+                title={c.edge ? t('routing.edgeCache') : t('routing.serverCache')}
                 figure={
                   <>
                     <span className="display text-xl leading-none">{pct1(hitRate(c.totals))}</span>
                     <Change now={hitRate(c.totals)} before={c.before ? hitRate(c.before) : null} good="up" points />
                   </>
                 }
-                sub={c.edge ? 'Hit rate near each visitor' : say('Answers the routers kept', 'Answers kept on this server')}
-                legend={<Legend series={c.split ? EDGE_SERIES : EDGE_TWO} />}
+                sub={c.edge ? t('routing.hitRateNearby') : say(t('routing.routerAnswersKept'), t('routing.serverAnswersKept'))}
+                legend={<Legend series={edgeSeries} />}
               >
                 <StackedColumns
                   points={c.series.map((p) => ({ t: p.t, values: c.split ? [p.hits, p.misses, p.bypasses] : [p.hits, p.misses + p.bypasses] }))}
-                  series={c.split ? EDGE_SERIES : EDGE_TWO}
+                  series={edgeSeries}
                   bucketMs={c.bucketMs}
                   height={next ? 130 : 150}
                 />
@@ -605,20 +627,20 @@ export function CdnCachesView({ project, range }: { project: string; range: Rang
             {/* The server cache and the data cache are Next.js's: another project shows the edge alone. */}
             {!next ? null : isr ? (
               <ChartTile
-                title="Server cache"
+                title={t('routing.serverCache')}
                 figure={
                   <>
                     <span className="display text-xl leading-none">{pct1(share(isr.totals.hits, isr.totals.hits + isr.totals.misses))}</span>
                     <Change now={share(isr.totals.hits, isr.totals.hits + isr.totals.misses)} before={isr.before ? share(isr.before.hits, isr.before.hits + isr.before.misses) : null} good="up" points />
                   </>
                 }
-                sub="Pages served from cache (ISR)"
-                legend={<Legend series={SERVER_SERIES} />}
+                sub={t('routing.isrPageHits')}
+                legend={<Legend series={serverSeries} />}
               >
-                <StackedColumns points={isr.series.map((p) => ({ t: p.t, values: [p.hits, p.revalidations, p.misses] }))} series={SERVER_SERIES} bucketMs={isr.series.length > 1 ? isr.series[1].t - isr.series[0].t : c.bucketMs} height={130} />
+                <StackedColumns points={isr.series.map((p) => ({ t: p.t, values: [p.hits, p.revalidations, p.misses] }))} series={serverSeries} bucketMs={isr.series.length > 1 ? isr.series[1].t - isr.series[0].t : c.bucketMs} height={130} />
               </ChartTile>
             ) : (
-              <EmptyTile title="Server cache" text="No pages served from cache in this window." />
+              <EmptyTile title={t('routing.serverCache')} text={t('routing.noIsrPageHits')} />
             )}
             {next && dataCache && <DataCache store={dataCache} />}
           </>
@@ -643,21 +665,22 @@ function EmptyTile({ title, text }: { title: string; text: string }) {
 
 /** Next.js's data cache for production: how full it is, and how many entries the servers keep. */
 function DataCache({ store: s }: { store: CacheStore }) {
+  const { t } = useTranslation()
   return (
     <Panel className="flex min-w-0 flex-col">
-      <PanelHeader title="Data cache" className="px-4 py-2" />
+      <PanelHeader title={t('routing.dataCache')} className="px-4 py-2" />
       <div className="flex flex-1 flex-col divide-y">
         <div className="flex flex-1 flex-col justify-center px-4 py-3">
           <p className="display text-xl leading-none">{bytes(s.totals.data.bytes)}</p>
-          <p className="mt-1 text-xs text-muted-foreground">of {bytes(s.dataLimitBytes)} kept for fetch</p>
+          <p className="mt-1 text-xs text-muted-foreground">{t('routing.fetchCacheSize', { size: bytes(s.dataLimitBytes) })}</p>
           <Meter value={s.totals.data.bytes} max={s.dataLimitBytes} className="mt-2" />
         </div>
         <div className="flex flex-1 flex-col justify-center px-4 py-3">
-          <p className="text-xs text-muted-foreground">Data entries</p>
+          <p className="text-xs text-muted-foreground">{t('routing.dataEntries')}</p>
           <p className="display tnum mt-1 text-xl leading-none">{num(s.totals.data.entries)}</p>
         </div>
         <div className="flex flex-1 flex-col justify-center px-4 py-3">
-          <p className="text-xs text-muted-foreground">'use cache' entries</p>
+          <p className="text-xs text-muted-foreground">{t('routing.useCacheEntries')}</p>
           <p className="display tnum mt-1 text-xl leading-none">{num(s.totals['use-cache'].entries)}</p>
         </div>
       </div>

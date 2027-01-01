@@ -7,6 +7,9 @@
  * from Traffic's "Rate limit…" with a condition already in place.
  */
 
+import type { TFunction } from 'i18next'
+import { firewallError } from './firewall-section'
+import { useTranslation } from 'react-i18next'
 import { Fragment, useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { CircleAlert, Loader2, Plus, X } from 'lucide-react'
@@ -17,6 +20,7 @@ import {
   type FwConfig,
   type FwRule,
   HOLDS,
+  holdText,
   MAX_RATE_KEYS,
   NAMED_KEYS,
   OPERATORS,
@@ -116,7 +120,13 @@ function ruleOf(f: Form, id = ''): FwRule {
 /** Whether an action may hold the client's address afterwards. */
 const holds = (f: Pick<Form, 'action' | 'over'>) => f.action === 'deny' || f.action === 'challenge' || (f.action === 'rate_limit' && f.over !== 'log')
 
-const GROUPS = ['Request', 'Client', 'Where it runs', 'Your app'] as const
+const GROUPS = [
+  { value: 'Request', label: 'fire.request' },
+  { value: 'Client', label: 'fire.client' },
+  { value: 'Where it runs', label: 'fire.whereItRuns' },
+  { value: 'Your app', label: 'fire.yourApp' },
+] as const
+const conditionPlaceholder = (value: string, t: TFunction) => value.startsWith('fire.') ? t(value) : value
 
 export function RuleEditor({
   project,
@@ -136,6 +146,7 @@ export function RuleEditor({
   /** The group a new rule starts in (lib/rule-groups.ts). */
   group?: string
 }) {
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const [form, setForm] = useState<Form>(() => formOf(rule ?? initial ?? { id: '', name: '', active: true, conditionGroup: [{ conditions: [{ type: 'path', op: 'pre', value: '' }] }], action: { mitigate: { action: 'deny' } } }))
   const [working, setWorking] = useState(false)
@@ -151,7 +162,7 @@ export function RuleEditor({
   const setCondition = (g: string, c: string, patch: Partial<CondRow>) =>
     setGroups(form.groups.map((x) => (x.uid !== g ? x : { ...x, conditions: x.conditions.map((y) => (y.uid !== c ? y : { ...y, ...patch })) })))
   const built = useMemo(() => ruleOf(form, rule?.id), [form, rule])
-  const problem = ruleProblem(built)
+  const problem = ruleProblem(built, t)
 
   const save = async () => {
     setWorking(true)
@@ -159,7 +170,7 @@ export function RuleEditor({
     const body = ruleBody(built)
     try {
       await stage([rule ? { action: 'rules.update', id: rule.id, value: body } : { action: 'rules.insert', value: group ? { ...body, group } : body }], '', { quiet: true })
-      stagedToast(rule ? `${body.name} saved` : `${body.name} added`, project, (o) => void navigate(o))
+      stagedToast(t, rule ? t('fire.namedSaved', { name: body.name }) : t('fire.namedAdded', { name: body.name }), project, (o) => void navigate(o))
       onClose()
     } catch (e) {
       setRefusal(e instanceof Error ? e.message : String(e))
@@ -173,8 +184,8 @@ export function RuleEditor({
     <Dialog open onOpenChange={(open) => !open && !working && onClose()}>
       <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl" showCloseButton={!working}>
         <DialogHeader className="border-b px-6 pt-6 pb-4">
-          <DialogTitle className="title text-lg">{rule ? `Edit ${rule.name}` : 'New rule'}</DialogTitle>
-          <DialogDescription>Rules run in order, after your IP blocks. Saving stages the rule; nothing changes for visitors until you publish.</DialogDescription>
+          <DialogTitle className="title text-lg">{rule ? t('fire.editNamed', { name: rule.name }) : t('fire.newRule')}</DialogTitle>
+          <DialogDescription>{t('fire.ruleEditorHint')}</DialogDescription>
         </DialogHeader>
         <form
           id="fw-rule-form"
@@ -187,41 +198,41 @@ export function RuleEditor({
         >
           <section className="grid gap-3 border-b px-6 py-5 sm:grid-cols-2">
             <div className="grid gap-2">
-              <Label htmlFor="fw-rule-name">Name</Label>
-              <Input id="fw-rule-name" value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder="Block .env probes" autoFocus={!initial} maxLength={160} />
+              <Label htmlFor="fw-rule-name">{t('common.name')}</Label>
+              <Input id="fw-rule-name" value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder={t('fire.ruleNameExample')} autoFocus={!initial} maxLength={160} />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="fw-rule-description">Description</Label>
-              <Input id="fw-rule-description" value={form.description} onChange={(e) => set({ description: e.target.value })} placeholder="Optional" maxLength={256} />
+              <Label htmlFor="fw-rule-description">{t('fire.description')}</Label>
+              <Input id="fw-rule-description" value={form.description} onChange={(e) => set({ description: e.target.value })} placeholder={t('fire.optional')} maxLength={256} />
             </div>
           </section>
 
           <section className="grid gap-3 border-b px-6 py-5">
             <div>
-              <h3 className="text-sm font-semibold">If a request matches</h3>
-              <p className="mt-0.5 text-xs text-muted-foreground">Every condition in a group must hold; any one group is enough. Comparisons ignore case.</p>
+              <h3 className="text-sm font-semibold">{t('fire.ifRequestMatches')}</h3>
+              <p className="mt-0.5 text-xs text-muted-foreground">{t('fire.conditionGroupHint')}</p>
             </div>
             {form.groups.map((g, gi) => (
               <Fragment key={g.uid}>
                 {gi > 0 && (
                   <div className="flex items-center gap-3" aria-hidden>
                     <span className="h-px flex-1 bg-border" />
-                    <span className="rounded-full border bg-card px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">or</span>
+                    <span className="rounded-full border bg-card px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">{t('fire.or')}</span>
                     <span className="h-px flex-1 bg-border" />
                   </div>
                 )}
                 <div className="grid gap-2 rounded-2xl border bg-muted/30 p-3">
                   {g.conditions.map((c, ci) => {
-                    const t = conditionType(c.type)
-                    const ops = operatorsFor(t.kind, c.op, lists.length > 0)
+                    const type = conditionType(c.type)
+                    const ops = operatorsFor(type.kind, c.op, lists.length > 0)
                     const o = OPERATORS[c.op]
                     return (
                       <Fragment key={c.uid}>
-                        {ci > 0 && <span className="pl-1 text-xs font-medium text-subtle">and</span>}
+                        {ci > 0 && <span className="pl-1 text-xs font-medium text-subtle">{t('fire.and')}</span>}
                         <div className="flex flex-wrap items-center gap-2">
-                          <label className={cn('flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs', c.neg ? 'border-warning/40 bg-warning-soft font-semibold text-warning' : 'border-input bg-card text-muted-foreground')} title="Turn the condition around">
-                            <Switch size="sm" checked={c.neg} onCheckedChange={(on) => setCondition(g.uid, c.uid, { neg: on })} aria-label="Not" />
-                            Not
+                          <label className={cn('flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs', c.neg ? 'border-warning/40 bg-warning-soft font-semibold text-warning' : 'border-input bg-card text-muted-foreground')} title={t('fire.reverseCondition')}>
+                            <Switch size="sm" checked={c.neg} onCheckedChange={(on) => setCondition(g.uid, c.uid, { neg: on })} aria-label={t('fire.not')} />
+                            {t('fire.not')}
                           </label>
                           <Select
                             value={c.type}
@@ -231,16 +242,16 @@ export function RuleEditor({
                               setCondition(g.uid, c.uid, { type: v, op: next.includes(c.op) ? c.op : next[0], key: kind === 'keyed' ? c.key : '' })
                             }}
                           >
-                            <SelectTrigger size="sm" className="w-40" aria-label="What to look at">
+                            <SelectTrigger size="sm" className="w-40" aria-label={t('fire.conditionField')}>
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
                               {GROUPS.map((group) => (
-                                <SelectGroup key={group}>
-                                  <SelectLabel>{group}</SelectLabel>
-                                  {CONDITION_TYPES.filter((x) => x.group === group).map((x) => (
+                                <SelectGroup key={group.value}>
+                                  <SelectLabel>{t(group.label)}</SelectLabel>
+                                  {CONDITION_TYPES.filter((x) => x.group === group.value).map((x) => (
                                     <SelectItem key={x.value} value={x.value}>
-                                      {x.label}
+                                      {t(x.label)}
                                     </SelectItem>
                                   ))}
                                 </SelectGroup>
@@ -248,34 +259,34 @@ export function RuleEditor({
                               {!CONDITION_TYPES.some((x) => x.value === c.type) && <SelectItem value={c.type}>{c.type}</SelectItem>}
                             </SelectContent>
                           </Select>
-                          {t.kind === 'keyed' && (
+                          {type.kind === 'keyed' && (
                             <Input
                               value={c.key}
                               onChange={(e) => setCondition(g.uid, c.uid, { key: e.target.value })}
                               placeholder={c.type === 'header' ? 'x-api-key' : c.type === 'cookie' ? 'session' : 'ref'}
                               className="h-8 w-32 font-mono text-xs md:text-xs"
-                              aria-label="Its name"
+                              aria-label={t('fire.fieldName')}
                               spellCheck={false}
                             />
                           )}
                           <Select value={c.op} onValueChange={(v) => setCondition(g.uid, c.uid, { op: v })}>
-                            <SelectTrigger size="sm" className="w-36" aria-label="How it's compared">
+                            <SelectTrigger size="sm" className="w-36" aria-label={t('fire.comparisonMethod')}>
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
                               {ops.map((op) => (
                                 <SelectItem key={op} value={op}>
-                                  {OPERATORS[op].label}
+                                  {t(OPERATORS[op].label)}
                                 </SelectItem>
                               ))}
                             </SelectContent>
                           </Select>
                           {o?.values === 'none' ? (
-                            <span className="flex h-8 min-w-32 flex-1 items-center px-1 text-xs text-subtle">any value</span>
+                            <span className="flex h-8 min-w-32 flex-1 items-center px-1 text-xs text-subtle">{t('fire.anyValue')}</span>
                           ) : o?.values === 'list' ? (
                             <Select value={c.value} onValueChange={(v) => setCondition(g.uid, c.uid, { value: v })}>
-                              <SelectTrigger size="sm" className="min-w-40 flex-1" aria-label="Which list">
-                                <SelectValue placeholder="Choose a list" />
+                              <SelectTrigger size="sm" className="min-w-40 flex-1" aria-label={t('fire.whichList')}>
+                                <SelectValue placeholder={t('fire.chooseList')} />
                               </SelectTrigger>
                               <SelectContent>
                                 {lists.map((l) => (
@@ -290,17 +301,17 @@ export function RuleEditor({
                               <Input
                                 value={c.value}
                                 onChange={(e) => setCondition(g.uid, c.uid, { value: e.target.value })}
-                                placeholder={o?.values === 'many' ? `${t.placeholder}, …` : c.op === 're' ? '^/(wp|admin)' : t.placeholder}
+                                placeholder={o?.values === 'many' ? t('fire.multipleValuePlaceholder', { example: conditionPlaceholder(type.placeholder, t) }) : c.op === 're' ? '^/(wp|admin)' : conditionPlaceholder(type.placeholder, t)}
                                 className="h-8 min-w-40 flex-1 font-mono text-xs md:text-xs"
-                                aria-label={o?.values === 'many' ? 'Values, separated by commas' : 'Value'}
-                                inputMode={t.kind === 'number' ? 'numeric' : undefined}
-                                list={t.choices ? `fw-choices-${c.type}` : undefined}
+                                aria-label={o?.values === 'many' ? t('fire.commaSeparatedValues') : t('fire.value')}
+                                inputMode={type.kind === 'number' ? 'numeric' : undefined}
+                                list={type.choices ? `fw-choices-${c.type}` : undefined}
                                 spellCheck={false}
                               />
-                              {t.choices && (
+                              {type.choices && (
                                 <datalist id={`fw-choices-${c.type}`}>
-                                  {t.choices.map((x) => (
-                                    <option key={x} value={x} />
+                                  {type.choices.map((x) => (
+                                    <option key={x} value={x} label={type.value === 'environment' ? t(x === 'production' ? 'fire.production' : 'fire.preview') : undefined} />
                                   ))}
                                 </datalist>
                               )}
@@ -311,7 +322,7 @@ export function RuleEditor({
                             variant="ghost"
                             size="icon-sm"
                             className="text-muted-foreground"
-                            aria-label="Remove condition"
+                            aria-label={t('fire.removeCondition')}
                             disabled={form.groups.length === 1 && g.conditions.length === 1}
                             onClick={() => {
                               const left = g.conditions.filter((x) => x.uid !== c.uid)
@@ -321,14 +332,14 @@ export function RuleEditor({
                             <X />
                           </Button>
                         </div>
-                        {t.hint && ci === g.conditions.length - 1 && c.type !== 'path' ? <p className="pl-1 text-xs text-subtle">{t.hint}</p> : null}
+                        {type.hint && ci === g.conditions.length - 1 && c.type !== 'path' ? <p className="pl-1 text-xs text-subtle">{t(type.hint)}</p> : null}
                       </Fragment>
                     )
                   })}
                   <div>
                     <Button type="button" variant="ghost" size="xs" className="text-muted-foreground" onClick={() => setGroups(form.groups.map((x) => (x.uid === g.uid ? { ...x, conditions: [...x.conditions, blankCondition()] } : x)))}>
                       <Plus />
-                      And
+                      {t('fire.addAnd')}
                     </Button>
                   </div>
                 </div>
@@ -337,14 +348,14 @@ export function RuleEditor({
             <div>
               <Button type="button" variant="outline" size="xs" onClick={() => setGroups([...form.groups, { uid: uid(), conditions: [blankCondition()] }])}>
                 <Plus />
-                Or another group
+                {t('fire.orAnotherGroup')}
               </Button>
             </div>
           </section>
 
           <section className="grid gap-3 border-b px-6 py-5">
-            <h3 className="text-sm font-semibold">Then</h3>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="What the rule does">
+            <h3 className="text-sm font-semibold">{t('fire.then')}</h3>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label={t('fire.whatRuleDoes')}>
               {RULE_ACTION_ORDER.map((a) => {
                 const on = form.action === a
                 return (
@@ -361,9 +372,9 @@ export function RuleEditor({
                   >
                     <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
                       <Lamp action={RULE_ACTIONS[a].traffic} />
-                      {RULE_ACTIONS[a].label}
+                      {t(RULE_ACTIONS[a].label)}
                     </span>
-                    <span className="text-xs leading-snug text-muted-foreground">{RULE_ACTIONS[a].about}</span>
+                    <span className="text-xs leading-snug text-muted-foreground">{t(RULE_ACTIONS[a].about)}</span>
                   </button>
                 )
               })}
@@ -371,10 +382,10 @@ export function RuleEditor({
 
             {form.action === 'redirect' && (
               <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-                <Input value={form.location} onChange={(e) => set({ location: e.target.value })} placeholder="/blocked or https://example.com/moved" className="font-mono text-xs md:text-xs" aria-label="Where to" spellCheck={false} />
+                <Input value={form.location} onChange={(e) => set({ location: e.target.value })} placeholder={t('fire.redirectPlaceholder')} className="font-mono text-xs md:text-xs" aria-label={t('fire.redirectDestination')} spellCheck={false} />
                 <label className="flex items-center gap-2 text-sm">
                   <Switch checked={form.permanent} onCheckedChange={(on) => set({ permanent: on })} />
-                  Permanent ({form.permanent ? '301' : '307'})
+                  {t('fire.permanentRedirectCode', { code: form.permanent ? 301 : 307 })}
                 </label>
               </div>
             )}
@@ -383,12 +394,12 @@ export function RuleEditor({
               <div className="grid gap-4 rounded-2xl border bg-muted/30 p-4">
                 <div className="flex flex-wrap items-end gap-3">
                   <div className="grid gap-1.5">
-                    <Label htmlFor="fw-rl-limit" className="text-xs">Requests</Label>
+                    <Label htmlFor="fw-rl-limit" className="text-xs">{t('fire.requests')}</Label>
                     <Input id="fw-rl-limit" value={form.limit} onChange={(e) => set({ limit: e.target.value.replace(/\D/g, '').slice(0, 8) })} inputMode="numeric" className="tnum w-28" />
                   </div>
-                  <span className="pb-2 text-sm text-muted-foreground">per</span>
+                  <span className="pb-2 text-sm text-muted-foreground">{t('fire.per')}</span>
                   <div className="grid gap-1.5">
-                    <Label htmlFor="fw-rl-window" className="text-xs">Window, seconds (10 to 3,600)</Label>
+                    <Label htmlFor="fw-rl-window" className="text-xs">{t('fire.windowSeconds')}</Label>
                     <div className="flex items-center gap-2">
                       <Input id="fw-rl-window" value={form.window} onChange={(e) => set({ window: e.target.value.replace(/\D/g, '').slice(0, 4) })} inputMode="numeric" className="tnum w-24" />
                       <div className="flex flex-wrap gap-1">
@@ -399,7 +410,7 @@ export function RuleEditor({
                             onClick={() => set({ window: String(s) })}
                             className={cn('h-7 rounded-full border px-2.5 text-xs transition-colors', windowS === s ? 'border-foreground/40 bg-foreground/8 font-medium text-foreground' : 'border-input bg-card text-muted-foreground hover:text-foreground')}
                           >
-                            {windowText(s)}
+                            {windowText(s, t)}
                           </button>
                         ))}
                       </div>
@@ -407,23 +418,23 @@ export function RuleEditor({
                   </div>
                 </div>
                 <div className="grid gap-1.5">
-                  <span className="text-xs font-medium">Counting</span>
+                  <span className="text-xs font-medium">{t('fire.counting')}</span>
                   <Segmented
-                    label="How requests are counted"
+                    label={t('fire.howCounted')}
                     value={form.algo}
                     onChange={(v) => set({ algo: v })}
                     className="w-fit"
                     options={[
-                      { value: 'fixed_window', label: 'Fixed window', title: 'Windows start on the clock; the count starts again in each' },
-                      { value: 'token_bucket', label: 'Token bucket', title: 'Up to the limit at once, then the limit per window as they come back' },
+                      { value: 'fixed_window', label: t('fire.fixedWindow'), title: t('fire.fixedWindowTip') },
+                      { value: 'token_bucket', label: t('fire.tokenBucket'), title: t('fire.tokenBucketTip') },
                     ]}
                   />
                   <p className="text-xs text-subtle">
-                    {form.algo === 'fixed_window' ? 'Windows start on the clock, every window; the count starts again in each.' : 'The limit at once, then the limit per window as it refills: smooths bursts.'}
+                    {form.algo === 'fixed_window' ? t('fire.fixedWindowHint') : t('fire.tokenBucketHint')}
                   </p>
                 </div>
                 <div className="grid gap-1.5">
-                  <span className="text-xs font-medium">Count each</span>
+                  <span className="text-xs font-medium">{t('fire.countEach')}</span>
                   <div className="flex flex-wrap gap-1.5">
                     {RATE_KEYS.map((k) => {
                       const on = form.keys.includes(k.value)
@@ -435,7 +446,7 @@ export function RuleEditor({
                           onClick={() => set({ keys: on ? form.keys.filter((x) => x !== k.value) : [...form.keys, k.value] })}
                           className={cn('h-7 rounded-full border px-3 text-xs transition-colors', on ? 'border-signal-line bg-signal-soft font-medium text-signal-ink' : 'border-input bg-card text-muted-foreground hover:text-foreground')}
                         >
-                          {k.label}
+                          {t(k.label)}
                         </button>
                       )
                     })}
@@ -444,7 +455,7 @@ export function RuleEditor({
                       .map((k) => (
                         <span key={k} className="inline-flex h-7 items-center gap-1 rounded-full border border-signal-line bg-signal-soft pr-1 pl-3 font-mono text-xs text-signal-ink">
                           {k}
-                          <button type="button" className="flex size-5 items-center justify-center rounded-full hover:bg-foreground/10" aria-label={`Stop counting by ${k}`} onClick={() => set({ keys: form.keys.filter((x) => x !== k) })}>
+                          <button type="button" className="flex size-5 items-center justify-center rounded-full hover:bg-foreground/10" aria-label={t('fire.stopCountingBy', { name: k })} onClick={() => set({ keys: form.keys.filter((x) => x !== k) })}>
                             <X className="size-3" />
                           </button>
                         </span>
@@ -452,13 +463,13 @@ export function RuleEditor({
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Select value={named.kind} onValueChange={(v) => setNamed({ ...named, kind: v as (typeof NAMED_KEYS)[number] })}>
-                      <SelectTrigger size="sm" className="w-28" aria-label="Kind of key">
+                      <SelectTrigger size="sm" className="w-28" aria-label={t('fire.kindOfKey')}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="header">Header</SelectItem>
-                        <SelectItem value="cookie">Cookie</SelectItem>
-                        <SelectItem value="query">Query</SelectItem>
+                        <SelectItem value="header">{t('fire.header')}</SelectItem>
+                        <SelectItem value="cookie">{t('fire.cookie')}</SelectItem>
+                        <SelectItem value="query">{t('fire.query')}</SelectItem>
                       </SelectContent>
                     </Select>
                     <Input
@@ -466,7 +477,7 @@ export function RuleEditor({
                       onChange={(e) => setNamed({ ...named, name: e.target.value })}
                       placeholder={named.kind === 'header' ? 'x-api-key' : named.kind === 'cookie' ? 'session' : 'user'}
                       className="h-8 w-40 font-mono text-xs md:text-xs"
-                      aria-label="Its name"
+                      aria-label={t('fire.fieldName')}
                       spellCheck={false}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') e.preventDefault()
@@ -484,44 +495,44 @@ export function RuleEditor({
                       }}
                     >
                       <Plus />
-                      Key
+                      {t('fire.key')}
                     </Button>
                   </div>
-                  <p className="text-xs text-subtle">Several keys count each combination apart. An IPv6 address counts by its /64. Requests without a key’s value share one count.</p>
+                  <p className="text-xs text-subtle">{t('fire.countKeysHint')}</p>
                 </div>
                 <div className="grid gap-1.5">
-                  <span className="text-xs font-medium">Over the limit</span>
+                  <span className="text-xs font-medium">{t('fire.overLimit')}</span>
                   <Select value={form.over} onValueChange={(v) => set({ over: v as OverAction, hold: v === 'log' ? '' : form.hold })}>
-                    <SelectTrigger className="w-60" aria-label="What a request over the limit gets">
+                    <SelectTrigger className="w-60" aria-label={t('fire.overLimitAction')}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
                       {(Object.keys(OVER_ACTIONS) as OverAction[]).map((a) => (
                         <SelectItem key={a} value={a}>
-                          {OVER_ACTIONS[a]}
+                          {t(OVER_ACTIONS[a])}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
-                  <p className="text-xs text-subtle">Under the limit, the request goes on to the next rule.</p>
+                  <p className="text-xs text-subtle">{t('fire.underLimitHint')}</p>
                 </div>
               </div>
             )}
 
             {holds(form) && (
               <div className="grid gap-1.5">
-                <span className="text-xs font-medium">{form.action === 'rate_limit' ? 'Then hold a client that goes over' : 'Then hold the address'}</span>
+                <span className="text-xs font-medium">{form.action === 'rate_limit' ? t('fire.holdExceedingClient') : t('fire.holdAddress')}</span>
                 <Segmented
-                  label="How long to hold the address"
+                  label={t('fire.holdDuration')}
                   value={form.hold || 'none'}
                   onChange={(v) => set({ hold: v === 'none' ? '' : v })}
                   className="w-fit max-w-full overflow-x-auto"
-                  options={[{ value: 'none', label: 'Don’t' }, ...(HOLDS.includes(form.hold as (typeof HOLDS)[number]) || !form.hold ? [] : [{ value: form.hold, label: form.hold }]), ...HOLDS.map((h) => ({ value: h, label: h }))]}
+                  options={[{ value: 'none', label: t('fire.doNotHold') }, ...(HOLDS.includes(form.hold as (typeof HOLDS)[number]) || !form.hold ? [] : [{ value: form.hold, label: holdText(form.hold, t) }]), ...HOLDS.map((h) => ({ value: h, label: holdText(h, t) }))]}
                 />
                 <p className="text-xs text-subtle">
                   {form.hold
-                    ? `Every request from that address to this project gets the same answer for ${form.hold}${say(', on each router', '')}.`
-                    : 'Only the requests that match are answered.'}
+                    ? t(say('fire.addressHoldRouters', 'fire.addressHoldServer'), { duration: holdText(form.hold, t) })
+                    : t('fire.onlyMatchingAnswered')}
                 </p>
               </div>
             )}
@@ -529,36 +540,36 @@ export function RuleEditor({
 
           <section className="flex items-center justify-between gap-4 px-6 py-4">
             <div>
-              <h3 className="text-sm font-semibold">On</h3>
-              <p className="mt-0.5 text-xs text-muted-foreground">A rule that’s off stays in the list and does nothing.</p>
+              <h3 className="text-sm font-semibold">{t('fire.on')}</h3>
+              <p className="mt-0.5 text-xs text-muted-foreground">{t('fire.ruleOffHint')}</p>
             </div>
-            <Switch checked={form.active} onCheckedChange={(on) => set({ active: on })} aria-label="Rule on" />
+            <Switch checked={form.active} onCheckedChange={(on) => set({ active: on })} aria-label={t('fire.ruleOn')} />
           </section>
         </form>
         {refusal && (
           <div className="flex items-start gap-2.5 border-t border-error/25 bg-error-soft px-6 py-3 text-sm text-error" role="alert">
             <CircleAlert className="mt-0.5 size-4 shrink-0" />
             <p className="min-w-0 break-words">
-              <span className="font-semibold">Not saved. </span>
-              {refusal}
+              <span className="font-semibold">{t('fire.notSaved')} </span>
+              {firewallError(refusal, i18n.language)}
             </p>
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t bg-muted/40 px-6 py-4">
-          <p className={cn('min-w-0 text-xs text-muted-foreground', problem && form.name && 'text-warning')}>{problem && form.name ? problem : say('Checked as the routers will run it before it’s staged.', 'Checked as the router will run it before it’s staged.')}</p>
+          <p className={cn('min-w-0 text-xs text-muted-foreground', problem && form.name && 'text-warning')}>{problem && form.name ? problem : say(t('fire.checkedByRoutersBeforeStaging'), t('fire.checkedByRouterBeforeStaging'))}</p>
           <div className="ml-auto flex shrink-0 gap-2">
             <Button type="button" variant="outline" onClick={onClose} disabled={working}>
-              Cancel
+              {t('fire.cancel')}
             </Button>
             <Button type="submit" form="fw-rule-form" disabled={!!problem || working}>
               {working ? (
                 <>
-                  <Loader2 className="animate-spin" /> Saving…
+                  <Loader2 className="animate-spin" /> {t('fire.saving')}
                 </>
               ) : rule ? (
-                'Save'
+                t('fire.save')
               ) : (
-                'Add rule'
+                t('fire.addRule')
               )}
             </Button>
           </div>

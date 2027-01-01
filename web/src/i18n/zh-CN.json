@@ -45,6 +45,8 @@
     "docs": "文档",
     "infrastructure": "基础设施",
     "signOut": "退出登录",
+    "Developer": "开发者",
+    "Viewer": "查看者",
     "Owner": "所有者",
     "Member": "成员",
     "redirects": "重定向",

@@ -1,3 +1,5 @@
+import { localizeError } from '#/i18n/errors'
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useQuery, useQueryClient, useSuspenseQuery } from '#/lib/react-query'
@@ -32,13 +34,14 @@ const MODES: { value: EmailMode; label: string }[] = [
 ]
 
 function EmailPage() {
+  const { t: tr, i18n } = useTranslation()
   const role = useSuspenseQuery(q.shell()).data.user.role
   if (role !== 'Owner') {
     return (
       <SettingCard
-        title="Email"
-        description={`How the ${INSTALL} sends its email: notifications, and the links that verify an address. ${onServer ? 'Off, or an SMTP server.' : "Off, Amazon SES in the install's own AWS account, or an SMTP server."}`}
-        hint="Only an owner of the team sees and changes this."
+        title={tr('settings.email')}
+        description={tr('settings.howTheSendsItsEmailNotifications', { v0: (i18n.language === 'zh-CN' ? (onServer ? '服务器' : '系统') : INSTALL), v1: onServer ? tr('settings.offOrAnSmtpServer') : tr('settings.offAmazonSesInTheInstall') })}
+        hint={tr('settings.onlyAnOwnerOfTheTeam')}
       />
     )
   }
@@ -60,6 +63,7 @@ function EmailSettings() {
 /* ── how it sends ────────────────────────────────────────────── */
 
 function SendingCard({ config, serverNow }: { config: EmailConfig; serverNow: number }) {
+  const { t: tr, i18n } = useTranslation()
   const client = useQueryClient()
   const now = useNow(serverNow, 60_000)
   const [mode, setMode] = useState<EmailMode>(config.mode)
@@ -84,7 +88,7 @@ function SendingCard({ config, serverNow }: { config: EmailConfig; serverNow: nu
       problem = "The SMTP server's password, again for a new server or user"
     }
   } catch (e) {
-    problem = (e as Error).message
+    problem = localizeError((e as Error).message, i18n.language)
   }
   const dirty =
     mode !== config.mode ||
@@ -98,12 +102,12 @@ function SendingCard({ config, serverNow }: { config: EmailConfig; serverNow: nu
       const saved = await saveEmailConfig({ data: input })
       client.setQueryData(q.emailConfig().queryKey, (old) => (old ? { ...old, config: saved } : old))
       void client.invalidateQueries({ queryKey: ['notify-prefs'] })
-      toast.success(saved.mode === 'off' ? 'Email is off' : `Email goes out through ${saved.mode === 'ses' ? 'Amazon SES' : saved.smtpHost}`, {
-        description: saved.mode === 'off' ? 'Notifications stay in the bell.' : 'Send a test email to see it arrive.',
+      toast.success(saved.mode === 'off' ? tr('settings.emailIsOff') : tr('settings.emailGoesOutThrough', { v0: saved.mode === 'ses' ? 'Amazon SES' : saved.smtpHost }), {
+        description: saved.mode === 'off' ? tr('settings.notificationsStayInTheBell') : tr('settings.sendATestEmailToSee'),
       })
       setSmtpPassword('')
     } catch (e) {
-      toast.error('Not saved', { description: (e as Error).message, duration: 15_000 })
+      toast.error(tr('settings.notSaved'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
     } finally {
       setBusy(false)
     }
@@ -118,12 +122,12 @@ function SendingCard({ config, serverNow }: { config: EmailConfig; serverNow: nu
 
   return (
     <SettingCard
-      title="Sending email"
-      description={`How the ${INSTALL} sends notifications and the links that verify an address: through ${onServer ? 'your own provider' : 'your own AWS account or your own provider'}, never through forkrail.`}
-      hint={dirty && problem ? <span className="text-error">{problem}</span> : config.updatedAt ? `Saved by ${config.updatedBy ?? 'someone'} ${ago(config.updatedAt, now)}.` : 'Off until it’s set up here.'}
+      title={tr('settings.sendingEmail')}
+      description={tr('settings.howTheSendsNotificationsAndThe', { v0: (i18n.language === 'zh-CN' ? (onServer ? '服务器' : '系统') : INSTALL), v1: onServer ? tr('settings.yourOwnProvider') : tr('settings.yourOwnAwsAccountOrYour') })}
+      hint={dirty && problem ? <span className="text-error">{localizeError(problem, i18n.language)}</span> : config.updatedAt ? tr('settings.savedBy', { v0: config.updatedBy ?? tr('settings.someone'), v1: ago(config.updatedAt, now, i18n.language) }) : tr('settings.offUntilItSSetUp')}
       action={<SaveButton dirty={dirty && !problem} busy={busy} onClick={() => void save()} />}
     >
-      <Segmented value={mode} onChange={setMode} options={onServer ? MODES.filter((m) => m.value !== 'ses') : MODES} label="How email is sent" />
+      <Segmented value={mode} onChange={setMode} options={MODES.filter((m) => !onServer || m.value !== 'ses').map(m => m.value === 'off' ? { ...m, label: tr('settings.off') } : m)} label={tr('settings.howEmailIsSent')} />
       <form
         className="mt-5 max-w-2xl"
         onSubmit={(e) => {
@@ -131,14 +135,14 @@ function SendingCard({ config, serverNow }: { config: EmailConfig; serverNow: nu
           if (dirty && !problem && !busy) void save()
         }}
       >
-        {mode === 'off' && <p className="text-sm text-muted-foreground">Nobody gets email: notifications stay in the bell, and nobody can verify an address.</p>}
+        {mode === 'off' && <p className="text-sm text-muted-foreground">{tr('settings.nobodyGetsEmailNotificationsStayIn')}</p>}
 
         {mode === 'ses' && (
           <div className="grid gap-4">
-            <p className="text-sm text-muted-foreground">Sends through Amazon SES in this install's own AWS account. The From address's domain is set up in SES below.</p>
+            <p className="text-sm text-muted-foreground">{tr('settings.sendsThroughAmazonSesInThis')}</p>
             <FromFields fromEmail={fromEmail} fromName={fromName} onEmail={setFromEmail} onName={setFromName} />
             <Field className="max-w-xs">
-              <FieldLabel htmlFor="ses-region">Region</FieldLabel>
+              <FieldLabel htmlFor="ses-region">{tr('settings.region')}</FieldLabel>
               <Select value={sesRegion} onValueChange={setSesRegion}>
                 <SelectTrigger id="ses-region" className="w-full">
                   <SelectValue />
@@ -151,56 +155,56 @@ function SendingCard({ config, serverNow }: { config: EmailConfig; serverNow: nu
                   ))}
                 </SelectContent>
               </Select>
-              <FieldDescription className="text-xs">Where SES sends from. Its identities and sandbox are per region.</FieldDescription>
+              <FieldDescription className="text-xs">{tr('settings.whereSesSendsFromItsIdentities')}</FieldDescription>
             </Field>
           </div>
         )}
 
         {mode === 'smtp' && (
           <div className="grid gap-4">
-            <p className="text-sm text-muted-foreground">Any provider that takes SMTP: Resend, Postmark, SendGrid, Mailgun, Google Workspace or your company's own server.</p>
+            <p className="text-sm text-muted-foreground">{tr('settings.anyProviderThatTakesSmtpResend')}</p>
             <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_7rem]">
               <Field>
-                <FieldLabel htmlFor="smtp-host">Host</FieldLabel>
+                <FieldLabel htmlFor="smtp-host">{tr('settings.host')}</FieldLabel>
                 <Input id="smtp-host" value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} placeholder="smtp.resend.com" autoComplete="off" spellCheck={false} className="font-mono text-xs" />
               </Field>
               <Field>
-                <FieldLabel htmlFor="smtp-port">Port</FieldLabel>
+                <FieldLabel htmlFor="smtp-port">{tr('settings.port')}</FieldLabel>
                 <Input id="smtp-port" value={smtpPort} onChange={(e) => setSmtpPort(e.target.value.replace(/\D/g, '').slice(0, 5))} inputMode="numeric" className="tnum" aria-invalid={smtpPort === '25'} />
               </Field>
             </div>
             <Field>
-              <FieldLabel>Security</FieldLabel>
+              <FieldLabel>{tr('settings.security')}</FieldLabel>
               <div>
                 <Segmented
                   value={smtpSecurity}
                   onChange={security}
-                  label="Connection security"
+                  label={tr('settings.connectionSecurity')}
                   options={[
                     { value: 'starttls', label: 'STARTTLS' },
                     { value: 'tls', label: 'TLS' },
                   ]}
                 />
               </div>
-              <FieldDescription className="text-xs">STARTTLS on port 587, TLS on 465. {onServer ? 'Many clouds block port 25.' : 'Port 25 is blocked on AWS Lambda.'}</FieldDescription>
+              <FieldDescription className="text-xs">{tr('settings.starttlsOnPortTlsOn')} {onServer ? tr('settings.manyCloudsBlockPort') : tr('settings.portIsBlockedOnAwsLambda')}</FieldDescription>
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field>
-                <FieldLabel htmlFor="smtp-user">Username</FieldLabel>
+                <FieldLabel htmlFor="smtp-user">{tr('settings.username')}</FieldLabel>
                 <Input id="smtp-user" value={smtpUser} onChange={(e) => setSmtpUser(e.target.value)} autoComplete="off" spellCheck={false} />
               </Field>
               <Field>
-                <FieldLabel htmlFor="smtp-password">Password</FieldLabel>
+                <FieldLabel htmlFor="smtp-password">{tr('settings.password')}</FieldLabel>
                 <Input
                   id="smtp-password"
                   type="password"
                   value={smtpPassword}
                   onChange={(e) => setSmtpPassword(e.target.value)}
-                  placeholder={config.passwordSaved ? 'Saved: type to replace it' : 'The SMTP password or API key'}
+                  placeholder={config.passwordSaved ? tr('settings.savedTypeToReplaceIt') : tr('settings.theSmtpPasswordOrApiKey')}
                   autoComplete="new-password"
                 />
                 <FieldDescription className="text-xs">
-                  {config.passwordSaved ? 'Password saved. Leave it empty to keep it. ' : ''}Kept encrypted; only the sender can read it, never this page.
+                  {config.passwordSaved ? tr('settings.passwordSavedLeaveItEmptyTo') : ''}{tr('settings.keptEncryptedOnlyTheSenderCan')}
                 </FieldDescription>
               </Field>
             </div>
@@ -213,14 +217,15 @@ function SendingCard({ config, serverNow }: { config: EmailConfig; serverNow: nu
 }
 
 function FromFields({ fromEmail, fromName, onEmail, onName }: { fromEmail: string; fromName: string; onEmail: (v: string) => void; onName: (v: string) => void }) {
+  const { t: tr } = useTranslation()
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <Field>
-        <FieldLabel htmlFor="from-email">From address</FieldLabel>
+        <FieldLabel htmlFor="from-email">{tr('settings.fromAddress')}</FieldLabel>
         <Input id="from-email" type="email" value={fromEmail} onChange={(e) => onEmail(e.target.value)} placeholder="notifications@example.com" aria-invalid={!!fromEmail.trim() && !cleanEmail(fromEmail)} />
       </Field>
       <Field>
-        <FieldLabel htmlFor="from-name">From name</FieldLabel>
+        <FieldLabel htmlFor="from-name">{tr('settings.fromName')}</FieldLabel>
         <Input id="from-name" value={fromName} onChange={(e) => onName(e.target.value)} placeholder="forkrail" />
       </Field>
     </div>
@@ -230,9 +235,10 @@ function FromFields({ fromEmail, fromName, onEmail, onName }: { fromEmail: strin
 /* ── SES for the From address's domain ───────────────────────── */
 
 const DKIM_TONE: Record<string, 'success' | 'warning' | 'error' | 'plain'> = { SUCCESS: 'success', PENDING: 'warning', FAILED: 'error', TEMPORARY_FAILURE: 'warning', NOT_STARTED: 'plain' }
-const DKIM_WORDS: Record<string, string> = { SUCCESS: 'Verified', PENDING: 'Waiting for DNS', FAILED: 'Failed', TEMPORARY_FAILURE: 'Retrying', NOT_STARTED: 'Not started' }
+const DKIM_WORDS: Record<string, string> = { SUCCESS: 'settings.verified', PENDING: 'settings.waitingForDns', FAILED: 'settings.failed', TEMPORARY_FAILURE: 'settings.retrying', NOT_STARTED: 'settings.notStarted' }
 
 function SesCard({ domain }: { domain: string }) {
+  const { t: tr, i18n } = useTranslation()
   const client = useQueryClient()
   const { data, error, isPending, refetch, isFetching } = useQuery(q.sesStatus(domain))
   const [settingUp, setSettingUp] = useState(false)
@@ -242,9 +248,9 @@ function SesCard({ domain }: { domain: string }) {
     try {
       await setupSes({ data: { domain } })
       await client.invalidateQueries({ queryKey: ['ses-status', domain] })
-      toast.success(`${domain} is set up in SES`, { description: 'Add its three DKIM records at your DNS host.' })
+      toast.success(tr('settings.isSetUpInSes', { v0: domain }), { description: tr('settings.addItsThreeDkimRecordsAt') })
     } catch (e) {
-      toast.error(`${domain} wasn't set up`, { description: (e as Error).message, duration: 15_000 })
+      toast.error(tr('settings.wasnTSetUp', { v0: domain }), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
     } finally {
       setSettingUp(false)
     }
@@ -253,17 +259,17 @@ function SesCard({ domain }: { domain: string }) {
   return (
     <SettingCard
       title={`Amazon SES: ${domain}`}
-      description="SES sends only from a domain it has verified, and signs with DKIM once the domain's records are in place."
+      description={tr('settings.sesSendsOnlyFromADomain')}
       action={
         <Button size="sm" variant="outline" disabled={isFetching} onClick={() => void refetch()}>
           {isFetching && <Loader2 className="animate-spin" />}
-          Check again
+          {tr('settings.checkAgain')}
         </Button>
       }
-      hint={data ? `Region ${data.region}.` : undefined}
+      hint={data ? tr('settings.region107', { v0: data.region }) : undefined}
     >
       {error ? (
-        <p className="rounded-xl border border-error/30 bg-error-soft px-4 py-3 text-sm">{(error as Error).message}</p>
+        <p className="rounded-xl border border-error/30 bg-error-soft px-4 py-3 text-sm">{localizeError((error as Error).message, i18n.language)}</p>
       ) : isPending || !data ? (
         <div className="flex flex-col gap-2">
           <Skeleton className="h-4 w-48" />
@@ -277,6 +283,7 @@ function SesCard({ domain }: { domain: string }) {
 }
 
 function SesDetails({ status, domain, settingUp, onSetUp }: { status: SesStatus; domain: string; settingUp: boolean; onSetUp: () => void }) {
+  const { t: tr } = useTranslation()
   const id = status.identity
   const a = status.account
   const consoleUrl = `https://console.aws.amazon.com/ses/home?region=${status.region}#/account`
@@ -284,19 +291,19 @@ function SesDetails({ status, domain, settingUp, onSetUp }: { status: SesStatus;
     <div className="flex flex-col gap-5">
       <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-3">
         <div>
-          <dt className="text-xs font-medium text-muted-foreground">Domain</dt>
-          <dd className="mt-1">{id ? <Tag tone={id.verified ? 'success' : 'warning'}>{id.verified ? 'Verified' : 'Not verified yet'}</Tag> : <Tag>Not set up</Tag>}</dd>
+          <dt className="text-xs font-medium text-muted-foreground">{tr('settings.domain')}</dt>
+          <dd className="mt-1">{id ? <Tag tone={id.verified ? 'success' : 'warning'}>{id.verified ? tr('settings.verified') : tr('settings.notVerifiedYet')}</Tag> : <Tag>{tr('settings.notSetUp')}</Tag>}</dd>
         </div>
         <div>
           <dt className="text-xs font-medium text-muted-foreground">DKIM</dt>
-          <dd className="mt-1">{id ? <Tag tone={DKIM_TONE[id.dkimStatus] ?? 'plain'}>{DKIM_WORDS[id.dkimStatus] ?? id.dkimStatus}</Tag> : '—'}</dd>
+          <dd className="mt-1">{id ? <Tag tone={DKIM_TONE[id.dkimStatus] ?? 'plain'}>{DKIM_WORDS[id.dkimStatus] ? tr(DKIM_WORDS[id.dkimStatus]) : id.dkimStatus}</Tag> : '—'}</dd>
         </div>
         <div>
-          <dt className="text-xs font-medium text-muted-foreground">Sending</dt>
+          <dt className="text-xs font-medium text-muted-foreground">{tr('settings.sending')}</dt>
           <dd className="mt-1 text-sm">
-            <Tag tone={a.production ? 'success' : 'warning'}>{a.production ? 'Production access' : 'Sandbox'}</Tag>
+            <Tag tone={a.production ? 'success' : 'warning'}>{a.production ? tr('settings.productionAccess') : tr('settings.sandbox')}</Tag>
             <span className="mt-1 block text-xs text-muted-foreground">
-              <span className="tnum">{num(a.sent24h)}</span> of <span className="tnum">{num(a.max24h)}</span> in 24 hours, {num(a.maxPerSecond)} a second
+              <span className="tnum">{num(a.sent24h)}</span> {tr('settings.of')} <span className="tnum">{num(a.max24h)}</span> {tr('settings.inHours')} {num(a.maxPerSecond)} {tr('settings.aSecond')}
             </span>
           </dd>
         </div>
@@ -304,24 +311,24 @@ function SesDetails({ status, domain, settingUp, onSetUp }: { status: SesStatus;
 
       {!id && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3">
-          <p className="min-w-0 flex-1 basis-64 text-sm text-muted-foreground">SES doesn't know {domain} yet. Setting it up makes it an identity there and gives the DNS records that prove it's yours.</p>
+          <p className="min-w-0 flex-1 basis-64 text-sm text-muted-foreground">{tr('settings.sesDoesnTKnow')} {domain} {tr('settings.yetSettingItUpMakesIt')}</p>
           <Button size="sm" disabled={settingUp} onClick={onSetUp}>
             {settingUp && <Loader2 className="animate-spin" />}
-            Set up {domain} in SES
+            {tr('settings.setUp')} {domain} {tr('settings.inSes')}
           </Button>
         </div>
       )}
 
       {id && id.tokens.length > 0 && id.dkimStatus !== 'SUCCESS' && (
         <div>
-          <p className="mb-2 text-sm">Add these three records at {domain}'s DNS host. SES checks them on its own, usually within an hour.</p>
+          <p className="mb-2 text-sm">{tr('settings.addTheseThreeRecordsAt')} {domain}{tr('settings.sDnsHostSesChecksThem')}</p>
           <div className="scroll-thin overflow-x-auto rounded-xl border">
             <table className="w-full min-w-[640px] text-left text-xs">
               <thead>
                 <tr className="border-b text-muted-foreground">
-                  <th className="px-4 py-2 font-medium">Type</th>
-                  <th className="px-3 py-2 font-medium">Name</th>
-                  <th className="px-3 py-2 pr-4 font-medium">Value</th>
+                  <th className="px-4 py-2 font-medium">{tr('settings.type')}</th>
+                  <th className="px-3 py-2 font-medium">{tr('settings.name')}</th>
+                  <th className="px-3 py-2 pr-4 font-medium">{tr('settings.value')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -345,10 +352,10 @@ function SesDetails({ status, domain, settingUp, onSetUp }: { status: SesStatus;
       {!a.production && (
         <div className="rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm">
           <p>
-            This AWS account is in SES's sandbox in {status.region}: until AWS grants production access, SES delivers only to addresses verified in SES, and {num(a.max24h)} emails a day.
+            {tr('settings.thisAwsAccountIsInSes')} {status.region}{tr('settings.untilAwsGrantsProductionAccessSes')} {num(a.max24h)} {tr('settings.emailsADay')}
           </p>
           <a href={consoleUrl} target="_blank" rel="noreferrer" className="mt-1.5 inline-flex items-center gap-1 font-medium underline-offset-4 hover:underline">
-            Request production access in the AWS console
+            {tr('settings.requestProductionAccessInTheAws')}
             <ExternalLink className="size-3.5" />
           </a>
         </div>
@@ -360,6 +367,7 @@ function SesDetails({ status, domain, settingUp, onSetUp }: { status: SesStatus;
 /* ── a test ──────────────────────────────────────────────────── */
 
 function TestCard({ config }: { config: EmailConfig }) {
+  const { t: tr, i18n } = useTranslation()
   const { data: prefs } = useQuery(q.notifyPrefs())
   const [to, setTo] = useState('')
   const [busy, setBusy] = useState(false)
@@ -375,7 +383,7 @@ function TestCard({ config }: { config: EmailConfig }) {
       const r = await sendTestEmail({ data: { to: typed || undefined } })
       setResult(r.ok ? { ok: true, to: r.to, at: Date.now() } : { ok: false, to: r.to, error: r.error, at: Date.now() })
     } catch (e) {
-      setResult({ ok: false, to: typed || mine || '', error: (e as Error).message, at: Date.now() })
+      setResult({ ok: false, to: typed || mine || '', error: localizeError((e as Error).message, i18n.language), at: Date.now() })
     } finally {
       setBusy(false)
     }
@@ -383,9 +391,9 @@ function TestCard({ config }: { config: EmailConfig }) {
 
   return (
     <SettingCard
-      title="Send a test email"
-      description="One email sent the way notifications go out, to see that it arrives."
-      hint={off ? 'Turn email on above first.' : mine ? `Left empty, it goes to your verified address, ${mine}.` : 'Type an address, or verify your own in Account → Notifications.'}
+      title={tr('settings.sendATestEmail')}
+      description={tr('settings.oneEmailSentTheWayNotifications')}
+      hint={off ? tr('settings.turnEmailOnAboveFirst') : mine ? tr('settings.leftEmptyItGoesToYour', { v0: mine }) : tr('settings.typeAnAddressOrVerifyYour')}
     >
       <form
         className="flex max-w-2xl flex-wrap items-center gap-2"
@@ -394,25 +402,25 @@ function TestCard({ config }: { config: EmailConfig }) {
           if (!off && valid && (typed || mine) && !busy) void send()
         }}
       >
-        <Input type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder={mine ?? 'you@example.com'} className="min-w-0 flex-1 basis-56" aria-label="Send the test to" aria-invalid={!valid} disabled={off} />
+        <Input type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder={mine ?? 'you@example.com'} className="min-w-0 flex-1 basis-56" aria-label={tr('settings.sendTheTestTo')} aria-invalid={!valid} disabled={off} />
         <Button type="submit" size="sm" variant="outline" disabled={off || !valid || (!typed && !mine) || busy}>
           {busy ? <Loader2 className="animate-spin" /> : <Send />}
-          Send test email
+          {tr('settings.sendTestEmail')}
         </Button>
       </form>
       {result && (
         <div className={cn('mt-3 flex max-w-2xl items-start gap-2.5 rounded-xl border px-4 py-3 text-sm', result.ok ? 'border-success/25 bg-success-soft' : 'border-error/25 bg-error-soft')}>
           {result.ok ? <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" /> : <CircleX className="mt-0.5 size-4 shrink-0 text-error" />}
-          <p className="min-w-0 break-words" title={dateTime(result.at)}>
+          <p className="min-w-0 break-words" title={dateTime(result.at, i18n.language)}>
             {result.ok ? (
-              <>Sent to {result.to}. It should arrive within a minute; look in spam if it doesn't.</>
+              <>{tr('settings.sentTo')} {result.to}{tr('settings.itShouldArriveWithinAMinute')}</>
             ) : (
               <>
-                Not sent{result.to ? ` to ${result.to}` : ''}: {result.error}
+                {tr('settings.notSent')}{result.to ? tr('settings.to', { v0: result.to }) : ''}: {localizeError(result.error ?? "", i18n.language)}
                 {config.mode === 'ses' && /not verified/i.test(result.error ?? '') && (
-                  <span className="mt-1 block text-muted-foreground">In its sandbox SES sends only to addresses verified in SES: verify this one there, or ask AWS for production access.</span>
+                  <span className="mt-1 block text-muted-foreground">{tr('settings.inItsSandboxSesSendsOnly')}</span>
                 )}
-                {config.mode === 'smtp' && /auth|535|credentials/i.test(result.error ?? '') && <span className="mt-1 block text-muted-foreground">The SMTP server refused the username or password.</span>}
+                {config.mode === 'smtp' && /auth|535|credentials/i.test(result.error ?? '') && <span className="mt-1 block text-muted-foreground">{tr('settings.theSmtpServerRefusedTheUsername')}</span>}
               </>
             )}
           </p>

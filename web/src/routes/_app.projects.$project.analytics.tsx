@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { Suspense } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 
@@ -45,6 +46,7 @@ export const Route = createFileRoute('/_app/projects/$project/analytics')({
 })
 
 function AnalyticsPage() {
+  const { t } = useTranslation()
   const { project } = Route.useParams()
   const search = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
@@ -66,8 +68,8 @@ function AnalyticsPage() {
   return (
     <Page>
       <PageHeader
-        title="Analytics"
-        description="Who visits this project's pages, where they came from and what they did."
+        title={t('nav.analytics')}
+        description={t('observe.analyticsDescription')}
         actions={<AnalyticsControls ask={ask} nav={nav} />}
         // The pickers stay at the top right, level with the title, whether it's on or off: the description wraps
         // beside them instead. Below a laptop's width they go under it, still on the right.

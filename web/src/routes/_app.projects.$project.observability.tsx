@@ -1,10 +1,11 @@
+import { useTranslation } from 'react-i18next'
 import { Suspense } from 'react'
 import { Outlet, createFileRoute } from '@tanstack/react-router'
 
 import { ObsSkeleton, ObsTabs, ObsToolbar, rangeSearch } from '#/components/observability-tabs'
 import { Page, PageHeader } from '#/components/common'
 import { q } from '#/lib/api'
-import { say } from '#/lib/place'
+import { onServer } from '#/lib/place'
 
 /** A project's Observability: its tabs (lib/observability.ts), each over the window in the address. */
 export const Route = createFileRoute('/_app/projects/$project/observability')({
@@ -18,10 +19,11 @@ export const Route = createFileRoute('/_app/projects/$project/observability')({
 })
 
 function ProjectObservability() {
+  const { t } = useTranslation()
   const { project } = Route.useParams()
   return (
     <Page>
-      <PageHeader title="Observability" description={`Traffic, ${say('functions, ', '')}the calls the app makes and the cache, for this project.`} />
+      <PageHeader title={t('nav.observability')} description={t(onServer ? 'observe.projectOverviewServer' : 'observe.projectOverviewCloud')} />
       <ObsTabs project={project} />
       <ObsToolbar />
       <Suspense fallback={<ObsSkeleton />}>

@@ -1,3 +1,5 @@
+import { localizeError } from '#/i18n/errors'
+import { useTranslation } from 'react-i18next'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { ExternalLink } from 'lucide-react'
 
@@ -13,11 +15,11 @@ import { useRole } from '#/lib/roles'
 
 /** Why connecting GitHub stopped (server/auth.ts), by what it puts in the address. */
 const ERRORS: Record<string, string> = {
-  owner: 'Connecting GitHub is an owner’s to do.',
-  org: 'That didn’t start. Check the organization’s name as GitHub writes it, and that this server isn’t connected already.',
-  start: 'That didn’t start. This server may be connected already: reload the page to see.',
-  expired: 'GitHub’s answer came too late, or to another browser. Connect it again.',
-  finish: 'GitHub made the app, but its keys didn’t get here. Delete it on GitHub, then connect it again.',
+  owner: 'settings.connectingGithubIsAnOwnerS',
+  org: 'settings.thatDidnTStartCheckThe',
+  start: 'settings.thatDidnTStartThisServer',
+  expired: 'settings.githubSAnswerCameTooLate',
+  finish: 'settings.githubMadeTheAppButIts',
 }
 
 /**
@@ -43,34 +45,35 @@ export const Route = createFileRoute('/_app/settings/git')({
 })
 
 function Git() {
+  const { t: tr, i18n } = useTranslation()
   const { error: why } = Route.useSearch()
   const role = useRole()
   const may = role === 'Owner' || role === 'Member'
   const { data, isPending, error, refetch } = useQuery({ ...q.gitRepos('', true), enabled: may })
   const again = (
     <div className="flex flex-wrap items-start justify-between gap-4 border-t pt-4">
-      <p className="min-w-0 flex-1 basis-64 text-sm text-muted-foreground">Deleted the app on GitHub, or want it under another account? Make a new one here. Connected projects need it installed again.</p>
+      <p className="min-w-0 flex-1 basis-64 text-sm text-muted-foreground">{tr('settings.deletedTheAppOnGithubOr')}</p>
       <ConnectForm again />
     </div>
   )
   return (
     <div className="flex flex-col gap-6">
-      {why && <p className="rounded-xl border border-error/30 bg-error-soft px-4 py-3 text-sm">{ERRORS[why]}</p>}
+      {why && <p className="rounded-xl border border-error/30 bg-error-soft px-4 py-3 text-sm">{tr(ERRORS[why])}</p>}
       <SettingCard
         title="GitHub"
-        description="Every push to a connected repository deploys: its main branch to production, other branches to previews. People on the team can sign in here with their GitHub accounts, too."
-        hint="The app belongs to you, and its key stays on this server."
+        description={tr('settings.everyPushToAConnectedRepository')}
+        hint={tr('settings.theAppBelongsToYouAnd')}
       >
         {!role ? (
           <RepoSkeleton />
         ) : !may ? (
-          <p className="text-sm text-muted-foreground">Which repositories this server reads is an owner's or a member's to see.</p>
+          <p className="text-sm text-muted-foreground">{tr('settings.whichRepositoriesThisServerReadsIs')}</p>
         ) : error ? (
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-error/30 bg-error-soft px-4 py-3 text-sm">
-              <p className="min-w-0">GitHub couldn't be asked: {error.message}</p>
+              <p className="min-w-0">{tr('settings.githubCouldnTBeAsked')} {localizeError(error.message, i18n.language)}</p>
               <Button size="sm" variant="outline" onClick={() => void refetch()}>
-                Try again
+                {tr('settings.tryAgain')}
               </Button>
             </div>
             {role === 'Owner' && again}
@@ -88,7 +91,7 @@ function Git() {
                 <ExternalLink className="size-3 shrink-0 text-muted-foreground" />
               </a>
               <Button asChild size="sm" variant={data.accounts.length ? 'outline' : 'default'}>
-                <a href={data.app.installUrl}>{data.accounts.length ? 'Add an account' : 'Install on GitHub'}</a>
+                <a href={data.app.installUrl}>{data.accounts.length ? tr('settings.addAnAccount') : tr('settings.installOnGithub')}</a>
               </Button>
             </div>
             {data.accounts.length ? (
@@ -97,16 +100,16 @@ function Git() {
                   <li key={a.login} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
                     <span className="min-w-0">
                       <span className="font-medium">{a.login}</span>
-                      <span className="ml-2 text-muted-foreground">{a.suspended ? 'suspended on GitHub' : a.all ? 'every repository' : 'the repositories chosen on GitHub'}</span>
+                      <span className="ml-2 text-muted-foreground">{a.suspended ? tr('settings.suspendedOnGithub') : a.all ? tr('settings.everyRepository') : tr('settings.theRepositoriesChosenOnGithub')}</span>
                     </span>
                     <a href={a.manageUrl} target="_blank" rel="noreferrer" className="shrink-0 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-                      Change
+                      {tr('settings.change')}
                     </a>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-muted-foreground">It isn't installed on a GitHub account yet, so no repository can be read. Install it on yours or your organization's.</p>
+              <p className="text-sm text-muted-foreground">{tr('settings.itIsnTInstalledOnA')}</p>
             )}
             {role === 'Owner' && again}
           </div>

@@ -1,3 +1,6 @@
+import { copyText } from '#/lib/clipboard'
+import { localizeError } from '#/i18n/errors'
+import { Trans, useTranslation } from 'react-i18next'
 /*
  * A project's bulk redirects: a list of source → destination, up to a million,
  * looked up by exact path before anything else the project does. Added one at
@@ -13,7 +16,7 @@ import { toast } from 'sonner'
 
 import { askRouting, q } from '#/lib/api'
 import { changesProjects, membersOnly, useRole } from '#/lib/roles'
-import { type BulkRedirect, type RedirectTest, REDIRECT_STATUSES, STATUS_LABEL, type Staged } from '#/lib/routing'
+import { type BulkRedirect, type RedirectTest, REDIRECT_STATUSES, type Staged } from '#/lib/routing'
 import { bytes } from '#/lib/format'
 import { cn } from '#/lib/utils'
 import { Button } from '#/components/ui/button'
@@ -28,18 +31,20 @@ import { Switch } from '#/components/ui/switch'
 import { Bone } from './skeletons'
 import { LoadMore, Tag } from './common'
 import { TabHeader } from './routing-section'
-import { ConfirmDialog, HistoryPanel, StagedBar, TestBox, VersionSwitch, type View, counted, failed, useRoutingChange, viewParam } from './staged'
+import { redirectStatusLabel, versionViewHint, ConfirmDialog, HistoryPanel, StagedBar, TestBox, VersionSwitch, type View, counted, failed, useRoutingChange, viewParam } from './staged'
 
 /** What one call carries; a bigger file goes through the CLI. */
 const MAX_FILE = 5 * 1024 * 1024
 
-export const REDIRECTS_DESCRIPTION = 'Send old addresses to new ones, up to a million of them, before anything else in the project runs. Changes are staged until you publish them.'
+
+export const REDIRECTS_DESCRIPTION = "Send old addresses to new ones, up to a million of them, before anything else in the project runs. Changes are staged until you publish them."
 
 export function RedirectsView({ project }: { project: string }) {
+  const { t, i18n } = useTranslation()
   const { data: versions } = useSuspenseQuery(q.routingVersions(project, 'redirects'))
   const role = useRole()
   const may = changesProjects(role)
-  const why = membersOnly(role, 'changing redirects')
+  const why = membersOnly(role, t('routing.changeRedirects'), t)
   const [view, setView] = useState<View>(null)
   const [text, setText] = useState('')
   const [query, setQuery] = useState('')
@@ -75,7 +80,7 @@ export function RedirectsView({ project }: { project: string }) {
       a.click()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (e) {
-      failed("The redirects weren't exported", e)
+      failed(t('routing.exportFailed'), e, i18n.language)
     } finally {
       setExporting(false)
     }
@@ -84,22 +89,22 @@ export function RedirectsView({ project }: { project: string }) {
   return (
     <>
       <TabHeader
-        description={REDIRECTS_DESCRIPTION}
+        description={t('routing.redirectIntro')}
         actions={
           <>
             <Button variant="outline" onClick={download} disabled={exporting || (!total && !query)}>
               {exporting ? <Loader2 className="animate-spin" /> : <Download />}
-              Export CSV
+              {t('routing.exportCsv')}
             </Button>
             {may && (
               <>
                 <Button variant="outline" onClick={() => setDialog('import')}>
                   <FileUp />
-                  Import
+                  {t('routing.import')}
                 </Button>
                 <Button onClick={() => setDialog('add')}>
                   <Plus />
-                  Add redirect
+                  {t('routing.addRedirect')}
                 </Button>
               </>
             )}
@@ -114,7 +119,7 @@ export function RedirectsView({ project }: { project: string }) {
           <InputGroupAddon>
             <Search />
           </InputGroupAddon>
-          <InputGroupInput value={text} onChange={(e) => setText(e.target.value)} placeholder="Search sources and destinations…" aria-label="Search redirects" />
+          <InputGroupInput value={text} onChange={(e) => setText(e.target.value)} placeholder={t('routing.searchRedirectsPlaceholder')} aria-label={t('routing.searchRedirects')} />
           {hydrated && list.isFetching && !list.isFetchingNextPage && (
             <InputGroupAddon align="inline-end">
               <Loader2 className="animate-spin" />
@@ -125,7 +130,7 @@ export function RedirectsView({ project }: { project: string }) {
       </div>
 
       {hydrated && list.isError ? (
-        <div className="rounded-2xl border border-dashed border-input px-4 py-10 text-center text-sm text-error">{(list.error as Error).message}</div>
+        <div className="rounded-2xl border border-dashed border-input px-4 py-10 text-center text-sm text-error">{localizeError((list.error as Error).message, i18n.language)}</div>
       ) : !data ? (
         <ListSkeleton />
       ) : empty && !rows.length ? (
@@ -137,7 +142,7 @@ export function RedirectsView({ project }: { project: string }) {
           total={total}
           query={query}
           may={may && editable}
-          readOnlyNote={editable ? null : view === 'live' ? 'Showing what is live. Changes are made to staging.' : 'Showing an older version. Restore it from History to make it live.'}
+          readOnlyNote={editable ? null : versionViewHint(view, t)}
           onMore={() => list.fetchNextPage()}
           loadingMore={list.isFetchingNextPage}
         />
@@ -155,8 +160,9 @@ export function RedirectsView({ project }: { project: string }) {
 }
 
 function ListSkeleton() {
+  const { t } = useTranslation()
   return (
-    <div className="overflow-hidden rounded-2xl bg-card shadow-card" aria-busy="true" aria-label="Loading">
+    <div className="overflow-hidden rounded-2xl bg-card shadow-card" aria-busy="true" aria-label={t('routing.loading')}>
       {Array.from({ length: 5 }, (_, i) => (
         <div key={i} className="flex items-center gap-4 border-b px-5 py-3.5 last:border-0">
           <Bone className={i % 2 ? 'w-1/4' : 'w-1/3'} />
@@ -169,25 +175,25 @@ function ListSkeleton() {
 }
 
 function EmptyRedirects({ may, why, onAdd, onImport }: { may: boolean; why: string; onAdd: () => void; onImport: () => void }) {
+  const { t } = useTranslation()
   return (
     <div className="flex flex-col items-center rounded-2xl border border-dashed border-input px-6 py-12 text-center">
       <span className="flex size-10 items-center justify-center rounded-full bg-signal-soft text-signal-ink">
         <CornerDownRight className="size-5" />
       </span>
-      <p className="mt-4 text-base font-semibold">No redirects yet</p>
+      <p className="mt-4 text-base font-semibold">{t('routing.noRedirects')}</p>
       <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
-        Moving a site, or retiring old addresses? Add redirects one at a time, or import a CSV, JSON or JSONL file with the columns{' '}
-        <span className="font-mono text-xs">source</span>, <span className="font-mono text-xs">destination</span> and <span className="font-mono text-xs">statusCode</span>.
-      </p>
+        <Trans i18nKey="routing.redirectEmptyHint" components={{ source: <code className="font-mono" />, destination: <code className="font-mono" />, status: <code className="font-mono" /> }} />
+          </p>
       {may ? (
         <div className="mt-5 flex gap-2">
           <Button variant="outline" onClick={onImport}>
             <FileUp />
-            Import a file
+            {t('routing.importFile')}
           </Button>
           <Button variant="outline" onClick={onAdd}>
             <Plus />
-            Add redirect
+            {t('routing.addRedirect')}
           </Button>
         </div>
       ) : (
@@ -216,6 +222,7 @@ function RedirectTable({
   onMore: () => void
   loadingMore: boolean
 }) {
+  const { t } = useTranslation()
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [editing, setEditing] = useState<BulkRedirect | null>(null)
   const [removing, setRemoving] = useState<string[] | null>(null)
@@ -234,15 +241,15 @@ function RedirectTable({
     <>
       {(readOnlyNote || (may && selected.size > 0)) && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span>{readOnlyNote ?? `${selected.size} selected`}</span>
+          <span>{readOnlyNote ?? t('routing.selected', { count: selected.size })}</span>
           {may && selected.size > 0 && (
             <div className="flex gap-2">
               <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>
-                Clear
+                {t('routing.clear')}
               </Button>
               <Button variant="outline" size="sm" className="text-error" onClick={() => setRemoving([...selected])}>
                 <Trash2 />
-                Remove {selected.size}
+                {t('routing.removeSelected', { count: selected.size })}
               </Button>
             </div>
           )}
@@ -257,14 +264,14 @@ function RedirectTable({
                   <Checkbox
                     checked={all ? true : some ? 'indeterminate' : false}
                     onCheckedChange={(on) => setSelected(on ? new Set(rows.map((r) => r.source)) : new Set())}
-                    aria-label="Select all shown"
+                    aria-label={t('routing.selectAllShown')}
                   />
                 </th>
               )}
-              <th className={cn('py-2.5 pr-3 font-medium', may ? 'pl-2' : 'pl-5')}>Source</th>
-              <th className="px-3 py-2.5 font-medium">Destination</th>
-              <th className="px-3 py-2.5 font-medium">Status</th>
-              <th className="px-3 py-2.5 font-medium">Matching</th>
+              <th className={cn('py-2.5 pr-3 font-medium', may ? 'pl-2' : 'pl-5')}>{t('routing.source')}</th>
+              <th className="px-3 py-2.5 font-medium">{t('routing.destination')}</th>
+              <th className="px-3 py-2.5 font-medium">{t('routing.status')}</th>
+              <th className="px-3 py-2.5 font-medium">{t('routing.matching')}</th>
               <th className="w-12 px-2 py-2.5" />
             </tr>
           </thead>
@@ -273,7 +280,7 @@ function RedirectTable({
               <tr key={`${r.source}\u0000${r.caseSensitive ? 1 : 0}`} className={cn('border-b last:border-0 hover:bg-muted/60', selected.has(r.source) && 'bg-signal-soft/50')}>
                 {may && (
                   <td className="py-2.5 pl-5">
-                    <Checkbox checked={selected.has(r.source)} onCheckedChange={(on) => toggle(r.source, !!on)} aria-label={`Select ${r.source}`} />
+                    <Checkbox checked={selected.has(r.source)} onCheckedChange={(on) => toggle(r.source, !!on)} aria-label={t('routing.selectItem', { name: r.source })} />
                   </td>
                 )}
                 <td className={cn('max-w-[320px] py-2.5 pr-3', may ? 'pl-2' : 'pl-5')}>
@@ -290,30 +297,30 @@ function RedirectTable({
                   </span>
                 </td>
                 <td className="px-3 py-2.5">
-                  <Tag tone={r.statusCode === 301 || r.statusCode === 308 ? 'signal' : 'plain'} title={STATUS_LABEL[r.statusCode]}>
+                  <Tag tone={r.statusCode === 301 || r.statusCode === 308 ? 'signal' : 'plain'} title={redirectStatusLabel(r.statusCode, t)}>
                     <span className="tnum">{r.statusCode}</span>
-                    {r.statusCode === 301 || r.statusCode === 308 ? 'Permanent' : 'Temporary'}
+                    {r.statusCode === 301 || r.statusCode === 308 ? t('routing.permanent') : t('routing.temporary')}
                   </Tag>
                 </td>
                 <td className="px-3 py-2.5 text-xs text-muted-foreground">
-                  {[r.caseSensitive ? 'Case sensitive' : null, r.preserveQueryParams ? 'Keeps query' : null].filter(Boolean).join(' · ') || '—'}
+                  {[r.caseSensitive ? t('routing.caseSensitive') : null, r.preserveQueryParams ? t('routing.keepsQuery') : null].filter(Boolean).join(' · ') || '—'}
                 </td>
                 <td className="px-2 py-2.5">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`Actions for ${r.source}`}>
+                      <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={t('routing.itemActions', { name: r.source })}>
                         <Ellipsis />
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-44">
-                      {may && <DropdownMenuItem onSelect={() => setEditing(r)}>Edit</DropdownMenuItem>}
-                      <DropdownMenuItem onSelect={() => navigator.clipboard?.writeText(r.source)}>Copy source</DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => navigator.clipboard?.writeText(r.destination)}>Copy destination</DropdownMenuItem>
+                      {may && <DropdownMenuItem onSelect={() => setEditing(r)}>{t('routing.edit')}</DropdownMenuItem>}
+                      <DropdownMenuItem onSelect={() => copyText(r.source, t)}>{t('routing.copySource')}</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => copyText(r.destination, t)}>{t('routing.copyDestination')}</DropdownMenuItem>
                       {may && (
                         <>
                           <DropdownMenuSeparator />
                           <DropdownMenuItem variant="destructive" onSelect={() => setRemoving([r.source])}>
-                            Remove
+                            {t('routing.remove')}
                           </DropdownMenuItem>
                         </>
                       )}
@@ -324,7 +331,7 @@ function RedirectTable({
             ))}
           </tbody>
         </table>
-        {rows.length === 0 && <p className="px-4 py-12 text-center text-sm text-muted-foreground">{query ? `No redirect matches “${query}”.` : 'This version has no redirects.'}</p>}
+        {rows.length === 0 && <p className="px-4 py-12 text-center text-sm text-muted-foreground">{query ? t('routing.noMatchingRedirect', { query }) : t('routing.noRedirectsVersion')}</p>}
       </div>
       {loadingMore ? (
         <div className="mt-4 flex justify-center">
@@ -336,25 +343,25 @@ function RedirectTable({
       {editing && <RedirectDialog project={project} redirect={editing} onClose={() => setEditing(null)} />}
       {removing && (
         <ConfirmDialog
-          title={removing.length === 1 ? 'Remove this redirect' : `Remove ${removing.length} redirects`}
+          title={removing.length === 1 ? t('routing.removeOneRedirect') : t('routing.removeRedirectCount', { count: removing.length })}
           description={
             removing.length === 1 ? (
               <>
-                <span className="font-mono text-xs">{removing[0]}</span> stops redirecting once the change is published.
+                <Trans i18nKey="routing.removeSingleHint" components={{ source: <span className="font-mono text-xs" /> }} values={{ source: removing[0] }} />
               </>
             ) : (
-              'They stop redirecting once the change is published.'
+              t('routing.removeRedirectsHint')
             )
           }
-          label="Remove"
-          busy="Removing…"
+          label={t('routing.remove')}
+          busy={t('routing.removing')}
           destructive
           onClose={() => setRemoving(null)}
           onConfirm={async () => {
-            const r = await change<Staged>({ op: 'remove', sources: removing }, removing.length === 1 ? "The redirect wasn't removed" : "The redirects weren't removed")
+            const r = await change<Staged>({ op: 'remove', sources: removing }, removing.length === 1 ? t('routing.removeRedirectFailed') : t('routing.removeRedirectsFailed'))
             if (!r) return false
             setSelected(new Set())
-            toast.success(removing.length === 1 ? 'Redirect removed' : `${removing.length} redirects removed`, { description: 'Staged: publish it to apply.' })
+            toast.success(removing.length === 1 ? t('routing.redirectRemoved') : t('routing.redirectsRemoved', { count: removing.length }), { description: t('routing.publishToApply') })
           }}
         />
       )}
@@ -363,6 +370,7 @@ function RedirectTable({
 }
 
 function RedirectDialog({ project, redirect, onClose, onSaved }: { project: string; redirect?: BulkRedirect; onClose: () => void; onSaved?: () => void }) {
+  const { t } = useTranslation()
   const [source, setSource] = useState(redirect?.source ?? '')
   const [destination, setDestination] = useState(redirect?.destination ?? '')
   const [status, setStatus] = useState(String(redirect?.statusCode ?? 307))
@@ -374,33 +382,33 @@ function RedirectDialog({ project, redirect, onClose, onSaved }: { project: stri
   const problem = !s
     ? null
     : !(s.startsWith('/') || /^https?:\/\/[^/]/i.test(s))
-      ? 'A source is a path starting with /, or a full URL to match one host.'
+      ? t('routing.sourceValidation')
       : d && !(d.startsWith('/') || /^https?:\/\//i.test(d))
-        ? 'A destination is a path starting with /, or an http(s) URL.'
+        ? t('routing.destinationValidation')
         : /\s/.test(d)
-          ? 'A destination has no spaces.'
+          ? t('routing.destinationSpaces')
           : null
   return (
     <ConfirmDialog
-      title={redirect ? 'Edit redirect' : 'Add a redirect'}
-      description={redirect ? 'The change is staged with the rest until it’s published.' : 'It’s staged with the rest until it’s published. A redirect with the same source is replaced.'}
-      label={redirect ? 'Save' : 'Add redirect'}
-      busy="Saving…"
+      title={redirect ? t('routing.editRedirect') : t('routing.addRedirectTitle')}
+      description={redirect ? t('routing.redirectStagedHint') : t('routing.redirectReplaceHint')}
+      label={redirect ? t('routing.save') : t('routing.addRedirect')}
+      busy={t('routing.saving')}
       disabled={!s || !d || !!problem}
       onClose={onClose}
       onConfirm={async () => {
         const r = await change<Staged>(
           { op: 'add', redirects: [{ source: s, destination: d, statusCode: Number(status), caseSensitive, preserveQueryParams: preserve }] },
-          "The redirect wasn't saved",
+          t('routing.redirectSaveFailed'),
         )
         if (!r) return false
         onSaved?.()
-        toast.success(redirect ? 'Redirect saved' : 'Redirect added', { description: 'Staged: publish it to apply.' })
+        toast.success(redirect ? t('routing.redirectSaved') : t('routing.redirectAdded'), { description: t('routing.publishToApply') })
       }}
     >
       <FieldGroup>
         <Field>
-          <FieldLabel htmlFor="redirect-source">Source</FieldLabel>
+          <FieldLabel htmlFor="redirect-source">{t('routing.source')}</FieldLabel>
           <Input
             id="redirect-source"
             value={source}
@@ -413,23 +421,23 @@ function RedirectDialog({ project, redirect, onClose, onSaved }: { project: stri
             aria-invalid={!!problem && !s.startsWith('/')}
           />
           <FieldDescription className="text-xs">
-            {redirect ? 'To change the source, add a new redirect and remove this one.' : 'An exact path, or a full URL (https://shop.example.com/sale) to match one of the project’s domains only.'}
+            {redirect ? t('routing.redirectChangeSource') : t('routing.redirectSourceHint')}
           </FieldDescription>
         </Field>
         <Field>
-          <FieldLabel htmlFor="redirect-destination">Destination</FieldLabel>
+          <FieldLabel htmlFor="redirect-destination">{t('routing.destination')}</FieldLabel>
           <Input
             id="redirect-destination"
             value={destination}
             onChange={(e) => setDestination(e.target.value)}
-            placeholder="/new-page or https://example.com/new"
+            placeholder={t('routing.redirectDestinationPlaceholder')}
             className="font-mono text-xs md:text-xs"
             autoFocus={!!redirect}
             spellCheck={false}
           />
         </Field>
         <Field>
-          <FieldLabel>Status code</FieldLabel>
+          <FieldLabel>{t('routing.statusCode')}</FieldLabel>
           <Select value={status} onValueChange={setStatus}>
             <SelectTrigger className="w-full">
               <SelectValue />
@@ -437,7 +445,7 @@ function RedirectDialog({ project, redirect, onClose, onSaved }: { project: stri
             <SelectContent>
               {REDIRECT_STATUSES.map((c) => (
                 <SelectItem key={c} value={String(c)}>
-                  {STATUS_LABEL[c]}
+                  {redirectStatusLabel(c, t)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -446,15 +454,15 @@ function RedirectDialog({ project, redirect, onClose, onSaved }: { project: stri
         <div className="grid gap-3 rounded-xl border bg-muted/40 p-3">
           <label className="flex items-start justify-between gap-4 text-sm">
             <span>
-              <span className="font-medium">Case sensitive</span>
-              <span className="block text-xs text-muted-foreground">/About and /about are different sources.</span>
+              <span className="font-medium">{t('routing.caseSensitive')}</span>
+              <span className="block text-xs text-muted-foreground">{t('routing.caseSensitiveHint')}</span>
             </span>
             <Switch checked={caseSensitive} onCheckedChange={setCaseSensitive} />
           </label>
           <label className="flex items-start justify-between gap-4 text-sm">
             <span>
-              <span className="font-medium">Keep the query</span>
-              <span className="block text-xs text-muted-foreground">The request’s ?query goes on to the destination.</span>
+              <span className="font-medium">{t('routing.preserveQuery')}</span>
+              <span className="block text-xs text-muted-foreground">{t('routing.preserveQueryHint')}</span>
             </span>
             <Switch checked={preserve} onCheckedChange={setPreserve} />
           </label>
@@ -466,6 +474,7 @@ function RedirectDialog({ project, redirect, onClose, onSaved }: { project: stri
 }
 
 function ImportDialog({ project, hasAny, onClose, onSaved }: { project: string; hasAny: boolean; onClose: () => void; onSaved: () => void }) {
+  const { t, i18n } = useTranslation()
   const [file, setFile] = useState<File | null>(null)
   const [replace, setReplace] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
@@ -474,18 +483,18 @@ function ImportDialog({ project, hasAny, onClose, onSaved }: { project: string; 
   const tooBig = !!file && file.size > MAX_FILE
   return (
     <ConfirmDialog
-      title="Import redirects"
-      description="A CSV, JSON or JSONL file. Its redirects are added to the list, replacing any with the same source, and staged until you publish them."
-      label="Import"
-      busy="Importing…"
+      title={t('routing.importRedirects')}
+      description={t('routing.importRedirectsHint')}
+      label={t('routing.import')}
+      busy={t('routing.importing')}
       disabled={!file || !kind || tooBig}
       onClose={onClose}
       onConfirm={async () => {
         if (!file) return false
-        const r = await change<Staged>({ op: 'import', name: file.name, text: await file.text(), replace }, `${file.name} wasn't imported`)
+        const r = await change<Staged>({ op: 'import', name: file.name, text: await file.text(), replace }, t('routing.importFailed', { name: file.name }))
         if (!r) return false
         onSaved()
-        toast.success(`Imported ${file.name}`, { description: `${counted('redirects', r.count ?? 0)} staged: publish them to apply.` })
+        toast.success(t('routing.imported', { name: file.name }), { description: t('routing.importStaged', { items: counted('redirects', r.count ?? 0, t, i18n.language) }) })
       }}
     >
       <div className="grid gap-4">
@@ -498,12 +507,12 @@ function ImportDialog({ project, hasAny, onClose, onSaved }: { project: string; 
           {file ? (
             <>
               <span className="font-mono text-xs font-semibold">{file.name}</span>
-              <span className="text-xs text-muted-foreground">{bytes(file.size)} · choose another</span>
+              <span className="text-xs text-muted-foreground">{t('routing.importChooseAnother', { size: bytes(file.size) })}</span>
             </>
           ) : (
             <>
-              <span className="text-sm font-medium">Choose a file…</span>
-              <span className="text-xs text-muted-foreground">.csv, .json or .jsonl, up to {bytes(MAX_FILE)}</span>
+              <span className="text-sm font-medium">{t('routing.chooseFile')}</span>
+              <span className="text-xs text-muted-foreground">{t('routing.importSize', { limit: bytes(MAX_FILE) })}</span>
             </>
           )}
         </button>
@@ -517,17 +526,16 @@ function ImportDialog({ project, hasAny, onClose, onSaved }: { project: string; 
             e.target.value = ''
           }}
         />
-        {file && !kind && <p className="text-xs text-error">Redirect files are .csv, .json or .jsonl.</p>}
+        {file && !kind && <p className="text-xs text-error">{t('routing.invalidImportType')}</p>}
         {tooBig && (
           <p className="text-xs text-error">
-            That’s larger than one import here carries. From a terminal: <span className="font-mono">forkrail redirects import {file?.name}</span>
+            <Trans i18nKey="routing.importLarge" components={{ command: <span className="font-mono" /> }} values={{ command: `forkrail redirects import ${file?.name}` }} />
           </p>
         )}
         <div className="rounded-xl border bg-card p-3 text-xs text-muted-foreground">
-          <p className="mb-1.5 font-medium text-foreground">Columns</p>
+          <p className="mb-1.5 font-medium text-foreground">{t('routing.columns')}</p>
           <p>
-            <span className="font-mono">source</span> and <span className="font-mono">destination</span>, then optionally <span className="font-mono">statusCode</span> (301, 302, 303, 307 or 308; 307 if
-            left out), <span className="font-mono">permanent</span> (true for 308), <span className="font-mono">caseSensitive</span> and <span className="font-mono">preserveQueryParams</span>.
+            <Trans i18nKey="routing.importColumns" components={{ code: <code className="font-mono" /> }} />
           </p>
           <pre className="mt-2 overflow-x-auto rounded-lg bg-muted/60 px-2.5 py-2 font-mono text-2xs leading-relaxed text-foreground">
             {'source,destination,statusCode\n/old-blog/hello,/blog/hello,308\n/sale,https://shop.example.com/,307'}
@@ -536,8 +544,8 @@ function ImportDialog({ project, hasAny, onClose, onSaved }: { project: string; 
         {hasAny && (
           <div className="flex items-start justify-between gap-4">
             <Label htmlFor="import-replace" className="flex-col items-start gap-0.5">
-              <span>Replace every redirect</span>
-              <span className="text-xs font-normal text-muted-foreground">The file becomes the whole list; redirects not in it are removed.</span>
+              <span>{t('routing.replaceRedirects')}</span>
+              <span className="text-xs font-normal text-muted-foreground">{t('routing.replaceRedirectsHint')}</span>
             </Label>
             <Switch id="import-replace" checked={replace} onCheckedChange={setReplace} />
           </div>
@@ -548,6 +556,7 @@ function ImportDialog({ project, hasAny, onClose, onSaved }: { project: string; 
 }
 
 function RedirectTester({ project, view }: { project: string; view: View }) {
+  const { t, i18n } = useTranslation()
   const [url, setUrl] = useState('')
   const [result, setResult] = useState<RedirectTest | null>(null)
   const [working, setWorking] = useState(false)
@@ -557,16 +566,15 @@ function RedirectTester({ project, view }: { project: string; view: View }) {
       const r = await askRouting<RedirectTest>(project, 'redirects', { op: 'test', url: url.trim(), version: viewParam(view) })
       setResult({ ...r, url: r.url || url.trim(), redirect: r.redirect ?? null })
     } catch (e) {
-      failed("The URL wasn't tested", e)
+      failed(t('routing.testFailed'), e, i18n.language)
     } finally {
       setWorking(false)
     }
   }
-  const which = view === 'live' ? 'live redirects' : view && view !== 'staging' ? 'this version' : 'the list shown'
   return (
     <TestBox
-      title="Test a URL"
-      description={`What ${which} would answer. A path, or a full URL for redirects that name a host.`}
+      title={t('routing.testUrl')}
+      description={t(view === 'live' ? 'routing.testRedirectLive' : view && view !== 'staging' ? 'routing.testRedirectOlder' : 'routing.testRedirectShown')}
       result={
         result && (
           <div className="min-w-0 text-sm">
@@ -574,7 +582,7 @@ function RedirectTester({ project, view }: { project: string; view: View }) {
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <Tag tone="signal">
                   <span className="tnum">{result.redirect.status}</span>
-                  Redirect
+                  {t('routing.redirect')}
                 </Tag>
                 <span className="flex min-w-0 items-center gap-2">
                   <ArrowRight className="size-3.5 shrink-0 text-subtle" />
@@ -585,7 +593,7 @@ function RedirectTester({ project, view }: { project: string; view: View }) {
               </div>
             ) : (
               <p className="text-muted-foreground">
-                No redirect for <span className="font-mono text-xs text-foreground">{result.url}</span>. It goes on to the project’s routing rules and deployment.
+                <Trans i18nKey="routing.testNoRedirect" components={{ url: <span className="font-mono text-xs text-foreground" /> }} values={{ url: result.url }} />
               </p>
             )}
           </div>
@@ -599,10 +607,10 @@ function RedirectTester({ project, view }: { project: string; view: View }) {
           if (url.trim()) void run()
         }}
       >
-        <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="/old-page?ref=mail" className="font-mono text-xs md:text-xs" aria-label="URL to test" spellCheck={false} />
+        <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="/old-page?ref=mail" className="font-mono text-xs md:text-xs" aria-label={t('routing.urlToTest')} spellCheck={false} />
         <Button type="submit" variant="outline" disabled={!url.trim() || working}>
           {working ? <Loader2 className="animate-spin" /> : null}
-          Test
+          {t('routing.test')}
         </Button>
       </form>
     </TestBox>

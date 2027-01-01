@@ -1,14 +1,18 @@
+import { Trans, useTranslation } from 'react-i18next'
 import { useEffect, useState, type ReactNode } from 'react'
+import type { TFunction } from 'i18next'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { keepPreviousData, useQuery, useQueryClient } from '#/lib/react-query'
 import { Cloud, CornerDownRight, GitBranch, Globe, Loader2, Server } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { localizeError } from '#/i18n/errors'
 import { askDomains, q } from '#/lib/api'
 import { noteAdded, noteRemoved, placeholder } from '#/lib/domain-changes'
 import type { Domain, DomainPlan } from '#/lib/data/types'
-import { DOMAIN_REDIRECT_STATUSES, DOMAIN_STATUS_HINT, domainAnchor, domainFromInput, validBranch, validDomainEntry } from '#/lib/domains'
-import { changesProjects, membersOnly, useRole } from '#/lib/roles'
+import { DOMAIN_REDIRECT_STATUSES, domainAnchor, domainFromInput, validBranch, validDomainEntry } from '#/lib/domains'
+import { changesProjects, useRole } from '#/lib/roles'
+import { projectNameProblem } from '#/lib/git'
 import type { DomainView, DomainsOp } from '#/server/control'
 import { cn } from '#/lib/utils'
 import { Button } from '#/components/ui/button'
@@ -20,7 +24,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '#/
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/components/ui/select'
 import { Segmented, Soon } from './common'
 import { useProjectTitles } from './project-name'
-import { ConfirmDialog, failed } from './staged'
+import { ConfirmDialog } from './staged'
 
 export const slugify = (s: string) =>
   s
@@ -29,14 +33,33 @@ export const slugify = (s: string) =>
     .replace(/^-|-$/g, '')
     .slice(0, 40)
 
+/** Keep name validation in the shared Git helper and translate its result here. */
+export function localizedProjectNameProblem(name: string, taken: string[], t: TFunction, language: string): string | null {
+  const problem = projectNameProblem(name, taken)
+  if (!problem) return null
+  switch (problem) {
+    case 'Lowercase letters, digits and dashes, up to 40, not starting or ending with a dash.': return t('create.projectNameFormat')
+    case "It ends like a deployment's id (a dash and 8 hex digits), so its address could be another project's deployment.": return t('create.projectNameDeployment')
+    case "It holds -git-, which a branch's address has (<project>-git-<branch>), so it could be another project's branch.": return t('create.projectNameBranch')
+    case `${name} is kept for the install's own addresses.`: return t('create.projectNameReserved', { name })
+    case `A project named ${name} exists already.`: return t('create.projectNameTaken', { name })
+    default: return localizeError(problem, language)
+  }
+}
+
+export function projectMemberMessage(role: ReturnType<typeof useRole>, action: string, t: TFunction) {
+  return t('create.membersOnly', { role: t(role === 'Developer' ? 'create.permissionDeveloper' : 'create.permissionViewer'), action })
+}
+
 /** Where a team's apps run. The choice cards are shared with new projects. */
 export function HostingChoice({ value, onChange }: { value: 'own-aws' | 'forkrail-cloud'; onChange: (v: 'own-aws' | 'forkrail-cloud') => void }) {
+  const { t } = useTranslation()
   const options = [
-    { value: 'own-aws' as const, icon: Server, title: 'Your AWS account', body: 'Lambda, routers and logs run in an account you own. You pay AWS directly.' },
-    { value: 'forkrail-cloud' as const, icon: Cloud, title: 'forkrail Cloud', body: 'We run it in our AWS account, at AWS prices. Move to your own any time.' },
+    { value: 'own-aws' as const, icon: Server, title: t('nav.aws'), body: t('create.hostingAws') },
+    { value: 'forkrail-cloud' as const, icon: Cloud, title: t('nav.cloud'), body: t('create.hostingCloud') },
   ]
   return (
-    <div role="radiogroup" className="grid gap-2 sm:grid-cols-2">
+    <div role="radiogroup" aria-label={t('create.hostingLabel')} className="grid gap-2 sm:grid-cols-2">
       {options.map((o) => (
         <button
           key={o.value}
@@ -61,6 +84,7 @@ export function HostingChoice({ value, onChange }: { value: 'own-aws' | 'forkrai
 }
 
 export function CreateTeamDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+  const { t } = useTranslation()
   const [name, setName] = useState('')
   const [hosting, setHosting] = useState<'own-aws' | 'forkrail-cloud'>('own-aws')
   const slug = slugify(name)
@@ -68,8 +92,8 @@ export function CreateTeamDialog({ open, onOpenChange }: { open: boolean; onOpen
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Create a team</DialogTitle>
-          <DialogDescription>A team has its own projects, members, domains and bill.</DialogDescription>
+          <DialogTitle>{t('create.createTeamTitle')}</DialogTitle>
+          <DialogDescription>{t('create.createTeamDescription')}</DialogDescription>
         </DialogHeader>
         <form
           onSubmit={(e) => {
@@ -79,11 +103,11 @@ export function CreateTeamDialog({ open, onOpenChange }: { open: boolean; onOpen
         >
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="team-name">Team name</FieldLabel>
+              <FieldLabel htmlFor="team-name">{t('create.teamName')}</FieldLabel>
               <Input id="team-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Acme" autoFocus />
             </Field>
             <Field>
-              <FieldLabel htmlFor="team-slug">URL</FieldLabel>
+              <FieldLabel htmlFor="team-slug">{t('create.teamUrl')}</FieldLabel>
               <InputGroup>
                 <InputGroupAddon>
                   <InputGroupText>forkrail.com/</InputGroupText>
@@ -92,16 +116,16 @@ export function CreateTeamDialog({ open, onOpenChange }: { open: boolean; onOpen
               </InputGroup>
             </Field>
             <Field>
-              <FieldLabel>Where its apps run</FieldLabel>
+              <FieldLabel>{t('create.hostingLabel')}</FieldLabel>
               <HostingChoice value={hosting} onChange={setHosting} />
             </Field>
           </FieldGroup>
           <DialogFooter className="mt-6">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t('create.cancel')}
             </Button>
             <Button type="submit" disabled>
-              Create team
+              {t('nav.createTeam')}
               <Soon />
             </Button>
           </DialogFooter>
@@ -121,6 +145,7 @@ export function CreateTeamDialog({ open, onOpenChange }: { open: boolean; onOpen
  * stands, or null after toasting why it was refused.
  */
 export function useDomainChange() {
+  const { i18n } = useTranslation()
   const client = useQueryClient()
   return async function change(request: DomainsOp, failure: string): Promise<DomainView | null> {
     try {
@@ -135,7 +160,7 @@ export function useDomainChange() {
       setTimeout(() => void client.invalidateQueries({ queryKey: ['domains'] }), 1_200)
       return view
     } catch (e) {
-      failed(failure, e)
+      toast.error(failure, { description: localizeError(e instanceof Error ? e.message : String(e), i18n.language), duration: 15_000 })
       return null
     }
   }
@@ -143,35 +168,11 @@ export function useDomainChange() {
 
 type Mode = 'production' | 'branch' | 'redirect'
 
-const MODES: { value: Mode; label: ReactNode }[] = [
-  {
-    value: 'production',
-    label: (
-      <>
-        <Globe />
-        Production
-      </>
-    ),
-  },
-  {
-    value: 'branch',
-    label: (
-      <>
-        <GitBranch />
-        Git branch
-      </>
-    ),
-  },
-  {
-    value: 'redirect',
-    label: (
-      <>
-        <CornerDownRight />
-        Redirect
-      </>
-    ),
-  },
-]
+const MODES = [
+  { value: 'production', icon: Globe, label: 'create.production' },
+  { value: 'branch', icon: GitBranch, label: 'create.gitBranch' },
+  { value: 'redirect', icon: CornerDownRight, label: 'create.redirect' },
+] as const
 
 /** A row of buttons, one of them chosen, wrapping when there are many: a redirect's target, its status. */
 function Choices<T extends string | number>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode; hint?: string }[] }) {
@@ -226,26 +227,24 @@ function ModeFields({
   /** Why it can't redirect, when it can't. */
   noRedirect?: string
 }) {
+  const { t } = useTranslation()
   const b = branch.trim()
   const targets = (plan?.targets ?? []).filter((t) => t !== self)
   return (
     <Field>
-      <FieldLabel>What it does</FieldLabel>
-      <Segmented label="What it does" value={mode} onChange={onMode} options={MODES} className="max-w-fit" />
-      {mode === 'production' && <FieldDescription className="text-xs">Serves the production deployment.</FieldDescription>}
+      <FieldLabel>{t('create.domainMode')}</FieldLabel>
+      <Segmented label={t('create.domainMode')} value={mode} onChange={onMode} options={MODES.map(({ value, icon: Icon, label }) => ({ value, label: <><Icon />{t(label)}</> }))} className="max-w-fit" />
+      {mode === 'production' && <FieldDescription className="text-xs">{t('create.domainProductionHint')}</FieldDescription>}
       {mode === 'branch' &&
         (plan && !plan.git ? (
           <FieldDescription className="text-xs">
-            <Link to="/projects/$project/settings" params={{ project }} search={{ section: 'git' }} className="underline underline-offset-4">
-              Connect a repository
-            </Link>{' '}
-            to {project} first.
+            <Trans i18nKey="create.domainConnectFirst" components={{ connect: <Link to="/projects/$project/settings" params={{ project }} search={{ section: 'git' }} className="underline underline-offset-4" /> }} values={{ project }} />
           </FieldDescription>
         ) : (
           <>
-            <Input value={branch} onChange={(e) => onBranch(e.target.value)} placeholder="staging" aria-label="Branch" className="font-mono text-xs md:text-xs" spellCheck={false} aria-invalid={!!b && !validBranch(b)} />
+            <Input value={branch} onChange={(e) => onBranch(e.target.value)} placeholder="staging" aria-label={t('create.branch')} className="font-mono text-xs md:text-xs" spellCheck={false} aria-invalid={!!b && !validBranch(b)} />
             <FieldDescription className="text-xs">
-              {b && !validBranch(b) ? `${JSON.stringify(b)} isn't a branch name.` : plan?.git && b === plan.git.branch ? 'The production branch: it serves production.' : "Serves this branch's newest preview."}
+              {b && !validBranch(b) ? t('create.domainInvalidBranch', { branch: JSON.stringify(b) }) : plan?.git && b === plan.git.branch ? t('create.domainProductionBranch') : t('create.domainNewestPreview')}
             </FieldDescription>
           </>
         ))}
@@ -255,14 +254,14 @@ function ModeFields({
         ) : (
           <div className="grid gap-3">
             {plan ? (
-              <Choices label="Redirect to" value={target} onChange={onTarget} options={targets.map((t) => ({ value: t, label: t }))} />
+              <Choices label={t('create.domainRedirectTo')} value={target} onChange={onTarget} options={targets.map((t) => ({ value: t, label: t }))} />
             ) : (
               <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Loader2 className="size-3.5 animate-spin" /> Its domains…
+                <Loader2 className="size-3.5 animate-spin" /> {t('create.domainLoadTargets')}
               </p>
             )}
-            <Choices label="Status code" value={status} onChange={onStatus} options={DOMAIN_REDIRECT_STATUSES.map((c) => ({ value: c, label: <span className="tnum">{c}</span>, hint: DOMAIN_STATUS_HINT[c] }))} />
-            <FieldDescription className="text-xs">Path and query are kept.</FieldDescription>
+            <Choices label={t('create.domainRedirectStatus')} value={status} onChange={onStatus} options={DOMAIN_REDIRECT_STATUSES.map((c) => ({ value: c, label: <span className="tnum">{c}</span>, hint: t(`create.redirectStatus${c}`) }))} />
+            <FieldDescription className="text-xs">{t('create.domainRedirectHint')}</FieldDescription>
           </div>
         ))}
     </Field>
@@ -271,17 +270,18 @@ function ModeFields({
 
 /** In place of a change the asker's role doesn't allow: why. */
 function MembersOnlyDialog({ title, what, onClose }: { title: string; what: string; onClose: () => void }) {
+  const { t } = useTranslation()
   const role = useRole()
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{membersOnly(role, what)}</DialogDescription>
+          <DialogDescription>{projectMemberMessage(role, what, t)}</DialogDescription>
         </DialogHeader>
         <DialogFooter className="mt-2">
           <Button type="button" variant="outline" onClick={onClose}>
-            Close
+            {t('create.close')}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -302,13 +302,23 @@ function complete(mode: Mode, branch: string, target: string, plan?: DomainPlan)
  * redirecting to it: two calls to the control function.
  */
 export function AddDomainDialog({ open, onOpenChange, project }: { open: boolean; onOpenChange: (v: boolean) => void; project?: string }) {
+  const { t } = useTranslation()
   const role = useRole()
   if (!open) return null
-  if (!changesProjects(role)) return <MembersOnlyDialog title="Add a domain" what="adding a domain" onClose={() => onOpenChange(false)} />
+  if (!changesProjects(role)) return <MembersOnlyDialog title={t('create.domainAdd')} what={t('create.domainAddPermission')} onClose={() => onOpenChange(false)} />
   return <AddDomainForm project={project} onClose={() => onOpenChange(false)} />
 }
 
+function domainPlanProblem(problem: string, t: TFunction, language: string) {
+  const publicSuffix = /^(.+) is a public suffix \(like co\.uk\), not a domain anyone registers$/.exec(problem)
+  if (publicSuffix) return t('create.domainPublicSuffix', { domain: publicSuffix[1] })
+  const ownHost = /^(.+) is under (.+), where projects get their hosts already$/.exec(problem)
+  if (ownHost) return t('create.domainOwnHost', { domain: ownHost[1], base: ownHost[2] })
+  return localizeError(problem, language)
+}
+
 function AddDomainForm({ project, onClose }: { project?: string; onClose: () => void }) {
+  const { t, i18n } = useTranslation()
   const { data: projects = [] } = useQuery(q.projectNames())
   const title = useProjectTitles()
   const change = useDomainChange()
@@ -337,35 +347,35 @@ function AddDomainForm({ project, onClose }: { project?: string; onClose: () => 
   const problem = !domain
     ? null
     : !shaped
-      ? 'Not a domain name like example.com, api.example.com or *.example.com'
+      ? t('create.domainInvalidName')
       : plan?.problem
-        ? plan.problem
+        ? domainPlanProblem(plan.problem, t, i18n.language)
         : plan?.taken
           ? plan.taken === chosen
-            ? `${domain} is ${chosen}'s already`
-            : `${domain} belongs to ${plan.taken}: remove it there first`
+            ? t('create.domainAlreadyHere', { domain, project: chosen })
+            : t('create.domainTaken', { domain, project: plan.taken })
           : null
 
   const submit = async () => {
     const what = mode === 'redirect' ? { redirect: { to, status } } : mode === 'branch' ? { branch: branch.trim() } : {}
-    const main = await change({ op: 'add', domain, project: chosen, ...what }, `${domain} wasn't added`)
+    const main = await change({ op: 'add', domain, project: chosen, ...what }, t('create.domainAddFailed', { domain }))
     if (!main) return false
     const added = [main.name]
     if (both && pair) {
-      const second = await change({ op: 'add', domain: pair, project: chosen, redirect: { to: main.name, status: 308 } }, `${pair} wasn't added`)
+      const second = await change({ op: 'add', domain: pair, project: chosen, redirect: { to: main.name, status: 308 } }, t('create.domainAddFailed', { domain: pair }))
       if (second) added.push(second.name)
     }
-    toast.success(`Added ${added.join(' and ')}`, { description: 'Set its DNS records next.' })
+    toast.success(t('create.domainAdded', { domains: new Intl.ListFormat(i18n.language).format(added) }), { description: t('create.domainSetDns') })
     void navigate({ to: '/projects/$project/domains', params: { project: chosen }, hash: domainAnchor(main.name) })
   }
 
   return (
     <ConfirmDialog
       wide
-      title="Add a domain"
-      description="Its certificate is issued and renewed for you."
-      label={both ? 'Add 2 domains' : 'Add domain'}
-      busy="Adding…"
+      title={t('create.domainAdd')}
+      description={t('create.domainCertificate')}
+      label={both ? t('create.domainAddTwo') : t('create.domainAddAction')}
+      busy={t('create.adding')}
       disabled={!plan || !!problem || !chosen || !complete(mode, branch, to, plan)}
       onClose={onClose}
       onConfirm={submit}
@@ -373,27 +383,27 @@ function AddDomainForm({ project, onClose }: { project?: string; onClose: () => 
       {/* On a short screen the form scrolls and the buttons stay. */}
       <FieldGroup className="scroll-thin -mx-6 max-h-[calc(100dvh-14rem)] gap-5 overflow-y-auto px-6 py-1">
         <Field>
-          <FieldLabel htmlFor="domain-name">Domain</FieldLabel>
+          <FieldLabel htmlFor="domain-name">{t('nav.domain')}</FieldLabel>
           <Input id="domain-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="example.com" autoFocus spellCheck={false} autoComplete="off" aria-invalid={!!problem} />
           {problem ? (
             <FieldDescription className="text-xs text-error">{problem}</FieldDescription>
           ) : plan?.wildcard ? (
             <FieldDescription className="text-xs">
-              Covers a.{domain.slice(2)}, not a.b.{domain.slice(2)}.
+              {t('create.domainWildcard', { base: domain.slice(2) })}
             </FieldDescription>
           ) : shaped && chosen && !plan ? (
             <FieldDescription className="flex items-center gap-1.5 text-xs">
-              <Loader2 className="size-3.5 animate-spin" /> Checking the name…
+              <Loader2 className="size-3.5 animate-spin" /> {t('create.domainChecking')}
             </FieldDescription>
           ) : null}
-          {planQuery.isError && <FieldDescription className="text-xs text-error">{(planQuery.error as Error).message}</FieldDescription>}
+          {planQuery.isError && <FieldDescription className="text-xs text-error">{localizeError((planQuery.error as Error).message, i18n.language)}</FieldDescription>}
         </Field>
         {!project && (
           <Field>
-            <FieldLabel>Project</FieldLabel>
+            <FieldLabel>{t('create.project')}</FieldLabel>
             <Select value={chosen} onValueChange={setChosen}>
               <SelectTrigger className="w-full">
-                <SelectValue placeholder="Choose a project" />
+                <SelectValue placeholder={t('create.chooseProject')} />
               </SelectTrigger>
               <SelectContent className="max-h-72">
                 {projects.map((p) => (
@@ -409,7 +419,7 @@ function AddDomainForm({ project, onClose }: { project?: string; onClose: () => 
           mode={mode}
           onMode={setMode}
           plan={plan}
-          project={chosen || 'the project'}
+          project={chosen}
           self={domain}
           branch={branch}
           onBranch={setBranch}
@@ -422,7 +432,7 @@ function AddDomainForm({ project, onClose }: { project?: string; onClose: () => 
           <label className="flex items-center gap-2.5 text-sm">
             <Checkbox checked={withPair} onCheckedChange={(c) => setWithPair(c === true)} />
             <span>
-              Also add <span className="font-medium">{pair}</span>, redirecting here
+              <Trans i18nKey="create.domainAddPair" components={{ domain: <span className="font-medium" /> }} values={{ pair }} />
             </span>
           </label>
         )}
@@ -433,6 +443,7 @@ function AddDomainForm({ project, onClose }: { project?: string; onClose: () => 
 
 /** Change what a domain does: production, a branch's newest preview, or a redirect. */
 export function EditDomainDialog({ d, domains, onClose }: { d: Domain; domains: Domain[]; onClose: () => void }) {
+  const { t, i18n } = useTranslation()
   const role = useRole()
   const { data: plan } = useQuery(q.domainPlan(d.name, d.project))
   const change = useDomainChange()
@@ -440,10 +451,10 @@ export function EditDomainDialog({ d, domains, onClose }: { d: Domain; domains: 
   const [branch, setBranch] = useState(d.mode.kind === 'branch' ? d.mode.branch : '')
   const [target, setTarget] = useState(d.mode.kind === 'redirect' ? d.mode.to : '')
   const [status, setStatus] = useState(d.mode.kind === 'redirect' ? d.mode.status : 308)
-  if (!changesProjects(role)) return <MembersOnlyDialog title={`Edit ${d.name}`} what="changing a domain" onClose={onClose} />
+  if (!changesProjects(role)) return <MembersOnlyDialog title={t('create.domainEdit', { domain: d.name })} what={t('create.domainEditPermission')} onClose={onClose} />
   // A domain others redirect to serves: it can't redirect itself.
   const from = domains.filter((x) => x.mode.kind === 'redirect' && x.mode.to === d.name).map((x) => x.name)
-  const noRedirect = from.length ? `${from.join(', ')} redirect${from.length === 1 ? 's' : ''} to it, so it can't redirect.` : undefined
+  const noRedirect = from.length ? t('create.domainRedirectBlocked', { domains: new Intl.ListFormat(i18n.language).format(from), count: from.length }) : undefined
   const targets = (plan?.targets ?? []).filter((t) => t !== d.name)
   const to = targets.includes(target) ? target : (targets[0] ?? '')
   const same =
@@ -452,10 +463,10 @@ export function EditDomainDialog({ d, domains, onClose }: { d: Domain; domains: 
   return (
     <ConfirmDialog
       wide
-      title={`Edit ${d.name}`}
-      description="Changes within seconds. Its DNS records stay the same."
-      label="Save"
-      busy="Saving…"
+      title={t('create.domainEdit', { domain: d.name })}
+      description={t('create.domainEditDescription')}
+      label={t('create.save')}
+      busy={t('create.saving')}
       disabled={same || !complete(mode, branch, to, plan) || (mode === 'redirect' && !!noRedirect)}
       onClose={onClose}
       onConfirm={async () => {
@@ -465,10 +476,10 @@ export function EditDomainDialog({ d, domains, onClose }: { d: Domain; domains: 
             : mode === 'branch'
               ? { op: 'update', domain: d.name, redirect: null, branch: branch.trim() }
               : { op: 'update', domain: d.name, redirect: null, branch: null }
-        const r = await change(request, `${d.name} wasn't changed`)
+        const r = await change(request, t('create.domainChangeFailed', { domain: d.name }))
         if (!r) return false
-        toast.success(`${d.name} changed`, {
-          description: r.redirect ? `Redirects to ${r.redirect.to} (${r.redirect.status}).` : r.branch ? `Serves ${r.branch}'s newest preview.` : 'Serves production.',
+        toast.success(t('create.domainChanged', { domain: d.name }), {
+          description: r.redirect ? t('create.domainRoutesTo', { target: r.redirect.to, status: r.redirect.status }) : r.branch ? t('create.domainServesBranch', { branch: r.branch }) : t('create.domainServesProduction'),
         })
       }}
     >

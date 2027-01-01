@@ -3,6 +3,7 @@
  * Pages render at once on a click; these hold the layout until the numbers come.
  */
 
+import { useTranslation } from 'react-i18next'
 import type { ReactNode } from 'react'
 
 import { Skeleton } from '#/components/ui/skeleton'
@@ -40,8 +41,9 @@ export function ToolbarSkeleton({ className }: { className?: string }) {
 
 /** Rows of a table or list inside a panel. */
 export function PanelSkeleton({ rows = 8, header = false, className }: { rows?: number; header?: boolean; className?: string }) {
+  const { t } = useTranslation()
   return (
-    <Panel className={cn('overflow-hidden', className)} aria-busy="true" aria-label="Loading">
+    <Panel className={cn('overflow-hidden', className)} aria-busy="true" aria-label={t('shared.loading')}>
       {header && (
         <div className="flex items-center gap-3 border-b px-5 py-3.5">
           <Bone className="w-32" />
@@ -164,8 +166,9 @@ export function SettingsSkeleton({ cards = 2 }: { cards?: number }) {
 
 /** Observability: the range picker, four charts, then the tables under them. */
 export function ObservabilitySkeleton() {
+  const { t } = useTranslation()
   return (
-    <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading">
+    <div className="flex flex-col gap-4" aria-busy="true" aria-label={t('shared.loading')}>
       <div className="flex items-center justify-between gap-3">
         <Skeleton className="h-9 w-44 rounded-full" />
         <Bone className="hidden w-64 opacity-60 sm:block" />
@@ -191,8 +194,9 @@ export function ObservabilitySkeleton() {
 
 /** Project cards, as on the projects page: two to a row. */
 export function ProjectCardsSkeleton({ count = 8 }: { count?: number }) {
+  const { t } = useTranslation()
   return (
-    <div className="grid gap-3 @2xl:grid-cols-2" aria-busy="true" aria-label="Loading projects">
+    <div className="grid gap-3 @2xl:grid-cols-2" aria-busy="true" aria-label={t('projects.loading')}>
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="flex flex-col gap-4 rounded-2xl bg-card p-4 shadow-card">
           <div className="flex items-center gap-3">

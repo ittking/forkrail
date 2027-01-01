@@ -1,0 +1,2886 @@
+{
+  "usagePageTitle": [
+    "Usage – forkrail",
+    "用量 – forkrail"
+  ],
+  "infrastructurePageTitle": [
+    "Infrastructure – forkrail",
+    "基础设施 – forkrail"
+  ],
+  "frontDoor": [
+    "Front door",
+    "流量入口"
+  ],
+  "frontDoorDesc": [
+    "Global Accelerator sends each client to the nearest healthy router",
+    "Global Accelerator 将客户端连接到最近的健康路由器"
+  ],
+  "deployed": [
+    "Deployed",
+    "已部署"
+  ],
+  "anycast": [
+    "Anycast IPs",
+    "Anycast IP 地址"
+  ],
+  "listeners": [
+    "Listeners",
+    "侦听器"
+  ],
+  "healthCheck": [
+    "Health check",
+    "健康检查"
+  ],
+  "trafficDials": [
+    "Traffic dials",
+    "流量权重"
+  ],
+  "functions": [
+    "Functions",
+    "函数"
+  ],
+  "functionLimitsDesc": [
+    "How many can run at the same moment, by region",
+    "各区域可同时运行的函数数量"
+  ],
+  "runningNow": [
+    "Running now",
+    "当前运行"
+  ],
+  "peakDay": [
+    "Most at once, last 24 hours",
+    "过去 24 小时的并发峰值"
+  ],
+  "limitsUnavailable": [
+    "The account's function limits couldn't be read.",
+    "无法读取 AWS 账户的函数配额。"
+  ],
+  "functionLimitsHint": [
+    "Each region has its own limit on functions running at once. It doesn't limit how many are deployed, and it's shared with anything else the account runs in that region.",
+    "每个区域都有独立的函数并发限制。限制只适用于运行中的函数，且由账户内该区域的所有工作负载共享。"
+  ],
+  "logsAndMetrics": [
+    "Logs and metrics",
+    "日志和指标"
+  ],
+  "noAnswer": [
+    "No answer",
+    "无响应"
+  ],
+  "lagging": [
+    "Behind",
+    "有延迟"
+  ],
+  "healthy": [
+    "Healthy",
+    "健康"
+  ],
+  "database": [
+    "Database",
+    "数据库"
+  ],
+  "totalRows": [
+    "Total rows",
+    "总行数"
+  ],
+  "delay": [
+    "Behind by",
+    "延迟"
+  ],
+  "noRequestsHour": [
+    "No requests this hour",
+    "过去一小时没有请求"
+  ],
+  "stored": [
+    "Stored",
+    "已存储"
+  ],
+  "analyticsUnavailable": [
+    "The store didn't answer, so there's nothing to show here. Logs and observability pages will be empty until it does.",
+    "存储服务未响应，暂时没有数据。恢复前，日志和可观测性页面将没有数据。"
+  ],
+  "certificates": [
+    "Certificates",
+    "证书"
+  ],
+  "certificatesDesc": [
+    "{{count}} in S3, soonest to expire first; renewed by the us-east-1 router",
+    "S3 中共有 {{count}} 张，按到期时间排序，由 us-east-1 路由器续期。"
+  ],
+  "load": [
+    "Load",
+    "负载"
+  ],
+  "tcpConnections": [
+    "TCP connections",
+    "TCP 连接数"
+  ],
+  "percentUsed": [
+    "{{percent}}% used",
+    "已使用 {{percent}}%"
+  ],
+  "network": [
+    "Network",
+    "网络"
+  ],
+  "networkInOut": [
+    "{{incoming}} in · {{outgoing}} out Mbps",
+    "入站 {{incoming}} · 出站 {{outgoing}} Mbps"
+  ],
+  "trafficDial": [
+    "Traffic dial",
+    "流量权重"
+  ],
+  "cpuHour": [
+    "CPU, last hour",
+    "CPU，过去一小时"
+  ],
+  "cpuRouterChart": [
+    "Router CPU over the last hour",
+    "路由器过去一小时的 CPU 使用率"
+  ],
+  "service": [
+    "Service",
+    "服务"
+  ],
+  "liveTraffic": [
+    "Live traffic",
+    "实时流量"
+  ],
+  "capacityUpgrades": [
+    "Capacity & upgrades",
+    "容量与升级"
+  ],
+  "infraDescription": [
+    "For administrators of this forkrail installation. See the routers, accelerator, functions, and analytics server behind every project.",
+    "供此 forkrail 安装实例的管理员查看各项目所用的路由器、加速器、函数和分析服务器。"
+  ],
+  "functionDeployedOne": [
+    "{{count}} function deployed",
+    "已部署 {{count}} 个函数"
+  ],
+  "functionDeployedMany": [
+    "{{count}} functions deployed",
+    "已部署 {{count}} 个函数"
+  ],
+  "certificateExpiry": [
+    "{{issuer}}, expires {{date}} ({{remaining}})",
+    "{{issuer}}，{{date}} 到期（{{remaining}}）"
+  ],
+  "routerRegion": [
+    "Router {{region}}",
+    "路由器 {{region}}"
+  ],
+  "uptime": [
+    "Up {{duration}}",
+    "已运行 {{duration}}"
+  ],
+  "blueLive": [
+    "Blue live",
+    "蓝色实例在线"
+  ],
+  "greenLive": [
+    "Green live",
+    "绿色实例在线"
+  ],
+  "busyWaitInvalid": [
+    "Wait in line: from 0 to {{max}} seconds.",
+    "排队时间须在 0 至 {{max}} 秒之间。"
+  ],
+  "busyAddressInvalid": [
+    "Another address: a site such as https://shop.example.com, without a path.",
+    "请输入不带路径的网站地址，例如 https://shop.example.com。"
+  ],
+  "busyTimes": [
+    "Busy times",
+    "繁忙时段"
+  ],
+  "busyDesc": [
+    "What happens when more people visit than the server has time for. They go to the app’s other address if it has one, or wait in line, and only those whose turn doesn’t come are told that the site is busy.",
+    "服务器繁忙时，超出处理能力的访客将转到应用的备用地址，或进入队列。排队超时的访客会收到网站繁忙的提示。"
+  ],
+  "busyHint": [
+    "Applies within seconds, no redeploy. Previews always come after production.",
+    "几秒内生效，无需重新部署。预览部署始终排在生产部署之后。"
+  ],
+  "busyPriority": [
+    "Priority",
+    "优先级"
+  ],
+  "busyWait": [
+    "Wait in line",
+    "排队等候"
+  ],
+  "busyNoWait": [
+    "Visitors that the app has no time for are told so at once.",
+    "应用无法处理更多请求时，立即提示访客网站繁忙。"
+  ],
+  "busyWaitHint": [
+    "How long a visitor waits for a turn at most. The app takes the next one as soon as it has time.",
+    "访客可以排队的最长时间。应用一有空闲，就会处理下一位访客的请求。"
+  ],
+  "busyWaitLabel": [
+    "Wait in line, in seconds",
+    "排队等候时间（秒）"
+  ],
+  "seconds": [
+    "seconds",
+    "秒"
+  ],
+  "busyAddress": [
+    "Another address where this app runs",
+    "应用的备用地址"
+  ],
+  "busyAddressHint": [
+    "Visitors that the app has no time for go there and get its answer from there, still at this site’s own address. It can be any host: a second server, Vercel, Netlify. You deploy the app there yourself, with its own way to the database. That host sees all of them as one visitor, this server, so let its IPv4 and IPv6 addresses through any limit there.",
+    "应用繁忙时，请求会由备用主机处理，访客看到的仍是本站地址。备用主机可以是另一台服务器、Vercel 或 Netlify。请自行部署应用并为其配置数据库连接。备用主机会把所有转发请求视为来自本服务器，请将服务器的 IPv4 和 IPv6 地址加入限流白名单。"
+  ],
+  "busyAddressDisk": [
+    " That copy doesn’t have the files on this app’s disk.",
+    " 备用实例无法访问此应用磁盘上的文件。"
+  ],
+  "busyHigh": [
+    "High",
+    "高"
+  ],
+  "busyHighDesc": [
+    "Production gets four times the processor time of a normal app when several want it.",
+    "多个应用争用处理器时，生产部署获得普通应用四倍的处理器时间。"
+  ],
+  "busyNormal": [
+    "Normal",
+    "普通"
+  ],
+  "busyNormalDesc": [
+    "Production shares the processor evenly with other normal apps when several want it.",
+    "多个应用争用处理器时，生产部署与其他普通应用平均分配处理器时间。"
+  ],
+  "busyLow": [
+    "Low",
+    "低"
+  ],
+  "busyLowDesc": [
+    "Production gets a quarter of a normal app’s processor time when several want it.",
+    "多个应用争用处理器时，生产部署获得普通应用四分之一的处理器时间。"
+  ],
+  "diskSeeUsage": [
+    "See what takes the room",
+    "查看空间占用"
+  ],
+  "diskFull": [
+    "The disk is full.",
+    "磁盘已满。"
+  ],
+  "diskNearlyFull": [
+    "The disk is nearly full.",
+    "磁盘即将用尽。"
+  ],
+  "diskFullBody": [
+    "The app can no longer save new files. {{left}} of {{total}} GB remains.",
+    "应用无法再保存新文件。磁盘共 {{total}} GB，剩余 {{left}}。"
+  ],
+  "diskNearlyFullBody": [
+    "{{left}} of {{total}} GB remains. Once full, the app cannot save new files.",
+    "磁盘共 {{total}} GB，剩余 {{left}}。用尽后，应用将无法保存新文件。"
+  ],
+  "diskCannotGrow": [
+    "The server has no room to expand this disk. Remove unneeded files, keep fewer old versions, or increase the server’s disk space.",
+    "服务器没有足够空间扩容。请删除不再需要的文件、减少保留的旧版本，或为服务器增加磁盘空间。"
+  ],
+  "diskGrow": [
+    "Expand to {{size}} GB",
+    "扩容至 {{size}} GB"
+  ],
+  "oneWorker": [
+    "One worker per request",
+    "每个请求使用一个工作进程"
+  ],
+  "withConcurrentCompute": [
+    "With Concurrent compute",
+    "使用并发计算"
+  ],
+  "concurrentSavings": [
+    "Concurrent compute saved {{amount}} ({{share}}%)",
+    "并发计算节省了 {{amount}}（{{share}}%）"
+  ],
+  "billingDate": [
+    "Billing period or date range",
+    "账单周期或日期范围"
+  ],
+  "loadingPeriod": [
+    "Loading period",
+    "正在加载周期"
+  ],
+  "billingPeriods": [
+    "Billing periods",
+    "账单周期"
+  ],
+  "current": [
+    "Current",
+    "当前"
+  ],
+  "rollingWindow": [
+    "Rolling window",
+    "滚动时间范围"
+  ],
+  "customRange": [
+    "Custom date range (UTC)",
+    "自定义日期范围（UTC）"
+  ],
+  "from": [
+    "From",
+    "开始"
+  ],
+  "to": [
+    "To",
+    "结束"
+  ],
+  "rangeLimit": [
+    "Up to 93 days, inclusive",
+    "最多 93 天，包含起止日期"
+  ],
+  "rangeInvalid": [
+    "Start must be on or before end",
+    "开始日期不能晚于结束日期"
+  ],
+  "apply": [
+    "Apply",
+    "应用"
+  ],
+  "environment": [
+    "Environment",
+    "环境"
+  ],
+  "filterProjects": [
+    "Filter by projects",
+    "按项目筛选"
+  ],
+  "findProjectPlaceholder": [
+    "Find a project…",
+    "搜索项目…"
+  ],
+  "findProject": [
+    "Find a project",
+    "搜索项目"
+  ],
+  "projectsNoMatch": [
+    "No projects match",
+    "没有匹配的项目"
+  ],
+  "projectsNoUsage": [
+    "No project usage in this period",
+    "此时间范围内没有项目用量"
+  ],
+  "projectsSelected": [
+    "{{count}} selected · {{cost}}",
+    "已选 {{count}} 个 · {{cost}}"
+  ],
+  "clear": [
+    "Clear",
+    "清除"
+  ],
+  "allEnvironments": [
+    "All environments",
+    "所有环境"
+  ],
+  "production": [
+    "Production",
+    "生产"
+  ],
+  "preview": [
+    "Preview",
+    "预览"
+  ],
+  "lastDays": [
+    "Last {{count}} days",
+    "最近 {{count}} 天"
+  ],
+  "daysCount": [
+    "{{count}} days",
+    "{{count}} 天"
+  ],
+  "rangeToToday": [
+    "{{date}} – today",
+    "{{date}}至今天"
+  ],
+  "projectCountOne": [
+    "{{count}} project",
+    "{{count}} 个项目"
+  ],
+  "projectCountMany": [
+    "{{count}} projects",
+    "{{count}} 个项目"
+  ],
+  "serverUsageDesc": [
+    "How busy this server is, and what each project uses of it. It costs the same whatever they do.",
+    "查看服务器负载和每个项目使用的资源。服务器费用不随项目用量变化。"
+  ],
+  "serverUpLoad": [
+    "Up {{uptime}}. Load {{load}}.",
+    "已运行 {{uptime}}。负载 {{load}}。"
+  ],
+  "processorHour": [
+    "Processor, last hour",
+    "处理器，过去一小时"
+  ],
+  "processorChart": [
+    "The processor's use over the last hour",
+    "处理器过去一小时的使用率"
+  ],
+  "byProject": [
+    "By project",
+    "按项目"
+  ],
+  "serverProjectsDesc": [
+    "Processor is all the time the app took of it, its starts too. Running is how long the app’s copies were awake, and Memory what one of them held meanwhile. Disk is the versions kept, and the project’s own disk.",
+    "处理器时间包含应用启动。运行时间是应用副本保持运行的时长，内存是单个副本在运行期间占用的内存。磁盘包括保留的版本和项目自己的磁盘。"
+  ],
+  "period": [
+    "Period",
+    "时间范围"
+  ],
+  "noRequestsPeriod": [
+    "No requests in this period.",
+    "此时间范围内没有请求。"
+  ],
+  "serverLogsFailed": [
+    "The server’s logs didn’t answer: {{error}}",
+    "无法读取服务器日志。{{error}}"
+  ],
+  "addingUsage": [
+    "Adding it up…",
+    "正在汇总…"
+  ],
+  "checkup": [
+    "Check-up",
+    "健康检查"
+  ],
+  "checkupWhen": [
+    "Looked {{when}}. The same as forkrail server doctor, on the server.",
+    "检查于{{when}}。结果与在服务器上运行 forkrail server doctor 相同。"
+  ],
+  "checkupDesc": [
+    "Services, memory, disk, network, certificates, backups, and what keeps the server safe.",
+    "检查服务、内存、磁盘、网络、证书、备份和服务器安全配置。"
+  ],
+  "checkAgain": [
+    "Look again",
+    "重新检查"
+  ],
+  "checking": [
+    "Looking…",
+    "正在检查…"
+  ],
+  "checkRestFine": [
+    "The rest is fine",
+    "其余项目正常"
+  ],
+  "checkAllFine": [
+    "All is well",
+    "所有项目正常"
+  ],
+  "diskVersions": [
+    "Versions of projects",
+    "项目版本"
+  ],
+  "diskStatic": [
+    "Static files, shared by versions",
+    "版本间共享的静态文件"
+  ],
+  "diskProjects": [
+    "Projects’ own disks",
+    "项目专用磁盘"
+  ],
+  "databases": [
+    "Databases",
+    "数据库"
+  ],
+  "files": [
+    "Files",
+    "文件"
+  ],
+  "diskSystem": [
+    "Forkrail, the system and the rest",
+    "Forkrail、系统及其他"
+  ],
+  "diskBreakdown": [
+    "On the disk",
+    "磁盘占用"
+  ],
+  "diskBreakdownDesc": [
+    "{{used}} of {{total}} is used. How long a project keeps its old versions is in its settings, under Deployments.",
+    "已使用 {{used}}，共 {{total}}。可在项目的「设置 → 部署」中设置旧版本的保留期限。"
+  ],
+  "running": [
+    "Running",
+    "运行时间"
+  ],
+  "incoming": [
+    "In",
+    "入站"
+  ],
+  "outgoing": [
+    "Out",
+    "出站"
+  ],
+  "deleted": [
+    "deleted",
+    "已删除"
+  ],
+  "hours24": [
+    "24 hours",
+    "24 小时"
+  ],
+  "days7": [
+    "7 days",
+    "7 天"
+  ],
+  "days30": [
+    "30 days",
+    "30 天"
+  ],
+  "checkWrong": [
+    "Wrong",
+    "异常"
+  ],
+  "checkNote": [
+    "Could be better",
+    "建议改进"
+  ],
+  "checkFine": [
+    "Fine",
+    "正常"
+  ],
+  "checkNameServices": [
+    "Services",
+    "服务"
+  ],
+  "checkNameProcessor": [
+    "Processor",
+    "处理器"
+  ],
+  "checkNameMemory": [
+    "Memory",
+    "内存"
+  ],
+  "checkNameDisk": [
+    "Disk",
+    "磁盘"
+  ],
+  "checkNameNetwork": [
+    "Network",
+    "网络"
+  ],
+  "checkNameCertificates": [
+    "Certificates",
+    "证书"
+  ],
+  "checkNameBackups": [
+    "Backups",
+    "备份"
+  ],
+  "checkNameSecurity": [
+    "Security",
+    "安全"
+  ],
+  "unexpectedError": [
+    "Something went wrong.",
+    "发生错误。"
+  ],
+  "retry": [
+    "Try again",
+    "重试"
+  ],
+  "breakdown": [
+    "Breakdown",
+    "明细"
+  ],
+  "byItem": [
+    "By item",
+    "按用量项目"
+  ],
+  "byDay": [
+    "By day",
+    "按天"
+  ],
+  "usageEstimate": [
+    "Estimated at list prices, in UTC days.",
+    "按公开标价估算，按 UTC 日期统计。"
+  ],
+  "usageScoped": [
+    " Without fixed costs, shared use, free use and tax.",
+    " 不含固定费用、共享用量、免费额度和税费。"
+  ],
+  "usageUnknownFree": [
+    " The rest of the account's use couldn't be read, so less may be free.",
+    " 无法读取账户的其他用量，实际免费额度可能更少。"
+  ],
+  "usageAwsBill": [
+    " The account's own bill has {{amount}} before tax, a day or so behind, with anything else you run in it.",
+    " AWS 账单的税前金额为 {{amount}}，约滞后一天，并包含此账户运行的其他服务。"
+  ],
+  "growsWithUse": [
+    "Grows with use",
+    "随用量增长"
+  ],
+  "noUsageBudget": [
+    "No usage budget.",
+    "尚未设置用量预算。"
+  ],
+  "setBudget": [
+    "Set one",
+    "设置预算"
+  ],
+  "projectUsageBudget": [
+    "Project usage budget",
+    "项目用量预算"
+  ],
+  "teamUsageBudget": [
+    "Team usage budget",
+    "团队用量预算"
+  ],
+  "sharedUse": [
+    "Shared use",
+    "共享用量"
+  ],
+  "chartMeasure": [
+    "What the chart shows",
+    "图表显示内容"
+  ],
+  "cost": [
+    "Cost",
+    "费用"
+  ],
+  "split": [
+    "Split",
+    "分组"
+  ],
+  "total": [
+    "Total",
+    "合计"
+  ],
+  "monthToDate": [
+    "month to date",
+    "本月累计"
+  ],
+  "runningTotal": [
+    "running total",
+    "累计用量"
+  ],
+  "perDayItem": [
+    "{{item}} per day",
+    "{{item}}（按天）"
+  ],
+  "noUsagePeriod": [
+    "Nothing used in this period.",
+    "此时间范围内没有用量。"
+  ],
+  "chart": [
+    "Chart",
+    "图表"
+  ],
+  "daily": [
+    "Daily",
+    "每日"
+  ],
+  "cumulative": [
+    "Cumulative",
+    "累计"
+  ],
+  "usageItem": [
+    "Item",
+    "用量项目"
+  ],
+  "used": [
+    "Used",
+    "用量"
+  ],
+  "fixed": [
+    "Fixed",
+    "固定费用"
+  ],
+  "noProjectUsage": [
+    "No project used anything in this period.",
+    "此时间范围内所有项目均无用量。"
+  ],
+  "isolate": [
+    "Show only this project",
+    "仅显示此项目"
+  ],
+  "paused": [
+    "Paused",
+    "已暂停"
+  ],
+  "fastHint": [
+    "More than {{percent}}% of its monthly budget in the last hour",
+    "过去一小时的支出超过月度预算的 {{percent}}%"
+  ],
+  "fast": [
+    "Fast",
+    "支出过快"
+  ],
+  "fixedMonthlySummary": [
+    "Fixed costs, {{amount}} a month",
+    "固定费用，每月 {{amount}}"
+  ],
+  "day": [
+    "Day",
+    "日期"
+  ],
+  "soFar": [
+    "so far",
+    "截至目前"
+  ],
+  "shared": [
+    "Shared",
+    "共享"
+  ],
+  "freeThisMonth": [
+    "{{amount}} of it is free this month.",
+    "其中 {{amount}} 可使用本月的免费额度。"
+  ],
+  "computeSavedDetails": [
+    "Concurrent compute saved {{amount}} ({{percent}}%): a worker for every request would be {{quantity}}, {{cost}}.",
+    "并发计算节省了 {{amount}}（{{percent}}%）。如果每个请求使用一个工作进程，将消耗 {{quantity}}，费用为 {{cost}}。"
+  ],
+  "aboutItem": [
+    "About {{item}}",
+    "关于{{item}}"
+  ],
+  "perDay": [
+    "Per day",
+    "每日"
+  ],
+  "measure": [
+    "Measure",
+    "指标"
+  ],
+  "priceDetails": [
+    "What's in the {{rate}}",
+    "{{rate}}的费用明细"
+  ],
+  "callerLocation": [
+    "By where the caller is",
+    "按访问来源地区"
+  ],
+  "keptNow": [
+    "What's kept now",
+    "当前存储内容"
+  ],
+  "ran": [
+    "What ran",
+    "运行明细"
+  ],
+  "counted": [
+    "What was counted",
+    "计量明细"
+  ],
+  "part": [
+    "Part",
+    "组成部分"
+  ],
+  "price": [
+    "Price",
+    "价格"
+  ],
+  "perMonth": [
+    "A month",
+    "每月"
+  ],
+  "loadingUsage": [
+    "Loading usage",
+    "正在加载用量"
+  ],
+  "loadUsageFailed": [
+    "Couldn’t load {{window}}",
+    "无法加载{{window}}的用量"
+  ],
+  "moreItems": [
+    "{{count}} more",
+    "另有 {{count}} 项"
+  ],
+  "allowanceSome": [
+    "Your projects used {{used}}, with {{free}} covered by the free allowance.",
+    "你的项目使用了 {{used}}，其中 {{free}} 计入免费额度。"
+  ],
+  "allowanceAll": [
+    "Your projects used {{used}}, all covered by the free allowance.",
+    "你的项目使用了 {{used}}，全部计入免费额度。"
+  ],
+  "allowanceOther": [
+    "The rest of the account used {{amount}}.",
+    "账户其他资源使用了 {{amount}}。"
+  ],
+  "allowanceLeft": [
+    "{{amount}} left.",
+    "剩余 {{amount}}。"
+  ],
+  "allowanceNone": [
+    "No allowance left.",
+    "免费额度已用尽。"
+  ],
+  "gbHours": [
+    "GB-hours",
+    "GB·小时"
+  ],
+  "noChange": [
+    "Nothing changed",
+    "未能保存更改"
+  ],
+  "budgetShare": [
+    "{{percent}}% of the budget spent",
+    "已用预算的 {{percent}}%"
+  ],
+  "raiseAndResume": [
+    "Raise and resume",
+    "提高预算并恢复"
+  ],
+  "resume": [
+    "Resume",
+    "恢复"
+  ],
+  "hideNotice": [
+    "Hide this notice",
+    "隐藏此提示"
+  ],
+  "noTeamBudget": [
+    "No team budget.",
+    "尚未设置团队预算。"
+  ],
+  "spendReadFailed": [
+    "This month's spend can't be read here",
+    "无法读取本月支出"
+  ],
+  "budgetSaved": [
+    "Monthly budget set to {{amount}}",
+    "月度预算已设为 {{amount}}"
+  ],
+  "budgetAlreadySpent": [
+    "That's no more than this month has spent: every project not kept running pauses within a second.",
+    "该金额已达到或低于本月支出。未设置为继续运行的项目会在一秒内暂停。"
+  ],
+  "budgetSaveHint": [
+    "From now on it stays as you set it.",
+    "今后将按此金额执行。"
+  ],
+  "budgetFailed": [
+    "The budget wasn't saved",
+    "未能保存预算"
+  ],
+  "teamBudget": [
+    "Team budget",
+    "团队预算"
+  ],
+  "teamBudgetDesc": [
+    "What all your projects may spend in a month.",
+    "所有项目每月可支出的总额。"
+  ],
+  "teamBudgetAbout": [
+    "About the team budget",
+    "关于团队预算"
+  ],
+  "budgetAlerts": [
+    "Owners get a notification and an email at 50%, 75% and 100%.",
+    "支出达到预算的 50%、75% 和 100% 时，团队所有者会收到通知和邮件。"
+  ],
+  "spentThisMonth": [
+    "Spent this month",
+    "本月支出"
+  ],
+  "unknownYet": [
+    "unknown for now",
+    "暂时未知"
+  ],
+  "budgetDefault": [
+    "The default, grows by itself",
+    "默认预算，自动增长"
+  ],
+  "budgetNoneHint": [
+    "No team budget: nothing pauses for the team's spend",
+    "没有团队预算，团队支出不会触发暂停"
+  ],
+  "budgetReached": [
+    "Reached: projects paused",
+    "预算已达上限，项目已暂停"
+  ],
+  "budgetDollarLabel": [
+    "Monthly budget in dollars",
+    "月度预算（美元）"
+  ],
+  "budgetSavingPauses": [
+    "That's no more than this month has spent: saving it pauses every project not kept running within a second.",
+    "该金额已达到或低于本月支出。保存后，未设置为继续运行的项目会在一秒内暂停。"
+  ],
+  "projectSpendDesc": [
+    "Each project's spend this month and its own budget, if it has one. Its spend counts toward the team budget too.",
+    "每个项目的本月支出及其单独预算（如有）。项目支出也计入团队预算。"
+  ],
+  "resumeAllEllipsis": [
+    "Resume all…",
+    "恢复全部…"
+  ],
+  "noSpendThisMonth": [
+    "Nothing has spent anything yet this month.",
+    "本月尚无项目产生支出。"
+  ],
+  "pauseProjectTitle": [
+    "Pause {{project}}?",
+    "要暂停 {{project}} 吗？"
+  ],
+  "pauseProjectDesc": [
+    "Every deployment of it, previews too, answers 503 DEPLOYMENT_PAUSED at once: no function runs and no file is served, so it spends nothing more. It stays paused until someone resumes it.",
+    "此项目的所有部署（含预览）立即返回 503 DEPLOYMENT_PAUSED。暂停期间不会运行函数或提供文件，因此不再产生用量支出。项目会保持暂停，直到手动恢复。"
+  ],
+  "pause": [
+    "Pause",
+    "暂停"
+  ],
+  "projectPaused": [
+    "{{project}} is paused",
+    "已暂停 {{project}}"
+  ],
+  "pauseHostHint": [
+    "Its hosts answer 503 within a second.",
+    "项目地址将在一秒内开始返回 503。"
+  ],
+  "pauseFailed": [
+    "It wasn't paused",
+    "未能暂停项目"
+  ],
+  "resumeProjectTitle": [
+    "Resume {{project}}?",
+    "要恢复 {{project}} 吗？"
+  ],
+  "projectResumed": [
+    "{{project}} is resumed",
+    "已恢复 {{project}}"
+  ],
+  "resumeExceeded": [
+    "It is still over a budget, so the routers pause it again.",
+    "项目仍超出预算，路由器会再次暂停它。"
+  ],
+  "resumeWithinSecond": [
+    "It serves again within a second.",
+    "项目将在一秒内恢复服务。"
+  ],
+  "resumeFailed": [
+    "It wasn't resumed",
+    "未能恢复项目"
+  ],
+  "spendingFast": [
+    "Spending fast",
+    "支出过快"
+  ],
+  "keptRunning": [
+    "Kept running",
+    "保持运行"
+  ],
+  "pauseRecording": [
+    " (being recorded)",
+    "（正在记录）"
+  ],
+  "pauseStillOver": [
+    "; still over a budget",
+    "，仍超出预算"
+  ],
+  "noBudget": [
+    "No budget",
+    "无预算"
+  ],
+  "spendLastHour": [
+    "{{amount}} last hour",
+    "过去一小时 {{amount}}"
+  ],
+  "thisMonth": [
+    "this month",
+    "本月"
+  ],
+  "projectSpendSettings": [
+    "Spend settings of {{project}}",
+    "{{project}} 的支出设置"
+  ],
+  "changeBudget": [
+    "Change its budget…",
+    "更改预算…"
+  ],
+  "giveBudget": [
+    "Give it a budget…",
+    "设置预算…"
+  ],
+  "budgetRemoved": [
+    "{{project}} has no budget of its own",
+    "已移除 {{project}} 的单独预算"
+  ],
+  "budgetTeamStillApplies": [
+    "The team budget still applies.",
+    "团队预算仍然适用。"
+  ],
+  "budgetRemoveFailed": [
+    "The budget wasn't removed",
+    "未能移除预算"
+  ],
+  "removeBudget": [
+    "Remove its budget",
+    "移除预算"
+  ],
+  "teamBudgetAppliesAgain": [
+    "{{project}} pauses with the team budget again",
+    "达到团队预算时，{{project}} 将再次暂停"
+  ],
+  "teamBudgetExempt": [
+    "{{project}} keeps running when the team budget is reached",
+    "达到团队预算时，{{project}} 会继续运行"
+  ],
+  "ownBudgetStillApplies": [
+    "Its own budget, if it has one, still pauses it.",
+    "如果项目有单独预算，达到该上限时仍会暂停。"
+  ],
+  "keepRunning": [
+    "Keep running when the team budget is reached",
+    "达到团队预算时继续运行"
+  ],
+  "resumeEllipsis": [
+    "Resume…",
+    "恢复…"
+  ],
+  "pauseEllipsis": [
+    "Pause now…",
+    "立即暂停…"
+  ],
+  "resumeDeployments": [
+    "Its deployments serve again within a second.",
+    "部署将在一秒内恢复服务。"
+  ],
+  "resumePaused": [
+    "Resume paused projects",
+    "恢复已暂停的项目"
+  ],
+  "resumeAllDesc": [
+    "Every paused project serves again within a second, but those you keep paused (a project someone is targeting, say).",
+    "除选择保持暂停的项目外，其他项目将在一秒内恢复服务。例如，可让受到异常流量影响的项目保持暂停。"
+  ],
+  "resumeCount": [
+    "Resume {{count}}",
+    "恢复 {{count}} 个项目"
+  ],
+  "resumeAll": [
+    "Resume all",
+    "恢复全部"
+  ],
+  "resumeKeptCount": [
+    "{{count}} kept paused.",
+    "{{count}} 个项目保持暂停。"
+  ],
+  "resumeNone": [
+    "Nothing was resumed",
+    "未能恢复项目"
+  ],
+  "stillOverBudget": [
+    "Still over a budget",
+    "仍超出预算"
+  ],
+  "keepPaused": [
+    "Keep paused",
+    "保持暂停"
+  ],
+  "projectMonthlyBudget": [
+    "{{project}}'s monthly budget",
+    "{{project}} 的月度预算"
+  ],
+  "save": [
+    "Save",
+    "保存"
+  ],
+  "projectBudgetSaved": [
+    "{{project}}'s budget is {{amount}}",
+    "{{project}} 的预算已设为 {{amount}}"
+  ],
+  "projectBudgetBelow": [
+    "That is no more than it has spent: it pauses within a second.",
+    "该金额已达到或低于项目支出。项目将在一秒内暂停。"
+  ],
+  "projectStaysPaused": [
+    "It stays paused until it is resumed.",
+    "项目会保持暂停，直到手动恢复。"
+  ],
+  "projectBudgetDollarLabel": [
+    "{{project}}'s monthly budget in dollars",
+    "{{project}} 的月度预算（美元）"
+  ],
+  "projectBudgetAbout": [
+    "A budget in dollars of the project's usage in a calendar month (UTC), at list price, as it's counted for the team budget.",
+    "按 UTC 自然月计算项目的用量预算，以美元计价，使用团队预算所采用的公开标价。"
+  ],
+  "budgetOwners": [
+    "A team owner sets budgets and pauses or resumes projects.",
+    "只有团队所有者可以设置预算、暂停项目或恢复项目。"
+  ],
+  "pauseManual": [
+    "Paused manually",
+    "手动暂停"
+  ],
+  "pauseProjectBudget": [
+    "Project budget reached",
+    "已达到项目预算"
+  ],
+  "pauseTeamBudget": [
+    "Team budget reached",
+    "已达到团队预算"
+  ],
+  "pauseAwsBudget": [
+    "AWS usage figures reached a budget",
+    "AWS 统计的用量已达到预算"
+  ],
+  "pauseOther": [
+    "Paused ({{reason}})",
+    "已暂停（{{reason}}）"
+  ],
+  "pauseSince": [
+    "{{reason}} · {{date}}",
+    "{{reason}} · {{date}}"
+  ],
+  "pausedNoTraffic": [
+    "Deployments remain unavailable until the project is resumed.",
+    "项目恢复前，部署无法访问。"
+  ],
+  "pausedRaiseBudget": [
+    "The project is over budget. Raise the budget before resuming.",
+    "项目已超出预算。请先提高预算，再恢复项目。"
+  ],
+  "teamPercentSpent": [
+    "Spent {{percent}}% of",
+    "已使用 {{percent}}%，"
+  ],
+  "teamBudgetAmount": [
+    "{{amount}} team budget",
+    "团队预算为 {{amount}}"
+  ],
+  "spendRoutersContinue": [
+    "The routers continue tracking spend and pausing projects when needed.",
+    "路由器会继续统计支出，并在需要时暂停项目。"
+  ],
+  "teamBudgetExplanation": [
+    "The budget covers usage in each calendar month (UTC). Function, transfer and build usage is counted as it happens. Storage, database and dashboard operations use hourly AWS figures. Reaching the budget immediately pauses projects that aren’t set to keep running. Fixed costs for routers, the accelerator and the analytics server are excluded.",
+    "预算覆盖每个 UTC 自然月的用量。函数、数据传输和构建按发生时计量，存储、数据库和仪表板操作使用 AWS 每小时更新的数据。达到预算时，未设置为继续运行的项目会立即暂停。不计入路由器、加速器和分析服务器的固定费用。"
+  ],
+  "budgetAutoHint": [
+    "If spending reaches 90% by the end of the month, the default budget rises to {{amount}} next month. Saving a custom budget turns off automatic increases.",
+    "如果月底支出达到预算的 90%，下月默认预算将提高至 {{amount}}。保存自定义预算后，预算不再自动提高。"
+  ],
+  "budgetPace": [
+    "Projected {{amount}} by {{date}}",
+    "预计到 {{date}} 支出 {{amount}}"
+  ],
+  "budgetExemptList": [
+    "Projects that keep running when the team budget is reached: {{projects}}. Their spending still counts toward it.",
+    "达到团队预算后继续运行的项目：{{projects}}。这些项目的支出仍计入团队预算。"
+  ],
+  "projectsLeft": [
+    "{{count}} left",
+    "还有 {{count}} 个"
+  ],
+  "pausing": [
+    "Pausing…",
+    "正在暂停…"
+  ],
+  "resuming": [
+    "Resuming…",
+    "正在恢复…"
+  ],
+  "saving": [
+    "Saving…",
+    "正在保存…"
+  ],
+  "ownBudgetSpent": [
+    "Project budget {{amount}}, {{percent}}% spent",
+    "项目预算 {{amount}}，已用 {{percent}}%"
+  ],
+  "ownBudget": [
+    "Project budget {{amount}}",
+    "项目预算 {{amount}}"
+  ],
+  "projectBudget": [
+    "Project budget",
+    "项目预算"
+  ],
+  "resumeOverList": [
+    "{{projects}} will be paused again within a second because the {{budget}} has been reached. Raise the budget first.",
+    "{{projects}} 已达到{{budget}}，将在一秒内再次暂停。请先提高预算。"
+  ],
+  "resumeOneDone": [
+    "{{count}} project resumed",
+    "已恢复 {{count}} 个项目"
+  ],
+  "resumeManyDone": [
+    "{{count}} projects resumed",
+    "已恢复 {{count}} 个项目"
+  ],
+  "pausedNotRecorded": [
+    "Other pauses awaiting confirmation: {{count}}. These projects reached a budget just now. Raise the budget before resuming.",
+    "另有 {{count}} 个暂停尚未确认。这些项目刚达到预算，请先提高预算，再恢复项目。"
+  ],
+  "resumeOverCount": [
+    "Projects still at or over a budget: {{count}}. They will pause again within a second. Raise the budget first.",
+    "仍达到或超出预算的项目共有 {{count}} 个，将在一秒内再次暂停。请先提高预算。"
+  ],
+  "projectBudgetExplain": [
+    "Reaching this budget pauses only {{project}}. Its spend still counts toward the team budget. It has spent {{amount}} this month.",
+    "达到此预算时只会暂停 {{project}}。该项目的支出仍计入团队预算。本月已支出 {{amount}}。"
+  ],
+  "projectBudgetSavePauses": [
+    "This amount is at or below this month’s spend. Saving pauses {{project}} within a second.",
+    "该金额已达到或低于本月支出。保存后，{{project}} 将在一秒内暂停。"
+  ],
+  "budgetAmountInvalid": [
+    "Enter USD 0 to {{max}} with up to two decimal places.",
+    "请输入 0 至 {{max}} 美元，最多保留两位小数。"
+  ],
+  "capacityPreview": [
+    "The figures are live; the changes come later",
+    "实时数据与变更预览"
+  ],
+  "capacityPreviewDesc": [
+    "Every button here shows what the change would do, how long it takes and what it costs. forkrail can't make these changes for you yet, so for now the last step stays off.",
+    "点击按钮可查看变更的影响、耗时和费用。forkrail 暂时无法执行这些变更，因此最后一步尚不可用。"
+  ],
+  "machines": [
+    "Machines",
+    "服务器实例"
+  ],
+  "machinesUnavailable": [
+    "The machines couldn't be read.",
+    "无法读取服务器实例。"
+  ],
+  "awsLimits": [
+    "AWS limits",
+    "AWS 配额"
+  ],
+  "regions": [
+    "Regions",
+    "区域"
+  ],
+  "awsRequests": [
+    "Requests to AWS",
+    "AWS 配额申请"
+  ],
+  "awsNoRequests": [
+    "No requests yet",
+    "暂无申请"
+  ],
+  "awsRequestsEmpty": [
+    "Once forkrail can ask AWS for you, each request shows here with its status: sent, approved or turned down.",
+    "forkrail 支持代为申请后，此处将显示每项申请的状态，包括已提交、已批准和已拒绝。"
+  ],
+  "regionRouter": [
+    "{{region}} router",
+    "{{region}}路由器"
+  ],
+  "busiestHour": [
+    "Busiest hour: processor {{cpu}}%, memory {{memory}}%",
+    "最繁忙的一小时内，处理器 {{cpu}}%，内存 {{memory}}%"
+  ],
+  "noChangeNeeded": [
+    "No change needed.",
+    "无需调整。"
+  ],
+  "watchCapacity": [
+    "Watch it; a size up gives it twice the memory.",
+    "请继续观察。升一级规格可获得两倍内存。"
+  ],
+  "increaseSize": [
+    "Move it a size up.",
+    "建议升一级规格。"
+  ],
+  "regionFunctions": [
+    "Functions, {{region}}",
+    "{{region}}函数"
+  ],
+  "concurrencyPeak": [
+    "At most {{peak}} of {{limit}} at once in the last day",
+    "过去一天的并发峰值为 {{peak}}，上限为 {{limit}}"
+  ],
+  "requestLimitSoon": [
+    "Ask AWS to raise the limit before it's reached.",
+    "建议在达到上限前向 AWS 申请提高配额。"
+  ],
+  "analyticsDisk": [
+    "Analytics disk",
+    "分析服务器磁盘"
+  ],
+  "diskGbUsed": [
+    "{{used}} of {{total}} GB used",
+    "已使用 {{used}} GB，共 {{total}} GB"
+  ],
+  "expandDiskAdvice": [
+    "Add disk space; it grows without a restart.",
+    "建议增加磁盘空间，扩容无需重启。"
+  ],
+  "cores": [
+    "{{count}} cores",
+    "{{count}} 核"
+  ],
+  "peakPercent": [
+    "busiest {{percent}}%",
+    "峰值 {{percent}}%"
+  ],
+  "sizeOptions": [
+    "Sizes it could be",
+    "可选规格"
+  ],
+  "changeSize": [
+    "Change size",
+    "更改规格"
+  ],
+  "diskSpace": [
+    "Disk space",
+    "磁盘空间"
+  ],
+  "limitConcurrent": [
+    "Functions running at once",
+    "函数并发数"
+  ],
+  "limitConcurrentDesc": [
+    "Every app request needs one while it runs. Past the limit, visitors wait or get an error.",
+    "每个运行中的应用请求都需要一个并发名额。超出限制后，访客可能需要等待或收到错误。"
+  ],
+  "limitCode": [
+    "Stored function code",
+    "已存储的函数代码"
+  ],
+  "limitCodeDesc": [
+    "Each deployment keeps its code. Old deployments are cleared by retention.",
+    "每次部署都会保留其代码。旧部署由保留策略清理。"
+  ],
+  "limitMemory": [
+    "Memory per function",
+    "单个函数的内存"
+  ],
+  "limitMemoryDesc": [
+    "New AWS accounts start low. Each function gets at most this for now, and builds of big apps can run out of it. AWS raises it as the account gets used.",
+    "新 AWS 账户的初始上限较低，大型应用构建时可能耗尽内存。AWS 会随账户使用情况提高上限。"
+  ],
+  "limitMemoryEach": [
+    "{{memory}} MB each",
+    "每个函数 {{memory}} MB"
+  ],
+  "limitNewAccount": [
+    "New account",
+    "新账户"
+  ],
+  "limitLambdaMax": [
+    "Lambda usually allows up to 10,240 MB",
+    "Lambda 通常支持最高 10,240 MB"
+  ],
+  "limitMemoryCase": [
+    "It goes to AWS as a free support case (Account and billing): this limit isn’t in Service Quotas.",
+    "此配额不在 Service Quotas 中。需要向 AWS 提交免费的「账户和账单」支持请求。"
+  ],
+  "limitMemoryReply": [
+    "AWS usually answers within a day.",
+    "AWS 通常在一天内回复。"
+  ],
+  "limitMemoryNext": [
+    "Once raised, the next deployment of each project gets its full memory.",
+    "提高配额后，各项目的下次部署可使用完整的内存配置。"
+  ],
+  "limitPublicIps": [
+    "Fixed public addresses",
+    "固定公网 IP 地址"
+  ],
+  "limitPublicIpsDesc": [
+    "Each machine keeps one so its address never changes. AWS charges for each.",
+    "每台服务器保留一个固定地址。AWS 按地址单独收费。"
+  ],
+  "limitCores": [
+    "Machine cores",
+    "服务器核心数"
+  ],
+  "limitCoresDesc": [
+    "All the account’s machines in the region together. AWS sets this per account.",
+    "此区域内账户所有服务器的核心总数。AWS 按账户设置上限。"
+  ],
+  "limitUnread": [
+    "AWS sets the limit for each account; not read yet",
+    "AWS 按账户设置上限，尚未读取。"
+  ],
+  "limitAssumed": [
+    "AWS’s usual limit; not read from this account yet",
+    "显示 AWS 的常见配额，尚未读取此账户的实际配额。"
+  ],
+  "askMore": [
+    "Ask for more",
+    "申请提高配额"
+  ],
+  "close": [
+    "Close",
+    "关闭"
+  ],
+  "nowParen": [
+    "(now)",
+    "（当前）"
+  ],
+  "smallerRouterWarning": [
+    "A smaller router has less memory for busy moments. Check its busiest hour first.",
+    "缩小路由器规格会减少高峰期可用的内存。请先检查最繁忙时段的用量。"
+  ],
+  "whatHappens": [
+    "What happens",
+    "变更步骤"
+  ],
+  "resizeRedirect": [
+    "The front door sends this router's visitors to {{routers}} meanwhile.",
+    "变更期间，流量入口会将此路由器的访客转给 {{routers}}。"
+  ],
+  "resizeOnlyRouter": [
+    "This is the only router: sites are unreachable while it restarts.",
+    "这是唯一的路由器。重启期间，站点无法访问。"
+  ],
+  "resizeAws": [
+    "AWS stops the machine, makes it a {{type}} and starts it again: about 2 minutes.",
+    "AWS 会停止服务器、将其更改为 {{type}} 后重新启动。约需 2 分钟。"
+  ],
+  "resizeHealthy": [
+    "It passes its health check and takes its visitors back.",
+    "通过健康检查后，路由器重新接收流量。"
+  ],
+  "resizeBufferLogs": [
+    "The routers keep new logs on their own disks meanwhile.",
+    "在此期间，路由器会将新日志保留在自己的磁盘中。"
+  ],
+  "resizeLogsCatchUp": [
+    "The routers send it what they kept. Logs and usage pages catch up.",
+    "路由器随后会发送暂存的日志。日志和用量页面将补齐数据。"
+  ],
+  "moreDisk": [
+    "More disk space",
+    "增加磁盘空间"
+  ],
+  "diskSizeUnread": [
+    "size not read",
+    "尚未读取大小"
+  ],
+  "expandAws": [
+    "AWS grows the disk to {{size}} GB while the machine runs. Nothing stops.",
+    "AWS 会在服务器运行期间将磁盘扩容到 {{size}} GB。服务无需中断。"
+  ],
+  "expandFilesystem": [
+    "forkrail grows the file system into the new space.",
+    "forkrail 会扩展文件系统以使用新增空间。"
+  ],
+  "expandCooldown": [
+    "A disk can grow again after 6 hours, but never shrink.",
+    "磁盘 6 小时后可再次扩容，无法缩小。"
+  ],
+  "addSpace": [
+    "Add space",
+    "扩容"
+  ],
+  "askAws": [
+    "Ask AWS for more",
+    "向 AWS 申请提高配额"
+  ],
+  "limitAwsSets": [
+    "set by AWS",
+    "由 AWS 设置"
+  ],
+  "newLimit": [
+    "New limit",
+    "新配额"
+  ],
+  "requestReason": [
+    "Why (AWS reads this)",
+    "申请原因（AWS 可见）"
+  ],
+  "awsQuotaStep": [
+    "forkrail sends the request to AWS Service Quotas.",
+    "forkrail 将请求发送给 AWS Service Quotas。"
+  ],
+  "awsReviewStep": [
+    "AWS reviews it, usually within a day; bigger jumps can take longer or need a reply.",
+    "AWS 通常在一天内审核。大幅提高配额可能需要更多时间或补充说明。"
+  ],
+  "awsApprovalStep": [
+    "Once approved the new limit applies at once. A higher limit costs nothing by itself.",
+    "批准后新配额立即生效。提高配额本身不收费。"
+  ],
+  "sendRequest": [
+    "Send request",
+    "提交申请"
+  ],
+  "pickRegion": [
+    "Pick a region from the list.",
+    "请从列表中选择区域。"
+  ],
+  "regionBaseMonthly": [
+    "A month, before traffic",
+    "每月基础费用，不含流量"
+  ],
+  "regionStartRouter": [
+    "forkrail starts a router there and gives it a fixed address.",
+    "forkrail 会在此区域启动路由器，并分配固定地址。"
+  ],
+  "regionCopies": [
+    "Every project gets a copy of its functions in the new region, ready for visitors.",
+    "每个项目的函数会复制到新区域，以便为访客提供服务。"
+  ],
+  "regionRouteStep": [
+    "The front door adds the router; visitors nearer it are sent there from then on.",
+    "流量入口将加入新路由器，此后较近的访客会被转发到此处。"
+  ],
+  "newRegionLimit": [
+    "Functions there have their own limit on how many run at once, shared with the rest of the account.",
+    "此区域有自己的函数并发上限，由账户在此区域运行的服务共享。"
+  ],
+  "addRegion": [
+    "Add region",
+    "添加区域"
+  ],
+  "priceUnknown": [
+    "Price unknown",
+    "价格未知"
+  ],
+  "router": [
+    "Router",
+    "路由器"
+  ],
+  "analyticsBox": [
+    "Analytics server",
+    "分析服务器"
+  ],
+  "testRouter": [
+    "Test router",
+    "测试路由器"
+  ],
+  "machine": [
+    "Machine",
+    "服务器实例"
+  ],
+  "oneCore": [
+    "{{count}} core",
+    "{{count}} 核"
+  ],
+  "sizeResources": [
+    "{{cores}}, {{memory}} GB memory",
+    "{{cores}}，{{memory}} GB 内存"
+  ],
+  "roomPlenty": [
+    "Plenty of room",
+    "余量充足"
+  ],
+  "roomBusy": [
+    "Getting busy",
+    "使用率较高"
+  ],
+  "roomNearLimit": [
+    "Near its limit",
+    "接近上限"
+  ],
+  "machinesDesc": [
+    "The routers that take every request, and the analytics box that keeps the logs. Bigger sizes cost more each month; a change restarts the machine.",
+    "路由器处理请求，分析服务器存储日志。规格越大，每月费用越高。更改规格会重启服务器。"
+  ],
+  "limitsDesc": [
+    "AWS caps how much one account can use. These are the caps forkrail runs into first. Raising one is free: AWS reviews the request, usually within a day.",
+    "AWS 限制每个账户可使用的资源量。这里列出 forkrail 最可能遇到的配额。申请提额免费，AWS 通常在一天内审核。"
+  ],
+  "regionsDesc": [
+    "A router closer to your visitors answers them sooner. Each region adds a machine of its own.",
+    "离访客更近的路由器可以更快响应。每个区域都需要独立的服务器。"
+  ],
+  "awsRequestsDesc": [
+    "What forkrail has asked AWS for, and AWS's answers.",
+    "查看 forkrail 提交给 AWS 的申请及其回复。"
+  ],
+  "diskFilled": [
+    "used",
+    "已使用"
+  ],
+  "noOtherSizePrices": [
+    "Other sizes of {{type}} do not have prices here.",
+    "此处没有 {{type}} 其他规格的价格。"
+  ],
+  "limitInUse": [
+    "{{amount}} in use",
+    "已用 {{amount}}"
+  ],
+  "resizeMachine": [
+    "Change size for {{role}}",
+    "更改{{role}}的规格"
+  ],
+  "resizeNow": [
+    "{{region}} · current size {{type}} ({{resources}})",
+    "{{region}} · 当前规格 {{type}}（{{resources}}）"
+  ],
+  "diskCurrent": [
+    "{{machine}} · {{region}} · current disk {{size}}",
+    "{{machine}} · {{region}} · 当前磁盘 {{size}}"
+  ],
+  "awsReasonExample": [
+    "We run websites and APIs in {{region}} and expect traffic to grow. We would like to raise the {{limit}} quota to handle peak demand.",
+    "我们在 {{region}} 运行网站和 API，预计流量会增长。希望提高{{limit}}配额，应对高峰需求。"
+  ],
+  "limitCurrent": [
+    "{{name}} in {{region}} · current limit {{limit}}",
+    "{{region}}的{{name}} · 当前上限 {{limit}}"
+  ],
+  "usualLimit": [
+    "(typical AWS limit)",
+    "（AWS 常见配额）"
+  ],
+  "addRouterIn": [
+    "Add a router in {{region}}",
+    "在{{region}}添加路由器"
+  ],
+  "addRouterElsewhere": [
+    "Add a router in another region",
+    "在其他区域添加路由器"
+  ],
+  "approxAmount": [
+    "About {{amount}}",
+    "约 {{amount}}"
+  ],
+  "regionAddressCost": [
+    "+ public address {{amount}}",
+    "+ 公网地址 {{amount}}"
+  ],
+  "trafficOrigins": [
+    "Where requests come from",
+    "请求来源"
+  ],
+  "trafficOriginsDesc": [
+    "Every visitor's request, from their country to the router that took it, over the last five minutes",
+    "查看过去五分钟内请求来自哪些国家或地区，以及由哪个路由器处理。"
+  ],
+  "requestsTenSeconds": [
+    "Requests every 10 seconds",
+    "每 10 秒的请求数"
+  ],
+  "requestsTenSecondsDesc": [
+    "By the router that took them",
+    "按处理请求的路由器分组"
+  ],
+  "requestsPerSecond": [
+    "Requests a second",
+    "每秒请求数"
+  ],
+  "requestsInFive": [
+    "{{count}} in the last 5 minutes",
+    "过去 5 分钟内 {{count}} 个请求"
+  ],
+  "counting": [
+    "Counting",
+    "正在统计"
+  ],
+  "countries": [
+    "Countries",
+    "国家或地区"
+  ],
+  "visitorLocations": [
+    "Where visitors are",
+    "访客所在地区"
+  ],
+  "typicalAnswerTime": [
+    "Typical answer time",
+    "典型响应时间"
+  ],
+  "slowestFivePercent": [
+    "1 in 20 take over {{time}}",
+    "每 20 个请求中约有 1 个超过 {{time}}"
+  ],
+  "medianHint": [
+    "Half are faster than this",
+    "半数请求比此时间更快"
+  ],
+  "failedAnswers": [
+    "Answers that failed",
+    "响应失败的请求"
+  ],
+  "percentRequests": [
+    "{{percent}}% of requests",
+    "占请求的 {{percent}}%"
+  ],
+  "zeroLastFive": [
+    "None in the last 5 minutes",
+    "过去 5 分钟内没有错误"
+  ],
+  "functionsRunning": [
+    "Functions running",
+    "运行中的函数"
+  ],
+  "functionsAllowed": [
+    "Busiest lately · {{limit}} allowed",
+    "近期高峰 · 上限 {{limit}}"
+  ],
+  "live": [
+    "Live",
+    "实时"
+  ],
+  "loading": [
+    "Loading…",
+    "正在加载…"
+  ],
+  "windowLag": [
+    "The window ends {{age}} seconds ago: requests reach the logs a few seconds after they're answered.",
+    "数据窗口截至 {{age}} 秒前。请求收到响应后几秒才会写入日志。"
+  ],
+  "trafficMapLabel": [
+    "World map: visitors' countries joined to the routers that took their requests",
+    "世界地图，连线显示访客所在国家或地区与处理其请求的路由器"
+  ],
+  "readingLastFive": [
+    "Reading the last five minutes…",
+    "正在读取过去五分钟的数据…"
+  ],
+  "noVisitorsLastFive": [
+    "No visitors in the last five minutes",
+    "过去五分钟没有访客"
+  ],
+  "mapLargerCircle": [
+    "Bigger circle, more requests",
+    "圆越大，请求越多"
+  ],
+  "mapHover": [
+    "Hover a circle or a router for details",
+    "将鼠标悬停在圆或路由器上查看详情"
+  ],
+  "perMinute": [
+    "A minute",
+    "每分钟"
+  ],
+  "requestsCount": [
+    "{{count}} requests",
+    "{{count}} 个请求"
+  ],
+  "typicalAnswer": [
+    "Typical answer",
+    "典型响应"
+  ],
+  "inFiveMinutes": [
+    "In 5 minutes",
+    "过去 5 分钟"
+  ],
+  "handledBy": [
+    "Taken by",
+    "处理请求的路由器"
+  ],
+  "down": [
+    "Down",
+    "离线"
+  ],
+  "routerMetricsPending": [
+    "Its machine's figures aren't in yet.",
+    "尚未收到这台服务器的指标。"
+  ],
+  "rateSecond": [
+    "{{rate}} a second",
+    "每秒 {{rate}}"
+  ],
+  "openConnections": [
+    "Open connections",
+    "打开的连接"
+  ],
+  "bytesSent": [
+    "Sent out",
+    "已发送"
+  ],
+  "overMinutes": [
+    "{{amount}} / {{minutes}} min",
+    "{{minutes}} 分钟内发送 {{amount}}"
+  ],
+  "uptimeLabel": [
+    "Up for",
+    "运行时长"
+  ],
+  "noVisitors": [
+    "Nobody yet.",
+    "暂无访客。"
+  ],
+  "showFewer": [
+    "Fewer",
+    "收起"
+  ],
+  "allCountries": [
+    "All {{count}} countries",
+    "全部 {{count}} 个国家或地区"
+  ],
+  "requestPath": [
+    "How a request travels",
+    "请求经过的路径"
+  ],
+  "requestPathDesc": [
+    "The same steps for every visitor, in order. Hover or tap a router for its machine.",
+    "每个访客按相同顺序经过这些步骤。悬停或点击路由器可查看服务器详情。"
+  ],
+  "trafficVisitors": [
+    "People and programs",
+    "用户和程序"
+  ],
+  "secondUnit": [
+    "a second",
+    "每秒"
+  ],
+  "acceleratorDesc": [
+    "Two fixed addresses that work everywhere. Each visitor comes in at AWS's nearest door and rides AWS's own network to the closest healthy router.",
+    "两个固定地址可在全球使用。访客从最近的 AWS 入口接入，再经 AWS 网络到达最近的健康路由器。"
+  ],
+  "allRoutersHealthy": [
+    "Every router healthy",
+    "所有路由器均健康"
+  ],
+  "routerDown": [
+    "A router is down",
+    "有路由器离线"
+  ],
+  "trafficMachines": [
+    "forkrail's own machines",
+    "forkrail 的服务器"
+  ],
+  "trafficRouterDesc": [
+    "Check the address, apply the firewall, then pick what answers.",
+    "检查请求地址、应用防火墙规则，然后选择如何响应。"
+  ],
+  "trafficAnswerSource": [
+    "What sent the answer back",
+    "响应来源"
+  ],
+  "trafficLogged": [
+    "Every request is written down",
+    "每个请求都会记录"
+  ],
+  "analyticsNoAnswer": [
+    "The analytics box isn't answering: these figures may be missing.",
+    "分析服务器未响应，指标可能不完整。"
+  ],
+  "fiveMinutesAgo": [
+    "5 min ago",
+    "5 分钟前"
+  ],
+  "now": [
+    "now",
+    "现在"
+  ],
+  "busiestApps": [
+    "Busiest apps right now",
+    "当前最繁忙的应用"
+  ],
+  "busiestAppsDesc": [
+    "Projects with the most visitors in the last five minutes",
+    "过去五分钟内访客最多的项目"
+  ],
+  "noRequestsLastFive": [
+    "No requests in the last five minutes.",
+    "过去五分钟没有请求。"
+  ],
+  "region_us-east-1": [
+    "N. Virginia",
+    "北弗吉尼亚"
+  ],
+  "region_us-east-2": [
+    "Ohio",
+    "俄亥俄"
+  ],
+  "region_us-west-1": [
+    "N. California",
+    "北加利福尼亚"
+  ],
+  "region_us-west-2": [
+    "Oregon",
+    "俄勒冈"
+  ],
+  "region_ca-central-1": [
+    "Montréal",
+    "蒙特利尔"
+  ],
+  "region_eu-central-1": [
+    "Frankfurt",
+    "法兰克福"
+  ],
+  "region_eu-west-1": [
+    "Ireland",
+    "爱尔兰"
+  ],
+  "region_eu-west-2": [
+    "London",
+    "伦敦"
+  ],
+  "region_eu-west-3": [
+    "Paris",
+    "巴黎"
+  ],
+  "region_eu-north-1": [
+    "Stockholm",
+    "斯德哥尔摩"
+  ],
+  "region_ap-south-1": [
+    "Mumbai",
+    "孟买"
+  ],
+  "region_ap-southeast-1": [
+    "Singapore",
+    "新加坡"
+  ],
+  "region_ap-southeast-2": [
+    "Sydney",
+    "悉尼"
+  ],
+  "region_ap-northeast-1": [
+    "Tokyo",
+    "东京"
+  ],
+  "region_ap-northeast-2": [
+    "Seoul",
+    "首尔"
+  ],
+  "region_ap-northeast-3": [
+    "Osaka",
+    "大阪"
+  ],
+  "region_sa-east-1": [
+    "São Paulo",
+    "圣保罗"
+  ],
+  "unknownCountry": [
+    "Unknown",
+    "未知"
+  ],
+  "mostFrom": [
+    "Most from {{country}}",
+    "主要来自 {{country}}"
+  ],
+  "liveLag": [
+    "Live · {{delay}} behind",
+    "实时 · 延迟 {{delay}}"
+  ],
+  "mapHandledBy": [
+    "Handled by the {{region}} router",
+    "由{{region}}路由器处理"
+  ],
+  "appsAnswer": [
+    "Your apps",
+    "你的应用"
+  ],
+  "appsAnswerDesc": [
+    "Code run in a function",
+    "由函数执行的代码"
+  ],
+  "filesAnswer": [
+    "Files",
+    "文件"
+  ],
+  "filesAnswerDesc": [
+    "Pages, scripts and images, straight from storage",
+    "直接从存储提供网页、脚本和图片"
+  ],
+  "cacheAnswer": [
+    "Saved copies",
+    "缓存副本"
+  ],
+  "cacheAnswerDesc": [
+    "Pages kept from an earlier answer",
+    "从先前响应保存的页面"
+  ],
+  "redirectAnswer": [
+    "Redirects",
+    "重定向"
+  ],
+  "redirectAnswerDesc": [
+    "Sent on to another address",
+    "转到另一个地址"
+  ],
+  "blockedAnswer": [
+    "Stopped",
+    "已拦截"
+  ],
+  "blockedAnswerDesc": [
+    "By the firewall or a password",
+    "由防火墙或密码保护拦截"
+  ],
+  "trafficVisitorsStep": [
+    "1 · Visitors",
+    "1 · 访客"
+  ],
+  "trafficDoorStep": [
+    "2 · Front door",
+    "2 · 流量入口"
+  ],
+  "trafficRouterStep": [
+    "3 · Routers",
+    "3 · 路由器"
+  ],
+  "trafficAnswerStep": [
+    "4 · Answered by",
+    "4 · 响应来源"
+  ],
+  "trafficCountriesSummary": [
+    "Countries or regions: {{countries}}. Sent back in 5 minutes: {{sent}}.",
+    "来自 {{countries}} 个国家或地区，5 分钟内发送 {{sent}}。"
+  ],
+  "concurrentNow": [
+    " · {{running}} running of {{limit}}",
+    " · 当前运行 {{running}}，上限 {{limit}}"
+  ],
+  "coldStarts": [
+    " · Cold starts: {{count}}",
+    " · 冷启动 {{count}} 次"
+  ],
+  "analyticsRows": [
+    "The analytics server stores {{rows}} rows. Logs, usage, and this page read from it.",
+    "分析服务器存有 {{rows}} 行数据。日志、用量和此页面均从中读取。"
+  ],
+  "analyticsRowsLag": [
+    "The analytics server stores {{rows}} rows and is {{lag}} s behind. Logs, usage, and this page read from it.",
+    "分析服务器存有 {{rows}} 行数据，延迟 {{lag}} 秒。日志、用量和此页面均从中读取。"
+  ],
+  "trafficTenSecondsTip": [
+    "10-second window ending {{seconds}} s ago",
+    "截至 {{seconds}} 秒前的 10 秒窗口"
+  ],
+  "trafficTenSecondsPeak": [
+    "10-second peak: {{count}}",
+    "10 秒请求峰值：{{count}}"
+  ],
+  "errorCountOne": [
+    "{{count}} error",
+    "{{count}} 个错误"
+  ],
+  "errorCountMany": [
+    "{{count}} errors",
+    "{{count}} 个错误"
+  ],
+  "rate_duration": [
+    "$0.048 per GB-hour",
+    "$0.048／GB·小时"
+  ],
+  "about_duration": [
+    "How long your functions' workers were open, times their memory size.",
+    "函数工作进程的运行时长乘以分配的内存大小。"
+  ],
+  "rate_invocations": [
+    "$0.20 per million",
+    "每百万次 $0.20"
+  ],
+  "about_invocations": [
+    "Each time a worker was started. One worker serves many requests.",
+    "每次启动工作进程计一次调用。一个工作进程可处理多个请求。"
+  ],
+  "rate_builds": [
+    "$0.048 per GB-hour",
+    "$0.048／GB·小时"
+  ],
+  "about_builds": [
+    "forkrail's own functions at work for you: the builder that builds each deployment, and the one that carries out what you do in the dashboard.",
+    "forkrail 为你运行的函数，包括构建每次部署的构建函数，以及执行控制台操作的函数。"
+  ],
+  "rate_jobs": [
+    "From $0.40 per million messages",
+    "每百万条消息 $0.40 起"
+  ],
+  "about_jobs": [
+    "What your queues and workflows send, keep and read again: messages, the records behind them, and messages due later. The function time they start is in Function duration.",
+    "队列和工作流发送、保存和重新读取的内容，包括消息、相关记录和定时消息。它们启动的函数计入函数运行时长。"
+  ],
+  "rate_transfer": [
+    "From $0.09 per GB, by region",
+    "每 GB $0.09 起，因区域而异"
+  ],
+  "about_transfer": [
+    "Everything sent out to whoever called your projects, as the network counted it: responses with their headers, encryption and connections.",
+    "按网络统计发送给项目调用方的全部流量，包括响应、标头、加密和连接开销。"
+  ],
+  "rate_function-transfer": [
+    "From $0.09 per GB, by region",
+    "每 GB $0.09 起，因区域而异"
+  ],
+  "about_function-transfer": [
+    "What your functions send out to the internet themselves: the bodies of requests to other APIs, databases and storage elsewhere. What they receive is free.",
+    "函数主动发送到互联网的数据，包括发往外部 API、数据库和存储服务的请求正文。接收的数据免费。"
+  ],
+  "rate_region-transfer": [
+    "From $0.02 per GB",
+    "每 GB $0.02 起"
+  ],
+  "about_region-transfer": [
+    "Requests and responses passed between two regions' routers, when a function runs in another region than the one its caller came in at, and each deployment's code and files copied to your other regions.",
+    "函数运行区域与请求进入区域不同时，路由器之间传递的请求和响应，以及复制到其他区域的部署代码和文件。"
+  ],
+  "rate_network-transfer": [
+    "From $0.015 per GB, by where the caller is",
+    "每 GB $0.015 起，取决于调用方所在地"
+  ],
+  "about_network-transfer": [
+    "The same traffic, carried on the global network to the point nearest each caller. Charged once, for whichever direction carried more, at a price set by where the caller is.",
+    "流量通过全球网络到达最靠近调用方的接入点。按流量较大的一侧计费一次，费率由调用方所在地决定。"
+  ],
+  "rate_origin-transfer": [
+    "$0.01 per GB, each way",
+    "每个方向每 GB $0.01"
+  ],
+  "about_origin-transfer": [
+    "Everything passing between the routers and your functions, as the routers counted it: requests and responses with their headers and encryption, and what your functions logged and called.",
+    "按路由器统计的路由器与函数之间的全部流量，包括请求、响应、标头、加密、函数日志和外部调用。"
+  ],
+  "rate_cdn-requests": [
+    "From $1.00 per million, by where the caller is",
+    "每百万次 $1.00 起，取决于调用方所在地"
+  ],
+  "about_cdn-requests": [
+    "Requests that came in through the CDN, with the small function that routes each at the edge and the log line it leaves.",
+    "通过 CDN 进入的请求，包括在边缘路由每个请求的函数及其生成的日志。"
+  ],
+  "rate_cdn-transfer": [
+    "From $0.085 per GB, by where the caller is",
+    "每 GB $0.085 起，取决于调用方所在地"
+  ],
+  "about_cdn-transfer": [
+    "What the CDN sent to visitors, and the requests it carried on to your projects.",
+    "CDN 向访客发送的数据以及转发到项目的请求。"
+  ],
+  "rate_cache-reads": [
+    "No charge: kept on the routers' own disks",
+    "免费，内容保存在路由器磁盘上"
+  ],
+  "about_cache-reads": [
+    "Pages and answers the routers served from what they kept, fresh or stale, and a build's own pages, so no function ran for them.",
+    "路由器从缓存提供的未过期或已过期页面和响应，以及构建生成的页面。这些请求无需运行函数。"
+  ],
+  "rate_cache-writes": [
+    "Its function time is in Function duration",
+    "函数运行时间计入函数运行时长"
+  ],
+  "about_cache-writes": [
+    "Pages the cache made again itself: behind a stale page, or for the other region's router. Each is a run of the page's function, billed there; keeping the page costs nothing more.",
+    "缓存为过期页面或其他区域的路由器重新生成页面。每次生成都计入页面函数的运行时长，保存页面无需额外付费。"
+  ],
+  "rate_images": [
+    "$0.011 per 1,000 resizes",
+    "每 1,000 次缩放 $0.011"
+  ],
+  "about_images": [
+    "Each image the optimizer made: a width and format of a picture that wasn't kept yet, or one made again once it went stale. Every request after that is served from what's kept, for nothing more.",
+    "优化器为尚未缓存的宽度和格式生成图像，或在过期后重新生成图像。后续请求直接使用缓存，无需额外付费。"
+  ],
+  "rate_image-cache-reads": [
+    "No charge: served from what's kept",
+    "免费，直接使用缓存"
+  ],
+  "about_image-cache-reads": [
+    "Optimized images served from what was kept, so none had to be made again. What they take up is in Stored files.",
+    "直接从缓存提供的优化图片，无需重新生成。图片占用的空间计入已存储文件。"
+  ],
+  "rate_storage": [
+    "From $0.023 per GB a month, by region",
+    "每 GB 每月 $0.023 起，因区域而异"
+  ],
+  "about_storage": [
+    "Everything kept for your projects, in each region: every deployment's code and source, sites' static files, the files your apps store, build caches, archived logs and database backups.",
+    "项目在各区域保存的全部数据，包括部署代码和源文件、网站静态文件、应用存储的文件、构建缓存、归档日志和数据库备份。"
+  ],
+  "rate_storage-requests": [
+    "From $0.40 per million",
+    "每百万次 $0.40 起"
+  ],
+  "about_storage-requests": [
+    "Files read from and written to storage while serving your projects and their Files stores, and env vars opened with their encryption key each time a worker starts.",
+    "为项目和文件存储提供服务时读取和写入文件，以及每次启动工作进程时使用密钥解密环境变量。"
+  ],
+  "rate_database-requests": [
+    "$0.125 per million reads, $0.625 per million writes",
+    "每百万次读取 $0.125，每百万次写入 $0.625"
+  ],
+  "about_database-requests": [
+    "Every read and write of your projects' and deployments' records: the dashboard showing them, and deploys changing them. Each read is up to 4 KB, each write up to 1 KB; nothing is charged while nobody looks or deploys.",
+    "控制台查看或部署更新项目和部署记录时产生的读写。每个读取计量单位最多 4 KB，每个写入计量单位最多 1 KB。没有查看或部署时不产生费用。"
+  ],
+  "rate_database-storage": [
+    "$0.25 per GB a month, backups $0.20",
+    "每 GB 每月 $0.25，备份 $0.20"
+  ],
+  "about_database-storage": [
+    "The records themselves, with their indexes, and the backups that can restore them to any second of the last 35 days.",
+    "数据库记录及其索引，以及可恢复到过去 35 天内任意一秒的备份。"
+  ],
+  "rate_running": [
+    "Mostly within what is free every month",
+    "大部分用量在每月免费额度内"
+  ],
+  "about_running": [
+    "What forkrail does whether or not anyone visits: its functions' own logs, its queues being watched, the audit trail of changes, extra processor time on a busy machine, and reading your bill for this page.",
+    "无论有无访问，forkrail 都会产生日志、监控队列、保留变更审计记录、在机器繁忙时使用额外 CPU 时间，并读取此页面所用的账单。"
+  ],
+  "rate_routing": [
+    "$17.30 a month",
+    "每月 $17.30"
+  ],
+  "about_routing": [
+    "The routers that take every request, in each region: their machines, disks and public addresses.",
+    "在各区域接收所有请求的路由器，包括机器、磁盘和公网地址。"
+  ],
+  "rate_network": [
+    "$25.20 a month",
+    "每月 $25.20"
+  ],
+  "about_network": [
+    "The two fixed addresses that bring each caller in at the nearest point of the global network.",
+    "两个固定地址，可将调用方接入全球网络中最近的接入点。"
+  ],
+  "rate_logs": [
+    "$31.79 a month",
+    "每月 $31.79"
+  ],
+  "about_logs": [
+    "The store behind logs, observability and this page: its machine, disk and public address, and the CDN's live log stream where there is one.",
+    "为日志、可观测性和本页提供数据的存储服务，包括机器、磁盘、公网地址，以及启用的 CDN 实时日志流。"
+  ],
+  "rate_upkeep": [
+    "$5.20 a month",
+    "每月 $5.20"
+  ],
+  "about_upkeep": [
+    "The small things with a monthly price: the keys your env var values are encrypted under, and the health check, alarms and metrics that watch the platform.",
+    "按月收费的资源，包括加密环境变量值的密钥，以及用于平台监控的健康检查、告警和指标。"
+  ],
+  "rate_other": [
+    "$0 a month",
+    "每月 $0"
+  ],
+  "about_other": [
+    "Machines of this install that aren't part of serving requests, a load-test box for instance. They cost for as long as they're left running.",
+    "此安装中不处理请求的机器，例如负载测试机器。这些机器在运行期间产生费用。"
+  ],
+  "group_functions": [
+    "Functions",
+    "函数"
+  ],
+  "group_transfer": [
+    "Data transfer",
+    "数据传输"
+  ],
+  "group_content": [
+    "Content, caching & optimization",
+    "内容、缓存和优化"
+  ],
+  "group_storage": [
+    "Storage",
+    "存储"
+  ],
+  "group_database": [
+    "The platform's own use",
+    "平台自身用量"
+  ],
+  "group_platform": [
+    "Fixed costs",
+    "固定费用"
+  ],
+  "allowanceLabel_function-time": [
+    "Function time",
+    "函数运行时间"
+  ],
+  "allowanceAbout_function-time": [
+    "400,000 GB-seconds a month",
+    "每月 400,000 GB·秒"
+  ],
+  "allowanceLabel_invocations": [
+    "Function invocations",
+    "函数调用"
+  ],
+  "allowanceAbout_invocations": [
+    "1 million a month",
+    "每月 100 万次"
+  ],
+  "allowanceLabel_transfer": [
+    "Data transfer",
+    "数据传输"
+  ],
+  "allowanceAbout_transfer": [
+    "100 GB sent out a month",
+    "每月 100 GB 出站流量"
+  ],
+  "allowanceLabel_machines": [
+    "Router machines",
+    "路由器实例"
+  ],
+  "allowanceAbout_machines": [
+    "750 hours a month of the routers' machine size, while the offer lasts",
+    "优惠期间，每月提供 750 小时的路由器实例用量"
+  ],
+  "allowanceLabel_alarms": [
+    "Alarms",
+    "告警"
+  ],
+  "allowanceAbout_alarms": [
+    "10 alarms a month",
+    "每月 10 项告警"
+  ],
+  "allowanceLabel_metrics": [
+    "Metrics the alarms watch",
+    "告警监控的指标"
+  ],
+  "allowanceAbout_metrics": [
+    "10 metrics a month",
+    "每月 10 项指标"
+  ],
+  "allowanceLabel_health-checks": [
+    "Health checks",
+    "健康检查"
+  ],
+  "allowanceAbout_health-checks": [
+    "50 health checks a month, without their extras",
+    "每月 50 项健康检查，额外功能另计"
+  ],
+  "allowanceLabel_cdn-transfer": [
+    "CDN transfer",
+    "CDN 流量"
+  ],
+  "allowanceAbout_cdn-transfer": [
+    "1 TB sent out by the CDN a month",
+    "每月 1 TB CDN 出站流量"
+  ],
+  "allowanceLabel_cdn-requests": [
+    "CDN requests",
+    "CDN 请求"
+  ],
+  "allowanceAbout_cdn-requests": [
+    "10 million a month",
+    "每月 1,000 万次"
+  ],
+  "allowanceLabel_cdn-functions": [
+    "Routing at the edge",
+    "边缘路由"
+  ],
+  "allowanceAbout_cdn-functions": [
+    "2 million runs a month",
+    "每月运行 200 万次"
+  ],
+  "allowanceLabel_queue-requests": [
+    "Queue messages",
+    "队列消息"
+  ],
+  "allowanceAbout_queue-requests": [
+    "1 million requests a month",
+    "每月 100 万次请求"
+  ],
+  "allowanceLabel_schedules": [
+    "Messages due later",
+    "定时消息"
+  ],
+  "allowanceAbout_schedules": [
+    "14 million a month",
+    "每月 1,400 万条"
+  ],
+  "allowanceLabel_key-requests": [
+    "Key requests",
+    "密钥请求"
+  ],
+  "allowanceAbout_key-requests": [
+    "20,000 a month",
+    "每月 20,000 次"
+  ],
+  "allowanceLabel_own-logs": [
+    "forkrail's own logs",
+    "forkrail 自身日志"
+  ],
+  "allowanceAbout_own-logs": [
+    "5 GB a month",
+    "每月 5 GB"
+  ],
+  "allowanceLabel_database-storage": [
+    "Database storage",
+    "数据库存储"
+  ],
+  "allowanceAbout_database-storage": [
+    "25 GB a month of records, without backups",
+    "每月 25 GB 记录存储，备份另计"
+  ],
+  "healthCheckInterval": [
+    "{{endpoint}} every {{seconds}} s",
+    "{{endpoint}}，每 {{seconds}} 秒检查一次"
+  ],
+  "machinePriceUnknown": [
+    "price not known here",
+    "价格未知"
+  ],
+  "globalNetworkPart": [
+    "Global network",
+    "全球网络"
+  ],
+  "globalEntryPoints": [
+    "Entry points around the world",
+    "全球接入点"
+  ],
+  "logsStore": [
+    "Logs and metrics store",
+    "日志与指标存储"
+  ],
+  "liveLogStream": [
+    "Live log stream",
+    "实时日志流"
+  ],
+  "liveLogStreamDesc": [
+    "Brings in what the CDN answered itself",
+    "接收由 CDN 直接响应的请求日志"
+  ],
+  "encryptionKeys": [
+    "Encryption keys",
+    "加密密钥"
+  ],
+  "keyEnvVars": [
+    "Key for env var values",
+    "环境变量值的密钥"
+  ],
+  "keyDatabase": [
+    "Key for the database",
+    "数据库密钥"
+  ],
+  "keySignIn": [
+    "Key for the sign-in database",
+    "登录数据库密钥"
+  ],
+  "keySecrets": [
+    "Key for the install's own secrets",
+    "安装实例自身机密的密钥"
+  ],
+  "keyNotifications": [
+    "Key for notifications on their way",
+    "传输中通知的密钥"
+  ],
+  "checksLatency": [
+    "latency",
+    "延迟测量"
+  ],
+  "checksStringMatching": [
+    "string matching",
+    "字符串匹配"
+  ],
+  "checksTenSecond": [
+    "every 10 s",
+    "每 10 秒检查一次"
+  ],
+  "alarmsPart": [
+    "Alarms",
+    "告警"
+  ],
+  "checksPart": [
+    "Health checks",
+    "健康检查"
+  ],
+  "metricsPart": [
+    "Metrics the alarms watch",
+    "告警监控的指标"
+  ],
+  "watchingQueues": [
+    "Watching the queues",
+    "监控队列"
+  ],
+  "watchingQueuesDesc": [
+    "forkrail's own queues being asked for work, day and night",
+    "全天轮询 forkrail 自身的队列"
+  ],
+  "ownLogs": [
+    "forkrail's own logs",
+    "forkrail 自身日志"
+  ],
+  "ownLogsDesc": [
+    "What its own functions write down, not your projects' logs",
+    "由 forkrail 自身函数生成的日志"
+  ],
+  "openingSettings": [
+    "Opening its own settings",
+    "读取自身设置"
+  ],
+  "openingSettingsDesc": [
+    "About 15 requests an hour to the encryption keys",
+    "每小时约 15 次加密密钥请求"
+  ],
+  "auditTrail": [
+    "Audit trail",
+    "审计记录"
+  ],
+  "auditTrailDesc": [
+    "A record of each change to your projects and deployments",
+    "记录项目和部署的每项变更"
+  ],
+  "auditKept": [
+    "The audit trail of changes, kept a year",
+    "保留一年的变更审计记录"
+  ],
+  "queueKept": [
+    "Queue messages too big to send as they are, kept 8 days",
+    "因体积过大而无法直接发送的队列消息，保留 8 天"
+  ],
+  "readBill": [
+    "Reading your bill",
+    "读取账单"
+  ],
+  "readBillDesc": [
+    "For the free use and the tax on this page, once a day",
+    "每天读取一次，用于计算本页的免费用量及税费"
+  ],
+  "extraCpu": [
+    "Extra processor time",
+    "额外 CPU 时间"
+  ],
+  "extraCpuDesc": [
+    "Routers or the log store busier than their size covers",
+    "路由器或日志存储超出实例基准的用量"
+  ],
+  "storageEverything": [
+    "Everything kept there",
+    "该区域存储的全部数据"
+  ],
+  "builderImages": [
+    "The builder's images",
+    "构建器镜像"
+  ],
+  "siteFiles": [
+    "Sites' static files",
+    "网站静态文件"
+  ],
+  "deploymentCode": [
+    "Deployments' function code",
+    "部署的函数代码"
+  ],
+  "deploymentSource": [
+    "Deployments' source",
+    "部署源文件"
+  ],
+  "logArchive": [
+    "Request log archive",
+    "请求日志归档"
+  ],
+  "storageReads": [
+    "Storage reads",
+    "存储读取"
+  ],
+  "filesRead": [
+    "Files read",
+    "文件读取"
+  ],
+  "storageWrites": [
+    "Storage writes",
+    "存储写入"
+  ],
+  "filesWritten": [
+    "Files written and listed",
+    "写入和列出文件"
+  ],
+  "envOpened": [
+    "Env vars opened",
+    "解密环境变量"
+  ],
+  "envOpenedDesc": [
+    "Once for each worker that starts",
+    "每次启动工作进程时解密一次"
+  ],
+  "readsPart": [
+    "Reads",
+    "读取"
+  ],
+  "writesPart": [
+    "Writes",
+    "写入"
+  ],
+  "readsPartDesc": [
+    "Deploys and the dashboard reading records, sessions and members, a unit for each 4 KB",
+    "部署和控制台读取记录、会话及成员，每 4 KB 计一个单位"
+  ],
+  "writesPartDesc": [
+    "Deploys, changes and sign-ins writing records and their indexes, a unit for each 1 KB",
+    "部署、变更及登录写入记录和索引，每 1 KB 计一个单位"
+  ],
+  "readsSampleDesc": [
+    "The dashboard and deploys reading records, a unit for each 4 KB",
+    "控制台和部署读取记录，每 4 KB 计一个单位"
+  ],
+  "writesSampleDesc": [
+    "Deploys and changes writing records and their indexes, a unit for each 1 KB",
+    "部署和变更写入记录及索引，每 1 KB 计一个单位"
+  ],
+  "records": [
+    "Records",
+    "记录"
+  ],
+  "backupsPart": [
+    "Backups",
+    "备份"
+  ],
+  "backupsPartDesc": [
+    "Any second of the last 35 days can be restored",
+    "可恢复到过去 35 天内的任意一秒"
+  ],
+  "cacheFresh": [
+    "Fresh",
+    "未过期"
+  ],
+  "cacheStale": [
+    "Stale",
+    "已过期"
+  ],
+  "cacheStaleDesc": [
+    "Served at once while the page was made again behind it",
+    "立即返回缓存内容，同时在后台重新生成页面"
+  ],
+  "buildPages": [
+    "The build's pages",
+    "构建生成的页面"
+  ],
+  "buildPagesDesc": [
+    "Served until a function made the page",
+    "提供构建生成的页面，直到函数重新生成页面"
+  ],
+  "noCharge": [
+    "No charge",
+    "免费"
+  ],
+  "buildsPart": [
+    "Builds",
+    "构建"
+  ],
+  "largeBuilds": [
+    "Large builds",
+    "高内存构建"
+  ],
+  "dashboardActions": [
+    "Dashboard actions",
+    "控制台操作"
+  ],
+  "spendChecks": [
+    "Spend checks",
+    "支出检查"
+  ],
+  "notificationsPart": [
+    "Notifications",
+    "通知"
+  ],
+  "screenshotsPart": [
+    "Screenshots",
+    "截图"
+  ],
+  "costLabels": [
+    "Cost labels",
+    "费用标签"
+  ],
+  "upgradesPart": [
+    "Upgrades",
+    "升级"
+  ],
+  "buildsPartDesc": [
+    "Installing, building and packaging your deployments",
+    "为部署安装依赖、构建和打包"
+  ],
+  "largeBuildsDesc": [
+    "Builds that needed more memory than the builder has",
+    "所需内存超过默认构建器容量的构建"
+  ],
+  "dashboardActionsDesc": [
+    "Promote, roll back, redeploy, settings and env vars",
+    "发布、回滚、重新部署、设置和环境变量"
+  ],
+  "spendChecksDesc": [
+    "Watches your budgets every few minutes, and what's running",
+    "每隔几分钟检查预算和正在运行的资源"
+  ],
+  "notificationsPartDesc": [
+    "Emails, Slack messages and webhooks about your deployments",
+    "关于部署的电子邮件、Slack 消息和 Webhook"
+  ],
+  "screenshotsPartDesc": [
+    "The picture of each deployment's home page",
+    "每次部署的首页截图"
+  ],
+  "costLabelsDesc": [
+    "Keeps this install recognizable on your bill",
+    "在账单上标识此安装实例"
+  ],
+  "upgradesPartDesc": [
+    "Putting a new version in place",
+    "安装新版本"
+  ],
+  "appFiles": [
+    "Files your apps store",
+    "应用保存的文件"
+  ],
+  "beforeRouterCount": [
+    "Before the routers counted it",
+    "路由器开始统计前"
+  ],
+  "fromRequestLogs": [
+    "From the request logs",
+    "来自请求日志"
+  ],
+  "toFunctions": [
+    "To your functions",
+    "发往函数"
+  ],
+  "toFunctionsDesc": [
+    "Requests, with their headers and encryption",
+    "请求及其标头和加密开销"
+  ],
+  "fromFunctions": [
+    "From your functions",
+    "来自函数"
+  ],
+  "fromFunctionsDesc": [
+    "Responses, and what your functions logged and called",
+    "响应、函数日志和外部调用"
+  ],
+  "bodiesAlone": [
+    "Request and response bodies alone",
+    "仅请求和响应正文"
+  ],
+  "partHourly": [
+    "{{amount}} an hour",
+    "每小时 {{amount}}"
+  ],
+  "partMonthlyEach": [
+    "{{amount}} a month each",
+    "每项每月 {{amount}}"
+  ],
+  "partGbMonth": [
+    "{{amount}} per GB a month",
+    "每 GB 每月 {{amount}}"
+  ],
+  "partGb": [
+    "{{amount}} per GB",
+    "每 GB {{amount}}"
+  ],
+  "partGbHour": [
+    "{{amount}} per GB-hour",
+    "{{amount}}／GB·小时"
+  ],
+  "partMillion": [
+    "{{amount}} per million",
+    "每百万次 {{amount}}"
+  ],
+  "partMillionFrom": [
+    "From {{amount}} per million",
+    "每百万次 {{amount}} 起"
+  ],
+  "partQuestion": [
+    "{{amount}} a question",
+    "每次查询 {{amount}}"
+  ],
+  "partCpuHour": [
+    "{{amount}} per processor-hour",
+    "每 CPU 小时 {{amount}}"
+  ],
+  "partRouter": [
+    "Router in {{region}}",
+    "{{region}} 的路由器"
+  ],
+  "partKept": [
+    "Kept in {{region}}",
+    "存储于 {{region}}"
+  ],
+  "partFromRegion": [
+    "From {{region}}",
+    "来自 {{region}}"
+  ],
+  "partMachine": [
+    "Machine, {{type}}",
+    "实例，{{type}}"
+  ],
+  "partAddress": [
+    "Public address, {{address}}",
+    "公网地址，{{address}}"
+  ],
+  "partDisk": [
+    "Disk, {{size}}",
+    "磁盘，{{size}}"
+  ],
+  "partCacheShare": [
+    "{{percent}} of the requests the cache looked at",
+    "占缓存检查请求的 {{percent}}"
+  ],
+  "partUsedRequests": [
+    "{{amount}} requests",
+    "{{amount}} 次请求"
+  ],
+  "partUsedEvents": [
+    "{{amount}} events",
+    "{{amount}} 个事件"
+  ],
+  "partUsedMinutes": [
+    "{{amount}} minutes",
+    "{{amount}} 分钟"
+  ],
+  "partFile": [
+    "{{kind}}, {{amount}} file",
+    "{{kind}}，{{amount}} 个文件"
+  ],
+  "partFiles": [
+    "{{kind}}, {{amount}} files",
+    "{{kind}}，{{amount}} 个文件"
+  ],
+  "partRecordsOne": [
+    "{{amount}} record and their indexes",
+    "{{amount}} 条记录及其索引"
+  ],
+  "partVersionsOne": [
+    "{{amount}} version of what your builds run in",
+    "构建环境的 {{amount}} 个版本"
+  ],
+  "partRunsOne": [
+    "{{activity}}: {{amount}} run at {{gb}} GB",
+    "{{activity}}，以 {{gb}} GB 内存运行 {{amount}} 次"
+  ],
+  "partRecordsMany": [
+    "{{amount}} records and their indexes",
+    "{{amount}} 条记录及其索引"
+  ],
+  "partVersionsMany": [
+    "{{amount}} versions of what your builds run in",
+    "构建环境的 {{amount}} 个版本"
+  ],
+  "partRunsMany": [
+    "{{activity}}: {{amount}} runs at {{gb}} GB",
+    "{{activity}}，以 {{gb}} GB 内存运行 {{amount}} 次"
+  ],
+  "checkWithOptions": [
+    "{{endpoint}}, with {{options}}",
+    "{{endpoint}}，启用{{options}}"
+  ],
+  "keyRenewed": [
+    "{{description}}, {{region}}, with {{amount}} from before it was renewed",
+    "{{description}}，{{region}}，含 {{amount}} 个续期前的版本"
+  ],
+  "keyInRegion": [
+    "{{description}}, {{region}}",
+    "{{description}}，{{region}}"
+  ],
+  "perSecondSuffix": [
+    "/s",
+    "次/秒"
+  ],
+  "perMinuteSuffix": [
+    "/min",
+    "次/分钟"
+  ],
+  "allowanceUnitHours": [
+    "{{amount}} hours",
+    "{{amount}} 小时"
+  ],
+  "allowanceUnitGbHours": [
+    "{{amount}} GB-hours",
+    "{{amount}} GB·小时"
+  ],
+  "allowanceUnitAlarms": [
+    "{{amount}} alarms",
+    "{{amount}} 项告警"
+  ],
+  "allowanceUnitMetrics": [
+    "{{amount}} metrics",
+    "{{amount}} 项指标"
+  ],
+  "allowanceUnitChecks": [
+    "{{amount}} checks",
+    "{{amount}} 项检查"
+  ],
+  "secondsValue": [
+    "{{amount}} s",
+    "{{amount}} 秒"
+  ],
+  "millisecondsValue": [
+    "{{amount}} ms",
+    "{{amount}} 毫秒"
+  ]
+}

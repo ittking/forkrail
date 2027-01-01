@@ -5,6 +5,7 @@
  * (databases-view.tsx). One Create dialog makes any of them.
  */
 
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useSuspenseQuery } from '@tanstack/react-query'
@@ -15,14 +16,14 @@ import { CreateDatabaseDialog, ProviderChoices, ProviderLogo, runBy } from '#/co
 import { CreateDialog as CreateEdgeConfigDialog } from '#/components/edge-config-view'
 import { CreateFilesDialog } from '#/components/files-view'
 import { ProjectName } from '#/components/project-name'
-import { STORE_KINDS, type StoreKind, StoreIcon, StoreStatus } from '#/components/storage-ui'
+import { STORE_KINDS, type StoreKind, StoreIcon, StoreStatus, storeLabel } from '#/components/storage-ui'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '#/components/ui/dialog'
 import { Button } from '#/components/ui/button'
 import { q } from '#/lib/api'
 import type { DbLink, DbPartner } from '#/lib/databases'
 import type { FilesAccess } from '#/lib/files'
 import { ago, useNow } from '#/lib/format'
-import { INSTALL } from '#/lib/place'
+import { onServer } from '#/lib/place'
 import { changesProjects, membersOnly, useRole } from '#/lib/roles'
 
 type Row = { kind: StoreKind; id: string; name: string; projects: string[]; at: string; paused?: boolean; access?: FilesAccess; by?: string; partner?: DbPartner }
@@ -31,6 +32,7 @@ type Row = { kind: StoreKind; id: string; name: string; projects: string[]; at: 
 type Making = null | 'choose' | 'files' | 'edge-config' | { partner: DbPartner; back: boolean }
 
 export function StorageList() {
+  const { t, i18n } = useTranslation()
   const { data: ec } = useSuspenseQuery(q.edgeConfigs())
   const { data: files } = useSuspenseQuery(q.filesStores())
   const { data: dbs } = useSuspenseQuery(q.databases())
@@ -41,34 +43,34 @@ export function StorageList() {
   const rows: Row[] = [
     ...files.stores.map((s): Row => ({ kind: 'files', id: s.id, name: s.name, projects: s.projects.map((c) => c.project), at: s.createdAt, paused: s.paused, access: s.access })),
     ...ec.stores.map((s): Row => ({ kind: 'edge-config', id: s.id, name: s.name, projects: s.projects.map((c) => c.project), at: s.updatedAt })),
-    ...dbs.databases.map((d): Row => ({ kind: d.kind, id: d.id, name: d.name, projects: d.projects.map((c) => c.project), at: d.createdAt, by: runBy(d), partner: d.partner })),
+    ...dbs.databases.map((d): Row => ({ kind: d.kind, id: d.id, name: d.name, projects: d.projects.map((c) => c.project), at: d.createdAt, by: runBy(d, t), partner: d.partner })),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
   return (
     <>
       <PageHeader
-        title="Storage"
-        description="Files for uploads and assets, Edge Config for settings, and Postgres, Redis and SQLite databases for your apps’ data."
+        title={t('nav.storage')}
+        description={t('storage.listDescription')}
         actions={
           may && (
             <Button onClick={() => setCreating('choose')}>
               <Plus />
-              Create
+              {t('storage.create')}
             </Button>
           )
         }
       />
-      {!may && role && <p className="-mt-4 mb-6 max-w-2xl text-xs text-muted-foreground">{membersOnly(role, 'making and changing stores')}</p>}
+      {!may && role && <p className="-mt-4 mb-6 max-w-2xl text-xs text-muted-foreground">{membersOnly(role, t('storage.permissionStores'), t)}</p>}
       {rows.length === 0 ? (
         <div className="grid gap-4 sm:grid-cols-2">
           {(['files', 'edge-config'] as const).map((kind) => (
             <Kind key={kind} kind={kind} onCreate={may ? () => setCreating(kind) : undefined} />
           ))}
           <Panel className="px-5 py-5 sm:col-span-2">
-            <p className="text-base font-semibold">Databases</p>
+            <p className="text-base font-semibold">{t('storage.databases')}</p>
             <p className="mt-1 mb-4 max-w-2xl text-sm text-muted-foreground">
-              Postgres, Redis and SQLite, made in your own account at a provider, who bills it. Connect a project and its env vars are set, with the usual names, such as DATABASE_URL.
+              {t('storage.dbEmptyDescription')}
             </p>
-            {may ? <ProviderChoices links={dbs.links} onPick={(partner) => setCreating({ partner, back: false })} /> : <p className="text-sm text-muted-foreground">No databases yet.</p>}
+            {may ? <ProviderChoices links={dbs.links} onPick={(partner) => setCreating({ partner, back: false })} /> : <p className="text-sm text-muted-foreground">{t('storage.noDatabases')}</p>}
           </Panel>
         </div>
       ) : (
@@ -76,10 +78,10 @@ export function StorageList() {
           <table className="w-full text-left text-sm sm:min-w-[640px]">
             <thead>
               <tr className="border-b text-xs text-muted-foreground">
-                <th className="py-2.5 pr-3 pl-5 font-medium">Name</th>
-                <th className="px-3 py-2.5 font-medium">Status</th>
-                <th className="px-3 py-2.5 font-medium max-sm:hidden">Projects</th>
-                <th className="py-2.5 pr-5 pl-3 font-medium max-sm:hidden">Updated</th>
+                <th className="py-2.5 pr-3 pl-5 font-medium">{t('common.name')}</th>
+                <th className="px-3 py-2.5 font-medium">{t('storage.status')}</th>
+                <th className="px-3 py-2.5 font-medium max-sm:hidden">{t('nav.projects')}</th>
+                <th className="py-2.5 pr-5 pl-3 font-medium max-sm:hidden">{t('storage.updated')}</th>
               </tr>
             </thead>
             <tbody>
@@ -103,8 +105,8 @@ export function StorageList() {
                           </Link>
                         )}
                         <span className="block text-xs text-muted-foreground">
-                          {STORE_KINDS[r.kind].label}
-                          {r.access === 'private' && ' · Private'}
+                          {storeLabel(r.kind, t)}
+                          {r.access === 'private' && ' · ' + t('storage.private')}
                           {r.by && ` · ${r.by}`}
                         </span>
                       </span>
@@ -126,7 +128,7 @@ export function StorageList() {
                       </span>
                     )}
                   </td>
-                  <td className="py-3 pr-5 pl-3 text-muted-foreground max-sm:hidden">{ago(Date.parse(r.at), now)}</td>
+                  <td className="py-3 pr-5 pl-3 text-muted-foreground max-sm:hidden">{ago(Date.parse(r.at), now, i18n.language)}</td>
                 </tr>
               ))}
             </tbody>
@@ -144,16 +146,17 @@ export function StorageList() {
 }
 
 function Kind({ kind, onCreate }: { kind: StoreKind; onCreate?: () => void }) {
+  const { t } = useTranslation()
   const k = STORE_KINDS[kind]
   return (
     <Panel className="flex flex-col items-start px-5 py-5">
       <StoreIcon kind={kind} size="lg" />
-      <p className="mt-4 text-base font-semibold">{k.label}</p>
-      <p className="mt-1 text-sm text-muted-foreground">{k.text}</p>
+      <p className="mt-4 text-base font-semibold">{storeLabel(kind, t)}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{t(k.textKey)}</p>
       {onCreate && (
         <Button className="mt-4" variant="outline" size="sm" onClick={onCreate}>
           <Plus />
-          Create store
+          {t('storage.createStore')}
         </Button>
       )}
     </Panel>
@@ -166,15 +169,16 @@ function Kind({ kind, onCreate }: { kind: StoreKind; onCreate?: () => void }) {
  * own setup.
  */
 function CreateStoreDialog({ links, onChoose, onClose }: { links: DbLink[]; onChoose: (m: Making) => void; onClose: () => void }) {
+  const { t } = useTranslation()
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Create</DialogTitle>
-          <DialogDescription>Store files and settings on this {INSTALL}, or make a database at a provider.</DialogDescription>
+          <DialogTitle>{t('storage.create')}</DialogTitle>
+          <DialogDescription>{t(onServer ? 'storage.createStoreServerHint' : 'storage.createStoreInstallHint')}</DialogDescription>
         </DialogHeader>
         <section>
-          <h3 className="mb-2 text-xs font-medium text-muted-foreground">Storage</h3>
+          <h3 className="mb-2 text-xs font-medium text-muted-foreground">{t('nav.storage')}</h3>
           <div className="grid gap-2 sm:grid-cols-2">
             {(['files', 'edge-config'] as const).map((kind) => (
               <button
@@ -185,17 +189,17 @@ function CreateStoreDialog({ links, onChoose, onClose }: { links: DbLink[]; onCh
               >
                 <StoreIcon kind={kind} />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium">{STORE_KINDS[kind].label}</span>
-                  <span className="mt-0.5 block text-xs text-muted-foreground">{STORE_KINDS[kind].text}</span>
+                  <span className="block text-sm font-medium">{storeLabel(kind, t)}</span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">{t(STORE_KINDS[kind].textKey)}</span>
                 </span>
               </button>
             ))}
           </div>
         </section>
         <section>
-          <h3 className="mb-2 text-xs font-medium text-muted-foreground">Databases</h3>
+          <h3 className="mb-2 text-xs font-medium text-muted-foreground">{t('storage.databases')}</h3>
           <ProviderChoices links={links} onPick={(partner) => onChoose({ partner, back: true })} />
-          <p className="mt-3 text-xs text-muted-foreground">Made in your own account at the provider, who bills it.</p>
+          <p className="mt-3 text-xs text-muted-foreground">{t('storage.dbBilledByProvider')}</p>
         </section>
       </DialogContent>
     </Dialog>

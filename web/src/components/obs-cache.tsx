@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { keepPreviousData, useQuery, useSuspenseQuery } from '#/lib/react-query'
@@ -16,6 +17,7 @@ import { ProjectCell, TD, TH, TR, TablePanel, shareOf, useFirstRows } from './ob
  * what's kept. Purging is in the project's Settings → Caches.
  */
 export function CacheTab({ project, range }: { project?: string; range: Range }) {
+  const { t } = useTranslation()
   // The first window's numbers come with the page (drawn on the server as they hydrate); a later window's load with the last ones shown.
   const [first] = useState(range)
   useSuspenseQuery(q.cachePaths(project, first))
@@ -29,24 +31,24 @@ export function CacheTab({ project, range }: { project?: string; range: Range })
       {rows.length > 0 && (
         <div className={cn('transition-opacity', isFetching && 'opacity-80')}>
           <TablePanel
-            title={project ? 'Paths' : 'Projects'}
-            description={project ? 'The paths the cache had the most say in' : 'The projects the cache had the most say in'}
+            title={project ? t('observe.paths') : t('nav.projects')}
+            description={project ? t('observe.cachePaths') : t('observe.cacheProjects')}
             actions={
               project ? (
                 <Link to="/projects/$project/settings" params={{ project }} search={{ section: 'caches' }} className="text-sm font-medium text-muted-foreground hover:text-foreground">
-                  Purge the cache
+                  {t('observe.purgeCache')}
                 </Link>
               ) : undefined
             }
             footer={table.footer}
             head={
               <>
-                <th className={TH}>{project ? 'Path' : 'Project'}</th>
-                <th className={TH}>Requests</th>
-                <th className={cn(TH, 'w-[200px]')}>From the cache</th>
-                <th className={TH}>Hit</th>
-                <th className={TH}>Stale</th>
-                <th className={TH}>Miss</th>
+                <th className={TH}>{project ? t('observe.path') : t('projects.project')}</th>
+                <th className={TH}>{t('observe.requests')}</th>
+                <th className={cn(TH, 'w-[200px]')}>{t('observe.fromCache')}</th>
+                <th className={TH}>{t('observe.hit')}</th>
+                <th className={TH}>{t('observe.stale')}</th>
+                <th className={TH}>{t('observe.miss')}</th>
               </>
             }
           >

@@ -1,0 +1,1610 @@
+{
+  "kindFiles": [
+    "Files",
+    "文件"
+  ],
+  "kindDescFiles": [
+    "Images, uploads, PDFs and video your app stores and serves.",
+    "存储和提供应用中的图片、上传内容、PDF 和视频。"
+  ],
+  "kindEdgeConfig": [
+    "Edge Config",
+    "边缘配置"
+  ],
+  "kindDescPostgres": [
+    "A SQL database for your app’s data, from Neon, Supabase, Prisma or your own.",
+    "用于存储应用数据的 SQL 数据库，可使用 Neon、Supabase、Prisma 或自有数据库。"
+  ],
+  "kindDescRedis": [
+    "Fast keys for caching, sessions, rate limits and queues.",
+    "用于缓存、会话、限流和队列的高性能键值存储。"
+  ],
+  "kindDescSqlite": [
+    "Cloud SQLite from Turso, with a database per app or per user.",
+    "由 Turso 提供的云端 SQLite，每个应用或每位用户可拥有单独的数据库。"
+  ],
+  "kindDescEdgeFunctions": [
+    "Flags, switches and settings your functions read instantly.",
+    "让函数即时读取功能标志、开关和设置。"
+  ],
+  "kindDescEdgeApps": [
+    "Flags, switches and settings your apps read instantly.",
+    "让应用即时读取功能标志、开关和设置。"
+  ],
+  "paused": [
+    "Paused",
+    "已暂停"
+  ],
+  "sections": [
+    "Sections",
+    "页面分区"
+  ],
+  "hide": [
+    "Hide",
+    "隐藏"
+  ],
+  "show": [
+    "Show",
+    "显示"
+  ],
+  "copied": [
+    "Copied",
+    "已复制"
+  ],
+  "copy": [
+    "Copy",
+    "复制"
+  ],
+  "listDescription": [
+    "Files for uploads and assets, Edge Config for settings, and Postgres, Redis and SQLite databases for your apps’ data.",
+    "文件用来存储上传内容和资源，边缘配置用来保存设置，Postgres、Redis 和 SQLite 数据库用来存储应用数据。"
+  ],
+  "create": [
+    "Create",
+    "创建"
+  ],
+  "databases": [
+    "Databases",
+    "数据库"
+  ],
+  "noDatabases": [
+    "No databases yet.",
+    "暂无数据库。"
+  ],
+  "status": [
+    "Status",
+    "状态"
+  ],
+  "updated": [
+    "Updated",
+    "更新时间"
+  ],
+  "createStore": [
+    "Create store",
+    "创建存储空间"
+  ],
+  "dbEmptyDescription": [
+    "Postgres, Redis and SQLite, made in your own account at a provider, who bills it. Connect a project and its env vars are set, with the usual names, such as DATABASE_URL.",
+    "在你自己的服务商账户中创建 Postgres、Redis 或 SQLite 数据库，由服务商计费。连接项目后会自动设置 DATABASE_URL 等常用环境变量。"
+  ],
+  "dbBilledByProvider": [
+    "Made in your own account at the provider, who bills it.",
+    "数据库建在你自己的服务商账户下，由服务商计费。"
+  ],
+  "permissionStores": [
+    "making and changing stores",
+    "创建和更改存储空间"
+  ],
+  "private": [
+    "Private",
+    "私有"
+  ],
+  "createStoreServerHint": [
+    "Store files and settings on this server, or make a database at a provider.",
+    "在此服务器上存储文件和设置，或在服务商处创建数据库。"
+  ],
+  "createStoreInstallHint": [
+    "Store files and settings on this installation, or make a database at a provider.",
+    "在此部署中存储文件和设置，或在服务商处创建数据库。"
+  ],
+  "rootDirectory": [
+    "Root directory",
+    "根目录"
+  ],
+  "loadingFolders": [
+    "Loading folders",
+    "正在加载文件夹"
+  ],
+  "folders": [
+    "Folders",
+    "文件夹"
+  ],
+  "browse": [
+    "Browse",
+    "浏览"
+  ],
+  "tryAgain": [
+    "Try again",
+    "重试"
+  ],
+  "continue": [
+    "Continue",
+    "继续"
+  ],
+  "cancel": [
+    "Cancel",
+    "取消"
+  ],
+  "folderPickerDescription": [
+    "Choose the folder with the app to deploy. For a monorepo, make one project for each app.",
+    "选择包含待部署应用的文件夹。如果一个仓库包含多个应用，请为每个应用分别创建项目。"
+  ],
+  "folderPickerIncomplete": [
+    "Some folders aren't listed. Type the path instead if yours is missing.",
+    "部分文件夹未显示。如果找不到目标文件夹，请手动输入路径。"
+  ],
+  "folderPickerError": [
+    "Couldn’t list folders. {{error}}",
+    "无法列出文件夹。{{error}}"
+  ],
+  "repositoryTop": [
+    "{{name}} (top folder)",
+    "{{name}}（根文件夹）"
+  ],
+  "closeFolder": [
+    "Close {{name}}",
+    "折叠 {{name}}"
+  ],
+  "openFolder": [
+    "Open {{name}}",
+    "展开 {{name}}"
+  ],
+  "notJson": [
+    "Invalid JSON. {{error}}",
+    "JSON 格式无效。{{error}}"
+  ],
+  "createdNamed": [
+    "{{name}} created",
+    "已创建 {{name}}"
+  ],
+  "deletedNamed": [
+    "{{name}} deleted",
+    "已删除 {{name}}"
+  ],
+  "deleteNamed": [
+    "Delete {{name}}?",
+    "删除 {{name}}？"
+  ],
+  "disconnectedNamed": [
+    "{{name}} disconnected",
+    "已断开与 {{name}} 的连接"
+  ],
+  "disconnectNamed": [
+    "Disconnect {{name}}?",
+    "断开与 {{name}} 的连接？"
+  ],
+  "connectedNamed": [
+    "{{name}} connected",
+    "已连接 {{name}}"
+  ],
+  "edgeConnectedEnv": [
+    "{{env}} is set. Redeploy the project to read the store.",
+    "已设置 {{env}}。重新部署项目后即可读取存储中的数据。"
+  ],
+  "edgeSizeLimit": [
+    "{{size}} of 1 MB",
+    "{{size}} / 1 MB"
+  ],
+  "edgeProjectLimitReached": [
+    " (already reads {{count}} stores)",
+    "（已读取 {{count}} 个存储空间）"
+  ],
+  "edgeLimits": [
+    "1 MB per store. A project can read up to {{count}} stores.",
+    "每个存储空间最多 1 MB。每个项目最多可读取 {{count}} 个存储空间。"
+  ],
+  "runningLocally": [
+    "Running locally?",
+    "在本地运行？"
+  ],
+  "byPerson": [
+    " by {{name}}",
+    "，操作人 {{name}}"
+  ],
+  "edgeChanged": [
+    "changed",
+    "已更改"
+  ],
+  "itemCount_one": [
+    "{{count}} item",
+    "{{count}} 个条目"
+  ],
+  "itemCount_other": [
+    "{{count}} items",
+    "{{count}} 个条目"
+  ],
+  "edgeReadInApps": [
+    "Apps read it within seconds.",
+    "应用可在几秒内读取新配置。"
+  ],
+  "edgeReadInFunctions": [
+    "Functions read it within seconds.",
+    "函数可在几秒内读取新配置。"
+  ],
+  "edgeTokensApps": [
+    "For reading the store from outside your apps.",
+    "用于在应用之外读取此存储空间。"
+  ],
+  "edgeTokensFunctions": [
+    "For reading the store from outside your functions.",
+    "用于在函数之外读取此存储空间。"
+  ],
+  "edgeWorksWithApps": [
+    "Works with <code>@vercel/edge-config</code>. Reads in your apps take under a millisecond.",
+    "兼容 <code>@vercel/edge-config</code>。应用读取耗时不到一毫秒。"
+  ],
+  "edgeWorksWithFunctions": [
+    "Works with <code>@vercel/edge-config</code>. Reads in your functions take under a millisecond.",
+    "兼容 <code>@vercel/edge-config</code>。函数读取耗时不到一毫秒。"
+  ],
+  "edgeProjectsRead_one": [
+    "<projects/> reads this store. Redeploy the project after connecting.",
+    "<projects/> 读取此存储空间。连接后请重新部署项目。"
+  ],
+  "edgeProjectsRead_other": [
+    "<projects/> read this store. Redeploy the projects after connecting.",
+    "<projects/> 读取此存储空间。连接后请重新部署项目。"
+  ],
+  "edgeDeleteWithProjects": [
+    "This deletes all items, versions and tokens and removes the environment variable from {{projects}}.",
+    "这会删除所有条目、版本和令牌，并移除 {{projects}} 中的环境变量。"
+  ],
+  "permissionModifyStore": [
+    "changing a store",
+    "修改存储空间"
+  ],
+  "edgeRedeployWithoutEnv": [
+    "Redeploy the project to remove the environment variable.",
+    "请重新部署项目以移除该环境变量。"
+  ],
+  "creating": [
+    "Creating…",
+    "正在创建…"
+  ],
+  "rename": [
+    "Rename",
+    "重命名"
+  ],
+  "renameStore": [
+    "Rename store",
+    "重命名存储空间"
+  ],
+  "delete": [
+    "Delete",
+    "删除"
+  ],
+  "deleting": [
+    "Deleting…",
+    "正在删除…"
+  ],
+  "reset": [
+    "Reset",
+    "重置"
+  ],
+  "save": [
+    "Save",
+    "保存"
+  ],
+  "saving": [
+    "Saving…",
+    "正在保存…"
+  ],
+  "saved": [
+    "Saved",
+    "已保存"
+  ],
+  "done": [
+    "Done",
+    "完成"
+  ],
+  "general": [
+    "General",
+    "常规"
+  ],
+  "size": [
+    "Size",
+    "大小"
+  ],
+  "quickstart": [
+    "Quickstart",
+    "快速开始"
+  ],
+  "tokens": [
+    "Tokens",
+    "令牌"
+  ],
+  "items": [
+    "Items",
+    "条目"
+  ],
+  "version": [
+    "Version",
+    "版本"
+  ],
+  "limits": [
+    "Limits",
+    "限制"
+  ],
+  "loading": [
+    "Loading…",
+    "正在加载…"
+  ],
+  "project": [
+    "Project",
+    "项目"
+  ],
+  "connectProject": [
+    "Connect project",
+    "连接项目"
+  ],
+  "connectAProject": [
+    "Connect a project",
+    "连接项目"
+  ],
+  "chooseProject": [
+    "Choose a project",
+    "选择项目"
+  ],
+  "connect": [
+    "Connect",
+    "连接"
+  ],
+  "connecting": [
+    "Connecting…",
+    "正在连接…"
+  ],
+  "disconnect": [
+    "Disconnect",
+    "断开连接"
+  ],
+  "disconnecting": [
+    "Disconnecting…",
+    "正在断开连接…"
+  ],
+  "installSdk": [
+    "Install the SDK",
+    "安装 SDK"
+  ],
+  "readIt": [
+    "Read it",
+    "读取配置"
+  ],
+  "localDevelopment": [
+    "Local development",
+    "本地开发"
+  ],
+  "createToken": [
+    "Create token",
+    "创建令牌"
+  ],
+  "createAToken": [
+    "Create a token",
+    "创建令牌"
+  ],
+  "tokenDeleted": [
+    "Token deleted",
+    "令牌已删除"
+  ],
+  "tokenCreated": [
+    "Token created",
+    "令牌已创建"
+  ],
+  "copyTokenNow": [
+    "Copy this token now. It’s shown only once.",
+    "请立即复制，之后将无法再次查看。"
+  ],
+  "deleteToken": [
+    "Delete token?",
+    "删除令牌？"
+  ],
+  "noTokens": [
+    "No tokens.",
+    "暂无令牌。"
+  ],
+  "deleteStore": [
+    "Delete store",
+    "删除存储空间"
+  ],
+  "envVar": [
+    "Env var",
+    "环境变量"
+  ],
+  "label": [
+    "Label",
+    "标签"
+  ],
+  "connectionString": [
+    "Connection string",
+    "连接字符串"
+  ],
+  "nameCharacters": [
+    "Lowercase letters, digits, _ and -.",
+    "只能使用小写字母、数字、下划线和连字符。"
+  ],
+  "notCreated": [
+    "Not created",
+    "未能创建"
+  ],
+  "notDeleted": [
+    "Not deleted",
+    "未能删除"
+  ],
+  "notSaved": [
+    "Not saved",
+    "未能保存"
+  ],
+  "notRestored": [
+    "Not restored",
+    "未能恢复"
+  ],
+  "notRenamed": [
+    "Not renamed",
+    "未能重命名"
+  ],
+  "notConnected": [
+    "Not connected",
+    "未能连接"
+  ],
+  "notDisconnected": [
+    "Not disconnected",
+    "未能断开连接"
+  ],
+  "noTokenMade": [
+    "No token made",
+    "未能创建令牌"
+  ],
+  "restore": [
+    "Restore",
+    "恢复"
+  ],
+  "restoring": [
+    "Restoring…",
+    "正在恢复…"
+  ],
+  "restored": [
+    "Restored",
+    "已恢复"
+  ],
+  "live": [
+    "Live",
+    "当前版本"
+  ],
+  "edgeCreate": [
+    "Create Edge Config store",
+    "创建边缘配置存储"
+  ],
+  "edgeCreateHint": [
+    "Up to 1 MB of JSON. Connect it to a project to read it there.",
+    "可存储最多 1 MB 的 JSON。连接项目后即可在项目中读取。"
+  ],
+  "edgeMonthlyChanges": [
+    "Changes this month",
+    "本月更改次数"
+  ],
+  "edgeDeleteHint": [
+    "Its items, backups and tokens go, and connected projects lose its env var.",
+    "将删除条目、备份和令牌，并移除已连接项目中的环境变量。"
+  ],
+  "edgeDeleteConfirm": [
+    "Its items, versions and tokens go. This can’t be undone.",
+    "将删除条目、版本和令牌。此操作无法撤销。"
+  ],
+  "itemsJson": [
+    "Items as JSON",
+    "JSON 格式的条目"
+  ],
+  "edgeProjectsHint": [
+    "Each gets an env var with the connection string. Redeploy after connecting.",
+    "每个项目都会获得包含连接字符串的环境变量。连接后请重新部署项目。"
+  ],
+  "edgeNoProjects": [
+    "No project reads it yet.",
+    "暂无项目读取此存储空间。"
+  ],
+  "edgeDisconnectConfirm": [
+    "Its env var and read token go. Its running deployments keep their copy until the next one.",
+    "将移除环境变量和读取令牌。运行中的部署会继续使用已有的副本，直至下次部署。"
+  ],
+  "edgeConnectHint": [
+    "Sets an env var for Production, Preview and Development.",
+    "为生产、预览和开发环境设置环境变量。"
+  ],
+  "edgeReadTokens": [
+    "Read tokens",
+    "读取令牌"
+  ],
+  "edgeCreateReadToken": [
+    "Create read token",
+    "创建读取令牌"
+  ],
+  "edgeTokenCreateHint": [
+    "It reads this store only. You see it once.",
+    "此令牌仅能读取该存储空间，且只会显示一次。"
+  ],
+  "edgeCopyTokenHint": [
+    "Copy this connection string now and set it as EDGE_CONFIG. It’s shown only once.",
+    "请立即复制并将其设为 EDGE_CONFIG。连接字符串只会显示一次。"
+  ],
+  "edgeTokenDeleteHint": [
+    "Anything reading with it is refused within seconds.",
+    "几秒内，所有使用此令牌的读取请求都会被拒绝。"
+  ],
+  "edgeBackupsHint": [
+    "The last 50 changes are kept. You can restore any of them.",
+    "保留最近 50 次更改，你可以恢复其中任意一个版本。"
+  ],
+  "noChanges": [
+    "No changes yet.",
+    "暂无更改。"
+  ],
+  "edgeRestoreConfirm": [
+    "Restore this version?",
+    "恢复此版本？"
+  ],
+  "edgeRestoreHint": [
+    "Its items become the store’s, as a new change.",
+    "此版本的条目将替换现有条目，并记录为一次新更改。"
+  ],
+  "edgeRenameHint": [
+    "Its id and connection strings stay.",
+    "ID 和连接字符串保持不变。"
+  ],
+  "filesConnectedEnv": [
+    "{{env}} is set. Redeploy the project to use the store.",
+    "已设置 {{env}}。重新部署项目后即可使用文件存储。"
+  ],
+  "permissionUploadFiles": [
+    "uploading and changing files",
+    "上传和更改文件"
+  ],
+  "filesProjectsToken_one": [
+    "<projects/> has its token. Redeploy the project after connecting.",
+    "<projects/> 已获得令牌。连接后请重新部署项目。"
+  ],
+  "filesProjectsToken_other": [
+    "<projects/> have their tokens. Redeploy the projects after connecting.",
+    "<projects/> 已获得令牌。连接后请重新部署项目。"
+  ],
+  "filesQuickstartLocal": [
+    "Works with <sdk>@vercel/blob</sdk>. For local development, run <cmd>forkrail env pull</cmd>.",
+    "兼容 <sdk>@vercel/blob</sdk>。要在本地开发，请运行 <cmd>forkrail env pull</cmd>。"
+  ],
+  "filesQuickstartToken": [
+    "Works with <sdk>@vercel/blob</sdk>. For local development, run <cmd>forkrail env pull</cmd> or <token>{{action}}</token>.",
+    "兼容 <sdk>@vercel/blob</sdk>。要在本地开发，请运行 <cmd>forkrail env pull</cmd> 或<token>{{action}}</token>。"
+  ],
+  "filesCreatingInline": [
+    "creating…",
+    "正在创建…"
+  ],
+  "filesCreateTokenInline": [
+    "create a token",
+    "创建令牌"
+  ],
+  "filesDeleteWithProjects": [
+    "This deletes all files and tokens and removes the environment variables from {{projects}}. This can’t be undone.",
+    "这会删除所有文件和令牌，并移除 {{projects}} 中的环境变量。此操作无法撤销。"
+  ],
+  "uploadUnreachable": [
+    "The upload didn’t reach the store.",
+    "上传请求未到达文件存储。"
+  ],
+  "fileCannotUpload": [
+    "{{name}} can’t be uploaded",
+    "无法上传 {{name}}"
+  ],
+  "fileTooLarge": [
+    "{{name}} is over 100 MB",
+    "{{name}} 超过 100 MB"
+  ],
+  "fileAlreadyExists": [
+    "{{name}} is here already",
+    "{{name}} 已存在"
+  ],
+  "fileNotUploaded": [
+    "{{name}} wasn’t uploaded",
+    "未能上传 {{name}}"
+  ],
+  "selectFile": [
+    "Select {{name}}",
+    "选择 {{name}}"
+  ],
+  "fileMore": [
+    "More actions for {{name}}",
+    "{{name}} 的更多操作"
+  ],
+  "filesDeleted_one": [
+    "Deleted {{count}} file",
+    "已删除 {{count}} 个文件"
+  ],
+  "filesDeleted_other": [
+    "{{count}} files deleted",
+    "已删除 {{count}} 个文件"
+  ],
+  "filesDeleteCount_one": [
+    "Delete this file?",
+    "删除此文件？"
+  ],
+  "filesDeleteCount_other": [
+    "Delete {{count}} files?",
+    "删除 {{count}} 个文件？"
+  ],
+  "deleteSelected": [
+    "Delete {{count}}",
+    "删除 {{count}} 项"
+  ],
+  "uploadProgress": [
+    "Uploading {{progress}}%",
+    "正在上传 {{progress}}%"
+  ],
+  "created": [
+    "Created",
+    "创建时间"
+  ],
+  "token": [
+    "Token",
+    "令牌"
+  ],
+  "useIt": [
+    "Use it",
+    "开始使用"
+  ],
+  "envPrefix": [
+    "Env var prefix",
+    "环境变量前缀"
+  ],
+  "emptyProjects": [
+    "No project uses it yet.",
+    "暂无项目使用此存储。"
+  ],
+  "public": [
+    "Public",
+    "公开"
+  ],
+  "access": [
+    "Access",
+    "访问权限"
+  ],
+  "redeployWithoutEnv": [
+    "Redeploy it for its env vars to go.",
+    "请重新部署项目以移除其环境变量。"
+  ],
+  "filesCreate": [
+    "Create Files store",
+    "创建文件存储"
+  ],
+  "filesCreateHint": [
+    "Connect it to a project and use @vercel/blob as it is.",
+    "连接项目后即可使用 @vercel/blob，无需修改用法。"
+  ],
+  "filesAnyoneWithUrl": [
+    "Anyone with a file’s URL can open it.",
+    "任何拥有文件 URL 的人都可以打开文件。"
+  ],
+  "filesOnlyAppWithToken": [
+    "Only your app, with its token, can read files.",
+    "只有持有令牌的应用可以读取文件。"
+  ],
+  "accessImmutable": [
+    "It can’t be changed later.",
+    "创建后无法更改。"
+  ],
+  "filesPaused": [
+    "Files are paused and won’t be served while this installation is at its spend limit.",
+    "已暂停。达到此部署的支出上限时，将停止提供文件。"
+  ],
+  "filesUrl": [
+    "Files URL",
+    "文件 URL"
+  ],
+  "apiUrl": [
+    "API URL",
+    "API URL"
+  ],
+  "filesPublicAccess": [
+    "Public. Anyone with a file’s URL can open it.",
+    "公开，任何拥有文件 URL 的人都能打开文件"
+  ],
+  "filesPrivateAccess": [
+    "Private. Only requests with a token can open files.",
+    "私有，访问时需要令牌"
+  ],
+  "filesDeleteHint": [
+    "All its files and tokens go, and connected projects lose its env vars.",
+    "将删除所有文件和令牌，并移除已连接项目的环境变量。"
+  ],
+  "filesDeleteConfirm": [
+    "All its files and tokens go. This can’t be undone.",
+    "将删除所有文件和令牌。此操作无法撤销。"
+  ],
+  "filesLargeUploadHint": [
+    "Upload it from your app or the CLI, which send big files in parts.",
+    "请通过应用或 CLI 上传，它们支持分片上传大文件。"
+  ],
+  "replace": [
+    "Replace",
+    "替换"
+  ],
+  "dropFiles": [
+    "Drop files here to upload them to this folder.",
+    "将文件拖到这里即可上传至当前文件夹。"
+  ],
+  "noStorageAddress": [
+    "This install has no storage address yet.",
+    "此部署尚无存储地址。"
+  ],
+  "upload": [
+    "Upload",
+    "上传"
+  ],
+  "emptyFolder": [
+    "This folder is empty",
+    "此文件夹为空"
+  ],
+  "noFiles": [
+    "No files yet",
+    "暂无文件"
+  ],
+  "filesUploadHint": [
+    "Upload here, or from your app with put() from @vercel/blob.",
+    "可以在此上传，也可以在应用中调用 @vercel/blob 的 put()。"
+  ],
+  "selectAllFiles": [
+    "Pick all",
+    "选择所有文件"
+  ],
+  "uploaded": [
+    "Uploaded",
+    "上传时间"
+  ],
+  "copyUrl": [
+    "Copy URL",
+    "复制 URL"
+  ],
+  "copyPathname": [
+    "Copy pathname",
+    "复制路径"
+  ],
+  "urlCopied": [
+    "URL copied",
+    "已复制 URL"
+  ],
+  "pathnameCopied": [
+    "Pathname copied",
+    "已复制路径"
+  ],
+  "download": [
+    "Download",
+    "下载"
+  ],
+  "fileDeleteHint": [
+    "Its URL stops working within a minute. This can’t be undone.",
+    "已删除文件的 URL 将在一分钟内失效。此操作无法撤销。"
+  ],
+  "filesProjectsHint": [
+    "Each gets the token and API URL as env vars. Redeploy after connecting.",
+    "每个项目都会获得令牌和 API URL 对应的环境变量。连接后请重新部署。"
+  ],
+  "filesDisconnectHint": [
+    "Its token and env vars go. Its files stay in the store.",
+    "将移除该项目的令牌和环境变量。其文件仍保留在存储空间中。"
+  ],
+  "filesConnectHint": [
+    "Sets env vars for Production, Preview and Development.",
+    "为生产、预览和开发环境设置环境变量。"
+  ],
+  "envPrefixCharacters": [
+    "Uppercase letters, digits and _",
+    "只能使用大写字母、数字和下划线"
+  ],
+  "filesTokensHint": [
+    "Read-write tokens, for using the store from outside your projects.",
+    "用于在项目之外访问此存储空间的读写令牌。"
+  ],
+  "filesTokenCreateHint": [
+    "It reads and writes this store only. You see it once.",
+    "此令牌仅能读写该存储空间，且只会显示一次。"
+  ],
+  "filesCopyTokenHint": [
+    "Copy both lines to your .env now. They’re shown only once.",
+    "请立即复制并将这两行内容添加到 .env 文件。令牌只会显示一次。"
+  ],
+  "filesTokenDeleteHint": [
+    "Anything using it is refused within a minute.",
+    "一分钟内，所有使用此令牌的请求都会被拒绝。"
+  ],
+  "filesRenameHint": [
+    "Its id, URLs and tokens stay.",
+    "ID、URL 和令牌保持不变。"
+  ],
+  "thisServer": [
+    "This server",
+    "此服务器"
+  ],
+  "otherProvider": [
+    "Another provider",
+    "其他服务商"
+  ],
+  "dbUrlKinds": [
+    "Postgres or Redis",
+    "Postgres 或 Redis"
+  ],
+  "providerDesc_neon": [
+    "Serverless Postgres that sleeps when idle.",
+    "空闲时自动休眠的无服务器 Postgres。"
+  ],
+  "providerDesc_supabase": [
+    "Postgres with auth, storage and realtime.",
+    "提供身份验证、存储和实时功能的 Postgres。"
+  ],
+  "providerDesc_upstash": [
+    "Serverless Redis, billed per request.",
+    "按请求计费的无服务器 Redis。"
+  ],
+  "providerDesc_prisma": [
+    "Postgres by the makers of Prisma ORM, with pooling built in.",
+    "由 Prisma ORM 团队提供的 Postgres，内置连接池。"
+  ],
+  "providerDesc_turso": [
+    "SQLite for the edge, one database per app or per user.",
+    "面向边缘的 SQLite，每个应用或用户都可以拥有单独的数据库。"
+  ],
+  "providerDesc_server": [
+    "Postgres next to your apps, with no account anywhere. Included in the server’s backups.",
+    "与应用部署在同一服务器上的 Postgres。无需账户，数据纳入服务器备份。"
+  ],
+  "providerDesc_url": [
+    "Add an existing database using its connection string.",
+    "使用连接字符串添加已有数据库。"
+  ],
+  "linkedAccount": [
+    "Linked · {{account}}",
+    "已关联 · {{account}}"
+  ],
+  "providerLinked": [
+    "{{provider}} linked",
+    "已关联 {{provider}}"
+  ],
+  "removedNamed": [
+    "{{name}} removed",
+    "已移除 {{name}}"
+  ],
+  "removeNamed": [
+    "Remove {{name}}?",
+    "移除 {{name}}？"
+  ],
+  "linkYourProvider": [
+    "Link your {{provider}} account",
+    "关联你的 {{provider}} 账户"
+  ],
+  "linkProvider": [
+    "Link {{provider}}",
+    "关联 {{provider}}"
+  ],
+  "createProviderDb": [
+    "Create a {{provider}} database",
+    "创建 {{provider}} 数据库"
+  ],
+  "createProviderDbVowel": [
+    "Create an {{provider}} database",
+    "创建 {{provider}} 数据库"
+  ],
+  "providerSetupServer": [
+    "Link once for this server. {{provider}} creates databases in this account and bills you for what you use.",
+    "此服务器只需关联一次。{{provider}} 会在此账户中创建数据库，并按使用量计费。"
+  ],
+  "providerSetupInstall": [
+    "Link once for this installation. {{provider}} creates databases in this account and bills you for what you use.",
+    "此部署只需关联一次。{{provider}} 会在此账户中创建数据库，并按使用量计费。"
+  ],
+  "providerSetupSettingsServer": [
+    "Link once for this server. {{provider}} bills your account for what you use. You can unlink it in Settings → Integrations.",
+    "此服务器只需关联一次。{{provider}} 会按使用量向你的账户收费。可在“设置 → 集成”中取消关联。"
+  ],
+  "providerSetupSettingsInstall": [
+    "Link once for this installation. {{provider}} bills your account for what you use. You can unlink it in Settings → Integrations.",
+    "此部署只需关联一次。{{provider}} 会按使用量向你的账户收费。可在“设置 → 集成”中取消关联。"
+  ],
+  "dbCreatedConnect": [
+    "{{name}} is ready. Choose a project to receive its environment variables, or connect one later from the database page.",
+    "{{name}} 已就绪。选择要接收环境变量的项目，也可以稍后在数据库页面连接。"
+  ],
+  "dbMadeInAccount": [
+    "The database will use the plan on your {{provider}} account {{account}}.",
+    "数据库将使用你在 {{provider}} 账户 {{account}} 中的套餐。"
+  ],
+  "providerDbNameHint": [
+    "This is also the database name in {{provider}}.",
+    "这也会用作 {{provider}} 中的数据库名称。"
+  ],
+  "providerProjectNameHint": [
+    "This is also the project name in {{provider}}.",
+    "这也会用作 {{provider}} 中的项目名称。"
+  ],
+  "dbEncryptedConnection": [
+    "Kept encrypted. Connected projects receive it as {{env}}.",
+    "连接字符串将加密保存。已连接项目会将其作为 {{env}} 接收。"
+  ],
+  "nearestServer": [
+    "nearest this server",
+    "离此服务器最近"
+  ],
+  "nearestInstallation": [
+    "nearest this installation",
+    "离此部署最近"
+  ],
+  "dbChooseRegionAws": [
+    "Choose the region nearest your functions for faster queries. The region can’t be changed later.",
+    "请选择离函数最近的区域以加快查询速度。区域一经选择便无法更改。"
+  ],
+  "dbChooseRegionServer": [
+    "Choose the region nearest this server for faster queries. The region can’t be changed later.",
+    "请选择离此服务器最近的区域以加快查询速度。区域一经选择便无法更改。"
+  ],
+  "neonAuthHelp": [
+    "Adds sign-up and sign-in to your app and stores its users in this database. Sets <env>NEON_AUTH_BASE_URL</env>.",
+    "为应用启用注册和登录，并在此数据库中存储用户。会设置 <env>NEON_AUTH_BASE_URL</env>。"
+  ],
+  "dbSupabasePrefix": [
+    "The browser reads Supabase’s URL from <env>{{name}}</env> and uses a key with the same prefix.",
+    "浏览器从 <env>{{name}}</env> 读取 Supabase 的 URL，密钥使用相同前缀。"
+  ],
+  "frameworkVite": [
+    "Vite (React, Vue, Solid)",
+    "Vite（React、Vue、Solid）"
+  ],
+  "frameworkAstro": [
+    "Astro, SvelteKit",
+    "Astro、SvelteKit"
+  ],
+  "upstashPlan_free": [
+    "Free",
+    "免费"
+  ],
+  "upstashDesc_free": [
+    "256 MB, 500K commands a month",
+    "256 MB，每月 50 万条命令"
+  ],
+  "upstashPlan_payg": [
+    "Pay as you go",
+    "按用量付费"
+  ],
+  "upstashDesc_payg": [
+    "Billed per 100K commands, with a budget",
+    "按每 10 万条命令计费，可设置预算"
+  ],
+  "upstashPlan_fixed_250mb": [
+    "Fixed 250 MB",
+    "固定 250 MB"
+  ],
+  "upstashDesc_fixed_250mb": [
+    "A set price a month",
+    "每月固定价格"
+  ],
+  "upstashPlan_fixed_1gb": [
+    "Fixed 1 GB",
+    "固定 1 GB"
+  ],
+  "upstashDesc_fixed_1gb": [
+    "A set price a month",
+    "每月固定价格"
+  ],
+  "upstashPlan_fixed_5gb": [
+    "Fixed 5 GB",
+    "固定 5 GB"
+  ],
+  "upstashDesc_fixed_5gb": [
+    "A set price a month",
+    "每月固定价格"
+  ],
+  "upstashPlan_fixed_10gb": [
+    "Fixed 10 GB",
+    "固定 10 GB"
+  ],
+  "upstashDesc_fixed_10gb": [
+    "A set price a month",
+    "每月固定价格"
+  ],
+  "regionCity_us-east-1": [
+    "Washington, D.C.",
+    "华盛顿特区"
+  ],
+  "regionCity_us-east-2": [
+    "Cleveland",
+    "克利夫兰"
+  ],
+  "regionCity_us-west-1": [
+    "San Francisco",
+    "旧金山"
+  ],
+  "regionCity_us-west-2": [
+    "Portland",
+    "波特兰"
+  ],
+  "regionCity_ca-central-1": [
+    "Montréal",
+    "蒙特利尔"
+  ],
+  "regionCity_sa-east-1": [
+    "São Paulo",
+    "圣保罗"
+  ],
+  "regionCity_eu-central-1": [
+    "Frankfurt",
+    "法兰克福"
+  ],
+  "regionCity_eu-west-1": [
+    "Dublin",
+    "都柏林"
+  ],
+  "regionCity_eu-west-2": [
+    "London",
+    "伦敦"
+  ],
+  "regionCity_eu-west-3": [
+    "Paris",
+    "巴黎"
+  ],
+  "regionCity_eu-north-1": [
+    "Stockholm",
+    "斯德哥尔摩"
+  ],
+  "regionCity_ap-south-1": [
+    "Mumbai",
+    "孟买"
+  ],
+  "regionCity_ap-southeast-1": [
+    "Singapore",
+    "新加坡"
+  ],
+  "regionCity_ap-southeast-2": [
+    "Sydney",
+    "悉尼"
+  ],
+  "regionCity_ap-northeast-1": [
+    "Tokyo",
+    "东京"
+  ],
+  "regionCity_ap-northeast-2": [
+    "Seoul",
+    "首尔"
+  ],
+  "regionCity_ap-northeast-3": [
+    "Osaka",
+    "大阪"
+  ],
+  "regionCity_ap-east-1": [
+    "Hong Kong",
+    "香港"
+  ],
+  "regionCity_af-south-1": [
+    "Cape Town",
+    "开普敦"
+  ],
+  "regionCity_me-central-1": [
+    "Dubai",
+    "迪拜"
+  ],
+  "upstashRegion_us-east-1": [
+    "N. Virginia",
+    "北弗吉尼亚"
+  ],
+  "upstashRegion_us-east-2": [
+    "Ohio",
+    "俄亥俄"
+  ],
+  "upstashRegion_us-west-1": [
+    "N. California",
+    "北加利福尼亚"
+  ],
+  "upstashRegion_us-west-2": [
+    "Oregon",
+    "俄勒冈"
+  ],
+  "upstashRegion_ca-central-1": [
+    "Canada",
+    "加拿大"
+  ],
+  "upstashRegion_eu-central-1": [
+    "Frankfurt",
+    "法兰克福"
+  ],
+  "upstashRegion_eu-west-1": [
+    "Ireland",
+    "爱尔兰"
+  ],
+  "upstashRegion_eu-west-2": [
+    "London",
+    "伦敦"
+  ],
+  "upstashRegion_sa-east-1": [
+    "São Paulo",
+    "圣保罗"
+  ],
+  "upstashRegion_ap-south-1": [
+    "Mumbai",
+    "孟买"
+  ],
+  "upstashRegion_ap-northeast-1": [
+    "Tokyo",
+    "东京"
+  ],
+  "upstashRegion_ap-southeast-1": [
+    "Singapore",
+    "新加坡"
+  ],
+  "upstashRegion_ap-southeast-2": [
+    "Sydney",
+    "悉尼"
+  ],
+  "upstashRegion_af-south-1": [
+    "Cape Town",
+    "开普敦"
+  ],
+  "providerKeyName_neon": [
+    "API key",
+    "API 密钥"
+  ],
+  "providerKeyName_supabase": [
+    "Access token",
+    "访问令牌"
+  ],
+  "providerKeyName_prisma": [
+    "Service token",
+    "服务令牌"
+  ],
+  "providerKeyName_upstash": [
+    "API key",
+    "API 密钥"
+  ],
+  "providerKeyName_turso": [
+    "API token",
+    "API 令牌"
+  ],
+  "providerKeyHelp_neon": [
+    "An API key from your Neon account or organization settings.",
+    "从 Neon 账户或组织设置中获取 API 密钥。"
+  ],
+  "providerKeyHelp_supabase": [
+    "A personal access token from your Supabase account.",
+    "从 Supabase 账户中获取个人访问令牌。"
+  ],
+  "providerKeyHelp_prisma": [
+    "A service token from your Prisma workspace. Find it under Settings → Service tokens.",
+    "在 Prisma 工作区的“Settings → Service tokens”中获取服务令牌。"
+  ],
+  "providerKeyHelp_upstash": [
+    "A Developer API key and your Upstash email.",
+    "需要开发者 API 密钥和你的 Upstash 邮箱地址。"
+  ],
+  "providerKeyHelp_turso": [
+    "A Platform API token from Turso. Find it under Settings → API tokens.",
+    "在 Turso 的“Settings → API tokens”中获取平台 API 令牌。"
+  ],
+  "providerOrg_neon": [
+    "Organization",
+    "组织"
+  ],
+  "providerOrg_supabase": [
+    "Organization",
+    "组织"
+  ],
+  "providerOrg_prisma": [
+    "Workspace",
+    "工作区"
+  ],
+  "providerOrg_turso": [
+    "Organization",
+    "组织"
+  ],
+  "providerOrgHelp": [
+    "If the credential can access multiple accounts, enter the name or ID of the one to use.",
+    "如果凭据可以访问多个组织或工作区，请填写要使用的名称或 ID。"
+  ],
+  "providerCredentialHelp": [
+    "{{help}} <make>Make one</make>. Credentials are encrypted and never shown again.",
+    "{{help}} <make>创建凭据</make>。凭据会加密保存，之后不会再次显示。"
+  ],
+  "dbOpenAtProvider": [
+    "Open in {{provider}}",
+    "在 {{provider}} 中打开"
+  ],
+  "dbProviderUnreachable": [
+    "Couldn’t reach {{provider}} for this database. {{error}}",
+    "暂时无法在 {{provider}} 访问此数据库。{{error}}"
+  ],
+  "permissionDatabases": [
+    "connecting and changing databases",
+    "连接和更改数据库"
+  ],
+  "permissionLinkAccounts": [
+    "linking accounts",
+    "关联账户"
+  ],
+  "dbProjectsWithVars_one": [
+    "<projects/> has its environment variables. Redeploy the project after connecting.",
+    "<projects/> 已获得环境变量。连接后请重新部署项目。"
+  ],
+  "dbProjectsWithVars_other": [
+    "<projects/> have their environment variables. Redeploy the projects after connecting.",
+    "<projects/> 已获得环境变量。连接后请重新部署项目。"
+  ],
+  "dbNeonPoolApp": [
+    "DATABASE_URL uses a connection pool for the app. Use {{direct}} for migrations.",
+    "应用使用的 DATABASE_URL 通过连接池连接。执行迁移时请使用 {{direct}}。"
+  ],
+  "dbNeonPoolFn": [
+    "DATABASE_URL uses a connection pool for functions. Use {{direct}} for migrations.",
+    "函数使用的 DATABASE_URL 通过连接池连接。执行迁移时请使用 {{direct}}。"
+  ],
+  "dbSupabasePoolApp": [
+    "POSTGRES_URL uses a connection pool for the app. Use {{direct}} for migrations.",
+    "应用使用的 POSTGRES_URL 通过连接池连接。执行迁移时请使用 {{direct}}。"
+  ],
+  "dbSupabasePoolFn": [
+    "POSTGRES_URL uses a connection pool for functions. Use {{direct}} for migrations.",
+    "函数使用的 POSTGRES_URL 通过连接池连接。执行迁移时请使用 {{direct}}。"
+  ],
+  "dbPrismaPoolApp": [
+    "DATABASE_URL_POOLED is the pooled connection for the app. Use {{direct}} for migrations.",
+    "应用使用的 DATABASE_URL_POOLED 通过连接池连接。执行迁移时请使用 {{direct}}。"
+  ],
+  "dbPrismaPoolFn": [
+    "DATABASE_URL_POOLED is the pooled connection for functions. Use {{direct}} for migrations.",
+    "函数使用的 DATABASE_URL_POOLED 通过连接池连接。执行迁移时请使用 {{direct}}。"
+  ],
+  "dbServerMigrations": [
+    "Builds on this server can also reach the database for migrations.",
+    "此服务器上的构建也可连接数据库并执行迁移。"
+  ],
+  "andMore": [
+    "and {{count}} more",
+    "另有 {{count}} 项"
+  ],
+  "targetProduction": [
+    "Production",
+    "生产"
+  ],
+  "targetPreview": [
+    "Preview",
+    "预览"
+  ],
+  "targetDevelopment": [
+    "Development",
+    "开发"
+  ],
+  "allEnvironments": [
+    "All environments",
+    "所有环境"
+  ],
+  "dbConnectedVars_one": [
+    "Set {{count}} environment variable for {{targets}}. Redeploy the project to use the database.",
+    "已为{{targets}}设置 {{count}} 个环境变量。重新部署项目后即可使用数据库。"
+  ],
+  "dbConnectedVars_other": [
+    "Set {{count}} environment variables for {{targets}}. Redeploy the project to use the database.",
+    "已为{{targets}}设置 {{count}} 个环境变量。重新部署项目后即可使用数据库。"
+  ],
+  "dbEnvDevelopment": [
+    "<cmd>forkrail env pull</cmd> downloads Development values to your machine. Developers can read Preview and Development values, so leave those environments unchecked to restrict access to members.",
+    "<cmd>forkrail env pull</cmd> 会将开发环境的变量下载到本机。开发者可读取预览和开发环境中的值。如果只想让成员使用此连接，请取消选择这两个环境。"
+  ],
+  "dbEnvDevelopmentServer": [
+    "<cmd>forkrail env pull</cmd> downloads Development values to your machine, which needs an SSH tunnel to reach this database. Developers can read Preview and Development values, so leave those environments unchecked to restrict access to members.",
+    "<cmd>forkrail env pull</cmd> 会将开发环境的变量下载到本机。本机需要通过 SSH 隧道连接此数据库。开发者可读取预览和开发环境中的值。如果只想让成员使用此连接，请取消选择这两个环境。"
+  ],
+  "dbPrefixPublic": [
+    "Don’t use a prefix exposed to browsers ({{prefix}}).",
+    "请勿使用会暴露给浏览器的前缀（{{prefix}}）。"
+  ],
+  "dbConnectDialogHint": [
+    "The project receives environment variables for {{name}} in the environments you select.",
+    "项目将在你选中的环境中获得用于连接 {{name}} 的环境变量。"
+  ],
+  "dbStillInAccount": [
+    "It’s still in your {{provider}} account.",
+    "数据库仍保留在你的 {{provider}} 账户中。"
+  ],
+  "dbAccountProvider": [
+    "{{provider}}, in your own account",
+    "{{provider}}（你自己的账户）"
+  ],
+  "dbNearestMissing": [
+    "nearest to {{region}}, which {{provider}} doesn’t offer",
+    "靠近 {{region}}，{{provider}} 未在该区域提供服务"
+  ],
+  "dbRemoveHereHint": [
+    "Connected projects lose its environment variables. The database stays in your {{provider}} account.",
+    "将移除已连接项目的环境变量，数据库仍保留在你的 {{provider}} 账户中。"
+  ],
+  "dbDeleteProviderHint": [
+    "The database and all its data will be deleted at {{provider}}.",
+    "将从 {{provider}} 删除数据库及其所有数据。"
+  ],
+  "dbDeleteServerHint": [
+    "The database and all its data will be deleted.",
+    "将删除数据库及其所有数据。"
+  ],
+  "dbRemoveProjects": [
+    "Environment variables will be removed from {{projects}}.",
+    "将从 {{projects}} 移除环境变量。"
+  ],
+  "dbDeleteProviderConfirm": [
+    "This deletes all its data at {{provider}}. This can’t be undone.",
+    "将删除 {{provider}} 上的所有数据库数据。此操作无法撤销。"
+  ],
+  "dbDeleteServerConfirm": [
+    "This deletes all its data. This can’t be undone.",
+    "将删除数据库的所有数据。此操作无法撤销。"
+  ],
+  "dbTypeNameToDelete": [
+    "Type <name>{{name}}</name> to delete the database",
+    "输入 <name>{{name}}</name> 以删除此数据库"
+  ],
+  "integrationsHintServer": [
+    "This server creates databases in your accounts with these providers. Each provider bills your account directly. Credentials are encrypted on this server and never shown again.",
+    "此服务器会在你的服务商账户中创建数据库。各服务商直接向对应账户收费。凭据加密保存在此服务器上，且不会再次显示。"
+  ],
+  "integrationsHintAws": [
+    "This installation creates databases in your accounts with these providers. Each provider bills your account directly. Credentials are encrypted in your AWS account and never shown again.",
+    "此部署会在你的服务商账户中创建数据库。各服务商直接向对应账户收费。凭据加密保存在你的 AWS 账户中，且不会再次显示。"
+  ],
+  "providerLinkedAt": [
+    "linked {{when}}",
+    "{{when}}关联"
+  ],
+  "providerLinkedAtBy": [
+    "linked {{when}} by {{name}}",
+    "{{when}}由 {{name}} 关联"
+  ],
+  "dbCount_one": [
+    "{{count}} database",
+    "{{count}} 个数据库"
+  ],
+  "dbCount_other": [
+    "{{count}} databases",
+    "{{count}} 个数据库"
+  ],
+  "remove": [
+    "Remove",
+    "移除"
+  ],
+  "removing": [
+    "Removing…",
+    "正在移除…"
+  ],
+  "back": [
+    "Back",
+    "返回"
+  ],
+  "change": [
+    "Change",
+    "更改"
+  ],
+  "add": [
+    "Add",
+    "添加"
+  ],
+  "none": [
+    "None",
+    "无"
+  ],
+  "emptyDbProjects": [
+    "No project uses it.",
+    "没有项目使用此数据库。"
+  ],
+  "notRemoved": [
+    "Not removed",
+    "未能移除"
+  ],
+  "notShown": [
+    "Not shown",
+    "无法显示"
+  ],
+  "notLinked": [
+    "Not linked",
+    "未能关联"
+  ],
+  "optionOptional": [
+    "(optional)",
+    "（可选）"
+  ],
+  "plan": [
+    "Plan",
+    "套餐"
+  ],
+  "readRegions": [
+    "Read regions",
+    "读取区域"
+  ],
+  "region": [
+    "Region",
+    "区域"
+  ],
+  "framework": [
+    "Framework",
+    "框架"
+  ],
+  "type": [
+    "Type",
+    "类型"
+  ],
+  "on": [
+    "On",
+    "开启"
+  ],
+  "off": [
+    "Off",
+    "关闭"
+  ],
+  "linkAccount": [
+    "Link account",
+    "关联账户"
+  ],
+  "setUp": [
+    "Set up",
+    "设置"
+  ],
+  "dbAdd": [
+    "Add a database",
+    "添加数据库"
+  ],
+  "dbCreatePostgres": [
+    "Create a Postgres database",
+    "创建 Postgres 数据库"
+  ],
+  "dbUrlHint": [
+    "Any Postgres or Redis you already run, such as PlanetScale, Redis Cloud or a server of your own.",
+    "可连接你已有的 Postgres 或 Redis，例如 PlanetScale、Redis Cloud 或自建服务器。"
+  ],
+  "dbServerHint": [
+    "It runs here, and only your apps reach it. The server’s first one takes a minute, while Postgres is fetched.",
+    "数据库在此服务器上运行，只有你的应用能访问。首次创建时需要下载 Postgres，大约需要一分钟。"
+  ],
+  "backToStorage": [
+    "Back to all stores",
+    "返回存储列表"
+  ],
+  "nameCharactersWithoutUnderscore": [
+    "Lowercase letters, digits and -.",
+    "只能使用小写字母、数字和连字符。"
+  ],
+  "primaryRegion": [
+    "Primary region",
+    "主区域"
+  ],
+  "tursoRegionHelp": [
+    "It goes in your Turso group there, or a new group is made there. Turso’s free plan has one group, so pick the region yours is in.",
+    "数据库会加入该区域中的 Turso 群组，也可创建新群组。Turso 免费套餐只支持一个群组，请选择现有群组所在的区域。"
+  ],
+  "upstashCharges": [
+    "Upstash bills your account for it, as its pricing page says.",
+    "Upstash 将按照定价页面向你的账户收费。"
+  ],
+  "upstashReplicas": [
+    "Copies near users far away, for quicker reads. Each adds to the Upstash bill.",
+    "在远程用户附近设置副本可加快读取。每个副本都将产生额外的 Upstash 费用。"
+  ],
+  "eviction": [
+    "Eviction",
+    "淘汰策略"
+  ],
+  "upstashEvictionHelp": [
+    "When it’s full, drop the least-used keys instead of refusing writes. Good for a cache.",
+    "空间用尽时淘汰使用最少的键，让写入可以继续。适用于缓存。"
+  ],
+  "skipForNow": [
+    "Skip for now",
+    "暂时跳过"
+  ],
+  "upstashEmail": [
+    "Upstash email",
+    "Upstash 邮箱"
+  ],
+  "linking": [
+    "Linking…",
+    "正在关联…"
+  ],
+  "link": [
+    "Link",
+    "关联"
+  ],
+  "place": [
+    "Place",
+    "位置"
+  ],
+  "dbInstallClient": [
+    "Install a client",
+    "安装客户端"
+  ],
+  "dbEnvStandardNames": [
+    "The env vars have their usual names, so code that already reads them works as it is.",
+    "环境变量沿用常用名称。现有的读取代码可以继续使用。"
+  ],
+  "dbProjectsHint": [
+    "Each gets the connection as env vars, in the environments picked when it was connected. Redeploy after connecting.",
+    "每个项目都会在连接时选择的环境中收到数据库连接的环境变量。连接后请重新部署。"
+  ],
+  "dbDisconnectHint": [
+    "Its env vars for this database go. The database and its data stay.",
+    "将移除该项目用于连接数据库的环境变量。数据库及其数据会保留。"
+  ],
+  "allProjectsConnected": [
+    "Every project is connected",
+    "所有项目均已连接"
+  ],
+  "environments": [
+    "Environments",
+    "环境"
+  ],
+  "authOn": [
+    "Enabled. Connected projects receive NEON_AUTH_BASE_URL.",
+    "已开启，已连接的项目中会设置 NEON_AUTH_BASE_URL"
+  ],
+  "group": [
+    "Group",
+    "群组"
+  ],
+  "provider": [
+    "Provider",
+    "服务商"
+  ],
+  "dbExternalProvider": [
+    "Another provider, by its connection string",
+    "其他服务商（通过连接字符串接入）"
+  ],
+  "dbHerePostgres": [
+    "This server’s own Postgres",
+    "此服务器上的 Postgres"
+  ],
+  "connection": [
+    "Connection",
+    "连接"
+  ],
+  "removeFromForkrail": [
+    "Remove from Forkrail",
+    "从 Forkrail 移除"
+  ],
+  "deleteDb": [
+    "Delete database",
+    "删除数据库"
+  ],
+  "dbRemoveExternalHint": [
+    "Forkrail forgets it and connected projects lose its env vars. The database itself isn’t touched.",
+    "Forkrail 会移除该连接以及已连接项目的环境变量。数据库本身会保留。"
+  ],
+  "unlinkProviderHint": [
+    "New databases can’t be made there until it’s linked again. Its databases and the env vars already set stay as they are.",
+    "重新关联前，无法在此服务商处创建新数据库。现有数据库和已设置的环境变量会保留。"
+  ],
+  "other": [
+    "Other",
+    "其他"
+  ],
+  "filePathNameRequired": [
+    "Give it a name.",
+    "请输入文件名。"
+  ],
+  "filePathTooLong": [
+    "At most 950 characters.",
+    "路径最多 950 个字符。"
+  ],
+  "filePathUnsupportedCharacters": [
+    "No control characters or backslashes.",
+    "路径不能包含控制字符或反斜杠。"
+  ],
+  "filePathInvalidFolder": [
+    "No empty, . or .. folders.",
+    "文件夹名不能为空，也不能是 . 或 ..。"
+  ]
+}

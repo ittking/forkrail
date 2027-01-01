@@ -7,6 +7,8 @@
  * Files whose names say they hold secrets are never kept or shown.
  */
 
+import { localizeError } from '#/i18n/errors'
+import { useTranslation } from 'react-i18next'
 import { useMemo, useState } from 'react'
 import { useQuery } from '#/lib/react-query'
 import { ChevronRight, ExternalLink, File, Folder, FolderOpen, Loader2 } from 'lucide-react'
@@ -50,6 +52,7 @@ function sorted(node: Node) {
 }
 
 export function SourceView({ id, entry, git }: { id: string; entry: string; git?: { repo: string; sha: string; full_sha?: string } }) {
+  const { t, i18n } = useTranslation()
   const listing = useQuery(q.sourceList(id))
   const tree = useMemo(() => (listing.data ? build(listing.data) : null), [listing.data])
   const [chosen, setChosen] = useState<string | null>(null)
@@ -59,23 +62,23 @@ export function SourceView({ id, entry, git }: { id: string; entry: string; git?
   if (listing.isPending) {
     return (
       <p className="flex items-center gap-2 px-5 py-6 text-sm text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" /> Reading the deployment's source…
+        <Loader2 className="size-4 animate-spin" /> {t('deploy.sourceLoading')}
       </p>
     )
   }
   if (listing.isError || !tree) {
-    return <p className="px-5 py-6 text-sm text-error">{listing.error?.message ?? "The deployment's source can't be read."}</p>
+    return <p className="px-5 py-6 text-sm text-error">{listing.error ? localizeError(listing.error.message, i18n.language) : t('deploy.sourceReadFailed')}</p>
   }
   const commit = git ? `https://github.com/${git.repo}/tree/${git.full_sha ?? git.sha}` : null
   const commitLink = commit && (
     <a href={commit} target="_blank" rel="noreferrer" className="flex items-center gap-1 font-medium hover:text-foreground hover:underline">
-      Commit {git!.sha} on GitHub <ExternalLink className="size-3.5" />
+      {t('deploy.sourceGitCommit', { sha: git!.sha })} <ExternalLink className="size-3.5" />
     </a>
   )
   if (listing.data.origin === 'none') {
     return (
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-muted-foreground">
-        <p>This deployment was built before forkrail kept source code, and its package holds only the framework's build. Deployments from now on keep it.</p>
+        <p>{t('deploy.sourceNotKept')}</p>
         {commitLink}
       </div>
     )
@@ -84,18 +87,18 @@ export function SourceView({ id, entry, git }: { id: string; entry: string; git?
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-2.5 text-xs text-muted-foreground">
         <span>
-          {listing.data.files.length.toLocaleString()} files from the project's folder
-          {listing.data.origin === 'package' && ', read from its package (deployed before forkrail kept source)'}
+          {t('deploy.sourceFileCount', { count: listing.data.files.length })}
+          {listing.data.origin === 'package' && t('deploy.sourceFromPackage')}
         </span>
         {commitLink}
       </div>
       <div className="grid lg:grid-cols-[minmax(220px,300px)_minmax(0,1fr)]">
-        <div className="scroll-thin max-h-[600px] overflow-auto border-b py-2 lg:border-r lg:border-b-0" role="tree" aria-label="Files">
+        <div className="scroll-thin max-h-[600px] overflow-auto border-b py-2 lg:border-r lg:border-b-0" role="tree" aria-label={t('deploy.files')}>
           {sorted(tree).map((n) => (
             <TreeNode key={n.name} node={n} depth={0} shown={shown} onPick={setChosen} />
           ))}
         </div>
-        <div className="min-w-0">{shown ? <FileView id={id} path={shown} /> : <p className="px-5 py-6 text-sm text-muted-foreground">Choose a file.</p>}</div>
+        <div className="min-w-0">{shown ? <FileView id={id} path={shown} /> : <p className="px-5 py-6 text-sm text-muted-foreground">{t('deploy.chooseFile')}</p>}</div>
       </div>
     </div>
   )
@@ -143,6 +146,7 @@ function TreeNode({ node, depth, shown, onPick }: { node: Node; depth: number; s
 
 /** One file, fetched when it's opened and kept: a deployment's files never change. */
 function FileView({ id, path }: { id: string; path: string }) {
+  const { t, i18n } = useTranslation()
   const file = useQuery(q.sourceFile(id, path))
   const lines = useMemo(() => file.data?.text?.split('\n') ?? [], [file.data?.text])
   return (
@@ -153,17 +157,17 @@ function FileView({ id, path }: { id: string; path: string }) {
       </div>
       {file.isPending ? (
         <p className="flex items-center gap-2 px-5 py-6 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" /> Opening…
+          <Loader2 className="size-4 animate-spin" /> {t('deploy.opening')}
         </p>
       ) : file.isError ? (
-        <p className="px-5 py-6 text-sm text-error">{file.error.message}</p>
+        <p className="px-5 py-6 text-sm text-error">{localizeError(file.error.message, i18n.language)}</p>
       ) : 'demoHidden' in file.data ? (
         // server/demo.ts: a file's text could name anything, so demo values leave it out.
-        <p className="px-5 py-6 text-sm text-muted-foreground">Not shown in demo mode.</p>
+        <p className="px-5 py-6 text-sm text-muted-foreground">{t('deploy.demoFileHidden')}</p>
       ) : file.data.withheld ? (
-        <p className="px-5 py-6 text-sm text-muted-foreground">Not shown: its name says it may hold secrets (keys, certificates, credentials).</p>
+        <p className="px-5 py-6 text-sm text-muted-foreground">{t('deploy.secretFileHidden')}</p>
       ) : file.data.binary || file.data.text === null ? (
-        <p className="px-5 py-6 text-sm text-muted-foreground">A binary file, {bytes(file.data.size)}.</p>
+        <p className="px-5 py-6 text-sm text-muted-foreground">{t('deploy.binaryFile', { size: bytes(file.data.size) })}</p>
       ) : (
         <>
           <div className="scroll-thin max-h-[560px] overflow-auto bg-code py-3 font-mono text-xs leading-[1.7]">
@@ -178,7 +182,7 @@ function FileView({ id, path }: { id: string; path: string }) {
               </tbody>
             </table>
           </div>
-          {file.data.truncated && <p className="border-t px-5 py-2 text-xs text-muted-foreground">The first 1 MB of {bytes(file.data.size)}.</p>}
+          {file.data.truncated && <p className="border-t px-5 py-2 text-xs text-muted-foreground">{t('deploy.fileTruncated', { size: bytes(file.data.size) })}</p>}
         </>
       )}
     </div>

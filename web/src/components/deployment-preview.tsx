@@ -1,3 +1,6 @@
+import { type TFunction } from 'i18next'
+import { localizeError } from '#/i18n/errors'
+import { useTranslation } from 'react-i18next'
 import type { ReactNode } from 'react'
 import { useQuery } from '#/lib/react-query'
 import { ArrowUpRight, ImageOff } from 'lucide-react'
@@ -17,8 +20,9 @@ export const PREVIEW_FRAME = 'h-[320px] border-t sm:h-[400px] lg:h-[420px] lg:bo
 
 /** A preview on its way: its address and answer lines, then the picture's place. */
 export function PreviewSkeleton() {
+  const { t } = useTranslation()
   return (
-    <div className="flex h-full min-h-0 flex-col" aria-busy="true" aria-label="Loading the preview">
+    <div className="flex h-full min-h-0 flex-col" aria-busy="true" aria-label={t('deploy.loadingPreview')}>
       <div className="flex h-[53px] shrink-0 items-center gap-2 border-b px-4">
         <Bone className="h-5 w-10" />
         <Bone className="w-2/3" />
@@ -39,6 +43,7 @@ export function PreviewSkeleton() {
  * answer of an API. Production's is opened at the project's own address.
  */
 export function DeploymentPreview({ project, preview, now }: { project: string; preview: PagePreview; now: number }) {
+  const { t, i18n } = useTranslation()
   const u = new URL(preview.url)
   const shown = `${u.host}${u.pathname === '/' ? '' : u.pathname}`
   return (
@@ -47,7 +52,7 @@ export function DeploymentPreview({ project, preview, now }: { project: string; 
         <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-2xs font-medium">GET</span>
         <Copyable text={preview.url} display={shown} className="min-w-0 flex-1 text-foreground" />
         <Button variant="ghost" size="icon-sm" className="text-muted-foreground" asChild>
-          <a href={preview.url} target="_blank" rel="noreferrer" aria-label="Open in a new tab">
+          <a href={preview.url} target="_blank" rel="noreferrer" aria-label={t('deploy.openNewTab')}>
             <ArrowUpRight />
           </a>
         </Button>
@@ -61,36 +66,58 @@ export function DeploymentPreview({ project, preview, now }: { project: string; 
         ) : (
           <span className="flex items-center gap-1.5 font-medium text-error">
             <Dot className="text-error" />
-            No answer
+            {t('deploy.noAnswer')}
           </span>
         )}
         <span>{ms(preview.ms)}</span>
         {preview.bytes > 0 && <span>{bytes(preview.bytes)}</span>}
         {preview.contentType && <span className="hidden truncate sm:inline">{preview.contentType}</span>}
-        <span className="ml-auto" title="Looked at once, the first time this deployment's page was opened">
-          {ago(preview.at, now)}
+        <span className="ml-auto" title={t('deploy.previewCaptured')}>
+          {ago(preview.at, now, i18n.language)}
         </span>
       </div>
       <div className="scroll-thin relative min-h-0 flex-1 overflow-auto bg-code">
         {preview.image ? (
-          <a href={preview.url} target="_blank" rel="noreferrer" className="block" aria-label={`Open ${shown}`}>
-            <Shot project={project} id={preview.deployment} alt={preview.title ? `${preview.title}, as it opens` : `${shown}, as it opens`} />
+          <a href={preview.url} target="_blank" rel="noreferrer" className="block" aria-label={t('projects.open', { domain: shown })}>
+            <Shot project={project} id={preview.deployment} alt={t('deploy.previewAlt', { title: preview.title || shown })} />
           </a>
         ) : preview.body ? (
           <pre className="px-4 py-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all">
             {preview.contentType.includes('json') ? <Json text={preview.body} /> : <code>{preview.body}</code>}
-            {preview.truncated && <span className="block pt-2 text-subtle">Cut at 64 KB.</span>}
+            {preview.truncated && <span className="block pt-2 text-subtle">{t('deploy.previewTruncated')}</span>}
           </pre>
         ) : (
           <div className="flex h-full min-h-[200px] flex-col items-center justify-center gap-2 px-6 py-8 text-center">
             <ImageOff className="size-5 text-subtle" />
-            <p className="max-w-sm text-sm text-muted-foreground">{preview.error ?? 'It answered with nothing to show.'}</p>
+            <p className="max-w-sm text-sm text-muted-foreground">{preview.error ? previewError(preview.error, t, i18n.language) : t('deploy.previewEmptyBody')}</p>
           </div>
         )}
       </div>
-      {preview.note && <p className="border-t px-4 py-2 text-xs text-muted-foreground">{preview.note}</p>}
+      {preview.note && <p className="border-t px-4 py-2 text-xs text-muted-foreground">{preview.note === 'Only trusted addresses may open this deployment, so what it answers others is shown.' ? t('deploy.previewTrustedOnly') : localizeError(preview.note, i18n.language)}</p>}
     </div>
   )
+}
+
+function previewError(message: string, t: TFunction, language: string) {
+  if (message === "It answers with a web page: open it to see it. This server takes no pictures of pages.") return t('deploy.previewServerNoPictures')
+  const noAnswer = 'No answer: '
+  const saveFailed = "The screenshot couldn't be kept: "
+  const functionFailed = 'The screenshot function failed: '
+  const required = /^Page previews need the (.+) function: (.+)$/.exec(message)
+  if (required) return t('deploy.previewFunctionRequired', { name: required[1], command: required[2] })
+  if (message.startsWith(noAnswer)) {
+    const reason = message.slice(noAnswer.length)
+    const certificate = /^its certificate isn't trusted \((.+)\)$/.exec(reason)
+    const error = certificate
+      ? t('deploy.previewUntrustedCertificate', { code: certificate[1] })
+      : reason === "its certificate isn't a real one yet"
+        ? t('deploy.previewCertificateNotReady')
+        : localizeError(reason, language)
+    return t('deploy.previewNoAnswerError', { error })
+  }
+  if (message.startsWith(saveFailed)) return t('deploy.previewKeepScreenshotError', { error: localizeError(message.slice(saveFailed.length), language) })
+  if (message.startsWith(functionFailed)) return t('deploy.previewScreenshotFunctionError', { error: localizeError(message.slice(functionFailed.length), language) })
+  return localizeError(message, language)
 }
 
 /**
@@ -99,6 +126,7 @@ export function DeploymentPreview({ project, preview, now }: { project: string; 
  * picture never changes, so it's kept for the page's life.
  */
 function Shot({ project, id, alt }: { project: string; id: string; alt: string }) {
+  const { t } = useTranslation()
   const { data, isError } = useQuery({
     queryKey: ['preview-image', project, id],
     staleTime: Infinity,
@@ -111,7 +139,7 @@ function Shot({ project, id, alt }: { project: string; id: string; alt: string }
     },
   })
   const frame = 'block aspect-[16/10] w-full bg-white'
-  if (isError) return <div className={`${frame} flex items-center justify-center bg-code text-sm text-muted-foreground`}>The screenshot couldn't be read.</div>
+  if (isError) return <div className={`${frame} flex items-center justify-center bg-code text-sm text-muted-foreground`}>{t('deploy.previewScreenshotFailed')}</div>
   if (!data) return <div className={`${frame} animate-pulse bg-muted`} />
   return <img src={data} alt={alt} width={1280} height={800} decoding="async" className={`${frame} object-cover object-top`} />
 }

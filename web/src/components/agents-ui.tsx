@@ -1,3 +1,7 @@
+import type { TFunction } from 'i18next'
+import { copyText } from '#/lib/clipboard'
+import { useTranslation } from 'react-i18next'
+import settings from '#/i18n/modules/settings.json'
 /*
  * The pieces the New project page's terminal card (`routes/_app.new.tsx`) and Team settings → Agents & CLI
  * (`agents-page.tsx`) both draw: the CLI's install line for the visitor's system, a command to copy,
@@ -14,6 +18,14 @@ import { q } from '#/lib/api'
 import { cn } from '#/lib/utils'
 
 import type { Agent, Step } from '#/lib/agents'
+
+// Agent instructions are shared with the CLI setup data. Use their original
+// wording as the lookup key, leaving commands and provider names alone.
+const instructions = new Map(Object.entries(settings).map(([key, [english]]) => [english, 'settings.' + key]))
+function instruction(text: string, t: TFunction) {
+  const key = instructions.get(text)
+  return key ? t(key) : text
+}
 
 export type Os = 'unix' | 'windows'
 
@@ -40,13 +52,14 @@ export function useOs(): [Os, (os: Os) => void] {
 
 /** A command in a line of words: a click copies it. */
 export function CopyChip({ text }: { text: string }) {
+  const { t: tr } = useTranslation()
   const [done, setDone] = useState(false)
   return (
     <button
       type="button"
-      title={`Copy ${text}`}
+      title={tr('settings.copy', { v0: text })}
       onClick={() => {
-        void navigator.clipboard?.writeText(text).then(() => {
+        void copyText(text, tr, () => {
           setDone(true)
           setTimeout(() => setDone(false), 1200)
         })
@@ -77,21 +90,21 @@ export function AgentLogo({ agent, className }: { agent: Agent; className?: stri
 }
 
 /** Copy what adds forkrail to the agent; for one with its own install link, open that too. */
-export async function copyFor(agent: Agent) {
-  try {
-    await navigator.clipboard.writeText(agent.copy)
-    toast.success(`Copied ${agent.copied}`, { description: agent.copy.includes('\n') ? undefined : agent.copy })
-  } catch {
-    toast.error('Your browser didn’t let the page copy', { description: agent.copy })
+export async function copyFor(agent: Agent, t: TFunction) {
+  const copied = await copyText(agent.copy, t)
+  if (copied) {
+    toast.success(t('settings.copied', { v0: instruction(agent.copied, t) }), { description: agent.copy.includes('\n') ? undefined : agent.copy })
   }
   if (agent.open) window.location.href = agent.open
+  return copied
 }
 
 /** One step of an agent's setup: what to do, and the command or JSON to copy. */
 export function StepText({ step }: { step: Step }) {
+  const { t } = useTranslation()
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
-      <p className="text-xs text-muted-foreground">{step.text}</p>
+      <p className="text-xs text-muted-foreground">{instruction(step.text, t)}</p>
       {step.code &&
         (step.code.includes('\n') ? (
           <div className="flex min-w-0 items-start rounded-md bg-muted/60 pr-1 ring-1 ring-border">

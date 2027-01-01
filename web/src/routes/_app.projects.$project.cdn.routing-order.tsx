@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { ArrowLeft } from 'lucide-react'
 
@@ -16,12 +17,13 @@ export const Route = createFileRoute('/_app/projects/$project/cdn/routing-order'
 })
 
 function Order() {
+  const { t } = useTranslation()
   const { project } = Route.useParams()
   return (
     <>
       <Link to="/projects/$project/cdn" params={{ project }} className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-3.5" />
-        Overview
+        {t('nav.overview')}
       </Link>
       <RoutingOverview project={project} />
     </>

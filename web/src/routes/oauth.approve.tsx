@@ -1,15 +1,19 @@
+import { Trans, useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { useQuery } from '#/lib/react-query'
 import { Check, Loader2, MessagesSquare, TriangleAlert, X } from 'lucide-react'
 
+import type { Locale } from '#/i18n/detect'
+import createMessages from '#/i18n/modules/create.json'
+import { localizeError } from '#/i18n/errors'
 import { Logo } from '#/components/common'
 import { Button } from '#/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '#/components/ui/card'
 import { useArmed } from '#/lib/armed'
 import { decideMcpAsk, mcpAsk } from '#/lib/mcp-apps'
-import type { AskingApp } from '#/server/mcp/oauth'
+import type { TFunction } from 'i18next'
 
 /*
  * What a person sees when a chat app (claude.ai, ChatGPT, …) asks to use forkrail as them
@@ -21,16 +25,17 @@ import type { AskingApp } from '#/server/mcp/oauth'
  * without a warning (oauth.ts KNOWN_SITES), and a no sends nobody on to any other.
  */
 export const Route = createFileRoute('/oauth/approve')({
-  head: () => ({ meta: [{ title: 'Connect an app – forkrail' }] }),
+  head: ({ matches }) => ({ meta: [{ title: createMessages.oauthPageTitle[(matches[0]?.loaderData as { locale?: Locale } | undefined)?.locale === 'zh-CN' ? 1 : 0] }] }),
   validateSearch: (search: Record<string, unknown>): { ask: string } => ({ ask: typeof search.ask === 'string' ? search.ask : '' }),
   component: Approve,
 })
 
 const CAN = {
-  member: 'deploy, promote and roll back any project, set env vars and add domains',
-  developer: 'deploy previews of any project, change their env vars, and read deployments and logs. It can’t change production',
-  viewer: 'list projects and deployments, and read their logs. It can’t deploy',
-}
+  member: 'create.oauthCanMember',
+  developer: 'create.oauthCanDeveloper',
+  viewer: 'create.oauthCanViewer',
+} as const
+const ROLE = { member: 'create.roleMember', developer: 'create.roleDeveloper', viewer: 'create.roleViewer' } as const
 
 function Shell({ title, description, children }: { title: string; description?: React.ReactNode; children?: React.ReactNode }) {
   return (
@@ -55,13 +60,23 @@ function Problem({ children }: { children: React.ReactNode }) {
   )
 }
 
-/** Where the app is, never what it calls itself. */
-const placeOf = (app: AskingApp) => (app.kind === 'site' ? app.back : app.kind === 'local' ? 'a program on this computer' : 'an app on this computer')
-
-const warningOf = (app: AskingApp) =>
-  app.known ? null : `Anyone can give an app this name. Connect it only if you started this ${app.kind === 'site' ? `at ${app.back}` : 'from it'} just now.`
+function oauthError(message: string, t: TFunction, language: string) {
+  switch (message) {
+    case 'The app didn’t say who it is (no client_id).': return t('create.oauthMissingClient')
+    case 'That app isn’t known here: its registration has ended, or its details couldn’t be read. Add Forkrail to it again.': return t('create.oauthUnknownClient')
+    case 'The app didn’t say where to go back to (no redirect_uri).': return t('create.oauthMissingRedirect')
+    case 'The app asked to be sent back to an address it didn’t register.': return t('create.oauthBadRedirect')
+    case 'response_type: code': return t('create.oauthResponseType')
+    case 'code_challenge: PKCE is required': return t('create.oauthPkce')
+    case 'code_challenge_method: S256': return t('create.oauthChallengeMethod')
+    case 'That app isn’t known here.': return t('create.oauthUnrecognizedApp')
+  }
+  const target = /^resource: this server signs in to (.+)$/.exec(message)
+  return target ? t('create.oauthBadResource', { resource: target[1] }) : localizeError(message, language)
+}
 
 function Approve() {
+  const { t, i18n } = useTranslation()
   const { ask } = Route.useSearch()
   const client = useQueryClient()
   const { data, isPending, error } = useQuery(mcpAsk(ask))
@@ -72,23 +87,23 @@ function Approve() {
 
   if (isPending) {
     return (
-      <Shell title="Connect an app">
+      <Shell title={t('create.oauthTitle')}>
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" /> Reading what the app asks for…
+          <Loader2 className="size-4 animate-spin" /> {t('create.oauthReading')}
         </p>
       </Shell>
     )
   }
-  if (error) return <Shell title="Connect an app" description={error.message} />
+  if (error) return <Shell title={t('create.oauthTitle')} description={oauthError(error.message, t, i18n.language)} />
 
   const { checked, as, role, team } = data
   if (!checked.ok) {
     return (
-      <Shell title="This app can’t connect">
-        <Problem>{checked.error}</Problem>
+      <Shell title={t('create.oauthCannotConnect')}>
+        <Problem>{oauthError(checked.error, t, i18n.language)}</Problem>
         {checked.back && (
           <Button variant="outline" onClick={() => window.location.assign(checked.back!)}>
-            Back to the app
+            {t('create.oauthBack')}
           </Button>
         )}
       </Shell>
@@ -96,28 +111,26 @@ function Approve() {
   }
 
   const { app } = checked
-  const warning = warningOf(app)
+  // The title identifies the destination independently of the app’s self-reported name.
+  const heading = app.kind === 'site' ? t('create.oauthConnectSite', { site: app.back }) : t(app.kind === 'local' ? 'create.oauthConnectLocal' : 'create.oauthConnectScheme')
+  const warning = app.known ? null : app.kind === 'site' ? t('create.oauthWarningSite', { site: app.back }) : t('create.oauthWarningApp')
 
   if (done) {
     return (
       <Shell
-        title={done.approved ? 'Connected' : 'Not connected'}
-        description={done.approved ? 'Going back to the app. If nothing happens, you can close this tab.' : 'You can close this tab.'}
+        title={done.approved ? t('create.oauthConnected') : t('create.oauthNotConnected')}
+        description={done.approved ? t('create.oauthReturning') : t('create.oauthClose')}
       >
         {done.approved ? (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <Check className="size-4 shrink-0 text-success" />
             <span>
-              It’s listed under{' '}
-              <Link to="/account" className="text-foreground underline underline-offset-4">
-                Account
-              </Link>
-              , where you can disconnect it.
+              <Trans i18nKey="create.oauthAccountHint" components={{ account: <Link to="/account" className="text-foreground underline underline-offset-4" /> }} />
             </span>
           </p>
         ) : (
           <Button variant="outline" onClick={() => window.location.assign(done.to)}>
-            Back to the app
+            {t('create.oauthBack')}
           </Button>
         )}
       </Shell>
@@ -141,14 +154,14 @@ function Approve() {
   }
 
   return (
-    <Shell title={`Connect ${placeOf(app)}?`} description="An app asks to use Forkrail as you.">
+    <Shell title={heading} description={t('create.oauthRequest')}>
       <div className="rounded-xl bg-muted/60 px-4 py-3.5 ring-1 ring-border">
         <p className="flex items-center gap-2 text-sm font-medium">
           <MessagesSquare className="size-4 shrink-0 text-muted-foreground" />
-          <span className="truncate">{app.known ? app.name : `Calls itself “${app.name}”`}</span>
+          <span className="truncate">{app.known ? app.name : t('create.oauthAppName', { name: app.name })}</span>
         </p>
         <p className="mt-1.5 text-sm text-muted-foreground">
-          Takes you back to <span className="font-mono text-foreground [overflow-wrap:anywhere]">{app.back}</span>
+          <Trans i18nKey="create.oauthDestination" components={{ destination: <span className="font-mono text-foreground [overflow-wrap:anywhere]" /> }} values={{ destination: app.back }} />
         </p>
       </div>
       {warning && (
@@ -158,18 +171,17 @@ function Approve() {
         </p>
       )}
       <p className="text-sm text-muted-foreground">
-        It will act as <b className="font-medium text-foreground">@{as}</b> in <b className="font-medium text-foreground">{team}</b>, with a {role}’s rights: it can {CAN[role]}. Disconnect it under Account at any time; it ends by itself
-        90 days after it was last used.
+        <Trans i18nKey="create.oauthPermission" components={{ account: <b className="font-medium text-foreground" />, team: <b className="font-medium text-foreground" /> }} values={{ account: `@${as}`, team, role: t(ROLE[role]), permissions: t(CAN[role]) }} />
       </p>
-      {failed && <Problem>{failed}</Problem>}
+      {failed && <Problem>{oauthError(failed, t, i18n.language)}</Problem>}
       <div className="flex gap-2">
         <Button className="flex-1" disabled={busy !== null || !armed} onClick={() => decide(true)}>
           {busy === 'yes' ? <Loader2 className="animate-spin" /> : <Check />}
-          Connect
+          {t('create.connect')}
         </Button>
         <Button variant="outline" disabled={busy !== null} onClick={() => decide(false)}>
           {busy === 'no' ? <Loader2 className="animate-spin" /> : <X />}
-          Cancel
+          {t('create.cancel')}
         </Button>
       </div>
     </Shell>

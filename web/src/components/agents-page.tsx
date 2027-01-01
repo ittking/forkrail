@@ -1,3 +1,5 @@
+import { localizeError } from '#/i18n/errors'
+import { useTranslation } from 'react-i18next'
 /*
  * Team settings → Agents & CLI: everything a person needs to deploy from outside the dashboard, in
  * one place. The CLI (install, sign in to this dashboard, and the terminals signed in as them),
@@ -34,6 +36,7 @@ export function AgentsSettings() {
 
 /** A card's heading: its title and one line, with a link to the docs on the right. */
 function Head({ title, children, docs }: { title: string; children: ReactNode; docs: string }) {
+  const { t: tr } = useTranslation()
   return (
     <div className="flex items-start justify-between gap-3 px-5 pt-4">
       <div className="min-w-0">
@@ -42,7 +45,7 @@ function Head({ title, children, docs }: { title: string; children: ReactNode; d
       </div>
       <Button asChild variant="ghost" size="sm" className="-mr-2 shrink-0 text-muted-foreground">
         <a href={docs} target="_blank" rel="noreferrer">
-          Docs
+          {tr('settings.docs')}
           <ExternalLink />
         </a>
       </Button>
@@ -58,30 +61,31 @@ function ListHead({ children }: { children: ReactNode }) {
 /* ── the CLI ─────────────────────────────────────────────────── */
 
 function CliCard() {
+  const { t: tr } = useTranslation()
   const dashboard = useDashboard()
   const [os, setOs] = useOs()
   const other = os === 'windows' ? 'unix' : 'windows'
   return (
     <section className={CARD}>
       <Head title="Forkrail CLI" docs="https://forkrail.com/docs/open-source/cli">
-        Deploy any folder from your terminal, no Git needed. Coding agents use it too.
+        {tr('settings.deployAnyFolderFromYourTerminal')}
       </Head>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-2 px-5 pt-3 pb-4">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="text-sm font-medium">Install</span>
+          <span className="text-sm font-medium">{tr('settings.installCli')}</span>
           <button type="button" className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline" onClick={() => setOs(other)}>
-            On {other === 'windows' ? 'Windows' : 'macOS or Linux'}?
+            {tr('settings.switchPlatform', { os: other === 'windows' ? 'Windows' : tr('settings.macosOrLinux') })}
           </button>
         </div>
         <Line text={INSTALL[os].line} />
         <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-          Then, in your app’s folder:
+          {tr('settings.thenInYourAppSFolder')}
           <CopyChip text={loginLine(dashboard)} />
           <CopyChip text="forkrail --prod" />
         </p>
       </div>
-      <ListHead>Signed-in terminals</ListHead>
-      <Suspense fallback={<p className="px-5 py-3 text-sm text-muted-foreground">Loading…</p>}>
+      <ListHead>{tr('settings.signedInTerminals')}</ListHead>
+      <Suspense fallback={<p className="px-5 py-3 text-sm text-muted-foreground">{tr('settings.loading')}</p>}>
         <Terminals />
       </Suspense>
     </section>
@@ -90,6 +94,7 @@ function CliCard() {
 
 /** The machines signed in as this person, newest use first: each deploys as them, until it's signed out. */
 function Terminals() {
+  const { t: tr, i18n } = useTranslation()
   const client = useQueryClient()
   const dashboard = useDashboard()
   const { data } = useSuspenseQuery(q.account())
@@ -99,10 +104,10 @@ function Terminals() {
     setBusy(id)
     try {
       await revokeTerminal({ data: { id } })
-      toast.success(`${name} is signed out`)
+      toast.success(tr('settings.isSignedOut', { v0: name }))
       await client.invalidateQueries({ queryKey: ['account'] })
     } catch (e) {
-      toast.error('Not signed out', { description: (e as Error).message, duration: 15_000 })
+      toast.error(tr('settings.notSignedOut'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
     } finally {
       setBusy(null)
     }
@@ -112,7 +117,7 @@ function Terminals() {
   if (!terminals.length) {
     return (
       <p className="px-5 py-3 text-sm text-muted-foreground">
-        None yet. Run <code className="font-mono text-[0.92em] text-foreground">{loginLine(dashboard)}</code> and approve it here.
+        {tr('settings.noneYetRun')} <code className="font-mono text-[0.92em] text-foreground">{loginLine(dashboard)}</code> {tr('settings.andApproveItHere')}
       </p>
     )
   }
@@ -122,13 +127,13 @@ function Terminals() {
         <div key={t.id} className="flex items-center gap-3 border-t px-5 py-2.5 first:border-t-0">
           <div className="min-w-0 flex-1">
             <p className="truncate font-mono text-sm font-medium">{t.name}</p>
-            <p className="truncate text-xs text-muted-foreground" title={`Signed in ${dateTime(t.createdAt)}${t.ip ? ` from ${t.ip}` : ''}`}>
-              {t.lastUsedAt ? `Last used ${ago(t.lastUsedAt, data.now)}` : 'Not used yet'} · signed in {ago(t.createdAt, data.now)}
+            <p className="truncate text-xs text-muted-foreground" title={tr('settings.signedIn', { v0: dateTime(t.createdAt, i18n.language), v1: t.ip ? tr('settings.fromIp', { ip: t.ip }) : '' })}>
+              {t.lastUsedAt ? tr('settings.lastUsed443', { v0: ago(t.lastUsedAt, data.now, i18n.language) }) : tr('settings.notUsedYet')} {tr('settings.signedIn445')} {ago(t.createdAt, data.now, i18n.language)}
             </p>
           </div>
           <Button size="sm" variant="ghost" disabled={busy !== null} onClick={() => signOut(t.id, t.name)}>
             {busy === t.id && <Loader2 className="animate-spin" />}
-            Sign out
+            {tr('settings.signOut')}
           </Button>
         </div>
       ))}
@@ -141,6 +146,7 @@ function Terminals() {
 const OTHER = 'other'
 
 function AgentsCard() {
+  const { t: tr } = useTranslation()
   const dashboard = useDashboard()
   const [chosen, setChosen] = useState(SHOWN[0])
   const [more, setMore] = useState(false)
@@ -151,8 +157,8 @@ function AgentsCard() {
   const shown = more ? coding : first
   return (
     <section className={CARD}>
-      <Head title="Coding agents" docs="https://forkrail.com/docs/open-source/agents">
-        Add Forkrail to your agent. It deploys, reads build and runtime logs, and rolls back, as you.
+      <Head title={tr('settings.codingAgents')} docs="https://forkrail.com/docs/open-source/agents">
+        {tr('settings.addForkrailToYourAgentIt')}
       </Head>
       <div className="flex flex-wrap gap-1.5 px-5 pt-3">
         {shown.map((a) => (
@@ -164,7 +170,7 @@ function AgentsCard() {
         {more ? (
           <Choice on={chosen === OTHER} onClick={() => setChosen(OTHER)}>
             <Bot className="size-4 shrink-0" />
-            Another agent
+            {tr('settings.anotherAgent')}
           </Choice>
         ) : (
           <button
@@ -172,7 +178,7 @@ function AgentsCard() {
             onClick={() => setMore(true)}
             className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
-            {coding.length - first.length} more
+            {coding.length - first.length} {tr('settings.more')}
             <ChevronDown className="size-3.5" />
           </button>
         )}
@@ -182,7 +188,7 @@ function AgentsCard() {
           <Button asChild size="sm" variant="outline" className="justify-self-start">
             <a href={agent.open}>
               <AgentLogo agent={agent} className="size-4" />
-              Add to {agent.name}
+              {tr('settings.addTo')} {agent.name}
             </a>
           </Button>
         )}
@@ -191,7 +197,7 @@ function AgentsCard() {
         ))}
       </div>
       <p className="border-t bg-muted/40 px-5 py-3 text-xs text-muted-foreground">
-        Agents sign in through the CLI, or ask you to when they first need to. Their deploys are previews unless you ask for production.
+        {tr('settings.agentsSignInThroughTheCli')}
       </p>
     </section>
   )
@@ -216,17 +222,18 @@ function Choice({ on, onClick, children }: { on: boolean; onClick: () => void; c
 /* ── chat apps ───────────────────────────────────────────────── */
 
 function ChatAppsCard() {
+  const { t: tr } = useTranslation()
   const dashboard = useDashboard()
   return (
     <section className={CARD}>
-      <Head title="Claude and ChatGPT" docs="https://forkrail.com/docs/open-source/agents#chat-apps">
-        Add Forkrail as a custom connector in Claude or ChatGPT. No CLI needed: the app signs in here and works as you, with a member’s rights at most.
+      <Head title={tr('settings.claudeAndChatgpt')} docs="https://forkrail.com/docs/open-source/agents#chat-apps">
+        {tr('settings.addForkrailAsACustomConnector')}
       </Head>
       <div className="px-5 pt-3 pb-4">
         <Line text={remoteOf(dashboard)} />
       </div>
-      <ListHead>Connected apps</ListHead>
-      <ConnectedAppList className="[&>div]:py-2.5" empty="None yet." />
+      <ListHead>{tr('settings.connectedApps')}</ListHead>
+      <ConnectedAppList className="[&>div]:py-2.5" empty={tr('settings.noneYet455')} />
     </section>
   )
 }

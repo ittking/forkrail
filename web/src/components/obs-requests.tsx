@@ -1,19 +1,21 @@
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { useState } from 'react'
 import { keepPreviousData, useQuery, useSuspenseQuery } from '#/lib/react-query'
 
 import { q } from '#/lib/api'
 import type { Range } from '#/lib/data/types'
-import { bytes, compact, num, pct, rate } from '#/lib/format'
+import { bytes, compactFor, num, pct, rate } from '#/lib/format'
 import { SERVED, SERVED_WORDS } from '#/lib/observability'
 import { cn } from '#/lib/utils'
-import { say } from '#/lib/place'
+import { onServer, say } from '#/lib/place'
 import { BarList, Legend, Lines, StackedColumns } from './charts'
 import { Panel, PanelHeader } from './common'
 import { ChartCard, ObsEmpty, ObsSkeleton, StatStrip, TD, TH, TR, TablePanel, shareOf, useFirstRows } from './observability-tabs'
 
-const TRANSFER = [
-  { key: 'out', label: 'Sent', color: 'var(--series)' },
-  { key: 'in', label: 'Received', color: 'var(--tint-teal)' },
+const makeTransferSeries = (t: TFunction) => [
+  { key: 'out', label: t('observe.sent'), color: 'var(--series)' },
+  { key: 'in', label: t('observe.received'), color: 'var(--tint-teal)' },
 ]
 
 /**
@@ -22,6 +24,9 @@ const TRANSFER = [
  * busiest paths (a project's) and the hosts they came to.
  */
 export function RequestsTab({ project, range }: { project?: string; range: Range }) {
+  const { t, i18n } = useTranslation()
+  const compact = (value: number) => compactFor(value, i18n.language)
+  const transferSeries = makeTransferSeries(t)
   // The first window's numbers come with the page (drawn on the server as they hydrate); a later window's load with the last ones shown.
   const [first] = useState(range)
   useSuspenseQuery(q.requestStats(project, first))
@@ -29,37 +34,39 @@ export function RequestsTab({ project, range }: { project?: string; range: Range
   const table = useFirstRows(data?.stats.paths ?? [])
   if (!data) return <ObsSkeleton />
   const r = data.stats
-  const t = r.totals
-  if (!t.requests) return <ObsEmpty>No request reached {project ? 'this project' : 'any project'} in this window.</ObsEmpty>
-  const shown = SERVED.filter((k) => t.served[k] > 0)
-  const series = shown.map((k) => ({ key: k, label: SERVED_WORDS[k].label, color: SERVED_WORDS[k].color }))
-  const perSecond = t.requests / ((r.series.length * r.bucketMs) / 1000)
-  const without = t.requests - t.served.function
+  const totals = r.totals
+  if (!totals.requests) return <ObsEmpty>{t(project ? 'observe.noProjectRequests' : 'observe.noTeamRequests')}</ObsEmpty>
+  const shown = SERVED.filter((k) => totals.served[k] > 0)
+  const servedLabel = (key: (typeof SERVED)[number]) => t(onServer && key === 'function' ? 'observe.app' : `observe.served_${key}`)
+  const servedAbout = (key: (typeof SERVED)[number]) => t(onServer && (key === 'function' || key === 'cache') ? `observe.servedHintServer_${key}` : `observe.servedHint_${key}`)
+  const series = shown.map((k) => ({ key: k, label: servedLabel(k), color: SERVED_WORDS[k].color }))
+  const perSecond = totals.requests / ((r.series.length * r.bucketMs) / 1000)
+  const without = totals.requests - totals.served.function
   return (
     <div className={cn('flex flex-col gap-4 transition-opacity', isFetching && 'opacity-80')}>
       <StatStrip
         items={[
-          { label: 'Requests', value: compact(t.requests), sub: `${perSecond.toFixed(2)} per second` },
-          { label: say('No function run', 'Without the app'), value: pct(shareOf(without, t.requests), 1), sub: 'files, cache, redirects and the rest', title: say('Answered by the routers themselves', 'Answered by the router itself') },
-          { label: 'Data sent', value: bytes(t.bytesOut), sub: 'response bodies' },
-          { label: 'Data received', value: bytes(t.bytesIn), sub: 'request bodies' },
-          { label: 'Not found', value: rate(shareOf(t.served.not_found, t.requests)), sub: `${num(t.served.not_found)} requests`, color: SERVED_WORDS.not_found.color },
-          { label: 'Firewall', value: num(t.served.firewall), sub: 'denied, challenged or limited', color: SERVED_WORDS.firewall.color },
+          { label: t('observe.requests'), value: compact(totals.requests), sub: t('observe.perSecond', { rate: perSecond.toFixed(2) }) },
+          { label: say(t('observe.noFunctionRun'), t('observe.withoutApp')), value: pct(shareOf(without, totals.requests), 1), sub: t('observe.noFunctionHint'), title: say(t('observe.routersAnswered'), t('observe.routerAnswered')) },
+          { label: t('observe.dataSent'), value: bytes(totals.bytesOut), sub: t('observe.responseBodies') },
+          { label: t('observe.dataReceived'), value: bytes(totals.bytesIn), sub: t('observe.requestBodies') },
+          { label: t('observe.notFound'), value: rate(shareOf(totals.served.not_found, totals.requests)), sub: t('observe.requestCount', { count: totals.served.not_found, shown: num(totals.served.not_found) }), color: SERVED_WORDS.not_found.color },
+          { label: t('nav.firewall'), value: num(totals.served.firewall), sub: t('observe.firewallBlockedHint'), color: SERVED_WORDS.firewall.color },
         ]}
       />
-      <ChartCard title="What answered" description="Each request, by what answered it" legend={<Legend series={series} />}>
-        <StackedColumns points={r.series.map((p) => ({ t: p.t, values: shown.map((k) => p.served[k]) }))} series={series} bucketMs={r.bucketMs} height={220} />
+      <ChartCard title={t('observe.whatAnswered')} description={t('observe.requestsBySource')} legend={<Legend series={series} />}>
+        <StackedColumns format={compact} unit={t('observe.requestUnit')} points={r.series.map((p) => ({ t: p.t, values: shown.map((k) => p.served[k]) }))} series={series} bucketMs={r.bucketMs} height={220} />
       </ChartCard>
       <div className="grid gap-4 lg:grid-cols-2">
-        <ChartCard title="Data transfer" description={say('Bodies the routers sent and received', 'Bodies sent and received')} legend={<Legend series={TRANSFER} />}>
-          <Lines points={r.series.map((p) => ({ t: p.t, values: [p.bytesOut, p.bytesIn] }))} series={TRANSFER} format={bytes} bucketMs={r.bucketMs} label="Data sent and received" height={330} />
+        <ChartCard title={t('observe.dataTransfer')} description={say(t('observe.routerBodies'), t('observe.bodyTransfer'))} legend={<Legend series={transferSeries} />}>
+          <Lines points={r.series.map((p) => ({ t: p.t, values: [p.bytesOut, p.bytesIn] }))} series={transferSeries} format={bytes} bucketMs={r.bucketMs} label={t('observe.dataSentAndReceived')} height={330} />
         </ChartCard>
         <Panel>
-          <PanelHeader title="By what answered" description="Over the window" />
+          <PanelHeader title={t('observe.bySource')} description={t('observe.overWindow')} />
           <div className="p-2">
-            <BarList
+            <BarList format={compact}
               items={shown
-                .map((k) => ({ key: k, label: SERVED_WORDS[k].label, value: t.served[k], extra: pct(shareOf(t.served[k], t.requests), 1), title: SERVED_WORDS[k].about }))
+                .map((k) => ({ key: k, label: servedLabel(k), value: totals.served[k], extra: pct(shareOf(totals.served[k], totals.requests), 1), title: servedAbout(k) }))
                 .sort((a, b) => b.value - a.value)}
             />
           </div>
@@ -68,15 +75,15 @@ export function RequestsTab({ project, range }: { project?: string; range: Range
       <div className={cn('grid items-start gap-4', project && 'xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]')}>
         {project && (
           <TablePanel
-            title="Busiest paths"
-            description="With what answered most of each"
+            title={t('observe.busiestPaths')}
+            description={t('observe.commonSource')}
             head={
               <>
-                <th className={TH}>Path</th>
-                <th className={TH}>Requests</th>
-                <th className={TH}>Answered by</th>
+                <th className={TH}>{t('observe.path')}</th>
+                <th className={TH}>{t('observe.requests')}</th>
+                <th className={TH}>{t('observe.answeredBy')}</th>
                 <th className={TH}>5xx</th>
-                <th className={TH}>Sent</th>
+                <th className={TH}>{t('observe.sent')}</th>
               </>
             }
             minWidth={600}
@@ -91,7 +98,7 @@ export function RequestsTab({ project, range }: { project?: string; range: Range
                 <td className={TD}>
                   <span className="inline-flex items-center gap-1.5">
                     <span className="size-2 rounded-[2px]" style={{ background: SERVED_WORDS[p.served].color }} />
-                    {SERVED_WORDS[p.served].label}
+                    {servedLabel(p.served)}
                   </span>
                 </td>
                 <td className={cn(TD, shareOf(p.errors, p.requests) >= 1 && 'font-medium text-error')}>{rate(shareOf(p.errors, p.requests))}</td>
@@ -101,9 +108,9 @@ export function RequestsTab({ project, range }: { project?: string; range: Range
           </TablePanel>
         )}
         <Panel>
-          <PanelHeader title="Domains" description="The hosts requests came to" />
+          <PanelHeader title={t('observe.domains')} description={t('observe.requestHosts')} />
           <div className="p-2">
-            <BarList items={r.hosts.map((h) => ({ key: h.host, label: <span className="font-mono text-xs">{h.host}</span>, value: h.requests, extra: bytes(h.bytesOut) }))} />
+            <BarList format={compact} items={r.hosts.map((h) => ({ key: h.host, label: <span className="font-mono text-xs">{h.host}</span>, value: h.requests, extra: bytes(h.bytesOut) }))} />
           </div>
         </Panel>
       </div>

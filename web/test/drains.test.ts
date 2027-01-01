@@ -117,7 +117,8 @@ test('a developer may look at drains, not change them', async () => {
 
 test('Settings lists a project’s drains, and sample data takes every op', async () => {
   const settings = read('src/routes/_app.projects.$project.settings.tsx')
-  assert.match(settings, /\{ label: 'Drains', section: 'drains' \}/)
+  assert.match(settings, /\{ label: t\('project\.drains'\), section: 'drains' \}/)
+  assert.equal(JSON.parse(read('src/i18n/modules/project.json')).drains[0], 'Drains')
   assert.match(settings, /section === 'drains' && <DrainsCard project=\{project\} \/>/)
   // With sample data, a drain is added, tested, paused and deleted, and its secret is in the answer once.
   const made = (await run(CREATE as never, 'mara')) as { ok: true; result: { drain: { id: string; test: { id: string } | null; headers: string[] }; secret: string } }

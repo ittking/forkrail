@@ -1,3 +1,5 @@
+import { copyText } from '#/lib/clipboard'
+import { Trans, useTranslation } from 'react-i18next'
 import { Suspense } from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useQuery, useSuspenseQuery } from '#/lib/react-query'
@@ -18,9 +20,9 @@ import { TrackMap } from '#/components/track-map'
 import { Button } from '#/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '#/components/ui/dropdown-menu'
 import { q } from '#/lib/api'
-import { ago, bytes, compact, countryName, dateTime, flag, ms, num, pct, useNow, rate } from '#/lib/format'
+import { ago, bytes, compactFor, countryName, dateTime, flag, ms, num, pct, useNow, rate } from '#/lib/format'
 import type { Deployment } from '#/lib/data/types'
-import { DASHBOARD_PROJECT, onServer, say } from '#/lib/place'
+import { DASHBOARD_PROJECT, onServer } from '#/lib/place'
 import { cn } from '#/lib/utils'
 
 export const Route = createFileRoute('/_app/projects/$project/')({
@@ -43,6 +45,7 @@ function ProjectOverview() {
 }
 
 function Overview({ name }: { name: string }) {
+  const { t, i18n } = useTranslation()
   const { data } = useSuspenseQuery(q.project(name))
   const now = useNow(data?.now ?? 0, 5_000)
   const actions = useDeploymentActions()
@@ -70,7 +73,7 @@ function Overview({ name }: { name: string }) {
               <h1 className="display truncate text-3xl leading-9">
                 <ProjectName id={project.name} known={project.title} />
               </h1>
-              {!live ? <Tag>No production</Tag> : live.status === 'ready' ? <LiveBadge /> : <DeployStatus status={live.status} className="text-xs" />}
+              {!live ? <Tag>{t('deploy.noProduction')}</Tag> : live.status === 'ready' ? <LiveBadge /> : <DeployStatus status={live.status} className="text-xs" />}
             </div>
             <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-foreground">
               {/* Production's address, once there's a production deployment: until then it answers nothing. */}
@@ -96,18 +99,18 @@ function Overview({ name }: { name: string }) {
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" asChild>
             <Link to="/projects/$project/deployments/$id" params={{ project: name, id: prod.id }}>
-              Build logs
+              {t('deploy.buildLogs')}
             </Link>
           </Button>
           <Button variant="outline" asChild>
             <Link to="/projects/$project/logs" params={{ project: name }}>
-              Runtime logs
+              {t('deploy.runtimeLogs')}
             </Link>
           </Button>
           {live ? (
             <Button asChild>
               <a href={`https://${primary}`} target="_blank" rel="noreferrer">
-                Visit
+                {t('projects.visit')}
                 <ArrowUpRight />
               </a>
             </Button>
@@ -115,7 +118,7 @@ function Overview({ name }: { name: string }) {
             latest && (
               <Button asChild>
                 <a href={`https://${latest.url}`} target="_blank" rel="noreferrer">
-                  {latest.target === 'preview' ? 'Visit preview' : 'Visit deployment'}
+                  {latest.target === 'preview' ? t('deploy.visitPreview') : t('deploy.visitDeployment')}
                   <ArrowUpRight />
                 </a>
               </Button>
@@ -132,11 +135,11 @@ function Overview({ name }: { name: string }) {
           id="day-title"
           action={
             <Link to="/projects/$project/observability" params={{ project: name }} className={sectionLink}>
-              Observability
+              {t('nav.observability')}
             </Link>
           }
         >
-          Last 24 hours
+          {t('projects.lastDay')}
         </SectionTitle>
         <Panel className="@container overflow-hidden">
           <Suspense fallback={<StatsSkeleton className="p-5" />}>
@@ -151,31 +154,31 @@ function Overview({ name }: { name: string }) {
         <section aria-labelledby="prod-title" className="mb-8">
           <div className="mb-3 flex items-center justify-between gap-3">
             <h2 id="prod-title" className="title">
-              Production
+              {t('deploy.production')}
             </h2>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="sm" className="-my-1">
-                  Actions <ChevronDown className="text-muted-foreground" />
+                  {t('deploy.actions')} <ChevronDown className="text-muted-foreground" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-52">
                 <DropdownMenuItem disabled={!prod.current} onSelect={() => actions.open('redeploy', prod)}>
-                  Redeploy
+                  {t('deploy.redeploy')}
                 </DropdownMenuItem>
                 <DropdownMenuItem disabled={!previous} onSelect={() => previous && actions.open('rollback', previous)}>
-                  {previous ? `Roll back to ${previous.id}` : 'Roll back (nothing earlier)'}
+                  {previous ? t('deploy.rollbackTo', { id: previous.id }) : t('deploy.rollbackNoPrevious')}
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => navigator.clipboard?.writeText(`https://${prod.url}`)}>Copy deployment URL</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => copyText(`https://${prod.url}`, t)}>{t('deploy.copyDeploymentUrl')}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
           <Panel className="grid overflow-hidden lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
             <dl className="grid content-start gap-x-6 gap-y-5 p-5 sm:grid-cols-2">
-              <Detail label="Deployment" className="sm:col-span-2">
+              <Detail label={t('deploy.deployment')} className="sm:col-span-2">
                 <Copyable text={prod.url} mono={false} />
               </Detail>
-              <Detail label="Domains" className="sm:col-span-2">
+              <Detail label={t('nav.domains')} className="sm:col-span-2">
                 <ul className="flex flex-col gap-1">
                   {domains.map((d) => (
                     <li key={d} className="flex min-w-0 items-center gap-1.5">
@@ -187,16 +190,16 @@ function Overview({ name }: { name: string }) {
                   ))}
                 </ul>
               </Detail>
-              <Detail label="Status">
+              <Detail label={t('deploy.status')}>
                 <DeployStatus status={prod.status} />
               </Detail>
-              <Detail label="Deployed">
-                <span className="flex items-center gap-2" title={dateTime(prod.createdAt)}>
+              <Detail label={t('projects.deployed')}>
+                <span className="flex items-center gap-2" title={dateTime(prod.createdAt, i18n.language)}>
                   {prod.creator && <PersonAvatar handle={prod.creator} />}
-                  {ago(prod.createdAt, now)}
+                  {ago(prod.createdAt, now, i18n.language)}
                 </span>
               </Detail>
-              <Detail label="Source" className="sm:col-span-2">
+              <Detail label={t('deploy.source')} className="sm:col-span-2">
                 {prod.git ? (
                   <span className="flex min-w-0 items-center gap-1.5">
                     <GitCommitHorizontal className="size-4 shrink-0 text-muted-foreground" />
@@ -208,16 +211,16 @@ function Overview({ name }: { name: string }) {
                     <span className="truncate font-mono text-xs">{prod.source.command}</span>
                   </span>
                 ) : project.git ? (
-                  <Link to="/projects/$project/settings" params={{ project: name }} hash="git" className="flex min-w-0 items-center gap-1.5 underline-offset-4 hover:underline" title={`Pushes to ${project.git.branch} deploy to production`}>
+                  <Link to="/projects/$project/settings" params={{ project: name }} hash="git" className="flex min-w-0 items-center gap-1.5 underline-offset-4 hover:underline" title={t('projects.branch', { branch: project.git.branch })}>
                     <GithubMark className="size-4 shrink-0 text-muted-foreground" />
                     <span className="truncate">{project.git.repo}</span>
                   </Link>
                 ) : onServer && name === DASHBOARD_PROJECT ? (
-                  'forkrail itself'
+                  t('deploy.forkrailItself')
                 ) : (
                   <Link to="/projects/$project/settings" params={{ project: name }} hash="git" className="flex w-fit items-center gap-1.5 font-medium text-signal-ink underline-offset-4 hover:underline">
                     <GithubMark className="size-4 text-muted-foreground" />
-                    Connect Git repository
+                    {t('projects.connect')}
                   </Link>
                 )}
                 <span className="mt-0.5 block text-xs text-muted-foreground">
@@ -227,22 +230,21 @@ function Overview({ name }: { name: string }) {
                   {prod.git && <span className="ml-2">{prod.git.repo}</span>}
                 </span>
               </Detail>
-              <Detail label={say('Function', 'Resources')}>
+              <Detail label={t(onServer ? 'deploy.resources' : 'deploy.function')}>
                 {prod.runtime === 'static' ? (
                   <>
-                    None
-                    <span className="mt-0.5 block text-xs text-muted-foreground">{prod.staticFiles ? `${num(prod.staticFiles.files)} ${prod.staticFiles.files === 1 ? 'file' : 'files'}, served ${say('by the routers', 'as they are')}` : `Files served ${say('by the routers', 'as they are')}`}</span>
+                    {t('deploy.none')}
+                    <span className="mt-0.5 block text-xs text-muted-foreground">{prod.staticFiles ? t(onServer ? 'deploy.staticFileCountServer' : 'deploy.staticFileCountCloud', { count: prod.staticFiles.files }) : t(onServer ? 'deploy.staticServedAsIs' : 'deploy.staticServedByRouters')}</span>
                   </>
                 ) : (
                   <>
-                    {say('', 'Up to ')}
-                    {prod.memoryMb} MB · {prod.maxDurationS} s
-                    <span className="mt-0.5 block text-xs text-muted-foreground">{say(prod.concurrent ? 'Concurrent compute' : 'One request per worker', 'Memory limit and request timeout')}</span>
+                    {t(onServer ? 'deploy.maxMemoryAndDuration' : 'deploy.memoryAndDuration', { memory: prod.memoryMb, seconds: prod.maxDurationS })}
+                    <span className="mt-0.5 block text-xs text-muted-foreground">{t(onServer ? 'deploy.memoryAndTimeout' : prod.concurrent ? 'deploy.concurrentCompute' : 'deploy.oneRequestPerWorker')}</span>
                   </>
                 )}
               </Detail>
               {!onServer && (
-                <Detail label="Regions">
+                <Detail label={t('deploy.regions')}>
                   {Object.keys(prod.versions).map((region) => (
                     <span key={region} className="block">
                       {region}
@@ -260,10 +262,10 @@ function Overview({ name }: { name: string }) {
           <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             <Info className="size-3.5 shrink-0" />
             {onServer && name === DASHBOARD_PROJECT ? (
-              'This dashboard. Each upgrade of forkrail brings its own.'
+              t('deploy.dashboardUpgrade')
             ) : (
               <>
-                To update production, run <code className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">forkrail deploy --prod</code> in the project, or promote a preview.
+                <Trans t={t} i18nKey="deploy.updateProductionHint" components={{ command: <code className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground" /> }} />
               </>
             )}
           </p>
@@ -274,12 +276,12 @@ function Overview({ name }: { name: string }) {
         <div className="mb-3 flex items-baseline justify-between gap-3">
           <div className="min-w-0">
             <h2 id="line-title" className="title">
-              Deployment line
+              {t('deploy.deploymentLine')}
             </h2>
-            <p className="text-xs text-muted-foreground">Oldest on the left. Previews branch off; a promotion joins the main line.</p>
+            <p className="text-xs text-muted-foreground">{t('deploy.deploymentLineHint')}</p>
           </div>
           <Link to="/projects/$project/deployments" params={{ project: name }} className={sectionLink}>
-            {deployments.length === 1 ? 'See the deployment' : `All ${deployments.length} deployments`}
+            {t('deploy.allDeployments', { count: deployments.length })}
           </Link>
         </div>
         <Panel className="px-5 pt-3 pb-4">
@@ -293,7 +295,7 @@ function Overview({ name }: { name: string }) {
 
       <p className="mt-6 flex items-center gap-2 text-xs text-muted-foreground">
         <Dot className="text-neutral" />
-        Created {dateTime(project.createdAt)}
+        {t('projects.created', { when: dateTime(project.createdAt, i18n.language) })}
       </p>
       {actions.dialogs}
     </Page>
@@ -302,6 +304,7 @@ function Overview({ name }: { name: string }) {
 
 /** A deployment building now, with a way to its log. */
 function Building({ name, d, now }: { name: string; d: Deployment; now: number }) {
+  const { t, i18n } = useTranslation()
   return (
     <Link
       to="/projects/$project/deployments/$id"
@@ -309,10 +312,10 @@ function Building({ name, d, now }: { name: string; d: Deployment; now: number }
       className="group mb-8 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-warning-soft px-5 py-3 text-sm ring-1 ring-warning/30 transition-colors hover:ring-warning/60"
     >
       <DeployStatus status="building" showLabel={false} />
-      <span className="font-medium">{d.target === 'production' ? 'Building for production' : 'Building a preview'}</span>
+      <span className="font-medium">{d.target === 'production' ? t('deploy.buildingProduction') : t('deploy.buildingPreview')}</span>
       <span className="font-mono text-xs text-muted-foreground">{d.id}</span>
-      <span className="text-muted-foreground">started {ago(d.createdAt, now)}</span>
-      <span className="ml-auto text-sm font-medium underline-offset-4 group-hover:underline">Watch the build</span>
+      <span className="text-muted-foreground">{t('deploy.buildStarted', { when: ago(d.createdAt, now, i18n.language) })}</span>
+      <span className="ml-auto text-sm font-medium underline-offset-4 group-hover:underline">{t('deploy.watchBuild')}</span>
     </Link>
   )
 }
@@ -340,49 +343,51 @@ function NotInProduction({
   now: number
   onPromote: (d: Deployment) => void
 }) {
+  const { t, i18n } = useTranslation()
   const command = `forkrail deploy --project ${name} --prod`
   const waiting = latest?.target === 'production'
-  const answer = domains.length === 1 ? 'Its domain answers' : 'Its domains answer'
-  const ways = [latest && (waiting ? 'promote the deployment waiting for it' : 'promote the latest preview'), git && `push to ${git.branch}`, 'deploy from your terminal'].filter((w): w is string => !!w)
-  const joined = ways.length > 1 ? `${ways.slice(0, -1).join(', ')} or ${ways.at(-1)}` : ways[0]
-  const how =
-    building?.target === 'production'
-      ? `A production deployment is building. ${answer} once it’s ready.`
-      : `${answer} once a deployment goes to production. ${joined.charAt(0).toUpperCase()}${joined.slice(1)}.`
+  const ways = [
+    latest && t(waiting ? 'deploy.promoteWaitingDeploymentAction' : 'deploy.promoteLatestPreviewAction'),
+    git && t('deploy.pushBranchAction', { branch: git.branch }),
+    t('deploy.terminalDeployAction'),
+  ].filter((way): way is string => !!way)
+  const how = building?.target === 'production'
+    ? t('deploy.productionBuildingHint', { count: domains.length })
+    : t('deploy.productionDeployHint', { count: domains.length, actions: new Intl.ListFormat(i18n.language, { type: 'disjunction' }).format(ways) })
   return (
     <section aria-labelledby="prod-title" className="mb-8">
       <h2 id="prod-title" className="title mb-3">
-        Production
+        {t('deploy.production')}
       </h2>
       <Panel className={cn('grid overflow-hidden', latest && 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]')}>
         <div className="flex min-w-0 flex-col gap-5 p-5">
           <div>
-            <p className="font-semibold">No production deployment yet</p>
+            <p className="font-semibold">{t('deploy.noProductionYet')}</p>
             <p className="mt-1 text-sm text-muted-foreground">
               {how}
             </p>
           </div>
           <dl className="grid content-start gap-x-6 gap-y-5">
-            <Detail label="Domains">
+            <Detail label={t('nav.domains')}>
               <ul className="flex flex-col gap-1">
                 {domains.map((d) => (
-                  <li key={d} className="flex min-w-0 items-center gap-2 text-muted-foreground" title={`${d} answers once a deployment goes to production`}>
+                  <li key={d} className="flex min-w-0 items-center gap-2 text-muted-foreground" title={t('projects.domain', { domain: d })}>
                     <span className="truncate">{d}</span>
-                    <Tag className="h-5 px-1.5 text-2xs">Not live</Tag>
+                    <Tag className="h-5 px-1.5 text-2xs">{t('deploy.notLive')}</Tag>
                   </li>
                 ))}
               </ul>
             </Detail>
             {latest && (
-              <Detail label={waiting ? 'Waiting for Promote' : 'Latest preview'}>
+              <Detail label={waiting ? t('deploy.waitingForPromote') : t('deploy.latestPreview')}>
                 <Copyable text={`https://${latest.url}`} display={latest.url} mono={false} className="max-w-full" />
                 <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
                   <Link to="/projects/$project/deployments/$id" params={{ project: name, id: latest.id }} className="shrink-0 font-mono hover:underline">
                     {latest.id}
                   </Link>
                   <span aria-hidden>·</span>
-                  <span className="shrink-0" title={dateTime(latest.createdAt)}>
-                    {ago(latest.createdAt, now)}
+                  <span className="shrink-0" title={dateTime(latest.createdAt, i18n.language)}>
+                    {ago(latest.createdAt, now, i18n.language)}
                   </span>
                   {latest.git && (
                     <>
@@ -400,11 +405,11 @@ function NotInProduction({
             <div className="flex flex-wrap items-center gap-2">
               <Button onClick={() => onPromote(latest)}>
                 <Rocket />
-                Promote to production
+                {t('deploy.promoteProduction')}
               </Button>
               <Button variant="outline" asChild>
                 <a href={`https://${latest.url}`} target="_blank" rel="noreferrer">
-                  {waiting ? 'Visit deployment' : 'Visit preview'}
+                  {waiting ? t('deploy.visitDeployment') : t('deploy.visitPreview')}
                   <ArrowUpRight />
                 </a>
               </Button>
@@ -423,7 +428,7 @@ function NotInProduction({
         {latest && (
           <div className={PREVIEW_FRAME}>
             <Suspense fallback={<PreviewSkeleton />}>
-              <Preview name={name} id={latest.id} empty="Nothing to show yet." />
+              <Preview name={name} id={latest.id} empty={t('deploy.previewNothingYet')} />
             </Suspense>
           </div>
         )}
@@ -434,9 +439,10 @@ function NotInProduction({
 
 /** A project nothing was deployed to yet: how to deploy it. */
 function EmptyProject({ name, title, createdAt, git, now }: { name: string; title?: string; createdAt: number; git: string | null; now: number }) {
+  const { t, i18n } = useTranslation()
   const commands = [
-    { text: `forkrail deploy --project ${name}`, label: 'a preview' },
-    { text: `forkrail deploy --project ${name} --prod`, label: 'production' },
+    { text: `forkrail deploy --project ${name}`, label: t('deploy.preview') },
+    { text: `forkrail deploy --project ${name} --prod`, label: t('deploy.production') },
   ]
   return (
     <Page>
@@ -446,13 +452,13 @@ function EmptyProject({ name, title, createdAt, git, now }: { name: string; titl
           <h1 className="display truncate text-3xl leading-9">
             <ProjectName id={name} known={title} />
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">Created {ago(createdAt, now)}. Nothing deployed yet.</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t('deploy.projectCreatedNoDeployment', { when: ago(createdAt, now, i18n.language) })}</p>
         </div>
       </div>
       <Panel className="grid gap-6 p-6 lg:grid-cols-2">
         <div className="min-w-0">
-          <h2 className="title">Deploy from your terminal</h2>
-          <p className="mt-1 text-sm text-muted-foreground">In the project's folder. Your vercel.json is read as it is.</p>
+          <h2 className="title">{t('deploy.deployFromTerminal')}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t('deploy.terminalProjectFolder')}</p>
           <div className="mt-4 rounded-xl border bg-code px-3 py-2.5 font-mono text-xs leading-relaxed">
             {commands.map((c) => (
               <p key={c.text} className="flex items-center justify-between gap-2">
@@ -466,15 +472,15 @@ function EmptyProject({ name, title, createdAt, git, now }: { name: string; titl
           </div>
         </div>
         <div className="min-w-0 lg:border-l lg:pl-6">
-          <h2 className="title">Or deploy every push</h2>
+          <h2 className="title">{t('deploy.deployOnPush')}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {git ? `Connected to ${git}: the next push to its production branch deploys.` : 'Connect a GitHub repository: the production branch deploys to production, other branches to previews.'}
+            {git ? t('deploy.gitConnectedAutoDeploy', { repo: git }) : t('deploy.connectGitAutoDeploy')}
           </p>
           {!git && (
             <Button variant="outline" className="mt-4" asChild>
               <Link to="/projects/$project/settings" params={{ project: name }} search={{ section: 'git' }}>
                 <GithubMark />
-                Connect Git repository
+                {t('projects.connect')}
               </Link>
             </Button>
           )}
@@ -486,26 +492,29 @@ function EmptyProject({ name, title, createdAt, git, now }: { name: string; titl
 
 /** Serving production right now: the signal colour, with its lamp. */
 function LiveBadge() {
+  const { t } = useTranslation()
   return (
     <Tag tone="signal" className="gap-1.5">
       <Dot className="size-1.5 text-signal-mark" pulse />
-      Live
+      {t('deploy.live')}
     </Tag>
   )
 }
 
 /** What production shows at the project's address: a screenshot of a page, an API's answer. */
-function Preview({ name, id, empty = 'Nothing to show until production is ready.' }: { name: string; id: string; empty?: string }) {
+function Preview({ name, id, empty }: { name: string; id: string; empty?: string }) {
+  const { t } = useTranslation()
   // By the deployment: after a promote or a rollback, the new production's own look.
   const { data } = useSuspenseQuery(q.preview(name, id))
   const now = useNow(data.now, 5_000)
   // Just ended: the routers are picking it up, and it's asked for again in a moment.
   if (data.soon) return <PreviewSkeleton />
-  if (!data.preview) return <p className="p-5 text-sm text-muted-foreground">{empty}</p>
+  if (!data.preview) return <p className="p-5 text-sm text-muted-foreground">{empty ?? t('deploy.previewUntilProduction')}</p>
   return <DeploymentPreview project={name} preview={data.preview} now={now} />
 }
 
 function Last24Hours({ name, site }: { name: string; site: boolean }) {
+  const { t, i18n } = useTranslation()
   const { data } = useSuspenseQuery(q.observability(name, '24h'))
   const { obs } = data
   const errPct = obs.totals.requests ? (obs.totals.errors / obs.totals.requests) * 100 : 0
@@ -513,24 +522,24 @@ function Last24Hours({ name, site }: { name: string; site: boolean }) {
     <div className="grid grid-cols-2 @2xl:grid-cols-4">
       <Stat
         className="border-b px-5 py-4 @2xl:border-b-0"
-        label="Requests"
-        value={compact(obs.totals.requests)}
-        sub={<Sparkline values={obs.series.map((x) => x.ok + x.client + x.server)} className="mt-2 h-7" label="Requests per hour" />}
+        label={t('projects.requests')}
+        value={compactFor(obs.totals.requests, i18n.language)}
+        sub={<Sparkline values={obs.series.map((x) => x.ok + x.client + x.server)} className="mt-2 h-7" label={t('deploy.requestsPerHour')} />}
       />
       <Stat
         className="border-b border-l px-5 py-4 @2xl:border-b-0"
-        label="Server errors"
+        label={t('projects.serverErrors')}
         value={rate(errPct)}
-        sub={`${compact(obs.totals.errors)} ${obs.totals.errors === 1 ? 'request' : 'requests'} answered 5xx`}
+        sub={t('deploy.requestsAnswered5xx', { count: obs.totals.errors, formatted: compactFor(obs.totals.errors, i18n.language) })}
         tone={errPct >= 1 ? 'error' : undefined}
       />
-      <Stat className="px-5 py-4 @2xl:border-l" label="p75 duration" value={ms(obs.totals.p75Ms)} sub={`p95 ${ms(obs.totals.p95Ms)} · p50 ${ms(obs.totals.p50Ms)}`} />
+      <Stat className="px-5 py-4 @2xl:border-l" label={t('deploy.p75Duration')} value={ms(obs.totals.p75Ms)} sub={`p95 ${ms(obs.totals.p95Ms)} · p50 ${ms(obs.totals.p50Ms)}`} />
       {site ? (
-        <Stat className="border-l px-5 py-4" label="Data sent" value={bytes(obs.totals.bytesOut)} sub={say('its files, from the routers', 'its files')} />
+        <Stat className="border-l px-5 py-4" label={t('deploy.dataSent')} value={bytes(obs.totals.bytesOut)} sub={t(onServer ? 'deploy.dataFromFiles' : 'deploy.dataFromRouters')} />
       ) : onServer ? (
         <MemoryStat name={name} />
       ) : (
-        <Stat className="border-l px-5 py-4" label="Cold starts" value={pct(obs.totals.coldPct, 1)} sub="of function requests" />
+        <Stat className="border-l px-5 py-4" label={t('deploy.coldStarts')} value={pct(obs.totals.coldPct, 1)} sub={t('deploy.functionRequestsShare')} />
       )}
     </div>
   )
@@ -538,22 +547,28 @@ function Last24Hours({ name, site }: { name: string; site: boolean }) {
 
 /** On a server, where an app's memory is what there's little of: what it used as it answered, of its limit. */
 function MemoryStat({ name }: { name: string }) {
-  const t = useQuery(q.functionStats(name, '24h')).data?.stats.totals
-  return <Stat className="border-l px-5 py-4" label="Memory" value={t?.memoryMb != null ? `${num(t.memoryMb)} MB` : '—'} sub={t?.configuredMb ? `on average, of up to ${num(t.configuredMb)} MB` : 'on average, as the app answered'} />
+  const { t } = useTranslation()
+  const totals = useQuery(q.functionStats(name, '24h')).data?.stats.totals
+  return <Stat className="border-l px-5 py-4" label={t('deploy.memory')} value={totals?.memoryMb != null ? `${num(totals.memoryMb)} MB` : '—'} sub={totals?.configuredMb ? t('deploy.averageMemoryWithLimit', { memory: totals.configuredMb }) : t('deploy.averageResponseMemory')} />
 }
 
 function RoutesAndCountries({ name }: { name: string }) {
+  const { t, i18n } = useTranslation()
   const { data } = useSuspenseQuery(q.observability(name, '24h'))
   const { obs } = data
+  const regions = i18n.language === 'zh-CN' ? new Intl.DisplayNames(i18n.language, { type: 'region', fallback: 'none' }) : null
+  const regionName = (code: string) => !code || code === '-'
+    ? t('deploy.unknownCountry')
+    : (/^[A-Z]{2}$/.test(code) ? regions?.of(code) : undefined) ?? countryName(code)
   return (
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel>
           <PanelHeader
-            title="Busiest routes"
-            description="Last 24 hours"
+            title={t('deploy.busiestRoutes')}
+            description={t('projects.lastDay')}
             actions={
               <Link to="/projects/$project/observability" params={{ project: name }} className={sectionLink}>
-                {obs.routes.length > 8 ? `All ${obs.routes.length} routes` : 'Observability'}
+                {obs.routes.length > 8 ? t('deploy.allRoutes', { count: obs.routes.length }) : t('nav.observability')}
               </Link>
             }
           />
@@ -562,7 +577,7 @@ function RoutesAndCountries({ name }: { name: string }) {
           </div>
         </Panel>
         <Panel>
-          <PanelHeader title="Where requests come from" description="Client locations from DB-IP, last 24 hours" />
+          <PanelHeader title={t('deploy.requestCountries')} description={t('deploy.requestCountriesDescription')} />
           <div className="p-2">
             <BarList
               items={obs.countries.slice(0, 8).map((c) => ({
@@ -570,7 +585,7 @@ function RoutesAndCountries({ name }: { name: string }) {
                 label: (
                   <span className="flex items-center gap-2">
                     <span aria-hidden>{flag(c.key)}</span>
-                    {countryName(c.key)}
+                    {regionName(c.key)}
                   </span>
                 ),
                 value: c.value,
@@ -584,6 +599,7 @@ function RoutesAndCountries({ name }: { name: string }) {
 
 /** The whole overview before the project arrives: its name is known from the address. */
 function OverviewSkeleton({ name }: { name: string }) {
+  const { t } = useTranslation()
   return (
     <Page>
       <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
@@ -602,11 +618,11 @@ function OverviewSkeleton({ name }: { name: string }) {
           ))}
         </div>
       </div>
-      <h2 className="mb-3 title">Last 24 hours</h2>
+      <h2 className="mb-3 title">{t('projects.lastDay')}</h2>
       <Panel className="mb-8 p-5">
         <StatsSkeleton />
       </Panel>
-      <h2 className="mb-3 title">Production</h2>
+      <h2 className="mb-3 title">{t('deploy.production')}</h2>
       <Panel className="mb-8 grid overflow-hidden lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <DetailsSkeleton count={7} className="p-5" />
         <div className={PREVIEW_FRAME}>

@@ -11,6 +11,9 @@
  * rule past a whole group, and add "Move to group" to a rule's menu.
  */
 
+import { ConfirmDialog } from './staged'
+import { firewallError, useFirewallChange } from './firewall-section'
+import { useTranslation } from 'react-i18next'
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
@@ -22,8 +25,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '#/components/ui/dropdown-menu'
 import { Input } from '#/components/ui/input'
 import { Tag } from '#/components/common'
-import { useFirewallChange } from '#/components/firewall-section'
-import { ConfirmDialog } from '#/components/staged'
 import { cn } from '#/lib/utils'
 import { DEFAULT_GROUP, type FwRuleGroup, MAX_GROUP_ABOUT, MAX_GROUPS, type RuleItem, groupNameProblem, groupRules, moveTarget, ruleItems } from '#/lib/rule-groups'
 import { DefaultRulesPage } from './firewall-defaults'
@@ -44,8 +45,6 @@ export type RuleListHooks = {
 
 type Change = { action: string; id?: string; value?: unknown }
 
-const staged = { description: 'Staged: publish it to apply.' }
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
 /** Settings' search with the group open, or none. */
 const openGroup = (group: string | undefined) => (s: Record<string, unknown>) => ({ ...s, group })
@@ -81,30 +80,31 @@ export function useRuleGroupRows({ project, config, may, marks }: { project: str
 
 /** A group as one row, laid out like the Default rules row: no side mark and no up/down arrows; the tag says what's unpublished. */
 function GroupRow({ project, item, groups, may, marks }: { project: string; item: Extract<RuleItem, { kind: 'group' }>; groups: FwRuleGroup[]; may: boolean; marks: Map<string, string> }) {
+  const { t } = useTranslation()
   const { group, rules } = item
   const [dialog, setDialog] = useState<'edit' | 'delete' | null>(null)
   const off = rules.filter((r) => !r.active).length
-  const mark = marks.get(group.id) === 'added' ? 'New' : marks.has(group.id) || rules.some((r) => marks.has(r.id)) ? 'Changed' : null
+  const mark = marks.get(group.id) === 'added' ? t('common.new') : marks.has(group.id) || rules.some((r) => marks.has(r.id)) ? t('fire.changed') : null
   return (
     <li className="relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 border-b px-4 py-3.5 transition-colors last:border-0 hover:bg-muted/50 md:px-5">
       <span className="flex w-6 justify-center text-muted-foreground" /* placed like the Default rules row's icon */>
         <Folder className="size-4" />
       </span>
-      <Link to="/projects/$project/firewall/settings" params={{ project }} search={openGroup(group.id)} className="min-w-0 text-left" aria-label={`Open ${group.name}`}>
+      <Link to="/projects/$project/firewall/settings" params={{ project }} search={openGroup(group.id)} className="min-w-0 text-left" aria-label={t('fire.openNamed', { name: group.name })}>
         <div className="flex flex-wrap items-center gap-2">
           <span className="truncate text-sm font-semibold text-foreground">{group.name}</span>
-          <Tag className="tnum">{plural(rules.length, 'rule')}</Tag>
-          {off > 0 && <Tag className="tnum">{off} off</Tag>}
-          {mark && <Tag tone={mark === 'New' ? 'success' : 'warning'}>{mark}</Tag>}
+          <Tag className="tnum">{t('fire.rulesCount', { count: rules.length })}</Tag>
+          {off > 0 && <Tag className="tnum">{t('fire.rulesOffCount', { count: off })}</Tag>}
+          {mark && <Tag tone={marks.get(group.id) === 'added' ? 'success' : 'warning'}>{mark}</Tag>}
         </div>
         <p className="mt-1 truncate text-xs text-muted-foreground">
           {rules.length ? (
             <>
-              <span className="tnum text-subtle">{rules.length === 1 ? `Rule ${item.at + 1}` : `Rules ${item.at + 1}–${item.at + rules.length}`}: </span>
+              <span className="tnum text-subtle">{rules.length === 1 ? t('fire.rulePosition', { position: item.at + 1 }) : t('fire.rulePositionSpan', { first: item.at + 1, last: item.at + rules.length })}: </span>
               {rules.map((r) => r.name).join(' · ')}
             </>
           ) : (
-            'No rules yet. Add one here, or move one in from its menu.'
+            t('fire.groupNoRulesHint')
           )}
         </p>
         {group.description && <p className="mt-0.5 truncate text-xs text-subtle">{group.description}</p>}
@@ -113,20 +113,20 @@ function GroupRow({ project, item, groups, may, marks }: { project: string; item
         {may && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`Actions for ${group.name}`}>
+              <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={t('fire.actionsFor', { name: group.name })}>
                 <Ellipsis />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">
               <DropdownMenuItem asChild>
                 <Link to="/projects/$project/firewall/settings" params={{ project }} search={openGroup(group.id)}>
-                  Open
+                  {t('fire.open')}
                 </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setDialog('edit')}>Rename</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setDialog('edit')}>{t('fire.rename')}</DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onSelect={() => setDialog('delete')}>
-                Delete group
+                {t('fire.deleteGroup')}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -143,14 +143,15 @@ function GroupRow({ project, item, groups, may, marks }: { project: string; item
 
 /** "New group" beside "Add rule". */
 export function NewGroupButton({ project, config, may }: { project: string; config?: FwConfig; may: boolean }) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   if (!may) return null
   const full = (config?.groups?.length ?? 0) >= MAX_GROUPS
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)} disabled={!config || full} title={full ? `At most ${MAX_GROUPS} groups` : 'Group rules, like folders'}>
+      <Button variant="outline" onClick={() => setOpen(true)} disabled={!config || full} title={full ? t('fire.groupLimit', { count: MAX_GROUPS }) : t('fire.groupButtonHint')}>
         <FolderPlus />
-        New group
+        {t('fire.newGroup')}
       </Button>
       {open && config && <GroupDialog project={project} groups={config.groups ?? []} onClose={() => setOpen(false)} />}
     </>
@@ -159,13 +160,14 @@ export function NewGroupButton({ project, config, may }: { project: string; conf
 
 /** A rule's "Move to group" and "Take out of group", and the dialog for a new group to move it to. */
 function useMoveToGroup(project: string, config: FwConfig | undefined, may: boolean) {
+  const { t } = useTranslation()
   const { stage } = useFirewallChange(project)
   const [making, setMaking] = useState<FwRule | null>(null)
   const groups = config?.groups ?? []
   const move = async (rule: FwRule, to: FwRuleGroup | null) => {
     const from = groups.find((g) => g.id === rule.group)
-    const r = await stage([{ action: 'rules.group', id: rule.id, value: to?.id ?? null }], `${rule.name} wasn’t moved`)
-    if (r) toast.success(to ? `${rule.name} moved to ${to.name}` : `${rule.name} taken out of ${from?.name ?? 'its group'}`, staged)
+    const r = await stage([{ action: 'rules.group', id: rule.id, value: to?.id ?? null }], t('fire.moveFailed', { name: rule.name }))
+    if (r) toast.success(to ? t('fire.movedTo', { name: rule.name, group: to.name }) : t('fire.movedOut', { name: rule.name, group: from?.name ?? t('fire.itsGroup') }), { description: t('fire.stagedPublish') })
   }
   const menu = (rule: FwRule) => {
     if (!may) return null
@@ -173,7 +175,7 @@ function useMoveToGroup(project: string, config: FwConfig | undefined, may: bool
     return (
       <>
         <DropdownMenuSub>
-          <DropdownMenuSubTrigger>Move to group</DropdownMenuSubTrigger>
+          <DropdownMenuSubTrigger>{t('fire.moveToGroup')}</DropdownMenuSubTrigger>
           <DropdownMenuSubContent className="max-h-72 w-52 overflow-y-auto">
             {others.map((g) => (
               <DropdownMenuItem key={g.id} onSelect={() => void move(rule, g)}>
@@ -184,11 +186,11 @@ function useMoveToGroup(project: string, config: FwConfig | undefined, may: bool
             {others.length > 0 && <DropdownMenuSeparator />}
             <DropdownMenuItem disabled={groups.length >= MAX_GROUPS} onSelect={() => setMaking(rule)}>
               <FolderPlus />
-              New group…
+              {t('fire.newGroupEllipsis')}
             </DropdownMenuItem>
           </DropdownMenuSubContent>
         </DropdownMenuSub>
-        {rule.group && <DropdownMenuItem onSelect={() => void move(rule, null)}>Take out of group</DropdownMenuItem>}
+        {rule.group && <DropdownMenuItem onSelect={() => void move(rule, null)}>{t('fire.takeOutOfGroup')}</DropdownMenuItem>}
       </>
     )
   }
@@ -198,12 +200,13 @@ function useMoveToGroup(project: string, config: FwConfig | undefined, may: bool
 
 /** A new group (and a rule to move to it), or a group's name and description. */
 function GroupDialog({ project, groups, group, moving, onClose }: { project: string; groups: FwRuleGroup[]; group?: FwRuleGroup; moving?: FwRule; onClose: () => void }) {
+  const { t, i18n } = useTranslation()
   const { stage } = useFirewallChange(project)
   const [name, setName] = useState(group?.name ?? '')
   const [about, setAbout] = useState(group?.description ?? '')
   const [working, setWorking] = useState(false)
   const [refusal, setRefusal] = useState<string | null>(null)
-  const problem = groupNameProblem(name, groups, group?.id) ?? (about.trim().length > MAX_GROUP_ABOUT ? `A description of at most ${MAX_GROUP_ABOUT} characters.` : null)
+  const problem = groupNameProblem(name, groups, group?.id, t) ?? (about.trim().length > MAX_GROUP_ABOUT ? t('fire.groupDescriptionLimit', { max: MAX_GROUP_ABOUT }) : null)
   const save = async () => {
     setWorking(true)
     setRefusal(null)
@@ -213,7 +216,7 @@ function GroupDialog({ project, groups, group, moving, onClose }: { project: str
     if (moving) changes.push({ action: 'rules.group', id: moving.id, value: fields.name })
     try {
       await stage(changes, '', { quiet: true })
-      toast.success(group ? `${fields.name} saved` : moving ? `${moving.name} moved to ${fields.name}` : `${fields.name} added`, staged)
+      toast.success(group ? t('fire.namedSaved', { name: fields.name }) : moving ? t('fire.movedTo', { name: moving.name, group: fields.name }) : t('fire.namedAdded', { name: fields.name }), { description: t('fire.stagedPublish') })
       onClose()
     } catch (e) {
       setRefusal(e instanceof Error ? e.message : String(e))
@@ -225,8 +228,8 @@ function GroupDialog({ project, groups, group, moving, onClose }: { project: str
     <Dialog open onOpenChange={(o) => !o && !working && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{group ? `Rename ${group.name}` : 'New group'}</DialogTitle>
-          <DialogDescription>{moving ? `${moving.name} moves into it. ` : ''}A group keeps related rules together, like a folder. Its rules run in the list’s order, as before.</DialogDescription>
+          <DialogTitle>{group ? t('fire.renameNamed', { name: group.name }) : t('fire.newGroup')}</DialogTitle>
+          <DialogDescription>{moving ? t('fire.movesIntoGroup', { name: moving.name }) : ''}{t('fire.groupDialogHint')}</DialogDescription>
         </DialogHeader>
         <form
           className="grid gap-4"
@@ -236,23 +239,23 @@ function GroupDialog({ project, groups, group, moving, onClose }: { project: str
           }}
         >
           <label className="grid gap-1.5 text-sm font-medium">
-            Name
-            <Input autoFocus value={name} maxLength={80} placeholder="Bots and scrapers" onChange={(e) => (setRefusal(null), setName(e.target.value))} />
+            {t('common.name')}
+            <Input autoFocus value={name} maxLength={80} placeholder={t('fire.groupNameExample')} onChange={(e) => (setRefusal(null), setName(e.target.value))} />
           </label>
           <label className="grid gap-1.5 text-sm font-medium">
             <span>
-              Description <span className="font-normal text-subtle">(optional)</span>
+              {t('fire.description')} <span className="font-normal text-subtle">{t('fire.optionalParens')}</span>
             </span>
-            <Input value={about} maxLength={300} placeholder="What these rules are for" onChange={(e) => (setRefusal(null), setAbout(e.target.value))} />
+            <Input value={about} maxLength={300} placeholder={t('fire.groupDescriptionPlaceholder')} onChange={(e) => (setRefusal(null), setAbout(e.target.value))} />
           </label>
-          {(refusal || (name.trim() && problem)) && <p className="text-sm text-error">{refusal ?? problem}</p>}
+          {(refusal || (name.trim() && problem)) && <p className="text-sm text-error">{refusal ? firewallError(refusal, i18n.language) : problem}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={working}>
-              Cancel
+              {t('fire.cancel')}
             </Button>
             <Button type="submit" disabled={!!problem || working}>
               {working && <Loader2 className="animate-spin" />}
-              {group ? 'Save' : moving ? 'Create and move' : 'Create group'}
+              {group ? t('fire.save') : moving ? t('fire.createAndMove') : t('fire.createGroup')}
             </Button>
           </DialogFooter>
         </form>
@@ -262,19 +265,20 @@ function GroupDialog({ project, groups, group, moving, onClose }: { project: str
 }
 
 function DeleteGroup({ project, group, rules, onClose, onDone }: { project: string; group: FwRuleGroup; rules: number; onClose: () => void; onDone?: () => void }) {
+  const { t } = useTranslation()
   const { stage } = useFirewallChange(project)
   return (
     <ConfirmDialog
-      title={`Delete ${group.name}?`}
-      description={rules ? `Its ${plural(rules, 'rule')} stay where they are in the list, in no group, and keep running.` : 'It has no rules.'}
-      label="Delete group"
-      busy="Deleting…"
+      title={t('fire.deleteNamedQuestion', { name: group.name })}
+      description={rules ? t('fire.keepGroupRules', { count: rules }) : t('fire.emptyGroup')}
+      label={t('fire.deleteGroup')}
+      busy={t('fire.deleting')}
       destructive
       onClose={onClose}
       onConfirm={async () => {
-        const r = await stage([{ action: 'groups.remove', id: group.id }], `${group.name} wasn’t deleted`)
+        const r = await stage([{ action: 'groups.remove', id: group.id }], t('fire.deleteNamedFailed', { name: group.name }))
         if (!r) return false
-        toast.success(`${group.name} deleted`, staged)
+        toast.success(t('fire.namedDeleted', { name: group.name }), { description: t('fire.stagedPublish') })
         onDone?.()
       }}
     />
@@ -300,6 +304,7 @@ export function RuleGroupPage({
   list: (rules: FwRule[], hooks: RuleListHooks) => ReactNode
   onAdd: () => void
 }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const moves = useMoveToGroup(project, config, may)
   const [dialog, setDialog] = useState<'edit' | 'delete' | null>(null)
@@ -309,7 +314,7 @@ export function RuleGroupPage({
   if (group === DEFAULT_GROUP) {
     return (
       <>
-        <Crumbs project={project} name="Default rules" />
+        <Crumbs project={project} name={t('fire.defaultRules')} />
         <DefaultRulesPage project={project} may={may} />
       </>
     )
@@ -318,12 +323,12 @@ export function RuleGroupPage({
   if (!g) {
     return (
       <>
-        <Crumbs project={project} name="Not found" />
+        <Crumbs project={project} name={t('fire.groupNotFoundCrumb')} />
         <div className="rounded-2xl border border-dashed border-input px-6 py-12 text-center">
-          <p className="text-base font-semibold">This group isn’t there</p>
-          <p className="mt-1.5 text-sm text-muted-foreground">It may have been deleted, or the change that made it discarded.</p>
+          <p className="text-base font-semibold">{t('fire.groupMissing')}</p>
+          <p className="mt-1.5 text-sm text-muted-foreground">{t('fire.groupMissingHint')}</p>
           <Button className="mt-5" variant="outline" onClick={back}>
-            Back to Rule Settings
+            {t('fire.backRuleSettings')}
           </Button>
         </div>
       </>
@@ -350,7 +355,7 @@ export function RuleGroupPage({
             </h2>
             {g.description && <p className="mt-1 max-w-xl text-sm text-muted-foreground">{g.description}</p>}
             <p className={cn('max-w-xl text-muted-foreground', g.description ? 'mt-0.5 text-xs' : 'mt-1 text-sm')}>
-              {rules.length ? `${rules.length === 1 ? `Rule ${start + 1}` : `Rules ${start + 1} to ${start + rules.length}`} of your custom rules, checked top to bottom.` : 'No rules yet.'}
+              {rules.length ? t('fire.groupRuleOrder', { positions: rules.length === 1 ? t('fire.rulePosition', { position: start + 1 }) : t('fire.rulePositionRange', { first: start + 1, last: start + rules.length }) }) : t('fire.noRulesYet')}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -358,21 +363,21 @@ export function RuleGroupPage({
               <>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="icon" aria-label={`Actions for ${g.name}`}>
+                    <Button variant="outline" size="icon" aria-label={t('fire.actionsFor', { name: g.name })}>
                       <Ellipsis />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-44">
-                    <DropdownMenuItem onSelect={() => setDialog('edit')}>Rename</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setDialog('edit')}>{t('fire.rename')}</DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem variant="destructive" onSelect={() => setDialog('delete')}>
-                      Delete group
+                      {t('fire.deleteGroup')}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
                 <Button onClick={onAdd}>
                   <Plus />
-                  Add rule
+                  {t('fire.addRule')}
                 </Button>
               </>
             )}
@@ -385,12 +390,12 @@ export function RuleGroupPage({
             <span className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
               <Folder className="size-5" />
             </span>
-            <p className="mt-4 text-base font-semibold">No rules in {g.name} yet</p>
-            <p className="mt-1.5 max-w-md text-sm text-muted-foreground">Add a rule here, or move one in with Move to group in its menu on Rule Settings.</p>
+            <p className="mt-4 text-base font-semibold">{t('fire.groupEmptyTitle', { name: g.name })}</p>
+            <p className="mt-1.5 max-w-md text-sm text-muted-foreground">{t('fire.emptyGroupPageHint')}</p>
             {may && (
               <Button className="mt-5" variant="outline" onClick={onAdd}>
                 <Plus />
-                Add rule
+                {t('fire.addRule')}
               </Button>
             )}
           </div>
@@ -404,10 +409,11 @@ export function RuleGroupPage({
 }
 
 function Crumbs({ project, name }: { project: string; name: string }) {
+  const { t } = useTranslation()
   return (
-    <nav aria-label="Breadcrumb" className="mb-4 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+    <nav aria-label={t('nav.crumb')} className="mb-4 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
       <Link to="/projects/$project/firewall/settings" params={{ project }} search={openGroup(undefined)} className="font-medium hover:text-foreground">
-        Rule Settings
+        {t('fire.ruleSettings')}
       </Link>
       <ChevronRight className="size-3.5 shrink-0 text-subtle" />
       <span className="truncate font-medium text-foreground">{name}</span>

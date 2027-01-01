@@ -7,6 +7,9 @@
  * for; each keeps its own time limit.
  */
 
+import { localizeError } from '#/i18n/errors'
+import { type TFunction } from 'i18next'
+import { useTranslation } from 'react-i18next'
 import { useState, type ReactNode } from 'react'
 import { useQuery } from '#/lib/react-query'
 import { ChevronDown, Cloud, ExternalLink, Loader2 } from 'lucide-react'
@@ -19,10 +22,10 @@ import { Button } from '#/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '#/components/ui/popover'
 import { RoutingView, hasRouting, routingCount } from './routing-view'
 import { Copyable, Segmented, Tag, runtimeLabel } from './common'
-import { NextImagesView, NextMiddleware, NextOverview, NextRoutes, middlewareName, nextContents } from './next-build-view'
+import { NextImagesView, NextMiddleware, NextOverview, NextRoutes, deploymentSpan, middlewareName, nextContents } from './next-build-view'
 import { PanelSkeleton } from './skeletons'
 import type { NextBuild } from '#/lib/next'
-import { onServer, say } from '#/lib/place'
+import { onServer } from '#/lib/place'
 
 /** What the deployment's record adds that the Resources tab shows. */
 export type ResourcesRecord = { config: unknown; schedules?: DeploymentSchedule[] } | null
@@ -76,23 +79,23 @@ export function useNextBuild(d: Deployment) {
 }
 
 /** What the deployment holds, in a few words each: the Overview's summary links each to its section here. */
-export function contents(d: Deployment, record: ResourcesRecord, next?: NextBuild | null): { id: string; text: string }[] {
+export function contents(d: Deployment, record: ResourcesRecord, t: TFunction, next?: NextBuild | null): { id: string; text: string }[] {
   if (next) {
-    const out = nextContents(next)
-    if (d.staticFiles) out.push({ id: 'static', text: `${plural(d.staticFiles.files, 'static file')} · ${bytes(d.staticFiles.bytes)}` })
-    if (record?.schedules?.length) out.push({ id: 'crons', text: plural(record.schedules.length, 'cron job') })
+    const out = nextContents(next, t)
+    if (d.staticFiles) out.push({ id: 'static', text: `${t('deploy.staticFileCount', { count: d.staticFiles.files })} · ${bytes(d.staticFiles.bytes)}` })
+    if (record?.schedules?.length) out.push({ id: 'crons', text: t('deploy.cronCount', { count: record.schedules.length }) })
     return out
   }
   const o = d.outline
   const out: { id: string; text: string }[] = []
   const fns = functionRows(d).filter((r) => r.kind !== 'internal').length
-  if (fns) out.push({ id: 'functions', text: plural(fns, 'function') })
-  if (d.staticFiles) out.push({ id: 'static', text: `${plural(d.staticFiles.files, 'static file')} · ${bytes(d.staticFiles.bytes)}` })
-  if (o?.prerenders.length) out.push({ id: 'prerendered', text: plural(o.prerenders.length, 'prerendered page') })
-  if (o?.middleware.length) out.push({ id: 'middleware', text: 'Middleware' })
-  if (record?.schedules?.length) out.push({ id: 'crons', text: plural(record.schedules.length, 'cron job') })
-  if (o?.images) out.push({ id: 'images', text: 'Image optimization' })
-  if (hasRouting(record?.config, d.framework)) out.push({ id: 'routing', text: routingCount(record?.config) ? plural(routingCount(record?.config), 'routing rule') : 'Routing' })
+  if (fns) out.push({ id: 'functions', text: t('deploy.functionCount', { count: fns }) })
+  if (d.staticFiles) out.push({ id: 'static', text: `${t('deploy.staticFileCount', { count: d.staticFiles.files })} · ${bytes(d.staticFiles.bytes)}` })
+  if (o?.prerenders.length) out.push({ id: 'prerendered', text: t('deploy.prerenderedPageCount', { count: o.prerenders.length }) })
+  if (o?.middleware.length) out.push({ id: 'middleware', text: t('deploy.middleware') })
+  if (record?.schedules?.length) out.push({ id: 'crons', text: t('deploy.cronCount', { count: record.schedules.length }) })
+  if (o?.images) out.push({ id: 'images', text: t('deploy.imageOptimization') })
+  if (hasRouting(record?.config, d.framework)) out.push({ id: 'routing', text: routingCount(record?.config) ? t('deploy.routingRuleCount', { count: routingCount(record?.config) }) : t('nav.routing') })
   return out
 }
 
@@ -109,6 +112,7 @@ export function ResourcesTab({ d, record, focus }: { d: Deployment; record: Reso
  * files, cron jobs, routing, its config).
  */
 function NextResources({ d, b, record, focus }: { d: Deployment; b: NextBuild; record: ResourcesRecord; focus?: string }) {
+  const { t } = useTranslation()
   const schedules = record?.schedules ?? []
   const present = ['routes', 'next', !!b.middleware && 'middleware', !!b.images && 'images', !!d.staticFiles && 'static', schedules.length > 0 && 'crons', record?.config != null && 'config'].filter(
     (x): x is string => !!x,
@@ -119,39 +123,39 @@ function NextResources({ d, b, record, focus }: { d: Deployment; b: NextBuild; r
       <NextOverview d={d} b={b} section={(p) => <Section {...p} defaultOpen={opens(p.id)} />} />
       <Section
         id="routes"
-        title="Routes"
+        title={t('deploy.routes')}
         defaultOpen={opens('routes')}
         aside={<WhereItRuns d={d} />}
         right={
           <span className="text-xs text-muted-foreground">
-            {plural(b.routes.length, 'route')} · {d.memoryMb.toLocaleString('en-US')} MB{d.packageBytes ? ` · ${bytes(d.packageBytes)} package` : ''}
+            {t('deploy.routeCount', { count: b.routes.length })} · {d.memoryMb.toLocaleString('en-US')} MB{d.packageBytes ? ` · ${t('deploy.resourcePackageSize', { size: bytes(d.packageBytes) })}` : ''}
           </span>
         }
       >
         <NextRoutes d={d} b={b} />
       </Section>
       {b.middleware && (
-        <Section id="middleware" title={middlewareName(b)} defaultOpen={opens('middleware')} right={<span className="text-xs text-muted-foreground">Runs before the routes</span>}>
+        <Section id="middleware" title={middlewareName(b, t)} defaultOpen={opens('middleware')} right={<span className="text-xs text-muted-foreground">{t('deploy.runsBeforeRoutes')}</span>}>
           <NextMiddleware b={b} />
         </Section>
       )}
       {b.images && (
-        <Section id="images" title="Image optimization" defaultOpen={opens('images')} right={<span className="text-xs text-muted-foreground">{b.images.unoptimized ? 'Off' : plural(b.images.deviceSizes.length + b.images.imageSizes.length, 'width')}</span>}>
+        <Section id="images" title={t('deploy.imageOptimization')} defaultOpen={opens('images')} right={<span className="text-xs text-muted-foreground">{b.images.unoptimized ? t('deploy.off') : t('deploy.widthCount', { count: b.images.deviceSizes.length + b.images.imageSizes.length })}</span>}>
           <NextImagesView b={b} />
         </Section>
       )}
       {d.staticFiles && (
-        <Section id="static" title="Static assets" defaultOpen={opens('static')} right={<span className="tnum text-xs text-muted-foreground">{`${plural(d.staticFiles.files, 'file')} · ${bytes(d.staticFiles.bytes)}`}</span>}>
+        <Section id="static" title={t('deploy.staticAssets')} defaultOpen={opens('static')} right={<span className="tnum text-xs text-muted-foreground">{`${t('deploy.fileCount', { count: d.staticFiles.files })} · ${bytes(d.staticFiles.bytes)}`}</span>}>
           <StaticAssetsList d={d} />
         </Section>
       )}
       {schedules.length > 0 && (
-        <Section id="crons" title="Cron jobs" defaultOpen={opens('crons')} right={<span className="text-xs text-muted-foreground">{d.current ? 'Running: this is production' : 'Run while it is production'}</span>}>
+        <Section id="crons" title={t('deploy.cronJobs')} defaultOpen={opens('crons')} right={<span className="text-xs text-muted-foreground">{d.current ? t('deploy.runningCrons') : t('deploy.productionCrons')}</span>}>
           <Crons list={schedules} />
         </Section>
       )}
       {record?.config != null && (
-        <Section id="config" title="vercel.json" defaultOpen={opens('config')} right={<span className="text-xs text-muted-foreground">as deployed</span>}>
+        <Section id="config" title="vercel.json" defaultOpen={opens('config')} right={<span className="text-xs text-muted-foreground">{t('deploy.asDeployed')}</span>}>
           <pre className="scroll-thin max-h-80 overflow-auto bg-code px-5 py-4 font-mono text-xs leading-relaxed">{JSON.stringify(record.config, null, 2)}</pre>
         </Section>
       )}
@@ -161,6 +165,7 @@ function NextResources({ d, b, record, focus }: { d: Deployment; b: NextBuild; r
 
 /** Any other deployment's Resources, from its record's outline (and a Next.js one whose manifest can't be read). */
 function OutlineResources({ d, record, focus }: { d: Deployment; record: ResourcesRecord; focus?: string }) {
+  const { t } = useTranslation()
   const o = d.outline
   const rows = functionRows(d)
   const schedules = record?.schedules ?? []
@@ -181,12 +186,12 @@ function OutlineResources({ d, record, focus }: { d: Deployment; record: Resourc
       {rows.length > 0 && (
         <Section
           id="functions"
-          title={say('Functions', 'Pages and routes')}
+          title={t(onServer ? 'deploy.pagesAndRoutes' : 'deploy.functions')}
           defaultOpen={opens('functions')}
           aside={d.runtime === 'static' ? undefined : <WhereItRuns d={d} />}
           right={
             <span className="text-xs text-muted-foreground">
-              {d.runtime === 'static' ? '' : `${say('All in one function · ', 'All in one app · up to ')}${d.memoryMb.toLocaleString('en-US')} MB${d.packageBytes ? ` · ${bytes(d.packageBytes)} package` : ''}`}
+              {d.runtime === 'static' ? '' : `${t(onServer ? 'deploy.singleAppMemory' : 'deploy.singleFunctionMemory', { memory: d.memoryMb })}${d.packageBytes ? ` · ${t('deploy.resourcePackageSize', { size: bytes(d.packageBytes) })}` : ''}`}
             </span>
           }
         >
@@ -195,38 +200,38 @@ function OutlineResources({ d, record, focus }: { d: Deployment; record: Resourc
       )}
 
       {d.staticFiles && (
-        <Section id="static" title="Static assets" defaultOpen={opens('static')} right={<span className="tnum text-xs text-muted-foreground">{`${plural(d.staticFiles.files, 'file')} · ${bytes(d.staticFiles.bytes)}`}</span>}>
+        <Section id="static" title={t('deploy.staticAssets')} defaultOpen={opens('static')} right={<span className="tnum text-xs text-muted-foreground">{`${t('deploy.fileCount', { count: d.staticFiles.files })} · ${bytes(d.staticFiles.bytes)}`}</span>}>
           <StaticAssetsList d={d} />
         </Section>
       )}
 
       {o && o.prerenders.length > 0 && (
-        <Section id="prerendered" title="Prerendered pages" defaultOpen={opens('prerendered')} right={<span className="text-xs text-muted-foreground">{plural(o.prerenders.length, 'page')}</span>}>
+        <Section id="prerendered" title={t('deploy.prerenderedPages')} defaultOpen={opens('prerendered')} right={<span className="text-xs text-muted-foreground">{t('deploy.pageCount', { count: o.prerenders.length })}</span>}>
           <Prerendered list={o.prerenders} />
         </Section>
       )}
 
       {o && o.middleware.length > 0 && (
-        <Section id="middleware" title="Middleware" defaultOpen={opens('middleware')} right={<span className="text-xs text-muted-foreground">Runs before the routes</span>}>
+        <Section id="middleware" title={t('deploy.middleware')} defaultOpen={opens('middleware')} right={<span className="text-xs text-muted-foreground">{t('deploy.runsBeforeRoutes')}</span>}>
           <Middleware list={o.middleware} />
         </Section>
       )}
 
       {schedules.length > 0 && (
-        <Section id="crons" title="Cron jobs" defaultOpen={opens('crons')} right={<span className="text-xs text-muted-foreground">{d.current ? 'Running: this is production' : 'Run while it is production'}</span>}>
+        <Section id="crons" title={t('deploy.cronJobs')} defaultOpen={opens('crons')} right={<span className="text-xs text-muted-foreground">{d.current ? t('deploy.runningCrons') : t('deploy.productionCrons')}</span>}>
           <Crons list={schedules} />
         </Section>
       )}
 
       {o?.images && (
-        <Section id="images" title="Image optimization" defaultOpen={opens('images')} right={<span className="text-xs text-muted-foreground">{plural(o.images.sizes.length, 'width')}</span>}>
+        <Section id="images" title={t('deploy.imageOptimization')} defaultOpen={opens('images')} right={<span className="text-xs text-muted-foreground">{t('deploy.widthCount', { count: o.images.sizes.length })}</span>}>
           <div className="flex flex-col gap-3 px-5 py-4 md:flex-row md:items-center md:justify-between">
             <div className="flex flex-wrap gap-1.5">
               {o.images.sizes.map((w) => (
                 <Chip key={w}>{w}w</Chip>
               ))}
             </div>
-            <span className="text-xs text-muted-foreground">{o.images.formats.map(format).join(', ')}, whichever the browser takes. Each width is made once, then kept.</span>
+            <span className="text-xs text-muted-foreground">{t('deploy.imageFormatsHint', { formats: o.images.formats.map(format).join(', ') })}</span>
           </div>
         </Section>
       )}
@@ -234,16 +239,16 @@ function OutlineResources({ d, record, focus }: { d: Deployment; record: Resourc
       {hasRouting(record?.config, d.framework) && (
         <Section
           id="routing"
-          title="Routing"
+          title={t('nav.routing')}
           defaultOpen={opens('routing')}
-          right={<span className="text-xs text-muted-foreground">{routingCount(record?.config) ? plural(routingCount(record?.config), 'rule') : "The framework's routes"}</span>}
+          right={<span className="text-xs text-muted-foreground">{routingCount(record?.config) ? t('deploy.ruleCount', { count: routingCount(record?.config) }) : t('deploy.frameworkRoutes')}</span>}
         >
           <RoutingView config={record?.config} framework={d.framework} />
         </Section>
       )}
 
       {record?.config != null && (
-        <Section id="config" title="vercel.json" defaultOpen={opens('config')} right={<span className="text-xs text-muted-foreground">as deployed</span>}>
+        <Section id="config" title="vercel.json" defaultOpen={opens('config')} right={<span className="text-xs text-muted-foreground">{t('deploy.asDeployed')}</span>}>
           <pre className="scroll-thin max-h-80 overflow-auto bg-code px-5 py-4 font-mono text-xs leading-relaxed">{JSON.stringify(record.config, null, 2)}</pre>
         </Section>
       )}
@@ -302,7 +307,7 @@ function byPath(a: { path: string }, b: { path: string }) {
 /** The page a data path belongs to (`/cart/__data.json` → `/cart`). */
 const pageOf = (path: string) => (path.endsWith('__data.json') ? path.slice(0, -'__data.json'.length).replace(/(.)\/$/, '$1') : path.endsWith('.data') ? path.slice(0, -'.data'.length) : path)
 
-const KIND_LABEL: Record<Exclude<Kind, 'internal'>, string> = { page: 'Pages', api: 'API', data: 'Data' }
+const FUNCTION_KINDS = ['page', 'api', 'data'] as const
 const SHOWN = 40
 
 /**
@@ -311,19 +316,20 @@ const SHOWN = 40
  * otherwise speak of functions, not of AWS.
  */
 function WhereItRuns({ d }: { d: Deployment }) {
+  const { t } = useTranslation()
   const name = `forkrail-app-${d.project}`
   const versions = Object.entries(d.versions)
   if (onServer) return null
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon-sm" className="text-subtle hover:text-foreground" aria-label="Where it runs in AWS" title="Where it runs in AWS">
+        <Button variant="ghost" size="icon-sm" className="text-subtle hover:text-foreground" aria-label={t('deploy.whereItRuns')} title={t('deploy.whereItRuns')}>
           <Cloud />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 p-0 text-sm">
         <div className="border-b px-4 py-3">
-          <p className="text-xs text-muted-foreground">Lambda function in your AWS account</p>
+          <p className="text-xs text-muted-foreground">{t('deploy.awsLambda')}</p>
           <Copyable text={name} className="mt-1 max-w-full text-foreground" />
         </div>
         {versions.length ? (
@@ -331,21 +337,21 @@ function WhereItRuns({ d }: { d: Deployment }) {
             {versions.map(([region, v]) => (
               <li key={region} className="flex items-center gap-3 px-4 py-2">
                 <span className="font-mono text-xs">{region}</span>
-                <span className="tnum text-xs text-muted-foreground">version {v}</span>
+                <span className="tnum text-xs text-muted-foreground">{t('deploy.awsVersion', { version: v })}</span>
                 <a
                   href={`https://${region}.console.aws.amazon.com/lambda/home?region=${region}#/functions/${name}/versions/${v}?tab=monitoring`}
                   target="_blank"
                   rel="noreferrer"
                   className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
                 >
-                  Console
+                  {t('deploy.console')}
                   <ExternalLink className="size-3" />
                 </a>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="px-4 py-3 text-xs text-muted-foreground">No version published.</p>
+          <p className="px-4 py-3 text-xs text-muted-foreground">{t('deploy.noPublishedVersion')}</p>
         )}
       </PopoverContent>
     </Popover>
@@ -353,11 +359,12 @@ function WhereItRuns({ d }: { d: Deployment }) {
 }
 
 function FunctionsList({ d, rows }: { d: Deployment; rows: FnRow[] }) {
+  const { t } = useTranslation()
   const [kind, setKind] = useState<'all' | Exclude<Kind, 'internal'>>('all')
   const [all, setAll] = useState(false)
   const counts = { page: 0, api: 0, data: 0 }
   for (const r of rows) if (r.kind !== 'internal') counts[r.kind]++
-  const kinds = (Object.keys(KIND_LABEL) as Exclude<Kind, 'internal'>[]).filter((k) => counts[k] > 0)
+  const kinds = FUNCTION_KINDS.filter((k) => counts[k] > 0)
   const chosen = kind === 'all' ? rows : rows.filter((r) => r.kind === kind)
   const shown = all ? chosen : chosen.slice(0, SHOWN)
   const regions = onServer ? [] : Object.keys(d.versions)
@@ -366,15 +373,15 @@ function FunctionsList({ d, rows }: { d: Deployment; rows: FnRow[] }) {
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4 pb-3">
         {kinds.length > 1 ? (
           <Segmented
-            label={say('Which functions', 'Which routes')}
+            label={t(onServer ? 'deploy.whichRoutes' : 'deploy.whichFunctions')}
             value={kind}
             onChange={setKind}
-            options={[{ value: 'all' as const, label: 'All', count: rows.length }, ...kinds.map((k) => ({ value: k, label: KIND_LABEL[k], count: counts[k] }))]}
+            options={[{ value: 'all' as const, label: t('projects.all'), count: rows.length }, ...kinds.map((k) => ({ value: k, label: t('deploy.functionKind_' + k), count: counts[k] }))]}
           />
         ) : (
-          <span className="text-sm text-muted-foreground">{plural(rows.length, 'path')}</span>
+          <span className="text-sm text-muted-foreground">{t('deploy.pathCount', { count: rows.length })}</span>
         )}
-        {rows.length > 1 && <span className="text-xs text-muted-foreground">Each keeps its own time limit</span>}
+        {rows.length > 1 && <span className="text-xs text-muted-foreground">{t('deploy.ownTimeLimits')}</span>}
       </div>
       <ul className="border-t">
         {shown.map((r) => (
@@ -383,17 +390,17 @@ function FunctionsList({ d, rows }: { d: Deployment; rows: FnRow[] }) {
               <span className="truncate font-mono text-[13px] text-foreground" title={r.path}>
                 {r.path}
               </span>
-              {r.kind === 'data' && <Tag className="h-5 px-1.5 text-2xs" title="The page's data, asked for when a visitor moves to the page">data</Tag>}
+              {r.kind === 'data' && <Tag className="h-5 px-1.5 text-2xs" title={t('deploy.dataPathHint')}>{t('deploy.dataBadge')}</Tag>}
               {r.kind === 'internal' &&
                 (rows.length === 1 ? (
-                  <Tag className="h-5 px-1.5 text-2xs" title="The app's one server: every request its files don't answer">every path</Tag>
+                  <Tag className="h-5 px-1.5 text-2xs" title={t('deploy.appEveryPathHint')}>{t('deploy.everyPathBadge')}</Tag>
                 ) : (
-                  <Tag className="h-5 px-1.5 text-2xs" title="No path of its own: the deployment's routes send requests to it">shared</Tag>
+                  <Tag className="h-5 px-1.5 text-2xs" title={t('deploy.sharedRouteHint')}>{t('deploy.sharedBadge')}</Tag>
                 ))}
               {r.note && <span className="hidden truncate font-mono text-xs text-subtle sm:inline">{r.note}</span>}
             </span>
             <span className="hidden w-24 shrink-0 text-right text-xs text-muted-foreground sm:block">{runtimeWords(r.runtime)}</span>
-            <span className="tnum w-14 shrink-0 text-right text-xs text-muted-foreground" title={`Stopped after ${r.maxDurationS} s`}>
+            <span className="tnum w-14 shrink-0 text-right text-xs text-muted-foreground" title={t('deploy.durationLimit', { seconds: r.maxDurationS })}>
               ≤{r.maxDurationS}s
             </span>
             {regions.length > 0 && (
@@ -409,7 +416,7 @@ function FunctionsList({ d, rows }: { d: Deployment; rows: FnRow[] }) {
       {chosen.length > SHOWN && (
         <div className="border-t px-5 py-2.5">
           <Button variant="ghost" size="sm" onClick={() => setAll((x) => !x)}>
-            {all ? 'Show fewer' : `Show all ${chosen.length.toLocaleString('en-US')}`}
+            {all ? t('deploy.showFewer') : t('deploy.showAllCount', { count: chosen.length })}
           </Button>
         </div>
       )}
@@ -432,13 +439,13 @@ function runtimeWords(runtime: string) {
 /* ── static files ────────────────────────────────────────────── */
 
 type FileKind = 'html' | 'js' | 'css' | 'image' | 'font' | 'other'
-const FILE_KINDS: { value: FileKind; label: string }[] = [
+const FILE_KINDS: { value: FileKind; label: string; translated?: boolean }[] = [
   { value: 'html', label: 'HTML' },
   { value: 'js', label: 'JS' },
   { value: 'css', label: 'CSS' },
-  { value: 'image', label: 'Images' },
-  { value: 'font', label: 'Fonts' },
-  { value: 'other', label: 'Other' },
+  { value: 'image', label: 'deploy.images', translated: true },
+  { value: 'font', label: 'deploy.fonts', translated: true },
+  { value: 'other', label: 'deploy.other', translated: true },
 ]
 
 function fileKind(type: string, path: string): FileKind {
@@ -452,18 +459,19 @@ function fileKind(type: string, path: string): FileKind {
 }
 
 function StaticAssetsList({ d }: { d: Deployment }) {
+  const { t, i18n } = useTranslation()
   const list = useQuery(q.staticAssets(d.project, d.id))
   const [kind, setKind] = useState<'all' | FileKind>('all')
   const [all, setAll] = useState(false)
   if (list.isPending) {
     return (
       <p className="flex items-center gap-2 px-5 py-6 text-sm text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" /> Reading the deployment's files…
+        <Loader2 className="size-4 animate-spin" /> {t('deploy.readingDeploymentFiles')}
       </p>
     )
   }
-  if (list.isError) return <p className="px-5 py-6 text-sm text-error">{list.error.message}</p>
-  if (!list.data) return <p className="px-5 py-6 text-sm text-muted-foreground">The list of files isn't kept for this deployment.</p>
+  if (list.isError) return <p className="px-5 py-6 text-sm text-error">{localizeError(list.error.message, i18n.language)}</p>
+  if (!list.data) return <p className="px-5 py-6 text-sm text-muted-foreground">{t('deploy.filesNotKept')}</p>
   const files = list.data.list.map((f) => ({ ...f, kind: fileKind(f.type, f.path) }))
   const counts = new Map<FileKind, number>()
   for (const f of files) counts.set(f.kind, (counts.get(f.kind) ?? 0) + 1)
@@ -473,13 +481,13 @@ function StaticAssetsList({ d }: { d: Deployment }) {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4 pb-3">
         <Segmented
-          label="Which files"
+          label={t('deploy.whichFiles')}
           value={kind}
           onChange={setKind}
           className="max-w-full overflow-x-auto"
-          options={[{ value: 'all' as const, label: 'All', count: list.data.files }, ...FILE_KINDS.filter((k) => counts.get(k.value)).map((k) => ({ ...k, count: counts.get(k.value) }))]}
+          options={[{ value: 'all' as const, label: t('projects.all'), count: list.data.files }, ...FILE_KINDS.filter((k) => counts.get(k.value)).map((k) => ({ value: k.value, label: k.translated ? t(k.label) : k.label, count: counts.get(k.value) }))]}
         />
-        <span className="text-xs text-muted-foreground">{say('Served by the routers, never by the function', 'Served by the router, without running the app')}</span>
+        <span className="text-xs text-muted-foreground">{t(onServer ? 'deploy.staticServerHint' : 'deploy.staticCloudHint')}</span>
       </div>
       <ul className="border-t">
         {shown.map((f) => (
@@ -495,12 +503,12 @@ function StaticAssetsList({ d }: { d: Deployment }) {
         <div className="flex flex-wrap items-center justify-between gap-2 border-t px-5 py-2.5">
           {chosen.length > SHOWN ? (
             <Button variant="ghost" size="sm" onClick={() => setAll((x) => !x)}>
-              {all ? 'Show fewer' : `Show all ${chosen.length.toLocaleString('en-US')}`}
+              {all ? t('deploy.showFewer') : t('deploy.showAllCount', { count: chosen.length })}
             </Button>
           ) : (
             <span />
           )}
-          {list.data.files > files.length && <span className="text-xs text-muted-foreground">The first {files.length.toLocaleString('en-US')} by path</span>}
+          {list.data.files > files.length && <span className="text-xs text-muted-foreground">{t('deploy.firstFilesByPath', { count: files.length })}</span>}
         </div>
       )}
     </div>
@@ -510,17 +518,18 @@ function StaticAssetsList({ d }: { d: Deployment }) {
 /* ── prerendered pages, middleware, cron jobs ────────────────── */
 
 function Prerendered({ list }: { list: DeploymentOutline['prerenders'] }) {
+  const { t } = useTranslation()
   return (
     <div>
-      <p className="px-5 pt-3 pb-2 text-xs text-muted-foreground">Kept by the {say('routers', 'router')} and served at once; made again in the background once stale.</p>
+      <p className="px-5 pt-3 pb-2 text-xs text-muted-foreground">{t('deploy.prerenderedCacheHint', { router: t(onServer ? 'deploy.routerInSentence' : 'deploy.routersInSentence') })}</p>
       <ul className="border-t">
         {list.map((p) => (
           <li key={p.path} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-5 py-2 last:border-b-0">
             <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-foreground" title={p.path}>
               {p.path}
             </span>
-            <span className="text-xs text-muted-foreground">{queryWords(p.allowQuery)}</span>
-            <span className="w-36 shrink-0 text-right text-xs text-foreground">{p.expirationS != null ? `Fresh for ${freshFor(p.expirationS)}` : 'Until revalidated'}</span>
+            <span className="text-xs text-muted-foreground">{queryWords(p.allowQuery, t)}</span>
+            <span className="w-36 shrink-0 text-right text-xs text-foreground">{p.expirationS != null ? t('deploy.freshFor', { duration: deploymentSpan(p.expirationS, t) }) : t('deploy.untilRevalidated')}</span>
           </li>
         ))}
       </ul>
@@ -529,6 +538,7 @@ function Prerendered({ list }: { list: DeploymentOutline['prerenders'] }) {
 }
 
 function Middleware({ list }: { list: DeploymentOutline['middleware'] }) {
+  const { t } = useTranslation()
   return (
     <ul>
       {list.map((m) => (
@@ -536,10 +546,10 @@ function Middleware({ list }: { list: DeploymentOutline['middleware'] }) {
           <div className="min-w-0">
             <p className="font-mono text-[13px] text-foreground">{m.entry ?? m.function}</p>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              {m.entry ? "The project's own" : "The framework's"} · {m.edge ? 'written for Edge, run on Node.js' : 'Node.js'}
+              {m.entry ? t('deploy.middlewareOwn') : t('deploy.middlewareFramework')} · {m.edge ? t('deploy.edgeOnNode') : 'Node.js'}
             </p>
           </div>
-          <div className="flex min-w-0 flex-wrap gap-1.5 md:max-w-[55%] md:justify-end">{m.matcher ? m.matcher.map((x) => <Chip key={x}>{x}</Chip>) : <Tag>Every path</Tag>}</div>
+          <div className="flex min-w-0 flex-wrap gap-1.5 md:max-w-[55%] md:justify-end">{m.matcher ? m.matcher.map((x) => <Chip key={x}>{x}</Chip>) : <Tag>{t('deploy.everyPath')}</Tag>}</div>
         </li>
       ))}
     </ul>
@@ -547,6 +557,7 @@ function Middleware({ list }: { list: DeploymentOutline['middleware'] }) {
 }
 
 function Crons({ list }: { list: DeploymentSchedule[] }) {
+  const { t } = useTranslation()
   return (
     <ul>
       {list.map((s) => (
@@ -557,9 +568,7 @@ function Crons({ list }: { list: DeploymentSchedule[] }) {
             {s.name && <span className="truncate text-xs text-muted-foreground">{s.name}</span>}
           </span>
           <span className="text-xs text-foreground">
-            {cronWords(s.expression)}
-            {/* A time of day is in the schedule's zone; an interval is the same in any. */}
-            {/ at |^\d/.test(cronWords(s.expression)) ? (s.timezone && s.timezone !== 'UTC' ? ` (${s.timezone})` : ' UTC') : ''}
+            {cronWords(s.expression, t, s.timezone)}
           </span>
           <code className="w-28 shrink-0 text-right font-mono text-xs text-muted-foreground">{s.expression}</code>
         </li>
@@ -569,22 +578,22 @@ function Crons({ list }: { list: DeploymentSchedule[] }) {
 }
 
 /** The common shapes of a cron expression in words; anything else as written. */
-export function cronWords(expression: string) {
+export function cronWords(expression: string, t: TFunction, timezone?: string) {
   const f = expression.trim().split(/\s+/)
   if (f.length !== 5) return expression
   const [min, hour, dom, mon, dow] = f
   const num = (x: string) => /^\d+$/.test(x)
   const at = () => `${hour.padStart(2, '0')}:${min.padStart(2, '0')}`
-  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
   if (dom !== '*' || mon !== '*') return expression
-  if (min === '*' && hour === '*' && dow === '*') return 'Every minute'
+  if (min === '*' && hour === '*' && dow === '*') return t('deploy.cronEveryMinute')
   const every = /^\*\/(\d+)$/.exec(min)
-  if (every && hour === '*' && dow === '*') return `Every ${every[1]} minutes`
-  if (num(min) && hour === '*' && dow === '*') return min === '0' ? 'Every hour' : `Every hour at minute ${min}`
+  if (every && hour === '*' && dow === '*') return t('deploy.cronEveryMinutes', { count: Number(every[1]) })
+  const zone = timezone && timezone !== 'UTC' ? ` (${timezone})` : ' UTC'
+  if (num(min) && hour === '*' && dow === '*') return min === '0' ? t('deploy.cronEveryHour') : t('deploy.cronHourlyAt', { minute: min }) + zone
   if (num(min) && num(hour)) {
-    if (dow === '*') return `Every day at ${at()}`
-    if (dow === '1-5') return `Weekdays at ${at()}`
-    if (num(dow) && +dow <= 7) return `${DAYS[+dow % 7]}s at ${at()}`
+    if (dow === '*') return t('deploy.cronDailyAt', { time: at() }) + zone
+    if (dow === '1-5') return t('deploy.cronWeekdaysAt', { time: at() }) + zone
+    if (num(dow) && +dow <= 7) return t('deploy.cronDay' + (+dow % 7), { time: at() }) + zone
   }
   return expression
 }
@@ -595,23 +604,12 @@ function Chip({ children }: { children: ReactNode }) {
   return <span className="inline-flex h-6 items-center rounded-md bg-muted px-2 font-mono text-2xs text-foreground">{children}</span>
 }
 
-const plural = (n: number, one: string) => `${n.toLocaleString('en-US')} ${one}${n === 1 ? '' : 's'}`
-
 const format = (mime: string) => ({ 'image/avif': 'AVIF', 'image/webp': 'WebP', 'image/png': 'PNG', 'image/jpeg': 'JPEG' })[mime] ?? mime
 
-/** 60 → "60 s", 3600 → "1 hour", 86400 → "1 day". */
-function freshFor(s: number) {
-  const unit = (n: number, u: string) => `${n} ${u}${n === 1 ? '' : 's'}`
-  if (s >= 86_400 && s % 86_400 === 0) return unit(s / 86_400, 'day')
-  if (s >= 3_600 && s % 3_600 === 0) return unit(s / 3_600, 'hour')
-  if (s >= 60 && s % 60 === 0) return unit(s / 60, 'minute')
-  return `${s} s`
-}
-
 /** Which query parameters make pages apart. */
-function queryWords(allow: string[] | null) {
-  if (allow === null) return 'A page for every query'
+function queryWords(allow: string[] | null, t: TFunction) {
+  if (allow === null) return t('deploy.pagePerQuery')
   const own = allow.filter((k) => !k.startsWith('__') && !k.startsWith('x_'))
-  if (!own.length) return 'One page whatever the query'
-  return `A page per ${own.map((k) => `?${k}`).join(', ')}`
+  if (!own.length) return t('deploy.pageRegardlessOfQuery')
+  return t('deploy.pagePerQueryParam', { params: own.map((k) => `?${k}`).join(', ') })
 }

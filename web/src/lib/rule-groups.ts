@@ -14,6 +14,7 @@
  * The sample data applies them here too ({@link applyGroupChange}).
  */
 
+import type { TFunction } from 'i18next'
 import type { FwChange, FwConfig, FwRule } from './firewall.ts'
 
 export type FwRuleGroup = { id: string; name: string; description?: string }
@@ -71,18 +72,18 @@ export function moveTarget(items: RuleItem[], at: number, dir: -1 | 1): number |
 }
 
 /** A group's name, checked as the control function checks it. */
-export function groupNameProblem(name: string, others: FwRuleGroup[], self?: string): string | null {
+export function groupNameProblem(name: string, others: FwRuleGroup[], self?: string, t?: TFunction): string | null {
   const n = name.trim()
-  if (!n) return 'Give it a name.'
-  if (n.length > MAX_GROUP_NAME) return `At most ${MAX_GROUP_NAME} characters.`
-  if (others.some((g) => g.id !== self && g.name.trim().toLowerCase() === n.toLowerCase())) return 'Another group has that name.'
+  if (!n) return t?.('fire.validationGroupName') ?? 'Give it a name.'
+  if (n.length > MAX_GROUP_NAME) return t?.('fire.validationGroupNameLength', { max: MAX_GROUP_NAME }) ?? `At most ${MAX_GROUP_NAME} characters.`
+  if (others.some((g) => g.id !== self && g.name.trim().toLowerCase() === n.toLowerCase())) return t?.('fire.validationGroupNameDuplicate') ?? 'Another group has that name.'
   return null
 }
 
 /** A rule's move between groups in a draft's list, in words: "Put in Bots", "Taken out of Bots". */
-export function groupMoveText(g: NonNullable<FwChange['group']>) {
-  if (g.from && g.to) return `Moved from ${g.from} to ${g.to}`
-  return g.to ? `Put in ${g.to}` : `Taken out of ${g.from}`
+export function groupMoveText(g: NonNullable<FwChange['group']>, t?: TFunction) {
+  if (g.from && g.to) return t?.('fire.groupMovedBetween', { from: g.from, to: g.to }) ?? `Moved from ${g.from} to ${g.to}`
+  return g.to ? (t?.('fire.groupMovedIn', { name: g.to }) ?? `Put in ${g.to}`) : (t?.('fire.groupMovedOut', { name: g.from }) ?? `Taken out of ${g.from}`)
 }
 
 /* ── the sample data's control function (src/server/firewall-sample.ts) ── */

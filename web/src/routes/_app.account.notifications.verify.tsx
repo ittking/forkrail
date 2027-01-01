@@ -1,3 +1,6 @@
+import { Trans, useTranslation } from 'react-i18next'
+import { localizeError } from '#/i18n/errors'
+import { accountHead } from './_app.account'
 import { useEffect } from 'react'
 import { Link, createFileRoute, useHydrated } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '#/lib/react-query'
@@ -14,17 +17,18 @@ import { verifyNotifyEmail } from '#/lib/api'
  */
 export const Route = createFileRoute('/_app/account/notifications/verify')({
   validateSearch: (search: Record<string, unknown>): { token?: string } => (typeof search.token === 'string' ? { token: search.token.slice(0, 200) } : {}),
-  head: () => ({ meta: [{ title: 'Verify your email – forkrail' }] }),
+  head: ({ matches }) => accountHead(matches, 'verifyEmail'),
   component: VerifyEmail,
 })
 
 const WHY = {
-  none: "No address is waiting to be verified for this account. If you asked for it signed in as someone else, sign in as them and open the link again.",
-  expired: 'This link is more than 24 hours old. Send a new one from your notification settings.',
-  wrong: "This isn't the newest link sent to you: open the latest email, or send a new one.",
-}
+  none: 'account.verifyReason_none',
+  expired: 'account.verifyReason_expired',
+  wrong: 'account.verifyReason_wrong',
+} as const
 
 function VerifyEmail() {
+  const { t, i18n } = useTranslation()
   const { token } = Route.useSearch()
   const hydrated = useHydrated()
   const client = useQueryClient()
@@ -44,28 +48,28 @@ function VerifyEmail() {
 
   const back = (
     <Button asChild size="sm" variant="outline">
-      <Link to="/account/notifications">Notification settings</Link>
+      <Link to="/account/notifications">{t('home.notifySettings')}</Link>
     </Button>
   )
 
-  if (!token) return <SettingCard title="Verify your email" description="This link has no token: open the one in the email exactly as it came." action={back} />
-  if (result.error) return <SettingCard title="Verify your email" description={`It couldn't be checked: ${(result.error as Error).message}`} action={back} />
+  if (!token) return <SettingCard title={t('account.verifyEmail')} description={t('account.verifyNoToken')} action={back} />
+  if (result.error) return <SettingCard title={t('account.verifyEmail')} description={t('account.verifyError', { error: localizeError((result.error as Error).message, i18n.language) })} action={back} />
   if (!result.data) {
     return (
-      <SettingCard title="Verify your email">
+      <SettingCard title={t('account.verifyEmail')}>
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="size-4 animate-spin" />
-          Checking the link…
+          {t('account.verifyChecking')}
         </p>
       </SettingCard>
     )
   }
   const r = result.data
   return (
-    <SettingCard title={r.ok ? 'Email verified' : 'This link didn’t verify anything'} action={back}>
+    <SettingCard title={r.ok ? t('account.verifySuccess') : t('account.verifyFailure')} action={back}>
       <p className="flex items-start gap-2.5 text-sm">
         {r.ok ? <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" /> : <CircleX className="mt-0.5 size-4 shrink-0 text-error" />}
-        <span>{r.ok ? <>Your email notifications go to <span className="font-medium">{r.email}</span> from now on.</> : WHY[r.reason]}</span>
+        <span>{r.ok ? <Trans t={t} i18nKey="account.verifyEmailGoesTo" values={{ email: r.email }} components={{ address: <span className="font-medium" /> }} /> : t(WHY[r.reason])}</span>
       </p>
     </SettingCard>
   )

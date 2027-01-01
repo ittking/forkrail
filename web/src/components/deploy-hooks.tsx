@@ -5,7 +5,9 @@
  * file, so it draws without it. A new hook's address is shown once.
  */
 
-import { useState } from 'react'
+import { localizeError } from '#/i18n/errors'
+import { Trans, useTranslation } from 'react-i18next'
+import { useId, useState } from 'react'
 import { useQuery, useQueryClient } from '#/lib/react-query'
 import { Ellipsis, GitBranch, Loader2, Webhook } from 'lucide-react'
 import { toast } from 'sonner'
@@ -29,6 +31,7 @@ import { changesProjects, membersOnly, useRole } from '#/lib/roles'
 const Code = ({ children }: { children: string }) => <code className="rounded-md bg-muted px-1 py-0.5 font-mono text-xs text-foreground">{children}</code>
 
 export function DeployHooksCard({ project, productionBranch }: { project: string; productionBranch: string | null }) {
+  const { t, i18n } = useTranslation()
   const client = useQueryClient()
   const role = useRole()
   const may = changesProjects(role)
@@ -47,7 +50,10 @@ export function DeployHooksCard({ project, productionBranch }: { project: string
   const full = (hooks?.hooks.length ?? 0) >= MAX_DEPLOY_HOOKS
   const cleanName = name.trim()
   const cleanBranch = branch.trim()
-  const ready = connected && !full && !!cleanName && cleanName.length <= 100 && validBranch(cleanBranch)
+  const branchErrorId = useId()
+  const branchValid = validBranch(cleanBranch)
+  const branchInvalid = !!cleanBranch && !branchValid
+  const ready = connected && !full && !!cleanName && cleanName.length <= 100 && branchValid
 
   const create = async () => {
     if (!ready) return
@@ -55,7 +61,7 @@ export function DeployHooksCard({ project, productionBranch }: { project: string
     try {
       const r = await deployHooksOp({ data: { op: 'create', project, name: cleanName, branch: cleanBranch } })
       if (!r.ok) {
-        toast.error('No deploy hook made', { description: r.error, duration: 15_000 })
+        toast.error(t('deploy.hookCreateFailed'), { description: localizeError(r.error, i18n.language), duration: 15_000 })
         return
       }
       const result = r.result as { url: string }
@@ -64,7 +70,7 @@ export function DeployHooksCard({ project, productionBranch }: { project: string
       setName('')
       await client.invalidateQueries({ queryKey: ['deploy-hooks', project] })
     } catch (e) {
-      toast.error('No deploy hook made', { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('deploy.hookCreateFailed'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
     } finally {
       setCreating(false)
     }
@@ -74,37 +80,36 @@ export function DeployHooksCard({ project, productionBranch }: { project: string
     try {
       const r = await deployHooksOp({ data: { op: 'remove', project, id: hook.id } })
       if (!r.ok) {
-        toast.error(`${hook.name} wasn't removed`, { description: r.error, duration: 15_000 })
+        toast.error(t('deploy.hookRemoveFailed', { name: hook.name }), { description: localizeError(r.error, i18n.language), duration: 15_000 })
         return false
       }
       await client.invalidateQueries({ queryKey: ['deploy-hooks', project] })
-      toast.success(`${hook.name} is removed`, { description: 'Its URL deploys nothing from now on.' })
+      toast.success(t('deploy.hookRemoved', { name: hook.name }), { description: t('deploy.hookRemovedHint') })
     } catch (e) {
-      toast.error(`${hook.name} wasn't removed`, { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('deploy.hookRemoveFailed', { name: hook.name }), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
       return false
     }
   }
 
   return (
     <SettingCard
-      title="Deploy Hooks"
+      title={t('deploy.deployHooks')}
       description={
         <>
-          A deploy hook is a secret URL that builds the newest commit of a branch when it's called with GET or POST: for a CMS that publishes, a cron service or a script. Anyone holding the URL can
-          deploy, so keep it like a password. It's shown once, when it's made.
+          {t('deploy.hookDescription')}
         </>
       }
       hint={
         !may ? (
-          membersOnly(role, 'making or removing a deploy hook')
+          membersOnly(role, t('deploy.manageHookAction'), t)
         ) : (
           <>
-            Add <Code>?buildCache=false</Code> to build without the build cache. A project's hooks start {DEPLOY_HOOK_HOURLY} deployments an hour at most; up to {MAX_DEPLOY_HOOKS} hooks.
+            <Trans t={t} i18nKey="deploy.hookLimits" values={{ hourly: DEPLOY_HOOK_HOURLY, max: MAX_DEPLOY_HOOKS }} components={{ arg: <Code>{""}</Code> }} />
           </>
         )
       }
     >
-      {!connected && !isPending && <p className="mb-4 max-w-2xl text-sm text-muted-foreground">Connect a Git repository above first: a hook builds a branch of it.</p>}
+      {!connected && !isPending && <p className="mb-4 max-w-2xl text-sm text-muted-foreground">{t('deploy.hooksConnectGit')}</p>}
       {may && (
         <form
           className="flex max-w-2xl flex-wrap items-center gap-2"
@@ -116,9 +121,9 @@ export function DeployHooksCard({ project, productionBranch }: { project: string
           <Input
             value={name}
             onChange={(e) => setName(e.target.value.slice(0, 100))}
-            placeholder="Name, e.g. Sanity"
+            placeholder={t('deploy.hookNamePlaceholder')}
             className="min-w-0 flex-1 basis-40"
-            aria-label="Hook name"
+            aria-label={t('deploy.hookName')}
             disabled={!connected || creating}
             autoComplete="off"
           />
@@ -131,8 +136,9 @@ export function DeployHooksCard({ project, productionBranch }: { project: string
               onChange={(e) => setBranch(e.target.value)}
               placeholder={productionBranch ?? 'main'}
               className="font-mono text-xs"
-              aria-label="Branch"
-              aria-invalid={!!cleanBranch && !validBranch(cleanBranch)}
+              aria-label={t('deploy.branch')}
+              aria-invalid={branchInvalid}
+              aria-describedby={branchInvalid ? branchErrorId : undefined}
               disabled={!connected || creating}
               autoComplete="off"
               spellCheck={false}
@@ -140,15 +146,16 @@ export function DeployHooksCard({ project, productionBranch }: { project: string
           </InputGroup>
           <Button type="submit" size="sm" disabled={!ready || creating}>
             {creating && <Loader2 className="animate-spin" />}
-            Create hook
+            {t('deploy.createHook')}
           </Button>
+          {branchInvalid && <p id={branchErrorId} className="basis-full text-xs text-error">{t('deploy.invalidBranch')}</p>}
         </form>
       )}
-      {may && connected && full && <p className="mt-2 text-xs text-muted-foreground">This project has {MAX_DEPLOY_HOOKS} hooks, the most it can have: remove one to make another.</p>}
+      {may && connected && full && <p className="mt-2 text-xs text-muted-foreground">{t('deploy.hookLimitReached', { limit: MAX_DEPLOY_HOOKS })}</p>}
 
       <div className={may ? 'mt-4' : undefined}>
         {error ? (
-          <p className="text-sm text-error">The hooks couldn't be read: {(error as Error).message}</p>
+          <p className="text-sm text-error">{t('deploy.hookReadFailed', { error: localizeError((error as Error).message, i18n.language) })}</p>
         ) : isPending ? (
           <div className="max-w-2xl divide-y rounded-xl border">
             {['w-32', 'w-24'].map((w) => (
@@ -171,22 +178,27 @@ export function DeployHooksCard({ project, productionBranch }: { project: string
                       <GitBranch className="size-3 shrink-0" />
                       <span className="truncate font-mono">{h.branch}</span>
                     </span>
-                    <span title={h.createdAt ? dateTime(h.createdAt) : undefined}>
-                      · made {h.createdAt ? ago(h.createdAt, now) : ''}
-                      {h.createdBy ? ` by ${h.createdBy}` : ''}
+                    <span title={h.createdAt ? dateTime(h.createdAt, i18n.language) : undefined}>
+                      · {h.createdAt
+                        ? h.createdBy
+                          ? t('deploy.hookCreatedAtBy', { when: ago(h.createdAt, now, i18n.language), name: h.createdBy })
+                          : t('deploy.hookCreatedAt', { when: ago(h.createdAt, now, i18n.language) })
+                        : h.createdBy
+                          ? t('deploy.hookCreatedBy', { name: h.createdBy })
+                          : t('deploy.hookCreated')}
                     </span>
                   </p>
                 </div>
                 {may && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`Actions for ${h.name}`}>
+                      <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={t('deploy.actionsFor', { name: h.name })}>
                         <Ellipsis />
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-40">
                       <DropdownMenuItem variant="destructive" onSelect={() => setRemoving(h)}>
-                        Remove
+                        {t('deploy.remove')}
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -195,35 +207,35 @@ export function DeployHooksCard({ project, productionBranch }: { project: string
             ))}
           </ul>
         ) : (
-          connected && <p className="max-w-2xl rounded-xl border border-dashed px-4 py-5 text-center text-sm text-muted-foreground">No deploy hooks yet.</p>
+          connected && <p className="max-w-2xl rounded-xl border border-dashed px-4 py-5 text-center text-sm text-muted-foreground">{t('deploy.noHooks')}</p>
         )}
       </div>
 
       <Dialog open={showMade} onOpenChange={setShowMade}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>{made?.name}: your deploy hook</DialogTitle>
-            <DialogDescription>Copy it now: it isn't shown again. Calling it with GET or POST builds the newest commit of {made?.branch}.</DialogDescription>
+            <DialogTitle>{t('deploy.hookCreatedTitle', { name: made?.name ?? '' })}</DialogTitle>
+            <DialogDescription>{t('deploy.hookCreatedDescription', { branch: made?.branch ?? '' })}</DialogDescription>
           </DialogHeader>
           <code className="block rounded-lg border bg-muted/40 px-3 py-2.5 font-mono text-xs break-all">{made?.url}</code>
           <p className="text-xs text-muted-foreground">
-            <Code>curl -X POST "&lt;URL&gt;"</Code> answers with the new deployment's id. Add <Code>?buildCache=false</Code> to build without the cache.
+            <Trans t={t} i18nKey="deploy.hookCurl" values={{ example: 'curl -X POST "<URL>"' }} components={{ command: <Code>{""}</Code>, arg: <Code>{""}</Code> }} />
           </p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowMade(false)}>
-              Done
+              {t('deploy.done')}
             </Button>
-            <CopyLink load={async () => made?.url ?? ''} label="Copy URL" />
+            <CopyLink load={async () => made?.url ?? ''} label={t('deploy.copyUrl')} />
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {removing && (
         <ConfirmDialog
-          title={`Remove ${removing.name}?`}
-          description={`Its URL stops deploying at once. Anything that calls it (a CMS, a cron job) gets 404 from now on.`}
-          label="Remove"
-          busy="Removing…"
+          title={t('deploy.removeHookTitle', { name: removing.name })}
+          description={t('deploy.removeHookDescription')}
+          label={t('deploy.remove')}
+          busy={t('deploy.removing')}
           destructive
           onConfirm={() => remove(removing)}
           onClose={() => setRemoving(null)}

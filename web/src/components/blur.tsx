@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery } from '#/lib/react-query'
@@ -348,9 +349,11 @@ export function previewOpacity(o: number) {
 
 /** Blur at work on every page while it's on: what's covered follows the page, the picks and the names. */
 export function BlurLayer({ view, names: initial }: { view: ViewMode; names: { v: string; k: string }[] }) {
+  const { t } = useTranslation()
   const picks = usePicks()
   const route = useRoute()
   const cover = useRef<Cover | null>(null)
+  const [unsupported, setUnsupported] = useState(false)
   const kinds = view.kinds.join('')
   // New projects and people, once a minute.
   const { data } = useQuery({
@@ -371,9 +374,8 @@ export function BlurLayer({ view, names: initial }: { view: ViewMode; names: { v
   // Before the browser paints: the page is hidden until this has run.
   useLayoutEffect(() => {
     if (typeof CSS === 'undefined' || !('highlights' in CSS)) {
-      // No highlights in this browser: blur can't cover text, so the page says so instead of showing it.
-      document.documentElement.setAttribute('data-blur-ready', '')
-      document.body.innerHTML = '<p style="font: 14px system-ui; padding: 24px">Blur needs a browser that can paint over text (Chrome 105+, Safari 17.2+, Firefox 140+). Turn it off from another browser, or clear this site’s cookie.</p>'
+      // Keep the page hidden when the browser cannot cover sensitive text.
+      setUnsupported(true)
       return
     }
     const c = new Cover()
@@ -407,6 +409,17 @@ export function BlurLayer({ view, names: initial }: { view: ViewMode; names: { v
   }, [])
   const done = useCallback(() => setPicking(false), [])
 
+  if (unsupported) {
+    return createPortal(
+      <>
+        <style>{'body > :not([data-blur-unsupported]) { display: none !important; }'}</style>
+        <p data-blur-unsupported="" role="alert" style={{ visibility: 'visible', font: '14px system-ui', padding: 24 }}>
+          {t('account.blurUnsupported')}
+        </p>
+      </>,
+      document.body,
+    )
+  }
   return picking ? createPortal(<Picker onDone={done} />, document.body) : null
 }
 
@@ -483,6 +496,7 @@ const box = (el: Element): Outline => {
  * hidden shows it again, and text selected is hidden wherever it appears.
  */
 export function Picker({ onDone }: { onDone: () => void }) {
+  const { t } = useTranslation()
   const route = useRoute()
   const picks = usePicks()
   const [hover, setHover] = useState<{ target: Outline; similar: Outline[]; hidden: boolean; count: number } | null>(null)
@@ -611,19 +625,19 @@ export function Picker({ onDone }: { onDone: () => void }) {
             className="absolute bg-signal px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-signal-foreground"
             style={{ left: Math.max(4, hover.target.x - 2), top: hover.target.y > 28 ? hover.target.y - 24 : hover.target.y + hover.target.h + 4, borderRadius: 3 }}
           >
-            {hover.hidden ? (hover.count > 1 ? `Click to show these ${hover.count} again` : 'Click to show it again') : hover.count > 1 ? `Click to hide this and ${hover.count - 1} like it` : 'Click to hide this'}
+            {hover.hidden ? (hover.count > 1 ? t('account.blurShowMany', { count: hover.count }) : t('account.blurShowOne')) : hover.count > 1 ? t('account.blurHideMany', { count: hover.count - 1 }) : t('account.blurHideOne')}
           </div>
         </>
       )}
       <div className="pointer-events-auto absolute top-3 left-1/2 flex w-[min(640px,calc(100vw-32px))] -translate-x-1/2 items-center gap-3 border bg-popover px-3 py-2 text-popover-foreground shadow-lg" style={{ borderRadius: 4 }}>
         <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-          <span className="font-medium text-foreground">Pick what to hide.</span> A click hides it and everything like it; Shift-click only that one. Click something hidden to show it. Select text to hide it everywhere.
+          <span className="font-medium text-foreground">{t('account.blurPickHeading')}</span> {t('account.blurPickInstructions')}
         </p>
-        <Button size="sm" variant="ghost" onClick={undo} disabled={!history.current.length} aria-label="Undo">
+        <Button size="sm" variant="ghost" onClick={undo} disabled={!history.current.length} aria-label={t('account.undo')}>
           <Undo2 />
         </Button>
         <Button size="sm" onClick={onDone}>
-          Done{count ? ` · ${count}` : ''}
+          {count ? t('account.blurDoneCount', { count }) : t('account.done')}
         </Button>
       </div>
     </div>

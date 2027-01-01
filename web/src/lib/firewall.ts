@@ -7,8 +7,9 @@
  * the pages use it too.
  */
 
+import type { TFunction } from 'i18next'
 import type { FirewallOp } from '../server/control'
-import { DEFAULT_RULES, type DefaultRulesView, asFwRule, defaultRuleByLogId } from './default-rules.ts'
+import { DEFAULT_RULES, type DefaultRulesView, asFwRule, defaultRuleByLogId, defaultRuleName } from './default-rules.ts'
 import { GROUP_CHANGES, type FwRuleGroup } from './rule-groups.ts'
 
 /* ── the configuration ───────────────────────────────────────── */
@@ -240,14 +241,14 @@ export const STOPPED: TrafficAction[] = ['deny', 'challenge', 'rate_limit', 'hel
 
 /** Each action's name and lamp. Allowed is the charts' own colour; none uses the signal colour, which means live. */
 export const ACTION_META: Record<TrafficAction, { label: string; short: string; color: string; about: string }> = {
-  allowed: { label: 'Allowed', short: 'Allowed', color: 'var(--series)', about: 'Nothing matched: the request went on to the deployment.' },
-  log: { label: 'Logged', short: 'Log', color: 'var(--tint-blue)', about: 'A log rule matched; the request went on.' },
-  bypass: { label: 'Bypassed', short: 'Bypass', color: 'var(--success)', about: 'A bypass matched: the rules after it were skipped.' },
-  redirect: { label: 'Redirected', short: 'Redirect', color: 'var(--tint-teal)', about: 'A rule sent the visitor elsewhere.' },
-  challenge: { label: 'Challenged', short: 'Challenge', color: 'var(--warning)', about: 'The challenge page answered: a browser solves it, a script stays there.' },
-  rate_limit: { label: 'Rate limited', short: 'Rate limit', color: 'var(--tint-rose)', about: 'Over a rate limit: answered 429.' },
-  deny: { label: 'Denied', short: 'Deny', color: 'var(--error)', about: 'Refused with 403.' },
-  held: { label: 'Held', short: 'Held', color: 'color-mix(in oklch, var(--error) 50%, var(--muted-foreground))', about: 'The address was held after an earlier match, and got the same answer again.' },
+  allowed: { label: 'fire.allowed', short: 'fire.allowed', color: 'var(--series)', about: 'fire.allowedAbout' },
+  log: { label: 'fire.logged', short: 'fire.log', color: 'var(--tint-blue)', about: 'fire.loggedAbout' },
+  bypass: { label: 'fire.bypassed', short: 'fire.bypass', color: 'var(--success)', about: 'fire.bypassedAbout' },
+  redirect: { label: 'fire.redirected', short: 'fire.redirect', color: 'var(--tint-teal)', about: 'fire.redirectedAbout' },
+  challenge: { label: 'fire.challenged', short: 'fire.challenge', color: 'var(--warning)', about: 'fire.challengedAbout' },
+  rate_limit: { label: 'fire.rateLimited', short: 'fire.rateLimit', color: 'var(--tint-rose)', about: 'fire.rateLimitedAbout' },
+  deny: { label: 'fire.denied', short: 'fire.deny', color: 'var(--error)', about: 'fire.deniedAbout' },
+  held: { label: 'fire.held', short: 'fire.held', color: 'color-mix(in oklch, var(--error) 50%, var(--muted-foreground))', about: 'fire.heldAbout' },
 }
 
 export const actionOf = (logged: string): TrafficAction => (logged === '' ? 'allowed' : (TRAFFIC_ACTIONS as readonly string[]).includes(logged) ? (logged as TrafficAction) : 'log')
@@ -264,9 +265,9 @@ const HOUR = 60 * MIN
 const DAY = 24 * HOUR
 
 export const FW_RANGES = {
-  '1h': { ms: HOUR, bucketMs: 2 * MIN, label: 'Last hour', short: '1h' },
-  '24h': { ms: DAY, bucketMs: 30 * MIN, label: 'Last 24 hours', short: '24h' },
-  '7d': { ms: 7 * DAY, bucketMs: 4 * HOUR, label: 'Last 7 days', short: '7d' },
+  '1h': { ms: HOUR, bucketMs: 2 * MIN, label: 'fire.lastHour', short: 'fire.shortHour' },
+  '24h': { ms: DAY, bucketMs: 30 * MIN, label: 'fire.lastDay', short: 'fire.shortDay' },
+  '7d': { ms: 7 * DAY, bucketMs: 4 * HOUR, label: 'fire.lastWeek', short: 'fire.shortWeek' },
 } as const
 export type FwRange = keyof typeof FW_RANGES
 export const isFwRange = (v: unknown): v is FwRange => typeof v === 'string' && Object.hasOwn(FW_RANGES, v)
@@ -280,14 +281,14 @@ export function fwWindow(range: FwRange, now: number) {
 
 /** What traffic can be listed by, busiest first. */
 export const DIMENSIONS = {
-  ip: { label: 'IP address', plural: 'IP addresses' },
-  ja4: { label: 'JA4 fingerprint', plural: 'JA4 fingerprints' },
-  asn: { label: 'Network', plural: 'Networks' },
-  country: { label: 'Country', plural: 'Countries' },
-  path: { label: 'Path', plural: 'Paths' },
-  agent: { label: 'User agent', plural: 'User agents' },
-  host: { label: 'Host', plural: 'Hosts' },
-  rule: { label: 'Rule', plural: 'Rules' },
+  ip: { label: 'fire.ipAddress', plural: 'fire.ipAddresses' },
+  ja4: { label: 'fire.ja4Fingerprint', plural: 'fire.ja4Fingerprints' },
+  asn: { label: 'fire.network', plural: 'fire.networks' },
+  country: { label: 'fire.country', plural: 'fire.countries' },
+  path: { label: 'fire.path', plural: 'fire.paths' },
+  agent: { label: 'fire.userAgent', plural: 'fire.userAgents' },
+  host: { label: 'fire.host', plural: 'fire.hosts' },
+  rule: { label: 'fire.rule', plural: 'fire.rules' },
 } as const
 export type Dimension = keyof typeof DIMENSIONS
 export const DIMENSION_KEYS = Object.keys(DIMENSIONS) as Dimension[]
@@ -378,48 +379,48 @@ export type ConditionKind = 'text' | 'keyed' | 'choice' | 'ip' | 'number'
 export type ConditionType = { value: string; label: string; group: 'Request' | 'Client' | 'Where it runs' | 'Your app'; kind: ConditionKind; placeholder: string; hint?: string; choices?: string[] }
 
 export const CONDITION_TYPES: ConditionType[] = [
-  { value: 'path', label: 'Path', group: 'Request', kind: 'text', placeholder: '/api/login', hint: 'Decoded, without a trailing slash.' },
-  { value: 'raw_path', label: 'Raw path', group: 'Request', kind: 'text', placeholder: '/api/%2e%2e/', hint: 'As the client sent it, still encoded.' },
-  { value: 'target_path', label: 'Target path', group: 'Request', kind: 'text', placeholder: '/index.html', hint: 'The static file a request is served from; the path for a function.' },
-  { value: 'method', label: 'Method', group: 'Request', kind: 'choice', placeholder: 'POST', choices: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] },
-  { value: 'host', label: 'Host', group: 'Request', kind: 'text', placeholder: 'api.example.com' },
-  { value: 'user_agent', label: 'User agent', group: 'Request', kind: 'text', placeholder: 'python-requests' },
-  { value: 'header', label: 'Header', group: 'Request', kind: 'keyed', placeholder: 'value' },
-  { value: 'query', label: 'Query parameter', group: 'Request', kind: 'keyed', placeholder: 'value' },
-  { value: 'cookie', label: 'Cookie', group: 'Request', kind: 'keyed', placeholder: 'value' },
-  { value: 'protocol', label: 'Protocol', group: 'Request', kind: 'choice', placeholder: 'HTTP/2.0', choices: ['HTTP/1.1', 'HTTP/2.0'] },
-  { value: 'scheme', label: 'Scheme', group: 'Request', kind: 'choice', placeholder: 'https', choices: ['https', 'http'] },
-  { value: 'ip_address', label: 'IP address', group: 'Client', kind: 'ip', placeholder: '203.0.113.0/24', hint: 'An address or a CIDR range.' },
-  { value: 'ja4_digest', label: 'JA4 fingerprint', group: 'Client', kind: 'text', placeholder: 't13d1516h2_8daaf6152771_e5627efa2ab1', hint: 'The TLS client: a browser, a script library and a scanner each have their own, whatever user agent they send.' },
-  { value: 'geo_country', label: 'Country', group: 'Client', kind: 'text', placeholder: 'US', hint: 'Two-letter codes.' },
-  { value: 'geo_continent', label: 'Continent', group: 'Client', kind: 'choice', placeholder: 'EU', choices: ['AF', 'AN', 'AS', 'EU', 'NA', 'OC', 'SA'] },
-  { value: 'geo_country_region', label: 'Region', group: 'Client', kind: 'text', placeholder: 'California', hint: 'The region’s name.' },
-  { value: 'geo_city', label: 'City', group: 'Client', kind: 'text', placeholder: 'Frankfurt am Main' },
-  { value: 'geo_as_number', label: 'AS number', group: 'Client', kind: 'number', placeholder: '14061', hint: 'The client’s network, by its number.' },
-  { value: 'environment', label: 'Environment', group: 'Where it runs', kind: 'choice', placeholder: 'production', choices: ['production', 'preview'] },
-  { value: 'region', label: 'Router region', group: 'Where it runs', kind: 'text', placeholder: 'us-east-1' },
-  { value: 'rate_limit_api_id', label: 'Rate limit API id', group: 'Your app', kind: 'text', placeholder: 'update-object', hint: 'Answers what your app asks at /.well-known/forkrail/rate-limit-api/<id>.' },
+  { value: 'path', label: 'fire.path', group: 'Request', kind: 'text', placeholder: '/api/login', hint: 'fire.decodedPathHint' },
+  { value: 'raw_path', label: 'fire.rawPath', group: 'Request', kind: 'text', placeholder: '/api/%2e%2e/', hint: 'fire.rawPathHint' },
+  { value: 'target_path', label: 'fire.targetPath', group: 'Request', kind: 'text', placeholder: '/index.html', hint: 'fire.targetPathHint' },
+  { value: 'method', label: 'fire.method', group: 'Request', kind: 'choice', placeholder: 'POST', choices: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] },
+  { value: 'host', label: 'fire.host', group: 'Request', kind: 'text', placeholder: 'api.example.com' },
+  { value: 'user_agent', label: 'fire.userAgent', group: 'Request', kind: 'text', placeholder: 'python-requests' },
+  { value: 'header', label: 'fire.header', group: 'Request', kind: 'keyed', placeholder: 'fire.valuePlaceholder' },
+  { value: 'query', label: 'fire.query', group: 'Request', kind: 'keyed', placeholder: 'fire.valuePlaceholder' },
+  { value: 'cookie', label: 'fire.cookie', group: 'Request', kind: 'keyed', placeholder: 'fire.valuePlaceholder' },
+  { value: 'protocol', label: 'fire.protocol', group: 'Request', kind: 'choice', placeholder: 'HTTP/2.0', choices: ['HTTP/1.1', 'HTTP/2.0'] },
+  { value: 'scheme', label: 'fire.scheme', group: 'Request', kind: 'choice', placeholder: 'https', choices: ['https', 'http'] },
+  { value: 'ip_address', label: 'fire.ipAddress', group: 'Client', kind: 'ip', placeholder: '203.0.113.0/24', hint: 'fire.ipConditionHint' },
+  { value: 'ja4_digest', label: 'fire.ja4Fingerprint', group: 'Client', kind: 'text', placeholder: 't13d1516h2_8daaf6152771_e5627efa2ab1', hint: 'fire.ja4ConditionHint' },
+  { value: 'geo_country', label: 'fire.country', group: 'Client', kind: 'text', placeholder: 'US', hint: 'fire.countryConditionHint' },
+  { value: 'geo_continent', label: 'fire.continent', group: 'Client', kind: 'choice', placeholder: 'EU', choices: ['AF', 'AN', 'AS', 'EU', 'NA', 'OC', 'SA'] },
+  { value: 'geo_country_region', label: 'fire.region', group: 'Client', kind: 'text', placeholder: 'California', hint: 'fire.regionConditionHint' },
+  { value: 'geo_city', label: 'fire.city', group: 'Client', kind: 'text', placeholder: 'Frankfurt am Main' },
+  { value: 'geo_as_number', label: 'fire.asNumber', group: 'Client', kind: 'number', placeholder: '14061', hint: 'fire.asConditionHint' },
+  { value: 'environment', label: 'fire.environment', group: 'Where it runs', kind: 'choice', placeholder: 'fire.production', choices: ['production', 'preview'] },
+  { value: 'region', label: 'fire.routerRegion', group: 'Where it runs', kind: 'text', placeholder: 'us-east-1' },
+  { value: 'rate_limit_api_id', label: 'fire.rateLimitApiId', group: 'Your app', kind: 'text', placeholder: 'update-object', hint: 'fire.rateLimitApiHint' },
 ]
 
-export const conditionType = (type: string): ConditionType => CONDITION_TYPES.find((t) => t.value === type) ?? { value: type, label: type, group: 'Request', kind: 'text', placeholder: 'value' }
+export const conditionType = (type: string): ConditionType => CONDITION_TYPES.find((t) => t.value === type) ?? { value: type, label: type, group: 'Request', kind: 'text', placeholder: 'fire.valuePlaceholder' }
 
 /** Operators, with words that read after the parameter. `neg` turns any of them around. */
 export const OPERATORS: Record<string, { label: string; values: 'one' | 'many' | 'none' | 'number' | 'list' }> = {
-  eq: { label: 'equals', values: 'one' },
-  inc: { label: 'is any of', values: 'many' },
-  pre: { label: 'starts with', values: 'one' },
-  suf: { label: 'ends with', values: 'one' },
-  sub: { label: 'contains', values: 'one' },
-  re: { label: 'matches regex', values: 'one' },
-  ex: { label: 'is present', values: 'none' },
-  nex: { label: 'is missing', values: 'none' },
-  gt: { label: 'is more than', values: 'number' },
-  gte: { label: 'is at least', values: 'number' },
-  lt: { label: 'is less than', values: 'number' },
-  lte: { label: 'is at most', values: 'number' },
-  list: { label: 'is in list', values: 'list' },
-  neq: { label: 'doesn’t equal', values: 'one' },
-  ninc: { label: 'is none of', values: 'many' },
+  eq: { label: 'fire.operatorEquals', values: 'one' },
+  inc: { label: 'fire.operatorAnyOf', values: 'many' },
+  pre: { label: 'fire.operatorStartsWith', values: 'one' },
+  suf: { label: 'fire.operatorEndsWith', values: 'one' },
+  sub: { label: 'fire.operatorContains', values: 'one' },
+  re: { label: 'fire.operatorRegex', values: 'one' },
+  ex: { label: 'fire.operatorPresent', values: 'none' },
+  nex: { label: 'fire.operatorMissing', values: 'none' },
+  gt: { label: 'fire.operatorGreater', values: 'number' },
+  gte: { label: 'fire.operatorAtLeast', values: 'number' },
+  lt: { label: 'fire.operatorLess', values: 'number' },
+  lte: { label: 'fire.operatorAtMost', values: 'number' },
+  list: { label: 'fire.operatorInList', values: 'list' },
+  neq: { label: 'fire.operatorNotEqual', values: 'one' },
+  ninc: { label: 'fire.operatorNoneOf', values: 'many' },
 }
 
 /** The operators offered for a kind of parameter; one a saved rule already uses is kept too. */
@@ -436,7 +437,7 @@ export function operatorsFor(kind: ConditionKind, current?: string, hasLists = f
 }
 
 /** The parameters with words of their own in a summary. */
-const PARAM_WORDS: Record<string, string> = { ip_address: 'IP', geo_country: 'country', geo_as_number: 'AS', ja4_digest: 'JA4', user_agent: 'user agent', geo_continent: 'continent', geo_city: 'city', geo_country_region: 'region' }
+const PARAM_WORDS: Record<string, string> = { ip_address: 'fire.ipAbbreviation', geo_country: 'fire.countryLower', geo_as_number: 'fire.asAbbreviation', ja4_digest: 'fire.ja4Label', user_agent: 'fire.userAgentLower', geo_continent: 'fire.continentLower', geo_city: 'fire.cityLower', geo_country_region: 'fire.regionLower' }
 
 export function valueText(v: ConditionValue | undefined) {
   if (v === undefined) return ''
@@ -444,64 +445,66 @@ export function valueText(v: ConditionValue | undefined) {
 }
 
 /** A condition in a few words: `path starts with /admin`, `not country equals US`, `header x-api-key is present`. */
-export function describeCondition(c: FwCondition) {
-  const t = conditionType(c.type)
-  const what = c.key ? `${PARAM_WORDS[c.type] ?? t.label.toLowerCase()} ${c.key}` : (PARAM_WORDS[c.type] ?? t.label.toLowerCase())
-  const op = OPERATORS[c.op]?.label ?? c.op
+export function describeCondition(c: FwCondition, t: TFunction) {
+  const type = conditionType(c.type)
+  const field = PARAM_WORDS[c.type] ? t(PARAM_WORDS[c.type]) : t(type.label, { defaultValue: c.type }).toLowerCase()
+  const what = c.key ? `${field} ${c.key}` : field
+  const op = OPERATORS[c.op] ? t(OPERATORS[c.op].label) : c.op
   const values = OPERATORS[c.op]?.values === 'none' ? '' : ` ${valueText(c.value)}`
-  return `${c.neg ? 'not ' : ''}${what} ${op}${values}`
+  return `${c.neg ? t('fire.negationPrefix') : ''}${what} ${op}${values}`
 }
 
 /** What a rule does, in a word or two: `Deny for 1h`, `Rate limit 100 / 60s`. */
-export function describeAction(m: FwMitigate) {
-  const hold = m.actionDuration ? ` for ${m.actionDuration}` : ''
+export function describeAction(m: FwMitigate, t: TFunction) {
   switch (m.action) {
     case 'rate_limit': {
       const rl = m.rateLimit
-      return rl ? `${num(rl.limit)} per ${windowText(rl.window)}` : 'Rate limit'
+      return rl ? t('fire.ratePerWindow', { limit: num(rl.limit), window: windowText(rl.window, t) }) : t('fire.rateLimit')
     }
     case 'redirect':
-      return m.redirect ? `${m.redirect.permanent ? '301' : '307'} to ${m.redirect.location}` : 'Redirect'
-    default:
-      return `${RULE_ACTIONS[m.action]?.label ?? m.action}${hold}`
+      return m.redirect ? t('fire.redirectSummary', { status: m.redirect.permanent ? '301' : '307', location: m.redirect.location }) : t('fire.redirect')
+    default: {
+      const action = RULE_ACTIONS[m.action] ? t(RULE_ACTIONS[m.action].label) : m.action
+      return m.actionDuration ? t('fire.actionWithHold', { action, duration: holdText(m.actionDuration, t) }) : action
+    }
   }
 }
 
 const num = (n: number) => n.toLocaleString('en-US')
 
-export function windowText(s: number) {
-  if (s % 3600 === 0) return s === 3600 ? 'hour' : `${s / 3600} h`
-  if (s % 60 === 0) return s === 60 ? 'minute' : `${s / 60} min`
-  return `${s} s`
+export function windowText(s: number, t: TFunction) {
+  if (s % 3600 === 0) return s === 3600 ? t('fire.hour') : t('fire.durationHours', { count: s / 3600 })
+  if (s % 60 === 0) return s === 60 ? t('fire.minute') : t('fire.durationMinutes', { count: s / 60 })
+  return t('fire.durationSeconds', { count: s })
 }
 
 /** What a rule may do, as the editor offers it. */
 export const RULE_ACTIONS: Record<FwAction, { label: string; about: string; traffic: TrafficAction }> = {
-  deny: { label: 'Deny', about: 'Refuse with 403.', traffic: 'deny' },
-  challenge: { label: 'Challenge', about: 'A browser solves a moment’s work and goes on; scripts and API clients stay at the page.', traffic: 'challenge' },
-  rate_limit: { label: 'Rate limit', about: 'Count each client’s requests; over the limit, answer 429.', traffic: 'rate_limit' },
-  redirect: { label: 'Redirect', about: 'Send the visitor to a path or another site.', traffic: 'redirect' },
-  log: { label: 'Log', about: 'Record it and go on: see what a rule would catch before it acts.', traffic: 'log' },
-  bypass: { label: 'Bypass', about: 'Skip the rules after this one.', traffic: 'bypass' },
+  deny: { label: 'fire.deny', about: 'fire.denyAbout', traffic: 'deny' },
+  challenge: { label: 'fire.challenge', about: 'fire.challengeAbout', traffic: 'challenge' },
+  rate_limit: { label: 'fire.rateLimit', about: 'fire.rateLimitAbout', traffic: 'rate_limit' },
+  redirect: { label: 'fire.redirect', about: 'fire.redirectAbout', traffic: 'redirect' },
+  log: { label: 'fire.log', about: 'fire.logAbout', traffic: 'log' },
+  bypass: { label: 'fire.bypass', about: 'fire.bypassAbout', traffic: 'bypass' },
 }
 export const RULE_ACTION_ORDER: FwAction[] = ['deny', 'challenge', 'rate_limit', 'redirect', 'log', 'bypass']
 
-export const IP_ACTIONS: Record<IpAction, string> = { deny: 'Deny', challenge: 'Challenge', log: 'Log', bypass: 'Bypass the rules' }
+export const IP_ACTIONS: Record<IpAction, string> = { deny: 'fire.deny', challenge: 'fire.challenge', log: 'fire.log', bypass: 'fire.bypassRules' }
 
 /** How long a deny or challenge holds the client's address. */
 export const HOLDS = ['1m', '5m', '15m', '30m', '1h'] as const
 
-export const OVER_ACTIONS: Record<OverAction, string> = { rate_limit: '429 Too many requests', deny: '403 Deny', challenge: 'Challenge', log: 'Log only' }
+export const OVER_ACTIONS: Record<OverAction, string> = { rate_limit: 'fire.overLimit429', deny: 'fire.overLimit403', challenge: 'fire.challenge', log: 'fire.logOnly' }
 
 /** What makes requests one client's for a rate limit. `header:`, `cookie:` and `query:` take a name. */
 export const RATE_KEYS: { value: string; label: string }[] = [
-  { value: 'ip', label: 'IP address' },
-  { value: 'ja4', label: 'JA4' },
-  { value: 'user_agent', label: 'User agent' },
-  { value: 'asn', label: 'Network (AS)' },
-  { value: 'country', label: 'Country' },
-  { value: 'path', label: 'Path' },
-  { value: 'host', label: 'Host' },
+  { value: 'ip', label: 'fire.ipAddress' },
+  { value: 'ja4', label: 'fire.ja4Label' },
+  { value: 'user_agent', label: 'fire.userAgent' },
+  { value: 'asn', label: 'fire.networkAs' },
+  { value: 'country', label: 'fire.country' },
+  { value: 'path', label: 'fire.path' },
+  { value: 'host', label: 'fire.host' },
 ]
 export const NAMED_KEYS = ['header', 'cookie', 'query'] as const
 export const MAX_RATE_KEYS = 8
@@ -511,26 +514,26 @@ export const WINDOW_PRESETS = [10, 60, 300, 600, 3600]
 export const LIMITS = { name: 160, description: 256, groups: 25, conditions: 65, values: 75, minWindow: 10, maxWindow: 3600, maxLimit: 10_000_000, notes: 500 }
 
 /** Why a condition can't be saved, or null. */
-export function conditionProblem(c: FwCondition): string | null {
-  const t = conditionType(c.type)
+export function conditionProblem(c: FwCondition, t: TFunction): string | null {
+  const type = conditionType(c.type)
   const o = OPERATORS[c.op]
-  if (!o) return `Choose how ${t.label.toLowerCase()} is compared`
-  if (t.kind === 'keyed' && !c.key?.trim()) return `Name the ${t.label.toLowerCase()}`
+  if (!o) return t('fire.validationConditionOperator', { field: t(type.label, { defaultValue: c.type }).toLowerCase() })
+  if (type.kind === 'keyed' && !c.key?.trim()) return t('fire.validationConditionKey', { field: t(type.label, { defaultValue: c.type }).toLowerCase() })
   if (o.values === 'none') return null
   const v = c.value
   if (o.values === 'many') {
     const list = Array.isArray(v) ? v : typeof v === 'string' ? splitValues(v) : []
-    if (!list.length) return `Give ${t.label.toLowerCase()} at least one value`
-    if (list.length > LIMITS.values) return `At most ${LIMITS.values} values`
+    if (!list.length) return t('fire.validationConditionValues', { field: t(type.label, { defaultValue: c.type }).toLowerCase() })
+    if (list.length > LIMITS.values) return t('fire.validationMaxValues', { max: LIMITS.values })
     return null
   }
-  if (v === undefined || String(v).trim() === '') return `Give ${t.label.toLowerCase()} a value`
-  if (o.values === 'number' && !Number.isFinite(Number(v))) return `${t.label} ${o.label} a number`
+  if (v === undefined || String(v).trim() === '') return t('fire.validationConditionValue', { field: t(type.label, { defaultValue: c.type }).toLowerCase() })
+  if (o.values === 'number' && !Number.isFinite(Number(v))) return t('fire.validationConditionNumber', { field: t(type.label, { defaultValue: c.type }), operator: t(o.label) })
   if (c.op === 're') {
     try {
       new RegExp(String(v))
     } catch {
-      return `${String(v)} isn’t a regex`
+      return t('fire.validationRegex', { pattern: String(v) })
     }
   }
   return null
@@ -545,34 +548,34 @@ export function splitValues(text: string) {
 }
 
 /** Why a rule can't be saved, or null. The control function checks everything again. */
-export function ruleProblem(r: FwRule): string | null {
-  if (!r.name.trim()) return 'Give the rule a name'
-  if (r.name.length > LIMITS.name) return `A name of at most ${LIMITS.name} characters`
-  if (!r.conditionGroup.length) return 'Add a condition'
-  if (r.conditionGroup.length > LIMITS.groups) return `At most ${LIMITS.groups} groups`
+export function ruleProblem(r: FwRule, t: TFunction): string | null {
+  if (!r.name.trim()) return t('fire.validationRuleName')
+  if (r.name.length > LIMITS.name) return t('fire.validationRuleNameLength', { max: LIMITS.name })
+  if (!r.conditionGroup.length) return t('fire.validationAddCondition')
+  if (r.conditionGroup.length > LIMITS.groups) return t('fire.validationMaxGroups', { max: LIMITS.groups })
   for (const g of r.conditionGroup) {
-    if (!g.conditions.length) return 'Each group needs a condition'
-    if (g.conditions.length > LIMITS.conditions) return `At most ${LIMITS.conditions} conditions in a group`
+    if (!g.conditions.length) return t('fire.validationGroupCondition')
+    if (g.conditions.length > LIMITS.conditions) return t('fire.validationConditionsPerGroup', { max: LIMITS.conditions })
     for (const c of g.conditions) {
-      const p = conditionProblem(c)
+      const p = conditionProblem(c, t)
       if (p) return p
     }
   }
   const m = r.action.mitigate
   if (m.action === 'redirect') {
     const loc = m.redirect?.location.trim() ?? ''
-    if (!loc) return 'Where does the redirect go?'
-    if (!loc.startsWith('/') && !/^https?:\/\//.test(loc)) return 'Redirect to a path (/blocked) or an http(s) URL'
+    if (!loc) return t('fire.validationRedirectDestination')
+    if (!loc.startsWith('/') && !/^https?:\/\//.test(loc)) return t('fire.validationRedirectUrl')
   }
   if (m.action === 'rate_limit') {
     const rl = m.rateLimit
-    if (!rl) return 'Set the rate limit'
-    if (!Number.isInteger(rl.window) || rl.window < LIMITS.minWindow || rl.window > LIMITS.maxWindow) return `A window of ${LIMITS.minWindow} to ${num(LIMITS.maxWindow)} seconds`
-    if (!Number.isInteger(rl.limit) || rl.limit < 1 || rl.limit > LIMITS.maxLimit) return `A limit of 1 to ${num(LIMITS.maxLimit)} requests`
-    if (!rl.keys.length) return 'Choose what makes a client'
-    if (rl.keys.length > MAX_RATE_KEYS) return `At most ${MAX_RATE_KEYS} keys`
-    if (rl.keys.some((k) => /:$/.test(k))) return 'Name the header, cookie or query parameter a key counts by'
-    if (rl.action === 'log' && m.actionDuration) return 'A rate limit that only logs can’t hold a client'
+    if (!rl) return t('fire.validationRateLimit')
+    if (!Number.isInteger(rl.window) || rl.window < LIMITS.minWindow || rl.window > LIMITS.maxWindow) return t('fire.validationRateWindow', { min: LIMITS.minWindow, max: num(LIMITS.maxWindow) })
+    if (!Number.isInteger(rl.limit) || rl.limit < 1 || rl.limit > LIMITS.maxLimit) return t('fire.validationRateRequests', { max: num(LIMITS.maxLimit) })
+    if (!rl.keys.length) return t('fire.validationRateClient')
+    if (rl.keys.length > MAX_RATE_KEYS) return t('fire.validationMaxRateKeys', { max: MAX_RATE_KEYS })
+    if (rl.keys.some((k) => /:$/.test(k))) return t('fire.validationRateKeyName')
+    if (rl.action === 'log' && m.actionDuration) return t('fire.validationLogHold')
   }
   return null
 }
@@ -615,16 +618,116 @@ export function ruleBody(r: FwRule): Omit<FwRule, 'id'> {
 }
 
 /** A rule's or IP block's name for an id the logs carry. */
-export function ruleLabel(config: FwConfig | undefined, id: string): { name: string; kind: 'rule' | 'ip' | 'attack' | 'unknown'; rule?: FwRule; ip?: IpBlock } {
-  if (id === 'attack_mode') return { name: 'Attack mode', kind: 'attack' }
+export function ruleLabel(config: FwConfig | undefined, id: string, t?: TFunction): { name: string; kind: 'rule' | 'ip' | 'attack' | 'unknown'; rule?: FwRule; ip?: IpBlock } {
+  if (id === 'attack_mode') return { name: t?.('fire.attackMode') ?? 'Attack mode', kind: 'attack' }
   const builtIn = defaultRuleByLogId(id)
-  if (builtIn) return { name: `${builtIn.name} (default rule)`, kind: 'rule', rule: asFwRule(builtIn) }
+  if (builtIn) return { name: t ? t('fire.namedDefaultRule', { name: defaultRuleName(builtIn, t) }) : `${builtIn.name} (default rule)`, kind: 'rule', rule: asFwRule(builtIn) }
   const rule = config?.rules.find((r) => r.id === id)
   if (rule) return { name: rule.name, kind: 'rule', rule }
   const ip = config?.ips.find((x) => x.id === id)
-  if (ip) return { name: `IP block ${ip.ip}`, kind: 'ip', ip }
+  if (ip) return { name: t?.('fire.namedIpBlock', { address: ip.ip }) ?? `IP block ${ip.ip}`, kind: 'ip', ip }
   return { name: id, kind: 'unknown' }
 }
 
 /** How long until a time in Unix seconds, for attack mode. */
 export const untilSeconds = (s: number | null | undefined) => (s ? s * 1000 : null)
+
+
+/** A compact duration used as an option label and in action summaries. */
+export function holdText(duration: string, t: TFunction) {
+  const match = /^(\d+)([smhd])$/.exec(duration)
+  if (!match) return duration
+  const count = Number(match[1])
+  const key = match[2] === 'd' ? 'fire.durationDays' : match[2] === 'h' ? 'fire.durationHours' : match[2] === 'm' ? 'fire.durationMinutes' : 'fire.durationSeconds'
+  return t(key, { count })
+}
+
+/* ── version notes shown in History ─────────────────────────── */
+
+/** Control and sample notes quote names, escaping embedded quotes and backslashes. */
+const HISTORY_NAME = String.raw`"(?:[^"\\]|\\[\s\S])*"`
+const HISTORY_IP = String.raw`(?:\d{1,3}(?:\.\d{1,3}){3}|[\da-fA-F:.]*:[\da-fA-F:.]+)(?:/\d+)?`
+const namedHistoryNote = (prefix: string, suffix = '') => new RegExp(`^${prefix} (?<name>${HISTORY_NAME})${suffix}$`)
+const HISTORY_NOTES: readonly (readonly [RegExp, string])[] = [
+  [namedHistoryNote('added rule'), 'historyRuleAdded'],
+  [namedHistoryNote('changed rule'), 'historyRuleChanged'],
+  [namedHistoryNote('removed rule'), 'historyRuleRemoved'],
+  [namedHistoryNote('turned on rule'), 'historyRuleEnabled'],
+  [namedHistoryNote('turned off rule'), 'historyRuleDisabled'],
+  [namedHistoryNote('moved rule', String.raw` to (?<position>\d+)`), 'historyRuleMoved'],
+  [namedHistoryNote('added rules', ` and (?<other>${HISTORY_NAME})`), 'historyRulesAdded'],
+  [namedHistoryNote('added group'), 'historyGroupAdded'],
+  [namedHistoryNote('changed group'), 'historyGroupChanged'],
+  [namedHistoryNote('renamed group', ` to (?<other>${HISTORY_NAME})`), 'historyGroupRenamed'],
+  [namedHistoryNote('removed group'), 'historyGroupRemoved'],
+  [namedHistoryNote('removed group', ', its rule kept'), 'historyGroupRemovedKeepingOne'],
+  [namedHistoryNote('removed group', String.raw`, its (?<rules>\d+) rules kept`), 'historyGroupRemovedKeepingRules'],
+  [namedHistoryNote('put rule', ` in group (?<group>${HISTORY_NAME})`), 'historyRuleGrouped'],
+  [namedHistoryNote('took rule', ` out of group (?<group>${HISTORY_NAME})`), 'historyRuleUngrouped'],
+  [namedHistoryNote('rule', ' stays'), 'historyRuleStayed'],
+  [namedHistoryNote('rule', ' is in no group'), 'historyRuleHasNoGroup'],
+  [new RegExp(`^changed IP block (?<address>${HISTORY_IP})$`), 'historyIpChanged'],
+  [new RegExp(`^removed IP block (?<address>${HISTORY_IP})$`), 'historyIpRemoved'],
+  [new RegExp(`^added IP blocks (?<addresses>${HISTORY_IP}(?:, ${HISTORY_IP})*(?: and ${HISTORY_IP})?)$`), 'historyIpsAdded'],
+  [/^set (?<rules>\d+) rules and (?<ips>\d+) IP blocks?$/, 'historyConfigSet'],
+]
+
+const HISTORY_IP_ACTION = new RegExp(`^(?<action>deny|challenge|log|bypass) (?<address>${HISTORY_IP}) on (?<host>[\\w.*:-]+)$`)
+
+/** Translate only known version notes. The stored text and quoted names stay intact. */
+export function firewallVersionNote(note: string, t: TFunction, language: string) {
+  // A semicolon in a quoted name is part of the name, not a separator.
+  const clauses: string[] = []
+  let start = 0
+  for (const match of note.matchAll(new RegExp(`${HISTORY_NAME}|; `, 'g'))) {
+    if (match[0] !== '; ') continue
+    clauses.push(note.slice(start, match.index))
+    start = match.index + match[0].length
+  }
+  clauses.push(note.slice(start))
+  const translated: string[] = []
+  for (const clause of clauses) {
+    const ip = HISTORY_IP_ACTION.exec(clause)?.groups
+    if (ip) {
+      translated.push(t('fire.historyIpAction', { address: ip.address, action: t(IP_ACTIONS[ip.action as IpAction]), host: ip.host === '*' ? t('fire.everyHostLower') : ip.host }))
+      continue
+    }
+    if (clause === 'custom rules on' || clause === 'custom rules off') {
+      translated.push(t(clause.endsWith('on') ? 'fire.customRulesTurnedOn' : 'fire.customRulesTurnedOff'))
+      continue
+    }
+    const list = /^list (?<name>.+): (?<addresses>\d+) addresses$/.exec(clause)?.groups
+    if (list) {
+      translated.push(t('fire.historyListSet', { ...list }))
+      continue
+    }
+    const removedList = /^removed list (?<name>.+)$/.exec(clause)?.groups
+    if (removedList) {
+      translated.push(t('fire.historyListRemoved', { ...removedList }))
+      continue
+    }
+    let found = false
+    for (const [pattern, key] of HISTORY_NOTES) {
+      const fields = pattern.exec(clause)?.groups
+      if (!fields) continue
+      if (key === 'historyConfigSet') {
+        translated.push(t('fire.historyConfigSet', {
+          rules: t('fire.rulesCount', { count: Number(fields.rules) }),
+          ips: t('fire.historyIpCount', { count: Number(fields.ips) }),
+        }))
+      } else if (key === 'historyIpsAdded') {
+        translated.push(t('fire.historyIpsAdded', {
+          addresses: new Intl.ListFormat(language).format(fields.addresses.split(/, | and /)),
+        }))
+      } else {
+        const message = key === 'historyGroupRemovedKeepingRules' && fields.rules === '1' ? 'historyGroupRemovedKeepingOne' : key
+        translated.push(t(`fire.${message}`, { ...fields }))
+      }
+      found = true
+      break
+    }
+    // A note supplied by a user or a newer backend can contain arbitrary text.
+    if (!found) return note
+  }
+  return translated.join(' · ')
+}

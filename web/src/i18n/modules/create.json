@@ -1,0 +1,1214 @@
+{
+  "newProjectPageTitle": [
+    "New project – forkrail",
+    "新建项目 – forkrail"
+  ],
+  "newProject": [
+    "New project",
+    "新建项目"
+  ],
+  "newProjectIntro": [
+    "Import a Git repository, deploy from your terminal, or upload a folder. Your vercel.json works as it is.",
+    "导入 Git 仓库、从终端部署或上传文件夹。现有的 vercel.json 无需修改。"
+  ],
+  "cliPageTitle": [
+    "Sign in a terminal – forkrail",
+    "登录终端 – forkrail"
+  ],
+  "cliTitle": [
+    "Sign in a terminal",
+    "登录终端"
+  ],
+  "cliGetCode": [
+    "Run forkrail login in a terminal, then type the code it shows.",
+    "在终端运行 forkrail login，然后输入终端显示的验证码。"
+  ],
+  "cliCodeLabel": [
+    "The code your terminal shows",
+    "终端显示的验证码"
+  ],
+  "cliSignedIn": [
+    "The terminal is signed in",
+    "终端已登录"
+  ],
+  "cliSignedInInfo": [
+    "Go back to it: forkrail is ready there. You can close this tab.",
+    "请返回终端，forkrail 已经就绪。你可以关闭此标签页。"
+  ],
+  "refused": [
+    "Refused",
+    "已拒绝"
+  ],
+  "cliDenied": [
+    "That terminal wasn’t signed in. You can close this tab.",
+    "该终端未登录。你可以关闭此标签页。"
+  ],
+  "cliAllowTitle": [
+    "Sign in this terminal?",
+    "允许此终端登录吗？"
+  ],
+  "cliAllowInfo": [
+    "A terminal ran forkrail login and is waiting for your answer.",
+    "有一个终端运行了 forkrail login，正在等待你的确认。"
+  ],
+  "continue": [
+    "Continue",
+    "继续"
+  ],
+  "cliLooking": [
+    "Looking for that login…",
+    "正在查找登录请求…"
+  ],
+  "cliYes": [
+    "Yes, sign it in",
+    "确认登录"
+  ],
+  "no": [
+    "No",
+    "拒绝"
+  ],
+  "cliCodeInvalid": [
+    "No login is waiting with that code. Codes last ten minutes and work once. Run <command>forkrail login</command> again.",
+    "找不到与此验证码匹配的登录请求。验证码有效期为十分钟且只能使用一次。请重新运行 <command>forkrail login</command>。"
+  ],
+  "cliAccountHint": [
+    "It’s listed under <account>Account</account>, where you can sign it out.",
+    "你可以在<account>账户</account>中查看此终端并将其退出登录。"
+  ],
+  "roleOwner": [
+    "an owner",
+    "所有者"
+  ],
+  "roleMember": [
+    "a member",
+    "成员"
+  ],
+  "roleDeveloper": [
+    "a developer",
+    "开发者"
+  ],
+  "roleViewer": [
+    "a viewer",
+    "查看者"
+  ],
+  "cliCanDeploy": [
+    "deploy, promote and roll back any project",
+    "部署任意项目、将部署提升到生产环境以及回滚"
+  ],
+  "cliCanPreview": [
+    "deploy previews of any project, and read its deployments and logs. It can’t deploy to production, promote or roll back",
+    "为任意项目部署预览版本并查看部署和日志。它无法部署到生产环境、提升部署或回滚"
+  ],
+  "cliCanRead": [
+    "list projects and deployments, and read build logs. It can’t deploy",
+    "列出项目和部署并查看构建日志。它无法部署"
+  ],
+  "cliPermission": [
+    "Say yes only if <terminal>your own terminal</terminal> shows this code. It will act as <account>{{account}}</account>, {{role}} of this team. It can {{permissions}}. You can sign it out under Account at any time.",
+    "仅当<terminal>你自己的终端</terminal>显示此验证码时才允许登录。它将以 <account>{{account}}</account> 的身份操作，拥有此团队的{{role}}权限。它可以{{permissions}}。你可以随时在账户中将此终端退出登录。"
+  ],
+  "oauthPageTitle": [
+    "Connect an app – forkrail",
+    "连接应用 – forkrail"
+  ],
+  "oauthTitle": [
+    "Connect an app",
+    "连接应用"
+  ],
+  "oauthCannotConnect": [
+    "This app can’t connect",
+    "无法连接此应用"
+  ],
+  "oauthRequest": [
+    "An app asks to use Forkrail as you.",
+    "有应用请求以你的身份使用 Forkrail。"
+  ],
+  "oauthBack": [
+    "Back to the app",
+    "返回应用"
+  ],
+  "connect": [
+    "Connect",
+    "连接"
+  ],
+  "cancel": [
+    "Cancel",
+    "取消"
+  ],
+  "oauthReading": [
+    "Reading what the app asks for…",
+    "正在读取应用请求…"
+  ],
+  "oauthConnected": [
+    "Connected",
+    "已连接"
+  ],
+  "oauthNotConnected": [
+    "Not connected",
+    "未连接"
+  ],
+  "oauthReturning": [
+    "Going back to the app. If nothing happens, you can close this tab.",
+    "正在返回应用。如果页面没有跳转，你可以关闭此标签页。"
+  ],
+  "oauthClose": [
+    "You can close this tab.",
+    "你可以关闭此标签页。"
+  ],
+  "oauthAccountHint": [
+    "It’s listed under <account>Account</account>, where you can disconnect it.",
+    "你可以在<account>账户</account>中查看或断开此应用。"
+  ],
+  "oauthConnectSite": [
+    "Connect {{site}}?",
+    "连接 {{site}} 吗？"
+  ],
+  "oauthConnectLocal": [
+    "Connect a program on this computer?",
+    "连接这台电脑上的程序吗？"
+  ],
+  "oauthConnectScheme": [
+    "Connect an app on this computer?",
+    "连接这台电脑上的应用吗？"
+  ],
+  "oauthWarningSite": [
+    "Anyone can give an app this name. Connect it only if you started this at {{site}} just now.",
+    "任何人都可以用这个名称注册应用。只有在你刚刚从 {{site}} 发起请求时才继续连接。"
+  ],
+  "oauthWarningApp": [
+    "Anyone can give an app this name. Connect it only if you started this from the app just now.",
+    "任何人都可以用这个名称注册应用。只有在你刚刚从该应用发起请求时才继续连接。"
+  ],
+  "oauthCanMember": [
+    "deploy, promote and roll back any project, set env vars and add domains",
+    "部署任意项目、将部署提升到生产环境、回滚、设置环境变量和添加域名"
+  ],
+  "oauthCanDeveloper": [
+    "deploy previews of any project, change their env vars, and read deployments and logs. It can’t change production",
+    "为任意项目部署预览版本、修改预览环境变量并查看部署和日志。它无法更改生产环境"
+  ],
+  "oauthCanViewer": [
+    "list projects and deployments, and read their logs. It can’t deploy",
+    "列出项目和部署并查看日志。它无法部署"
+  ],
+  "oauthMissingClient": [
+    "The app didn’t say who it is (no client_id).",
+    "应用未提供身份标识（缺少 client_id）。"
+  ],
+  "oauthUnknownClient": [
+    "That app isn’t known here: its registration has ended, or its details couldn’t be read. Add Forkrail to it again.",
+    "无法识别此应用。注册可能已过期，也可能无法读取注册信息。请重新将 Forkrail 添加到该应用。"
+  ],
+  "oauthMissingRedirect": [
+    "The app didn’t say where to go back to (no redirect_uri).",
+    "应用未提供返回地址（缺少 redirect_uri）。"
+  ],
+  "oauthBadRedirect": [
+    "The app asked to be sent back to an address it didn’t register.",
+    "应用要求返回一个未注册的地址。"
+  ],
+  "oauthResponseType": [
+    "This app must use response_type: code.",
+    "此应用必须将 response_type 设为 code。"
+  ],
+  "oauthPkce": [
+    "code_challenge: PKCE is required.",
+    "code_challenge：必须使用 PKCE。"
+  ],
+  "oauthChallengeMethod": [
+    "This app must use code_challenge_method: S256.",
+    "此应用必须将 code_challenge_method 设为 S256。"
+  ],
+  "oauthBadResource": [
+    "This server signs in to {{resource}}.",
+    "此服务器的登录资源为 {{resource}}。"
+  ],
+  "oauthUnrecognizedApp": [
+    "That app isn’t known here.",
+    "无法识别此应用。"
+  ],
+  "oauthAppName": [
+    "Calls itself “{{name}}”",
+    "自称“{{name}}”"
+  ],
+  "oauthDestination": [
+    "Takes you back to <destination>{{destination}}</destination>",
+    "将返回 <destination>{{destination}}</destination>"
+  ],
+  "oauthPermission": [
+    "It will act as <account>{{account}}</account> in <team>{{team}}</team>, with the permissions of {{role}}. It can {{permissions}}. You can disconnect it under Account at any time. The connection expires 90 days after it was last used.",
+    "它将以 <account>{{account}}</account> 的身份在 <team>{{team}}</team> 中操作，并拥有{{role}}权限。它可以{{permissions}}。你可以随时在账户中断开连接。连接在最后一次使用 90 天后自动失效。"
+  ],
+  "protectionTitle": [
+    "Protected deployment – Forkrail",
+    "受保护的部署 – Forkrail"
+  ],
+  "protectionFooter": [
+    "Protected by Forkrail Deployment Protection",
+    "由 Forkrail 部署保护提供防护"
+  ],
+  "protectionNotFound": [
+    "Not found",
+    "未找到"
+  ],
+  "protectionNoDeployment": [
+    "No such deployment",
+    "找不到此部署"
+  ],
+  "protectionUnknownHost": [
+    "{{host}} isn’t served here.",
+    "此处未托管 {{host}}。"
+  ],
+  "protectionNotReady": [
+    "Protection isn’t set up",
+    "尚未设置部署保护"
+  ],
+  "protectionNeedKeyAws": [
+    "This install has no signing key yet, so nobody can sign in to its protected deployments. An owner can run {{command}}.",
+    "此实例尚未配置签名密钥，暂时无法登录受保护的部署。所有者可以运行 {{command}}。"
+  ],
+  "protectionNeedKeyServer": [
+    "This install has no signing key yet, so nobody can sign in to its protected deployments. Run {{command}} on the server to set one up.",
+    "此实例尚未配置签名密钥，暂时无法登录受保护的部署。请在服务器上运行 {{command}} 来配置密钥。"
+  ],
+  "protectionReopen": [
+    "Open the deployment again",
+    "重新打开部署"
+  ],
+  "protectionInvalidLink": [
+    "Open the deployment to sign in. This sign-in link only works when you start there.",
+    "请打开部署后登录。此登录链接仅在你从部署发起登录时有效。"
+  ],
+  "protectionOpenHost": [
+    "Open {{host}}",
+    "打开 {{host}}"
+  ],
+  "protectionOrigin": [
+    "That form came from another site.",
+    "此表单来自其他网站。"
+  ],
+  "protectionSignInTitle": [
+    "Sign in to view",
+    "登录后查看"
+  ],
+  "protectionGithubOrPassword": [
+    "Sign in with GitHub or enter the password to open this deployment.",
+    "请使用 GitHub 登录或输入密码以打开此部署。"
+  ],
+  "protectionSignInOrPassword": [
+    "Sign in or enter the password to open this deployment.",
+    "请登录或输入密码以打开此部署。"
+  ],
+  "protectionGithubOnly": [
+    "Sign in with the GitHub account on this team to open this deployment.",
+    "请使用此团队中的 GitHub 账户登录以打开此部署。"
+  ],
+  "protectionServerOnly": [
+    "Sign in with your account on this server to open this deployment.",
+    "请使用你在此服务器上的账户登录以打开此部署。"
+  ],
+  "protectionEnterPassword": [
+    "Enter the password to open this deployment.",
+    "请输入密码以打开此部署。"
+  ],
+  "protectionPrivate": [
+    "This deployment is private.",
+    "此部署为私有部署。"
+  ],
+  "protectionSignIn": [
+    "Sign in",
+    "登录"
+  ],
+  "protectionContinueGithub": [
+    "Continue with GitHub",
+    "使用 GitHub 继续"
+  ],
+  "protectionOr": [
+    "or",
+    "或"
+  ],
+  "protectionPassword": [
+    "Password",
+    "密码"
+  ],
+  "protectionPasswordWrong": [
+    "That isn’t the password.",
+    "密码不正确。"
+  ],
+  "protectionPasswordTries": [
+    "Too many wrong passwords from here. Try again in ten minutes.",
+    "密码尝试次数过多。请在十分钟后重试。"
+  ],
+  "protectionPasswordFailed": [
+    "Couldn’t verify the password. Try again in a moment.",
+    "无法验证密码。请稍后重试。"
+  ],
+  "protectionAskLink": [
+    "Ask the team for a link to it.",
+    "请向团队索取访问链接。"
+  ],
+  "protectionFailure": [
+    "Something went wrong",
+    "出现错误"
+  ],
+  "protectionCheckFailed": [
+    "The dashboard couldn’t check your access just now. Try again in a moment.",
+    "控制台暂时无法验证你的访问权限。请稍后重试。"
+  ],
+  "projectNameFormat": [
+    "Lowercase letters, digits and dashes, up to 40, not starting or ending with a dash.",
+    "最多 40 个字符，仅限小写字母、数字和连字符，且首尾不能使用连字符。"
+  ],
+  "projectNameDeployment": [
+    "It ends like a deployment’s ID (a dash and 8 hex digits), so its address could be another project’s deployment.",
+    "此名称的结尾与部署 ID 相同（连字符加 8 位十六进制数字），地址可能与其他项目的部署冲突。"
+  ],
+  "projectNameBranch": [
+    "It contains -git-, which is used in branch addresses (<project>-git-<branch>), so its address could be another project’s branch.",
+    "名称包含分支地址使用的 -git-（<project>-git-<branch>），地址可能与其他项目的分支冲突。"
+  ],
+  "projectNameReserved": [
+    "{{name}} is reserved for this installation’s own addresses.",
+    "{{name}} 保留给此实例自身的地址。"
+  ],
+  "projectNameTaken": [
+    "A project named {{name}} already exists.",
+    "名为 {{name}} 的项目已存在。"
+  ],
+  "membersOnly": [
+    "Your role is {{role}}. Only members can perform this action: {{action}}. A team owner can make you a member.",
+    "你的角色为{{role}}。{{action}}需要成员权限。团队所有者可以将你设为成员。"
+  ],
+  "permissionDeveloper": [
+    "developer",
+    "开发者"
+  ],
+  "permissionViewer": [
+    "viewer",
+    "查看者"
+  ],
+  "hostingAws": [
+    "Lambda, routers and logs run in an account you own. You pay AWS directly.",
+    "Lambda、路由器和日志均在你自己的 AWS 账户中运行。费用直接支付给 AWS。"
+  ],
+  "hostingCloud": [
+    "We run it in our AWS account, at AWS prices. Move to your own any time.",
+    "我们在自己的 AWS 账户中运行应用，按 AWS 价格计费。你可以随时迁移到自己的账户。"
+  ],
+  "createTeamTitle": [
+    "Create a team",
+    "创建团队"
+  ],
+  "createTeamDescription": [
+    "A team has its own projects, members, domains and bill.",
+    "每个团队都有自己的项目、成员、域名和账单。"
+  ],
+  "teamName": [
+    "Team name",
+    "团队名称"
+  ],
+  "hostingLabel": [
+    "Where its apps run",
+    "应用托管位置"
+  ],
+  "production": [
+    "Production",
+    "生产环境"
+  ],
+  "gitBranch": [
+    "Git branch",
+    "Git 分支"
+  ],
+  "redirect": [
+    "Redirect",
+    "重定向"
+  ],
+  "domainMode": [
+    "What it does",
+    "域名用途"
+  ],
+  "domainProductionHint": [
+    "Serves the production deployment.",
+    "提供生产环境部署。"
+  ],
+  "domainChecking": [
+    "Checking the name…",
+    "正在检查域名…"
+  ],
+  "domainLoadTargets": [
+    "Its domains…",
+    "正在加载域名…"
+  ],
+  "domainRedirectHint": [
+    "Path and query are kept.",
+    "保留路径和查询参数。"
+  ],
+  "close": [
+    "Close",
+    "关闭"
+  ],
+  "project": [
+    "Project",
+    "项目"
+  ],
+  "branch": [
+    "Branch",
+    "分支"
+  ],
+  "domainRedirectTo": [
+    "Redirect to",
+    "重定向到"
+  ],
+  "domainRedirectStatus": [
+    "Status code",
+    "状态码"
+  ],
+  "domainAdd": [
+    "Add a domain",
+    "添加域名"
+  ],
+  "domainCertificate": [
+    "Its certificate is issued and renewed for you.",
+    "系统会自动签发并续签证书。"
+  ],
+  "adding": [
+    "Adding…",
+    "正在添加…"
+  ],
+  "chooseProject": [
+    "Choose a project",
+    "选择项目"
+  ],
+  "domainEditDescription": [
+    "Changes within seconds. Its DNS records stay the same.",
+    "更改将在几秒内生效，DNS 记录保持不变。"
+  ],
+  "save": [
+    "Save",
+    "保存"
+  ],
+  "saving": [
+    "Saving…",
+    "正在保存…"
+  ],
+  "domainConnectFirst": [
+    "<connect>Connect a repository</connect> to {{project}} first.",
+    "请先为 {{project}} <connect>连接仓库</connect>。"
+  ],
+  "domainInvalidBranch": [
+    "{{branch}} isn’t a branch name.",
+    "{{branch}} 不是有效的分支名称。"
+  ],
+  "domainProductionBranch": [
+    "This is the production branch and serves production.",
+    "这是生产分支，会提供生产环境部署。"
+  ],
+  "domainNewestPreview": [
+    "Serves this branch’s newest preview.",
+    "提供此分支的最新预览部署。"
+  ],
+  "domainInvalidName": [
+    "Enter a domain name like example.com, api.example.com or *.example.com.",
+    "请输入有效的域名，例如 example.com、api.example.com 或 *.example.com。"
+  ],
+  "domainAlreadyHere": [
+    "{{domain}} already belongs to {{project}}.",
+    "{{domain}} 已属于 {{project}}。"
+  ],
+  "domainTaken": [
+    "{{domain}} belongs to {{project}}. Remove it there first.",
+    "{{domain}} 属于 {{project}}。请先在该项目中移除此域名。"
+  ],
+  "domainAddFailed": [
+    "{{domain}} wasn’t added",
+    "未能添加 {{domain}}"
+  ],
+  "domainAddTwo": [
+    "Add 2 domains",
+    "添加 2 个域名"
+  ],
+  "domainAddAction": [
+    "Add domain",
+    "添加域名"
+  ],
+  "domainSetDns": [
+    "Set its DNS records next.",
+    "接下来请配置 DNS 记录。"
+  ],
+  "domainEdit": [
+    "Edit {{domain}}",
+    "编辑 {{domain}}"
+  ],
+  "domainChangeFailed": [
+    "{{domain}} wasn’t changed",
+    "未能更新 {{domain}}"
+  ],
+  "domainChanged": [
+    "{{domain}} changed",
+    "已更新 {{domain}}"
+  ],
+  "domainRoutesTo": [
+    "Redirects to {{target}} ({{status}}).",
+    "重定向到 {{target}}（{{status}}）。"
+  ],
+  "domainServesBranch": [
+    "Serves the newest preview of {{branch}}.",
+    "提供 {{branch}} 分支的最新预览部署。"
+  ],
+  "domainServesProduction": [
+    "Serves production.",
+    "提供生产环境部署。"
+  ],
+  "redirectStatus301": [
+    "Moved permanently",
+    "永久移动"
+  ],
+  "redirectStatus302": [
+    "Found",
+    "已找到"
+  ],
+  "redirectStatus307": [
+    "Temporary",
+    "临时重定向"
+  ],
+  "redirectStatus308": [
+    "Permanent",
+    "永久重定向"
+  ],
+  "domainAddPermission": [
+    "add a domain",
+    "添加域名"
+  ],
+  "domainEditPermission": [
+    "change a domain",
+    "修改域名"
+  ],
+  "domainWildcard": [
+    "Covers a.{{base}}. Nested names such as a.b.{{base}} are excluded.",
+    "匹配 a.{{base}}，不匹配 a.b.{{base}} 等多级子域名。"
+  ],
+  "domainAddPair": [
+    "Also add <domain>{{pair}}</domain>, redirecting here",
+    "同时添加 <domain>{{pair}}</domain> 并重定向到此域名"
+  ],
+  "domainAdded": [
+    "Added {{domains}}",
+    "已添加 {{domains}}"
+  ],
+  "domainRedirectBlocked_one": [
+    "{{domains}} redirects here, so this domain can’t redirect.",
+    "{{domains}} 已重定向到此域名，因此此域名不能再重定向。"
+  ],
+  "domainRedirectBlocked_other": [
+    "{{domains}} redirect here, so this domain can’t redirect.",
+    "{{domains}} 已重定向到此域名，因此此域名不能再重定向。"
+  ],
+  "importPermission": [
+    "create a project from a repository",
+    "从仓库创建项目"
+  ],
+  "repoListFailed": [
+    "The repositories couldn't be listed: {{error}}",
+    "无法列出仓库：{{error}}"
+  ],
+  "tryAgain": [
+    "Try again",
+    "重试"
+  ],
+  "change": [
+    "Change",
+    "更换"
+  ],
+  "projectName": [
+    "Project name",
+    "项目名称"
+  ],
+  "productionBranch": [
+    "Production branch",
+    "生产分支"
+  ],
+  "productionBranchHint": [
+    "Pushes to it go to production, other branches to previews.",
+    "推送到此分支会部署到生产环境，其他分支的推送会生成预览。"
+  ],
+  "rootDirectory": [
+    "Root directory",
+    "根目录"
+  ],
+  "frameworkPreset": [
+    "Framework Preset",
+    "框架预设"
+  ],
+  "addAnother": [
+    "Add another",
+    "再添加一个"
+  ],
+  "searchRepos": [
+    "Search repositories…",
+    "搜索仓库…"
+  ],
+  "searchReposLabel": [
+    "Search repositories",
+    "搜索仓库"
+  ],
+  "import": [
+    "Import",
+    "导入"
+  ],
+  "private": [
+    "Private",
+    "私有仓库"
+  ],
+  "chooseAnotherRepo": [
+    "Choose another repository",
+    "选择其他仓库"
+  ],
+  "envKeyPlaceholder": [
+    "KEY",
+    "键名"
+  ],
+  "envValuePlaceholder": [
+    "value",
+    "值"
+  ],
+  "repoMissing": [
+    "Missing a repository? <access>Change what forkrail can read on GitHub</access>",
+    "找不到仓库？<access>在 GitHub 上调整 forkrail 的读取权限</access>"
+  ],
+  "envKeyFormat": [
+    "Letters, digits and underscores, not starting with a digit.",
+    "仅限字母、数字和下划线，且不能以数字开头。"
+  ],
+  "envKeyReserved": [
+    "Kept for the platform: AWS_LAMBDA_*, FORKRAIL_*, PATH, HOME, TZ and the like.",
+    "此名称由平台保留，例如 AWS_LAMBDA_*、FORKRAIL_*、PATH、HOME 和 TZ。"
+  ],
+  "envKeyRequired": [
+    "A value needs a key.",
+    "请为此值填写键名。"
+  ],
+  "envValueRequired": [
+    "{{key}} needs a value.",
+    "请为 {{key}} 填写值。"
+  ],
+  "envKeyDuplicate": [
+    "{{key}} is here twice.",
+    "{{key}} 重复出现。"
+  ],
+  "projectCreateFailed": [
+    "{{name}} wasn’t created",
+    "未能创建 {{name}}"
+  ],
+  "projectCreated": [
+    "{{name}} is created",
+    "已创建 {{name}}"
+  ],
+  "importBuildStarted": [
+    "Building the {{branch}} branch of {{repo}} for production. Future pushes trigger deployments.",
+    "正在为生产环境构建 {{repo}} 的 {{branch}} 分支。后续推送将自动触发部署。"
+  ],
+  "importEnvFailed": [
+    "{{name}} was created, but its environment variables weren’t saved",
+    "已创建 {{name}}，但未能保存环境变量"
+  ],
+  "importEnvNext": [
+    "{{error}} Add the variables here, then push or redeploy.",
+    "{{error}} 请在此添加变量，然后推送或重新部署。"
+  ],
+  "importBuildFailed": [
+    "{{name}} was created, but its first deployment didn’t start",
+    "已创建 {{name}}，但首次部署未启动"
+  ],
+  "projectAddressHint": [
+    "The project’s address keeps this name. You can change its display name later.",
+    "此名称将永久用于项目地址。显示名称以后仍可更改。"
+  ],
+  "findingApp": [
+    "Finding your app…",
+    "正在查找应用…"
+  ],
+  "rootMissing": [
+    "There’s no {{folder}} on {{branch}}.",
+    "{{branch}} 分支中没有 {{folder}}。"
+  ],
+  "rootFound": [
+    "Your app was found here. Browse to choose another folder.",
+    "已在此处找到应用。你可以浏览并选择其他文件夹。"
+  ],
+  "rootDefault": [
+    "Leave blank if the project is at the root of the repository.",
+    "如果项目位于仓库根目录，请留空。"
+  ],
+  "envKeyLabel": [
+    "Variable {{index}} key",
+    "变量 {{index}} 的键名"
+  ],
+  "envValueLabel": [
+    "Variable {{index}} value",
+    "变量 {{index}} 的值"
+  ],
+  "envRemove": [
+    "Remove variable {{index}}",
+    "移除变量 {{index}}"
+  ],
+  "importEnvHint": [
+    "Optional. Applies to production and previews. Paste a .env file into a key field to fill in the variables.",
+    "可选。适用于生产环境和预览环境。将 .env 文件内容粘贴到键名输入框即可填入变量。"
+  ],
+  "creating": [
+    "Creating…",
+    "正在创建…"
+  ],
+  "deploy": [
+    "Deploy",
+    "部署"
+  ],
+  "frameworkHint": [
+    "Each build detects the framework from the repository files unless you choose one. The <field>framework</field> setting in vercel.json takes precedence.",
+    "如果未指定框架，每次构建都会根据仓库文件自动检测。vercel.json 中的 <field>framework</field> 配置优先。"
+  ],
+  "importGit": [
+    "Import a Git repository",
+    "导入 Git 仓库"
+  ],
+  "importGitHint": [
+    "Every push deploys, and other branches get previews.",
+    "每次推送都会触发部署，其他分支会生成预览。"
+  ],
+  "showLess": [
+    "Show less",
+    "收起"
+  ],
+  "deployTerminal": [
+    "Deploy from your terminal",
+    "从终端部署"
+  ],
+  "deployTerminalHint": [
+    "Deploy any folder without Git. Your existing vercel.json works as is.",
+    "无需 Git 即可部署任意文件夹。现有的 vercel.json 无需修改。"
+  ],
+  "installCli": [
+    "Install the CLI",
+    "安装 CLI"
+  ],
+  "terminalCommands": [
+    "Then run these commands in your app’s folder",
+    "然后在应用文件夹中运行以下命令"
+  ],
+  "agentDeploy": [
+    "Or let your AI agent deploy",
+    "或让 AI 智能体部署"
+  ],
+  "moreAgents": [
+    "More agents",
+    "更多智能体"
+  ],
+  "agentClickHint": [
+    "Click yours to copy its setup. It deploys, reads logs and rolls back as you.",
+    "点击你使用的智能体以复制配置。它可以用你的身份执行部署、读取日志和回滚。"
+  ],
+  "agentSetup": [
+    "Set up your coding agent",
+    "配置编程智能体"
+  ],
+  "agentOther": [
+    "Another agent",
+    "其他智能体"
+  ],
+  "agentNext": [
+    "Then ask it to deploy. It uploads the folder, waits for the build and gives you the address. Its deployments are previews unless you ask for production.",
+    "接下来让智能体部署。它会上传文件夹、等待构建完成并返回网址。默认部署到预览环境，你也可以让它部署到生产环境。"
+  ],
+  "uploadProject": [
+    "Upload your project",
+    "上传项目"
+  ],
+  "uploadHint": [
+    "Drop a folder or a .zip file to build it here without Git or a terminal.",
+    "拖入文件夹或 .zip 文件即可开始构建，无需 Git 或终端。"
+  ],
+  "chooseAnother": [
+    "Choose another",
+    "重新选择"
+  ],
+  "dropProject": [
+    "Drag your project’s folder or a .zip here",
+    "将项目文件夹或 .zip 文件拖到这里"
+  ],
+  "dropHint": [
+    "Your browser reads the files and sends only your source. The node_modules and .git folders, build output and .env files stay on your computer. The build installs its own dependencies.",
+    "浏览器读取文件后只会上传源文件。node_modules、.git、构建产物和 .env 文件都会留在本机。构建时会自动安装依赖。"
+  ],
+  "chooseFolder": [
+    "Choose a folder",
+    "选择文件夹"
+  ],
+  "chooseZip": [
+    "Choose a .zip",
+    "选择 .zip 文件"
+  ],
+  "homePage": [
+    "Home page",
+    "首页"
+  ],
+  "noHomePage": [
+    "No home page",
+    "无首页"
+  ],
+  "uploadAsProduction": [
+    "Deploy to production (otherwise a preview on its own address)",
+    "部署到生产环境（取消勾选则使用独立地址进行预览部署）"
+  ],
+  "notUploaded": [
+    "Not uploaded",
+    "未上传"
+  ],
+  "uploadAll": [
+    "All files will be uploaded.",
+    "将上传全部文件。"
+  ],
+  "switchToWindows": [
+    "On Windows?",
+    "使用 Windows？"
+  ],
+  "switchToUnix": [
+    "On macOS or Linux?",
+    "使用 macOS 或 Linux？"
+  ],
+  "emptyProjectLink": [
+    "Your first deployment creates the project. To configure it first, <create>create an empty project</create>.",
+    "首次部署会自动创建项目。若要提前配置，可以先<create>创建空项目</create>。"
+  ],
+  "copyAgentSetup": [
+    "Copy {{agent}}’s setup",
+    "复制 {{agent}} 的配置"
+  ],
+  "chatAgents": [
+    "Claude and ChatGPT chats",
+    "Claude 和 ChatGPT 聊天应用"
+  ],
+  "agentSetupDescription": [
+    "Each agent runs the MCP server <server>forkrail mcp</server> that comes with the CLI. Install the CLI and run <login /> first, or let the agent sign in when it needs to.",
+    "每个智能体都使用 CLI 自带的 MCP 服务器 <server>forkrail mcp</server>。请先安装 CLI 并运行 <login />，也可以等智能体需要时再登录。"
+  ],
+  "agentAdd": [
+    "Add to {{agent}}",
+    "添加到 {{agent}}"
+  ],
+  "dropInvalid": [
+    "Drop a folder or a .zip file.",
+    "请拖入文件夹或 .zip 文件。"
+  ],
+  "dropReading": [
+    "Reading what you dropped…",
+    "正在读取拖入的内容…"
+  ],
+  "readingFiles_one": [
+    "Reading {{files}} file…",
+    "正在读取 {{files}} 个文件…"
+  ],
+  "readingFiles_other": [
+    "Reading {{files}} files…",
+    "正在读取 {{files}} 个文件…"
+  ],
+  "readingZip": [
+    "Reading {{file}}…",
+    "正在读取 {{file}}…"
+  ],
+  "zipping": [
+    "Zipping your files…",
+    "正在压缩文件…"
+  ],
+  "zipProgress": [
+    "Zipping your files… {{shown}} of {{total}}",
+    "正在压缩文件… {{shown}} / {{total}}"
+  ],
+  "gettingUploadAddress": [
+    "Getting an upload address…",
+    "正在获取上传地址…"
+  ],
+  "uploadProgress": [
+    "Uploading {{size}}… {{progress}}",
+    "正在上传 {{size}}… {{progress}}"
+  ],
+  "startingBuild": [
+    "Starting the build…",
+    "正在启动构建…"
+  ],
+  "uploadBuilding": [
+    "{{name}} is building",
+    "正在构建 {{name}}"
+  ],
+  "uploadBuildProduction": [
+    "Its production deployment",
+    "生产环境部署"
+  ],
+  "uploadBuildPreview": [
+    "A preview",
+    "预览部署"
+  ],
+  "uploadDeployFailed": [
+    "It wasn’t deployed",
+    "部署失败"
+  ],
+  "uploadExisting": [
+    "{{name}} is one of your projects. The deployment will go there.",
+    "{{name}} 是已有项目。本次将部署到该项目。"
+  ],
+  "uploadNew": [
+    "New project at {{name}}.{{domain}}",
+    "新项目地址为 {{name}}.{{domain}}"
+  ],
+  "uploadHomeMissing": [
+    "There’s no index.html. Choose the page people see first.",
+    "没有 index.html，请选择访问者首先看到的页面。"
+  ],
+  "uploadHomeNone": [
+    "The site’s main address will show a 404. Individual pages still open at their own addresses, such as {{path}}.",
+    "网站主地址将显示 404。你仍可以通过各页面自己的地址访问，例如 {{path}}。"
+  ],
+  "uploadHomeChosen": [
+    "There’s no index.html, so this page opens at the site’s main address and at {{path}}.",
+    "没有 index.html，因此网站主地址会打开此页面。你仍可以通过 {{path}} 访问它。"
+  ],
+  "uploadPreview": [
+    "Deploy a preview",
+    "部署预览版本"
+  ],
+  "uploadNotRead": [
+    "not read",
+    "未读取"
+  ],
+  "templateBuilding": [
+    "The {{template}} template is building for production.",
+    "正在为生产环境构建 {{template}} 模板。"
+  ],
+  "templateFailed": [
+    "{{name}} was created, but the template’s deployment didn’t start",
+    "已创建 {{name}}，但模板部署未启动"
+  ],
+  "projectDeployCommand": [
+    "Deploy to it with {{command}}.",
+    "运行 {{command}} 即可部署到此项目。"
+  ],
+  "projectAddressExample": [
+    "The address will be <name>.{{domain}}",
+    "地址将是 <name>.{{domain}}"
+  ],
+  "templateNew": [
+    "New project from {{template}}",
+    "使用 {{template}} 新建项目"
+  ],
+  "templateNewGeneric": [
+    "New project from a template",
+    "从模板新建项目"
+  ],
+  "templateDescription": [
+    "Its files are built and deployed to production now. The deployment’s Source shows them.",
+    "立即构建模板文件并部署到生产环境。你可以在部署的源代码页面查看这些文件。"
+  ],
+  "emptyProjectTitle": [
+    "Create an empty project",
+    "创建空项目"
+  ],
+  "emptyProjectDescription": [
+    "Set its env vars, domains and settings, then deploy to it by its name.",
+    "设置环境变量、域名和项目配置后，即可按名称部署到此项目。"
+  ],
+  "createProject": [
+    "Create project",
+    "创建项目"
+  ],
+  "choosePage": [
+    "Choose a page",
+    "选择页面"
+  ],
+  "projectCreatePermission": [
+    "create a project",
+    "创建项目"
+  ],
+  "uploadStatic": [
+    "Static site",
+    "静态站点"
+  ],
+  "uploadUnknownApp": [
+    "No app found at its top level. Is this the right folder?",
+    "未在顶层目录找到应用。请确认是否选中了正确的文件夹。"
+  ],
+  "uploadFiles_one": [
+    "{{files}} file, {{size}} to upload",
+    "将上传 {{files}} 个文件，共 {{size}}"
+  ],
+  "uploadFiles_other": [
+    "{{files}} files, {{size}} to upload",
+    "将上传 {{files}} 个文件，共 {{size}}"
+  ],
+  "uploadSkipCount_one": [
+    "{{files}} file",
+    "{{files}} 个文件"
+  ],
+  "uploadSkipCount_other": [
+    "{{files}} files",
+    "{{files}} 个文件"
+  ],
+  "uploadSkipSize_one": [
+    "{{files}} file, {{size}}",
+    "{{files}} 个文件，共 {{size}}"
+  ],
+  "uploadSkipSize_other": [
+    "{{files}} files, {{size}}",
+    "{{files}} 个文件，共 {{size}}"
+  ],
+  "uploadEnvAdd_one": [
+    "Add {{variables}} env var from {{files}}",
+    "从 {{files}} 添加 {{variables}} 个环境变量"
+  ],
+  "uploadEnvAdd_other": [
+    "Add {{variables}} env vars from {{files}}",
+    "从 {{files}} 添加 {{variables}} 个环境变量"
+  ],
+  "uploadEnvPreview": [
+    "Encrypted and stored for previews. Values won’t be shown again and the files aren’t uploaded.",
+    "加密保存并用于预览环境。变量值不会再次显示，原始文件不会上传。"
+  ],
+  "uploadEnvProduction": [
+    "Encrypted and stored for production and previews. Values won’t be shown again and the files aren’t uploaded.",
+    "加密保存并用于生产和预览环境。变量值不会再次显示，原始文件不会上传。"
+  ],
+  "uploadEnvMore": [
+    "and {{count}} more",
+    "另有 {{count}} 个"
+  ],
+  "uploadEnvLeft": [
+    "Left out because the platform sets them or their values are empty: {{keys}}",
+    "以下变量由平台设置或值为空，已跳过：{{keys}}"
+  ],
+  "uploadSkip-dependencies": [
+    "Dependencies installed during the build (node_modules, .venv)",
+    "构建时安装的依赖（node_modules、.venv）"
+  ],
+  "uploadSkip-git": [
+    "Version control (.git)",
+    "版本控制文件（.git）"
+  ],
+  "uploadSkip-build": [
+    "Build output and caches (.next, .nuxt, .svelte-kit…)",
+    "构建产物和缓存（.next、.nuxt、.svelte-kit 等）"
+  ],
+  "uploadSkip-ignored": [
+    "Files excluded by .gitignore or .vercelignore",
+    "被 .gitignore 或 .vercelignore 排除的文件"
+  ],
+  "uploadSkip-env": [
+    ".env files whose values can be added as environment variables",
+    "可将其中的值添加为环境变量的 .env 文件"
+  ],
+  "uploadSkip-junk": [
+    "System files (.DS_Store, __MACOSX)",
+    "系统文件（.DS_Store、__MACOSX）"
+  ],
+  "uploadSkip-unsafe": [
+    "Entries with unsafe paths (outside the folder)",
+    "路径不安全的条目（位于文件夹之外）"
+  ],
+  "uploadEmpty": [
+    "There are no files left to upload. The build generates or installs every file found.",
+    "没有可上传的文件。当前文件均由构建过程生成或安装。"
+  ],
+  "uploadFileLimit": [
+    "Found {{files}} files. Uploads are limited to {{limit}} files. Use .vercelignore to exclude files the build doesn’t need.",
+    "发现 {{files}} 个文件，最多可上传 {{limit}} 个。请使用 .vercelignore 排除构建不需要的文件。"
+  ],
+  "uploadSizeLimit": [
+    "The files total {{size}}. Uploads are limited to 1 GB. Use .vercelignore to exclude files the build doesn’t need.",
+    "文件共 {{size}}，上传上限为 1 GB。请使用 .vercelignore 排除构建不需要的文件。"
+  ],
+  "uploadTooManyFiles": [
+    "More than {{limit}} files were found. Is this the right folder?",
+    "发现超过 {{limit}} 个文件。请确认是否选中了正确的文件夹。"
+  ],
+  "uploadZipUnreadable": [
+    "Couldn’t read {{file}} as a ZIP file ({{error}}).",
+    "无法读取 ZIP 文件 {{file}}（{{error}}）。"
+  ],
+  "uploadZipTooLarge": [
+    "{{file}} expands to {{size}}, which exceeds the upload limit.",
+    "{{file}} 解压后为 {{size}}，超出上传上限。"
+  ],
+  "uploadRefused": [
+    "The upload was refused ({{status}}). Try again in a moment.",
+    "上传被拒绝（{{status}}）。请稍后重试。"
+  ],
+  "uploadNetwork": [
+    "The upload didn’t get through. Check your connection and try again.",
+    "上传失败。请检查网络连接，然后重试。"
+  ],
+  "templateStart": [
+    "Start from a template",
+    "从模板开始"
+  ],
+  "templateAstroStack": [
+    "Astro 7 · static",
+    "Astro 7 · 静态站点"
+  ],
+  "templateTitle-next-site": [
+    "Next.js landing page",
+    "Next.js 落地页"
+  ],
+  "templateBody-next-site": [
+    "A product site with features, pricing and an FAQ, light and dark, and a live API route.",
+    "包含功能介绍、定价、常见问题、浅色与深色主题，以及可用 API 路由的产品网站。"
+  ],
+  "templateTitle-next-store": [
+    "Next.js store with SQLite",
+    "使用 SQLite 的 Next.js 商店"
+  ],
+  "templateBody-next-store": [
+    "A shop that searches, filters and sorts its products with SQL on every request.",
+    "每次请求均使用 SQL 搜索、筛选和排序商品的在线商店。"
+  ],
+  "templateTitle-astro-blog": [
+    "Astro blog",
+    "Astro 博客"
+  ],
+  "templateBody-astro-blog": [
+    "A fast static blog written in Markdown, with tags, an RSS feed and a reading time on each post.",
+    "使用 Markdown 编写的快速静态博客，支持标签、RSS 订阅和文章阅读时长。"
+  ],
+  "templateTitle-fastapi": [
+    "FastAPI",
+    "FastAPI"
+  ],
+  "templateBody-fastapi": [
+    "A Python API with an ASGI app in api/main.py, live in about a minute.",
+    "使用 Python 的 API，ASGI 应用位于 api/main.py，约一分钟即可上线。"
+  ],
+  "templateTitle-node": [
+    "Node.js HTTP server",
+    "Node.js HTTP 服务器"
+  ],
+  "templateBody-node": [
+    "A plain node:http server in server.mjs. Express, Hono and Fastify work the same way.",
+    "定义在 server.mjs 中的原生 node:http 服务器。Express、Hono 和 Fastify 也可以用同样的方式部署。"
+  ],
+  "cliNoAccount": [
+    "This dashboard is running without sign-in, so there’s no account for a terminal to sign in as.",
+    "此控制台未启用登录功能，因此没有可供终端登录的账户。"
+  ],
+  "cliExpired": [
+    "That code isn’t waiting any more. Run `forkrail login` again.",
+    "此验证码已失效。请重新运行 `forkrail login`。"
+  ],
+  "domainPublicSuffix": [
+    "{{domain}} is a public suffix (like co.uk) and can’t be registered as a domain.",
+    "{{domain}} 是公共后缀（例如 co.uk），无法注册为域名。"
+  ],
+  "domainOwnHost": [
+    "{{domain}} is under {{base}}, where this installation already assigns project addresses.",
+    "{{domain}} 位于 {{base}} 下，此实例已使用该域名分配项目地址。"
+  ],
+  "teamUrl": [
+    "URL",
+    "网址"
+  ]
+}

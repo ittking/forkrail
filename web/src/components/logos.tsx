@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 /*
  * The marks of what projects are built with, and GitHub's. Paths are Simple
  * Icons' (CC0; 16.37.0 for the site frameworks), one path each on a 24 px grid.
@@ -354,7 +355,9 @@ export function BuiltWith({ runtime, framework, memoryMb, className }: { runtime
   const f = frameworkOf(name)
   // A Go or Rust program says its language as its runtime already.
   const own = runtime.startsWith('provided') && (name === 'Go' || name === 'Rust')
-  const rt = `${runtime === 'static' ? 'Static' : runtimeLabel(runtime, framework)}${memoryMb && runtime !== 'static' ? `, ${memoryMb} MB` : ''}`
+  const { t } = useTranslation()
+  const label = runtimeLabel(runtime, framework)
+  const rt = `${label === 'Static' ? t('shared.static') : label === 'Go or Rust' ? t('shared.native') : label}${memoryMb && runtime !== 'static' ? `, ${memoryMb} MB` : ''}`
   return (
     <span className={cn('inline-flex min-w-0 items-center gap-1.5', className)}>
       {f && MARKS[f] && <FrameworkMark framework={f} className="size-3.5 shrink-0" />}

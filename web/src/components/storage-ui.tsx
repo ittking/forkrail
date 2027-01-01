@@ -4,23 +4,31 @@
  * flavours (quickstart).
  */
 
+import { copyText } from '#/lib/clipboard'
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { type ComponentType, type ReactNode, useState } from 'react'
 import { Check, Copy, Database, Eye, EyeOff, Feather, Folder, SlidersHorizontal, Zap } from 'lucide-react'
 
 import { Segmented } from '#/components/common'
 import { cn } from '#/lib/utils'
-import { say } from '#/lib/place'
+import { onServer } from '#/lib/place'
 
 /** Files and Edge Config are the install's own; Postgres, Redis and SQLite are databases at providers (databases-view.tsx). */
 export type StoreKind = 'files' | 'edge-config' | 'postgres' | 'redis' | 'sqlite'
 
 /** Each kind's name, mark, colour and one line on what it's for. */
-export const STORE_KINDS: Record<StoreKind, { label: string; icon: ComponentType<{ className?: string }>; tone: string; text: string }> = {
-  files: { label: 'Files', icon: Folder, tone: 'oklch(0.64 0.17 248)', text: 'Images, uploads, PDFs and video your app stores and serves.' },
-  'edge-config': { label: 'Edge Config', icon: SlidersHorizontal, tone: 'oklch(0.68 0.14 168)', text: `Flags, switches and settings your ${say('functions', 'apps')} read instantly.` },
-  postgres: { label: 'Postgres', icon: Database, tone: 'oklch(0.64 0.12 212)', text: 'A SQL database for your app’s data, from Neon, Supabase, Prisma or your own.' },
-  redis: { label: 'Redis', icon: Zap, tone: 'oklch(0.74 0.15 118)', text: 'Fast keys for caching, sessions, rate limits and queues.' },
-  sqlite: { label: 'SQLite', icon: Feather, tone: 'oklch(0.7 0.1 185)', text: 'SQLite in the cloud, from Turso: one database per app or per user.' },
+export const STORE_KINDS: Record<StoreKind, { label: string; icon: ComponentType<{ className?: string }>; tone: string; labelKey?: string; textKey: string }> = {
+  files: { label: 'Files', labelKey: 'storage.kindFiles', icon: Folder, tone: 'oklch(0.64 0.17 248)', textKey: 'storage.kindDescFiles' },
+  'edge-config': { label: 'Edge Config', labelKey: 'storage.kindEdgeConfig', icon: SlidersHorizontal, tone: 'oklch(0.68 0.14 168)', textKey: onServer ? 'storage.kindDescEdgeApps' : 'storage.kindDescEdgeFunctions' },
+  postgres: { label: 'Postgres', icon: Database, tone: 'oklch(0.64 0.12 212)', textKey: 'storage.kindDescPostgres' },
+  redis: { label: 'Redis', icon: Zap, tone: 'oklch(0.74 0.15 118)', textKey: 'storage.kindDescRedis' },
+  sqlite: { label: 'SQLite', icon: Feather, tone: 'oklch(0.7 0.1 185)', textKey: 'storage.kindDescSqlite' },
+}
+
+export function storeLabel(kind: StoreKind, t: TFunction) {
+  const { label, labelKey } = STORE_KINDS[kind]
+  return labelKey ? t(labelKey) : label
 }
 
 /** A kind's mark on a tile of its colour: never red or amber (error, building), nor violet (the signal). */
@@ -42,18 +50,20 @@ export function StoreIcon({ kind, size = 'md', className }: { kind: StoreKind; s
 
 /** Ready, or paused by spend protection. */
 export function StoreStatus({ paused }: { paused?: boolean }) {
+  const { t } = useTranslation()
   return (
     <span className={cn('inline-flex items-center gap-1.5 text-sm', paused ? 'text-warning' : 'text-foreground')}>
       <span className={cn('size-2 rounded-full', paused ? 'bg-warning' : 'bg-success')} />
-      {paused ? 'Paused' : 'Ready'}
+      {paused ? t('storage.paused') : t('status.ready')}
     </span>
   )
 }
 
 /** A store page's sections, as tabs under its header. */
 export function StoreTabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: string; count?: number }[]; value: T; onChange: (id: T) => void }) {
+  const { t } = useTranslation()
   return (
-    <div role="tablist" aria-label="Sections" className="scroll-thin -mx-1 mb-6 flex gap-1 overflow-x-auto border-b px-1">
+    <div role="tablist" aria-label={t('storage.sections')} className="scroll-thin -mx-1 mb-6 flex gap-1 overflow-x-auto border-b px-1">
       {tabs.map((t) => (
         <button
           key={t.id}
@@ -102,6 +112,7 @@ export function Step({ n, title, done, children }: { n: number; title: ReactNode
  * in it is shown as dots until "Show" is pressed; what's copied is the real one.
  */
 export function CodeTabs({ tabs, secret, className }: { tabs: { id: string; label: string; code: string }[]; secret?: string; className?: string }) {
+  const { t } = useTranslation()
   const [at, setAt] = useState(tabs[0]?.id ?? '')
   const [shown, setShown] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -112,7 +123,7 @@ export function CodeTabs({ tabs, secret, className }: { tabs: { id: string; labe
   return (
     <div className={cn('min-w-0 overflow-hidden rounded-xl border bg-code', className)}>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-card px-2 py-1.5">
-        <Segmented label="Language" value={tab.id} onChange={setAt} options={tabs.map((t) => ({ value: t.id, label: t.label }))} className="h-8 border-0 bg-transparent" />
+        <Segmented label={t('common.language')} value={tab.id} onChange={setAt} options={tabs.map((t) => ({ value: t.id, label: t.label }))} className="h-8 border-0 bg-transparent" />
         <div className="flex items-center gap-1">
           {hasSecret && (
             <button
@@ -121,13 +132,13 @@ export function CodeTabs({ tabs, secret, className }: { tabs: { id: string; labe
               className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               {shown ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-              {shown ? 'Hide' : 'Show'}
+              {shown ? t('storage.hide') : t('storage.show')}
             </button>
           )}
           <button
             type="button"
             onClick={() => {
-              navigator.clipboard?.writeText(tab.code).then(() => {
+              copyText(tab.code, t, () => {
                 setCopied(true)
                 setTimeout(() => setCopied(false), 1200)
               })
@@ -135,7 +146,7 @@ export function CodeTabs({ tabs, secret, className }: { tabs: { id: string; labe
             className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
             {copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
-            {copied ? 'Copied' : 'Copy'}
+            {copied ? t('storage.copied') : t('storage.copy')}
           </button>
         </div>
       </div>

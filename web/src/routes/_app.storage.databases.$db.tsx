@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { Page } from '#/components/common'
@@ -11,11 +12,7 @@ export const Route = createFileRoute('/_app/storage/databases/$db')({
   loader: ({ context, params }) => {
     void context.queryClient.prefetchQuery(q.database(params.db))
   },
-  pendingComponent: () => (
-    <PageSkeleton title="Database">
-      <PanelSkeleton rows={8} />
-    </PageSkeleton>
-  ),
+  pendingComponent: StoragePending,
   head: () => ({ meta: [{ title: 'Database – forkrail' }] }),
   component: DbPage,
 })
@@ -27,5 +24,14 @@ function DbPage() {
     <Page>
       <DatabasePage id={db} tab={tab} />
     </Page>
+  )
+}
+
+function StoragePending() {
+  const { t } = useTranslation()
+  return (
+    <PageSkeleton title={t('shared.database')}>
+      <PanelSkeleton rows={8} />
+    </PageSkeleton>
   )
 }

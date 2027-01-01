@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useQuery } from '#/lib/react-query'
 import { useHydrated } from '@tanstack/react-router'
 
@@ -114,8 +115,9 @@ export function Face({ name, src, className }: { name: string; src?: string | nu
  * picture; anyone else as their initial on a tint from the first word,
  * lowercased, so "maya" and "Maya Chen" are one colour.
  */
-export function PersonAvatar({ handle, className, verb = 'Deployed by' }: { handle: string; className?: string; verb?: string }) {
+export function PersonAvatar({ handle, className, verb }: { handle: string; className?: string; verb?: string }) {
   const { data } = useQuery(q.shell())
+  const { t } = useTranslation()
   const wanted = handle.trim().toLowerCase()
   const person = data?.people.find((p) => p.handle.toLowerCase() === wanted || p.name.toLowerCase() === wanted)
   const name = person?.name ?? handle
@@ -123,8 +125,8 @@ export function PersonAvatar({ handle, className, verb = 'Deployed by' }: { hand
   return (
     <span
       role="img"
-      aria-label={`${verb} ${name}`}
-      title={`${verb} ${name}`}
+      aria-label={`${verb ?? t('shared.by')} ${name}`}
+      title={`${verb ?? t('shared.by')} ${name}`}
       className={cn('flex size-5 shrink-0 items-center justify-center overflow-hidden rounded-full text-2xs leading-none font-semibold uppercase', className)}
       style={{ background: `color-mix(in srgb, ${tint} 22%, var(--card))`, color: tint, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${tint} 35%, transparent)` }}
     >

@@ -1,3 +1,5 @@
+import type { TFunction } from 'i18next'
+import { useTranslation } from 'react-i18next'
 import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import {
   Activity,
@@ -45,6 +47,26 @@ const TONE = {
   logs: 'var(--success)',
 } as const
 
+export function metricRegion(region: string, tr: TFunction) {
+  return tr(`metrics.region_${region}`, { defaultValue: regionName(region) })
+}
+
+function metricCountry(code: string, tr: TFunction, language: string) {
+  if (!code || code === '-') return tr('metrics.unknownCountry')
+  if (language !== 'zh-CN' || !/^[A-Z]{2}$/.test(code)) return countryName(code)
+  return new Intl.DisplayNames(language, { type: 'region', fallback: 'none' }).of(code) ?? countryName(code)
+}
+
+export function metricDuration(seconds: number, language: string) {
+  if (language !== 'zh-CN') return duration(seconds)
+  const format = (n: number, unit: string) => new Intl.NumberFormat(language, { style: 'unit', unit, unitDisplay: 'short' }).format(n)
+  if (seconds < 60) return format(seconds, 'second')
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return format(minutes, 'minute')
+  const hours = Math.floor(minutes / 60)
+  return hours < 48 ? format(hours, 'hour') + format(minutes % 60, 'minute') : format(Math.floor(hours / 24), 'day') + format(hours % 24, 'hour')
+}
+
 export function regionTones(infra: Infrastructure, traffic?: Traffic) {
   const regions = [...new Set([...infra.routers.map((r) => r.region as string), ...(traffic?.routers.map((r) => r.region) ?? [])])]
   return Object.fromEntries(regions.map((r, i) => [r, REGION_TONES[i % REGION_TONES.length]])) as Record<string, string>
@@ -61,14 +83,15 @@ const perMin = (n: number, windowS: number) => {
 }
 
 export function TrafficTab({ infra, traffic, now }: { infra: Infrastructure; traffic?: Traffic; now: number }) {
+  const { t: tr } = useTranslation()
   const tones = useMemo(() => regionTones(infra, traffic), [infra, traffic])
   return (
     <div className="flex flex-col gap-6">
       <LiveStrip infra={infra} t={traffic} now={now} />
       <Panel>
         <PanelHeader
-          title="Where requests come from"
-          description="Every visitor's request, from their country to the router that took it, over the last five minutes"
+          title={tr('metrics.trafficOrigins')}
+          description={tr('metrics.trafficOriginsDesc')}
           actions={<LiveTag t={traffic} now={now} />}
         />
         <div className="grid lg:grid-cols-[minmax(0,1fr)_300px]">
@@ -79,7 +102,7 @@ export function TrafficTab({ infra, traffic, now }: { infra: Infrastructure; tra
       <RequestPath infra={infra} t={traffic} tones={tones} />
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel>
-          <PanelHeader title="Requests every 10 seconds" description="By the router that took them" />
+          <PanelHeader title={tr('metrics.requestsTenSeconds')} description={tr('metrics.requestsTenSecondsDesc')} />
           <div className="px-5 pt-3 pb-4">
             {traffic ? <TenSeconds t={traffic} tones={tones} /> : <div className="h-[260px] animate-pulse rounded-lg bg-muted/60" />}
           </div>
@@ -93,6 +116,7 @@ export function TrafficTab({ infra, traffic, now }: { infra: Infrastructure; tra
 /* ── the live figures ────────────────────────────────────────── */
 
 function LiveStrip({ infra, t, now }: { infra: Infrastructure; t?: Traffic; now: number }) {
+  const { t: tr, i18n } = useTranslation()
   void now
   const running = infra.lambda.reduce((a, l) => a + l.concurrencyNow, 0)
   const limit = infra.lambda.reduce((a, l) => a + l.limit, 0)
@@ -102,44 +126,44 @@ function LiveStrip({ infra, t, now }: { infra: Infrastructure; t?: Traffic; now:
     {
       icon: Activity,
       tone: 'var(--series)',
-      label: 'Requests a second',
+      label: tr('metrics.requestsPerSecond'),
       value: t ? perSec(t.totals.perSecond) : '…',
-      sub: t ? `${num(t.totals.requests)} in the last 5 minutes` : 'Counting',
+      sub: t ? tr('metrics.requestsInFive', { count: num(t.totals.requests) }) : tr('metrics.counting'),
       pulse: true,
     },
     {
       icon: Globe2,
       tone: 'var(--tint-teal)',
-      label: 'Countries',
+      label: tr('metrics.countries'),
       value: t ? num(t.totals.countries) : '…',
       sub: top ? (
         <>
-          Most from {flag(top.code)} {countryName(top.code)}
+          {tr('metrics.mostFrom', { country: flag(top.code) + ' ' + metricCountry(top.code, tr, i18n.language) })}
         </>
       ) : (
-        'Where visitors are'
+        tr('metrics.visitorLocations')
       ),
     },
     {
       icon: Timer,
       tone: 'var(--warning)',
-      label: 'Typical answer time',
+      label: tr('metrics.typicalAnswerTime'),
       value: t ? answerMs(t.totals.p50Ms) : '…',
-      sub: t ? `1 in 20 take over ${ms(t.totals.p95Ms)}` : 'Half are faster than this',
+      sub: t ? tr('metrics.slowestFivePercent', { time: ms(t.totals.p95Ms) }) : tr('metrics.medianHint'),
     },
     {
       icon: t && t.totals.errors > 0 ? AlertTriangle : ShieldCheck,
       tone: t && t.totals.errors > 0 ? 'var(--error)' : 'var(--success)',
-      label: 'Server errors',
+      label: tr('projects.serverErrors'),
       value: t ? num(t.totals.errors) : '…',
-      sub: !t ? 'Answers that failed' : t.totals.errors ? `${errorRate < 0.01 ? '<0.01' : errorRate.toFixed(2)}% of requests` : 'None in the last 5 minutes',
+      sub: !t ? tr('metrics.failedAnswers') : t.totals.errors ? tr('metrics.percentRequests', { percent: errorRate < 0.01 ? '<0.01' : errorRate.toFixed(2) }) : tr('metrics.zeroLastFive'),
     },
     {
       icon: Zap,
       tone: 'var(--tint-blue)',
-      label: 'Functions running',
+      label: tr('metrics.functionsRunning'),
       value: num(running),
-      sub: `Busiest lately · ${num(limit)} allowed`,
+      sub: tr('metrics.functionsAllowed', { limit: num(limit) }),
     },
   ]
   return (
@@ -150,7 +174,7 @@ function LiveStrip({ infra, t, now }: { infra: Infrastructure; t?: Traffic; now:
           <div className="flex items-center gap-2.5">
             <IconTile icon={x.icon} tone={x.tone} size="sm" />
             <span className="text-xs font-medium text-muted-foreground">{x.label}</span>
-            {x.pulse && t && <span className="dot dot-pulse ml-auto size-2 text-success" aria-label="Live" />}
+            {x.pulse && t && <span className="dot dot-pulse ml-auto size-2 text-success" aria-label={tr('metrics.live')} />}
           </div>
           <p className="display mt-3 text-3xl leading-none text-foreground">{x.value}</p>
           <p className="mt-1.5 truncate text-xs text-muted-foreground">{x.sub}</p>
@@ -161,12 +185,13 @@ function LiveStrip({ infra, t, now }: { infra: Infrastructure; t?: Traffic; now:
 }
 
 function LiveTag({ t, now }: { t?: Traffic; now: number }) {
-  if (!t) return <Tag>Loading…</Tag>
+  const { t: tr, i18n } = useTranslation()
+  if (!t) return <Tag>{tr('metrics.loading')}</Tag>
   const age = Math.max(0, Math.round((now - t.through) / 1000))
   return (
-    <Tag tone="success" title={`The window ends ${age} seconds ago: requests reach the logs a few seconds after they're answered.`}>
+    <Tag tone="success" title={tr('metrics.windowLag', { age: age })}>
       <span className="dot dot-pulse size-1.5" />
-      Live · {age < 60 ? `${age} s` : duration(age)} behind
+      {tr('metrics.liveLag', { delay: i18n.language === 'zh-CN' || age >= 60 ? metricDuration(age, i18n.language) : `${age} s` })}
     </Tag>
   )
 }
@@ -218,6 +243,7 @@ function arc(x1: number, y1: number, x2: number, y2: number) {
 }
 
 function TrafficMap({ infra, t, tones }: { infra: Infrastructure; t?: Traffic; tones: Record<string, string> }) {
+  const { t: tr } = useTranslation()
   const [hover, setHover] = useState<Hover>(null)
   const reduced = useReducedMotion()
   const land = useMemo(() => landPath(), [])
@@ -274,7 +300,7 @@ function TrafficMap({ infra, t, tones }: { infra: Infrastructure; t?: Traffic; t
           background: 'radial-gradient(120% 90% at 30% 35%, color-mix(in oklch, var(--series) 7%, transparent), transparent 60%), radial-gradient(80% 80% at 85% 70%, color-mix(in oklch, var(--tint-teal) 6%, transparent), transparent 60%)',
         }}
       >
-        <svg viewBox={`0 0 ${MAP.width} ${MAP_HEIGHT}`} className="absolute inset-0 size-full" role="img" aria-label="World map: visitors' countries joined to the routers that took their requests">
+        <svg viewBox={`0 0 ${MAP.width} ${MAP_HEIGHT}`} className="absolute inset-0 size-full" role="img" aria-label={tr('metrics.trafficMapLabel')}>
           <path d={land} stroke="color-mix(in oklch, var(--muted-foreground) 38%, transparent)" strokeWidth={2.5} strokeLinecap="round" fill="none" />
 
           {/* the lines, then what travels on them */}
@@ -352,20 +378,20 @@ function TrafficMap({ infra, t, tones }: { infra: Infrastructure; t?: Traffic; t
             )}
             style={{ left: `${(r.x / MAP.width) * 100}%`, top: `${(r.y / MAP_HEIGHT) * 100}%`, borderColor: `color-mix(in oklch, ${tones[r.region]} 45%, transparent)` }}
           >
-            {regionName(r.region)}
-            {r.live && <span className="tnum ml-1 text-muted-foreground">{perSec(r.live.perSecond)}/s</span>}
+            {metricRegion(r.region, tr)}
+            {r.live && <span className="tnum ml-1 text-muted-foreground">{perSec(r.live.perSecond)}{tr('metrics.perSecondSuffix')}</span>}
           </div>
           )
         })}
 
         {!t && (
           <div className="absolute inset-0 flex items-center justify-center">
-            <span className="rounded-full bg-card px-3 py-1 text-xs text-muted-foreground shadow-card">Reading the last five minutes…</span>
+            <span className="rounded-full bg-card px-3 py-1 text-xs text-muted-foreground shadow-card">{tr('metrics.readingLastFive')}</span>
           </div>
         )}
         {t && t.totals.requests === 0 && (
           <div className="absolute inset-x-0 bottom-4 flex justify-center">
-            <span className="rounded-full bg-card px-3 py-1 text-xs text-muted-foreground shadow-card">No visitors in the last five minutes</span>
+            <span className="rounded-full bg-card px-3 py-1 text-xs text-muted-foreground shadow-card">{tr('metrics.noVisitorsLastFive')}</span>
           </div>
         )}
 
@@ -390,7 +416,7 @@ function TrafficMap({ infra, t, tones }: { infra: Infrastructure; t?: Traffic; t
         {routers.map((r) => (
           <span key={r.region} className="inline-flex items-center gap-1.5">
             <span className="size-2.5 rounded-full" style={{ background: tones[r.region] }} />
-            Taken by the {regionName(r.region)} router
+            {tr('metrics.mapHandledBy', { region: metricRegion(r.region, tr) })}
           </span>
         ))}
         <span className="inline-flex items-center gap-1.5">
@@ -398,11 +424,11 @@ function TrafficMap({ infra, t, tones }: { infra: Infrastructure; t?: Traffic; t
             <circle cx="5" cy="6" r="3" fill="none" stroke="var(--muted-foreground)" />
             <circle cx="13" cy="6" r="5" fill="none" stroke="var(--muted-foreground)" />
           </svg>
-          Bigger circle, more requests
+          {tr('metrics.mapLargerCircle')}
         </span>
         <span className="hidden items-center gap-1.5 sm:inline-flex">
           <MapPin className="size-3.5" />
-          Hover a circle or a router for details
+          {tr('metrics.mapHover')}
         </span>
       </div>
     </div>
@@ -410,28 +436,29 @@ function TrafficMap({ infra, t, tones }: { infra: Infrastructure; t?: Traffic; t
 }
 
 function CountryTip({ c, windowS, total, tones }: { c: Traffic['countries'][number]; windowS: number; total: number; tones: Record<string, string> }) {
+  const { t: tr, i18n } = useTranslation()
   const share = total ? (c.requests / total) * 100 : 0
   return (
     <div>
       <div className="flex items-center gap-2">
         <span className="text-xl leading-none">{flag(c.code)}</span>
-        <span className="truncate text-sm font-semibold text-foreground">{countryName(c.code)}</span>
+        <span className="truncate text-sm font-semibold text-foreground">{metricCountry(c.code, tr, i18n.language)}</span>
         <span className="tnum ml-auto text-xs text-muted-foreground">{share < 1 ? '<1' : share.toFixed(0)}%</span>
       </div>
       <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2">
-        <TipStat label="A minute" value={`${perMin(c.requests, windowS)} requests`} />
-        <TipStat label="Typical answer" value={answerMs(c.p50Ms)} />
-        <TipStat label="In 5 minutes" value={num(c.requests)} />
-        <TipStat label="Server errors" value={<span className={c.errors ? 'text-error' : undefined}>{num(c.errors)}</span>} />
+        <TipStat label={tr('metrics.perMinute')} value={tr('metrics.requestsCount', { count: perMin(c.requests, windowS) })} />
+        <TipStat label={tr('metrics.typicalAnswer')} value={answerMs(c.p50Ms)} />
+        <TipStat label={tr('metrics.inFiveMinutes')} value={num(c.requests)} />
+        <TipStat label={tr('projects.serverErrors')} value={<span className={c.errors ? 'text-error' : undefined}>{num(c.errors)}</span>} />
       </dl>
       <div className="mt-2.5 border-t border-border/60 pt-2">
-        <p className="mb-1.5 text-2xs text-muted-foreground">Taken by</p>
+        <p className="mb-1.5 text-2xs text-muted-foreground">{tr('metrics.handledBy')}</p>
         {Object.entries(c.byRouter)
           .sort((a, b) => b[1] - a[1])
           .map(([region, n]) => (
             <div key={region} className="flex items-center gap-2 text-xs">
               <span className="size-2 rounded-full" style={{ background: tones[region] }} />
-              <span className="text-foreground">{regionName(region)}</span>
+              <span className="text-foreground">{metricRegion(region, tr)}</span>
               <span className="tnum ml-auto text-muted-foreground">{Math.round((n / Math.max(1, c.requests)) * 100)}%</span>
             </div>
           ))}
@@ -442,12 +469,13 @@ function CountryTip({ c, windowS, total, tones }: { c: Traffic['countries'][numb
 
 /** A router in a few lines: how busy its machine is, and what it took. */
 function RouterTip({ region, host, live, tone, windowS }: { region: string; host?: Router; live?: Traffic['routers'][number]; tone: string; windowS: number }) {
+  const { t: tr, i18n } = useTranslation()
   return (
     <div>
       <div className="flex items-center gap-2">
         <IconTile icon={Server} tone={tone} size="sm" />
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-foreground">{regionName(region)} router</p>
+          <p className="truncate text-sm font-semibold text-foreground">{tr('metrics.regionRouter', { region: metricRegion(region, tr) })}</p>
           <p className="truncate font-mono text-2xs text-muted-foreground">
             {region}
             {host?.type ? ` · ${host.type}` : ''}
@@ -455,26 +483,26 @@ function RouterTip({ region, host, live, tone, windowS }: { region: string; host
         </div>
         {host && (
           <Tag tone={host.healthy ? 'success' : 'error'} className="ml-auto">
-            {host.healthy ? 'Healthy' : 'Down'}
+            {host.healthy ? tr('metrics.healthy') : tr('metrics.down')}
           </Tag>
         )}
       </div>
       {host ? (
         <div className="mt-3 flex flex-col gap-2">
-          <TipMeter label="Processor" value={host.cpuPct} />
-          <TipMeter label="Memory" value={host.memPct} />
-          {host.diskPct != null && <TipMeter label="Disk" value={host.diskPct} />}
+          <TipMeter label={tr('usage.cpu')} value={host.cpuPct} />
+          <TipMeter label={tr('usage.memory')} value={host.memPct} />
+          {host.diskPct != null && <TipMeter label={tr('usage.disk')} value={host.diskPct} />}
         </div>
       ) : (
-        <p className="mt-2 text-xs text-muted-foreground">Its machine's figures aren't in yet.</p>
+        <p className="mt-2 text-xs text-muted-foreground">{tr('metrics.routerMetricsPending')}</p>
       )}
       <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-border/60 pt-2.5">
-        <TipStat label="Requests" value={live ? `${perSec(live.perSecond)} a second` : '—'} />
-        <TipStat label="Typical answer" value={live ? answerMs(live.p50Ms) : '—'} />
-        <TipStat label="Open connections" value={host ? num(host.tunnels) : '—'} />
-        <TipStat label="Sent out" value={live ? `${bytes(live.bytesOut)} / ${Math.round(windowS / 60)} min` : '—'} />
-        <TipStat label="Up for" value={host?.uptimeS ? duration(Math.round(host.uptimeS)) : '—'} />
-        <TipStat label="Load" value={host ? host.load.map((x) => x.toFixed(2)).join(' ') : '—'} />
+        <TipStat label={tr('projects.requests')} value={live ? tr('metrics.rateSecond', { rate: perSec(live.perSecond) }) : '—'} />
+        <TipStat label={tr('metrics.typicalAnswer')} value={live ? answerMs(live.p50Ms) : '—'} />
+        <TipStat label={tr('metrics.openConnections')} value={host ? num(host.tunnels) : '—'} />
+        <TipStat label={tr('metrics.bytesSent')} value={live ? tr('metrics.overMinutes', { amount: bytes(live.bytesOut), minutes: Math.round(windowS / 60) }) : '—'} />
+        <TipStat label={tr('metrics.uptimeLabel')} value={host?.uptimeS ? metricDuration(Math.round(host.uptimeS), i18n.language) : '—'} />
+        <TipStat label={tr('metrics.load')} value={host ? host.load.map((x) => x.toFixed(2)).join(' ') : '—'} />
       </dl>
     </div>
   )
@@ -502,6 +530,7 @@ function TipMeter({ label, value }: { label: string; value: number }) {
 }
 
 function CountryList({ t, tones }: { t?: Traffic; tones: Record<string, string> }) {
+  const { t: tr, i18n } = useTranslation()
   const [all, setAll] = useState(false)
   if (!t) return <div className="m-5 animate-pulse rounded-xl bg-muted/60" />
   const list = all ? t.countries : t.countries.slice(0, 9)
@@ -510,18 +539,18 @@ function CountryList({ t, tones }: { t?: Traffic; tones: Record<string, string> 
     <div className="relative min-w-0">
     <div className="scroll-thin flex flex-col lg:absolute lg:inset-0 lg:overflow-y-auto">
       <div className="flex items-baseline justify-between px-5 pt-4 pb-2">
-        <p className="text-xs font-medium text-muted-foreground">Countries</p>
-        <p className="text-2xs text-subtle">a minute</p>
+        <p className="text-xs font-medium text-muted-foreground">{tr('metrics.countries')}</p>
+        <p className="text-2xs text-subtle">{tr('metrics.perMinute')}</p>
       </div>
       {t.countries.length === 0 ? (
-        <p className="px-5 pb-5 text-sm text-muted-foreground">Nobody yet.</p>
+        <p className="px-5 pb-5 text-sm text-muted-foreground">{tr('metrics.noVisitors')}</p>
       ) : (
         <ul className="flex flex-col px-3 pb-3">
           {list.map((c) => (
             <li key={c.code || '-'} className="rounded-lg px-2 py-1.5">
               <div className="flex items-center gap-2 text-sm">
                 <span className="w-5 text-center leading-none">{flag(c.code)}</span>
-                <span className="min-w-0 flex-1 truncate text-foreground">{countryName(c.code)}</span>
+                <span className="min-w-0 flex-1 truncate text-foreground">{metricCountry(c.code, tr, i18n.language)}</span>
                 <span className="tnum text-xs font-medium text-foreground">{perMin(c.requests, t.windowS)}</span>
               </div>
               <div className="mt-1 ml-7 flex h-1.5 overflow-hidden rounded-full bg-muted" style={{ width: `calc((100% - 1.75rem) * ${Math.max(0.04, c.requests / most)})` }}>
@@ -537,7 +566,7 @@ function CountryList({ t, tones }: { t?: Traffic; tones: Record<string, string> 
       )}
       {t.countries.length > 9 && (
         <button type="button" onClick={() => setAll((a) => !a)} className="mx-5 mb-4 self-start text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-          {all ? 'Fewer' : `All ${t.countries.length} countries`}
+          {all ? tr('metrics.showFewer') : tr('metrics.allCountries', { count: t.countries.length })}
         </button>
       )}
     </div>
@@ -586,14 +615,15 @@ function Step({ icon, tone, kicker, title, children, className }: { icon: Compon
 }
 
 const ANSWERS: { key: keyof TrafficAnswers; label: string; about: string; icon: ComponentType<{ className?: string }>; tone: string }[] = [
-  { key: 'functions', label: 'Your apps', about: 'Code run in a function', icon: Zap, tone: TONE.functions },
-  { key: 'files', label: 'Files', about: 'Pages, scripts and images, straight from storage', icon: FileText, tone: TONE.files },
-  { key: 'cache', label: 'Saved copies', about: 'Pages kept from an earlier answer', icon: Layers, tone: 'var(--tint-blue)' },
-  { key: 'redirects', label: 'Redirects', about: 'Sent on to another address', icon: CornerUpRight, tone: 'var(--muted-foreground)' },
-  { key: 'blocked', label: 'Stopped', about: 'By the firewall or a password', icon: ShieldX, tone: 'var(--tint-rose)' },
+  { key: 'functions', label: 'metrics.appsAnswer', about: 'metrics.appsAnswerDesc', icon: Zap, tone: TONE.functions },
+  { key: 'files', label: 'metrics.filesAnswer', about: 'metrics.filesAnswerDesc', icon: FileText, tone: TONE.files },
+  { key: 'cache', label: 'metrics.cacheAnswer', about: 'metrics.cacheAnswerDesc', icon: Layers, tone: 'var(--tint-blue)' },
+  { key: 'redirects', label: 'metrics.redirectAnswer', about: 'metrics.redirectAnswerDesc', icon: CornerUpRight, tone: 'var(--muted-foreground)' },
+  { key: 'blocked', label: 'metrics.blockedAnswer', about: 'metrics.blockedAnswerDesc', icon: ShieldX, tone: 'var(--tint-rose)' },
 ]
 
 function RequestPath({ infra, t, tones }: { infra: Infrastructure; t?: Traffic; tones: Record<string, string> }) {
+  const { t: tr, i18n } = useTranslation()
   const rate = t?.totals.perSecond ?? 0
   const answered = ANSWERS.map((a) => ({ ...a, n: t?.routers.reduce((s, r) => s + r.answered[a.key], 0) ?? 0 }))
   const total = Math.max(1, answered.reduce((a, x) => a + x.n, 0))
@@ -601,27 +631,27 @@ function RequestPath({ infra, t, tones }: { infra: Infrastructure; t?: Traffic; 
   const healthy = infra.routers.length > 0 && infra.routers.every((r) => r.healthy)
   return (
     <Panel>
-      <PanelHeader title="How a request travels" description="The same steps for every visitor, in order. Hover or tap a router for its machine." />
+      <PanelHeader title={tr('metrics.requestPath')} description={tr('metrics.requestPathDesc')} />
       <div className="grid items-stretch gap-0 p-5 lg:grid-cols-[minmax(0,0.85fr)_40px_minmax(0,1fr)_40px_minmax(0,1.25fr)_40px_minmax(0,1.45fr)]">
-        <Step icon={Users} tone={TONE.visitors} kicker="1 · Visitors" title="People and programs">
+        <Step icon={Users} tone={TONE.visitors} kicker={tr('metrics.trafficVisitorsStep')} title={tr('metrics.trafficVisitors')}>
           <p className="display text-3xl leading-none text-foreground">
             {t ? perSec(rate) : '…'}
-            <span className="ml-1 font-sans text-sm font-normal text-muted-foreground">a second</span>
+            <span className="ml-1 font-sans text-sm font-normal text-muted-foreground">{tr('metrics.secondUnit')}</span>
           </p>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            From {t ? num(t.totals.countries) : '…'} {t?.totals.countries === 1 ? 'country' : 'countries'}, sending {t ? bytes(t.totals.bytesOut) : '…'} back in 5 minutes.
+            {tr('metrics.trafficCountriesSummary', { countries: t ? num(t.totals.countries) : '…', sent: t ? bytes(t.totals.bytesOut) : '…' })}
           </p>
           <div className="mt-auto flex -space-x-1 pt-3 text-lg">
             {(t?.countries ?? []).filter((c) => c.code).slice(0, 7).map((c) => (
-              <span key={c.code} title={countryName(c.code)} className="flex size-7 items-center justify-center rounded-full border-2 border-card bg-muted text-sm">
+              <span key={c.code} title={metricCountry(c.code, tr, i18n.language)} className="flex size-7 items-center justify-center rounded-full border-2 border-card bg-muted text-sm">
                 {flag(c.code)}
               </span>
             ))}
           </div>
         </Step>
         <Flow rate={rate} tone={TONE.visitors} />
-        <Step icon={Globe2} tone={TONE.door} kicker="2 · Front door" title="Global Accelerator">
-          <p className="text-xs leading-relaxed text-muted-foreground">Two fixed addresses that work everywhere. Each visitor comes in at AWS's nearest door and rides AWS's own network to the closest healthy router.</p>
+        <Step icon={Globe2} tone={TONE.door} kicker={tr('metrics.trafficDoorStep')} title="Global Accelerator">
+          <p className="text-xs leading-relaxed text-muted-foreground">{tr('metrics.acceleratorDesc')}</p>
           <div className="mt-3 flex flex-col gap-1">
             {infra.accelerator.ips.map((ip) => (
               <span key={ip} className="flex items-center gap-2 font-mono text-xs text-foreground">
@@ -631,12 +661,12 @@ function RequestPath({ infra, t, tones }: { infra: Infrastructure; t?: Traffic; 
             ))}
           </div>
           <div className="mt-auto pt-3">
-            <Tag tone={healthy ? 'success' : 'warning'}>{healthy ? 'Every router healthy' : 'A router is down'}</Tag>
+            <Tag tone={healthy ? 'success' : 'warning'}>{healthy ? tr('metrics.allRoutersHealthy') : tr('metrics.routerDown')}</Tag>
           </div>
         </Step>
         <Flow rate={rate} tone={TONE.door} />
-        <Step icon={Server} tone={TONE.routers} kicker="3 · Routers" title="forkrail's own machines">
-          <p className="mb-2.5 text-xs leading-relaxed text-muted-foreground">Check the address, apply the firewall, then pick what answers.</p>
+        <Step icon={Server} tone={TONE.routers} kicker={tr('metrics.trafficRouterStep')} title={tr('metrics.trafficMachines')}>
+          <p className="mb-2.5 text-xs leading-relaxed text-muted-foreground">{tr('metrics.trafficRouterDesc')}</p>
           <div className="flex flex-col gap-2">
             {infra.routers.map((r) => (
               <RouterChip key={r.region} host={r} live={t?.routers.find((x) => x.region === r.region)} tone={tones[r.region]} windowS={windowS} />
@@ -644,18 +674,18 @@ function RequestPath({ infra, t, tones }: { infra: Infrastructure; t?: Traffic; 
           </div>
         </Step>
         <Flow rate={rate} tone={TONE.routers} />
-        <Step icon={ArrowRight} tone={TONE.functions} kicker="4 · Answered by" title="What sent the answer back">
+        <Step icon={ArrowRight} tone={TONE.functions} kicker={tr('metrics.trafficAnswerStep')} title={tr('metrics.trafficAnswerSource')}>
           <ul className="flex flex-col gap-2.5">
             {answered.map((a) => (
-              <li key={a.key} title={a.about}>
+              <li key={a.key} title={tr(a.about)}>
                 <div className="flex items-center gap-2.5">
                   <IconTile icon={a.icon} tone={a.tone} size="sm" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="truncate text-sm text-foreground">{a.label}</span>
+                      <span className="truncate text-sm text-foreground">{tr(a.label)}</span>
                       <span className="tnum shrink-0 text-xs text-muted-foreground">
                         {perMin(a.n, windowS)}
-                        <span className="text-subtle">/min</span>
+                        <span className="text-subtle">{tr('metrics.perMinuteSuffix')}</span>
                       </span>
                     </div>
                     <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
@@ -673,8 +703,8 @@ function RequestPath({ infra, t, tones }: { infra: Infrastructure; t?: Traffic; 
                 <p key={l.region} className="flex items-center gap-1.5 text-2xs text-muted-foreground">
                   <span className="size-1.5 rounded-full" style={{ background: tones[l.region] }} />
                   <span>
-                    <span className="text-foreground">{regionName(l.region)}</span>
-                    {`: ${num(l.concurrencyNow)} running of ${num(l.limit)}${f ? `, ${num(f.coldStarts)} fresh ${f.coldStarts === 1 ? 'start' : 'starts'}` : ''}`}
+                    <span className="text-foreground">{metricRegion(l.region, tr)}</span>
+                    {tr('metrics.concurrentNow', { running: num(l.concurrencyNow), limit: num(l.limit) })}{f && tr('metrics.coldStarts', { count: num(f.coldStarts) })}
                   </span>
                 </p>
               )
@@ -686,12 +716,12 @@ function RequestPath({ infra, t, tones }: { infra: Infrastructure; t?: Traffic; 
         <div className="flex items-center gap-2.5">
           <ArrowDown className="size-4 text-subtle lg:hidden" />
           <IconTile icon={BarChart3} tone={TONE.logs} size="sm" />
-          <span className="text-sm text-foreground">Every request is written down</span>
+          <span className="text-sm text-foreground">{tr('metrics.trafficLogged')}</span>
         </div>
         <span className="text-xs text-muted-foreground">
           {infra.analytics.ok
-            ? `The analytics box keeps ${compact(infra.analytics.totalRows)} rows${infra.analytics.lagS != null ? `, ${infra.analytics.lagS.toFixed(1)} s behind` : ''}. Logs, usage and these pages read from it.`
-            : "The analytics box isn't answering: these figures may be missing."}
+            ? (infra.analytics.lagS == null ? tr('metrics.analyticsRows', { rows: compact(infra.analytics.totalRows) }) : tr('metrics.analyticsRowsLag', { rows: compact(infra.analytics.totalRows), lag: infra.analytics.lagS.toFixed(1) }))
+            : tr('metrics.analyticsNoAnswer')}
         </span>
       </div>
     </Panel>
@@ -700,6 +730,7 @@ function RequestPath({ infra, t, tones }: { infra: Infrastructure; t?: Traffic; 
 
 /** A router in the path: its name, its rate, how busy its machine is; hover or tap for the rest. */
 function RouterChip({ host, live, tone, windowS }: { host: Router; live?: Traffic['routers'][number]; tone: string; windowS: number }) {
+  const { t: tr } = useTranslation()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -721,15 +752,15 @@ function RouterChip({ host, live, tone, windowS }: { host: Router; live?: Traffi
       >
         <div className="flex items-center gap-2">
           <span className={cn('dot', host.healthy && 'dot-pulse')} style={{ color: host.healthy ? tone : 'var(--error)' }} />
-          <span className="truncate text-sm font-medium text-foreground">{regionName(host.region)}</span>
+          <span className="truncate text-sm font-medium text-foreground">{metricRegion(host.region, tr)}</span>
           <span className="tnum ml-auto text-sm font-semibold text-foreground">
             {live ? perSec(live.perSecond) : '…'}
-            <span className="ml-0.5 text-2xs font-normal text-muted-foreground">/s</span>
+            <span className="ml-0.5 text-2xs font-normal text-muted-foreground">{tr('metrics.perSecondSuffix')}</span>
           </span>
         </div>
         <div className="mt-2 grid grid-cols-2 gap-2">
           <MiniMeter label="CPU" value={host.cpuPct} tone={tone} />
-          <MiniMeter label="Memory" value={host.memPct} tone={tone} />
+          <MiniMeter label={tr('usage.memory')} value={host.memPct} tone={tone} />
         </div>
       </button>
       {open && (
@@ -758,6 +789,7 @@ function MiniMeter({ label, value, tone }: { label: string; value: number; tone:
 /* ── the last five minutes, ten seconds a column ────────────── */
 
 function TenSeconds({ t, tones }: { t: Traffic; tones: Record<string, string> }) {
+  const { t: tr } = useTranslation()
   const [hover, setHover] = useState<number | null>(null)
   const regions = Object.keys(tones)
   const totals = t.series.map((s) => regions.reduce((a, r) => a + (s.byRouter[r] ?? 0), 0))
@@ -777,23 +809,23 @@ function TenSeconds({ t, tones }: { t: Traffic; tones: Record<string, string> })
         ))}
       </div>
       <div className="mt-1.5 flex justify-between text-2xs text-subtle">
-        <span>5 min ago</span>
+        <span>{tr('metrics.fiveMinutesAgo')}</span>
         <span>4</span>
         <span>3</span>
         <span>2</span>
         <span>1</span>
-        <span>now</span>
+        <span>{tr('metrics.now')}</span>
       </div>
       {h && hover != null && (
         <div
           className="pointer-events-none absolute top-0 z-10 w-44 rounded-lg border border-border bg-popover p-2.5 shadow-[var(--shadow-float)]"
           style={{ left: `clamp(0px, calc(${((hover + 0.5) / t.series.length) * 100}% - 88px), calc(100% - 176px))` }}
         >
-          <p className="mb-1 text-2xs text-muted-foreground">{Math.round((t.through - h.t) / 1000)} s ago, over 10 s</p>
+          <p className="mb-1 text-2xs text-muted-foreground">{tr('metrics.trafficTenSecondsTip', { seconds: Math.round((t.through - h.t) / 1000) })}</p>
           {regions.map((r) => (
             <p key={r} className="flex items-center gap-2 text-xs">
               <span className="size-2 rounded-full" style={{ background: tones[r] }} />
-              <span className="text-foreground">{regionName(r)}</span>
+              <span className="text-foreground">{metricRegion(r, tr)}</span>
               <span className="tnum ml-auto text-foreground">{num(h.byRouter[r] ?? 0)}</span>
             </p>
           ))}
@@ -803,10 +835,10 @@ function TenSeconds({ t, tones }: { t: Traffic; tones: Record<string, string> })
         {regions.map((r) => (
           <span key={r} className="inline-flex items-center gap-1.5">
             <span className="size-2.5 rounded-sm" style={{ background: tones[r] }} />
-            {regionName(r)}
+            {metricRegion(r, tr)}
           </span>
         ))}
-        <span className="ml-auto tnum">Most in 10 s: {num(top)}</span>
+        <span className="ml-auto tnum">{tr('metrics.trafficTenSecondsPeak', { count: num(top) })}</span>
       </div>
     </div>
   )
@@ -815,14 +847,15 @@ function TenSeconds({ t, tones }: { t: Traffic; tones: Record<string, string> })
 /* ── busiest apps ────────────────────────────────────────────── */
 
 function BusiestApps({ t }: { t?: Traffic }) {
+  const { t: tr } = useTranslation()
   const most = Math.max(1, ...(t?.projects.map((p) => p.requests) ?? []))
   return (
     <Panel>
-      <PanelHeader title="Busiest apps right now" description="Projects with the most visitors in the last five minutes" />
+      <PanelHeader title={tr('metrics.busiestApps')} description={tr('metrics.busiestAppsDesc')} />
       {!t ? (
         <div className="m-5 h-40 animate-pulse rounded-xl bg-muted/60" />
       ) : t.projects.length === 0 ? (
-        <p className="p-5 text-sm text-muted-foreground">No requests in the last five minutes.</p>
+        <p className="p-5 text-sm text-muted-foreground">{tr('metrics.noRequestsLastFive')}</p>
       ) : (
         <ul className="flex flex-col gap-0.5 p-3">
           {t.projects.map((p, i) => (
@@ -834,8 +867,8 @@ function BusiestApps({ t }: { t?: Traffic }) {
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="truncate text-sm text-foreground">{p.name}</span>
                     <span className="tnum shrink-0 text-xs text-muted-foreground">
-                      {perMin(p.requests, t.windowS)}/min · {answerMs(p.p50Ms)}
-                      {p.errors > 0 && <span className="text-error"> · {num(p.errors)} errors</span>}
+                      {perMin(p.requests, t.windowS)}{tr('metrics.perMinuteSuffix')} · {answerMs(p.p50Ms)}
+                      {p.errors > 0 && <span className="text-error"> · {p.errors === 1 ? tr('metrics.errorCountOne', { count: num(p.errors) }) : tr('metrics.errorCountMany', { count: num(p.errors) })}</span>}
                     </span>
                   </div>
                   <div className="mt-1 h-1 overflow-hidden rounded-full bg-muted">

@@ -15,18 +15,18 @@ export const NAMES_COOKIE = 'forkrail-demo-names'
 
 /** What blur hides by itself, without picking: each kind of name the install knows. */
 export const BLUR_KINDS = [
-  { key: 'p', label: 'Projects', hint: 'Names, titles, icons and screenshots' },
-  { key: 'd', label: 'Domains and addresses', hint: 'Domains, hosts and links' },
-  { key: 'u', label: 'People', hint: 'Team, names, logins, emails, pictures, machines' },
-  { key: 'g', label: 'Repositories and branches', hint: 'Owners, repositories, branch names' },
-  { key: 'n', label: 'IP addresses and account ids', hint: 'IPv4, IPv6, 12-digit account ids' },
+  { key: 'p', labelKey: 'account.blurKind_p', hintKey: 'account.blurHint_p' },
+  { key: 'd', labelKey: 'account.blurKind_d', hintKey: 'account.blurHint_d' },
+  { key: 'u', labelKey: 'account.blurKind_u', hintKey: 'account.blurHint_u' },
+  { key: 'g', labelKey: 'account.blurKind_g', hintKey: 'account.blurHint_g' },
+  { key: 'n', labelKey: 'account.blurKind_n', hintKey: 'account.blurHint_n' },
 ] as const
 export type BlurKind = (typeof BLUR_KINDS)[number]['key']
 
 export const BLUR_STYLES = [
-  { key: 'bar', label: 'Bar' },
-  { key: 'blur', label: 'Blur' },
-  { key: 'marker', label: 'Marker' },
+  { key: 'bar', labelKey: 'account.blurStyle_bar' },
+  { key: 'blur', labelKey: 'account.blurStyle_blur' },
+  { key: 'marker', labelKey: 'account.blurStyle_marker' },
 ] as const
 export type BlurStyle = (typeof BLUR_STYLES)[number]['key']
 

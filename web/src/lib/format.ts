@@ -116,7 +116,7 @@ const hourFmt = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-d
 export const clock = (t: number) => timeFmt.format(t)
 export const clockMs = (t: number) => `${timeFmt.format(t)}.${String(t % 1000).padStart(3, '0')}`
 export const dateTime = (t: number, locale = 'en') => `${(locale === 'zh-CN' ? zhTime : dateTimeFmt).format(t)} UTC`
-export const day = (t: number) => dayFmt.format(t)
+export const day = (t: number, locale = 'en') => (locale === 'zh-CN' ? zhDay : dayFmt).format(t)
 export const hourMin = (t: number) => hourFmt.format(t)
 
 /**

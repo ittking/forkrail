@@ -5,6 +5,7 @@
  * it too, in case the app doesn't open.
  */
 
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { Check, ChevronDown, Copy, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
@@ -23,6 +24,7 @@ import { cn } from '#/lib/utils'
 const LOGOS: Record<OpenIn, string> = { claudeCode: claudeCodeLogo, cursor: cursorLogo, claude: claudeLogo, chatgpt: openaiLogo }
 
 export function FixWithAI({ d, envKeys, className }: { d: Deployment; envKeys?: string[]; className?: string }) {
+  const { t } = useTranslation()
   // The same log the Build logs section reads (one request between them).
   const log = useBuildLog(d.id, d.hasBuildLog !== false)
   const [done, setDone] = useState(false)
@@ -50,9 +52,9 @@ export function FixWithAI({ d, envKeys, className }: { d: Deployment; envKeys?: 
       await navigator.clipboard.writeText(fixPrompt(await input()))
       setDone(true)
       setTimeout(() => setDone(false), 1500)
-      toast.success('Prompt copied', { description: 'Paste it into your AI agent or chat.' })
+      toast.success(t('deploy.aiPromptCopied'), { description: t('deploy.aiPastePrompt') })
     } catch {
-      toast.error('Your browser didn’t let the page copy')
+      toast.error(t('deploy.clipboardBlocked'))
     }
   }
 
@@ -67,25 +69,25 @@ export function FixWithAI({ d, envKeys, className }: { d: Deployment; envKeys?: 
     const url = openLink(where, fix)
     if (o.app) window.location.href = url
     else window.open(url, '_blank', 'noopener,noreferrer')
-    if (await copied) toast.success(`Opening ${o.name}`, { description: 'The prompt is copied too, in case it doesn’t open.' })
+    if (await copied) toast.success(t('deploy.openingAi', { name: o.name }), { description: t('deploy.aiPromptCopiedFallback') })
   }
 
   return (
     <div className={cn('flex shrink-0 items-center', className)}>
-      <Button variant="outline" size="sm" className="rounded-r-none" onClick={() => void copyPrompt()} title="Copy a prompt with the error and the build log, secrets hidden">
+      <Button variant="outline" size="sm" className="rounded-r-none" onClick={() => void copyPrompt()} title={t('deploy.aiCopyTooltip')}>
         {done ? <Check className="text-success" /> : <Sparkles />}
-        Fix with AI
+        {t('deploy.fixWithAi')}
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="icon-sm" className="-ml-px w-7 rounded-l-none" aria-label="Open the prompt in an AI app">
+          <Button variant="outline" size="icon-sm" className="-ml-px w-7 rounded-l-none" aria-label={t('deploy.aiOpenPrompt')}>
             <ChevronDown />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" collisionPadding={16} className="w-52">
           <DropdownMenuItem onSelect={() => void copyPrompt()}>
             <Copy />
-            Copy prompt
+            {t('deploy.aiCopyPrompt')}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           {(Object.keys(OPEN_IN) as OpenIn[])
@@ -95,7 +97,7 @@ export function FixWithAI({ d, envKeys, className }: { d: Deployment; envKeys?: 
               <DropdownMenuItem key={where} onSelect={() => void open(where)}>
                 {/* The logos are files of ours (agent-logos/), not anyone's input. */}
                 <span aria-hidden className="flex size-4 shrink-0 items-center justify-center [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: LOGOS[where] }} />
-                Open in {OPEN_IN[where].name}
+                {t('deploy.openInAi', { name: OPEN_IN[where].name })}
               </DropdownMenuItem>
             ))}
         </DropdownMenuContent>

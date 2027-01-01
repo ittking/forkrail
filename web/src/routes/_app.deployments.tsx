@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { Suspense } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useSuspenseQuery } from '@tanstack/react-query'
@@ -17,9 +18,10 @@ export const Route = createFileRoute('/_app/deployments')({
 })
 
 function TeamDeployments() {
+  const { t } = useTranslation()
   return (
     <Page>
-      <PageHeader title="Deployments" description="Every deployment across your projects, newest first." />
+      <PageHeader title={t('nav.deployments')} description={t('deploy.teamDeploymentsDescription')} />
       <Suspense
         fallback={
           <>

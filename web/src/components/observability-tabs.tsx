@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useQuery } from '#/lib/react-query'
@@ -11,6 +12,8 @@ import { LoadMore, Panel, PanelHeader } from './common'
 import { ChartSkeleton } from './skeletons'
 import { ProjectLogo } from './project-logo'
 import { ProjectName } from './project-name'
+import { onServer } from '#/lib/place'
+import { countryName } from '#/lib/format'
 
 /*
  * The Observability section's frame: its tabs (a bar under the title, as the
@@ -53,21 +56,30 @@ export { rangeSearch } from '#/lib/observability'
 
 /** A project's Middleware tab is for Next.js, whose middleware the routers run; every project's tabs show all. */
 export function ObsTabs({ project }: { project?: string }) {
+  const { t } = useTranslation()
   const range = useObsRange()
   const search = range === '24h' ? {} : { range }
   const { data: proj } = useQuery({ ...q.project(project ?? ''), enabled: !!project })
   const next = !project || proj?.deployments.find((d) => d.current)?.framework === 'Next.js'
-  const tabs = OBS_TABS.filter((t) => t.key !== 'middleware' || next)
+  const tabs = OBS_TABS.filter((tab) => tab.key !== 'middleware' || next)
+  const tabLabels: Record<ObsTab, string> = {
+    overview: t('nav.overview'),
+    functions: t(onServer ? 'observe.app' : 'observe.functions'),
+    requests: t('observe.requests'),
+    'external-apis': t('observe.externalApis'),
+    middleware: t('observe.middleware'),
+    cache: t('nav.cache'),
+  }
   return (
-    <nav aria-label="Observability" className="scroll-thin -mx-1 mb-5 flex gap-1 overflow-x-auto border-b px-1">
-      {tabs.map((t) =>
+    <nav aria-label={t('nav.observability')} className="scroll-thin -mx-1 mb-5 flex gap-1 overflow-x-auto border-b px-1">
+      {tabs.map((tab) =>
         project ? (
-          <Link key={t.key} to={PROJECT_TO[t.key]} params={{ project }} search={search} activeOptions={{ exact: t.key === 'overview', includeSearch: false }} className={TAB}>
-            {t.label}
+          <Link key={tab.key} to={PROJECT_TO[tab.key]} params={{ project }} search={search} activeOptions={{ exact: tab.key === 'overview', includeSearch: false }} className={TAB}>
+            {tabLabels[tab.key]}
           </Link>
         ) : (
-          <Link key={t.key} to={TEAM_TO[t.key]} search={search} activeOptions={{ exact: t.key === 'overview', includeSearch: false }} className={TAB}>
-            {t.label}
+          <Link key={tab.key} to={TEAM_TO[tab.key]} search={search} activeOptions={{ exact: tab.key === 'overview', includeSearch: false }} className={TAB}>
+            {tabLabels[tab.key]}
           </Link>
         ),
       )}
@@ -77,6 +89,7 @@ export function ObsTabs({ project }: { project?: string }) {
 
 /** The window, for every tab. */
 export function ObsToolbar() {
+  const { t } = useTranslation()
   const range = useObsRange()
   const navigate = useNavigate()
   const choose = (v: string) => {
@@ -86,18 +99,18 @@ export function ObsToolbar() {
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <Select value={range} onValueChange={choose}>
-        <SelectTrigger className="w-44" aria-label="Window">
+        <SelectTrigger className="w-44" aria-label={t('observe.window')}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           {OBS_RANGES.map((r) => (
             <SelectItem key={r.value} value={r.value}>
-              {r.label}
+              {t(`observe.range_${r.value}`)}
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
-      <p className="text-xs text-muted-foreground">From the router's access log, a few seconds behind.</p>
+      <p className="text-xs text-muted-foreground">{t('observe.routerAccessLogDelay')}</p>
     </div>
   )
 }
@@ -183,8 +196,9 @@ export function useFirstRows<T>(rows: T[]) {
 
 /** While a tab's first numbers load. */
 export function ObsSkeleton() {
+  const { t } = useTranslation()
   return (
-    <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading">
+    <div className="flex flex-col gap-4" aria-busy="true" aria-label={t('observe.loading')}>
       <Panel className="h-[92px]" />
       <div className="grid gap-4 lg:grid-cols-2">
         {Array.from({ length: 2 }, (_, i) => (
@@ -206,4 +220,12 @@ export function ObsEmpty({ children }: { children: ReactNode }) {
 export function shareOf(n: number, of: number) {
   if (!of) return 0
   return (n / of) * 100
+}
+
+const zhRegions = new Intl.DisplayNames('zh-CN', { type: 'region', fallback: 'none' })
+
+export function countryLabel(code: string, language: string) {
+  if (language !== 'zh-CN') return countryName(code)
+  if (!code || code === '-') return zhRegions.of('ZZ') ?? countryName(code)
+  return /^[A-Z]{2}$/.test(code) ? (zhRegions.of(code) ?? countryName(code)) : countryName(code)
 }

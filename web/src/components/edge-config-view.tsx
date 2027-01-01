@@ -1,3 +1,6 @@
+import { Trans, useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
+import { localizeError } from '#/i18n/errors'
 /*
  * Storage → Edge Config: making a store, and one store's items, the projects
  * that read it, its read tokens and its versions (`lib/edge-config.ts`). The
@@ -27,7 +30,7 @@ import { type EdgeConfigConnected, type EdgeConfigDetail, type EdgeConfigStore, 
 import { ago, bytes, num, useNow } from '#/lib/format'
 import { changesProjects, membersOnly, useRole } from '#/lib/roles'
 import { cn } from '#/lib/utils'
-import { say } from '#/lib/place'
+import { onServer } from '#/lib/place'
 
 /** How an app reads `key`, with Vercel's SDK. */
 const snippet = (key: string) => `import { get } from '@vercel/edge-config'
@@ -35,28 +38,29 @@ const snippet = (key: string) => `import { get } from '@vercel/edge-config'
 const ${/^[A-Za-z_$][\w$]*$/.test(key) ? key : 'value'} = await get('${key}')`
 
 /** Items typed as JSON: the items, or why they aren't. */
-function parse(text: string): { items: Items } | { error: string } {
+function parse(text: string, t: TFunction, language: string): { items: Items } | { error: string } {
   if (!text.trim()) return { items: {} }
   let v: unknown
   try {
     v = JSON.parse(text)
   } catch (e) {
-    return { error: `Not JSON: ${(e as Error).message}` }
+    return { error: t('storage.notJson', { error: (e as Error).message }) }
   }
   try {
     return { items: checkItems(v) }
   } catch (e) {
-    return { error: (e as Error).message }
+    return { error: localizeError((e as Error).message, language) }
   }
 }
 
 export function CreateDialog({ onClose }: { onClose: () => void }) {
+  const { t, i18n } = useTranslation()
   const [name, setName] = useState('')
   const [text, setText] = useState('{\n  "greeting": "hello"\n}')
   const [busy, setBusy] = useState(false)
   const client = useQueryClient()
   const navigate = useNavigate()
-  const parsed = parse(text)
+  const parsed = parse(text, t, i18n.language)
   const nameOk = /^[a-z0-9_-]{1,64}$/.test(name)
   const create = async () => {
     if (!nameOk || 'error' in parsed) return
@@ -64,11 +68,11 @@ export function CreateDialog({ onClose }: { onClose: () => void }) {
     try {
       const made = await askEdgeConfig<EdgeConfigStore>({ op: 'create', name, items: parsed.items })
       await client.invalidateQueries({ queryKey: ['edge-config'] })
-      toast.success(`${made.name} created`)
+      toast.success(t('storage.createdNamed', { name: made.name }))
       onClose()
       void navigate({ to: '/storage/edge-config/$store', params: { store: made.id } })
     } catch (e) {
-      toast.error('Not created', { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('storage.notCreated'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
       setBusy(false)
     }
   }
@@ -76,27 +80,27 @@ export function CreateDialog({ onClose }: { onClose: () => void }) {
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Create Edge Config store</DialogTitle>
-          <DialogDescription>Up to 1 MB of JSON. Connect it to a project to read it there.</DialogDescription>
+          <DialogTitle>{t('storage.edgeCreate')}</DialogTitle>
+          <DialogDescription>{t('storage.edgeCreateHint')}</DialogDescription>
         </DialogHeader>
         <FieldGroup>
           <Field>
-            <FieldLabel htmlFor="ec-name">Name</FieldLabel>
+            <FieldLabel htmlFor="ec-name">{t('common.name')}</FieldLabel>
             <Input id="ec-name" value={name} autoFocus placeholder="feature-flags" onChange={(e) => setName(e.target.value.toLowerCase())} />
-            <FieldDescription>Lowercase letters, digits, _ and -.</FieldDescription>
+            <FieldDescription>{t('storage.nameCharacters')}</FieldDescription>
           </Field>
           <Field>
-            <FieldLabel htmlFor="ec-items">Items</FieldLabel>
+            <FieldLabel htmlFor="ec-items">{t('storage.items')}</FieldLabel>
             <Textarea id="ec-items" value={text} rows={7} spellCheck={false} className="font-mono text-xs" onChange={(e) => setText(e.target.value)} />
             {'error' in parsed && <FieldDescription className="text-error">{parsed.error}</FieldDescription>}
           </Field>
         </FieldGroup>
         <DialogFooter>
           <Button variant="outline" disabled={busy} onClick={onClose}>
-            Cancel
+            {t('storage.cancel')}
           </Button>
           <Button disabled={busy || !nameOk || 'error' in parsed} onClick={() => void create()}>
-            {busy ? 'Creating…' : 'Create'}
+            {busy ? t('storage.creating') : t('storage.create')}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -110,6 +114,7 @@ export const EDGE_CONFIG_TABS = ['items', 'quickstart', 'projects', 'tokens', 'b
 export type EdgeConfigTab = (typeof EDGE_CONFIG_TABS)[number]
 
 export function EdgeConfigPage({ id, tab: asked }: { id: string; tab?: EdgeConfigTab }) {
+  const { t, i18n } = useTranslation()
   const { data: store } = useSuspenseQuery(q.edgeConfig(id))
   const now = useNow(store.now, 60_000)
   const role = useRole()
@@ -130,7 +135,7 @@ export function EdgeConfigPage({ id, tab: asked }: { id: string; tab?: EdgeConfi
         }
         description={
           <span className="flex flex-wrap items-center gap-x-2">
-            <span>Edge Config</span>
+            <span>{t('storage.kindEdgeConfig')}</span>
             <span className="text-subtle">·</span>
             <Copyable text={id} />
           </span>
@@ -141,42 +146,42 @@ export function EdgeConfigPage({ id, tab: asked }: { id: string; tab?: EdgeConfi
             {may && (
               <Button variant="outline" onClick={() => setConnecting(true)}>
                 <Plus />
-                Connect project
+                {t('storage.connectProject')}
               </Button>
             )}
           </>
         }
       />
-      {!may && role && <p className="-mt-4 mb-6 max-w-2xl text-xs text-muted-foreground">{membersOnly(role, 'changing a store')}</p>}
+      {!may && role && <p className="-mt-4 mb-6 max-w-2xl text-xs text-muted-foreground">{membersOnly(role, t('storage.permissionModifyStore'), t)}</p>}
       <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Panel className="px-5 py-4">
-          <p className="text-xs font-medium text-muted-foreground">Items</p>
+          <p className="text-xs font-medium text-muted-foreground">{t('storage.items')}</p>
           <p className="tnum mt-1 text-xl font-semibold">{num(store.itemCount)}</p>
         </Panel>
         <Panel className="px-5 py-4">
-          <p className="text-xs font-medium text-muted-foreground">Size</p>
+          <p className="text-xs font-medium text-muted-foreground">{t('storage.size')}</p>
           <p className="tnum mt-1 text-xl font-semibold">{bytes(store.sizeInBytes)}</p>
           <Meter className="mt-2" value={store.sizeInBytes} max={MAX_BYTES} tone={store.sizeInBytes > MAX_BYTES * 0.9 ? 'warning' : 'chart'} />
         </Panel>
         <Panel className="px-5 py-4">
-          <p className="text-xs font-medium text-muted-foreground">Changes this month</p>
+          <p className="text-xs font-medium text-muted-foreground">{t('storage.edgeMonthlyChanges')}</p>
           <p className="tnum mt-1 text-xl font-semibold">{num(store.writesThisMonth)}</p>
         </Panel>
         <Panel className="px-5 py-4">
-          <p className="text-xs font-medium text-muted-foreground">Updated</p>
-          <p className="mt-1 text-xl font-semibold">{ago(Date.parse(store.updatedAt), now)}</p>
+          <p className="text-xs font-medium text-muted-foreground">{t('storage.updated')}</p>
+          <p className="mt-1 text-xl font-semibold">{ago(Date.parse(store.updatedAt), now, i18n.language)}</p>
         </Panel>
       </div>
       <StoreTabs
         value={tab}
         onChange={go}
         tabs={[
-          { id: 'items', label: 'Items', count: store.itemCount },
-          { id: 'quickstart', label: 'Quickstart' },
-          { id: 'projects', label: 'Projects', count: store.projects.length },
-          { id: 'tokens', label: 'Tokens', count: store.tokens.length },
-          { id: 'backups', label: 'Backups' },
-          { id: 'settings', label: 'Settings' },
+          { id: 'items', label: t('storage.items'), count: store.itemCount },
+          { id: 'quickstart', label: t('storage.quickstart') },
+          { id: 'projects', label: t('nav.projects'), count: store.projects.length },
+          { id: 'tokens', label: t('storage.tokens'), count: store.tokens.length },
+          { id: 'backups', label: t('nav.backups') },
+          { id: 'settings', label: t('nav.settings') },
         ]}
       />
       {tab === 'items' && <ItemsEditor store={store} may={may} />}
@@ -192,6 +197,7 @@ export function EdgeConfigPage({ id, tab: asked }: { id: string; tab?: EdgeConfi
 
 /** How to read the store: connect, install, code. */
 function Quickstart({ store, may, onConnect }: { store: EdgeConfigDetail; may: boolean; onConnect: () => void }) {
+  const { t, i18n } = useTranslation()
   const [made, setMade] = useState<EdgeConfigTokenMade | null>(null)
   const [busy, setBusy] = useState(false)
   const client = useQueryClient()
@@ -202,9 +208,9 @@ function Quickstart({ store, may, onConnect }: { store: EdgeConfigDetail; may: b
     try {
       setMade(await askEdgeConfig<EdgeConfigTokenMade>({ op: 'token_create', id: store.id, label: 'Local development' }))
       await client.invalidateQueries({ queryKey: ['edge-config'] })
-      toast.success('Token created', { description: 'Copy it now: it isn’t shown again.' })
+      toast.success(t('storage.tokenCreated'), { description: t('storage.copyTokenNow') })
     } catch (e) {
-      toast.error('No token made', { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('storage.noTokenMade'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
     } finally {
       setBusy(false)
     }
@@ -219,27 +225,33 @@ function Quickstart({ store, may, onConnect }: { store: EdgeConfigDetail; may: b
   return (
     <Panel className="px-5 py-6 sm:px-7">
       <ol>
-        <Step n={1} title="Connect a project" done={connected}>
+        <Step n={1} title={t('storage.connectAProject')} done={connected}>
           {connected ? (
             <p className="text-sm text-muted-foreground">
-              {store.projects.map((c, i) => (
-                <span key={c.project}>
-                  {i > 0 && ', '}
-                  <ProjectName id={c.project} />
-                </span>
-              ))}{' '}
-              {store.projects.length === 1 ? 'reads' : 'read'} it. Redeploy after connecting.
+              <Trans
+                t={t}
+                i18nKey="storage.edgeProjectsRead"
+                count={store.projects.length}
+                components={{
+                  projects: <span>{store.projects.map((c, i) => (
+                    <span key={c.project}>
+                      {i > 0 && (i18n.language === 'zh-CN' ? '、' : ', ')}
+                      <ProjectName id={c.project} />
+                    </span>
+                  ))}</span>,
+                }}
+              />
             </p>
           ) : (
             may && (
               <Button size="sm" variant="outline" onClick={onConnect}>
                 <Plus />
-                Connect project
+                {t('storage.connectProject')}
               </Button>
             )
           )}
         </Step>
-        <Step n={2} title="Install the SDK">
+        <Step n={2} title={t('storage.installSdk')}>
           <CodeTabs
             tabs={[
               { id: 'npm', label: 'npm', code: 'npm i @vercel/edge-config' },
@@ -249,16 +261,16 @@ function Quickstart({ store, may, onConnect }: { store: EdgeConfigDetail; may: b
             ]}
           />
         </Step>
-        <Step n={3} title="Read it">
+        <Step n={3} title={t('storage.readIt')}>
           <CodeTabs key={made?.id ?? 'none'} secret={made?.token} tabs={tabs} />
           <p className="mt-3 text-xs text-muted-foreground">
-            Works with <span className="font-mono">@vercel/edge-config</span> as it is. In your {say('functions', 'apps')} a read takes under a millisecond.
+            <Trans t={t} i18nKey={onServer ? "storage.edgeWorksWithApps" : "storage.edgeWorksWithFunctions"} components={{ code: <span className="font-mono" /> }} />
             {may && !made && (
               <>
                 {' '}
-                Running locally?{' '}
+                {t('storage.runningLocally')}
                 <button type="button" disabled={busy} onClick={() => void create()} className="font-medium text-foreground underline underline-offset-4 disabled:opacity-60">
-                  {busy ? 'Creating…' : 'Create a token'}
+                  {busy ? t('storage.creating') : t('storage.createAToken')}
                 </button>
               </>
             )}
@@ -282,6 +294,7 @@ function itemUrl(connection: string, key: string): string | null {
 
 /** The store's name and id, and deleting it. */
 function Settings({ store, may }: { store: EdgeConfigDetail; may: boolean }) {
+  const { t, i18n } = useTranslation()
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const client = useQueryClient()
@@ -290,23 +303,23 @@ function Settings({ store, may }: { store: EdgeConfigDetail; may: boolean }) {
     try {
       await askEdgeConfig({ op: 'delete', id: store.id })
       await client.invalidateQueries({ queryKey: ['edge-config'] })
-      toast.success(`${store.name} deleted`)
+      toast.success(t('storage.deletedNamed', { name: store.name }))
       void navigate({ to: '/storage' })
     } catch (e) {
-      toast.error('Not deleted', { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('storage.notDeleted'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
       return false
     }
   }
   return (
     <div className="flex flex-col gap-6">
       <Panel>
-        <PanelHeader title="General" />
-        <Detail label="Name">
+        <PanelHeader title={t('storage.general')} />
+        <Detail label={t('common.name')}>
           <span className="flex items-center gap-3">
             <span className="font-medium">{store.name}</span>
             {may && (
               <Button size="sm" variant="ghost" onClick={() => setRenaming(true)}>
-                Rename
+                {t('storage.rename')}
               </Button>
             )}
           </span>
@@ -314,20 +327,20 @@ function Settings({ store, may }: { store: EdgeConfigDetail; may: boolean }) {
         <Detail label="ID">
           <Copyable text={store.id} />
         </Detail>
-        <Detail label="Version">
+        <Detail label={t('storage.version')}>
           <Copyable text={store.digest} />
         </Detail>
-        <Detail label="Limits">1 MB a store. A project reads up to {MAX_PER_PROJECT} stores.</Detail>
+        <Detail label={t('storage.limits')}>{t('storage.edgeLimits', { count: MAX_PER_PROJECT })}</Detail>
       </Panel>
       {may && (
         <Panel className="border-error/30">
           <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
             <div>
-              <p className="text-sm font-medium">Delete store</p>
-              <p className="text-xs text-muted-foreground">Its items, backups and tokens go, and connected projects lose its env var.</p>
+              <p className="text-sm font-medium">{t('storage.deleteStore')}</p>
+              <p className="text-xs text-muted-foreground">{t('storage.edgeDeleteHint')}</p>
             </div>
             <Button variant="destructive" onClick={() => setDeleting(true)}>
-              Delete
+              {t('storage.delete')}
             </Button>
           </div>
         </Panel>
@@ -335,14 +348,14 @@ function Settings({ store, may }: { store: EdgeConfigDetail; may: boolean }) {
       {renaming && <RenameDialog store={store} onClose={() => setRenaming(false)} />}
       {deleting && (
         <ConfirmDialog
-          title={`Delete ${store.name}?`}
+          title={t('storage.deleteNamed', { name: store.name })}
           description={
             store.projects.length
-              ? `Its items, versions and tokens go, and ${store.projects.map((c) => c.project).join(', ')} lose${store.projects.length === 1 ? 's' : ''} its env var.`
-              : 'Its items, versions and tokens go. This can’t be undone.'
+              ? t('storage.edgeDeleteWithProjects', { projects: store.projects.map((c) => c.project).join(', ') })
+              : t('storage.edgeDeleteConfirm')
           }
-          label="Delete"
-          busy="Deleting…"
+          label={t('storage.delete')}
+          busy={t('storage.deleting')}
           destructive
           onConfirm={remove}
           onClose={() => setDeleting(false)}
@@ -353,6 +366,7 @@ function Settings({ store, may }: { store: EdgeConfigDetail; may: boolean }) {
 }
 
 function ItemsEditor({ store, may }: { store: EdgeConfigDetail; may: boolean }) {
+  const { t, i18n } = useTranslation()
   const saved = useMemo(() => JSON.stringify(store.items, null, 2), [store.items])
   const [text, setText] = useState(saved)
   // The version the text was loaded from, and the text as loaded: a change saved is made on it.
@@ -364,7 +378,7 @@ function ItemsEditor({ store, may }: { store: EdgeConfigDetail; may: boolean }) 
     setBase({ digest: store.digest, text: saved })
     setText(saved)
   }
-  const parsed = parse(text)
+  const parsed = parse(text, t, i18n.language)
   const changed = text !== saved
   const size = 'items' in parsed ? sizeOf(parsed.items) : null
   const save = async () => {
@@ -374,9 +388,9 @@ function ItemsEditor({ store, may }: { store: EdgeConfigDetail; may: boolean }) 
       await askEdgeConfig({ op: 'replace', id: store.id, items: parsed.items, base: base.digest })
       setBase({ digest: base.digest, text })
       await client.invalidateQueries({ queryKey: ['edge-config'] })
-      toast.success('Saved', { description: say('Functions', 'Apps') + ' read it within seconds.' })
+      toast.success(t('storage.saved'), { description: t(onServer ? 'storage.edgeReadInApps' : 'storage.edgeReadInFunctions') })
     } catch (e) {
-      toast.error('Not saved', { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('storage.notSaved'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
     } finally {
       setBusy(false)
     }
@@ -384,8 +398,8 @@ function ItemsEditor({ store, may }: { store: EdgeConfigDetail; may: boolean }) 
   return (
     <Panel>
       <PanelHeader
-        title="Items"
-        description={size !== null ? `${bytes(size)} of 1 MB` : undefined}
+        title={t('storage.items')}
+        description={size !== null ? t('storage.edgeSizeLimit', { size: bytes(size) }) : undefined}
         actions={
           may && (
             <>
@@ -398,10 +412,10 @@ function ItemsEditor({ store, may }: { store: EdgeConfigDetail; may: boolean }) 
                   setText(saved)
                 }}
               >
-                Reset
+                {t('storage.reset')}
               </Button>
               <Button size="sm" disabled={!changed || busy || 'error' in parsed} onClick={() => void save()}>
-                {busy ? 'Saving…' : 'Save'}
+                {busy ? t('storage.saving') : t('storage.save')}
               </Button>
             </>
           )
@@ -409,7 +423,7 @@ function ItemsEditor({ store, may }: { store: EdgeConfigDetail; may: boolean }) 
       />
       <div className="p-5">
         <Textarea
-          aria-label="Items as JSON"
+          aria-label={t('storage.itemsJson')}
           value={text}
           readOnly={!may}
           spellCheck={false}
@@ -424,34 +438,35 @@ function ItemsEditor({ store, may }: { store: EdgeConfigDetail; may: boolean }) 
 }
 
 function Projects({ store, may, now, onConnect }: { store: EdgeConfigDetail; may: boolean; now: number; onConnect: () => void }) {
+  const { t, i18n } = useTranslation()
   const [leaving, setLeaving] = useState<string | null>(null)
   const client = useQueryClient()
   const disconnect = async (project: string) => {
     try {
       await askEdgeConfig({ op: 'disconnect', id: store.id, project })
       await client.invalidateQueries({ queryKey: ['edge-config'] })
-      toast.success(`${project} disconnected`, { description: 'Redeploy it for its env var to go.' })
+      toast.success(t('storage.disconnectedNamed', { name: project }), { description: t('storage.edgeRedeployWithoutEnv') })
     } catch (e) {
-      toast.error('Not disconnected', { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('storage.notDisconnected'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
       return false
     }
   }
   return (
     <Panel>
       <PanelHeader
-        title="Projects"
-        description="Each gets an env var with the connection string. Redeploy after connecting."
+        title={t('nav.projects')}
+        description={t('storage.edgeProjectsHint')}
         actions={
           may && (
             <Button size="sm" variant="outline" onClick={onConnect}>
               <Plus />
-              Connect project
+              {t('storage.connectProject')}
             </Button>
           )
         }
       />
       {store.projects.length === 0 ? (
-        <p className="px-5 py-4 text-sm text-muted-foreground">No project reads it yet.</p>
+        <p className="px-5 py-4 text-sm text-muted-foreground">{t('storage.edgeNoProjects')}</p>
       ) : (
         <ul>
           {store.projects.map((c) => (
@@ -461,10 +476,10 @@ function Projects({ store, may, now, onConnect }: { store: EdgeConfigDetail; may
               </Link>
               <span className="min-w-0 font-mono text-xs break-all text-muted-foreground">{c.env}</span>
               <span className="ml-auto flex items-center gap-2">
-                <span className="text-xs text-subtle">{ago(Date.parse(c.at), now)}</span>
+                <span className="text-xs text-subtle">{ago(Date.parse(c.at), now, i18n.language)}</span>
                 {may && (
                   <Button size="sm" variant="ghost" onClick={() => setLeaving(c.project)}>
-                    Disconnect
+                    {t('storage.disconnect')}
                   </Button>
                 )}
               </span>
@@ -474,10 +489,10 @@ function Projects({ store, may, now, onConnect }: { store: EdgeConfigDetail; may
       )}
       {leaving && (
         <ConfirmDialog
-          title={`Disconnect ${leaving}?`}
-          description="Its env var and read token go. Its running deployments keep their copy until the next one."
-          label="Disconnect"
-          busy="Disconnecting…"
+          title={t('storage.disconnectNamed', { name: leaving })}
+          description={t('storage.edgeDisconnectConfirm')}
+          label={t('storage.disconnect')}
+          busy={t('storage.disconnecting')}
           destructive
           onConfirm={() => disconnect(leaving)}
           onClose={() => setLeaving(null)}
@@ -488,6 +503,7 @@ function Projects({ store, may, now, onConnect }: { store: EdgeConfigDetail; may
 }
 
 function ConnectDialog({ store, onClose }: { store: EdgeConfigDetail; onClose: () => void }) {
+  const { t, i18n } = useTranslation()
   const { data: projects } = useQuery(q.projectNames())
   const { data: stores } = useQuery(q.edgeConfigs())
   const title = useProjectTitles()
@@ -503,10 +519,10 @@ function ConnectDialog({ store, onClose }: { store: EdgeConfigDetail; onClose: (
     try {
       const done = await askEdgeConfig<EdgeConfigConnected>({ op: 'connect', id: store.id, project, env })
       await Promise.all([client.invalidateQueries({ queryKey: ['edge-config'] }), client.invalidateQueries({ queryKey: ['env'] })])
-      toast.success(`${title(project)} connected`, { description: `${done.env} is set. Redeploy it to read the store.` })
+      toast.success(t('storage.connectedNamed', { name: title(project) }), { description: t('storage.edgeConnectedEnv', { env: done.env }) })
       onClose()
     } catch (e) {
-      toast.error('Not connected', { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('storage.notConnected'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
       setBusy(false)
     }
   }
@@ -514,37 +530,37 @@ function ConnectDialog({ store, onClose }: { store: EdgeConfigDetail; onClose: (
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Connect project</DialogTitle>
-          <DialogDescription>Sets an env var for Production, Preview and Development.</DialogDescription>
+          <DialogTitle>{t('storage.connectProject')}</DialogTitle>
+          <DialogDescription>{t('storage.edgeConnectHint')}</DialogDescription>
         </DialogHeader>
         <FieldGroup>
           <Field>
-            <FieldLabel>Project</FieldLabel>
+            <FieldLabel>{t('storage.project')}</FieldLabel>
             <Select value={project} onValueChange={setProject}>
               <SelectTrigger>
-                <SelectValue placeholder="Choose a project" />
+                <SelectValue placeholder={t('storage.chooseProject')} />
               </SelectTrigger>
               <SelectContent>
                 {open.map((p) => (
                   <SelectItem key={p.name} value={p.name} disabled={reads(p.name) >= MAX_PER_PROJECT}>
                     {title(p.name)}
-                    {reads(p.name) >= MAX_PER_PROJECT ? ` (reads ${MAX_PER_PROJECT} already)` : ''}
+                    {reads(p.name) >= MAX_PER_PROJECT ? t('storage.edgeProjectLimitReached', { count: MAX_PER_PROJECT }) : ''}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </Field>
           <Field>
-            <FieldLabel htmlFor="ec-env">Env var</FieldLabel>
+            <FieldLabel htmlFor="ec-env">{t('storage.envVar')}</FieldLabel>
             <Input id="ec-env" value={env} className="font-mono" onChange={(e) => setEnv(e.target.value)} />
           </Field>
         </FieldGroup>
         <DialogFooter>
           <Button variant="outline" disabled={busy} onClick={onClose}>
-            Cancel
+            {t('storage.cancel')}
           </Button>
           <Button disabled={busy || !project || !envOk} onClick={() => void connect()}>
-            {busy ? 'Connecting…' : 'Connect'}
+            {busy ? t('storage.connecting') : t('storage.connect')}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -553,6 +569,7 @@ function ConnectDialog({ store, onClose }: { store: EdgeConfigDetail; onClose: (
 }
 
 function Tokens({ store, may, now }: { store: EdgeConfigDetail; may: boolean; now: number }) {
+  const { t, i18n } = useTranslation()
   const [label, setLabel] = useState<string | null>(null)
   const [made, setMade] = useState<EdgeConfigTokenMade | null>(null)
   const [busy, setBusy] = useState(false)
@@ -567,7 +584,7 @@ function Tokens({ store, may, now }: { store: EdgeConfigDetail; may: boolean; no
       setLabel(null)
       setMade(t)
     } catch (e) {
-      toast.error('No token made', { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('storage.noTokenMade'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
     } finally {
       setBusy(false)
     }
@@ -576,40 +593,40 @@ function Tokens({ store, may, now }: { store: EdgeConfigDetail; may: boolean; no
     try {
       await askEdgeConfig({ op: 'token_delete', id: store.id, token })
       await client.invalidateQueries({ queryKey: ['edge-config'] })
-      toast.success('Token deleted')
+      toast.success(t('storage.tokenDeleted'))
     } catch (e) {
-      toast.error('Not deleted', { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('storage.notDeleted'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
       return false
     }
   }
   return (
     <Panel>
       <PanelHeader
-        title="Read tokens"
-        description={`For reading the store from outside your ${say('functions', 'apps')}.`}
+        title={t('storage.edgeReadTokens')}
+        description={t(onServer ? 'storage.edgeTokensApps' : 'storage.edgeTokensFunctions')}
         actions={
           may && (
             <Button size="sm" variant="outline" onClick={() => setLabel('')}>
               <Plus />
-              Create token
+              {t('storage.createToken')}
             </Button>
           )
         }
       />
       {store.tokens.length === 0 ? (
-        <p className="px-5 py-4 text-sm text-muted-foreground">No tokens.</p>
+        <p className="px-5 py-4 text-sm text-muted-foreground">{t('storage.noTokens')}</p>
       ) : (
         <ul>
-          {store.tokens.map((t) => {
-            const project = t.label.startsWith('Project ') && own.has(t.label.slice(8))
+          {store.tokens.map((token) => {
+            const project = token.label.startsWith('Project ') && own.has(token.label.slice(8))
             return (
-              <li key={t.id} className="flex items-center gap-3 border-b px-5 py-3 text-sm last:border-0">
-                <span className="font-medium">{t.label}</span>
-                <span className="font-mono text-xs text-muted-foreground">••••{t.ends}</span>
-                <span className="ml-auto text-xs text-subtle">{ago(Date.parse(t.createdAt), now)}</span>
+              <li key={token.id} className="flex items-center gap-3 border-b px-5 py-3 text-sm last:border-0">
+                <span className="font-medium">{token.label}</span>
+                <span className="font-mono text-xs text-muted-foreground">••••{token.ends}</span>
+                <span className="ml-auto text-xs text-subtle">{ago(Date.parse(token.createdAt), now, i18n.language)}</span>
                 {may && !project && (
-                  <Button size="sm" variant="ghost" onClick={() => setRemoving(t.id)}>
-                    Delete
+                  <Button size="sm" variant="ghost" onClick={() => setRemoving(token.id)}>
+                    {t('storage.delete')}
                   </Button>
                 )}
               </li>
@@ -621,19 +638,19 @@ function Tokens({ store, may, now }: { store: EdgeConfigDetail; may: boolean; no
         <Dialog open onOpenChange={(o) => !o && !busy && setLabel(null)}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle>Create read token</DialogTitle>
-              <DialogDescription>It reads this store only. You see it once.</DialogDescription>
+              <DialogTitle>{t('storage.edgeCreateReadToken')}</DialogTitle>
+              <DialogDescription>{t('storage.edgeTokenCreateHint')}</DialogDescription>
             </DialogHeader>
             <Field>
-              <FieldLabel htmlFor="ec-label">Label</FieldLabel>
-              <Input id="ec-label" value={label} autoFocus placeholder="Local development" maxLength={100} onChange={(e) => setLabel(e.target.value)} />
+              <FieldLabel htmlFor="ec-label">{t('storage.label')}</FieldLabel>
+              <Input id="ec-label" value={label} autoFocus placeholder={t('storage.localDevelopment')} maxLength={100} onChange={(e) => setLabel(e.target.value)} />
             </Field>
             <DialogFooter>
               <Button variant="outline" disabled={busy} onClick={() => setLabel(null)}>
-                Cancel
+                {t('storage.cancel')}
               </Button>
               <Button disabled={busy} onClick={() => void create()}>
-                {busy ? 'Creating…' : 'Create'}
+                {busy ? t('storage.creating') : t('storage.create')}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -643,25 +660,25 @@ function Tokens({ store, may, now }: { store: EdgeConfigDetail; may: boolean; no
         <Dialog open onOpenChange={(o) => !o && setMade(null)}>
           <DialogContent className="sm:max-w-lg">
             <DialogHeader>
-              <DialogTitle>Connection string</DialogTitle>
-              <DialogDescription>Copy it now: it isn’t shown again. Set it as EDGE_CONFIG.</DialogDescription>
+              <DialogTitle>{t('storage.connectionString')}</DialogTitle>
+              <DialogDescription>{t('storage.edgeCopyTokenHint')}</DialogDescription>
             </DialogHeader>
             <div className="flex min-w-0 items-start gap-2 rounded-lg bg-muted px-3 py-2">
               <code className="min-w-0 flex-1 font-mono text-xs break-all">{made.connectionString}</code>
               <Copyable text={made.connectionString} display="" />
             </div>
             <DialogFooter>
-              <Button onClick={() => setMade(null)}>Done</Button>
+              <Button onClick={() => setMade(null)}>{t('storage.done')}</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
       )}
       {removing && (
         <ConfirmDialog
-          title="Delete token?"
-          description="Anything reading with it is refused within seconds."
-          label="Delete"
-          busy="Deleting…"
+          title={t('storage.deleteToken')}
+          description={t('storage.edgeTokenDeleteHint')}
+          label={t('storage.delete')}
+          busy={t('storage.deleting')}
           destructive
           onConfirm={() => remove(removing)}
           onClose={() => setRemoving(null)}
@@ -672,6 +689,7 @@ function Tokens({ store, may, now }: { store: EdgeConfigDetail; may: boolean; no
 }
 
 function Versions({ store, may }: { store: EdgeConfigDetail; may: boolean }) {
+  const { t, i18n } = useTranslation()
   // The loader's query streams behind the page: shown from hydration on, as the server drew it without.
   const hydrated = useHydrated()
   const loaded = useQuery(q.edgeConfigVersions(store.id)).data
@@ -684,37 +702,37 @@ function Versions({ store, may }: { store: EdgeConfigDetail; may: boolean }) {
     try {
       await askEdgeConfig({ op: 'restore', id: store.id, digest })
       await client.invalidateQueries({ queryKey: ['edge-config'] })
-      toast.success('Restored', { description: say('Functions', 'Apps') + ' read it within seconds.' })
+      toast.success(t('storage.restored'), { description: t(onServer ? 'storage.edgeReadInApps' : 'storage.edgeReadInFunctions') })
     } catch (e) {
-      toast.error('Not restored', { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('storage.notRestored'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
       return false
     }
   }
   return (
     <Panel>
-      <PanelHeader title="Backups" description="Every change is kept: the last 50. Restore any of them." />
+      <PanelHeader title={t('nav.backups')} description={t('storage.edgeBackupsHint')} />
       {!versions ? (
-        <p className="px-5 py-4 text-sm text-muted-foreground">Loading…</p>
+        <p className="px-5 py-4 text-sm text-muted-foreground">{t('storage.loading')}</p>
       ) : versions.length === 0 ? (
-        <p className="px-5 py-4 text-sm text-muted-foreground">No changes yet.</p>
+        <p className="px-5 py-4 text-sm text-muted-foreground">{t('storage.noChanges')}</p>
       ) : (
         <ul>
           {versions.map((v) => (
             // A version whose items came back (a restore) has an older one's digest.
             <li key={`${v.at} ${v.digest}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-5 py-3 text-sm last:border-0 sm:flex-nowrap">
               <span className={cn('font-mono text-xs', v.live ? 'text-foreground' : 'text-muted-foreground')}>{v.digest.slice(0, 8)}</span>
-              {v.live && <Tag tone="success">Live</Tag>}
+              {v.live && <Tag tone="success">{t('storage.live')}</Tag>}
               <span className="min-w-0 truncate text-muted-foreground max-sm:order-1 max-sm:w-full">
-                {v.note?.replace(/[0-9a-f]{32}/, (digest) => digest.slice(0, 8)) ?? 'changed'}
-                {v.by ? ` by ${v.by}` : ''}
+                {v.note?.replace(/[0-9a-f]{32}/, (digest) => digest.slice(0, 8)) ?? t('storage.edgeChanged')}
+                {v.by ? t('storage.byPerson', { name: v.by }) : ''}
               </span>
               <span className="tnum ml-auto text-xs text-subtle">
-                {num(v.items)} {v.items === 1 ? 'item' : 'items'} · {bytes(v.bytes)} · {ago(Date.parse(v.at), now)}
+                {t('storage.itemCount', { count: v.items })} · {bytes(v.bytes)} · {ago(Date.parse(v.at), now, i18n.language)}
               </span>
               {may && !v.live && (
                 <Button size="sm" variant="ghost" onClick={() => setRestoring(v.digest)}>
                   <RotateCcw />
-                  Restore
+                  {t('storage.restore')}
                 </Button>
               )}
             </li>
@@ -723,10 +741,10 @@ function Versions({ store, may }: { store: EdgeConfigDetail; may: boolean }) {
       )}
       {restoring && (
         <ConfirmDialog
-          title="Restore this version?"
-          description="Its items become the store’s, as a new change."
-          label="Restore"
-          busy="Restoring…"
+          title={t('storage.edgeRestoreConfirm')}
+          description={t('storage.edgeRestoreHint')}
+          label={t('storage.restore')}
+          busy={t('storage.restoring')}
           onConfirm={() => restore(restoring)}
           onClose={() => setRestoring(null)}
         />
@@ -736,6 +754,7 @@ function Versions({ store, may }: { store: EdgeConfigDetail; may: boolean }) {
 }
 
 function RenameDialog({ store, onClose }: { store: EdgeConfigDetail; onClose: () => void }) {
+  const { t, i18n } = useTranslation()
   const [name, setName] = useState(store.name)
   const [busy, setBusy] = useState(false)
   const client = useQueryClient()
@@ -747,7 +766,7 @@ function RenameDialog({ store, onClose }: { store: EdgeConfigDetail; onClose: ()
       await client.invalidateQueries({ queryKey: ['edge-config'] })
       onClose()
     } catch (e) {
-      toast.error('Not renamed', { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('storage.notRenamed'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
       setBusy(false)
     }
   }
@@ -755,19 +774,19 @@ function RenameDialog({ store, onClose }: { store: EdgeConfigDetail; onClose: ()
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Rename store</DialogTitle>
-          <DialogDescription>Its id and connection strings stay.</DialogDescription>
+          <DialogTitle>{t('storage.renameStore')}</DialogTitle>
+          <DialogDescription>{t('storage.edgeRenameHint')}</DialogDescription>
         </DialogHeader>
         <Field>
-          <FieldLabel htmlFor="ec-rename">Name</FieldLabel>
+          <FieldLabel htmlFor="ec-rename">{t('common.name')}</FieldLabel>
           <Input id="ec-rename" value={name} autoFocus onChange={(e) => setName(e.target.value.toLowerCase())} />
         </Field>
         <DialogFooter>
           <Button variant="outline" disabled={busy} onClick={onClose}>
-            Cancel
+            {t('storage.cancel')}
           </Button>
           <Button disabled={busy || !ok} onClick={() => void save()}>
-            {busy ? 'Saving…' : 'Save'}
+            {busy ? t('storage.saving') : t('storage.save')}
           </Button>
         </DialogFooter>
       </DialogContent>

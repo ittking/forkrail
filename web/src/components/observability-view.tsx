@@ -1,10 +1,12 @@
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { useState, type ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
 import { keepPreviousData, useQuery, useSuspenseQuery } from '#/lib/react-query'
 
 import { q } from '#/lib/api'
 import type { Range } from '#/lib/data/types'
-import { bytes, compact, countryName, flag, ms, msFrom0, num, pct, rate } from '#/lib/format'
+import { bytes, compactFor, flag, ms, msFrom0, num, pct, rate } from '#/lib/format'
 import { onServer, say } from '#/lib/place'
 import { cn } from '#/lib/utils'
 import { BarList, Legend, Lines, StackedColumns } from './charts'
@@ -12,10 +14,10 @@ import { LoadMore, Panel, PanelHeader } from './common'
 import { ChartSkeleton } from './skeletons'
 import { ProjectLogo } from './project-logo'
 import { ProjectName } from './project-name'
-import { ObsSkeleton } from './observability-tabs'
+import { countryLabel, ObsSkeleton } from './observability-tabs'
 
-const STATUS_SERIES = [
-  { key: 'ok', label: '2xx and 3xx', color: 'var(--series)' },
+const makeStatusSeries = (t: TFunction) => [
+  { key: 'ok', label: t('observe.okHttp'), color: 'var(--series)' },
   { key: 'client', label: '4xx', color: 'var(--warning)' },
   { key: 'server', label: '5xx', color: 'var(--error)' },
 ]
@@ -31,6 +33,9 @@ const TABLE_ROWS = 10
 
 /** The Observability section's Overview tab: the window comes from the section (`ObsToolbar`). */
 export function ObservabilityView({ project, range }: { project?: string; range: Range }) {
+  const { t, i18n } = useTranslation()
+  const compact = (value: number) => compactFor(value, i18n.language)
+  const statusSeries = makeStatusSeries(t)
   // The table's first rows only, so the panels under it stay in reach.
   const [all, setAll] = useState(false)
   // The first window's numbers come with the page (drawn on the server as they hydrate); a later window's load with the last ones shown.
@@ -46,36 +51,36 @@ export function ObservabilityView({ project, range }: { project?: string; range:
   return (
     <div className={cn('flex flex-col gap-4 transition-opacity', isFetching && 'opacity-80')}>
       <div className="grid gap-4 lg:grid-cols-2">
-        <MetricCard title="Requests" value={compact(obs.totals.requests)} sub={`${perSecond.toFixed(2)} per second · ${obs.totals.cpuMs} ms CPU a request`} legend={<Legend series={STATUS_SERIES} />}>
-          <StackedColumns points={obs.series.map((s) => ({ t: s.t, values: [s.ok, s.client, s.server] }))} series={STATUS_SERIES} bucketMs={obs.bucketMs} height={200} />
+        <MetricCard title={t('observe.requests')} value={compact(obs.totals.requests)} sub={t('observe.requestsCpu', { rate: perSecond.toFixed(2), cpu: obs.totals.cpuMs })} legend={<Legend series={statusSeries} />}>
+          <StackedColumns format={compact} unit={t('observe.requestUnit')} points={obs.series.map((s) => ({ t: s.t, values: [s.ok, s.client, s.server] }))} series={statusSeries} bucketMs={obs.bucketMs} height={200} />
         </MetricCard>
-        <MetricCard title="Server errors" value={rate(errPct)} sub={`${num(obs.totals.errors)} requests answered 5xx`} tone={errPct >= 1 ? 'error' : undefined}>
-          <StackedColumns
+        <MetricCard title={t('projects.serverErrors')} value={rate(errPct)} sub={t('observe.requestsAnswered5xx', { count: obs.totals.errors, shown: num(obs.totals.errors) })} tone={errPct >= 1 ? 'error' : undefined}>
+          <StackedColumns format={compact}
             points={obs.series.map((s) => ({ t: s.t, values: [s.server] }))}
             series={[{ key: 'server', label: '5xx', color: 'var(--error)' }]}
             bucketMs={obs.bucketMs}
             height={200}
-            unit="5xx responses"
+            unit={t('observe.responses5xx')}
           />
         </MetricCard>
-        <MetricCard title="Duration" value={ms(obs.totals.p75Ms)} sub={`p75, router to response · p95 ${ms(obs.totals.p95Ms)} · p50 ${ms(obs.totals.p50Ms)}`} legend={<Legend series={LATENCY_SERIES} />}>
-          <Lines points={obs.series.map((s) => ({ t: s.t, values: [s.p50, s.p75, s.p95] }))} series={LATENCY_SERIES} bucketMs={obs.bucketMs} format={msFrom0} label="Latency p50, p75 and p95" height={200} />
+        <MetricCard title={t('observe.duration')} value={ms(obs.totals.p75Ms)} sub={t('observe.durationBreakdown', { p95: ms(obs.totals.p95Ms), p50: ms(obs.totals.p50Ms) })} legend={<Legend series={LATENCY_SERIES} />}>
+          <Lines points={obs.series.map((s) => ({ t: s.t, values: [s.p50, s.p75, s.p95] }))} series={LATENCY_SERIES} bucketMs={obs.bucketMs} format={msFrom0} label={t('observe.latencyPercentiles')} height={200} />
         </MetricCard>
         <ColdStarts project={project} range={range} />
       </div>
 
       <Panel className="overflow-hidden">
-        <PanelHeader title={project ? 'Routes' : 'Projects'} description={project ? "By the app's route template" : 'Busiest first'} />
+        <PanelHeader title={project ? t('observe.routes') : t('nav.projects')} description={project ? t('observe.byRouteTemplate') : t('observe.busiestFirst')} />
         <div className="scroll-thin overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead>
               <tr className="border-b text-xs text-muted-foreground">
-                <th className="py-2.5 pr-3 pl-5 font-medium">{project ? 'Route' : 'Project'}</th>
-                <th className="px-3 py-2 text-right font-medium">Requests</th>
+                <th className="py-2.5 pr-3 pl-5 font-medium">{project ? t('observe.route') : t('projects.project')}</th>
+                <th className="px-3 py-2 text-right font-medium">{t('observe.requests')}</th>
                 <th className="px-3 py-2 text-right font-medium">5xx</th>
                 <th className="px-3 py-2 text-right font-medium">p95</th>
                 <th className="px-3 py-2 text-right font-medium">CPU</th>
-                <th className="px-3 py-2 pr-5 text-right font-medium">Sent</th>
+                <th className="px-3 py-2 pr-5 text-right font-medium">{t('observe.sent')}</th>
               </tr>
             </thead>
             <tbody>
@@ -89,7 +94,7 @@ export function ObservabilityView({ project, range }: { project?: string; range:
                         <span className="font-mono text-xs">{r.route}</span>
                       ) : name === '' ? (
                         // Asked for by a name or an address that no app here has.
-                        <span className="text-muted-foreground">No project</span>
+                        <span className="text-muted-foreground">{t('observe.noProject')}</span>
                       ) : (
                         <Link to="/projects/$project/observability" params={{ project: name }} className="flex w-fit items-center gap-2.5 font-medium hover:underline">
                           <ProjectLogo name={name} className="size-6" />
@@ -113,15 +118,15 @@ export function ObservabilityView({ project, range }: { project?: string; range:
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Panel>
-          <PanelHeader title="Countries" />
+          <PanelHeader title={t('observe.countries')} />
           <div className="p-2">
-            <BarList
+            <BarList format={compact}
               items={obs.countries.slice(0, 8).map((c) => ({
                 key: c.key,
                 label: (
                   <span className="flex items-center gap-2">
                     <span aria-hidden>{flag(c.key)}</span>
-                    {countryName(c.key)}
+                    {countryLabel(c.key, i18n.language)}
                   </span>
                 ),
                 value: c.value,
@@ -131,16 +136,16 @@ export function ObservabilityView({ project, range }: { project?: string; range:
         </Panel>
         {!onServer && (
           <Panel>
-            <PanelHeader title="Regions" description="Where the functions ran" />
+            <PanelHeader title={t('observe.regions')} description={t('observe.whereFunctionsRan')} />
             <div className="p-2">
-              <BarList items={obs.regions.map((s) => ({ key: s.key, label: <span className="font-mono text-xs">{s.label}</span>, value: s.value }))} />
+              <BarList format={compact} items={obs.regions.map((s) => ({ key: s.key, label: <span className="font-mono text-xs">{s.label}</span>, value: s.value }))} />
             </div>
           </Panel>
         )}
         <Panel>
-          <PanelHeader title="External APIs" description="What the app called, by host" />
+          <PanelHeader title={t('observe.externalApis')} description={t('observe.externalHosts')} />
           <div className="p-2">
-            <BarList items={obs.outgoing.map((o) => ({ key: o.key, label: o.label, value: o.value, extra: `p95 ${ms(o.p95Ms)}` }))} />
+            <BarList format={compact} items={obs.outgoing.map((o) => ({ key: o.key, label: o.label, value: o.value, extra: `p95 ${ms(o.p95Ms)}` }))} />
           </div>
         </Panel>
       </div>
@@ -157,6 +162,8 @@ export function ObservabilityView({ project, range }: { project?: string; range:
  * Keep-warm shows here as fewer cold starts, a faster server as shorter waits.
  */
 function ColdStarts({ project, range }: { project?: string; range: Range }) {
+  const { t, i18n } = useTranslation()
+  const compact = (value: number) => compactFor(value, i18n.language)
   const { data } = useQuery({ ...q.starts(project, range), placeholderData: keepPreviousData })
   const s = data?.starts
   if (!s) {
@@ -170,20 +177,20 @@ function ColdStarts({ project, range }: { project?: string; range: Range }) {
   const share = ran ? (s.totals.cold / ran) * 100 : 0
   return (
     <MetricCard
-      title={say('Cold starts', 'Waited for the app to start')}
+      title={say(t('observe.coldStarts'), t('observe.waitedForApp'))}
       value={ran ? pct(share, share && share < 0.1 ? 2 : 1) : '—'}
       sub={
         s.totals.cold
-          ? `${num(s.totals.cold)} of ${compact(ran)} ${say('function', 'app')} requests · waited p50 ${ms(s.totals.coldP50Ms)} · p95 ${ms(s.totals.coldP95Ms)}`
-          : say('No request waited for a new environment', 'It was running, or woke at once, for every request')
+          ? t(onServer ? 'observe.appWaitBreakdown' : 'observe.functionWaitBreakdown', { cold: num(s.totals.cold), total: compact(ran), p50: ms(s.totals.coldP50Ms), p95: ms(s.totals.coldP95Ms) })
+          : say(t('observe.noNewWorkerWait'), t('observe.appAlreadyAvailable'))
       }
     >
-      <StackedColumns
+      <StackedColumns format={compact}
         points={s.series.map((p) => ({ t: p.t, values: [p.cold] }))}
-        series={[{ key: 'cold', label: say('Cold starts', 'Waited for a start'), color: 'var(--series)' }]}
+        series={[{ key: 'cold', label: say(t('observe.coldStarts'), t('observe.waitedForStart')), color: 'var(--series)' }]}
         bucketMs={s.bucketMs}
         height={200}
-        unit={say('cold starts', 'requests that waited')}
+        unit={t(onServer ? 'observe.waitedRequestUnit' : 'observe.coldStartUnit')}
       />
     </MetricCard>
   )

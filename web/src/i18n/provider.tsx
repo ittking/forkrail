@@ -3,8 +3,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { I18nextProvider, useTranslation } from 'react-i18next'
 import { Languages } from 'lucide-react'
 import { cookie, detect, preference, type Preference, type Locale } from './detect'
-import en from './en.json'
-import zh from './zh-CN.json'
+import { resources } from './catalog'
 
 type Initial = { choice: Preference; locale: Locale }
 const Preferences = createContext<{ choice: Preference; select: (value: Preference) => void } | null>(null)
@@ -16,7 +15,7 @@ export function LanguageProvider({ initial, children }: { initial: Initial; chil
   const [instance] = useState(() => {
     const i = createInstance()
     void i.init({
-      resources: { en: { translation: en }, 'zh-CN': { translation: zh } },
+      resources,
       lng: initial.locale, fallbackLng: 'en', initAsync: false,
       interpolation: { escapeValue: false },
     })

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { Page } from '#/components/common'
@@ -12,11 +13,7 @@ export const Route = createFileRoute('/_app/storage/edge-config/$store')({
     void context.queryClient.prefetchQuery(q.edgeConfig(params.store))
     void context.queryClient.prefetchQuery(q.edgeConfigVersions(params.store))
   },
-  pendingComponent: () => (
-    <PageSkeleton title="Edge Config">
-      <PanelSkeleton rows={8} />
-    </PageSkeleton>
-  ),
+  pendingComponent: StoragePending,
   head: () => ({ meta: [{ title: 'Edge Config – forkrail' }] }),
   component: StorePage,
 })
@@ -28,5 +25,14 @@ function StorePage() {
     <Page>
       <EdgeConfigPage id={store} tab={tab} />
     </Page>
+  )
+}
+
+function StoragePending() {
+  const { t } = useTranslation()
+  return (
+    <PageSkeleton title={t('shared.edgeConfig')}>
+      <PanelSkeleton rows={8} />
+    </PageSkeleton>
   )
 }

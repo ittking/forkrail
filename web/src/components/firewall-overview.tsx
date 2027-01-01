@@ -9,6 +9,8 @@
  * (server/firewall.ts), names from the configuration.
  */
 
+import { remainingTime, AttackModeDialog, Lamp, RangePicker, Unavailable, changeText, pendingText, useAttackMode } from './firewall-section'
+import { useTranslation } from 'react-i18next'
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useInfiniteQuery, useQuery } from '#/lib/react-query'
@@ -16,13 +18,12 @@ import { ArrowRight, Ban, BellOff, ChevronDown, ChevronRight, CircleDot, ListChe
 
 import { q } from '#/lib/api'
 import { ACTION_META, type FwOverview, type FwRange, FW_RANGES, STOPPED, TRAFFIC_ACTIONS, type TrafficAction, noCounts, ruleLabel, untilSeconds } from '#/lib/firewall'
-import { ago, clock, compact, dateTime, day, hourMin, num, until } from '#/lib/format'
+import { ago, clock, compact, dateTime, num } from '#/lib/format'
 import { cn } from '#/lib/utils'
 import { say } from '#/lib/place'
 import { StackedColumns } from './charts'
 import { Panel, sectionLink } from './common'
 import { TopRows, TopRowsSkeleton } from './firewall-rows'
-import { AttackModeDialog, Lamp, RangePicker, Unavailable, changeText, pendingText, useAttackMode } from './firewall-section'
 import { Bone, ChartSkeleton } from './skeletons'
 
 export function FirewallOverview({ project, range }: { project: string; range: FwRange }) {
@@ -73,6 +74,7 @@ const sumOf = (c: Record<TrafficAction, number>) => Object.values(c).reduce((a, 
 
 /** Whether the firewall is working, in a line, and every check a request passes, each with what it stopped. */
 function RequestPath({ project, range, data, picker, onAttackMode }: { project: string; range: FwRange; data?: FwOverview; picker: ReactNode; onAttackMode: () => void }) {
+  const { t } = useTranslation()
   const view = useQuery(q.firewall(project))
   const attack = useAttackMode(project)
   const shield = useQuery(q.firewallShield(range))
@@ -80,7 +82,7 @@ function RequestPath({ project, range, data, picker, onAttackMode }: { project: 
   const pending = view.data?.pending ?? []
   const pausedUntil = untilSeconds(attack.data?.paused_until)
   const paused = !!attack.data?.paused && (!pausedUntil || pausedUntil > attack.now)
-  const left = attack.end ? until(attack.end, attack.now).replace(/^in /, '') : ''
+  const left = attack.end ? remainingTime(attack.end, attack.now, t) : ''
 
   // What each check did, from the rules that matched: attack mode, an IP block, or a rule.
   const ipIds = new Set(config?.ips.map((x) => x.id))
@@ -99,47 +101,47 @@ function RequestPath({ project, range, data, picker, onAttackMode }: { project: 
   const active = config?.rules.filter((r) => r.active).length ?? 0
 
   const head: { icon: LucideIcon; tone: keyof typeof TONE; title: string } = attack.on
-    ? { icon: ShieldAlert, tone: 'warning', title: `Attack mode, ${left} left` }
+    ? { icon: ShieldAlert, tone: 'warning', title: t('fire.attackModeRemaining', { duration: left }) }
     : paused
-      ? { icon: ShieldOff, tone: 'warning', title: 'DDoS protection paused' }
+      ? { icon: ShieldOff, tone: 'warning', title: t('fire.ddosPausedShort') }
       : config && !config.firewallEnabled
-        ? { icon: ShieldOff, tone: 'warning', title: 'Custom rules are off' }
-        : { icon: ShieldCheck, tone: 'success', title: 'Protected' }
+        ? { icon: ShieldOff, tone: 'warning', title: t('fire.customRulesOff') }
+        : { icon: ShieldCheck, tone: 'success', title: t('fire.protected') }
 
   const stages: Stage[] = [
     {
       key: 'ddos',
       icon: Radar,
-      name: 'DDoS protection',
-      state: paused ? 'Paused' : 'Active, all projects',
+      name: t('fire.ddosProtection'),
+      state: paused ? t('fire.paused') : t('fire.activeEveryProject'),
       tone: paused ? 'warning' : 'success',
       figure: shield.data ? shield.data.totals.requests + shield.data.totals.connections : null,
-      did: 'refused',
+      did: t('fire.refusedLower'),
       lamp: shield.data && shield.data.totals.requests + shield.data.totals.connections > 0 ? 'deny' : null,
       to: 'ddos',
-      title: say('The routers’ limits on each address, in front of every project', 'The router’s limits on each address, in front of every project'),
+      title: say(t('fire.routerLimitsStage'), t('fire.serverLimitsStage')),
     },
-    { key: 'attack', icon: Zap, name: 'Attack mode', state: attack.on ? `On, ${left} left` : 'Off', tone: attack.on ? 'warning' : 'plain', figure: data ? sumOf(by.attack) : null, did: 'challenged', lamp: loudest(by.attack), onClick: onAttackMode },
-    { key: 'ip', icon: Ban, name: 'IP blocks', state: config ? (config.ips.length ? `${num(config.ips.length)} set` : 'None') : '', tone: 'plain', figure: data ? sumOf(by.ip) : null, did: 'matched', lamp: loudest(by.ip), to: 'settings' },
+    { key: 'attack', icon: Zap, name: t('fire.attackMode'), state: attack.on ? t('fire.onRemaining', { duration: left }) : t('fire.off'), tone: attack.on ? 'warning' : 'plain', figure: data ? sumOf(by.attack) : null, did: t('fire.challengedLower'), lamp: loudest(by.attack), onClick: onAttackMode },
+    { key: 'ip', icon: Ban, name: t('fire.ipBlocks'), state: config ? (config.ips.length ? t('fire.ipBlocksSet', { count: num(config.ips.length) }) : t('fire.none')) : '', tone: 'plain', figure: data ? sumOf(by.ip) : null, did: t('fire.matchedLower'), lamp: loudest(by.ip), to: 'settings' },
     {
       key: 'rules',
       icon: ListChecks,
-      name: 'Custom rules',
-      state: config ? (!config.firewallEnabled ? 'Off' : active ? `${num(active)} active` : 'None') : '',
+      name: t('fire.customRules'),
+      state: config ? (!config.firewallEnabled ? t('fire.off') : active ? t('fire.activeRulesCount', { count: num(active) }) : t('fire.none')) : '',
       tone: config && !config.firewallEnabled ? 'warning' : 'plain',
       figure: data ? sumOf(by.rules) : null,
-      did: 'matched',
+      did: t('fire.matchedLower'),
       lamp: loudest(by.rules),
       to: 'settings',
     },
     {
       key: 'app',
       icon: SquareFunction,
-      name: 'Your deployment',
-      state: data && total ? `${share(reached ?? 0, total)} of requests` : '',
+      name: t('fire.yourDeployment'),
+      state: data && total ? t('fire.shareOfRequests', { percentage: share(reached ?? 0, total) }) : '',
       tone: 'plain',
       figure: reached,
-      did: 'reached it',
+      did: t('fire.reachedDeployment'),
       lamp: reached ? 'allowed' : null,
     },
   ]
@@ -156,7 +158,7 @@ function RequestPath({ project, range, data, picker, onAttackMode }: { project: 
             <p className="tnum text-sm text-muted-foreground">
               {data ? (
                 <>
-                  <span className="font-medium text-foreground">{compact(stopped)}</span> of {compact(total)} requests stopped, {FW_RANGES[range].label.toLowerCase()}
+                  {t('fire.requestsStopped', { stopped: compact(stopped), total: compact(total), range: t(FW_RANGES[range].label) })}
                 </>
               ) : (
                 <Bone className="mt-1 w-56" />
@@ -168,13 +170,13 @@ function RequestPath({ project, range, data, picker, onAttackMode }: { project: 
           {pending.length > 0 && (
             <Link to="/projects/$project/firewall/settings" params={{ project }} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-warning/30 bg-warning-soft px-3.5 text-sm font-medium text-warning transition-opacity hover:opacity-85">
               <CircleDot className="size-4" />
-              {pendingText(pending.length)}
+              {pendingText(t, pending.length)}
             </Link>
           )}
           {picker}
         </div>
       </div>
-      <ol className="flex flex-col gap-1 p-3 md:flex-row md:items-stretch md:gap-0" aria-label="The checks every request passes, in order">
+      <ol className="flex flex-col gap-1 p-3 md:flex-row md:items-stretch md:gap-0" aria-label={t('fire.requestChecksHeading')}>
         {stages.map((s, i) => (
           <li key={s.key} className="flex flex-col items-stretch md:min-w-0 md:flex-1 md:flex-row md:items-center">
             <StageTile project={project} range={range} stage={s} last={i === stages.length - 1} />
@@ -192,6 +194,7 @@ function RequestPath({ project, range, data, picker, onAttackMode }: { project: 
 }
 
 function StageTile({ project, range, stage: s, last }: { project: string; range: FwRange; stage: Stage; last: boolean }) {
+  const { t } = useTranslation()
   const lit = s.lamp && s.lamp !== 'allowed'
   const body = (
     <>
@@ -225,7 +228,7 @@ function StageTile({ project, range, stage: s, last }: { project: string; range:
     )
   if (s.onClick)
     return (
-      <button type="button" onClick={s.onClick} className={cls} title="Turn attack mode on or off">
+      <button type="button" onClick={s.onClick} className={cls} title={t('fire.toggleAttackMode')}>
         {body}
       </button>
     )
@@ -238,9 +241,10 @@ function StageTile({ project, range, stage: s, last }: { project: string; range:
 const ALWAYS: TrafficAction[] = ['allowed', 'deny', 'challenge', 'rate_limit', 'log']
 
 function OutcomeChart({ data, error, className }: { data?: FwOverview; error: unknown; className?: string }) {
+  const { t } = useTranslation()
   const [hidden, setHidden] = useState<Set<TrafficAction>>(new Set())
   const listed = TRAFFIC_ACTIONS.filter((a) => ALWAYS.includes(a) || (data?.totals[a] ?? 0) > 0)
-  const series = listed.filter((a) => !hidden.has(a)).map((a) => ({ key: a, label: ACTION_META[a].label, color: ACTION_META[a].color }))
+  const series = listed.filter((a) => !hidden.has(a)).map((a) => ({ key: a, label: t(ACTION_META[a].label), color: ACTION_META[a].color }))
   const points = data?.buckets.map((b) => ({ t: b.t, values: series.map((s) => b.counts[s.key]) })) ?? []
   const toggle = (a: TrafficAction) =>
     setHidden((h) => {
@@ -253,7 +257,7 @@ function OutcomeChart({ data, error, className }: { data?: FwOverview; error: un
   return (
     <Panel className={cn('min-w-0 overflow-hidden', className)}>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b px-5 py-3.5">
-        <h2 className="title">Requests</h2>
+        <h2 className="title">{t('fire.requests')}</h2>
         <div className="flex flex-wrap items-center gap-1.5">
           {listed.map((a) => {
             const off = hidden.has(a)
@@ -264,14 +268,14 @@ function OutcomeChart({ data, error, className }: { data?: FwOverview; error: un
                 type="button"
                 aria-pressed={!off}
                 onClick={() => toggle(a)}
-                title={`${ACTION_META[a].about} Click to ${off ? 'show' : 'hide'} it.`}
+                title={t(off ? 'fire.chartShowOutcome' : 'fire.chartHideOutcome', { about: t(ACTION_META[a].about) })}
                 className={cn(
                   'inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-all outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
                   off ? 'border-dashed border-input text-subtle' : 'border-input bg-card text-muted-foreground hover:text-foreground',
                 )}
               >
                 <Lamp action={a} className={off ? 'opacity-40' : undefined} />
-                {ACTION_META[a].label}
+                {t(ACTION_META[a].label)}
                 {data ? <span className={cn('tnum font-semibold', off ? 'text-subtle' : 'text-foreground')}>{n ? compact(n) : '0'}</span> : <Bone className="w-6" />}
               </button>
             )
@@ -285,10 +289,10 @@ function OutcomeChart({ data, error, className }: { data?: FwOverview; error: un
           <ChartSkeleton height={220} />
         </div>
       ) : series.length === 0 ? (
-        <p className="px-5 py-16 text-center text-sm text-muted-foreground">Choose an outcome above to chart it.</p>
+        <p className="px-5 py-16 text-center text-sm text-muted-foreground">{t('fire.chooseOutcome')}</p>
       ) : (
         <div className="px-3 pt-4 pb-2">
-          <StackedColumns points={points} series={series} bucketMs={data.bucketMs} height={220} />
+          <StackedColumns points={points} series={series} bucketMs={data.bucketMs} height={220} unit={t('fire.requestsUnit')} />
         </div>
       )}
     </Panel>
@@ -329,6 +333,7 @@ const ROWS = 5
 type Alert = { key: string; icon: LucideIcon; tone: 'warning' | 'error'; title: string; meta: ReactNode; to?: 'ddos' | 'settings'; onClick?: () => void }
 
 function Alerts({ project, range, onAttackMode }: { project: string; range: FwRange; onAttackMode: () => void }) {
+  const { t, i18n } = useTranslation()
   const view = useQuery(q.firewall(project))
   const attack = useAttackMode(project)
   const shield = useQuery(q.firewallShield(range))
@@ -336,12 +341,12 @@ function Alerts({ project, range, onAttackMode }: { project: string; range: FwRa
   const pausedUntil = untilSeconds(attack.data?.paused_until)
   const alerts: Alert[] = []
   if (attack.on && attack.end)
-    alerts.push({ key: 'attack', icon: ShieldAlert, tone: 'warning', title: 'Attack mode is on', meta: `Until ${hourMin(attack.end)} UTC, ${until(attack.end, attack.now).replace(/^in /, '')} left`, onClick: onAttackMode })
+    alerts.push({ key: 'attack', icon: ShieldAlert, tone: 'warning', title: t('fire.attackModeOn'), meta: t('fire.attackTimeStatus', { time: dateTime(attack.end, i18n.language), duration: remainingTime(attack.end, attack.now, t) }), onClick: onAttackMode })
   if (attack.data?.paused && (!pausedUntil || pausedUntil > attack.now))
-    alerts.push({ key: 'paused', icon: ShieldOff, tone: 'warning', title: 'DDoS protection is paused', meta: pausedUntil ? `Until ${dateTime(pausedUntil)}` : 'For every project', to: 'ddos' })
-  if (view.data && !view.data.config.firewallEnabled) alerts.push({ key: 'off', icon: ShieldOff, tone: 'warning', title: 'Custom rules are off', meta: 'Only IP blocks and DDoS protection apply', to: 'settings' })
+    alerts.push({ key: 'paused', icon: ShieldOff, tone: 'warning', title: t('fire.ddosPaused'), meta: pausedUntil ? t('fire.untilDate', { time: dateTime(pausedUntil, i18n.language) }) : t('fire.forEveryProject'), to: 'ddos' })
+  if (view.data && !view.data.config.firewallEnabled) alerts.push({ key: 'off', icon: ShieldOff, tone: 'warning', title: t('fire.customRulesOff'), meta: t('fire.onlyIpAndDdos'), to: 'settings' })
   if (pending.length)
-    alerts.push({ key: 'pending', icon: CircleDot, tone: 'warning', title: pendingText(pending.length), meta: pending.slice(0, 2).map(changeText).join(', ') + (pending.length > 2 ? ', …' : ''), to: 'settings' })
+    alerts.push({ key: 'pending', icon: CircleDot, tone: 'warning', title: pendingText(t, pending.length), meta: pending.slice(0, 2).map((change) => changeText(change, t)).join(', ') + (pending.length > 2 ? ', …' : ''), to: 'settings' })
   const episodes = shield.data?.episodes ?? []
   if (episodes.length) {
     const e = episodes[0]
@@ -349,19 +354,19 @@ function Alerts({ project, range, onAttackMode }: { project: string; range: FwRa
       key: 'episodes',
       icon: Siren,
       tone: 'error',
-      title: episodes.length === 1 ? say('Attack on the routers', 'Attack on the server') : `${num(episodes.length)} attacks on the ${say('routers', 'server')}`,
-      meta: `Latest ${ago(e.time, shield.data!.now)}: ${compact(e.refused)} refused`,
+      title: episodes.length === 1 ? say(t('fire.attackOnRouters'), t('fire.attackOnServer')) : t(say('fire.attacksOnRouters', 'fire.attacksOnServer'), { count: num(episodes.length) }),
+      meta: t('fire.latestRefused', { when: ago(e.time, shield.data!.now, i18n.language), count: compact(e.refused) }),
       to: 'ddos',
     })
   }
   const loading = !view.data || !attack.data || (!shield.data && !shield.isError)
 
   return (
-    <ListPanel title="Alerts" count={alerts.length || undefined}>
+    <ListPanel title={t('fire.alerts')} count={alerts.length || undefined}>
       {loading ? (
         <TopRowsSkeleton rows={3} />
       ) : alerts.length === 0 ? (
-        <Empty icon={BellOff}>No alerts</Empty>
+        <Empty icon={BellOff}>{t('fire.noAlerts')}</Empty>
       ) : (
         <ul className="px-2 py-1.5">
           {alerts.slice(0, ROWS).map((a) => {
@@ -402,17 +407,18 @@ function Alerts({ project, range, onAttackMode }: { project: string; range: FwRa
 
 /** The rules and IP blocks that matched most, each with what it does. */
 function TopRules({ project, range }: { project: string; range: FwRange }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const top = useQuery(q.firewallTop(project, range, 'rule'))
   const view = useQuery(q.firewall(project))
   const rows = (top.data?.rows ?? []).slice(0, ROWS)
   return (
     <ListPanel
-      title="Top rules"
-      count={top.data ? `${compact(top.data.total)} matched` : undefined}
+      title={t('fire.topRules')}
+      count={top.data ? t('fire.matchedCount', { count: compact(top.data.total) }) : undefined}
       footer={
         <Link to="/projects/$project/firewall/settings" params={{ project }} className={cn(sectionLink, 'inline-flex items-center gap-1')}>
-          Rule Settings <ArrowRight className="size-3" />
+          {t('fire.ruleSettings')} <ArrowRight className="size-3" />
         </Link>
       }
     >
@@ -421,7 +427,7 @@ function TopRules({ project, range }: { project: string; range: FwRange }) {
       ) : !top.data ? (
         <TopRowsSkeleton rows={3} />
       ) : rows.length === 0 ? (
-        <Empty icon={ListChecks}>No rule matched</Empty>
+        <Empty icon={ListChecks}>{t('fire.noRuleMatched')}</Empty>
       ) : (
         <TopRows dim="rule" rows={rows} config={view.data?.config} spark={false} onOpen={(v) => void navigate({ to: '/projects/$project/firewall/traffic', params: { project }, search: { range, dim: 'rule', value: v } })} />
       )}
@@ -431,16 +437,17 @@ function TopRules({ project, range }: { project: string; range: FwRange }) {
 
 /** The addresses with the most requests blocked. */
 function BlockedAddresses({ project, range }: { project: string; range: FwRange }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const top = useQuery(q.firewallTop(project, range, 'ip', STOPPED))
   const rows = (top.data?.rows ?? []).slice(0, ROWS)
   return (
     <ListPanel
-      title="Blocked addresses"
-      count={top.data ? `${compact(top.data.total)} blocked` : undefined}
+      title={t('fire.blockedAddresses')}
+      count={top.data ? t('fire.blockedCount', { count: compact(top.data.total) }) : undefined}
       footer={
         <Link to="/projects/$project/firewall/traffic" params={{ project }} search={{ range, show: 'acted' }} className={cn(sectionLink, 'inline-flex items-center gap-1')}>
-          Blocked traffic <ArrowRight className="size-3" />
+          {t('fire.blockedTraffic')} <ArrowRight className="size-3" />
         </Link>
       }
     >
@@ -449,7 +456,7 @@ function BlockedAddresses({ project, range }: { project: string; range: FwRange 
       ) : !top.data ? (
         <TopRowsSkeleton rows={3} />
       ) : rows.length === 0 ? (
-        <Empty icon={ShieldCheck}>Nothing blocked</Empty>
+        <Empty icon={ShieldCheck}>{t('fire.nothingBlocked')}</Empty>
       ) : (
         <TopRows
           dim="ip"
@@ -465,6 +472,7 @@ function BlockedAddresses({ project, range }: { project: string; range: FwRange 
 
 /** The newest requests the firewall answered, each opening in the logs. */
 function LatestBlocked({ project, range, className }: { project: string; range: FwRange; className?: string }) {
+  const { t, i18n } = useTranslation()
   const list = useInfiniteQuery({ ...q.firewallEvents(project, range), refetchInterval: 30_000, refetchIntervalInBackground: false })
   const view = useQuery(q.firewall(project))
   const first = list.data?.pages[0]
@@ -472,11 +480,11 @@ function LatestBlocked({ project, range, className }: { project: string; range: 
   const grid = 'lg:grid-cols-[110px_minmax(0,1fr)_minmax(0,170px)_minmax(0,200px)_130px_16px]'
   return (
     <ListPanel
-      title="Latest blocked"
+      title={t('fire.latestBlocked')}
       className={className}
       footer={
         <Link to="/projects/$project/firewall/blocked" params={{ project }} search={{ range }} className={cn(sectionLink, 'inline-flex items-center gap-1')}>
-          Every blocked request <ArrowRight className="size-3" />
+          {t('fire.everyBlockedRequest')} <ArrowRight className="size-3" />
         </Link>
       }
     >
@@ -485,20 +493,20 @@ function LatestBlocked({ project, range, className }: { project: string; range: 
       ) : !first ? (
         <TopRowsSkeleton rows={3} />
       ) : rows.length === 0 ? (
-        <Empty icon={ShieldCheck}>Nothing blocked in this window</Empty>
+        <Empty icon={ShieldCheck}>{t('fire.nothingBlockedInWindow')}</Empty>
       ) : (
         <>
           <div className={cn('hidden gap-x-4 border-b px-5 py-2 text-xs font-medium text-muted-foreground lg:grid', grid)}>
-            <span>Time (UTC)</span>
-            <span>Request</span>
-            <span>Client</span>
-            <span>Rule</span>
-            <span>Outcome</span>
+            <span>{t('fire.timeUtc')}</span>
+            <span>{t('fire.request')}</span>
+            <span>{t('fire.client')}</span>
+            <span>{t('fire.rule')}</span>
+            <span>{t('fire.outcome')}</span>
             <span />
           </div>
           <ol>
             {rows.map((e) => {
-              const rule = ruleLabel(view.data?.config, e.rule)
+              const rule = ruleLabel(view.data?.config, e.rule, t)
               return (
                 <li key={e.id} className="border-b last:border-0">
                   <Link
@@ -509,8 +517,8 @@ function LatestBlocked({ project, range, className }: { project: string; range: 
                     title={`${e.method} ${e.host}${e.path}${e.agent ? `\n${e.agent}` : ''}`}
                   >
                     <span className="tnum font-mono text-xs whitespace-nowrap text-muted-foreground">
-                      <span className="lg:hidden">{ago(e.time, first.now)}</span>
-                      <span className="hidden lg:inline" title={`${day(e.time)}, ${clock(e.time)}`}>
+                      <span className="lg:hidden">{ago(e.time, first.now, i18n.language)}</span>
+                      <span className="hidden lg:inline" title={dateTime(e.time, i18n.language)}>
                         {clock(e.time)}
                       </span>
                     </span>
@@ -522,7 +530,7 @@ function LatestBlocked({ project, range, className }: { project: string; range: 
                       <span className="truncate text-foreground">{e.path}</span>
                     </span>
                     <span className="col-span-2 truncate font-mono text-xs text-muted-foreground lg:col-span-1">{e.client}</span>
-                    <span className="hidden truncate text-xs text-foreground lg:block">{rule.ip ? `IP block ${rule.ip.ip}` : rule.name}</span>
+                    <span className="hidden truncate text-xs text-foreground lg:block">{rule.ip ? t('fire.namedIpBlock', { address: rule.ip.ip }) : rule.name}</span>
                     <span className="hidden lg:block">
                       <Outcome action={e.action} />
                     </span>
@@ -539,10 +547,11 @@ function LatestBlocked({ project, range, className }: { project: string; range: 
 }
 
 function Outcome({ action }: { action: TrafficAction }) {
+  const { t } = useTranslation()
   return (
     <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
       <Lamp action={action} />
-      {ACTION_META[action].label}
+      {t(ACTION_META[action].label)}
     </span>
   )
 }

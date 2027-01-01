@@ -1,3 +1,5 @@
+import { localizeError } from '#/i18n/errors'
+import { useTranslation } from 'react-i18next'
 import { Suspense, useEffect, useState } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useQuery, useQueryClient, useSuspenseQuery } from '#/lib/react-query'
@@ -15,7 +17,7 @@ import { useFunctionSave } from '#/components/function-save'
 import { ServerResourceCards } from '#/components/server-resources'
 import { FrameworkSelect } from '#/components/framework-select'
 import { BuildSettingsFields, buildSettingsReady } from '#/components/build-settings'
-import { BuiltWith } from '#/components/logos'
+import { BuiltWith, FrameworkMark, hasMark } from '#/components/logos'
 import { ProtectionCards } from '#/components/protection'
 import { DeploymentSettingsCards } from '#/components/retention'
 import { Page, PageHeader, runtimeLabel } from '#/components/common'
@@ -32,9 +34,10 @@ import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '#/
 import { Switch } from '#/components/ui/switch'
 import { deleteProject, q, renameProject, saveFunctionSettings } from '#/lib/api'
 import { projectNameProblem } from '#/lib/git'
+import { frameworkOf } from '#/lib/frameworks'
 import { AUTO, PRESETS, presetName } from '#/lib/presets'
 import { NO_BUILD_SETTINGS, cleanBuildSettings, type BuildSettings } from '#/lib/build-settings'
-import { changesProjects, membersOnly, useRole } from '#/lib/roles'
+import { changesProjects, useRole } from '#/lib/roles'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '#/components/ui/dialog'
 import type { FunctionSettings } from '#/lib/data/types'
 import { MAX_INFLIGHT, inflightLimit } from '#/lib/concurrency'
@@ -71,6 +74,7 @@ export const Route = createFileRoute('/_app/projects/$project/settings')({
 const DEFAULTS = { memoryMb: DEFAULT_MEMORY_MB, maxDurationS: 300, concurrent: true }
 
 function SettingsPage() {
+  const { t } = useTranslation()
   const { project } = Route.useParams()
   const { section: chosen, tag, path } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
@@ -84,24 +88,29 @@ function SettingsPage() {
   const p = data.project
   // A website with no function has no function settings.
   const site = p.runtime === 'static'
+  const runtimeFramework = data.functions?.production?.framework
+  const staticFramework = site && runtimeFramework && runtimeFramework !== 'Other' ? runtimeFramework : null
+  const staticMark = frameworkOf(staticFramework)
+  const fallbackRuntime = !site && runtimeLabel(p.runtime, runtimeFramework) === 'Go or Rust'
+
   const nav: { label: string; section: Section }[] = [
-    { label: 'General', section: 'general' },
-    { label: 'Build', section: 'build' },
+    { label: t('project.general'), section: 'general' },
+    { label: t('project.build'), section: 'build' },
     // On a server an app is a running program, not a function.
-    ...(site ? [] : [{ label: onServer ? 'Resources' : 'Functions', section: 'functions' as const }]),
+    ...(site ? [] : [{ label: onServer ? t('project.resources') : t('project.functions'), section: 'functions' as const }]),
     // A server's own dashboard comes with each upgrade of forkrail, not from a repository.
-    ...(onServer && project === DASHBOARD_PROJECT ? [] : [{ label: 'Git', section: 'git' as const }]),
-    { label: 'Deployments', section: 'deployments' },
-    { label: 'Deployment Protection', section: 'protection' },
-    { label: 'Caches', section: 'caches' },
-    { label: 'Drains', section: 'drains' },
-    { label: 'Advanced', section: 'advanced' },
+    ...(onServer && project === DASHBOARD_PROJECT ? [] : [{ label: t('nav.git'), section: 'git' as const }]),
+    { label: t('nav.deployments'), section: 'deployments' },
+    { label: t('project.deploymentProtection'), section: 'protection' },
+    { label: t('project.caches'), section: 'caches' },
+    { label: t('project.drains'), section: 'drains' },
+    { label: t('project.advanced'), section: 'advanced' },
   ]
   const section = nav.some((n) => n.section === chosen) ? chosen! : 'general'
 
   return (
     <Page>
-      <PageHeader title="Project settings" />
+      <PageHeader title={t('project.settings')} />
       <div className="grid gap-6 md:grid-cols-[200px_minmax(0,1fr)] md:gap-10">
         <SettingsNav
           items={nav.map((n) => ({
@@ -123,17 +132,22 @@ function SettingsPage() {
               />
 
               <SettingCard
-                title="Runtime"
-                description="Detected from the project's files on each deployment."
+                title={t('project.runtime')}
+                description={t('project.runtimeDetected')}
                 hint={
                   site
-                    ? `A static site: its files are served ${onServer ? 'as they are, with no app running' : 'by the routers, with no function'}.`
-                    : "The language's version comes from the project: .python-version or requires-python, engines.node, go.mod. Build sets its framework preset."
+                    ? onServer ? t('project.runtimeStaticServer') : t('project.runtimeStaticAws')
+                    : t('project.runtimeVersion')
                 }
               >
                 <div className="flex flex-wrap items-center gap-3">
                   <Badge variant="outline" className="h-7 px-2.5 text-sm font-normal">
-                    {site && !data.functions?.production?.framework ? 'Static site' : <BuiltWith runtime={p.runtime} framework={data.functions?.production?.framework} />}
+                    {site ? (
+                      <span className="inline-flex items-center gap-1.5">
+                        {staticMark && hasMark(staticMark) && <FrameworkMark framework={staticMark} className="size-3.5 shrink-0" />}
+                        {staticFramework ? t('project.staticWithFramework', { framework: staticFramework }) : t('project.staticSite')}
+                      </span>
+                    ) : fallbackRuntime ? t('project.runtimeGoRust') : <BuiltWith runtime={p.runtime} framework={runtimeFramework} />}
                   </Badge>
                   <span className="font-mono text-xs text-muted-foreground">{p.entry}</span>
                 </div>
@@ -203,6 +217,7 @@ function SettingsPage() {
  * `<name>.<base>` as a domain too. Members' and owners'.
  */
 function ProjectNameCard({ project, title, base }: { project: string; title?: string; base: string | null }) {
+  const { t, i18n } = useTranslation()
   const role = useRole()
   const client = useQueryClient()
   const navigate = useNavigate()
@@ -218,7 +233,13 @@ function ProjectNameCard({ project, title, base }: { project: string; title?: st
   const typed = name.trim()
   // Every other project's id and display name; its own id is how its original name is given back.
   const taken = [...ids.filter((id) => id !== project), ...Object.entries(titles).flatMap(([id, t]) => (id === project ? [] : [t]))]
-  const problem = typed === project ? null : typed ? projectNameProblem(typed, taken) : 'A name, please.'
+  const problem = typed === project ? null : typed ? projectNameProblem(typed, taken) : t('project.nameRequired')
+  const problemText = problem && (typed === '' ? problem
+    : problem.startsWith('Lowercase letters') ? t('project.nameInvalid')
+    : problem.startsWith('It ends') ? t('project.nameDeploymentSuffix')
+    : problem.startsWith('It holds') ? t('project.nameBranchSuffix')
+    : problem.startsWith('A project named') ? t('project.nameTaken', { name: typed })
+    : t('project.nameReserved', { name: typed }))
   const dirty = typed !== current
   // `<name>.<base>` is offered with a new name only, and not for the id, whose address it is already.
   const host = base && dirty && typed !== project && !problem ? `${typed}.${base}` : null
@@ -228,7 +249,7 @@ function ProjectNameCard({ project, title, base }: { project: string; title?: st
     try {
       const r = await renameProject({ data: { project, name: to } })
       if (!r.ok) {
-        toast.error("The name wasn't saved", { description: r.error, duration: 15_000 })
+        toast.error(t('project.nameFailed'), { description: localizeError(r.error, i18n.language), duration: 15_000 })
         return
       }
       const shown = r.result.name
@@ -245,21 +266,21 @@ function ProjectNameCard({ project, title, base }: { project: string; title?: st
       }, 2_500)
       setName(shown)
       setAlsoDomain(false)
-      toast.success(shown === project ? `${r.result.previous} has its original name again` : `${r.result.previous} is now ${shown}`, {
-        description: `Its addresses stay ${base ? `${project}.${base}` : project}.`,
+      toast.success(shown === project ? t('project.nameResetDone', { previous: r.result.previous }) : t('project.nameSaved', { previous: r.result.previous, name: shown }), {
+        description: t('project.nameAddress', { address: base ? `${project}.${base}` : project }),
       })
       // The rename stands whatever happens here; a refused domain is toasted on its own.
       if (withDomain && shown !== project && base) {
-        const added = await addDomain({ op: 'add', domain: `${shown}.${base}`, project }, `${shown}.${base} wasn't added`)
+        const added = await addDomain({ op: 'add', domain: `${shown}.${base}`, project }, t('project.domainAddFailed', { name: shown, base: base }))
         if (added) {
-          toast.success(`${added.name} is added`, {
-            description: 'It serves production, as the project’s other domains do.',
-            action: { label: 'Domains', onClick: () => void navigate({ to: '/projects/$project/domains', params: { project } }) },
+          toast.success(t('project.domainAdded', { domain: added.name }), {
+            description: t('project.domainAddedHint'),
+            action: { label: t('nav.domains'), onClick: () => void navigate({ to: '/projects/$project/domains', params: { project } }) },
           })
         }
       }
     } catch (e) {
-      toast.error("The name wasn't saved", { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('project.nameFailed'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
     } finally {
       setSaving(false)
     }
@@ -268,23 +289,23 @@ function ProjectNameCard({ project, title, base }: { project: string; title?: st
   const ready = allowed && dirty && !problem && !saving
   return (
     <SettingCard
-      title="Project Name"
-      description="The name you see in the dashboard and the terminal."
+      title={t('project.projectName')}
+      description={t('project.projectNameDesc')}
       hint={
         allowed ? (
           <>
-            Its addresses and its id stay <span className="font-mono text-foreground">{project}</span>.
+            {t('project.nameIdHint', { id: project })}
             {title && (
               <>
                 {' '}
                 <button type="button" className="font-medium text-foreground underline-offset-4 hover:underline disabled:opacity-50" disabled={saving} onClick={() => void save(project, false)}>
-                  Reset to the original name
+                  {t('project.nameReset')}
                 </button>
               </>
             )}
           </>
         ) : (
-          membersOnly(role, 'renaming a project')
+          t('project.membersOnly', { role: role === 'Developer' ? t('project.developer') : t('project.viewer') })
         )
       }
       action={allowed ? <SaveButton busy={saving} dirty={dirty && !problem} onClick={() => void save(typed, alsoDomain)} /> : undefined}
@@ -300,7 +321,7 @@ function ProjectNameCard({ project, title, base }: { project: string; title?: st
           onChange={(e) => setName(e.target.value.toLowerCase())}
           disabled={!allowed || saving}
           className="max-w-sm"
-          aria-label="Project name"
+          aria-label={t('project.projectName')}
           aria-invalid={dirty && !!problem}
           aria-describedby="project-name-problem"
           autoComplete="off"
@@ -309,14 +330,14 @@ function ProjectNameCard({ project, title, base }: { project: string; title?: st
         />
         {dirty && problem && (
           <p id="project-name-problem" className="mt-2 text-xs text-error">
-            {problem}
+            {problemText}
           </p>
         )}
         {allowed && host && (
           <label className="mt-3 flex w-fit items-center gap-2 text-xs text-muted-foreground">
             <Checkbox checked={alsoDomain} onCheckedChange={(v) => setAlsoDomain(v === true)} disabled={saving} />
             <span>
-              Also add <span className="font-mono text-foreground">{host}</span> as a domain
+              {t('project.nameAlsoDomain', { host })}
             </span>
           </label>
         )}
@@ -327,6 +348,7 @@ function ProjectNameCard({ project, title, base }: { project: string; title?: st
 
 /** Delete the project: its name typed again, then everything of it goes. Members' and owners'. */
 function DeleteProjectCard({ project }: { project: string }) {
+  const { t, i18n } = useTranslation()
   const role = useRole()
   const client = useQueryClient()
   const navigate = useNavigate()
@@ -346,18 +368,18 @@ function DeleteProjectCard({ project }: { project: string }) {
     try {
       const r = await deleteProject({ data: { project, confirm: typed } })
       if (!r.ok) {
-        toast.error('Delete failed', { description: r.error, duration: 15_000 })
+        toast.error(t('project.deleteFailed'), { description: localizeError(r.error, i18n.language), duration: 15_000 })
         return
       }
       const d = r.deleted
-      toast.success(`${shown} is deleted`, {
-        description: `${d.deployments} deployment${d.deployments === 1 ? '' : 's'}, ${d.domains.length} domain${d.domains.length === 1 ? '' : 's'} and ${d.env_vars} env var value${d.env_vars === 1 ? '' : 's'} went with it.`,
+      toast.success(t('project.projectDeleted', { name: shown }), {
+        description: t('project.deleteSummary', { deployments: d.deployments, domains: d.domains.length, variables: d.env_vars }),
       })
       await navigate({ to: '/' })
       client.removeQueries({ predicate: (query) => JSON.stringify(query.queryKey).includes(`"${project}"`) })
       void client.invalidateQueries()
     } catch (e) {
-      toast.error('Delete failed', { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('project.deleteFailed'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
     } finally {
       setWorking(false)
     }
@@ -366,22 +388,22 @@ function DeleteProjectCard({ project }: { project: string }) {
     <>
       <SettingCard
         danger
-        title="Delete project"
-        description={`Deletes ${shown} and everything of it: its deployments, custom domains, schedules, env vars${onServer ? '' : ', functions in every region'} and stored files. Its addresses stop answering at once.`}
-        hint={dashboard ? "This is the dashboard itself: it can't delete itself." : !allowed ? membersOnly(role, 'deleting a project') : "This can't be undone."}
+        title={t('project.deleteProject')}
+        description={onServer ? t('project.deleteServerDesc', { name: shown }) : t('project.deleteAwsDesc', { name: shown })}
+        hint={dashboard ? t('project.deleteDashboard') : !allowed ? t('project.membersOnly', { role: role === 'Developer' ? t('project.developer') : t('project.viewer') }) : t('project.irreversible')}
         action={
           <Button variant="destructive" size="sm" disabled={dashboard || !allowed} onClick={() => setOpen(true)}>
-            Delete project
+            {t('project.deleteProject')}
           </Button>
         }
       />
       <Dialog open={open} onOpenChange={(v) => !v && close()}>
         <DialogContent className="sm:max-w-lg" showCloseButton={!working}>
           <DialogHeader>
-            <DialogTitle>Delete {shown}</DialogTitle>
+            <DialogTitle>{t('project.deleteNamed', { name: shown })}</DialogTitle>
             <DialogDescription asChild>
               <div className="space-y-2 text-sm text-muted-foreground">
-                <p>Every deployment, custom domain, schedule{onServer ? ' and env var' : ', env var and function'} of {shown} is deleted, and its addresses stop answering at once. Request logs already written are kept. This can't be undone.</p>
+                <p>{onServer ? t('project.deleteServerConfirm', { name: shown }) : t('project.deleteAwsConfirm', { name: shown })}</p>
               </div>
             </DialogDescription>
           </DialogHeader>
@@ -393,21 +415,21 @@ function DeleteProjectCard({ project }: { project: string }) {
             }}
           >
             <label className="text-sm" htmlFor="delete-confirm">
-              Type <span className="font-mono font-medium text-foreground">{project}</span> to confirm
+              {t('project.deleteType', { project })}
             </label>
             <Input id="delete-confirm" autoComplete="off" spellCheck={false} value={typed} onChange={(e) => setTyped(e.target.value)} disabled={working} autoFocus />
             <DialogFooter className="mt-4">
               <Button type="button" variant="outline" onClick={close} disabled={working}>
-                Cancel
+                {t('project.cancel')}
               </Button>
               <Button type="submit" variant="destructive" disabled={typed !== project || working}>
                 {working ? (
                   <>
                     <Loader2 className="animate-spin" />
-                    Deleting…
+                    {t('project.deleting')}
                   </>
                 ) : (
-                  'Delete project'
+                  t('project.deleteProject')
                 )}
               </Button>
             </DialogFooter>
@@ -420,6 +442,7 @@ function DeleteProjectCard({ project }: { project: string }) {
 
 /** The framework preset: found from the project's files, or chosen; vercel.json's `framework` wins. */
 function BuildCards({ project, f }: { project: string; f: FunctionSettings }) {
+  const { t, i18n } = useTranslation()
   const client = useQueryClient()
   const role = useRole()
   const { data: list } = useQuery(q.deployments(project))
@@ -439,58 +462,60 @@ function BuildCards({ project, f }: { project: string; f: FunctionSettings }) {
     try {
       const r = await saveFunctionSettings({ data: { project, ...change } })
       if (!r.ok) {
-        toast.error("The framework preset wasn't saved", { description: r.error, duration: 15_000 })
+        toast.error(t('project.frameworkFailed'), { description: localizeError(r.error, i18n.language), duration: 15_000 })
         return
       }
       client.setQueryData(q.settings(project).queryKey, (old) => (old ? { ...old, functions: old.functions && { ...old.functions, ...change } } : old))
       void client.invalidateQueries({ queryKey: ['settings', project] })
       if (change.framework === null) setFramework(detected ?? AUTO)
-      toast.success('Framework preset saved', {
-        description: 'The next deployment builds with it.',
-        action: production ? { label: 'Redeploy production', onClick: () => openDeploymentAction('redeploy', production) } : undefined,
+      toast.success(t('project.frameworkSaved'), {
+        description: t('project.frameworkNext'),
+        action: production ? { label: t('project.redeployProduction'), onClick: () => openDeploymentAction('redeploy', production) } : undefined,
         // With a button it stays long enough to be read and clicked.
         duration: production ? 12_000 : undefined,
       })
     } catch (e) {
-      toast.error("The framework preset wasn't saved", { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('project.frameworkFailed'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
     } finally {
       setSaving(false)
     }
   }
 
-  const builtWith = found ? `${found}, ` : ''
-  const built = production ? `Production was built as ${production.runtime === 'static' ? `a static site${builtWith ? ` (${found})` : ''}` : `${builtWith}${runtimeLabel(production.runtime, f.production?.framework)}`}.` : 'No production deployment yet.'
+  const runtime = production && runtimeLabel(production.runtime, f.production?.framework)
+  const built = production
+    ? t('project.frameworkBuilt', { runtime: production.runtime === 'static' ? (found ? t('project.staticWithFramework', { framework: found }) : t('project.staticSite')) : [found, runtime === 'Go or Rust' ? t('project.runtimeGoRust') : runtime].filter(Boolean).join(', ') })
+    : t('project.noProduction')
   const hint =
     saved === AUTO ? (
       <span className="inline-flex items-start gap-1.5">
         <Info className="mt-px size-3.5 shrink-0" aria-hidden />
         <span>
-          {detected ? `Detected from production's files (${f.production?.id}). ` : `${built} `}
-          Each deployment detects it again unless you choose one.
+          {detected ? t('project.frameworkDetectedFrom', { deployment: f.production?.id }) : `${built} `}
+          {t('project.frameworkRepeat')}
         </span>
       </span>
     ) : (
       <>
-        Set to {presetName(saved)}. {built}{' '}
+        {t('project.frameworkSetTo', { preset: presetName(saved) })} {built}{' '}
         {changesProjects(role) && (
           <button type="button" className="font-medium text-foreground underline-offset-4 hover:underline disabled:opacity-50" disabled={saving} onClick={() => void save(AUTO)}>
-            Detect it from the files again
+            {t('project.frameworkRedetect')}
           </button>
         )}
       </>
     )
   return (
     <SettingCard
-      title="Framework Preset"
+      title={t('project.frameworkPreset')}
       description={
         <>
-          How the project is built and where its server starts. Detected from its files unless you choose one; a vercel.json <code className="font-mono text-[0.92em]">framework</code> wins over this.
+          {t('project.frameworkDescription')}
         </>
       }
       hint={hint}
       action={changesProjects(role) ? <SaveButton busy={saving} dirty={framework !== initial} onClick={() => void save()} /> : undefined}
     >
-      <FrameworkSelect value={framework} onChange={setFramework} auto={detected ? null : production ? 'Detected at each deployment' : 'Detected at the first deployment'} />
+      <FrameworkSelect value={framework} onChange={setFramework} auto={detected ? null : production ? t('project.frameworkDetectEach') : t('project.frameworkDetectFirst')} />
     </SettingCard>
   )
 }
@@ -501,6 +526,7 @@ function BuildCards({ project, f }: { project: string; f: FunctionSettings }) {
  * key of the same name wins over each.
  */
 function BuildOutputCard({ project, f }: { project: string; f: FunctionSettings }) {
+  const { t, i18n } = useTranslation()
   const client = useQueryClient()
   const role = useRole()
   const { data: list } = useQuery(q.deployments(project))
@@ -520,18 +546,18 @@ function BuildOutputCard({ project, f }: { project: string; f: FunctionSettings 
     try {
       const r = await saveFunctionSettings({ data: { project, build: next } })
       if (!r.ok) {
-        toast.error("The build settings weren't saved", { description: r.error, duration: 15_000 })
+        toast.error(t('project.buildFailed'), { description: localizeError(r.error, i18n.language), duration: 15_000 })
         return
       }
       client.setQueryData(q.settings(project).queryKey, (old) => (old ? { ...old, functions: old.functions && { ...old.functions, build: next } } : old))
       void client.invalidateQueries({ queryKey: ['settings', project] })
-      toast.success('Build settings saved', {
-        description: 'The next deployment builds with them.',
-        action: production ? { label: 'Redeploy production', onClick: () => openDeploymentAction('redeploy', production) } : undefined,
+      toast.success(t('project.buildSaved'), {
+        description: t('project.buildNext'),
+        action: production ? { label: t('project.redeployProduction'), onClick: () => openDeploymentAction('redeploy', production) } : undefined,
         duration: production ? 12_000 : undefined,
       })
     } catch (e) {
-      toast.error("The build settings weren't saved", { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('project.buildFailed'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
     } finally {
       setSaving(false)
     }
@@ -540,14 +566,13 @@ function BuildOutputCard({ project, f }: { project: string; f: FunctionSettings 
   return (
     <SettingCard
       id="build-output"
-      title="Build and Output Settings"
+      title={t('project.buildOutputTitle')}
       description={
         <>
-          How the project is built and which folder is served. Each is the framework preset&rsquo;s own unless you override it; a vercel.json <code className="font-mono text-[0.92em]">buildCommand</code>, <code className="font-mono text-[0.92em]">outputDirectory</code> or{' '}
-          <code className="font-mono text-[0.92em]">installCommand</code> wins over this.
+          {t('project.buildOutputDesc')}
         </>
       }
-      hint={allowed ? 'Applies from the next deployment or redeploy.' : membersOnly(role, 'changing build settings')}
+      hint={allowed ? t('project.nextDeployApplies') : t('project.membersOnly', { role: role === 'Developer' ? t('project.developer') : t('project.viewer') })}
       action={allowed ? <SaveButton busy={saving} dirty={dirty && buildSettingsReady(build)} onClick={() => void save()} /> : undefined}
     >
       <BuildSettingsFields value={build} onChange={setBuild} preset={preset} disabled={!allowed || saving} idPrefix="settings-build" />
@@ -557,6 +582,7 @@ function BuildOutputCard({ project, f }: { project: string; f: FunctionSettings 
 
 /** Memory, maxDuration and concurrent compute: the project's own, saved through the control function. A server has its own (`ServerResourceCards`). */
 function FunctionCards({ project, f, regions }: { project: string; f: FunctionSettings; regions: string[] }) {
+  const { t } = useTranslation()
   const { data: list } = useQuery(q.deployments(project))
   const production = list?.deployments.find((d) => d.current)
   const actions = useDeploymentActions()
@@ -593,21 +619,20 @@ function FunctionCards({ project, f, regions }: { project: string; f: FunctionSe
     ...(concurrentDirty ? { concurrent: concurrent ? null : false } : {}),
     ...(inflightDirty && inflightValid ? { maxInflight: inflight } : {}),
   }
-  const runs = (what: string, value: string) => (prod ? `Production runs ${value}.` : `No production deployment yet.`) + (what ? ` ${what}` : '')
-  const pinnedNote = (value: number | boolean | null, shown: string) => (value === null ? '' : `Production's vercel.json sets ${shown}, which wins over this.`)
+  const runs = (what: string, value: string) => (prod ? t('project.productionRuns', { value: value }) : t('project.noProduction')) + (what ? ` ${what}` : '')
+  const pinnedNote = (value: number | boolean | null, shown: string) => (value === null ? '' : t('project.productionPinned', { value: shown }))
 
   return (
     <>
-      <p className="text-sm text-muted-foreground">Function settings apply to the next deployment or redeploy. A deployment's vercel.json wins over them.</p>
+      <p className="text-sm text-muted-foreground">{t('project.functionSettingsHint')}</p>
       {differs && production && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-signal-line bg-signal-soft px-5 py-3.5 text-sm">
           <p className="min-w-0">
-            Production runs {prod.memoryMb} MB, {prod.maxDurationS} s, {prod.concurrent ? 'concurrent compute' : 'one request per function'}. The next deployment gets {next.memoryMb} MB, {next.maxDurationS} s,{' '}
-            {next.concurrent ? 'concurrent compute' : 'one request per function'}.
+            {t('project.functionDiff', { memory: prod.memoryMb, seconds: prod.maxDurationS, mode: prod.concurrent ? t('project.concurrentMode') : t('project.singleMode'), nextMemory: next.memoryMb, nextSeconds: next.maxDurationS, nextMode: next.concurrent ? t('project.concurrentMode') : t('project.singleMode') })}
           </p>
           <Button size="sm" variant="outline" onClick={() => actions.open('redeploy', production)}>
             <RotateCcw />
-            Redeploy production
+            {t('project.redeployProduction')}
           </Button>
         </div>
       )}
@@ -615,9 +640,9 @@ function FunctionCards({ project, f, regions }: { project: string; f: FunctionSe
       <FunctionMemoryCard f={f} production={prod} busy={saving === 'Memory'} onSave={(memoryMb) => void save('Memory', { memoryMb })} />
 
       <SettingCard
-        title="Max duration"
-        description="How long a request may run. Counted from when the router has it, queueing included."
-        hint={durationValid ? pinnedNote(f.pinned.maxDurationS, `${f.pinned.maxDurationS} s`) || runs('Up to 900 seconds.', `${prod?.maxDurationS} s`) : 'From 1 to 900 seconds.'}
+        title={t('project.maxDuration')}
+        description={t('project.maxDurationDesc')}
+        hint={durationValid ? pinnedNote(f.pinned.maxDurationS, `${f.pinned.maxDurationS} s`) || runs(t('project.maxDurationMax'), `${prod?.maxDurationS} s`) : t('project.maxDurationRange')}
         action={
           <SaveButton
             busy={saving === 'Max duration'}
@@ -631,20 +656,20 @@ function FunctionCards({ project, f, regions }: { project: string; f: FunctionSe
             value={maxDuration}
             onChange={(e) => setMaxDuration(e.target.value.replace(/\D/g, '').slice(0, 3))}
             inputMode="numeric"
-            placeholder={`Default (${DEFAULTS.maxDurationS})`}
-            aria-label="Max duration in seconds"
+            placeholder={t('project.defaultValue', { value: DEFAULTS.maxDurationS })}
+            aria-label={t('project.maxDurationLabel')}
             aria-invalid={!durationValid}
           />
           <InputGroupAddon align="inline-end">
-            <InputGroupText>seconds</InputGroupText>
+            <InputGroupText>{t('project.seconds')}</InputGroupText>
           </InputGroupAddon>
         </InputGroup>
       </SettingCard>
 
       <SettingCard
-        title="Concurrent compute"
-        description="Packs several requests into one running function, so idle waiting is shared and fewer requests hit a cold start."
-        hint={pinnedNote(f.pinned.concurrent, `"fluid": ${f.pinned.concurrent}`) || 'Saves up to 50% over classic functions.'}
+        title={t('project.concurrentCompute')}
+        description={t('project.concurrentDesc')}
+        hint={pinnedNote(f.pinned.concurrent, `"fluid": ${f.pinned.concurrent}`) || t('project.concurrentSavings')}
         action={
           <SaveButton
             busy={saving === 'Concurrent compute'}
@@ -655,14 +680,14 @@ function FunctionCards({ project, f, regions }: { project: string; f: FunctionSe
       >
         <div className="flex flex-col gap-4">
           <label className="flex items-center gap-2.5 text-sm font-medium">
-            <Switch checked={concurrent} onCheckedChange={setConcurrent} aria-label="Concurrent compute" />
-            {concurrent ? 'On' : 'Off: one request per function'}
+            <Switch checked={concurrent} onCheckedChange={setConcurrent} aria-label={t('project.concurrentCompute')} />
+            {concurrent ? t('project.on') : t('project.concurrentOff')}
           </label>
-          {!concurrent && <p className="-mt-2 text-xs text-muted-foreground">For APIs that need each request on its own environment and outbound IP.</p>}
+          {!concurrent && <p className="-mt-2 text-xs text-muted-foreground">{t('project.concurrentOffHint')}</p>}
           {showInflight && (
             <div className="flex flex-col gap-2">
               <label htmlFor="max-inflight" className="text-xs font-medium text-muted-foreground">
-                Max requests per instance
+                {t('project.concurrentMaxRequests')}
               </label>
               <InputGroup className="max-w-56">
                 <InputGroupInput
@@ -670,26 +695,19 @@ function FunctionCards({ project, f, regions }: { project: string; f: FunctionSe
                   value={maxInflight}
                   onChange={(e) => setMaxInflight(e.target.value.replace(/\D/g, '').slice(0, 2))}
                   inputMode="numeric"
-                  placeholder={`Default (${MAX_INFLIGHT.DEFAULT})`}
+                  placeholder={t('project.defaultValue', { value: MAX_INFLIGHT.DEFAULT })}
                   aria-invalid={!inflightValid}
                   aria-describedby="max-inflight-hint"
                 />
                 <InputGroupAddon align="inline-end">
-                  <InputGroupText>at once</InputGroupText>
+                  <InputGroupText>{t('project.concurrentAtOnce')}</InputGroupText>
                 </InputGroupAddon>
               </InputGroup>
               <p id="max-inflight-hint" className={cn('text-xs', inflightValid ? 'text-muted-foreground' : 'text-destructive')}>
-                {inflightValid ? (
-                  <>
-                    Recommended at {inflightMemoryMb.toLocaleString('en-US')} MB: up to {inflightMax}
-                    {inflightMax < MAX_INFLIGHT.MAX ? `. More memory allows more, up to ${MAX_INFLIGHT.MAX}.` : '.'}
-                  </>
-                ) : (
-                  `From ${MAX_INFLIGHT.MIN} to ${inflightMax} at ${inflightMemoryMb.toLocaleString('en-US')} MB${inflightMax < MAX_INFLIGHT.MAX ? `; more memory allows up to ${MAX_INFLIGHT.MAX}` : ''}. For one request per instance, turn concurrent compute off.`
-                )}
+                {inflightValid ? t('project.inflightRecommended', { memory: inflightMemoryMb, max: inflightMax }) : t('project.inflightInvalid', { min: MAX_INFLIGHT.MIN, max: inflightMax, memory: inflightMemoryMb })} {inflightMax < MAX_INFLIGHT.MAX && t('project.inflightMore', { max: MAX_INFLIGHT.MAX })}
               </p>
               <p className="text-xs text-muted-foreground">
-                How many requests one running instance takes at once. When every instance is full, another starts. A lower number keeps less traffic on each instance and its outbound IP. Applies within seconds, no redeploy.
+                {t('project.concurrentMaxHint')}
               </p>
             </div>
           )}
@@ -704,8 +722,9 @@ function FunctionCards({ project, f, regions }: { project: string; f: FunctionSe
 }
 
 function SettingsPending() {
+  const { t } = useTranslation()
   return (
-    <PageSkeleton title="Project settings">
+    <PageSkeleton title={t('project.settings')}>
       <div className="grid gap-6 md:grid-cols-[200px_minmax(0,1fr)] md:gap-10">
         <div className="hidden flex-col gap-3 pt-2 md:flex">
           {['w-20', 'w-24', 'w-16', 'w-28'].map((w) => (

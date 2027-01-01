@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { Page } from '#/components/common'
@@ -16,11 +17,7 @@ export const Route = createFileRoute('/_app/storage/files/$store')({
   loader: ({ context, params }) => {
     void context.queryClient.prefetchQuery(q.filesStore(params.store))
   },
-  pendingComponent: () => (
-    <PageSkeleton title="Files">
-      <PanelSkeleton rows={8} />
-    </PageSkeleton>
-  ),
+  pendingComponent: StoragePending,
   head: () => ({ meta: [{ title: 'Files – forkrail' }] }),
   component: StorePage,
 })
@@ -32,5 +29,14 @@ function StorePage() {
     <Page>
       <FilesStorePage id={store} folder={folder ?? ''} tab={tab ?? (folder ? 'browse' : undefined)} />
     </Page>
+  )
+}
+
+function StoragePending() {
+  const { t } = useTranslation()
+  return (
+    <PageSkeleton title={t('shared.files')}>
+      <PanelSkeleton rows={8} />
+    </PageSkeleton>
   )
 }

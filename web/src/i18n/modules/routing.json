@@ -1,0 +1,3126 @@
+{
+  "redirectCount_one": [
+    "{{number}} redirect",
+    "{{number}} 条重定向"
+  ],
+  "redirectCount_other": [
+    "{{number}} redirects",
+    "{{number}} 条重定向"
+  ],
+  "ruleCount_one": [
+    "{{number}} rule",
+    "{{number}} 条规则"
+  ],
+  "ruleCount_other": [
+    "{{number}} rules",
+    "{{number}} 条规则"
+  ],
+  "redirectStatus301": [
+    "301 Moved permanently",
+    "301 永久移动"
+  ],
+  "redirectStatus302": [
+    "302 Found",
+    "302 已找到"
+  ],
+  "redirectStatus303": [
+    "303 See other",
+    "303 查看其他位置"
+  ],
+  "redirectStatus307": [
+    "307 Temporary",
+    "307 临时重定向"
+  ],
+  "redirectStatus308": [
+    "308 Permanent",
+    "308 永久重定向"
+  ],
+  "liveViewHint": [
+    "Showing what is live. Changes are made to staging.",
+    "当前显示线上配置。更改将保存到暂存版本。"
+  ],
+  "oldViewHint": [
+    "Showing an older version. Restore it from History to make it live.",
+    "当前显示旧版本。可在历史记录中恢复并上线。"
+  ],
+  "servingIn": [
+    "Serving in {{regions}}.",
+    "已在 {{regions}} 生效。"
+  ],
+  "servingCount_one": [
+    "Serving in {{count}} region.",
+    "已在 {{count}} 个区域生效。"
+  ],
+  "servingCount_other": [
+    "Serving in {{count}} regions.",
+    "已在 {{count}} 个区域生效。"
+  ],
+  "servingNow": [
+    "Serving now.",
+    "已生效。"
+  ],
+  "noteImportReplace": [
+    "Imported {{count}} from {{name}}, replacing all",
+    "已从 {{name}} 导入 {{count}} 条并替换全部重定向"
+  ],
+  "noteImport": [
+    "Imported {{count}} from {{name}}",
+    "已从 {{name}} 导入 {{count}} 条重定向"
+  ],
+  "noteMove": [
+    "Moved {{name}} to position {{position}}",
+    "已将 {{name}} 移至第 {{position}} 位"
+  ],
+  "noteSet": [
+    "Set {{count}} rules",
+    "已设置 {{count}} 条规则"
+  ],
+  "noteAdd": [
+    "Added {{name}}",
+    "已添加 {{name}}"
+  ],
+  "noteRemove": [
+    "Removed {{name}}",
+    "已移除 {{name}}"
+  ],
+  "noteChange": [
+    "Changed {{name}}",
+    "已修改 {{name}}"
+  ],
+  "noteEnable": [
+    "Enabled {{name}}",
+    "已启用 {{name}}"
+  ],
+  "noteDisable": [
+    "Disabled {{name}}",
+    "已停用 {{name}}"
+  ],
+  "noteAddRedirects": [
+    "Added {{redirects}}",
+    "已添加 {{redirects}}"
+  ],
+  "noteRemoveRedirects": [
+    "Removed {{redirects}}",
+    "已移除 {{redirects}}"
+  ],
+  "cancel": [
+    "Cancel",
+    "取消"
+  ],
+  "unpublished": [
+    "Unpublished changes",
+    "未发布的更改"
+  ],
+  "discard": [
+    "Discard",
+    "丢弃"
+  ],
+  "publish": [
+    "Publish",
+    "发布"
+  ],
+  "publishTitle": [
+    "Publish these changes",
+    "发布这些更改"
+  ],
+  "publishing": [
+    "Publishing…",
+    "正在发布…"
+  ],
+  "publishFailed": [
+    "The changes weren't published",
+    "未能发布更改"
+  ],
+  "discardTitle": [
+    "Discard these changes",
+    "丢弃这些更改"
+  ],
+  "discardHint": [
+    "The staged version is dropped and the list goes back to what's live. It stays in History.",
+    "列表将恢复为线上版本。丢弃的暂存版本仍可在历史记录中查看。"
+  ],
+  "discarding": [
+    "Discarding…",
+    "正在丢弃…"
+  ],
+  "discardFailed": [
+    "The changes weren't discarded",
+    "未能丢弃更改"
+  ],
+  "discarded": [
+    "Changes discarded",
+    "已丢弃更改"
+  ],
+  "backCurrent": [
+    "Back to current",
+    "返回当前版本"
+  ],
+  "staging": [
+    "Staging",
+    "暂存"
+  ],
+  "live": [
+    "Live",
+    "线上"
+  ],
+  "history": [
+    "History",
+    "历史记录"
+  ],
+  "historyHint": [
+    "Each change is a version. Restoring one publishes it again.",
+    "每次更改都会创建一个版本。恢复版本会将其重新发布。"
+  ],
+  "noVersions": [
+    "No versions yet. The first change makes one.",
+    "暂无版本。首次更改后会创建一个版本。"
+  ],
+  "showVersion": [
+    "Show this version",
+    "显示此版本"
+  ],
+  "restore": [
+    "Restore",
+    "恢复"
+  ],
+  "restoring": [
+    "Restoring…",
+    "正在恢复…"
+  ],
+  "showFewer": [
+    "Show fewer",
+    "收起"
+  ],
+  "changeCounts": [
+    "Live: {{live}} → {{staged}}",
+    "线上 {{live}} → 暂存 {{staged}}"
+  ],
+  "nothing": [
+    "nothing",
+    "无"
+  ],
+  "staged": [
+    "Staged",
+    "已暂存"
+  ],
+  "changed": [
+    "Changed",
+    "已更改"
+  ],
+  "byActor": [
+    "{{action}} by {{actor}}",
+    "{{actor}}：{{action}}"
+  ],
+  "unpublishedHint": [
+    "Changes take effect for visitors after you publish.",
+    "发布后，更改才会对访问者生效。"
+  ],
+  "publishHint": [
+    "Version <id /> replaces the live version (<counts />). You can restore the previous version from History.",
+    "版本 <id /> 将替换线上版本（<counts />）。你可以在历史记录中恢复上一版本。"
+  ],
+  "publishHintRegions": [
+    "Version <id /> replaces the live version in every region (<counts />). You can restore the previous version from History.",
+    "版本 <id /> 将在所有区域替换线上版本（<counts />）。你可以在历史记录中恢复上一版本。"
+  ],
+  "published": [
+    "Published {{items}}",
+    "已发布 {{items}}"
+  ],
+  "versionBadge": [
+    "Version <id />",
+    "版本 <id />"
+  ],
+  "whichRedirects": [
+    "Which redirects to show",
+    "显示哪一版重定向"
+  ],
+  "whichRules": [
+    "Which rules to show",
+    "显示哪一版规则"
+  ],
+  "publishedAgo": [
+    "published {{time}}",
+    "发布于 {{time}}"
+  ],
+  "showAll": [
+    "Show all {{count}}",
+    "显示全部 {{count}} 项"
+  ],
+  "restoreVersion": [
+    "Restore version {{version}}",
+    "恢复版本 {{version}}"
+  ],
+  "restoreStaged": [
+    "The staged version replaces what’s live: {{items}}.",
+    "暂存版本将替换线上版本，共 {{items}}。"
+  ],
+  "restoreStagedRegions": [
+    "The staged version replaces what’s live in every region: {{items}}.",
+    "暂存版本将在所有区域替换线上版本，共 {{items}}。"
+  ],
+  "restorePrevious": [
+    "This version goes live again: {{items}}.",
+    "此版本将重新上线，共 {{items}}。"
+  ],
+  "restorePreviousRegions": [
+    "This version goes live in every region again: {{items}}.",
+    "此版本将在所有区域重新上线，共 {{items}}。"
+  ],
+  "keepStaging": [
+    "Staged changes are kept.",
+    "现有暂存更改将保留。"
+  ],
+  "versionPublishFailed": [
+    "Version {{version}} wasn’t published",
+    "未能发布版本 {{version}}"
+  ],
+  "versionRestoreFailed": [
+    "Version {{version}} wasn’t restored",
+    "未能恢复版本 {{version}}"
+  ],
+  "restored": [
+    "Restored {{items}}",
+    "已恢复 {{items}}"
+  ],
+  "changeRedirects": [
+    "changing redirects",
+    "更改重定向"
+  ],
+  "exportFailed": [
+    "The redirects weren't exported",
+    "未能导出重定向"
+  ],
+  "testFailed": [
+    "The URL wasn't tested",
+    "未能测试 URL"
+  ],
+  "redirectIntro": [
+    "Send old addresses to new ones, up to a million of them, before anything else in the project runs. Changes are staged until you publish them.",
+    "在项目其他逻辑运行前，将旧地址重定向到新地址。最多支持一百万条重定向，更改将在发布后生效。"
+  ],
+  "exportCsv": [
+    "Export CSV",
+    "导出 CSV"
+  ],
+  "import": [
+    "Import",
+    "导入"
+  ],
+  "addRedirect": [
+    "Add redirect",
+    "添加重定向"
+  ],
+  "searchRedirectsPlaceholder": [
+    "Search sources and destinations…",
+    "搜索来源和目标…"
+  ],
+  "searchRedirects": [
+    "Search redirects",
+    "搜索重定向"
+  ],
+  "loading": [
+    "Loading",
+    "加载中"
+  ],
+  "noRedirects": [
+    "No redirects yet",
+    "暂无重定向"
+  ],
+  "importFile": [
+    "Import a file",
+    "导入文件"
+  ],
+  "clear": [
+    "Clear",
+    "清除"
+  ],
+  "remove": [
+    "Remove",
+    "移除"
+  ],
+  "selectAllShown": [
+    "Select all shown",
+    "选择所有可见项"
+  ],
+  "source": [
+    "Source",
+    "来源"
+  ],
+  "destination": [
+    "Destination",
+    "目标地址"
+  ],
+  "status": [
+    "Status",
+    "状态"
+  ],
+  "matching": [
+    "Matching",
+    "匹配方式"
+  ],
+  "permanent": [
+    "Permanent",
+    "永久"
+  ],
+  "temporary": [
+    "Temporary",
+    "临时"
+  ],
+  "caseSensitive": [
+    "Case sensitive",
+    "区分大小写"
+  ],
+  "keepsQuery": [
+    "Keeps query",
+    "保留查询参数"
+  ],
+  "edit": [
+    "Edit",
+    "编辑"
+  ],
+  "copySource": [
+    "Copy source",
+    "复制来源"
+  ],
+  "copyDestination": [
+    "Copy destination",
+    "复制目标地址"
+  ],
+  "noRedirectsVersion": [
+    "This version has no redirects.",
+    "此版本没有重定向。"
+  ],
+  "removeOneRedirect": [
+    "Remove this redirect",
+    "移除此重定向"
+  ],
+  "removeRedirectsHint": [
+    "They stop redirecting once the change is published.",
+    "发布更改后，这些地址将停止重定向。"
+  ],
+  "removing": [
+    "Removing…",
+    "正在移除…"
+  ],
+  "removeRedirectFailed": [
+    "The redirect wasn't removed",
+    "未能移除重定向"
+  ],
+  "removeRedirectsFailed": [
+    "The redirects weren't removed",
+    "未能移除重定向"
+  ],
+  "redirectRemoved": [
+    "Redirect removed",
+    "已移除重定向"
+  ],
+  "publishToApply": [
+    "Staged: publish it to apply.",
+    "更改已暂存，发布后生效。"
+  ],
+  "sourceValidation": [
+    "A source is a path starting with /, or a full URL to match one host.",
+    "来源必须是以 / 开头的路径，或用于匹配单个主机的完整 URL。"
+  ],
+  "destinationValidation": [
+    "A destination is a path starting with /, or an http(s) URL.",
+    "目标必须是以 / 开头的路径或 HTTP(S) URL。"
+  ],
+  "destinationSpaces": [
+    "A destination has no spaces.",
+    "目标地址不能包含空格。"
+  ],
+  "editRedirect": [
+    "Edit redirect",
+    "编辑重定向"
+  ],
+  "addRedirectTitle": [
+    "Add a redirect",
+    "添加重定向"
+  ],
+  "redirectStagedHint": [
+    "The change is staged with the rest until it’s published.",
+    "更改将与其他暂存内容一并发布。"
+  ],
+  "redirectReplaceHint": [
+    "It’s staged with the rest until it’s published. A redirect with the same source is replaced.",
+    "更改将与其他暂存内容一并发布。相同来源的重定向会被替换。"
+  ],
+  "save": [
+    "Save",
+    "保存"
+  ],
+  "saving": [
+    "Saving…",
+    "正在保存…"
+  ],
+  "redirectSaveFailed": [
+    "The redirect wasn't saved",
+    "未能保存重定向"
+  ],
+  "redirectSaved": [
+    "Redirect saved",
+    "已保存重定向"
+  ],
+  "redirectAdded": [
+    "Redirect added",
+    "已添加重定向"
+  ],
+  "redirectChangeSource": [
+    "To change the source, add a new redirect and remove this one.",
+    "如需修改来源，请添加一条新的重定向，再移除此条。"
+  ],
+  "redirectSourceHint": [
+    "An exact path, or a full URL (https://shop.example.com/sale) to match one of the project’s domains only.",
+    "输入精确路径，或用完整 URL（如 https://shop.example.com/sale）仅匹配项目的指定域名。"
+  ],
+  "redirectDestinationPlaceholder": [
+    "/new-page or https://example.com/new",
+    "/new-page 或 https://example.com/new"
+  ],
+  "statusCode": [
+    "Status code",
+    "状态码"
+  ],
+  "preserveQuery": [
+    "Keep the query",
+    "保留查询参数"
+  ],
+  "preserveQueryHint": [
+    "The request’s ?query goes on to the destination.",
+    "请求的 ?query 查询参数将传递到目标地址。"
+  ],
+  "caseSensitiveHint": [
+    "/About and /about are different sources.",
+    "将 /About 和 /about 视为不同的来源。"
+  ],
+  "importRedirects": [
+    "Import redirects",
+    "导入重定向"
+  ],
+  "importRedirectsHint": [
+    "A CSV, JSON or JSONL file. Its redirects are added to the list, replacing any with the same source, and staged until you publish them.",
+    "支持 CSV、JSON 和 JSONL。文件中的重定向将添加到列表，并替换来源相同的重定向。发布后才会生效。"
+  ],
+  "importing": [
+    "Importing…",
+    "正在导入…"
+  ],
+  "chooseFile": [
+    "Choose a file…",
+    "选择文件…"
+  ],
+  "invalidImportType": [
+    "Redirect files are .csv, .json or .jsonl.",
+    "请选择 .csv、.json 或 .jsonl 文件。"
+  ],
+  "columns": [
+    "Columns",
+    "列"
+  ],
+  "replaceRedirects": [
+    "Replace every redirect",
+    "替换所有重定向"
+  ],
+  "replaceRedirectsHint": [
+    "The file becomes the whole list; redirects not in it are removed.",
+    "导入文件将替换整个列表，文件中没有的重定向会被移除。"
+  ],
+  "testUrl": [
+    "Test a URL",
+    "测试 URL"
+  ],
+  "redirect": [
+    "Redirect",
+    "重定向"
+  ],
+  "urlToTest": [
+    "URL to test",
+    "要测试的 URL"
+  ],
+  "test": [
+    "Test",
+    "测试"
+  ],
+  "redirectEmptyHint": [
+    "Moving a site or retiring old addresses? Add redirects one at a time, or import a CSV, JSON or JSONL file with <source>source</source>, <destination>destination</destination>, and <status>statusCode</status> columns.",
+    "正在迁移网站或停用旧地址？可以逐条添加重定向，或导入包含 <source>source</source>、<destination>destination</destination> 和 <status>statusCode</status> 列的 CSV、JSON 或 JSONL 文件。"
+  ],
+  "selected": [
+    "{{count}} selected",
+    "已选中 {{count}} 项"
+  ],
+  "removeSelected": [
+    "Remove {{count}}",
+    "移除 {{count}} 项"
+  ],
+  "selectItem": [
+    "Select {{name}}",
+    "选择 {{name}}"
+  ],
+  "itemActions": [
+    "Actions for {{name}}",
+    "{{name}} 的操作"
+  ],
+  "noMatchingRedirect": [
+    "No redirect matches “{{query}}”.",
+    "没有匹配“{{query}}”的重定向。"
+  ],
+  "removeRedirectCount": [
+    "Remove {{count}} redirects",
+    "移除 {{count}} 条重定向"
+  ],
+  "redirectsRemoved": [
+    "{{count}} redirects removed",
+    "已移除 {{count}} 条重定向"
+  ],
+  "importFailed": [
+    "{{name}} wasn’t imported",
+    "未能导入 {{name}}"
+  ],
+  "imported": [
+    "Imported {{name}}",
+    "已导入 {{name}}"
+  ],
+  "importStaged": [
+    "Staged {{items}}. Publish to apply the changes.",
+    "已暂存 {{items}}，发布后生效。"
+  ],
+  "importChooseAnother": [
+    "{{size}} · Choose another",
+    "{{size}} · 重新选择"
+  ],
+  "importSize": [
+    ".csv, .json or .jsonl, up to {{limit}}",
+    ".csv、.json 或 .jsonl，最多 {{limit}}"
+  ],
+  "removeSingleHint": [
+    "<source>{{source}}</source> stops redirecting once the change is published.",
+    "发布更改后，<source>{{source}}</source> 将停止重定向。"
+  ],
+  "importLarge": [
+    "This file exceeds the import limit. Run <command>{{command}}</command> in your terminal.",
+    "文件超出导入大小上限。请在终端运行 <command>{{command}}</command>。"
+  ],
+  "importColumns": [
+    "Required: <code>source</code> and <code>destination</code>. Optional: <code>statusCode</code> (301, 302, 303, 307 or 308, default 307), <code>permanent</code> (true for 308), <code>caseSensitive</code> and <code>preserveQueryParams</code>.",
+    "必填列为 <code>source</code> 和 <code>destination</code>。可选列为 <code>statusCode</code>（301、302、303、307 或 308，默认 307）、<code>permanent</code>（设为 true 时使用 308）、<code>caseSensitive</code> 和 <code>preserveQueryParams</code>。"
+  ],
+  "testRedirectLive": [
+    "See how the live redirects handle a path or a full URL. Use a full URL to test host-specific redirects.",
+    "查看线上重定向如何处理指定路径或完整 URL。测试指定主机的重定向时，请输入完整 URL。"
+  ],
+  "testRedirectOlder": [
+    "See how this version handles a path or a full URL. Use a full URL to test host-specific redirects.",
+    "查看此版本如何处理指定路径或完整 URL。测试指定主机的重定向时，请输入完整 URL。"
+  ],
+  "testRedirectShown": [
+    "See how the displayed list handles a path or a full URL. Use a full URL to test host-specific redirects.",
+    "查看当前列表如何处理指定路径或完整 URL。测试指定主机的重定向时，请输入完整 URL。"
+  ],
+  "testNoRedirect": [
+    "No redirect for <url>{{url}}</url>. The request continues to the project’s routing rules and deployment.",
+    "<url>{{url}}</url> 没有匹配的重定向。请求将继续进入项目的路由规则和部署。"
+  ],
+  "rulesIntro": [
+    "Redirect, rewrite, answer with a status or change headers, by path and by what the request carries. Rules run in order, before each deployment’s own; changes are staged until you publish them.",
+    "可根据路径和请求内容重定向、重写、返回状态码或修改请求头。这些规则按顺序运行，先于部署自带的规则。更改将在发布后生效。"
+  ],
+  "changeRules": [
+    "changing routing rules",
+    "更改路由规则"
+  ],
+  "rewrite": [
+    "Rewrite",
+    "重写"
+  ],
+  "modify": [
+    "Modify",
+    "修改"
+  ],
+  "exact": [
+    "Exact",
+    "精确匹配"
+  ],
+  "exactHint": [
+    "The path exactly as written.",
+    "按原样匹配路径。"
+  ],
+  "pathPattern": [
+    "Path pattern",
+    "路径模式"
+  ],
+  "patternHint": [
+    ":name matches a segment, :name* the rest of the path; use them in the destination as :name.",
+    ":name 匹配一个路径段，:name* 匹配其余路径。可在目标地址中以 :name 引用。"
+  ],
+  "regex": [
+    "Regex",
+    "正则表达式"
+  ],
+  "regexHint": [
+    "A regular expression on the path; its groups are $1, $2… in the destination.",
+    "对路径应用正则表达式。可在目标地址中用 $1、$2 等引用捕获组。"
+  ],
+  "header": [
+    "Header",
+    "请求头"
+  ],
+  "cookie": [
+    "Cookie",
+    "Cookie"
+  ],
+  "query": [
+    "Query",
+    "查询参数"
+  ],
+  "host": [
+    "Host",
+    "主机"
+  ],
+  "equals": [
+    "equals",
+    "等于"
+  ],
+  "contains": [
+    "contains",
+    "包含"
+  ],
+  "startsWith": [
+    "starts with",
+    "开头为"
+  ],
+  "endsWith": [
+    "ends with",
+    "结尾为"
+  ],
+  "matchesRegex": [
+    "matches regex",
+    "匹配正则表达式"
+  ],
+  "exists": [
+    "exists",
+    "存在"
+  ],
+  "responseHeader": [
+    "Response header",
+    "响应头"
+  ],
+  "requestHeader": [
+    "Request header",
+    "请求头"
+  ],
+  "queryParameter": [
+    "Query parameter",
+    "查询参数"
+  ],
+  "set": [
+    "Set",
+    "设置"
+  ],
+  "append": [
+    "Append",
+    "追加"
+  ],
+  "delete": [
+    "Delete",
+    "删除"
+  ],
+  "noRuleDecides": [
+    "No rule decides",
+    "没有规则终止请求"
+  ],
+  "addRule": [
+    "Add rule",
+    "添加规则"
+  ],
+  "noRules": [
+    "No routing rules yet",
+    "暂无路由规则"
+  ],
+  "rulesEmptyHint": [
+    "Send /docs to another site, answer 410 for a retired path, add a header to every response, or rewrite by country or cookie, without deploying again.",
+    "无需重新部署，即可将 /docs 导向其他站点、为已停用路径返回 410、为所有响应添加响应头，或按国家和 Cookie 重写请求。"
+  ],
+  "rulesDeploymentHint": [
+    "The routes a deployment brings (its vercel.json, its framework’s) aren’t listed here: each deploy sets them.",
+    "各部署的 vercel.json 和框架自带路由由该部署单独配置，不会显示在这里。"
+  ],
+  "caseSensitiveSummary": [
+    "case sensitive",
+    "区分大小写"
+  ],
+  "off": [
+    "Off",
+    "关闭"
+  ],
+  "on": [
+    "On",
+    "开启"
+  ],
+  "duplicate": [
+    "Duplicate",
+    "复制规则"
+  ],
+  "copyAsJson": [
+    "Copy as JSON",
+    "复制为 JSON"
+  ],
+  "ruleDeleteHint": [
+    "The rule stops applying once the change is published.",
+    "发布更改后，此规则将停止生效。"
+  ],
+  "deleting": [
+    "Deleting…",
+    "正在删除…"
+  ],
+  "newRule": [
+    "New routing rule",
+    "新建路由规则"
+  ],
+  "ruleEditorHint": [
+    "When a request matches the path and every condition, the rule acts. Saving stages it; nothing changes until you publish.",
+    "请求匹配路径并满足全部条件时，规则才会执行。保存会暂存更改，发布后才会生效。"
+  ],
+  "rule": [
+    "Rule",
+    "规则"
+  ],
+  "ruleExample": [
+    "Old docs to the new site",
+    "将旧文档重定向到新站点"
+  ],
+  "description": [
+    "Description",
+    "描述"
+  ],
+  "optional": [
+    "Optional",
+    "选填"
+  ],
+  "ifPathMatches": [
+    "If the path matches",
+    "如果路径匹配"
+  ],
+  "pathMatchHow": [
+    "How the path is matched",
+    "路径匹配方式"
+  ],
+  "path": [
+    "Path",
+    "路径"
+  ],
+  "allConditions": [
+    "And every condition holds",
+    "且满足全部条件"
+  ],
+  "conditionIntro": [
+    "On a header, cookie, query parameter or the host. “Not” turns a condition around.",
+    "可检查请求头、Cookie、查询参数或主机。选中“取反”可反转条件。"
+  ],
+  "condition": [
+    "Condition",
+    "条件"
+  ],
+  "noConditions": [
+    "None: the path is enough.",
+    "无需额外条件，仅匹配路径。"
+  ],
+  "field": [
+    "Field",
+    "字段"
+  ],
+  "requestHost": [
+    "the request’s host",
+    "请求的主机"
+  ],
+  "removeCondition": [
+    "Remove condition",
+    "移除条件"
+  ],
+  "operator": [
+    "Operator",
+    "运算符"
+  ],
+  "asSaved": [
+    "as saved",
+    "保持原设置"
+  ],
+  "anyValue": [
+    "any value",
+    "任意值"
+  ],
+  "value": [
+    "Value",
+    "值"
+  ],
+  "customOperatorHint": [
+    "Kept as it was saved; choose an operator to change it",
+    "使用保存时的设置。如需修改，请选择运算符"
+  ],
+  "negate": [
+    "Not",
+    "取反"
+  ],
+  "then": [
+    "Then",
+    "则"
+  ],
+  "action": [
+    "Action",
+    "操作"
+  ],
+  "answerStatus": [
+    "Answer with a status",
+    "返回状态码"
+  ],
+  "modifyOnly": [
+    "Only modify",
+    "仅执行修改"
+  ],
+  "redirectStatus": [
+    "Redirect status",
+    "重定向状态码"
+  ],
+  "rewriteHint": [
+    "Serves the destination at the same address: a path of this project, or another site, which the router fetches.",
+    "保持访问地址不变，返回项目内的目标路径内容，或由路由器获取其他网站的内容。"
+  ],
+  "redirectHint": [
+    "Sends the visitor to the destination.",
+    "将访问者重定向到目标地址。"
+  ],
+  "answerStatusHint": [
+    "Answers with this status and nothing else, before the deployment.",
+    "在请求进入部署之前，仅返回指定状态码。"
+  ],
+  "modifyOnlyHint": [
+    "Only the changes below apply, and the request goes on to the next rule.",
+    "应用下方的修改后，请求将继续匹配下一条规则。"
+  ],
+  "alsoModify": [
+    "Also modify",
+    "同时修改"
+  ],
+  "modifyHint": [
+    "Headers of the request or the response, and the request’s query. Values may use what the path captured.",
+    "可以修改请求头、响应头和查询参数。值可以引用路径捕获的内容。"
+  ],
+  "change": [
+    "Change",
+    "修改"
+  ],
+  "nothingChanged": [
+    "Nothing.",
+    "无修改。"
+  ],
+  "whatToChange": [
+    "What to change",
+    "修改内容"
+  ],
+  "how": [
+    "How",
+    "修改方式"
+  ],
+  "removeChange": [
+    "Remove change",
+    "移除此项修改"
+  ],
+  "removed": [
+    "removed",
+    "已移除"
+  ],
+  "enabled": [
+    "Enabled",
+    "启用"
+  ],
+  "enabledHint": [
+    "A rule that's off stays in the list and does nothing.",
+    "停用的规则仍留在列表中，但不会执行。"
+  ],
+  "ruleValidationHint": [
+    "Saved rules are checked before they are staged.",
+    "规则通过验证后才会暂存。"
+  ],
+  "testRuleHint": [
+    "Which rule decides a request, and what it changes. A path, or a full URL to test a host.",
+    "查看哪条规则处理请求以及修改了什么。输入路径，或输入完整 URL 来测试指定主机。"
+  ],
+  "method": [
+    "Method",
+    "方法"
+  ],
+  "testHeadersLabel": [
+    "Request headers, one a line",
+    "请求头，每行一个"
+  ],
+  "addHeaders": [
+    "Add request headers",
+    "添加请求头"
+  ],
+  "conditionCount_one": [
+    "{{count}} condition",
+    "{{count}} 个条件"
+  ],
+  "conditionCount_other": [
+    "{{count}} conditions",
+    "{{count}} 个条件"
+  ],
+  "changeCount_one": [
+    "{{count}} change",
+    "{{count}} 项修改"
+  ],
+  "changeCount_other": [
+    "{{count}} changes",
+    "{{count}} 项修改"
+  ],
+  "moveUp": [
+    "Move {{name}} up",
+    "上移 {{name}}"
+  ],
+  "moveDown": [
+    "Move {{name}} down",
+    "下移 {{name}}"
+  ],
+  "moveFailed": [
+    "{{name}} wasn’t moved",
+    "未能移动 {{name}}"
+  ],
+  "duplicateFailed": [
+    "{{name}} wasn’t copied",
+    "未能复制 {{name}}"
+  ],
+  "duplicated": [
+    "{{name}} copied",
+    "已复制 {{name}}"
+  ],
+  "deleteItem": [
+    "Delete {{name}}",
+    "删除 {{name}}"
+  ],
+  "deleteFailed": [
+    "{{name}} wasn’t deleted",
+    "未能删除 {{name}}"
+  ],
+  "deletedItem": [
+    "{{name}} deleted",
+    "已删除 {{name}}"
+  ],
+  "saveFailed": [
+    "{{name}} wasn’t saved",
+    "未能保存 {{name}}"
+  ],
+  "savedItem": [
+    "{{name}} saved",
+    "已保存 {{name}}"
+  ],
+  "addedItem": [
+    "{{name}} added",
+    "已添加 {{name}}"
+  ],
+  "editItem": [
+    "Edit {{name}}",
+    "编辑 {{name}}"
+  ],
+  "removeItem": [
+    "Remove {{name}}",
+    "移除 {{name}}"
+  ],
+  "turnOff": [
+    "Turn {{name}} off",
+    "停用 {{name}}"
+  ],
+  "turnOn": [
+    "Turn {{name}} on",
+    "启用 {{name}}"
+  ],
+  "enableFailed": [
+    "{{name}} wasn’t turned on",
+    "未能启用 {{name}}"
+  ],
+  "disableFailed": [
+    "{{name}} wasn’t turned off",
+    "未能停用 {{name}}"
+  ],
+  "turnedOn": [
+    "{{name}} turned on",
+    "已启用 {{name}}"
+  ],
+  "turnedOff": [
+    "{{name}} turned off",
+    "已停用 {{name}}"
+  ],
+  "testContinues": [
+    "The request continues to the deployment.",
+    "请求将继续进入部署。"
+  ],
+  "testContinuesWithChanges": [
+    "The request continues to the deployment with the changes below.",
+    "应用下方的修改后，请求将继续进入部署。"
+  ],
+  "ruleNameRequired": [
+    "Give the rule a name.",
+    "请输入规则名称。"
+  ],
+  "rulePathRequired": [
+    "Say which paths it matches.",
+    "请指定匹配的路径。"
+  ],
+  "rulePathSlash": [
+    "A path starts with /.",
+    "路径必须以 / 开头。"
+  ],
+  "ruleInvalidRegex": [
+    "The path's regular expression doesn't parse.",
+    "无法解析路径的正则表达式。"
+  ],
+  "ruleRewriteRequired": [
+    "Say where it rewrites to.",
+    "请输入重写目标地址。"
+  ],
+  "ruleRedirectRequired": [
+    "Say where it redirects to.",
+    "请输入重定向目标地址。"
+  ],
+  "ruleStatusInvalid": [
+    "A status code is from 100 to 599.",
+    "状态码必须介于 100 和 599 之间。"
+  ],
+  "ruleConditionValue": [
+    "A condition needs a value, or “exists”.",
+    "请为条件填写值，或选择“存在”。"
+  ],
+  "ruleModifierName": [
+    "A header or parameter to change needs a name.",
+    "请输入要修改的请求头、响应头或参数名称。"
+  ],
+  "ruleActionRequired": [
+    "Choose what the rule does: an action, or a header or parameter to change.",
+    "请选择规则的操作，或指定要修改的请求头、响应头或参数。"
+  ],
+  "ruleConditionName": [
+    "A {{field}} condition needs a name.",
+    "请为{{field}}条件填写名称。"
+  ],
+  "transformDelete": [
+    "Delete {{field}} {{name}}",
+    "删除{{field}} {{name}}"
+  ],
+  "transformSet": [
+    "Set {{field}} {{name}}",
+    "设置{{field}} {{name}}"
+  ],
+  "transformAppend": [
+    "Append to {{field}} {{name}}",
+    "追加到{{field}} {{name}}"
+  ],
+  "routeNumber": [
+    "Route {{number}}",
+    "路由 {{number}}"
+  ],
+  "route": [
+    "Route",
+    "路由"
+  ],
+  "domainRedirect": [
+    "Domain redirect",
+    "域名重定向"
+  ],
+  "project": [
+    "Project",
+    "项目"
+  ],
+  "itemsLive": [
+    "{{items}} live",
+    "线上有 {{items}}"
+  ],
+  "noneYet": [
+    "None yet",
+    "暂无"
+  ],
+  "edgeCache": [
+    "Edge cache",
+    "边缘缓存"
+  ],
+  "edgeCacheStep": [
+    "Files and answers kept near the visitor. A hit never goes further.",
+    "在访问者附近缓存文件和响应。命中时会直接返回缓存内容。"
+  ],
+  "firewallStep": [
+    "Blocks, challenges and rate limits.",
+    "拦截、验证和限制请求速率。"
+  ],
+  "bulkRedirects": [
+    "Bulk redirects",
+    "批量重定向"
+  ],
+  "bulkRedirectsStep": [
+    "Exact paths and where they go.",
+    "按精确路径将请求重定向到目标地址。"
+  ],
+  "manage": [
+    "Manage",
+    "管理"
+  ],
+  "addRedirects": [
+    "Add redirects",
+    "添加重定向"
+  ],
+  "routingRules": [
+    "Routing rules",
+    "路由规则"
+  ],
+  "routingRulesStep": [
+    "Rewrite, redirect, answer with a status or change headers.",
+    "重写、重定向、返回状态码或修改请求头。"
+  ],
+  "addRules": [
+    "Add rules",
+    "添加规则"
+  ],
+  "deploymentRoutes": [
+    "The deployment’s routes",
+    "部署路由"
+  ],
+  "deploymentRoutesStep": [
+    "From its vercel.json and its framework. Each deploy sets them.",
+    "来自部署的 vercel.json 和框架。每次部署都会设置这些路由。"
+  ],
+  "noProductionDeployment": [
+    "No production deployment yet.",
+    "暂无生产环境部署。"
+  ],
+  "none": [
+    "None",
+    "无"
+  ],
+  "staticFiles": [
+    "Static files",
+    "静态文件"
+  ],
+  "noStaticFiles": [
+    "None in this deployment.",
+    "此部署没有静态文件。"
+  ],
+  "serverCache": [
+    "Server cache",
+    "服务器缓存"
+  ],
+  "serverCacheAwsStep": [
+    "Pages and answers the routers keep. A hit never reaches the function.",
+    "路由器缓存的页面和响应。命中时无需运行函数。"
+  ],
+  "serverCacheStep": [
+    "Pages and answers the router keeps. A hit never reaches the app.",
+    "路由器缓存的页面和响应。命中时无需运行应用。"
+  ],
+  "function": [
+    "The function",
+    "函数"
+  ],
+  "app": [
+    "The app",
+    "应用"
+  ],
+  "fallbackStep": [
+    "Whatever the steps above didn’t answer.",
+    "处理前面各步骤未响应的请求。"
+  ],
+  "routerAnswer": [
+    "Answered by the router",
+    "由路由器响应"
+  ],
+  "notFound": [
+    "Not found",
+    "未找到"
+  ],
+  "routerStep": [
+    "A 404 for a path nothing serves, a bad request, or // sent to /.",
+    "处理未匹配的路径（404）和错误请求，或将 // 重定向到 /。"
+  ],
+  "notFoundStep": [
+    "Nothing matched (the 404 page), or // sent to /.",
+    "没有匹配时显示 404 页面，或将 // 重定向到 /。"
+  ],
+  "routingOrder": [
+    "Routing order",
+    "路由顺序"
+  ],
+  "routingOrderHint": [
+    "On the right, the requests each step answered in the last 24 hours.",
+    "右侧显示过去 24 小时内每一步响应的请求数。"
+  ],
+  "mostUsedRules": [
+    "Most used rules",
+    "最常用的规则"
+  ],
+  "lastDay": [
+    "Last 24 hours",
+    "过去 24 小时"
+  ],
+  "noRulesUsed": [
+    "No rule answered a request in the last day.",
+    "过去 24 小时内没有规则响应请求。"
+  ],
+  "seeRuleLogs": [
+    "See them in the logs",
+    "在日志中查看"
+  ],
+  "frameworkRoutes": [
+    "{{framework}} routes",
+    "{{framework}} 路由"
+  ],
+  "bulkRedirectSource": [
+    "Bulk redirects from <source>{{source}}</source>",
+    "来自 <source>{{source}}</source> 的批量重定向"
+  ],
+  "fileCount_one": [
+    "{{number}} file.",
+    "{{number}} 个文件。"
+  ],
+  "fileCount_other": [
+    "{{number}} files.",
+    "{{number}} 个文件。"
+  ],
+  "requestsLastDay_one": [
+    "{{number}} request in the last 24 hours",
+    "过去 24 小时内有 {{number}} 个请求"
+  ],
+  "requestsLastDay_other": [
+    "{{number}} requests in the last 24 hours",
+    "过去 24 小时内有 {{number}} 个请求"
+  ],
+  "requestCount_one": [
+    "{{number}} request",
+    "{{number}} 个请求"
+  ],
+  "requestCount_other": [
+    "{{number}} requests",
+    "{{number}} 个请求"
+  ],
+  "requestCountsFailed": [
+    "The request counts couldn’t be read: {{error}}",
+    "无法读取请求数：{{error}}"
+  ],
+  "presetIndex": [
+    "any path its files don’t have answers with index.html",
+    "使用 index.html 响应没有对应文件的路径"
+  ],
+  "presetVue": [
+    "any path its files don’t have answers with index.html; hashed files are cached for good",
+    "使用 index.html 响应没有对应文件的路径，永久缓存带哈希值的文件"
+  ],
+  "presetReact": [
+    "any path its files don’t have answers with index.html; /static/ is cached for good",
+    "使用 index.html 响应没有对应文件的路径，永久缓存 /static/"
+  ],
+  "presetStatic404": [
+    "hashed files are cached for good; a path it doesn’t have gets 404.html",
+    "永久缓存带哈希值的文件，使用 404.html 响应未找到的路径"
+  ],
+  "presetAstro": [
+    "/assets/ and /_astro/ are cached for good",
+    "永久缓存 /assets/ 和 /_astro/"
+  ],
+  "conditionMissing": [
+    "no {{field}}",
+    "没有{{field}}"
+  ],
+  "conditionNotEqual": [
+    "{{field}} isn’t {{value}}",
+    "{{field}} 不等于 {{value}}"
+  ],
+  "conditionHas": [
+    "has {{field}}",
+    "存在{{field}}"
+  ],
+  "conditionMatches": [
+    "{{field}} matches {{value}}",
+    "{{field}} 匹配 {{value}}"
+  ],
+  "isOneOf": [
+    "is one of",
+    "属于"
+  ],
+  "isNoneOf": [
+    "is none of",
+    "不属于"
+  ],
+  "matches": [
+    "matches",
+    "匹配"
+  ],
+  "conditionField": [
+    "{{type}} {{name}}",
+    "{{type}} {{name}}"
+  ],
+  "conditionOperation": [
+    "{{field}} {{operator}} {{value}}",
+    "{{field}} {{operator}} {{value}}"
+  ],
+  "conditionAnd": [
+    " and ",
+    " 且 "
+  ],
+  "conditionSeparator": [
+    "; ",
+    "；"
+  ],
+  "cleanUrlsHint": [
+    "/about serves about.html, and /about.html redirects to /about",
+    "/about 提供 about.html 的内容，/about.html 重定向到 /about"
+  ],
+  "appendSlashHint": [
+    "/about redirects to /about/",
+    "/about 重定向到 /about/"
+  ],
+  "removeSlashHint": [
+    "/about/ redirects to /about",
+    "/about/ 重定向到 /about"
+  ],
+  "rewrites": [
+    "Rewrites",
+    "重写"
+  ],
+  "headers": [
+    "Headers",
+    "请求头和响应头"
+  ],
+  "routes": [
+    "Routes",
+    "路由"
+  ],
+  "when": [
+    "When",
+    "生效条件"
+  ],
+  "always": [
+    "always",
+    "始终"
+  ],
+  "whenNoFile": [
+    "when no file matches",
+    "没有匹配的文件时"
+  ],
+  "sets": [
+    "Sets",
+    "设置内容"
+  ],
+  "match": [
+    "Match",
+    "匹配项"
+  ],
+  "effect": [
+    "Does",
+    "执行操作"
+  ],
+  "continues": [
+    "and goes on",
+    "继续匹配"
+  ],
+  "ifExists": [
+    "if that exists",
+    "目标存在时"
+  ],
+  "withStatus": [
+    "with {{status}}",
+    "状态码为 {{status}}"
+  ],
+  "phaseHandle": [
+    "then: {{phase}}",
+    "然后执行 {{phase}}"
+  ],
+  "actualStatus": [
+    "status {{status}}",
+    "状态码 {{status}}"
+  ],
+  "checking": [
+    "Checking",
+    "正在检查"
+  ],
+  "checkingDns": [
+    "Checking DNS…",
+    "正在检查 DNS…"
+  ],
+  "invalid": [
+    "Invalid",
+    "无效"
+  ],
+  "invalidConfig": [
+    "Invalid configuration",
+    "配置无效"
+  ],
+  "certificateShort": [
+    "Certificate…",
+    "证书…"
+  ],
+  "getCertificate": [
+    "Getting certificate…",
+    "正在获取证书…"
+  ],
+  "valid": [
+    "Valid",
+    "有效"
+  ],
+  "validConfig": [
+    "Valid configuration",
+    "配置有效"
+  ],
+  "certificateIssued": [
+    "Certificate issued",
+    "已签发证书"
+  ],
+  "certificatePending": [
+    "Certificate pending",
+    "证书待签发"
+  ],
+  "noCertificate": [
+    "No certificate yet",
+    "暂无证书"
+  ],
+  "builtIn": [
+    "Built in",
+    "内置域名"
+  ],
+  "production": [
+    "Production",
+    "生产环境"
+  ],
+  "dnsCheckStarted": [
+    "Its DNS and certificate, within seconds.",
+    "几秒内检查 DNS 和证书。"
+  ],
+  "projectDomainsIntro": [
+    "Production, a branch or a redirect, on your own domains.",
+    "使用自有域名访问生产环境、分支预览或重定向。"
+  ],
+  "teamDomainsIntro": [
+    "Every domain across your projects.",
+    "查看所有项目的域名。"
+  ],
+  "addDomain": [
+    "Add domain",
+    "添加域名"
+  ],
+  "noCustomDomains": [
+    "No custom domains yet",
+    "暂无自定义域名"
+  ],
+  "searchDomainsPlaceholder": [
+    "Search domains…",
+    "搜索域名…"
+  ],
+  "searchDomains": [
+    "Search domains",
+    "搜索域名"
+  ],
+  "whichDomains": [
+    "Which domains",
+    "显示哪些域名"
+  ],
+  "all": [
+    "All",
+    "全部"
+  ],
+  "needsAttention": [
+    "Needs a look",
+    "需要检查"
+  ],
+  "configuration": [
+    "Configuration",
+    "配置"
+  ],
+  "certificate": [
+    "Certificate",
+    "证书"
+  ],
+  "added": [
+    "Added",
+    "添加时间"
+  ],
+  "wildcardCertificate": [
+    "Wildcard certificate",
+    "通配符证书"
+  ],
+  "allDomainsReady": [
+    "Every domain is set up.",
+    "所有域名均已配置。"
+  ],
+  "noDomains": [
+    "No domains yet.",
+    "暂无域名。"
+  ],
+  "visit": [
+    "Visit",
+    "访问"
+  ],
+  "checkAgain": [
+    "Check again",
+    "重新检查"
+  ],
+  "servedDeployment": [
+    "The deployment it serves",
+    "此域名指向的部署"
+  ],
+  "addedBy": [
+    "Added by",
+    "添加者"
+  ],
+  "checkingNow": [
+    "Checking…",
+    "正在检查…"
+  ],
+  "dnsProvider": [
+    "your DNS provider",
+    "你的 DNS 提供商"
+  ],
+  "dnsLookupHint": [
+    "Looking up its DNS… Meanwhile, the record it needs:",
+    "正在查询 DNS。所需的记录如下。"
+  ],
+  "acmeRecordHint": [
+    "Its certificate needs the _acme-challenge record.",
+    "签发证书需要 _acme-challenge 记录。"
+  ],
+  "disableProxy": [
+    "Turn off Cloudflare's proxy for this record (DNS only).",
+    "请关闭此记录的 Cloudflare 代理，设为“仅 DNS”。"
+  ],
+  "gettingCertificate": [
+    "Getting its certificate…",
+    "正在获取证书…"
+  ],
+  "dnsRecords": [
+    "DNS records",
+    "DNS 记录"
+  ],
+  "openCloudflareDns": [
+    "Open Cloudflare DNS",
+    "打开 Cloudflare DNS"
+  ],
+  "getCertificateBeforeDns": [
+    "Get the certificate before moving DNS",
+    "切换 DNS 前获取证书"
+  ],
+  "recordType": [
+    "Type",
+    "类型"
+  ],
+  "proxy": [
+    "Proxy",
+    "代理"
+  ],
+  "recordRequired": [
+    "Required",
+    "必填"
+  ],
+  "offCloudflareProxyHint": [
+    "On Cloudflare the record must be DNS only",
+    "在 Cloudflare 中，此记录必须设为“仅 DNS”"
+  ],
+  "dnsOnly": [
+    "Off (DNS only)",
+    "关闭（仅 DNS）"
+  ],
+  "removeDomainHint": [
+    "It stops being served within seconds. Point its DNS elsewhere too.",
+    "几秒内将停止为此域名提供服务。请将 DNS 指向其他位置。"
+  ],
+  "changeDomains": [
+    "adding and changing domains",
+    "添加和修改域名"
+  ],
+  "domainCheckFailed": [
+    "{{domain}} wasn’t checked",
+    "未能检查 {{domain}}"
+  ],
+  "domainChecking": [
+    "Checking {{domain}}",
+    "正在检查 {{domain}}"
+  ],
+  "visitDomain": [
+    "Visit {{domain}}",
+    "访问 {{domain}}"
+  ],
+  "domainNotFound": [
+    "No domain matches “{{query}}”.",
+    "没有匹配“{{query}}”的域名。"
+  ],
+  "domainAddedAgo": [
+    "added {{time}}",
+    "添加于 {{time}}"
+  ],
+  "dnsChangeRecord": [
+    "{{problem}}. Update the record at {{provider}} to match this one.",
+    "{{problem}}。请在 {{provider}} 将记录更新为以下内容。"
+  ],
+  "dnsAddRecord": [
+    "Add this record at {{provider}}.",
+    "请在 {{provider}} 添加此记录。"
+  ],
+  "removeDomain": [
+    "Remove {{domain}}",
+    "移除 {{domain}}"
+  ],
+  "domainRemoveFailed": [
+    "{{domain}} wasn’t removed",
+    "未能移除 {{domain}}"
+  ],
+  "domainRemoved": [
+    "Removed {{domain}}",
+    "已移除 {{domain}}"
+  ],
+  "checkedEvery": [
+    "Checked every {{duration}}",
+    "每 {{duration}} 检查一次"
+  ],
+  "checkedAgo": [
+    "Checked {{time}}",
+    "检查于 {{time}}"
+  ],
+  "checkedNext": [
+    "Checked {{time}}, next check {{next}}",
+    "检查于 {{time}}，下次检查时间为 {{next}}"
+  ],
+  "certIssuer": [
+    "{{issuer}}, expires {{date}}",
+    "由 {{issuer}} 签发，到期时间为 {{date}}"
+  ],
+  "certUntil": [
+    "Certificate until {{date}}",
+    "证书有效期至 {{date}}"
+  ],
+  "renewalFailed": [
+    "Renewal failed",
+    "续期失败"
+  ],
+  "renewalFailedExpiry": [
+    "Renewal failed. Expires {{date}}",
+    "续期失败。证书将于 {{date}} 到期"
+  ],
+  "domainRedirectBlock_one": [
+    "{{domains}} redirects here. Change or remove it first.",
+    "{{domains}} 重定向到此域名。请先修改或移除该重定向。"
+  ],
+  "domainRedirectBlock_other": [
+    "{{domains}} redirect here. Change or remove them first.",
+    "{{domains}} 重定向到此域名。请先修改或移除这些重定向。"
+  ],
+  "domainRedirectRich": [
+    "Redirects to <domain>{{domain}}</domain>",
+    "重定向到 <domain>{{domain}}</domain>"
+  ],
+  "domainBranchRich": [
+    "Branch <branch>{{name}}</branch>",
+    "分支 <branch>{{name}}</branch>"
+  ],
+  "serveCustomDomain": [
+    "Serve <project /> on example.com, api.example.com or *.example.com.",
+    "使用 example.com、api.example.com 或 *.example.com 访问 <project />。"
+  ],
+  "domainsPageTitle": [
+    "Domains – forkrail",
+    "域名 – forkrail"
+  ],
+  "redirectsAndRules": [
+    "Redirects and rules",
+    "重定向和路由规则"
+  ],
+  "files": [
+    "Files",
+    "文件"
+  ],
+  "yourApp": [
+    "Your app",
+    "你的应用"
+  ],
+  "other": [
+    "Other",
+    "其他"
+  ],
+  "noCacheExpired": [
+    "First request or expired",
+    "首次请求或缓存已过期"
+  ],
+  "noCacheHeader": [
+    "No cache header",
+    "无缓存标头"
+  ],
+  "noCachePrivate": [
+    "Private or no-store",
+    "private 或 no-store"
+  ],
+  "noCacheCookie": [
+    "Sets a cookie",
+    "设置了 Cookie"
+  ],
+  "noCacheVisitor": [
+    "Depends on the visitor",
+    "响应因访问者而异"
+  ],
+  "noCacheMethod": [
+    "Not GET or HEAD",
+    "请求方法并非 GET 或 HEAD"
+  ],
+  "noCacheError": [
+    "Error answer",
+    "错误响应"
+  ],
+  "noCachePage": [
+    "Page the server cache keeps",
+    "由服务器缓存的页面"
+  ],
+  "noCacheTags": [
+    "Has cache tags",
+    "含缓存标签"
+  ],
+  "noCacheOff": [
+    "Edge cache off",
+    "边缘缓存已关闭"
+  ],
+  "noCacheGone": [
+    "Visitor left first",
+    "访问者提前离开"
+  ],
+  "noCacheUnrecorded": [
+    "Before recording began",
+    "早于记录开始"
+  ],
+  "hit": [
+    "Hit",
+    "命中"
+  ],
+  "miss": [
+    "Miss",
+    "未命中"
+  ],
+  "bypass": [
+    "Bypass",
+    "绕过"
+  ],
+  "notCached": [
+    "Not cached",
+    "未缓存"
+  ],
+  "served": [
+    "Served",
+    "已提供缓存响应"
+  ],
+  "revalidated": [
+    "Revalidated",
+    "已重新验证"
+  ],
+  "window-1h": [
+    "Last hour",
+    "过去 1 小时"
+  ],
+  "window-24h": [
+    "Last 24 hours",
+    "过去 24 小时"
+  ],
+  "window-7d": [
+    "Last 7 days",
+    "过去 7 天"
+  ],
+  "window": [
+    "Window",
+    "时间范围"
+  ],
+  "changeAgainstPrevious": [
+    "Against the window before",
+    "与上一时段相比"
+  ],
+  "seeMore": [
+    "See more",
+    "查看更多"
+  ],
+  "requests": [
+    "Requests",
+    "请求数"
+  ],
+  "errors5xx": [
+    "Errors (5xx)",
+    "错误（5xx）"
+  ],
+  "hitRate": [
+    "Hit rate",
+    "命中率"
+  ],
+  "misses": [
+    "Misses",
+    "未命中"
+  ],
+  "bypasses": [
+    "Bypasses",
+    "绕过缓存"
+  ],
+  "hits": [
+    "Hits",
+    "命中"
+  ],
+  "timeFirstByte": [
+    "Time to first byte (p90)",
+    "首字节时间（p90）"
+  ],
+  "cached": [
+    "Cached",
+    "已缓存"
+  ],
+  "requestEnd": [
+    "Where requests ended",
+    "请求响应位置"
+  ],
+  "noAppNeeded": [
+    "served without your app",
+    "无需运行应用"
+  ],
+  "edgeAnswered": [
+    "answered at the edge",
+    "由边缘响应"
+  ],
+  "cacheAnswered": [
+    "answered from the cache",
+    "由缓存响应"
+  ],
+  "requestEndGraphic": [
+    "Requests by where they ended",
+    "按响应位置划分的请求"
+  ],
+  "edgeNotCached": [
+    "Not cached at the edge",
+    "未在边缘缓存"
+  ],
+  "fullyCached": [
+    "Everything was cached.",
+    "所有请求均命中缓存。"
+  ],
+  "why": [
+    "Why",
+    "原因"
+  ],
+  "paths": [
+    "Paths",
+    "路径"
+  ],
+  "cdnNotRecorded": [
+    "This install doesn’t record CDN numbers yet.",
+    "此实例尚未记录 CDN 数据。"
+  ],
+  "cdnNoRequests": [
+    "No numbers yet: they come with the first requests.",
+    "暂无数据。处理首批请求后将显示数据。"
+  ],
+  "changeRegions": [
+    "Change regions",
+    "更改区域"
+  ],
+  "appRanWhere": [
+    "Where your app ran",
+    "应用运行位置"
+  ],
+  "whichRegions": [
+    "Which regions",
+    "显示哪些区域"
+  ],
+  "visitors": [
+    "Visitors",
+    "访问者"
+  ],
+  "noWindowRequests": [
+    "No requests in this window.",
+    "此时段内没有请求。"
+  ],
+  "noFunctions": [
+    "This project has no functions.",
+    "此项目没有函数。"
+  ],
+  "location": [
+    "Location",
+    "位置"
+  ],
+  "region": [
+    "Region",
+    "区域"
+  ],
+  "share": [
+    "Share",
+    "占比"
+  ],
+  "runs": [
+    "Runs",
+    "运行占比"
+  ],
+  "requestAnswerWhere": [
+    "Where requests were answered",
+    "请求响应位置"
+  ],
+  "functionsWhere": [
+    "Where the functions ran",
+    "函数运行位置"
+  ],
+  "noCacheTraffic": [
+    "Nothing reached the cache or your app in this window.",
+    "此时段内没有请求到达缓存或应用。"
+  ],
+  "hitRateNearby": [
+    "Hit rate near each visitor",
+    "靠近访问者的缓存命中率"
+  ],
+  "routerAnswersKept": [
+    "Answers the routers kept",
+    "路由器缓存的响应"
+  ],
+  "serverAnswersKept": [
+    "Answers kept on this server",
+    "此服务器缓存的响应"
+  ],
+  "isrPageHits": [
+    "Pages served from cache (ISR)",
+    "由缓存提供的页面（ISR）"
+  ],
+  "noIsrPageHits": [
+    "No pages served from cache in this window.",
+    "此时段内没有页面由缓存提供。"
+  ],
+  "dataCache": [
+    "Data cache",
+    "数据缓存"
+  ],
+  "dataEntries": [
+    "Data entries",
+    "数据条目"
+  ],
+  "useCacheEntries": [
+    "'use cache' entries",
+    "'use cache' 条目"
+  ],
+  "chartOverWindow": [
+    "{{label}} over the window",
+    "此时段的{{label}}"
+  ],
+  "fetchCacheSize": [
+    "of {{size}} kept for fetch",
+    "fetch 请求的缓存上限为 {{size}}"
+  ],
+  "cacheLabel-HIT": [
+    "Hit",
+    "命中"
+  ],
+  "cacheTooltip-HIT": [
+    "Served from what was kept",
+    "直接返回缓存内容"
+  ],
+  "cacheLabel-STALE": [
+    "Stale",
+    "已过期"
+  ],
+  "cacheTooltip-STALE": [
+    "Served from what was kept while it was made again",
+    "后台重新生成的同时返回过期缓存内容"
+  ],
+  "cacheLabel-PRERENDER": [
+    "From the build",
+    "构建时生成"
+  ],
+  "cacheTooltip-PRERENDER": [
+    "The build’s page, served until one was made",
+    "在重新生成前返回构建时生成的页面"
+  ],
+  "cacheLabel-REVALIDATED": [
+    "Revalidated",
+    "已重新验证"
+  ],
+  "cacheTooltip-REVALIDATED": [
+    "Made again while the visitor waited",
+    "访问者等待缓存内容重新生成"
+  ],
+  "cacheLabel-MISS": [
+    "Miss",
+    "未命中"
+  ],
+  "cacheTooltip-MISS": [
+    "Nothing kept: the function answered",
+    "没有可用缓存，由函数响应"
+  ],
+  "cacheLabel-BYPASS": [
+    "Bypass",
+    "绕过"
+  ],
+  "cacheTooltip-BYPASS": [
+    "Not for keeping: the function answered",
+    "请求无法缓存，由函数响应"
+  ],
+  "cacheResultsTitle": [
+    "What the cache did",
+    "缓存表现"
+  ],
+  "cacheResultsHint": [
+    "Requests the cache had a say in, from the request log. Static files and redirects aren't counted.",
+    "根据请求日志统计与缓存相关的请求。静态文件和重定向不计入统计。"
+  ],
+  "cacheLogNotReady": [
+    "This install's request log doesn't record what the cache did yet. It does once its analytics store is updated.",
+    "此实例的请求日志暂未记录缓存结果。更新分析存储后即可记录。"
+  ],
+  "cacheServed": [
+    "Served from the cache",
+    "由缓存响应"
+  ],
+  "purgeAllSuccess": [
+    "Everything is invalidated",
+    "已将所有缓存标记为失效"
+  ],
+  "purgeInvalidateSuccess": [
+    "Invalidated",
+    "已标记为失效"
+  ],
+  "purgeDeleteSuccess": [
+    "Deleted",
+    "已删除"
+  ],
+  "purgeRouterSuccess": [
+    "Every router has it within a second.",
+    "所有路由器将在一秒内应用更改。"
+  ],
+  "purgeServerSuccess": [
+    "In force now.",
+    "已生效。"
+  ],
+  "purgeFailed": [
+    "Nothing was purged",
+    "未能清除缓存"
+  ],
+  "purgeAll": [
+    "Purge everything",
+    "清除全部缓存"
+  ],
+  "invalidate": [
+    "Invalidate",
+    "标记为失效"
+  ],
+  "purgeCache": [
+    "Purge cache",
+    "清除缓存"
+  ],
+  "purgeNextShortHint": [
+    "By your tags (revalidateTag), by path (revalidatePath), or everything.",
+    "按标签（revalidateTag）或路径（revalidatePath）清除，也可以清除全部。"
+  ],
+  "purgeShortHint": [
+    "By tag, by path, or everything.",
+    "按标签或路径清除，也可清除全部。"
+  ],
+  "purgeSoon": [
+    "Applies everywhere within a few seconds.",
+    "将在所有位置于几秒内生效。"
+  ],
+  "purgeRouterHint": [
+    "Every router applies a purge within a second.",
+    "所有路由器将在一秒内应用清除操作。"
+  ],
+  "purgeServerHint": [
+    "Applies at once.",
+    "立即生效。"
+  ],
+  "whatToPurge": [
+    "What to purge",
+    "清除范围"
+  ],
+  "byTag": [
+    "By tag",
+    "按标签"
+  ],
+  "byPath": [
+    "By path",
+    "按路径"
+  ],
+  "everything": [
+    "Everything",
+    "全部"
+  ],
+  "whichEnvironment": [
+    "Which environment",
+    "环境"
+  ],
+  "both": [
+    "Both",
+    "两者"
+  ],
+  "preview": [
+    "Preview",
+    "预览"
+  ],
+  "tags": [
+    "Tags",
+    "标签"
+  ],
+  "tagHint": [
+    "Comma-separated, as the app tagged them. Case counts.",
+    "输入应用设置的标签，以逗号分隔。区分大小写。"
+  ],
+  "pathPurgeHint": [
+    "A page and everything made for it: its RSC payload and its data. Comma-separated.",
+    "清除指定页面及其 RSC 负载和数据。使用逗号分隔多个路径。"
+  ],
+  "invalidateHint": [
+    "Served once more while it’s made again: no visitor waits. The usual choice.",
+    "后台重新生成的同时继续提供旧内容，访问者无需等待。通常建议使用此方式。"
+  ],
+  "serveStaleFirst": [
+    "Serve stale first for",
+    "先提供过期内容"
+  ],
+  "seconds": [
+    "seconds",
+    "秒"
+  ],
+  "purgeAllConfirm": [
+    "Purge everything?",
+    "清除全部缓存？"
+  ],
+  "invalidateConfirm": [
+    "Invalidate?",
+    "将缓存标记为失效？"
+  ],
+  "deleteConfirm": [
+    "Delete?",
+    "删除缓存？"
+  ],
+  "latestPurges": [
+    "Latest purges",
+    "最近的缓存清除"
+  ],
+  "recentPurgesHint": [
+    "From the app, the CLI and this page. The latest 50.",
+    "显示来自应用、CLI 和此页面的最近 50 次操作。"
+  ],
+  "purgeHistoryHint": [
+    "Purges from the app (revalidateTag, invalidateByTag), the CLI and this page. The routing table keeps the latest 50.",
+    "显示来自应用（revalidateTag、invalidateByTag）、CLI 和此页面的清除操作。路由表会保留最近 50 条记录。"
+  ],
+  "noPurges": [
+    "None yet.",
+    "暂无记录。"
+  ],
+  "bothEnvironments": [
+    "Both environments",
+    "两个环境"
+  ],
+  "kept": [
+    "What's kept",
+    "缓存内容"
+  ],
+  "noReadyDeployment": [
+    "No ready deployment",
+    "没有就绪的部署"
+  ],
+  "whichDeployment": [
+    "Which deployment",
+    "选择部署"
+  ],
+  "noReadyPreview": [
+    "No ready preview",
+    "没有就绪的预览部署"
+  ],
+  "noPreviewReady": [
+    "No preview is ready.",
+    "暂无就绪的预览部署。"
+  ],
+  "noProductionReady": [
+    "Nothing serves production yet.",
+    "生产环境尚无部署提供服务。"
+  ],
+  "cacheEntries": [
+    "Entries",
+    "条目"
+  ],
+  "cachedAnswers": [
+    "Pages and answers",
+    "页面与响应"
+  ],
+  "thisDeploymentOnly": [
+    "this deployment's own",
+    "仅此部署"
+  ],
+  "findCacheEntry": [
+    "Find a path, key or tag",
+    "查找路径、键或标签"
+  ],
+  "findCacheEntryLabel": [
+    "Find an entry",
+    "查找缓存条目"
+  ],
+  "whichCacheEntries": [
+    "Which entries",
+    "条目类型"
+  ],
+  "noCacheMatches": [
+    "Nothing kept matches.",
+    "没有匹配的缓存条目。"
+  ],
+  "cacheBuildHint": [
+    "Made at build, not made again since",
+    "构建时生成，之后未重新生成"
+  ],
+  "cacheBuild": [
+    "build",
+    "构建"
+  ],
+  "purgePathHint": [
+    "Purge this path (Settings → Caches)",
+    "清除此路径的缓存（设置 → 缓存）"
+  ],
+  "purgeThisPath": [
+    "purge path",
+    "清除路径缓存"
+  ],
+  "cachedShareAws": [
+    "Out of {{total}} requests, without running a function",
+    "共 {{total}} 个请求，无需运行函数"
+  ],
+  "cachedShareServer": [
+    "Out of {{total}} requests, without running the app",
+    "共 {{total}} 个请求，无需运行应用"
+  ],
+  "purgeTagsValid": [
+    "Enter a tag.",
+    "请输入标签。"
+  ],
+  "purgeTagComma": [
+    "Tags can’t contain commas. Commas separate tags.",
+    "标签不能包含逗号。逗号用于分隔标签。"
+  ],
+  "purgeTagLimit": [
+    "A tag can be at most {{limit}} bytes.",
+    "标签不能超过 {{limit}} 字节。"
+  ],
+  "purgePathSlash": [
+    "A path starts with /.",
+    "路径必须以 / 开头。"
+  ],
+  "purgePathOnly": [
+    "Enter a path without a query, spaces or commas.",
+    "请输入不含查询参数、空格或逗号的路径。"
+  ],
+  "purgeServerDescription": [
+    "The router keeps responses so it can serve them without running the app. Purge by tag, by path, or clear everything.",
+    "路由器缓存响应，无需运行应用即可返回。可按标签或路径清除，也可清除全部。"
+  ],
+  "purgeAwsDescription": [
+    "Routers keep responses so they can serve them without running a function. Purge by tag, by path, or clear everything.",
+    "路由器缓存响应，无需运行函数即可返回。可按标签或路径清除，也可清除全部。"
+  ],
+  "purgeNextDescription": [
+    "The cache holds pages, HTTP responses and Next.js data. Purge by tag (revalidateTag), by path (revalidatePath), or clear everything.",
+    "缓存包含页面、HTTP 响应和 Next.js 数据。可按标签（revalidateTag）或路径（revalidatePath）清除，也可清除全部。"
+  ],
+  "purgePermission": [
+    "purging the cache",
+    "清除缓存"
+  ],
+  "purgeSummaryAll": [
+    "All cached items in {{environment}} will be rebuilt in the background while visitors receive the existing entries.",
+    "{{environment}}中的全部缓存将于后台重新生成，访问者仍可获取现有内容。"
+  ],
+  "purgeSummaryInvalidate": [
+    "Cached items matching {{items}} in {{environment}} will be served once more while they’re rebuilt in the background.",
+    "{{environment}}中与{{items}}匹配的缓存将在后台重新生成，同时继续提供现有内容。"
+  ],
+  "purgeSummaryDelete": [
+    "Cached items matching {{items}} in {{environment}} will be rebuilt while the next visitor waits.",
+    "{{environment}}中与{{items}}匹配的缓存将在下一位访问者等待时重新生成。"
+  ],
+  "purgeSummaryDeleteStale": [
+    "Cached items matching {{items}} in {{environment}} will be served stale for {{duration}}, then rebuilt while the next visitor waits.",
+    "{{environment}}中与{{items}}匹配的过期缓存将继续提供 {{duration}}，之后会在下一位访问者等待时重新生成。"
+  ],
+  "purgePathList_one": [
+    "path {{items}}",
+    "路径 {{items}}"
+  ],
+  "purgePathList_other": [
+    "paths {{items}}",
+    "路径 {{items}}"
+  ],
+  "purgeTagList_one": [
+    "tag {{items}}",
+    "标签 {{items}}"
+  ],
+  "purgeTagList_other": [
+    "tags {{items}}",
+    "标签 {{items}}"
+  ],
+  "purgeDeleteAws": [
+    "Content is rebuilt while the visitor waits. Deleting many paths at once can overload the functions.",
+    "访问者需要等待内容重新生成。同时删除许多路径可能导致函数过载。"
+  ],
+  "purgeDeleteServer": [
+    "Content is rebuilt while the visitor waits. Deleting many paths at once can overload the app.",
+    "访问者需要等待内容重新生成。同时删除许多路径可能导致应用过载。"
+  ],
+  "purgeItemsLimit": [
+    "At most {{count}} at once",
+    "每次最多 {{count}} 项"
+  ],
+  "purgeStaleFor": [
+    "served stale for {{duration}} first",
+    "先提供过期内容 {{duration}}"
+  ],
+  "purgeDeadlineHint": [
+    "Enter 1 to {{max}} seconds, or leave blank for no delay.",
+    "请输入 1 到 {{max}} 秒，或留空以立即执行。"
+  ],
+  "deletedEverything": [
+    "Deleted everything",
+    "已删除全部缓存"
+  ],
+  "deletedCachePath_one": [
+    "Deleted path",
+    "已删除路径缓存"
+  ],
+  "deletedCachePath_other": [
+    "Deleted paths",
+    "已删除路径缓存"
+  ],
+  "deletedCacheImage_one": [
+    "Deleted source image",
+    "已删除源图片缓存"
+  ],
+  "deletedCacheImage_other": [
+    "Deleted source image",
+    "已删除源图片缓存"
+  ],
+  "deletedCacheTag_one": [
+    "Deleted tag",
+    "已删除标签对应的缓存"
+  ],
+  "deletedCacheTag_other": [
+    "Deleted tags",
+    "已删除标签对应的缓存"
+  ],
+  "invalidatedEverything": [
+    "Invalidated everything",
+    "已将全部缓存标记为失效"
+  ],
+  "invalidatedCachePath_one": [
+    "Invalidated path",
+    "已标记为失效路径缓存"
+  ],
+  "invalidatedCachePath_other": [
+    "Invalidated paths",
+    "已标记为失效路径缓存"
+  ],
+  "invalidatedCacheImage_one": [
+    "Invalidated source image",
+    "已标记为失效源图片缓存"
+  ],
+  "invalidatedCacheImage_other": [
+    "Invalidated source image",
+    "已标记为失效源图片缓存"
+  ],
+  "invalidatedCacheTag_one": [
+    "Invalidated tag",
+    "已标记为失效标签对应的缓存"
+  ],
+  "invalidatedCacheTag_other": [
+    "Invalidated tags",
+    "已标记为失效标签对应的缓存"
+  ],
+  "cacheKind-page": [
+    "Pages",
+    "页面"
+  ],
+  "cacheKind-route": [
+    "Route handlers",
+    "路由处理程序"
+  ],
+  "cacheKind-data": [
+    "Data cache",
+    "数据缓存"
+  ],
+  "cacheKind-use-cache": [
+    "'use cache'",
+    "'use cache'"
+  ],
+  "cacheKind-image": [
+    "Images",
+    "图片"
+  ],
+  "cacheTag-page": [
+    "page",
+    "页面"
+  ],
+  "cacheTag-route": [
+    "route handler",
+    "路由处理程序"
+  ],
+  "cacheTag-data": [
+    "data",
+    "数据"
+  ],
+  "cacheTag-use-cache": [
+    "'use cache'",
+    "'use cache'"
+  ],
+  "cacheTag-image": [
+    "image",
+    "图片"
+  ],
+  "entryInvalidated": [
+    "Invalidated: made again on its next request",
+    "已标记为失效，下次请求时重新生成"
+  ],
+  "entryWhenRevalidated": [
+    "When revalidated",
+    "重新验证时"
+  ],
+  "entryStale": [
+    "Stale: made again on its next request",
+    "已过期，下次请求时重新生成"
+  ],
+  "entryStaleIn": [
+    "Goes stale in {{duration}}",
+    "{{duration}} 后过期"
+  ],
+  "cacheStoreProduction": [
+    "Production deployment <id>{{id}}</id> and its environment’s data cache",
+    "生产环境部署 <id>{{id}}</id> 及该环境的数据缓存"
+  ],
+  "cacheStorePreview": [
+    "Newest preview <id>{{id}}</id> and its environment’s data cache",
+    "最新预览部署 <id>{{id}}</id> 及该环境的数据缓存"
+  ],
+  "storeNotListedAws": [
+    "Routers keep this deployment’s pages on their own disks. This instance doesn’t list them yet, but you can still purge them.",
+    "路由器将此部署的页面保存在各自的磁盘上。此实例暂不显示这些页面，仍可清除缓存。"
+  ],
+  "storeNotListedServer": [
+    "The router keeps this deployment’s pages on its disk. This instance doesn’t list them yet, but you can still purge them.",
+    "路由器将此部署的页面保存在磁盘上。此实例暂不显示这些页面，仍可清除缓存。"
+  ],
+  "cacheSizeTotal": [
+    "{{size}} total",
+    "共 {{size}}"
+  ],
+  "cacheLimitAcross": [
+    "of {{limit}}, kept across deployments",
+    "上限 {{limit}}，由多个部署共享"
+  ],
+  "purgeTagHint": [
+    "Purge tag {{tag}} (Settings → Caches)",
+    "清除标签 {{tag}} 对应的缓存（设置 → 缓存）"
+  ],
+  "entryMadeAgo": [
+    "Made {{time}}",
+    "生成于 {{time}}"
+  ],
+  "cacheEntriesCap": [
+    "Showing the first {{shown}} of {{total}} entries by key. The counts above include every entry.",
+    "按键排序显示前 {{shown}} 条，共 {{total}} 条。上方统计包含所有条目。"
+  ],
+  "dnsProxyProblem": [
+    "Turn off Cloudflare's proxy for this record (DNS only)",
+    "请关闭此记录的 Cloudflare 代理（仅 DNS）"
+  ],
+  "dnsNoRecords": [
+    "No DNS records yet",
+    "暂无 DNS 记录"
+  ],
+  "dnsRemoveIpv6": [
+    "Remove its AAAA (IPv6) records",
+    "请移除其 AAAA（IPv6）记录"
+  ],
+  "dnsCnameProblem": [
+    "This CNAME points to {{target}}",
+    "此 CNAME 指向 {{target}}"
+  ],
+  "dnsTargetProblem": [
+    "This domain points to {{target}}",
+    "此域名指向 {{target}}"
+  ],
+  "city-washingtondc": [
+    "Washington, D.C.",
+    "华盛顿特区"
+  ],
+  "city-newyork": [
+    "New York",
+    "纽约"
+  ],
+  "city-newark": [
+    "Newark",
+    "纽瓦克"
+  ],
+  "city-boston": [
+    "Boston",
+    "波士顿"
+  ],
+  "city-philadelphia": [
+    "Philadelphia",
+    "费城"
+  ],
+  "city-atlanta": [
+    "Atlanta",
+    "亚特兰大"
+  ],
+  "city-miami": [
+    "Miami",
+    "迈阿密"
+  ],
+  "city-chicago": [
+    "Chicago",
+    "芝加哥"
+  ],
+  "city-dallas": [
+    "Dallas",
+    "达拉斯"
+  ],
+  "city-houston": [
+    "Houston",
+    "休斯敦"
+  ],
+  "city-denver": [
+    "Denver",
+    "丹佛"
+  ],
+  "city-phoenix": [
+    "Phoenix",
+    "菲尼克斯"
+  ],
+  "city-losangeles": [
+    "Los Angeles",
+    "洛杉矶"
+  ],
+  "city-sanfrancisco": [
+    "San Francisco",
+    "旧金山"
+  ],
+  "city-seattle": [
+    "Seattle",
+    "西雅图"
+  ],
+  "city-minneapolis": [
+    "Minneapolis",
+    "明尼阿波利斯"
+  ],
+  "city-toronto": [
+    "Toronto",
+    "多伦多"
+  ],
+  "city-montreal": [
+    "Montréal",
+    "蒙特利尔"
+  ],
+  "city-vancouver": [
+    "Vancouver",
+    "温哥华"
+  ],
+  "city-mexicocity": [
+    "Mexico City",
+    "墨西哥城"
+  ],
+  "city-queretaro": [
+    "Querétaro",
+    "克雷塔罗"
+  ],
+  "city-saopaulo": [
+    "São Paulo",
+    "圣保罗"
+  ],
+  "city-riodejaneiro": [
+    "Rio de Janeiro",
+    "里约热内卢"
+  ],
+  "city-buenosaires": [
+    "Buenos Aires",
+    "布宜诺斯艾利斯"
+  ],
+  "city-santiago": [
+    "Santiago",
+    "圣地亚哥"
+  ],
+  "city-bogota": [
+    "Bogotá",
+    "波哥大"
+  ],
+  "city-lima": [
+    "Lima",
+    "利马"
+  ],
+  "city-london": [
+    "London",
+    "伦敦"
+  ],
+  "city-manchester": [
+    "Manchester",
+    "曼彻斯特"
+  ],
+  "city-dublin": [
+    "Dublin",
+    "都柏林"
+  ],
+  "city-paris": [
+    "Paris",
+    "巴黎"
+  ],
+  "city-marseille": [
+    "Marseille",
+    "马赛"
+  ],
+  "city-amsterdam": [
+    "Amsterdam",
+    "阿姆斯特丹"
+  ],
+  "city-brussels": [
+    "Brussels",
+    "布鲁塞尔"
+  ],
+  "city-frankfurt": [
+    "Frankfurt",
+    "法兰克福"
+  ],
+  "city-munich": [
+    "Munich",
+    "慕尼黑"
+  ],
+  "city-dusseldorf": [
+    "Düsseldorf",
+    "杜塞尔多夫"
+  ],
+  "city-hamburg": [
+    "Hamburg",
+    "汉堡"
+  ],
+  "city-berlin": [
+    "Berlin",
+    "柏林"
+  ],
+  "city-zurich": [
+    "Zurich",
+    "苏黎世"
+  ],
+  "city-vienna": [
+    "Vienna",
+    "维也纳"
+  ],
+  "city-milan": [
+    "Milan",
+    "米兰"
+  ],
+  "city-rome": [
+    "Rome",
+    "罗马"
+  ],
+  "city-madrid": [
+    "Madrid",
+    "马德里"
+  ],
+  "city-barcelona": [
+    "Barcelona",
+    "巴塞罗那"
+  ],
+  "city-lisbon": [
+    "Lisbon",
+    "里斯本"
+  ],
+  "city-stockholm": [
+    "Stockholm",
+    "斯德哥尔摩"
+  ],
+  "city-copenhagen": [
+    "Copenhagen",
+    "哥本哈根"
+  ],
+  "city-oslo": [
+    "Oslo",
+    "奥斯陆"
+  ],
+  "city-helsinki": [
+    "Helsinki",
+    "赫尔辛基"
+  ],
+  "city-warsaw": [
+    "Warsaw",
+    "华沙"
+  ],
+  "city-prague": [
+    "Prague",
+    "布拉格"
+  ],
+  "city-budapest": [
+    "Budapest",
+    "布达佩斯"
+  ],
+  "city-bucharest": [
+    "Bucharest",
+    "布加勒斯特"
+  ],
+  "city-sofia": [
+    "Sofia",
+    "索非亚"
+  ],
+  "city-athens": [
+    "Athens",
+    "雅典"
+  ],
+  "city-istanbul": [
+    "Istanbul",
+    "伊斯坦布尔"
+  ],
+  "city-telaviv": [
+    "Tel Aviv",
+    "特拉维夫"
+  ],
+  "city-dubai": [
+    "Dubai",
+    "迪拜"
+  ],
+  "city-fujairah": [
+    "Fujairah",
+    "富查伊拉"
+  ],
+  "city-manama": [
+    "Manama",
+    "麦纳麦"
+  ],
+  "city-doha": [
+    "Doha",
+    "多哈"
+  ],
+  "city-jeddah": [
+    "Jeddah",
+    "吉达"
+  ],
+  "city-cairo": [
+    "Cairo",
+    "开罗"
+  ],
+  "city-johannesburg": [
+    "Johannesburg",
+    "约翰内斯堡"
+  ],
+  "city-capetown": [
+    "Cape Town",
+    "开普敦"
+  ],
+  "city-nairobi": [
+    "Nairobi",
+    "内罗毕"
+  ],
+  "city-lagos": [
+    "Lagos",
+    "拉各斯"
+  ],
+  "city-mumbai": [
+    "Mumbai",
+    "孟买"
+  ],
+  "city-newdelhi": [
+    "New Delhi",
+    "新德里"
+  ],
+  "city-bengaluru": [
+    "Bengaluru",
+    "班加罗尔"
+  ],
+  "city-chennai": [
+    "Chennai",
+    "金奈"
+  ],
+  "city-hyderabad": [
+    "Hyderabad",
+    "海得拉巴"
+  ],
+  "city-kolkata": [
+    "Kolkata",
+    "加尔各答"
+  ],
+  "city-singapore": [
+    "Singapore",
+    "新加坡"
+  ],
+  "city-kualalumpur": [
+    "Kuala Lumpur",
+    "吉隆坡"
+  ],
+  "city-jakarta": [
+    "Jakarta",
+    "雅加达"
+  ],
+  "city-bangkok": [
+    "Bangkok",
+    "曼谷"
+  ],
+  "city-manila": [
+    "Manila",
+    "马尼拉"
+  ],
+  "city-hanoi": [
+    "Hanoi",
+    "河内"
+  ],
+  "city-hochiminhcity": [
+    "Ho Chi Minh City",
+    "胡志明市"
+  ],
+  "city-hongkong": [
+    "Hong Kong",
+    "香港"
+  ],
+  "city-taipei": [
+    "Taipei",
+    "台北"
+  ],
+  "city-seoul": [
+    "Seoul",
+    "首尔"
+  ],
+  "city-tokyo": [
+    "Tokyo",
+    "东京"
+  ],
+  "city-osaka": [
+    "Osaka",
+    "大阪"
+  ],
+  "city-sydney": [
+    "Sydney",
+    "悉尼"
+  ],
+  "city-melbourne": [
+    "Melbourne",
+    "墨尔本"
+  ],
+  "city-brisbane": [
+    "Brisbane",
+    "布里斯班"
+  ],
+  "city-perth": [
+    "Perth",
+    "珀斯"
+  ],
+  "city-auckland": [
+    "Auckland",
+    "奥克兰"
+  ],
+  "city-cleveland": [
+    "Cleveland",
+    "克利夫兰"
+  ],
+  "city-portland": [
+    "Portland",
+    "波特兰"
+  ],
+  "country-usa": [
+    "USA",
+    "美国"
+  ],
+  "country-canada": [
+    "Canada",
+    "加拿大"
+  ],
+  "country-mexico": [
+    "Mexico",
+    "墨西哥"
+  ],
+  "country-brazil": [
+    "Brazil",
+    "巴西"
+  ],
+  "country-argentina": [
+    "Argentina",
+    "阿根廷"
+  ],
+  "country-chile": [
+    "Chile",
+    "智利"
+  ],
+  "country-colombia": [
+    "Colombia",
+    "哥伦比亚"
+  ],
+  "country-peru": [
+    "Peru",
+    "秘鲁"
+  ],
+  "country-unitedkingdom": [
+    "United Kingdom",
+    "英国"
+  ],
+  "country-ireland": [
+    "Ireland",
+    "爱尔兰"
+  ],
+  "country-france": [
+    "France",
+    "法国"
+  ],
+  "country-netherlands": [
+    "Netherlands",
+    "荷兰"
+  ],
+  "country-belgium": [
+    "Belgium",
+    "比利时"
+  ],
+  "country-germany": [
+    "Germany",
+    "德国"
+  ],
+  "country-switzerland": [
+    "Switzerland",
+    "瑞士"
+  ],
+  "country-austria": [
+    "Austria",
+    "奥地利"
+  ],
+  "country-italy": [
+    "Italy",
+    "意大利"
+  ],
+  "country-spain": [
+    "Spain",
+    "西班牙"
+  ],
+  "country-portugal": [
+    "Portugal",
+    "葡萄牙"
+  ],
+  "country-sweden": [
+    "Sweden",
+    "瑞典"
+  ],
+  "country-denmark": [
+    "Denmark",
+    "丹麦"
+  ],
+  "country-norway": [
+    "Norway",
+    "挪威"
+  ],
+  "country-finland": [
+    "Finland",
+    "芬兰"
+  ],
+  "country-poland": [
+    "Poland",
+    "波兰"
+  ],
+  "country-czechia": [
+    "Czechia",
+    "捷克"
+  ],
+  "country-hungary": [
+    "Hungary",
+    "匈牙利"
+  ],
+  "country-romania": [
+    "Romania",
+    "罗马尼亚"
+  ],
+  "country-bulgaria": [
+    "Bulgaria",
+    "保加利亚"
+  ],
+  "country-greece": [
+    "Greece",
+    "希腊"
+  ],
+  "country-turkiye": [
+    "Türkiye",
+    "土耳其"
+  ],
+  "country-israel": [
+    "Israel",
+    "以色列"
+  ],
+  "country-unitedarabemirates": [
+    "United Arab Emirates",
+    "阿联酋"
+  ],
+  "country-bahrain": [
+    "Bahrain",
+    "巴林"
+  ],
+  "country-qatar": [
+    "Qatar",
+    "卡塔尔"
+  ],
+  "country-saudiarabia": [
+    "Saudi Arabia",
+    "沙特阿拉伯"
+  ],
+  "country-egypt": [
+    "Egypt",
+    "埃及"
+  ],
+  "country-southafrica": [
+    "South Africa",
+    "南非"
+  ],
+  "country-kenya": [
+    "Kenya",
+    "肯尼亚"
+  ],
+  "country-nigeria": [
+    "Nigeria",
+    "尼日利亚"
+  ],
+  "country-india": [
+    "India",
+    "印度"
+  ],
+  "country-singapore": [
+    "Singapore",
+    "新加坡"
+  ],
+  "country-malaysia": [
+    "Malaysia",
+    "马来西亚"
+  ],
+  "country-indonesia": [
+    "Indonesia",
+    "印度尼西亚"
+  ],
+  "country-thailand": [
+    "Thailand",
+    "泰国"
+  ],
+  "country-philippines": [
+    "Philippines",
+    "菲律宾"
+  ],
+  "country-vietnam": [
+    "Vietnam",
+    "越南"
+  ],
+  "country-hongkong": [
+    "Hong Kong",
+    "香港"
+  ],
+  "country-taiwan": [
+    "Taiwan",
+    "台湾"
+  ],
+  "country-southkorea": [
+    "South Korea",
+    "韩国"
+  ],
+  "country-japan": [
+    "Japan",
+    "日本"
+  ],
+  "country-australia": [
+    "Australia",
+    "澳大利亚"
+  ],
+  "country-newzealand": [
+    "New Zealand",
+    "新西兰"
+  ],
+  "placeName": [
+    "{{city}}, {{country}}",
+    "{{country}} · {{city}}"
+  ]
+}

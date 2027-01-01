@@ -14,6 +14,7 @@
  * or an opt-in one on, and that applies at once.
  */
 
+import type { TFunction } from 'i18next'
 import type { FwRule } from './firewall.ts'
 
 export type DefaultRule = {
@@ -174,4 +175,14 @@ export function asFwRule(rule: DefaultRule): FwRule {
     conditionGroup: [{ conditions: [{ type: 'path', op: 're', value: rule.pattern }] }],
     action: { mitigate: { action: 'deny' } },
   }
+}
+
+
+/** Localized presentation of a built-in rule. Its stored definition stays unchanged. */
+export function defaultRuleName(rule: Pick<DefaultRule, 'id' | 'name'>, t: TFunction) {
+  return t(`fire.defaultName_${rule.id}`, { defaultValue: rule.name })
+}
+
+export function defaultRuleDescription(rule: Pick<DefaultRule, 'id' | 'about'>, t: TFunction) {
+  return t(`fire.defaultAbout_${rule.id}`, { defaultValue: rule.about })
 }

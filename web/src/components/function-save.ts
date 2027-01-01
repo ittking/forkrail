@@ -4,6 +4,8 @@
  * redeploy where that's what puts them in force.
  */
 
+import { localizeError } from '#/i18n/errors'
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
@@ -19,15 +21,27 @@ export type FunctionChange = { memoryMb?: number | null; maxDurationS?: number |
 const AT_ONCE = ['maxInflight', 'copies', 'diskGb', 'busy']
 
 export function useFunctionSave(project: string, production: Deployment | undefined) {
+  const { t, i18n } = useTranslation()
   const client = useQueryClient()
   const [saving, setSaving] = useState<string | null>(null)
 
-  const save = async (what: string, change: FunctionChange) => {
-    setSaving(what)
+  const save = async (id: string, change: FunctionChange) => {
+    const labels: Record<string, string> = {
+      Memory: t('project.functionMemory'),
+      'Memory limit': t('project.memoryLimit'),
+      'Max duration': t('project.maxDuration'),
+      'Concurrent compute': t('project.concurrentCompute'),
+      Copies: t('project.serverCopies'),
+      'Request timeout': t('project.serverTimeout'),
+      'Busy times': t('project.busyTimes'),
+      Disk: t('project.disk'),
+    }
+    const what = labels[id] ?? id
+    setSaving(id)
     try {
       const r = await saveFunctionSettings({ data: { project, ...change } })
       if (!r.ok) {
-        toast.error(`${what} wasn't saved`, { description: r.error, duration: 15_000 })
+        toast.error(t('project.settingFailed', { setting: what }), { description: localizeError(r.error, i18n.language), duration: 15_000 })
         return
       }
       // Show what was saved at once; the page's other data reloads behind it.
@@ -42,14 +56,14 @@ export function useFunctionSave(project: string, production: Deployment | undefi
       if (diskGb !== undefined) void client.invalidateQueries({ queryKey: ['disk', project] })
       const atOnce = Object.keys(change).every((k) => AT_ONCE.includes(k))
       const redeploy = production && !atOnce
-      toast.success(`${what} saved`, {
-        description: !atOnce ? 'The next deployment or redeploy uses it.' : Object.keys(own).length ? 'In force within seconds. No redeploy needed.' : 'Deployments running concurrent compute take it within seconds. No redeploy needed.',
-        action: redeploy ? { label: 'Redeploy production', onClick: () => openDeploymentAction('redeploy', production) } : undefined,
+      toast.success(t('project.settingSaved', { setting: what }), {
+        description: !atOnce ? t('project.nextDeployUses') : Object.keys(own).length ? t('project.settingImmediate') : t('project.concurrentImmediate'),
+        action: redeploy ? { label: t('project.redeployProduction'), onClick: () => openDeploymentAction('redeploy', production) } : undefined,
         // With a button it stays long enough to be read and clicked.
         duration: redeploy ? 12_000 : undefined,
       })
     } catch (e) {
-      toast.error(`${what} wasn't saved`, { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('project.settingFailed', { setting: what }), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
     } finally {
       setSaving(null)
     }

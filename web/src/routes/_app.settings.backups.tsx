@@ -1,3 +1,5 @@
+import { localizeError } from '#/i18n/errors'
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { useQueryClient, useSuspenseQuery } from '#/lib/react-query'
@@ -24,11 +26,11 @@ export const Route = createFileRoute('/_app/settings/backups')({
   component: BackupsPage,
 })
 
-const ABOUT = 'All of this server, encrypted, to a bucket of yours each night: projects with the versions you can go back to, settings, secrets, domains, files, disks, databases and who may sign in.'
 
 function BackupsPage() {
+  const { t: tr } = useTranslation()
   const role = useSuspenseQuery(q.shell()).data.user.role
-  if (role !== 'Owner') return <SettingCard title="Backups" description={ABOUT} hint="Only an owner of the team sees and changes this." />
+  if (role !== 'Owner') return <SettingCard title={tr('settings.backups')} description={tr('settings.allOfThisServerEncryptedTo')} hint={tr('settings.onlyAnOwnerOfTheTeam')} />
   return <BackupsSettings />
 }
 
@@ -60,14 +62,15 @@ function BackupsSettings() {
 /* ── the recovery key, once ──────────────────────────────────── */
 
 function RecoveryCard({ recovery, onDone }: { recovery: string; onDone: () => void }) {
+  const { t: tr } = useTranslation()
   return (
     <SettingCard
-      title="Your recovery key"
-      description="It opens the backups. Keep it somewhere else than on this server, in a password manager for example: it’s shown only now, and without it nobody can read them, you included."
-      hint="Changing where backups go makes a new one, for those made from then on."
+      title={tr('settings.yourRecoveryKey')}
+      description={tr('settings.itOpensTheBackupsKeepIt')}
+      hint={tr('settings.changingWhereBackupsGoMakesA')}
       action={
         <Button size="sm" onClick={onDone}>
-          I’ve saved it
+          {tr('settings.iVeSavedIt')}
         </Button>
       }
     >
@@ -82,6 +85,7 @@ function RecoveryCard({ recovery, onDone }: { recovery: string; onDone: () => vo
 /* ── where they go ───────────────────────────────────────────── */
 
 function PlaceCard({ was, onSaved, onCancel }: { was: Backups['place']; onSaved: (recovery: string) => void; onCancel?: () => void }) {
+  const { t: tr, i18n } = useTranslation()
   const client = useQueryClient()
   const [endpoint, setEndpoint] = useState(was?.endpoint ?? '')
   const [region, setRegion] = useState(was && was.region !== 'auto' ? was.region : '')
@@ -95,7 +99,7 @@ function PlaceCard({ was, onSaved, onCancel }: { was: Backups['place']; onSaved:
   try {
     checkPlace(input)
   } catch (e) {
-    problem = (e as Error).message
+    problem = localizeError((e as Error).message, i18n.language)
   }
   const started = !!(endpoint || bucket || keyId || key)
 
@@ -106,7 +110,7 @@ function PlaceCard({ was, onSaved, onCancel }: { was: Backups['place']; onSaved:
       await client.invalidateQueries({ queryKey: ['backups'] })
       onSaved(recovery)
     } catch (e) {
-      toast.error('Backups weren’t turned on', { description: (e as Error).message, duration: 15_000 })
+      toast.error(tr('settings.backupsWerenTTurnedOn'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
     } finally {
       setBusy(false)
     }
@@ -114,19 +118,19 @@ function PlaceCard({ was, onSaved, onCancel }: { was: Backups['place']; onSaved:
 
   return (
     <SettingCard
-      title="Backups"
-      description={ABOUT}
-      hint={started && problem ? <span className="text-error">{problem}</span> : 'A small file is written there and read again first, to see that it works.'}
+      title={tr('settings.backups')}
+      description={tr('settings.allOfThisServerEncryptedTo')}
+      hint={started && problem ? <span className="text-error">{localizeError(problem, i18n.language)}</span> : tr('settings.aSmallFileIsWrittenThere')}
       action={
         <div className="flex gap-2">
           {onCancel && (
             <Button size="sm" variant="outline" disabled={busy} onClick={onCancel}>
-              Cancel
+              {tr('settings.cancel')}
             </Button>
           )}
           <Button size="sm" disabled={!!problem || busy} onClick={() => void save()}>
             {busy && <Loader2 className="animate-spin" />}
-            {was ? 'Save' : 'Turn on backups'}
+            {was ? tr('settings.save') : tr('settings.turnOnBackups')}
           </Button>
         </div>
       }
@@ -139,29 +143,29 @@ function PlaceCard({ was, onSaved, onCancel }: { was: Backups['place']; onSaved:
         }}
       >
         <Field>
-          <FieldLabel htmlFor="backup-endpoint">Storage address</FieldLabel>
+          <FieldLabel htmlFor="backup-endpoint">{tr('settings.storageAddress')}</FieldLabel>
           <Input id="backup-endpoint" value={endpoint} onChange={(e) => setEndpoint(e.target.value)} placeholder="https://ACCOUNT.r2.cloudflarestorage.com" autoComplete="off" spellCheck={false} className="font-mono text-xs" />
-          <FieldDescription className="text-xs">Any storage that speaks S3: Cloudflare R2, Backblaze B2, Hetzner, MinIO. Leave it empty for Amazon S3.</FieldDescription>
+          <FieldDescription className="text-xs">{tr('settings.anyStorageThatSpeaksSCloudflare')}</FieldDescription>
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field>
-            <FieldLabel htmlFor="backup-bucket">Bucket</FieldLabel>
+            <FieldLabel htmlFor="backup-bucket">{tr('settings.bucket')}</FieldLabel>
             <Input id="backup-bucket" value={bucket} onChange={(e) => setBucket(e.target.value)} placeholder="my-backups" autoComplete="off" spellCheck={false} />
           </Field>
           <Field>
-            <FieldLabel htmlFor="backup-region">Region</FieldLabel>
+            <FieldLabel htmlFor="backup-region">{tr('settings.region')}</FieldLabel>
             <Input id="backup-region" value={region} onChange={(e) => setRegion(e.target.value)} placeholder={endpoint ? 'auto' : 'us-east-1'} autoComplete="off" spellCheck={false} />
           </Field>
           <Field>
-            <FieldLabel htmlFor="backup-key-id">Access key ID</FieldLabel>
+            <FieldLabel htmlFor="backup-key-id">{tr('settings.accessKeyId')}</FieldLabel>
             <Input id="backup-key-id" value={keyId} onChange={(e) => setKeyId(e.target.value)} autoComplete="off" spellCheck={false} />
           </Field>
           <Field>
-            <FieldLabel htmlFor="backup-key">Secret access key</FieldLabel>
+            <FieldLabel htmlFor="backup-key">{tr('settings.secretAccessKey')}</FieldLabel>
             <Input id="backup-key" type="password" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="new-password" />
           </Field>
         </div>
-        <p className="text-xs text-muted-foreground">Use a key of its own that may read, write and delete in this bucket and nothing else. It’s kept encrypted on this server.</p>
+        <p className="text-xs text-muted-foreground">{tr('settings.useAKeyOfItsOwn')}</p>
       </form>
     </SettingCard>
   )
@@ -170,6 +174,7 @@ function PlaceCard({ was, onSaved, onCancel }: { was: Backups['place']; onSaved:
 /* ── how they go ─────────────────────────────────────────────── */
 
 function StateCard({ backups, working, serverNow, onChange }: { backups: Backups; working: boolean; serverNow: number; onChange: () => void }) {
+  const { t: tr, i18n } = useTranslation()
   const client = useQueryClient()
   const now = useNow(serverNow, 30_000)
   const [busy, setBusy] = useState(false)
@@ -182,7 +187,7 @@ function StateCard({ backups, working, serverNow, onChange }: { backups: Backups
       await what()
       await client.invalidateQueries({ queryKey: ['backups'] })
     } catch (e) {
-      toast.error(trouble, { description: (e as Error).message, duration: 15_000 })
+      toast.error(trouble, { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
     } finally {
       setBusy(false)
     }
@@ -190,31 +195,31 @@ function StateCard({ backups, working, serverNow, onChange }: { backups: Backups
 
   return (
     <SettingCard
-      title="Backups"
-      description={ABOUT}
-      hint="Each night at 02:40 UTC. Those of the last seven days are kept, and one a week for the four weeks before."
+      title={tr('settings.backups')}
+      description={tr('settings.allOfThisServerEncryptedTo')}
+      hint={tr('settings.eachNightAtUtcThoseOf')}
       action={
         <div className="flex flex-wrap gap-2">
           {sure ? (
             <>
               <Button size="sm" variant="outline" disabled={busy} onClick={() => setSure(false)}>
-                Keep them on
+                {tr('settings.keepThemOn')}
               </Button>
-              <Button size="sm" variant="destructive" disabled={busy} onClick={() => void act(async () => backupsOff(), 'Backups weren’t turned off')}>
-                Turn off
+              <Button size="sm" variant="destructive" disabled={busy} onClick={() => void act(async () => backupsOff(), tr('settings.backupsWerenTTurnedOff'))}>
+                {tr('settings.turnOff')}
               </Button>
             </>
           ) : (
             <>
               <Button size="sm" variant="outline" disabled={busy} onClick={() => setSure(true)}>
-                Turn off
+                {tr('settings.turnOff')}
               </Button>
               <Button size="sm" variant="outline" disabled={busy || working} onClick={onChange}>
-                Change
+                {tr('settings.change')}
               </Button>
-              <Button size="sm" disabled={busy || working} onClick={() => void act(async () => backupNow(), 'No backup was started')}>
+              <Button size="sm" disabled={busy || working} onClick={() => void act(async () => backupNow(), tr('settings.noBackupWasStarted'))}>
                 {working && <Loader2 className="animate-spin" />}
-                {working ? 'Backing up…' : 'Back up now'}
+                {working ? tr('settings.backingUp') : tr('settings.backUpNow')}
               </Button>
             </>
           )}
@@ -223,30 +228,32 @@ function StateCard({ backups, working, serverNow, onChange }: { backups: Backups
     >
       <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-3">
         <div className="min-w-0">
-          <dt className="text-xs font-medium text-muted-foreground">Bucket</dt>
+          <dt className="text-xs font-medium text-muted-foreground">{tr('settings.bucket')}</dt>
           <dd className="mt-1 truncate text-sm" title={`${place?.bucket}/${place?.folder}`}>
             {place?.bucket}
             <span className="mt-1 block truncate text-xs text-muted-foreground">{place?.endpoint ? place.endpoint.replace(/^https?:\/\//, '') : `Amazon S3, ${place?.region}`}</span>
           </dd>
         </div>
         <div>
-          <dt className="text-xs font-medium text-muted-foreground">Last backup</dt>
+          <dt className="text-xs font-medium text-muted-foreground">{tr('settings.lastBackup')}</dt>
           <dd className="mt-1 text-sm">
             {last ? (
               <>
-                <span title={dateTime(last.at * 1000)}>{ago(last.at * 1000, now)}</span>
+                <span title={dateTime(last.at * 1000, i18n.language)}>{ago(last.at * 1000, now, i18n.language)}</span>
                 <span className="mt-1 block text-xs text-muted-foreground">
-                  <span className="tnum">{bytes(last.bytes)}</span> in <span className="tnum">{num(last.files)}</span> files{last.disks ? <> and <span className="tnum">{last.disks}</span> {last.disks === 1 ? 'disk' : 'disks'}</> : null}, <span className="tnum">{bytes(last.sent)}</span> sent in {duration(Math.max(1, Math.round(last.took_ms / 1000)))}
+                  {tr('settings.backupSize', { size: bytes(last.bytes), files: num(last.files) })}
+                  {last.disks ? tr('settings.backupDisks', { count: last.disks }) : null}
+                  {tr('settings.backupSent', { bytes: bytes(last.sent), duration: duration(Math.max(1, Math.round(last.took_ms / 1000))) })}
                 </span>
               </>
             ) : working ? (
-              'The first one is being made'
+              tr('settings.theFirstOneIsBeingMade')
             ) : (
               <>
-                None yet
+                {tr('settings.noneYet')}
                 {from && (
-                  <span className="mt-1 block text-xs text-muted-foreground" title={from.folder ? `Those from before are in ${place?.bucket}/${from.folder}` : undefined}>
-                    This server was brought back from the one of {dateTime(from.made * 1000)}
+                  <span className="mt-1 block text-xs text-muted-foreground" title={from.folder ? tr('settings.thoseFromBeforeAreIn', { v0: place?.bucket, v1: from.folder }) : undefined}>
+                    {tr('settings.thisServerWasBroughtBackFrom')} {dateTime(from.made * 1000, i18n.language)}
                   </span>
                 )}
               </>
@@ -254,26 +261,26 @@ function StateCard({ backups, working, serverNow, onChange }: { backups: Backups
           </dd>
         </div>
         <div>
-          <dt className="text-xs font-medium text-muted-foreground">Can it be brought back?</dt>
+          <dt className="text-xs font-medium text-muted-foreground">{tr('settings.canItBeBroughtBack')}</dt>
           <dd className="mt-1 text-sm">
-            {tested ? <Tag tone={tested.why ? 'error' : 'success'}>{tested.why ? 'No' : 'Yes'}</Tag> : '—'}
-            <span className="mt-1 block text-xs text-muted-foreground">{tested ? `Tried ${ago(tested.at * 1000, now)}, and again each week` : 'Tried with the first one, then each week'}</span>
+            {tested ? <Tag tone={tested.why ? 'error' : 'success'}>{tested.why ? tr('settings.no') : tr('settings.yes')}</Tag> : '—'}
+            <span className="mt-1 block text-xs text-muted-foreground">{tested ? tr('settings.triedAndAgainEachWeek', { v0: ago(tested.at * 1000, now, i18n.language) }) : tr('settings.triedWithTheFirstOneThen')}</span>
           </dd>
         </div>
       </dl>
       {!failed && !!last?.without?.length && (
         <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-error/25 bg-error-soft px-4 py-3 text-sm">
           <CircleX className="mt-0.5 size-4 shrink-0 text-error" />
-          <p className="min-w-0 break-words">The last backup is missing {last.without.length === 1 ? 'one project’s disk' : `${last.without.length} projects’ disks`}. {last.without.join('; ')}</p>
+          <p className="min-w-0 break-words">{tr('settings.theLastBackupIsMissing')} {last.without.length === 1 ? tr('settings.oneProjectSDisk') : tr('settings.projectsDisks', { v0: last.without.length })}. {last.without.join('; ')}</p>
         </div>
       )}
       {(failed ?? tested?.why) && (
         <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-error/25 bg-error-soft px-4 py-3 text-sm">
           <CircleX className="mt-0.5 size-4 shrink-0 text-error" />
-          <p className="min-w-0 break-words">{failed ? `The newest try failed ${ago(failed.at * 1000, now)}: ${failed.why}` : tested?.why}</p>
+          <p className="min-w-0 break-words">{failed ? tr('settings.theNewestTryFailed', { v0: ago(failed.at * 1000, now, i18n.language), v1: localizeError(failed.why, i18n.language) }) : tested?.why}</p>
         </div>
       )}
-      {sure && <p className="mt-5 text-sm">No more are made, and those in the bucket stay there until you delete them. Turning them on again starts a new folder with a new recovery key.</p>}
+      {sure && <p className="mt-5 text-sm">{tr('settings.noMoreAreMadeAndThose')}</p>}
     </SettingCard>
   )
 }
@@ -281,10 +288,11 @@ function StateCard({ backups, working, serverNow, onChange }: { backups: Backups
 /* ── those that are there ────────────────────────────────────── */
 
 function KeptCard({ backups }: { backups: Backups }) {
+  const { t: tr, i18n } = useTranslation()
   const { place, kept } = backups
   const command = `sudo forkrail server restore --from ${place?.bucket}/${place?.folder}${place?.endpoint ? ` --endpoint ${place.endpoint}` : ''}${place && place.region !== 'auto' ? ` --bucket-region ${place.region}` : ''}`
   return (
-    <SettingCard title="Bring one back" description="On a new server with forkrail on it, or on this one, as root. It takes the newest, or the one that --name names, and asks for the access key and the recovery key.">
+    <SettingCard title={tr('settings.bringOneBack')} description={tr('settings.onANewServerWithForkrail')}>
       <div className="rounded-xl border bg-muted/40 px-4 py-2.5">
         <Copyable text={command} display={<span className="whitespace-normal [overflow-wrap:anywhere]">{command}</span>} className="w-full justify-between" />
       </div>
@@ -293,7 +301,7 @@ function KeptCard({ backups }: { backups: Backups }) {
           const at = backupTime(name)
           return (
             <li key={name} className="min-w-0">
-              <span className="tnum">{at === null ? name : dateTime(at)}</span>
+              <span className="tnum">{at === null ? name : dateTime(at, i18n.language)}</span>
               <Copyable text={name} className="flex text-muted-foreground" />
             </li>
           )

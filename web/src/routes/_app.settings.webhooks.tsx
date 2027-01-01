@@ -1,3 +1,6 @@
+import { copyText } from '#/lib/clipboard'
+import { localizeError } from '#/i18n/errors'
+import { useTranslation } from 'react-i18next'
 import { useMemo, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useQuery, useQueryClient, useSuspenseQuery } from '#/lib/react-query'
@@ -33,15 +36,16 @@ export const Route = createFileRoute('/_app/settings/webhooks')({
   component: WebhooksPage,
 })
 
-const DESCRIPTION = `A signed HTTP POST to your own endpoint when a deployment is made, succeeds, fails or moves, when the ${say('routers detect', 'router detects')} an attack, or when a certificate can’t be renewed.`
 
 function WebhooksPage() {
+  const { t: tr } = useTranslation()
   const role = useSuspenseQuery(q.shell()).data.user.role
-  if (role !== 'Owner') return <SettingCard title="Webhooks" description={DESCRIPTION} hint="Only an owner of the team sees and changes them." />
+  if (role !== 'Owner') return <SettingCard title="Webhooks" description={tr('settings.aSignedHttpPostToYour', { v0: say(tr('settings.routersDetect'), tr('settings.routerDetects')) })} hint={tr('settings.onlyAnOwnerOfTheTeam350')} />
   return <Webhooks />
 }
 
 function Webhooks() {
+  const { t: tr, i18n } = useTranslation()
   const { data } = useSuspenseQuery(q.webhooks())
   const now = useNow(data.now, 60_000)
   const [editing, setEditing] = useState<Webhook | 'new' | null>(null)
@@ -56,9 +60,9 @@ function Webhooks() {
     try {
       await deleteWebhook({ data: { id: w.id } })
       await client.invalidateQueries({ queryKey: ['webhooks'] })
-      toast.success('Webhook deleted', { description: `${new URL(w.url).host} gets nothing more.` })
+      toast.success(tr('settings.webhookDeleted'), { description: tr('settings.getsNothingMore', { v0: new URL(w.url).host }) })
     } catch (e) {
-      toast.error('Not deleted', { description: (e as Error).message, duration: 15_000 })
+      toast.error(tr('settings.notDeleted'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
       return false
     }
   }
@@ -67,12 +71,12 @@ function Webhooks() {
     <div className="flex flex-col gap-6">
       <SettingCard
         title="Webhooks"
-        description={DESCRIPTION}
-        hint={full ? `A team has ${MAX_WEBHOOKS} webhooks at most: delete one to add another.` : `${data.webhooks.length} of ${MAX_WEBHOOKS}. Each delivery carries an x-forkrail-signature header to check.`}
+        description={tr('settings.aSignedHttpPostToYour', { v0: say(tr('settings.routersDetect'), tr('settings.routerDetects')) })}
+        hint={full ? tr('settings.aTeamHasWebhooksAtMost', { v0: MAX_WEBHOOKS }) : tr('settings.ofEachDeliveryCarriesAnX', { v0: data.webhooks.length, v1: MAX_WEBHOOKS })}
         action={
           <Button size="sm" disabled={full} onClick={() => setEditing('new')}>
             <Plus />
-            Add webhook
+            {tr('settings.addWebhook')}
           </Button>
         }
       />
@@ -80,7 +84,7 @@ function Webhooks() {
       {data.webhooks.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed px-6 py-12 text-center">
           <WebhookIcon className="size-5 text-subtle" />
-          <p className="text-sm text-muted-foreground">No webhooks yet.</p>
+          <p className="text-sm text-muted-foreground">{tr('settings.noWebhooksYet')}</p>
         </div>
       ) : (
         data.webhooks.map((w) => <WebhookCard key={w.id} w={w} now={now} onEdit={() => setEditing(w)} onDelete={() => setDeleting(w)} />)
@@ -102,27 +106,27 @@ function Webhooks() {
       <Dialog open={showMade} onOpenChange={setShowMade}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>Your webhook's signing secret</DialogTitle>
+            <DialogTitle>{tr('settings.yourWebhookSSigningSecret')}</DialogTitle>
             <DialogDescription>
-              Copy it now: it isn't shown again. Your endpoint checks each delivery's <code className="font-mono text-xs whitespace-nowrap text-foreground">x-forkrail-signature</code> header with it.
+              {tr('settings.copyItNowItIsnT')} <code className="font-mono text-xs whitespace-nowrap text-foreground">x-forkrail-signature</code> {tr('settings.headerWithIt')}
             </DialogDescription>
           </DialogHeader>
           <code className="block rounded-lg border bg-muted/40 px-3 py-2.5 font-mono text-xs break-all">{made?.secret}</code>
-          <p className="truncate text-xs text-muted-foreground">For {made?.url}</p>
+          <p className="truncate text-xs text-muted-foreground">{tr('settings.for')} {made?.url}</p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowMade(false)}>
-              Done
+              {tr('settings.done')}
             </Button>
-            <CopyLink load={async () => made?.secret ?? ''} label="Copy secret" />
+            <CopyLink load={async () => made?.secret ?? ''} label={tr('settings.copySecret')} />
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {deleting && (
         <ConfirmDialog
-          title="Delete this webhook?"
-          description={`${deleting.url} gets no more deliveries, and its delivery history goes with it.`}
-          label="Delete"
+          title={tr('settings.deleteThisWebhook')}
+          description={tr('settings.getsNoMoreDeliveriesAndIts', { v0: deleting.url })}
+          label={tr('settings.delete')}
           busy="Deleting…"
           destructive
           onConfirm={() => remove(deleting)}
@@ -136,6 +140,7 @@ function Webhooks() {
 /* ── one webhook ─────────────────────────────────────────────── */
 
 function WebhookCard({ w, now, onEdit, onDelete }: { w: Webhook; now: number; onEdit: () => void; onDelete: () => void }) {
+  const { t: tr, i18n } = useTranslation()
   const client = useQueryClient()
   const title = useProjectTitles()
   const [testing, setTesting] = useState(false)
@@ -145,12 +150,12 @@ function WebhookCard({ w, now, onEdit, onDelete }: { w: Webhook; now: number; on
     setTesting(true)
     try {
       const r = await testWebhook({ data: { id: w.id } })
-      const answer = r.status === null ? 'no answer' : `${r.status}`
-      if (r.ok) toast.success(`Answered ${answer} in ${ms(r.ms)}`, { description: new URL(w.url).host })
-      else toast.error(`The test event wasn't taken: ${answer}${r.ms ? ` after ${ms(r.ms)}` : ''}`, { description: r.error ?? 'Only a 2xx answer counts as delivered.', duration: 15_000 })
+      const answer = r.status === null ? tr('settings.noAnswer') : `${r.status}`
+      if (r.ok) toast.success(tr('settings.answeredIn', { v0: answer, v1: ms(r.ms) }), { description: new URL(w.url).host })
+      else toast.error(tr('settings.theTestEventWasnTTaken', { v0: answer, v1: r.ms ? tr('settings.afterMs', { time: ms(r.ms) }) : '' }), { description: r.error ? localizeError(r.error, i18n.language) : tr('settings.onlyAXxAnswerCountsAs'), duration: 15_000 })
       void client.invalidateQueries({ queryKey: ['webhooks'] })
     } catch (e) {
-      toast.error('No test event sent', { description: (e as Error).message, duration: 15_000 })
+      toast.error(tr('settings.noTestEventSent'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
     } finally {
       setTesting(false)
     }
@@ -167,14 +172,14 @@ function WebhookCard({ w, now, onEdit, onDelete }: { w: Webhook; now: number; on
             {w.url}
           </p>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            {w.projects === 'all' ? 'All projects' : w.projects.length === 1 ? title(w.projects[0]) : `${w.projects.length} projects: ${w.projects.map((p) => title(p)).join(', ')}`}
-            {w.createdAt ? ` · added ${ago(w.createdAt, now)}` : ''}
-            {w.createdBy ? ` by ${w.createdBy}` : ''}
+            {w.projects === 'all' ? tr('settings.allProjects') : w.projects.length === 1 ? title(w.projects[0]) : tr('settings.projects', { v0: w.projects.length, v1: w.projects.map((p) => title(p)).join(', ') })}
+            {w.createdAt ? tr('settings.added', { v0: ago(w.createdAt, now, i18n.language) }) : ''}
+            {w.createdBy ? tr('settings.by374', { v0: w.createdBy }) : ''}
           </p>
           <div className="mt-2.5 flex flex-wrap gap-1.5">
             {w.events.map((e) => (
               <Tag key={e} title={e}>
-                {eventLabel(e)}
+                {tr('settings.hook_' + e.replaceAll('.', '_'), { defaultValue: eventLabel(e) })}
               </Tag>
             ))}
           </div>
@@ -182,23 +187,23 @@ function WebhookCard({ w, now, onEdit, onDelete }: { w: Webhook; now: number; on
         <div className="flex shrink-0 items-center gap-1.5">
           <Button size="sm" variant="outline" className="hidden sm:inline-flex" disabled={testing} onClick={() => void test()}>
             {testing ? <Loader2 className="animate-spin" /> : <Send />}
-            Send test event
+            {tr('settings.sendTestEvent')}
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`Actions for ${w.url}`}>
+              <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={tr('settings.actionsFor', { v0: w.url })}>
                 <Ellipsis />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuItem onSelect={onEdit}>Edit</DropdownMenuItem>
+              <DropdownMenuItem onSelect={onEdit}>{tr('settings.edit')}</DropdownMenuItem>
               <DropdownMenuItem className="sm:hidden" disabled={testing} onSelect={() => void test()}>
-                Send test event
+                {tr('settings.sendTestEvent')}
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => navigator.clipboard?.writeText(w.url)}>Copy URL</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => copyText(w.url, tr)}>{tr('settings.copyUrl')}</DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onSelect={onDelete}>
-                Delete
+                {tr('settings.delete')}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -210,8 +215,8 @@ function WebhookCard({ w, now, onEdit, onDelete }: { w: Webhook; now: number; on
             <LastDelivery last={w.last} now={now} />
           </span>
           <span className="flex shrink-0 items-center gap-1 font-medium">
-            <span className="hidden sm:inline">Recent deliveries</span>
-            <span className="sm:hidden">Deliveries</span>
+            <span className="hidden sm:inline">{tr('settings.recentDeliveries')}</span>
+            <span className="sm:hidden">{tr('settings.deliveries')}</span>
             <ChevronDown className={cn('size-3.5 transition-transform', open && 'rotate-180')} />
           </span>
         </CollapsibleTrigger>
@@ -222,21 +227,23 @@ function WebhookCard({ w, now, onEdit, onDelete }: { w: Webhook; now: number; on
 }
 
 function LastDelivery({ last, now }: { last: Webhook['last']; now: number }) {
-  if (!last) return <span className="block truncate">No deliveries yet</span>
+  const { t: tr, i18n } = useTranslation()
+  if (!last) return <span className="block truncate">{tr('settings.noDeliveriesYet')}</span>
   return (
-    <span className="flex min-w-0 items-center gap-2" title={dateTime(last.at)}>
-      <Tag tone={last.ok ? 'success' : 'error'}>{last.status ?? 'No answer'}</Tag>
+    <span className="flex min-w-0 items-center gap-2" title={dateTime(last.at, i18n.language)}>
+      <Tag tone={last.ok ? 'success' : 'error'}>{last.status ?? tr('settings.noAnswer382')}</Tag>
       <span className="min-w-0 truncate">
-        {last.type === 'test' ? 'Test event' : eventLabel(last.type)}, {ago(last.at, now)}
-        {last.error ? `: ${last.error}` : ''}
+        {last.type === 'test' ? tr('settings.testEvent') : tr('settings.hook_' + last.type.replaceAll('.', '_'), { defaultValue: eventLabel(last.type) })}, {ago(last.at, now, i18n.language)}
+        {last.error ? `: ${localizeError(last.error, i18n.language)}` : ''}
       </span>
     </span>
   )
 }
 
 function Deliveries({ id, now }: { id: string; now: number }) {
+  const { t: tr, i18n } = useTranslation()
   const { data, error, isPending } = useQuery(q.webhookDeliveries(id))
-  if (error) return <p className="border-t px-5 py-4 text-sm text-error">The deliveries couldn't be read: {(error as Error).message}</p>
+  if (error) return <p className="border-t px-5 py-4 text-sm text-error">{tr('settings.theDeliveriesCouldnTBeRead')} {localizeError((error as Error).message, i18n.language)}</p>
   if (isPending || !data) {
     return (
       <div className="flex flex-col gap-2 border-t px-5 py-4">
@@ -245,31 +252,31 @@ function Deliveries({ id, now }: { id: string; now: number }) {
       </div>
     )
   }
-  if (!data.deliveries.length) return <p className="border-t px-5 py-4 text-sm text-muted-foreground">Nothing delivered in the last 30 days.</p>
+  if (!data.deliveries.length) return <p className="border-t px-5 py-4 text-sm text-muted-foreground">{tr('settings.nothingDeliveredInTheLastDays')}</p>
   return (
     <div className="overflow-x-auto border-t">
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b text-left text-xs text-muted-foreground">
-            <th className="py-2.5 pr-3 pl-5 font-medium">When</th>
-            <th className="px-3 py-2.5 font-medium">Event</th>
-            <th className="px-3 py-2.5 font-medium">Answer</th>
-            <th className="px-3 py-2.5 text-right font-medium">Took</th>
-            <th className="py-2.5 pr-5 pl-3 text-right font-medium">Try</th>
+            <th className="py-2.5 pr-3 pl-5 font-medium">{tr('settings.when')}</th>
+            <th className="px-3 py-2.5 font-medium">{tr('settings.event')}</th>
+            <th className="px-3 py-2.5 font-medium">{tr('settings.answer')}</th>
+            <th className="px-3 py-2.5 text-right font-medium">{tr('settings.took')}</th>
+            <th className="py-2.5 pr-5 pl-3 text-right font-medium">{tr('settings.try')}</th>
           </tr>
         </thead>
         <tbody>
           {data.deliveries.map((d: WebhookDelivery) => (
             <tr key={d.id} className="border-b align-top last:border-0">
-              <td className="py-2.5 pr-3 pl-5 text-xs whitespace-nowrap text-muted-foreground" title={dateTime(d.at)}>
-                {ago(d.at, now)}
+              <td className="py-2.5 pr-3 pl-5 text-xs whitespace-nowrap text-muted-foreground" title={dateTime(d.at, i18n.language)}>
+                {ago(d.at, now, i18n.language)}
               </td>
               <td className="px-3 py-2.5">
-                <span className="whitespace-nowrap">{d.type === 'test' ? 'Test event' : eventLabel(d.type)}</span>
-                {d.error && <span className="mt-0.5 block text-xs text-error">{d.error}</span>}
+                <span className="whitespace-nowrap">{d.type === 'test' ? tr('settings.testEvent') : tr('settings.hook_' + d.type.replaceAll('.', '_'), { defaultValue: eventLabel(d.type) })}</span>
+                {d.error && <span className="mt-0.5 block text-xs text-error">{localizeError(d.error, i18n.language)}</span>}
               </td>
               <td className="px-3 py-2.5">
-                <Tag tone={d.ok ? 'success' : 'error'}>{d.status ?? 'No answer'}</Tag>
+                <Tag tone={d.ok ? 'success' : 'error'}>{d.status ?? tr('settings.noAnswer382')}</Tag>
               </td>
               <td className="tnum px-3 py-2.5 text-right text-xs whitespace-nowrap text-muted-foreground">{ms(d.ms)}</td>
               <td className="tnum py-2.5 pr-5 pl-3 text-right text-xs text-muted-foreground">{d.attempt}</td>
@@ -284,6 +291,7 @@ function Deliveries({ id, now }: { id: string; now: number }) {
 /* ── add or edit ─────────────────────────────────────────────── */
 
 function WebhookDialog({ webhook, projects, onClose, onMade }: { webhook: Webhook | null; projects: string[]; onClose: () => void; onMade: (url: string, secret: string) => void }) {
+  const { t: tr, i18n } = useTranslation()
   const client = useQueryClient()
   const [url, setUrl] = useState(webhook?.url ?? '')
   const [events, setEvents] = useState<string[]>(webhook?.events ?? ['deployment.succeeded', 'deployment.error'])
@@ -295,7 +303,7 @@ function WebhookDialog({ webhook, projects, onClose, onMade }: { webhook: Webhoo
   const title = useProjectTitles()
 
   const typed = url.trim()
-  const problem = typed ? webhookUrlProblem(typed) : 'The endpoint’s address'
+  const problem = typed ? webhookUrlProblem(typed) : tr('settings.theEndpointSAddress')
   const ready = !problem && events.length > 0 && (scope === 'all' || chosen.length > 0)
   // A project is found by either name: the one it's shown by, or its id, which the webhook keeps.
   const shown = useMemo(() => {
@@ -311,7 +319,7 @@ function WebhookDialog({ webhook, projects, onClose, onMade }: { webhook: Webhoo
     try {
       if (webhook) {
         await updateWebhook({ data: { id: webhook.id, ...input } })
-        toast.success('Webhook saved', { description: 'Its secret stays the same.' })
+        toast.success(tr('settings.webhookSaved'), { description: tr('settings.itsSecretStaysTheSame') })
         onClose()
       } else {
         const r = await createWebhook({ data: input })
@@ -319,7 +327,7 @@ function WebhookDialog({ webhook, projects, onClose, onMade }: { webhook: Webhoo
       }
       await client.invalidateQueries({ queryKey: ['webhooks'] })
     } catch (e) {
-      toast.error(webhook ? 'Not saved' : 'No webhook added', { description: (e as Error).message, duration: 15_000 })
+      toast.error(webhook ? tr('settings.notSaved') : tr('settings.noWebhookAdded'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
     } finally {
       setBusy(false)
     }
@@ -329,8 +337,8 @@ function WebhookDialog({ webhook, projects, onClose, onMade }: { webhook: Webhoo
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent className="sm:max-w-xl" showCloseButton={!busy}>
         <DialogHeader>
-          <DialogTitle>{webhook ? 'Edit webhook' : 'Add a webhook'}</DialogTitle>
-          <DialogDescription>{webhook ? 'Change where it goes and what it gets. Its signing secret stays the same.' : 'Each delivery is a POST, signed with a secret you get once this is added.'}</DialogDescription>
+          <DialogTitle>{webhook ? tr('settings.editWebhook') : tr('settings.addAWebhook')}</DialogTitle>
+          <DialogDescription>{webhook ? tr('settings.changeWhereItGoesAndWhat') : tr('settings.eachDeliveryIsAPostSigned')}</DialogDescription>
         </DialogHeader>
         <form
           onSubmit={(e) => {
@@ -341,7 +349,7 @@ function WebhookDialog({ webhook, projects, onClose, onMade }: { webhook: Webhoo
         >
           <FieldGroup className="scroll-thin -mx-6 max-h-[calc(100dvh-15rem)] gap-5 overflow-y-auto px-6 py-1">
             <Field>
-              <FieldLabel htmlFor="webhook-url">Endpoint URL</FieldLabel>
+              <FieldLabel htmlFor="webhook-url">{tr('settings.endpointUrl')}</FieldLabel>
               <Input
                 id="webhook-url"
                 value={url}
@@ -354,20 +362,20 @@ function WebhookDialog({ webhook, projects, onClose, onMade }: { webhook: Webhoo
                 aria-invalid={touched && !!problem}
                 autoFocus={!webhook}
               />
-              {touched && problem && <FieldDescription className="text-xs text-error">{problem}</FieldDescription>}
+              {touched && problem && <FieldDescription className="text-xs text-error">{localizeError(problem, i18n.language)}</FieldDescription>}
             </Field>
 
             <Field>
-              <FieldLabel>Events</FieldLabel>
+              <FieldLabel>{tr('settings.events')}</FieldLabel>
               {WEBHOOK_GROUPS.filter((g) => eventsAt(onServer).some((e) => e.group === g.group)).map(({ group, label }) => (
                 <div key={group}>
-                  <p className="mb-1.5 text-xs text-muted-foreground">{group === 'Install' ? say(label, 'The server (no project: sent to every webhook that asks)') : label}</p>
+                  <p className="mb-1.5 text-xs text-muted-foreground">{group === 'Install' && onServer ? tr('settings.theServerNoProjectSentTo') : tr('settings.hook_' + group, { defaultValue: label })}</p>
                   <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
                     {eventsAt(onServer).filter((e) => e.group === group).map((e) => (
                       <label key={e.value} className="flex min-w-0 items-start gap-2.5 text-sm">
                         <Checkbox className="mt-0.5" checked={events.includes(e.value)} onCheckedChange={(on) => setEvents((list) => toggle(list, e.value, on === true))} />
                         <span className="min-w-0">
-                          <span className="block">{e.label}</span>
+                          <span className="block">{tr('settings.hook_' + e.value.replaceAll('.', '_'), { defaultValue: e.label })}</span>
                           <span className="block font-mono text-xs break-all text-subtle">{e.value}</span>
                         </span>
                       </label>
@@ -375,19 +383,19 @@ function WebhookDialog({ webhook, projects, onClose, onMade }: { webhook: Webhoo
                   </div>
                 </div>
               ))}
-              {touched && !events.length && <FieldDescription className="text-xs text-error">Choose at least one event.</FieldDescription>}
+              {touched && !events.length && <FieldDescription className="text-xs text-error">{tr('settings.chooseAtLeastOneEvent')}</FieldDescription>}
             </Field>
 
             <Field>
-              <FieldLabel>Projects</FieldLabel>
+              <FieldLabel>{tr('settings.projects404')}</FieldLabel>
               <RadioGroup value={scope} onValueChange={(v) => setScope(v as 'all' | 'some')} className="gap-2">
                 <label className="flex items-center gap-2.5 text-sm">
                   <RadioGroupItem value="all" />
-                  All projects, those made later too
+                  {tr('settings.allProjectsThoseMadeLaterToo')}
                 </label>
                 <label className="flex items-center gap-2.5 text-sm">
                   <RadioGroupItem value="some" />
-                  Only the projects chosen
+                  {tr('settings.onlyTheProjectsChosen')}
                 </label>
               </RadioGroup>
               {scope === 'some' && (
@@ -396,7 +404,7 @@ function WebhookDialog({ webhook, projects, onClose, onMade }: { webhook: Webhoo
                     <InputGroupAddon>
                       <Search />
                     </InputGroupAddon>
-                    <InputGroupInput value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Find a project" aria-label="Find a project" autoComplete="off" />
+                    <InputGroupInput value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={tr('settings.findAProject')} aria-label={tr('settings.findAProject')} autoComplete="off" />
                   </InputGroup>
                   <div className="scroll-thin grid max-h-44 gap-x-4 gap-y-2 overflow-y-auto p-3 sm:grid-cols-2">
                     {shown.map((p) => (
@@ -405,22 +413,22 @@ function WebhookDialog({ webhook, projects, onClose, onMade }: { webhook: Webhoo
                         <span className="truncate">{title(p)}</span>
                       </label>
                     ))}
-                    {!shown.length && <p className="text-sm text-muted-foreground">No project matches.</p>}
+                    {!shown.length && <p className="text-sm text-muted-foreground">{tr('settings.noProjectMatches')}</p>}
                   </div>
                 </div>
               )}
-              {scope === 'some' && <FieldDescription className="text-xs">{chosen.length ? `${chosen.length} chosen.` : 'Choose at least one.'}</FieldDescription>}
+              {scope === 'some' && <FieldDescription className="text-xs">{chosen.length ? tr('settings.chosen', { v0: chosen.length }) : tr('settings.chooseAtLeastOne')}</FieldDescription>}
             </Field>
 
             {!webhook && <Verification />}
           </FieldGroup>
           <DialogFooter className="mt-5">
             <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
-              Cancel
+              {tr('settings.cancel')}
             </Button>
             <Button type="submit" disabled={busy || (touched && !ready)}>
               {busy && <Loader2 className="animate-spin" />}
-              {webhook ? 'Save' : 'Add webhook'}
+              {webhook ? tr('settings.save') : tr('settings.addWebhook')}
             </Button>
           </DialogFooter>
         </form>
@@ -431,23 +439,24 @@ function WebhookDialog({ webhook, projects, onClose, onMade }: { webhook: Webhoo
 
 /** How an endpoint checks that a delivery is the install's. */
 function Verification() {
+  const { t: tr } = useTranslation()
   const [open, setOpen] = useState(false)
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="rounded-xl border">
       <CollapsibleTrigger className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-medium">
-        How to check a delivery
+        {tr('settings.howToCheckADelivery')}
         <ChevronDown className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-180')} />
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="flex flex-col gap-3 border-t px-4 py-3 text-sm text-muted-foreground">
           <ul className="flex list-disc flex-col gap-1.5 pl-4">
             <li>
-              Each POST carries <code className="font-mono text-xs text-foreground">x-forkrail-signature</code>: the HMAC-SHA1 of the raw body with your secret, in hex. Compare it in constant time before you trust the body.
+              {tr('settings.eachPostCarries')} <code className="font-mono text-xs text-foreground">x-forkrail-signature</code>{tr('settings.theHmacShaOfTheRaw')}
             </li>
             <li>
-              The body is JSON: <code className="font-mono text-xs text-foreground">{'{"id", "type", "createdAt", "payload", "region"}'}</code>.
+              {tr('settings.theBodyIsJson')} <code className="font-mono text-xs text-foreground">{'{"id", "type", "createdAt", "payload", "region"}'}</code>.
             </li>
-            <li>Answer with any 2xx within 30 seconds. Anything else is tried again, with growing waits, for 24 hours.</li>
+            <li>{tr('settings.answerWithAnyXxWithinSeconds')}</li>
           </ul>
           <pre className="scroll-thin overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs leading-relaxed text-foreground">{VERIFY_SNIPPET}</pre>
         </div>

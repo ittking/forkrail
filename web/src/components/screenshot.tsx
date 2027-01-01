@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next'
+import { localizeError } from '#/i18n/errors'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useRouterState } from '@tanstack/react-router'
 import { AppWindow, Camera, Copy, Download, GalleryVertical, Pipette, RotateCcw } from 'lucide-react'
@@ -300,52 +302,52 @@ const FRAME: Frame = {
 }
 
 /** A straight gradient, with lines drawn over it or not. */
-type Gradient = { key: string; label: string; stops: string[]; lines?: 'contours' | 'grid'; ink?: string }
+type Gradient = { key: string; stops: string[]; lines?: 'contours' | 'grid'; ink?: string }
 /** Soft blobs of colour on a base: x and y from 0 to 1. */
-type Mesh = { key: string; label: string; base: string; blobs: [number, number, string][] }
+type Mesh = { key: string; base: string; blobs: [number, number, string][] }
 
 const GRADIENTS: Gradient[] = [
-  { key: 'terrain', label: 'Terrain', stops: ['#0b281e', '#123b2c', '#1d5a3e'], lines: 'contours', ink: 'rgba(198, 242, 78, 0.16)' },
-  { key: 'forest', label: 'Forest', stops: ['#c6f24e', '#2f8f5b', '#0b281e'] },
-  { key: 'lime', label: 'Lime', stops: ['#eaf99c', '#bde55a', '#82c23c'] },
-  { key: 'lagoon', label: 'Lagoon', stops: ['#e3fc9a', '#56d6a6', '#0f8c7e'] },
-  { key: 'ocean', label: 'Ocean', stops: ['#0d2a38', '#0f5d77', '#38a3b6'] },
-  { key: 'dusk', label: 'Dusk', stops: ['#2a1c38', '#7a2e52', '#f08a4b'] },
-  { key: 'sunset', label: 'Sunset', stops: ['#ffd27a', '#ff8a5b', '#e8466b'] },
-  { key: 'ember', label: 'Ember', stops: ['#ffb36b', '#f2683c', '#c3341e'] },
-  { key: 'citrus', label: 'Citrus', stops: ['#fff6b7', '#f6d365', '#fda085'] },
-  { key: 'peach', label: 'Peach', stops: ['#ffeedd', '#ffc3a0', '#ff9a8b'] },
-  { key: 'clay', label: 'Clay', stops: ['#f8dccd', '#e8a68d', '#c4705a'] },
-  { key: 'sand', label: 'Sand', stops: ['#f7f0e2', '#e9d9b9', '#d2b789'] },
-  { key: 'paper', label: 'Paper', stops: ['#fbfbf8', '#efefe9'], lines: 'grid', ink: 'rgba(0, 0, 0, 0.06)' },
-  { key: 'steel', label: 'Steel', stops: ['#eef0f2', '#aab3bc', '#5d6873'] },
-  { key: 'graphite', label: 'Graphite', stops: ['#3c3f43', '#1e2023', '#121315'], lines: 'grid', ink: 'rgba(255, 255, 255, 0.05)' },
-  { key: 'night', label: 'Night', stops: ['#0c0d0e', '#0c0d0e'] },
+  { key: 'terrain', stops: ['#0b281e', '#123b2c', '#1d5a3e'], lines: 'contours', ink: 'rgba(198, 242, 78, 0.16)' },
+  { key: 'forest', stops: ['#c6f24e', '#2f8f5b', '#0b281e'] },
+  { key: 'lime', stops: ['#eaf99c', '#bde55a', '#82c23c'] },
+  { key: 'lagoon', stops: ['#e3fc9a', '#56d6a6', '#0f8c7e'] },
+  { key: 'ocean', stops: ['#0d2a38', '#0f5d77', '#38a3b6'] },
+  { key: 'dusk', stops: ['#2a1c38', '#7a2e52', '#f08a4b'] },
+  { key: 'sunset', stops: ['#ffd27a', '#ff8a5b', '#e8466b'] },
+  { key: 'ember', stops: ['#ffb36b', '#f2683c', '#c3341e'] },
+  { key: 'citrus', stops: ['#fff6b7', '#f6d365', '#fda085'] },
+  { key: 'peach', stops: ['#ffeedd', '#ffc3a0', '#ff9a8b'] },
+  { key: 'clay', stops: ['#f8dccd', '#e8a68d', '#c4705a'] },
+  { key: 'sand', stops: ['#f7f0e2', '#e9d9b9', '#d2b789'] },
+  { key: 'paper', stops: ['#fbfbf8', '#efefe9'], lines: 'grid', ink: 'rgba(0, 0, 0, 0.06)' },
+  { key: 'steel', stops: ['#eef0f2', '#aab3bc', '#5d6873'] },
+  { key: 'graphite', stops: ['#3c3f43', '#1e2023', '#121315'], lines: 'grid', ink: 'rgba(255, 255, 255, 0.05)' },
+  { key: 'night', stops: ['#0c0d0e', '#0c0d0e'] },
 ]
 
 const MESHES: Mesh[] = [
-  { key: 'mesh-pine', label: 'Pine', base: '#0e3326', blobs: [[0.08, 0.1, '#c6f24e'], [0.92, 0.18, '#2fb38a'], [0.2, 0.95, '#145c43'], [0.88, 0.9, '#7fd36b']] },
-  { key: 'mesh-aurora', label: 'Aurora', base: '#08161b', blobs: [[0.1, 0.2, '#3ee6a8'], [0.62, 0.04, '#4fa8ff'], [0.96, 0.62, '#c77dff'], [0.3, 0.98, '#1d6a4a']] },
-  { key: 'mesh-sea', label: 'Sea', base: '#cdeff0', blobs: [[0.1, 0.1, '#8be0d2'], [0.9, 0.12, '#a8c8ff'], [0.12, 0.9, '#d9f99d'], [0.9, 0.9, '#5fc3e4']] },
-  { key: 'mesh-candy', label: 'Candy', base: '#ffd1e8', blobs: [[0.1, 0.15, '#ff9ecb'], [0.9, 0.1, '#ffd86b'], [0.15, 0.9, '#ff8f6b'], [0.85, 0.85, '#b7f3a8']] },
-  { key: 'mesh-peach', label: 'Peach', base: '#ffd9c2', blobs: [[0.05, 0.1, '#ffb199'], [0.95, 0.05, '#ffe29f'], [0.1, 0.95, '#ff8fa3'], [0.9, 0.9, '#ffc78f']] },
-  { key: 'mesh-ember', label: 'Ember', base: '#2a0f0a', blobs: [[0.15, 0.1, '#ff7a3d'], [0.9, 0.2, '#c3341e'], [0.1, 0.9, '#ffb36b'], [0.85, 0.92, '#7a1d12']] },
-  { key: 'mesh-dune', label: 'Dune', base: '#f3e6cf', blobs: [[0.1, 0.1, '#fff4dc'], [0.9, 0.1, '#e9c79b'], [0.1, 0.9, '#d8b27e'], [0.9, 0.9, '#f6dcb5']] },
-  { key: 'mesh-night', label: 'Night', base: '#0b0c0e', blobs: [[0.1, 0.1, '#23343b'], [0.9, 0.2, '#33243b'], [0.2, 0.9, '#163325'], [0.9, 0.9, '#3a2f1d']] },
+  { key: 'mesh-pine', base: '#0e3326', blobs: [[0.08, 0.1, '#c6f24e'], [0.92, 0.18, '#2fb38a'], [0.2, 0.95, '#145c43'], [0.88, 0.9, '#7fd36b']] },
+  { key: 'mesh-aurora', base: '#08161b', blobs: [[0.1, 0.2, '#3ee6a8'], [0.62, 0.04, '#4fa8ff'], [0.96, 0.62, '#c77dff'], [0.3, 0.98, '#1d6a4a']] },
+  { key: 'mesh-sea', base: '#cdeff0', blobs: [[0.1, 0.1, '#8be0d2'], [0.9, 0.12, '#a8c8ff'], [0.12, 0.9, '#d9f99d'], [0.9, 0.9, '#5fc3e4']] },
+  { key: 'mesh-candy', base: '#ffd1e8', blobs: [[0.1, 0.15, '#ff9ecb'], [0.9, 0.1, '#ffd86b'], [0.15, 0.9, '#ff8f6b'], [0.85, 0.85, '#b7f3a8']] },
+  { key: 'mesh-peach', base: '#ffd9c2', blobs: [[0.05, 0.1, '#ffb199'], [0.95, 0.05, '#ffe29f'], [0.1, 0.95, '#ff8fa3'], [0.9, 0.9, '#ffc78f']] },
+  { key: 'mesh-ember', base: '#2a0f0a', blobs: [[0.15, 0.1, '#ff7a3d'], [0.9, 0.2, '#c3341e'], [0.1, 0.9, '#ffb36b'], [0.85, 0.92, '#7a1d12']] },
+  { key: 'mesh-dune', base: '#f3e6cf', blobs: [[0.1, 0.1, '#fff4dc'], [0.9, 0.1, '#e9c79b'], [0.1, 0.9, '#d8b27e'], [0.9, 0.9, '#f6dcb5']] },
+  { key: 'mesh-night', base: '#0b0c0e', blobs: [[0.1, 0.1, '#23343b'], [0.9, 0.2, '#33243b'], [0.2, 0.9, '#163325'], [0.9, 0.9, '#3a2f1d']] },
 ]
 
 /** The colours offered for shades; any other comes from the picker. */
 const SHADE_BASES = [
-  ['#1d5a3e', 'Pine'],
-  ['#5b8f1f', 'Moss'],
-  ['#0f6e7a', 'Teal'],
-  ['#2f5f9a', 'Blue'],
-  ['#6d4a9c', 'Violet'],
-  ['#b8436d', 'Rose'],
-  ['#c3341e', 'Red'],
-  ['#d08a1e', 'Amber'],
-  ['#8a6a4a', 'Earth'],
-  ['#4b5563', 'Slate'],
+  ['#1d5a3e', 'account.screenshotShade_pine'],
+  ['#5b8f1f', 'account.screenshotShade_moss'],
+  ['#0f6e7a', 'account.screenshotShade_teal'],
+  ['#2f5f9a', 'account.screenshotShade_blue'],
+  ['#6d4a9c', 'account.screenshotShade_violet'],
+  ['#b8436d', 'account.screenshotShade_rose'],
+  ['#c3341e', 'account.screenshotShade_red'],
+  ['#d08a1e', 'account.screenshotShade_amber'],
+  ['#8a6a4a', 'account.screenshotShade_earth'],
+  ['#4b5563', 'account.screenshotShade_slate'],
 ] as const
 
 const HEX = /^#[0-9a-f]{6}$/i
@@ -370,8 +372,8 @@ function shadesOf(hex: string): string[] {
 
 /** The stops of a straight-gradient background, or null for a mesh, one colour or none. */
 function gradientOf(f: Frame): Gradient | null {
-  if (f.bg === 'blend') return { key: 'blend', label: 'Two colours', stops: [f.color, f.color2] }
-  if (f.bg === 'shade') return { key: 'shade', label: 'Shades', stops: shadesOf(f.shade) }
+  if (f.bg === 'blend') return { key: 'blend', stops: [f.color, f.color2] }
+  if (f.bg === 'shade') return { key: 'shade', stops: shadesOf(f.shade) }
   return GRADIENTS.find((x) => x.key === f.bg) ?? null
 }
 
@@ -653,6 +655,8 @@ function halved(src: HTMLCanvasElement, width: number): HTMLCanvasElement {
 
 /* the editor */
 
+class ScreenshotTooLargeError extends Error {}
+
 function Section({ title, value, children }: { title: string; value?: ReactNode; children: ReactNode }) {
   return (
     <div>
@@ -726,6 +730,7 @@ function ColourSwatch({ label, value, active, onChange, style }: { label: string
 }
 
 function Backgrounds({ f, set, tab, setTab }: { f: Frame; set: (p: Partial<Frame>) => void; tab: BgTab; setTab: (t: BgTab) => void }) {
+  const { t } = useTranslation()
   const straight = !!gradientOf(f)
   return (
     <div className="flex flex-col gap-3">
@@ -733,33 +738,33 @@ function Backgrounds({ f, set, tab, setTab }: { f: Frame; set: (p: Partial<Frame
         value={tab}
         onChange={setTab}
         options={[
-          ['gradients', 'Gradients'],
-          ['mesh', 'Mesh'],
-          ['shades', 'Shades'],
-          ['own', 'Custom'],
+          ['gradients', t('account.screenshotGradients')],
+          ['mesh', t('account.screenshotMesh')],
+          ['shades', t('account.screenshotShades')],
+          ['own', t('account.screenshotCustom')],
         ]}
       />
       {tab === 'gradients' && (
         <div className="flex flex-wrap gap-2">
           {GRADIENTS.map((b) => (
-            <Swatch key={b.key} label={b.label} active={f.bg === b.key} onClick={() => set({ bg: b.key })} style={{ background: cssLinear(b.stops, 135) }} />
+            <Swatch key={b.key} label={t(`account.screenshotSwatch_${b.key}`)} active={f.bg === b.key} onClick={() => set({ bg: b.key })} style={{ background: cssLinear(b.stops, 135) }} />
           ))}
         </div>
       )}
       {tab === 'mesh' && (
         <div className="flex flex-wrap gap-2">
           {MESHES.map((m) => (
-            <Swatch key={m.key} label={`${m.label} mesh`} active={f.bg === m.key} onClick={() => set({ bg: m.key })} style={{ background: cssMesh(m) }} />
+            <Swatch key={m.key} label={t(`account.screenshotSwatch_${m.key}`)} active={f.bg === m.key} onClick={() => set({ bg: m.key })} style={{ background: cssMesh(m) }} />
           ))}
         </div>
       )}
       {tab === 'shades' && (
         <div className="flex flex-wrap gap-2">
-          {SHADE_BASES.map(([hex, label]) => (
-            <Swatch key={hex} label={`${label} shades`} active={f.bg === 'shade' && f.shade.toLowerCase() === hex} onClick={() => set({ bg: 'shade', shade: hex })} style={{ background: cssLinear(shadesOf(hex), 135) }} />
+          {SHADE_BASES.map(([hex, labelKey]) => (
+            <Swatch key={hex} label={t(labelKey)} active={f.bg === 'shade' && f.shade.toLowerCase() === hex} onClick={() => set({ bg: 'shade', shade: hex })} style={{ background: cssLinear(shadesOf(hex), 135) }} />
           ))}
           <ColourSwatch
-            label="Shades of any colour"
+            label={t('account.screenshotShadesAny')}
             value={f.shade}
             active={f.bg === 'shade' && !SHADE_BASES.some(([hex]) => hex === f.shade.toLowerCase())}
             onChange={(shade) => set({ bg: 'shade', shade })}
@@ -770,28 +775,28 @@ function Backgrounds({ f, set, tab, setTab }: { f: Frame; set: (p: Partial<Frame
       {tab === 'own' && (
         <div className="flex flex-col gap-2.5">
           <div className="flex items-center gap-2">
-            <span className="w-24 text-xs text-muted-foreground">One colour</span>
-            <ColourSwatch label="One colour" value={f.color} active={f.bg === 'color'} onChange={(color) => set({ bg: 'color', color })} />
+            <span className="w-24 text-xs text-muted-foreground">{t('account.screenshotOneColour')}</span>
+            <ColourSwatch label={t('account.screenshotOneColour')} value={f.color} active={f.bg === 'color'} onChange={(color) => set({ bg: 'color', color })} />
           </div>
           <div className="flex items-center gap-2">
-            <span className="w-24 text-xs text-muted-foreground">Two colours</span>
-            <ColourSwatch label="First colour" value={f.color} active={f.bg === 'blend'} onChange={(color) => set({ bg: 'blend', color })} />
-            <ColourSwatch label="Second colour" value={f.color2} active={f.bg === 'blend'} onChange={(color2) => set({ bg: 'blend', color2 })} />
-            <Swatch label="Two colours" active={f.bg === 'blend'} onClick={() => set({ bg: 'blend' })} style={{ background: cssLinear([f.color, f.color2], f.angle), width: 56 }} />
+            <span className="w-24 text-xs text-muted-foreground">{t('account.screenshotTwoColours')}</span>
+            <ColourSwatch label={t('account.screenshotFirstColour')} value={f.color} active={f.bg === 'blend'} onChange={(color) => set({ bg: 'blend', color })} />
+            <ColourSwatch label={t('account.screenshotSecondColour')} value={f.color2} active={f.bg === 'blend'} onChange={(color2) => set({ bg: 'blend', color2 })} />
+            <Swatch label={t('account.screenshotTwoColours')} active={f.bg === 'blend'} onClick={() => set({ bg: 'blend' })} style={{ background: cssLinear([f.color, f.color2], f.angle), width: 56 }} />
           </div>
           <div className="flex items-center gap-2">
-            <span className="w-24 text-xs text-muted-foreground">None</span>
-            <Swatch label="None" active={f.bg === 'none'} onClick={() => set({ bg: 'none' })} style={{ background: CHECKER }} />
+            <span className="w-24 text-xs text-muted-foreground">{t('account.screenshotNone')}</span>
+            <Swatch label={t('account.screenshotNone')} active={f.bg === 'none'} onClick={() => set({ bg: 'none' })} style={{ background: CHECKER }} />
           </div>
         </div>
       )}
       {straight && (
         <div>
           <div className="mb-1.5 flex items-center justify-between">
-            <span className="text-xs text-muted-foreground">Angle</span>
+            <span className="text-xs text-muted-foreground">{t('account.screenshotAngle')}</span>
             <span className="font-mono text-xs tabular-nums">{f.angle}°</span>
           </div>
-          <Slider label="Gradient angle" value={f.angle} min={0} max={360} step={15} onChange={(angle) => set({ angle })} />
+          <Slider label={t('account.screenshotGradientAngle')} value={f.angle} min={0} max={360} step={15} onChange={(angle) => set({ angle })} />
         </div>
       )}
     </div>
@@ -799,6 +804,7 @@ function Backgrounds({ f, set, tab, setTab }: { f: Frame; set: (p: Partial<Frame
 }
 
 function Editor({ shot, onClose, onRetake }: { shot: Shot; onClose: () => void; onRetake: (kind: ShotKind) => void }) {
+  const { t, i18n } = useTranslation()
   const [f, setF] = useFrame()
   const [title, setTitle] = useState(shot.title)
   const [working, setWorking] = useState<'copy' | 'save' | null>(null)
@@ -849,8 +855,13 @@ function Editor({ shot, onClose, onRetake }: { shot: Shot; onClose: () => void; 
     new Promise<Blob>((resolve, reject) => {
       const c = document.createElement('canvas')
       render(c, shot, f, title, outK)
-      c.toBlob((b) => (b ? resolve(b) : reject(new Error('The picture is too big for this browser. Try 1× or the visible area.'))), 'image/png')
+      c.toBlob((b) => (b ? resolve(b) : reject(new ScreenshotTooLargeError())), 'image/png')
     })
+
+  const errorDescription = (error: unknown) =>
+    error instanceof ScreenshotTooLargeError
+      ? t('account.screenshotTooLarge')
+      : error instanceof Error ? localizeError(error.message, i18n.language) : undefined
 
   const save = async () => {
     setWorking('save')
@@ -862,7 +873,7 @@ function Editor({ shot, onClose, onRetake }: { shot: Shot; onClose: () => void; 
       a.click()
       setTimeout(() => URL.revokeObjectURL(url), 10_000)
     } catch (e) {
-      toast.error('Couldn’t save the screenshot', { description: e instanceof Error ? e.message : undefined })
+      toast.error(t('account.screenshotSaveError'), { description: errorDescription(e) })
     } finally {
       setWorking(null)
     }
@@ -870,16 +881,16 @@ function Editor({ shot, onClose, onRetake }: { shot: Shot; onClose: () => void; 
 
   const copy = async () => {
     if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
-      toast.error('This browser can’t copy pictures', { description: 'Download it instead.' })
+      toast.error(t('account.screenshotCopyUnsupported'), { description: t('account.screenshotDownloadInstead') })
       return
     }
     setWorking('copy')
     try {
       // The picture is handed over as a promise, so Safari keeps the click as the reason.
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': picture() })])
-      toast.success('Screenshot copied')
+      toast.success(t('account.screenshotCopied'))
     } catch (e) {
-      toast.error('Couldn’t copy the screenshot', { description: e instanceof Error ? e.message : undefined })
+      toast.error(t('account.screenshotCopyError'), { description: errorDescription(e) })
     } finally {
       setWorking(null)
     }
@@ -889,8 +900,8 @@ function Editor({ shot, onClose, onRetake }: { shot: Shot; onClose: () => void; 
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent data-capture-ignore="" className="flex h-[calc(100svh-2rem)] max-h-[1100px] w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(1760px,calc(100%-2rem))]" style={{ borderRadius: 8 }}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-5 py-3 pr-14">
-          <DialogTitle className="text-base">Screenshot</DialogTitle>
-          <DialogDescription className="sr-only">Frame the screenshot, then copy or download it.</DialogDescription>
+          <DialogTitle className="text-base">{t('account.screenshot')}</DialogTitle>
+          <DialogDescription className="sr-only">{t('account.screenshotEditorHelp')}</DialogDescription>
           <span className="font-mono text-xs text-muted-foreground tabular-nums">
             {Math.round(W * outK)} × {Math.round(H * outK)} px
           </span>
@@ -899,7 +910,7 @@ function Editor({ shot, onClose, onRetake }: { shot: Shot; onClose: () => void; 
               value={actual ? 'actual' : 'fit'}
               onChange={(z) => setActual(z === 'actual')}
               options={[
-                ['fit', 'Fit'],
+                ['fit', t('account.screenshotFit')],
                 ['actual', '100%'],
               ]}
             />
@@ -910,87 +921,87 @@ function Editor({ shot, onClose, onRetake }: { shot: Shot; onClose: () => void; 
             <canvas ref={setPreview} className="m-auto block shrink-0" style={{ background: f.bg === 'none' ? CHECKER : undefined }} />
           </div>
           <div className="flex min-h-0 flex-col gap-5 overflow-y-auto border-t p-5 md:border-t-0 md:border-l">
-            <Section title="Capture">
+            <Section title={t('account.screenshotCapture')}>
               <Choice
                 value={shot.kind}
                 onChange={(k) => k !== shot.kind && onRetake(k)}
                 options={[
-                  ['visible', <><AppWindow className="size-3.5" /> What&apos;s visible</>],
-                  ['full', <><GalleryVertical className="size-3.5" /> Full page</>],
+                  ['visible', <><AppWindow className="size-3.5" /> {t('account.screenshotVisible')}</>],
+                  ['full', <><GalleryVertical className="size-3.5" /> {t('account.screenshotFull')}</>],
                 ]}
               />
             </Section>
-            <Section title="Background">
+            <Section title={t('account.screenshotBackground')}>
               <Backgrounds f={f} set={set} tab={tab} setTab={setTab} />
             </Section>
-            <Section title="Padding" value={`${f.pad}px`}>
-              <Slider label="Padding" value={f.pad} min={0} max={160} step={4} onChange={(pad) => set({ pad })} />
+            <Section title={t('account.screenshotPadding')} value={`${f.pad}px`}>
+              <Slider label={t('account.screenshotPadding')} value={f.pad} min={0} max={160} step={4} onChange={(pad) => set({ pad })} />
             </Section>
-            <Section title="Corners" value={`${f.radius}px`}>
-              <Slider label="Corners" value={f.radius} min={0} max={40} onChange={(radius) => set({ radius })} />
+            <Section title={t('account.screenshotCorners')} value={`${f.radius}px`}>
+              <Slider label={t('account.screenshotCorners')} value={f.radius} min={0} max={40} onChange={(radius) => set({ radius })} />
             </Section>
-            <Section title="Border" value={f.border === 'none' ? undefined : `${f.borderWidth}px`}>
+            <Section title={t('account.screenshotBorder')} value={f.border === 'none' ? undefined : `${f.borderWidth}px`}>
               <div className="flex flex-col gap-2.5">
                 <div className="flex items-center gap-2">
                   <Choice
                     value={f.border}
                     onChange={(border) => set({ border })}
                     options={[
-                      ['none', 'None'],
-                      ['light', 'Light'],
-                      ['dark', 'Dark'],
-                      ['color', 'Colour'],
+                      ['none', t('account.screenshotNone')],
+                      ['light', t('common.light')],
+                      ['dark', t('common.dark')],
+                      ['color', t('account.screenshotColour')],
                     ]}
                   />
                   {f.border === 'color' && (
                     <span className="relative size-6 shrink-0 border" style={{ borderRadius: 4, background: f.borderColor }}>
-                      <input type="color" aria-label="Border colour" value={f.borderColor} onChange={(e) => set({ borderColor: e.target.value })} className="absolute inset-0 size-full cursor-pointer opacity-0" />
+                      <input type="color" aria-label={t('account.screenshotBorderColour')} value={f.borderColor} onChange={(e) => set({ borderColor: e.target.value })} className="absolute inset-0 size-full cursor-pointer opacity-0" />
                     </span>
                   )}
                 </div>
-                {f.border !== 'none' && <Slider label="Border width" value={f.borderWidth} min={1} max={12} onChange={(borderWidth) => set({ borderWidth })} />}
+                {f.border !== 'none' && <Slider label={t('account.screenshotBorderWidth')} value={f.borderWidth} min={1} max={12} onChange={(borderWidth) => set({ borderWidth })} />}
               </div>
             </Section>
-            <Section title="Shadow">
+            <Section title={t('account.screenshotShadow')}>
               <Choice
                 value={f.shadow}
                 onChange={(shadow) => set({ shadow })}
                 options={[
-                  ['none', 'None'],
-                  ['soft', 'Soft'],
-                  ['strong', 'Strong'],
+                  ['none', t('account.screenshotNone')],
+                  ['soft', t('account.screenshotShadowSoft')],
+                  ['strong', t('account.screenshotShadowStrong')],
                 ]}
               />
             </Section>
-            <Section title="Window bar">
+            <Section title={t('account.screenshotWindowBar')}>
               <div className="flex flex-col gap-2.5">
                 <Choice
                   value={f.window}
                   onChange={(window) => set({ window })}
                   options={[
-                    ['none', 'None'],
-                    ['light', 'Light'],
-                    ['dark', 'Dark'],
+                    ['none', t('account.screenshotNone')],
+                    ['light', t('common.light')],
+                    ['dark', t('common.dark')],
                   ]}
                 />
                 {f.window !== 'none' && (
                   <input
-                    aria-label="Window title"
+                    aria-label={t('account.screenshotWindowTitle')}
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    placeholder="Title"
+                    placeholder={t('account.screenshotTitlePlaceholder')}
                     className="h-8 w-full border bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring"
                     style={{ borderRadius: 4 }}
                   />
                 )}
               </div>
             </Section>
-            <Section title="Shape">
+            <Section title={t('account.screenshotShape')}>
               <Choice
                 value={f.ratio}
                 onChange={(ratio) => set({ ratio })}
                 options={[
-                  ['auto', 'Fit'],
+                  ['auto', t('account.screenshotFit')],
                   ['16:9', '16:9'],
                   ['4:3', '4:3'],
                   ['1:1', '1:1'],
@@ -998,34 +1009,34 @@ function Editor({ shot, onClose, onRetake }: { shot: Shot; onClose: () => void; 
               />
             </Section>
             {shot.scale > 1 && (
-              <Section title="Size">
+              <Section title={t('account.screenshotSize')}>
                 <Choice
                   value={f.size}
                   onChange={(size) => set({ size })}
                   options={[
-                    ['hi', `${Math.round(shot.scale * 10) / 10}× (sharpest)`],
+                    ['hi', t('account.screenshotSharpest', { scale: Math.round(shot.scale * 10) / 10 })],
                     ['lo', '1×'],
                   ]}
                 />
               </Section>
             )}
             <button type="button" onClick={() => setF({ ...FRAME, size: f.size })} className="self-start text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-              Back to the default frame
+              {t('account.screenshotResetFrame')}
             </button>
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2 border-t px-5 py-3">
           <Button variant="ghost" size="sm" onClick={() => onRetake(shot.kind)} className="mr-auto">
             <RotateCcw data-icon="inline-start" />
-            Take again
+            {t('account.screenshotRetake')}
           </Button>
           <Button variant="outline" size="sm" onClick={copy} disabled={!!working}>
             <Copy data-icon="inline-start" />
-            {working === 'copy' ? 'Copying…' : 'Copy'}
+            {working === 'copy' ? t('account.screenshotCopying') : t('account.screenshotCopy')}
           </Button>
           <Button size="sm" onClick={save} disabled={!!working}>
             <Download data-icon="inline-start" />
-            {working === 'save' ? 'Saving…' : 'Download PNG'}
+            {working === 'save' ? t('account.screenshotSaving') : t('account.screenshotDownload')}
           </Button>
         </div>
       </DialogContent>
@@ -1035,60 +1046,62 @@ function Editor({ shot, onClose, onRetake }: { shot: Shot; onClose: () => void; 
 
 /** Takes the screenshots asked for (camera, ⌘K) and holds the editor. Mounted once, in the dashboard. */
 export function ScreenshotHost() {
+  const { t, i18n } = useTranslation()
   const route = useRouterState({ select: (s) => s.matches.at(-1)?.routeId ?? '' })
   const routeRef = useRef(route)
+  const running = useRef(false)
   routeRef.current = route
   const [shot, setShot] = useState<Shot | null>(null)
 
   useEffect(() => {
-    let running = false
     const run = async (kind: ShotKind) => {
-      if (running) return
-      running = true
+      if (running.current) return
+      running.current = true
       setShot(null)
-      const id = toast.loading(kind === 'full' ? 'Taking a screenshot of the full page…' : 'Taking a screenshot…')
+      const id = toast.loading(kind === 'full' ? t('account.screenshotTakingFull') : t('account.screenshotTaking'))
       try {
         await settle()
         const s = await capture(kind, routeRef.current)
         toast.dismiss(id)
         setShot(s)
       } catch (e) {
-        toast.error('Couldn’t take the screenshot', { id, description: e instanceof Error ? e.message : undefined })
+        toast.error(t('account.screenshotTakeError'), { id, description: e instanceof Error ? localizeError(e.message, i18n.language) : undefined })
       } finally {
-        running = false
+        running.current = false
       }
     }
     const on = (e: Event) => void run((e as CustomEvent<ShotKind>).detail === 'full' ? 'full' : 'visible')
     window.addEventListener(EVENT, on)
     return () => window.removeEventListener(EVENT, on)
-  }, [])
+  }, [t, i18n.language])
 
   return shot ? <Editor shot={shot} onClose={() => setShot(null)} onRetake={takeScreenshot} /> : null
 }
 
 /** The camera in the demo tag: what's visible, or the full page. */
 export function ScreenshotButton({ className }: { className?: string }) {
+  const { t } = useTranslation()
   return (
     <DropdownMenu>
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <button type="button" aria-label="Take a screenshot" className={cn('flex h-full items-center px-1.5 text-muted-foreground transition-colors hover:text-foreground data-[state=open]:text-foreground', className)}>
+            <button type="button" aria-label={t('account.screenshotTake')} className={cn('flex h-full items-center px-1.5 text-muted-foreground transition-colors hover:text-foreground data-[state=open]:text-foreground', className)}>
               <Camera className="size-3.5" />
             </button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
-        <TooltipContent>Screenshot</TooltipContent>
+        <TooltipContent>{t('account.screenshot')}</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuLabel>Screenshot</DropdownMenuLabel>
+        <DropdownMenuLabel>{t('account.screenshot')}</DropdownMenuLabel>
         <DropdownMenuItem onSelect={() => takeScreenshot('visible')}>
           <AppWindow />
-          What&apos;s visible
+          {t('account.screenshotVisible')}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => takeScreenshot('full')}>
           <GalleryVertical />
-          Full page
+          {t('account.screenshotFull')}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

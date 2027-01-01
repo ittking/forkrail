@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 import { compact, day, hourMin } from '#/lib/format'
@@ -53,15 +54,16 @@ function columnPath(x: number, y: number, w: number, h: number, r = 3) {
   return `M${x},${y + h}V${y + rr}Q${x},${y} ${x + rr},${y}H${x + w - rr}Q${x + w},${y} ${x + w},${y + rr}V${y + h}Z`
 }
 
-export function timeLabel(t: number, bucketMs: number) {
-  if (bucketMs >= 24 * 3_600_000) return day(t)
-  if (bucketMs >= 6 * 3_600_000) return `${day(t)} ${hourMin(t)}`
+export function timeLabel(t: number, bucketMs: number, locale = 'en') {
+  if (bucketMs >= 24 * 3_600_000) return day(t, locale)
+  if (bucketMs >= 6 * 3_600_000) return `${day(t, locale)} ${hourMin(t)}`
   return hourMin(t)
 }
 
 export type Series = { key: string; label: string; color: string; dashed?: boolean }
 
 export function Legend({ series, className }: { series: Series[]; className?: string }) {
+  const { t } = useTranslation()
   return (
     <div className={cn('flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground', className)}>
       {series.map((s) => (
@@ -73,7 +75,7 @@ export function Legend({ series, className }: { series: Series[]; className?: st
           ) : (
             <span className="size-2.5 rounded-[3px]" style={{ background: s.color }} />
           )}
-          {s.label}
+          {series === TIMELINE_SERIES && s.key === 'ok' ? t('shared.success') : s.label}
         </span>
       ))}
     </div>
@@ -106,13 +108,14 @@ function TipRow({ color, label, value, dashed }: { color?: string; label: string
 /* ── sparkline ───────────────────────────────────────────────── */
 
 export function Sparkline({ values, className, label, color = 'var(--series)' }: { values: number[]; className?: string; label?: string; color?: string }) {
+  const { t } = useTranslation()
   const id = useId()
   const max = Math.max(1, ...values)
   const n = values.length
   const pts = values.map((v, i) => [(i / Math.max(1, n - 1)) * 100, 100 - (v / max) * 88 - 4] as const)
   const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(2)},${y.toFixed(2)}`).join('')
   return (
-    <svg viewBox="0 0 100 100" preserveAspectRatio="none" className={cn('h-8 w-full overflow-visible', className)} role="img" aria-label={label ?? 'Trend'}>
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" className={cn('h-8 w-full overflow-visible', className)} role="img" aria-label={label ?? t('shared.trend')}>
       <defs>
         <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
           <stop offset="0" stopColor={color} stopOpacity="0.22" />
@@ -142,6 +145,7 @@ export function StackedColumns({
   format?: (v: number) => string
   unit?: string
 }) {
+  const { t, i18n } = useTranslation()
   const [ref, width] = useWidth<HTMLDivElement>()
   const [hover, setHover] = useState<number | null>(null)
   const pad = { top: 10, right: 2, bottom: 26, left: 40 }
@@ -159,7 +163,7 @@ export function StackedColumns({
   return (
     <div ref={ref} className="relative w-full select-none" style={{ height }} onMouseLeave={() => setHover(null)}>
       {width > 0 && (
-        <svg width={width} height={height} className="block" role="img" aria-label={`${unit} over time`}>
+        <svg width={width} height={height} className="block" role="img" aria-label={t('shared.overTime', { unit })}>
           {ticks.map((t) => (
             <g key={t}>
               <line x1={pad.left} x2={width - pad.right} y1={y(t)} y2={y(t)} stroke="var(--grid)" />
@@ -190,7 +194,7 @@ export function StackedColumns({
                 <rect x={pad.left + i * band} y={pad.top} width={band} height={plotH + pad.bottom} fill="transparent" onMouseEnter={() => setHover(i)} />
                 {i % every === 0 && (
                   <text x={pad.left + i * band + band / 2} y={height - 7} textAnchor="middle" className="fill-subtle text-2xs">
-                    {timeLabel(p.t, bucketMs)}
+                    {timeLabel(p.t, bucketMs, i18n.language)}
                   </text>
                 )}
               </g>
@@ -201,13 +205,13 @@ export function StackedColumns({
       )}
       {h && hover !== null && (
         <Tooltip x={pad.left + hover * band + band / 2} y={y(totals[hover])} width={width}>
-          <p className="mb-1.5 text-xs font-medium text-foreground">{timeLabel(h.t, Math.min(bucketMs, 6 * 3_600_000))}</p>
+          <p className="mb-1.5 text-xs font-medium text-foreground">{timeLabel(h.t, Math.min(bucketMs, 6 * 3_600_000), i18n.language)}</p>
           {series.map((s, k) => (
             <TipRow key={s.key} color={s.color} label={s.label} value={format(h.values[k])} />
           ))}
           {series.length > 1 && (
             <div className="mt-1.5 border-t border-border/60 pt-1.5">
-              <TipRow label="Total" value={format(totals[hover])} />
+              <TipRow label={t('shared.total')} value={format(totals[hover])} />
             </div>
           )}
         </Tooltip>
@@ -216,7 +220,7 @@ export function StackedColumns({
         <tbody>
           {points.map((p) => (
             <tr key={p.t}>
-              <th>{timeLabel(p.t, bucketMs)}</th>
+              <th>{timeLabel(p.t, bucketMs, i18n.language)}</th>
               {p.values.map((v, k) => (
                 <td key={k}>
                   {series[k].label}: {v}
@@ -250,6 +254,7 @@ export function Lines({
   /** Fill under the first series, fading to the baseline. */
   area?: boolean
 }) {
+  const { i18n } = useTranslation()
   const [ref, width] = useWidth<HTMLDivElement>()
   const [hover, setHover] = useState<number | null>(null)
   const fill = useId()
@@ -290,7 +295,7 @@ export function Lines({
             i % every === 0 ? (
               // The last point's label ends at the plot's edge, not past it.
               <text key={p.t} x={x(i)} y={height - 7} textAnchor={i === points.length - 1 && points.length > 1 ? 'end' : 'middle'} className="fill-subtle text-2xs">
-                {timeLabel(p.t, bucketMs)}
+                {timeLabel(p.t, bucketMs, i18n.language)}
               </text>
             ) : null,
           )}
@@ -330,7 +335,7 @@ export function Lines({
       )}
       {h && hover !== null && (
         <Tooltip x={x(hover)} y={y(Math.max(...h.values))} width={width}>
-          <p className="mb-1.5 text-xs font-medium text-foreground">{timeLabel(h.t, Math.min(bucketMs, 6 * 3_600_000))}</p>
+          <p className="mb-1.5 text-xs font-medium text-foreground">{timeLabel(h.t, Math.min(bucketMs, 6 * 3_600_000), i18n.language)}</p>
           {series.map((s, k) => (
             <TipRow key={s.key} color={s.color} dashed={s.dashed} label={s.label} value={format(h.values[k])} />
           ))}
@@ -355,6 +360,7 @@ export function PairColumns({
   format: (v: number) => string
   bucketMs: number
 }) {
+  const { t, i18n } = useTranslation()
   const [ref, width] = useWidth<HTMLDivElement>()
   const [hover, setHover] = useState<number | null>(null)
   const pad = { top: 10, right: 2, bottom: 26, left: 48 }
@@ -369,7 +375,7 @@ export function PairColumns({
   return (
     <div ref={ref} className="relative w-full select-none" style={{ height }} onMouseLeave={() => setHover(null)}>
       {width > 0 && (
-        <svg width={width} height={height} className="block" role="img" aria-label="Cost per day">
+        <svg width={width} height={height} className="block" role="img" aria-label={t('shared.daily')}>
           {ticks.map((t) => (
             <g key={t}>
               <line x1={pad.left} x2={width - pad.right} y1={y(t)} y2={y(t)} stroke="var(--grid)" />
@@ -388,7 +394,7 @@ export function PairColumns({
                 <rect x={pad.left + i * band} y={pad.top} width={band} height={plotH + pad.bottom} fill="transparent" onMouseEnter={() => setHover(i)} />
                 {(i % Math.max(1, Math.ceil(points.length / 7)) === 0 || i === points.length - 1) && (
                   <text x={cx} y={height - 7} textAnchor="middle" className="fill-subtle text-2xs">
-                    {timeLabel(p.t, bucketMs)}
+                    {timeLabel(p.t, bucketMs, i18n.language)}
                   </text>
                 )}
               </g>
@@ -399,7 +405,7 @@ export function PairColumns({
       )}
       {h && hover !== null && (
         <Tooltip x={pad.left + hover * band + band / 2} y={y(Math.max(h.a, h.b))} width={width}>
-          <p className="mb-1.5 text-xs font-medium text-foreground">{timeLabel(h.t, bucketMs)}</p>
+          <p className="mb-1.5 text-xs font-medium text-foreground">{timeLabel(h.t, bucketMs, i18n.language)}</p>
           <TipRow color={series[0].color} label={series[0].label} value={format(h.a)} />
           <TipRow color={series[1].color} label={series[1].label} value={format(h.b)} />
           {h.b > 0 && (
@@ -426,7 +432,7 @@ export function MonthColumns({
   values,
   upto,
   cumulative = false,
-  cumulativeLabel = 'month to date',
+  cumulativeLabel,
   format,
   tip = format,
   height = 240,
@@ -454,6 +460,7 @@ export function MonthColumns({
    */
   covered?: { label: string; values: number[] }
 }) {
+  const { t: tr, i18n } = useTranslation()
   const [ref, width] = useWidth<HTMLDivElement>()
   const [hover, setHover] = useState<number | null>(null)
   const hatch = useId()
@@ -535,7 +542,7 @@ export function MonthColumns({
                     textAnchor="middle"
                     className={cn('text-2xs', i === upto ? 'fill-muted-foreground font-medium' : 'fill-subtle')}
                   >
-                    {day(t)}
+                    {day(t, i18n.language)}
                   </text>
                 )}
               </g>
@@ -550,8 +557,8 @@ export function MonthColumns({
           style={{ left: tipLeft(h), top: pad.top, width: tipW }}
         >
           <p className="mb-1.5 text-xs font-medium text-foreground">
-            {day(days[h])}
-            {cumulative && <span className="font-normal text-muted-foreground">, {cumulativeLabel}</span>}
+            {day(days[h], i18n.language)}
+            {cumulative && <span className="font-normal text-muted-foreground">, {cumulativeLabel ?? tr('shared.cumulative')}</span>}
           </p>
           <div className="flex flex-col gap-0.5">
             {/* Top of the stack first, as the eye meets the column. */}
@@ -570,7 +577,7 @@ export function MonthColumns({
           )}
           {(series.length > 1 || (off && off[h] > 0)) && (
             <div className="mt-1.5 border-t border-border/60 pt-1.5">
-              <TipRow label="Total" value={tip(totals[h] - (off?.[h] ?? 0))} />
+              <TipRow label={tr('shared.total')} value={tip(totals[h] - (off?.[h] ?? 0))} />
             </div>
           )}
         </div>
@@ -581,7 +588,7 @@ export function MonthColumns({
           <tbody>
             {days.slice(0, upto + 1).map((t, i) => (
               <tr key={t}>
-                <th>{day(t)}</th>
+                <th>{day(t, i18n.language)}</th>
                 {series.map((s, k) => (
                   <td key={s.key}>
                     {s.label}: {tip(shown[k][i] ?? 0)}
@@ -601,13 +608,14 @@ export function MonthColumns({
  * own lowest and highest day, so the shape shows; a steady series draws level.
  */
 export function TrendLine({ values, color, className, label }: { values: number[]; color: string; className?: string; label?: string }) {
+  const { t } = useTranslation()
   const max = Math.max(...values, 0)
   const min = Math.min(...values, max)
   const level = max - min <= max * 1e-6
   const n = values.length
   const line = values.map((v, i) => `${i ? 'L' : 'M'}${((i / Math.max(1, n - 1)) * 100).toFixed(2)},${(level ? 50 : 88 - ((v - min) / (max - min)) * 76).toFixed(2)}`).join('')
   return (
-    <svg viewBox="0 0 100 100" preserveAspectRatio="none" className={cn('h-5 w-20 overflow-visible', className)} role="img" aria-label={label ?? 'Trend'}>
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" className={cn('h-5 w-20 overflow-visible', className)} role="img" aria-label={label ?? t('shared.trend')}>
       <path d={n > 1 ? line : 'M0,50L100,50'} fill="none" stroke={color} strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   )
@@ -619,7 +627,7 @@ export function TrendLine({ values, color, className, label }: { values: number[
 export function BarList({
   items,
   format = compact,
-  empty = 'Nothing yet',
+  empty,
   dense,
 }: {
   items: { key: string; label: ReactNode; value: number; extra?: ReactNode; title?: string }[]
@@ -627,8 +635,9 @@ export function BarList({
   empty?: string
   dense?: boolean
 }) {
+  const { t } = useTranslation()
   const max = Math.max(1, ...items.map((i) => i.value))
-  if (!items.length) return <p className="px-4 py-6 text-sm text-muted-foreground">{empty}</p>
+  if (!items.length) return <p className="px-4 py-6 text-sm text-muted-foreground">{empty ?? t('shared.empty')}</p>
   return (
     <ul className={cn('flex flex-col', dense ? 'gap-0.5' : 'gap-1')}>
       {items.map((it) => (
@@ -682,6 +691,7 @@ export function Timeline({
   tip?: (t: number) => string
   series?: Series[]
 }) {
+  const { t, i18n } = useTranslation()
   const [ref, width] = useWidth<HTMLDivElement>()
   const [hover, setHover] = useState<number | null>(null)
   const [drag, setDrag] = useState<[number, number] | null>(null)
@@ -730,7 +740,7 @@ export function Timeline({
       }}
       onPointerLeave={() => setHover(null)}
       role="img"
-      aria-label="Requests over time, by status. Drag to choose a time range."
+      aria-label={t('shared.timeline')}
     >
       {width > 0 && (
         <svg width={width} height={height} className="block">
@@ -744,7 +754,7 @@ export function Timeline({
               [b.server, 'var(--error)'],
             ]
             let acc = 0
-            const label = tick ? tick(b.t) : i % every === 0 ? timeLabel(b.t, bucketMs) : null
+            const label = tick ? tick(b.t) : i % every === 0 ? timeLabel(b.t, bucketMs, i18n.language) : null
             return (
               <g key={b.t} opacity={lit(i) ? (hover === i && !drag ? 1 : 0.9) : 0.25}>
                 {parts.map(([v, color], k) => {
@@ -768,10 +778,10 @@ export function Timeline({
       {h && hover !== null && (
         <Tooltip x={hover * band + band / 2} y={y(totals[hover])} width={width}>
           <p className="mb-1.5 text-xs font-medium text-foreground">
-            {tip ? tip(h.t) : `${timeLabel(h.t, Math.min(bucketMs, 60_000))} – ${timeLabel(h.t + bucketMs, Math.min(bucketMs, 60_000))}`}
+            {tip ? tip(h.t) : `${timeLabel(h.t, Math.min(bucketMs, 60_000), i18n.language)} – ${timeLabel(h.t + bucketMs, Math.min(bucketMs, 60_000), i18n.language)}`}
           </p>
           {series.map((s) => (
-            <TipRow key={s.key} color={s.color} label={s.label} value={compact(h[s.key as 'ok' | 'client' | 'server'])} />
+            <TipRow key={s.key} color={s.color} label={series === TIMELINE_SERIES && s.key === 'ok' ? t('shared.success') : s.label} value={compact(h[s.key as 'ok' | 'client' | 'server'])} />
           ))}
         </Tooltip>
       )}

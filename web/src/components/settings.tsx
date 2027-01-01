@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import type { ReactNode } from 'react'
 import { Link, useRouterState } from '@tanstack/react-router'
 
@@ -41,9 +42,10 @@ export function SettingCard({
 }
 
 export function SaveButton({ dirty, onClick, busy }: { dirty: boolean; onClick: () => void; busy?: boolean }) {
+  const { t: tr } = useTranslation()
   return (
     <Button size="sm" disabled={!dirty || busy} onClick={onClick}>
-      {busy ? 'Saving…' : 'Save'}
+      {busy ? tr('settings.saving') : tr('settings.save')}
     </Button>
   )
 }
@@ -69,9 +71,10 @@ export function SettingsNav({
 }: {
   items: { label: string; to: string; params?: Record<string, string>; search?: Record<string, string | undefined>; active?: boolean }[]
 }) {
+  const { t: tr } = useTranslation()
   const pathname = useRouterState({ select: (r) => r.location.pathname.replace(/\/$/, '') || '/' })
   return (
-    <nav aria-label="Settings" className="flex flex-wrap gap-2 md:sticky md:top-20 md:flex-col md:gap-1 md:self-start">
+    <nav aria-label={tr('settings.settings')} className="flex flex-wrap gap-2 md:sticky md:top-20 md:flex-col md:gap-1 md:self-start">
       {items.map((it) => {
         // A route item without params is active on its own path; sections say so themselves.
         const active = it.active ?? pathname === it.to

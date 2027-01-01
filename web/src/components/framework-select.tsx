@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from '#/components/ui/select'
 import { frameworkOf } from '#/lib/frameworks'
 import { AUTO, PRESETS, PRESET_GROUPS } from '#/lib/presets'
@@ -15,7 +16,7 @@ export function FrameworkSelect({
   onChange,
   id,
   className,
-  auto = 'Detect automatically',
+  auto,
   found,
 }: {
   value: string
@@ -25,10 +26,11 @@ export function FrameworkSelect({
   auto?: string | null
   found?: string
 }) {
+  const { t } = useTranslation()
   const detected = PRESETS.find((p) => p.slug === found)
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger id={id} className={cn('w-full sm:w-72', className)} aria-label="Framework preset">
+      <SelectTrigger id={id} className={cn('w-full sm:w-72', className)} aria-label={t('project.frameworkPreset')}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -38,17 +40,17 @@ export function FrameworkSelect({
               <>
                 {hasMark(frameworkOf(detected.name)) && <FrameworkMark framework={frameworkOf(detected.name)!} className="size-4" />}
                 {detected.name}
-                <span className="text-muted-foreground">detected</span>
+                <span className="text-muted-foreground">{t('project.frameworkDetected')}</span>
               </>
             ) : (
-              auto
+              auto ?? t('project.frameworkAuto')
             )}
           </SelectItem>
         )}
         {PRESET_GROUPS.map((group, i) => (
           <SelectGroup key={group}>
             {(auto !== null || i > 0) && <SelectSeparator />}
-            <SelectLabel>{group}</SelectLabel>
+            <SelectLabel>{group === 'Full-stack' ? t('project.frameworkFullStack') : group === 'Static site' ? t('project.staticSite') : group}</SelectLabel>
             {PRESETS.filter((p) => p.group === group).map((p) => (
               <SelectItem key={p.slug} value={p.slug}>
                 {/* Every item keeps the same indent: a mark, or room for one. */}

@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next'
+import { localizeError } from '#/i18n/errors'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 
@@ -27,6 +29,7 @@ const LANE_Y = [MAIN_Y, 74, 32] as const
 const MIN_STEP = 76
 
 export function TrackMap({ deployments, now, max = 16 }: { deployments: Deployment[]; now: number; max?: number }) {
+  const { t, i18n } = useTranslation()
   const wrap = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const [hover, setHover] = useState<Station | null>(null)
@@ -108,7 +111,7 @@ export function TrackMap({ deployments, now, max = 16 }: { deployments: Deployme
     <div className="relative">
       <div ref={wrap} className="scroll-thin overflow-x-auto overflow-y-hidden">
         {width > 0 && n > 0 && (
-          <svg width={svgW} height={height} className="block" role="img" aria-label="Deployments as a railway line: production on the main line, previews on sidings">
+          <svg width={svgW} height={height} className="block" role="img" aria-label={t('observe.trackMapDescription')}>
             <defs>
               <clipPath id="track-reveal">
                 <rect x="0" y="0" height={height} width={reveal ? '0%' : '100%'}>
@@ -149,7 +152,7 @@ export function TrackMap({ deployments, now, max = 16 }: { deployments: Deployme
               <g>
                 <path d={`M${mainEnd - 2},${MAIN_Y - 6}l6,6l-6,6`} stroke="var(--foreground)" strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
                 <text x={mainEnd - 6} y={MAIN_Y + 24} textAnchor="end" className="fill-subtle text-2xs">
-                  now
+                  {t('observe.now')}
                 </text>
               </g>
 
@@ -183,7 +186,7 @@ export function TrackMap({ deployments, now, max = 16 }: { deployments: Deployme
                       <g>
                         <rect x={s.x - 25} y={s.y - 40} width={50} height={18} rx={9} fill="var(--primary)" />
                         <text x={s.x} y={s.y - 27.5} textAnchor="middle" className="text-2xs font-bold" fill="var(--primary-foreground)">
-                          Live
+                          {t('observe.currentDeployment')}
                         </text>
                       </g>
                     )}
@@ -203,7 +206,7 @@ export function TrackMap({ deployments, now, max = 16 }: { deployments: Deployme
                           {label}
                         </text>
                         <text x={s.x} y={s.y + 39} textAnchor="middle" className="fill-subtle text-2xs">
-                          {ago(d.createdAt, now).replace(' ago', '')}
+                          {ago(d.createdAt, now, i18n.language).replace(' ago', '')}
                         </text>
                       </>
                     ) : (
@@ -231,15 +234,15 @@ export function TrackMap({ deployments, now, max = 16 }: { deployments: Deployme
             <DeployStatus status={hover.d.status} className="text-xs" />
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            {hover.d.current ? 'Serving production' : hover.d.target === 'production' ? 'Production, replaced since' : 'Preview'}
-            {hover.d.promotedFrom && `, promoted from ${hover.d.promotedFrom.slice(0, 7)}`}
+            {hover.d.current ? t('observe.servingProduction') : hover.d.target === 'production' ? t('observe.replacedProduction') : t('observe.preview')}
+            {hover.d.promotedFrom && t('observe.promotedFrom', { id: hover.d.promotedFrom.slice(0, 7) })}
           </p>
           {hover.d.source.command && <p className="mt-2 truncate font-mono text-xs text-foreground/80">{hover.d.source.command}</p>}
           <p className="mt-1 text-xs text-muted-foreground">
-            {dateTime(hover.d.createdAt)}
-            {hover.d.readyAt && hover.d.status !== 'building' ? `, took ${ms(hover.d.readyAt - hover.d.createdAt)}` : ''}
+            {dateTime(hover.d.createdAt, i18n.language)}
+            {hover.d.readyAt && hover.d.status !== 'building' ? t('observe.deploymentDuration', { duration: ms(hover.d.readyAt - hover.d.createdAt) }) : ''}
           </p>
-          {hover.d.error && <p className="mt-2 line-clamp-2 text-xs text-error">{hover.d.error}</p>}
+          {hover.d.error && <p className="mt-2 line-clamp-2 text-xs text-error">{localizeError(hover.d.error, i18n.language)}</p>}
         </div>
       )}
       <TrackLegend />
@@ -248,19 +251,20 @@ export function TrackMap({ deployments, now, max = 16 }: { deployments: Deployme
 }
 
 function TrackLegend() {
+  const { t } = useTranslation()
   return (
     <div className="mt-1 flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-border/60 px-1 pt-3 text-xs text-muted-foreground">
       <span className="inline-flex items-center gap-2">
         <svg width="22" height="10" aria-hidden>
           <line x1="0" x2="22" y1="5" y2="5" stroke="var(--foreground)" strokeWidth="3" />
         </svg>
-        Production line
+        {t('observe.productionLine')}
       </span>
       <span className="inline-flex items-center gap-2">
         <svg width="22" height="12" aria-hidden>
           <path d="M0,10 C6,10 6,2 12,2 L22,2" stroke="var(--muted-foreground)" strokeWidth="2" fill="none" />
         </svg>
-        Preview siding
+        {t('observe.previewSiding')}
       </span>
       <span className="inline-flex items-center gap-2">
         <svg width="18" height="14" aria-hidden>
@@ -268,11 +272,11 @@ function TrackLegend() {
           <line x1="11" x2="11" y1="1" y2="13" stroke="var(--muted-foreground)" strokeWidth="2.5" />
           <line x1="15" x2="15" y1="4" y2="10" stroke="var(--muted-foreground)" strokeWidth="1.5" />
         </svg>
-        Buffer stop: not promoted, failed or canceled
+        {t('observe.bufferStop')}
       </span>
       <span className="inline-flex items-center gap-2">
         <span className="dot text-signal-mark" />
-        Serving production
+        {t('observe.servingProduction')}
       </span>
     </div>
   )

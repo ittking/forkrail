@@ -1,3 +1,4 @@
+import messages from '#/i18n/modules/metrics.json'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { ServerUsagePage } from '#/components/this-server'
@@ -29,7 +30,9 @@ export const Route = createFileRoute('/_app/usage')({
     void context.queryClient.prefetchQuery(q.projectNames())
   },
   pendingComponent: UsagePending,
-  head: () => ({ meta: [{ title: 'Usage – forkrail' }] }),
+  head: ({ matches }) => ({
+    meta: [{ title: messages.usagePageTitle[(matches[0]?.loaderData as { locale?: string } | undefined)?.locale === 'zh-CN' ? 1 : 0] }],
+  }),
   component: UsagePage,
 })
 

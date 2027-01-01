@@ -1,3 +1,5 @@
+import { localizeError } from '#/i18n/errors'
+import { useTranslation } from 'react-i18next'
 import { useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
@@ -30,6 +32,7 @@ const PICKUP_MS = 90_000
 type Asked = { op: UpgradeOp['op']; at: number }
 
 function UpdatesPage() {
+  const { t: tr } = useTranslation()
   const client = useQueryClient()
   const [asked, setAsked] = useState<Asked | null>(null)
   const [loadedAt] = useState(() => Date.now())
@@ -55,10 +58,10 @@ function UpdatesPage() {
       setAsked(null)
     } else if (picked) {
       setAsked(null)
-      if (asked.op === 'check') toast.success(data.newer ? `forkrail ${data.latest?.version} is out` : 'You have the newest release')
+      if (asked.op === 'check') toast.success(data.newer ? tr('settings.forkrailIsOut', { v0: data.latest?.version }) : tr('settings.youHaveTheNewestRelease'))
     } else if (Date.now() - asked.at > PICKUP_MS) {
       setAsked(null)
-      toast.error("The upgrader didn't start", { description: 'Try again in a minute. If it keeps happening, run `forkrail upgrade` in a terminal.', duration: 15_000 })
+      toast.error(tr('settings.theUpgraderDidnTStart'), { description: tr('settings.tryAgainInAMinuteIf'), duration: 15_000 })
     }
   }, [asked, data, run])
 
@@ -69,7 +72,7 @@ function UpdatesPage() {
       await client.invalidateQueries({ queryKey: ['updates'] })
       return true
     } catch (e) {
-      failed(op.op === 'check' ? "Couldn't check for a new release" : op.op === 'back' ? "Couldn't go back" : "Couldn't start the upgrade", e)
+      failed(op.op === 'check' ? tr('settings.couldnTCheckForANew') : op.op === 'back' ? tr('settings.couldnTGoBack') : tr('settings.couldnTStartTheUpgrade'), e)
       return false
     }
   }
@@ -103,33 +106,34 @@ function UpdatesPage() {
 }
 
 function VersionCard({ data, checking, disabled, onCheck }: { data: UpdatesView; checking: boolean; disabled: boolean; onCheck: () => void }) {
+  const { t: tr, i18n } = useTranslation()
   const checked = data.latest?.checkedAt
-  const looks = onServer ? 'It looks once a day.' : 'It looks once a day and emails the alert address when one is out.'
+  const looks = onServer ? tr('settings.itLooksOnceADay') : tr('settings.itLooksOnceADayAnd')
   return (
     <SettingCard
-      title="Version"
-      description={data.version ? (onServer ? 'The release of forkrail this server runs: its router, builds and this dashboard.' : 'The release of forkrail this team runs: its router, builds and this dashboard.') : 'This install is from before releases were recorded.'}
-      hint={data.owner ? `${checked ? `Looked for a new release ${ago(checked, data.now)}.` : "It hasn't looked for a new release yet."} ${looks}` : 'An owner of the team can upgrade.'}
+      title={tr('settings.version')}
+      description={data.version ? (onServer ? tr('settings.theReleaseOfForkrailThisServer') : tr('settings.theReleaseOfForkrailThisTeam')) : tr('settings.thisInstallIsFromBeforeReleases')}
+      hint={data.owner ? `${checked ? tr('settings.lookedForANewRelease', { v0: ago(checked, data.now, i18n.language) }) : tr('settings.itHasnTLookedForA')} ${looks}` : tr('settings.anOwnerOfTheTeamCan287')}
       action={
         data.owner && data.version ? (
           <Button size="sm" variant="outline" disabled={disabled || checking} onClick={onCheck}>
             {checking ? (
               <>
-                <Loader2 className="animate-spin" /> Checking…
+                <Loader2 className="animate-spin" /> {tr('settings.checking')}
               </>
             ) : (
-              'Check now'
+              tr('settings.checkNow')
             )}
           </Button>
         ) : undefined
       }
     >
       <div className="flex flex-wrap items-center gap-3">
-        <span className="font-mono text-lg font-medium">{data.version ?? '0.1.6 or older'}</span>
-        {data.version && !data.newer && data.latest && <Tag tone="success">Up to date</Tag>}
-        {data.newer && <Tag tone="signal">{data.latest?.version} is out</Tag>}
+        <span className="font-mono text-lg font-medium">{data.version ?? tr('settings.orOlder')}</span>
+        {data.version && !data.newer && data.latest && <Tag tone="success">{tr('settings.upToDate')}</Tag>}
+        {data.newer && <Tag tone="signal">{data.latest?.version} {tr('settings.isOut')}</Tag>}
       </div>
-      {data.installedAt && <p className="mt-1.5 text-sm text-muted-foreground">Since {dateTime(data.installedAt)}</p>}
+      {data.installedAt && <p className="mt-1.5 text-sm text-muted-foreground">{tr('settings.since')} {dateTime(data.installedAt, i18n.language)}</p>}
     </SettingCard>
   )
 }
@@ -137,8 +141,9 @@ function VersionCard({ data, checking, disabled, onCheck }: { data: UpdatesView;
 /** A server's next release: whoever holds the server brings it in there, as root. */
 /** An install from before upgrades: its first one is from a terminal, after which they're here. */
 function FirstUpgradeCard() {
+  const { t: tr } = useTranslation()
   return (
-    <SettingCard title="Upgrade" description="Upgrade once from a terminal with AWS access to this install. After that, upgrades happen here.">
+    <SettingCard title={tr('settings.upgrade')} description={tr('settings.upgradeOnceFromATerminalWith')}>
       <pre className="overflow-x-auto rounded-lg border bg-muted/40 px-3 py-2.5 font-mono text-xs leading-relaxed">
         {'curl -fsSL https://forkrail.com/install | sh\nforkrail upgrade'}
       </pre>
@@ -147,42 +152,45 @@ function FirstUpgradeCard() {
 }
 
 function StartingCard({ op }: { op: UpgradeOp['op'] }) {
+  const { t: tr } = useTranslation()
   return (
-    <SettingCard title={op === 'back' ? 'Going back' : 'Upgrading'} description="Starting…">
+    <SettingCard title={op === 'back' ? tr('settings.goingBack') : tr('settings.upgrading')} description={tr('settings.starting')}>
       <p className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" /> Waiting for the upgrader to begin.
+        <Loader2 className="size-4 animate-spin" /> {tr('settings.waitingForTheUpgraderToBegin')}
       </p>
     </SettingCard>
   )
 }
 
 function RefusedCard({ refused, now }: { refused: NonNullable<UpdatesView['refused']>; now: number }) {
-  const what = refused.op === 'back' ? 'Going back' : refused.op === 'continue' ? 'Trying again' : `Upgrading to ${refused.to}`
+  const { t: tr, i18n } = useTranslation()
+  const what = refused.op === 'back' ? tr('settings.goingBack') : refused.op === 'continue' ? tr('settings.tryingAgain') : tr('settings.upgradingTo', { v0: refused.to })
   return (
-    <SettingCard title={`${what} was refused`} description={`Asked ${ago(refused.at, now)}${refused.by ? `, by ${refused.by}` : ''}. Nothing was changed.`}>
+    <SettingCard title={tr('settings.wasRefused', { v0: what })} description={tr('settings.askedNothingWasChanged', { v0: ago(refused.at, now, i18n.language), v1: refused.by ? tr('settings.by', { v0: refused.by }) : '' })}>
       <div className="max-w-2xl rounded-lg border border-error/25 bg-error-soft px-3.5 py-3 text-sm">
-        <p className="font-medium text-error">The upgrader said</p>
-        <p className="mt-1.5 break-words">{refused.why}</p>
+        <p className="font-medium text-error">{tr('settings.theUpgraderSaid')}</p>
+        <p className="mt-1.5 break-words">{localizeError(refused.why, i18n.language)}</p>
       </div>
     </SettingCard>
   )
 }
 
 function NewReleaseCard({ data, disabled, onUpgrade }: { data: UpdatesView; disabled: boolean; onUpgrade: () => Promise<boolean> }) {
+  const { t: tr, i18n } = useTranslation()
   const [confirming, setConfirming] = useState(false)
   const latest = data.latest!
   return (
     <SettingCard
       title={`forkrail ${latest.version}`}
-      description={`A newer release than the ${data.version} this ${say('team', 'server')} runs.`}
+      description={tr('settings.aNewerReleaseThanTheThis', { v0: data.version, v1: (i18n.language === 'zh-CN' ? say('团队', '服务器') : say('team', 'server')) })}
       hint={say(
-        'Takes about 20 minutes. Your apps keep running while it does, and a step that fails puts back what was there.',
-        'Takes about a minute, and visitors get their answers all the while. If the new release doesn’t start here, this one comes back.',
+        tr('settings.takesAboutMinutesYourAppsKeep'),
+        tr('settings.takesAboutAMinuteAndVisitors'),
       )}
       action={
         data.owner ? (
           <Button size="sm" disabled={disabled} onClick={() => setConfirming(true)}>
-            Upgrade to {latest.version}
+            {tr('settings.upgradeTo')} {latest.version}
           </Button>
         ) : undefined
       }
@@ -194,20 +202,20 @@ function NewReleaseCard({ data, disabled, onUpgrade }: { data: UpdatesView; disa
           ))}
         </ul>
       )}
-      {latest.monthlyUsd > 0 && <p className="mt-3 text-sm text-muted-foreground">Running it costs about ${latest.monthlyUsd} a month, plus what your apps use.</p>}
+      {latest.monthlyUsd > 0 && <p className="mt-3 text-sm text-muted-foreground">{tr('settings.runningItCostsAbout')}{latest.monthlyUsd} {tr('settings.aMonthPlusWhatYourApps')}</p>}
       {confirming && (
         <ConfirmDialog
-          title={`Upgrade to ${latest.version}?`}
+          title={tr('settings.upgradeTo313', { v0: latest.version })}
           description={say(
-            'The router, builds, alerts and this dashboard move to the new release, one at a time. Projects, deployments, domains and settings stay as they are.',
-            'The router, builds and this dashboard move to the new release. Projects, deployments, domains and settings stay as they are.',
+            tr('settings.theRouterBuildsAlertsAndThis'),
+            tr('settings.theRouterBuildsAndThisDashboard'),
           )}
-          label="Upgrade"
+          label={tr('settings.upgrade')}
           busy="Starting…"
           onClose={() => setConfirming(false)}
           onConfirm={onUpgrade}
         >
-          <p className="text-sm text-muted-foreground">Afterwards you can go back to {data.version} from this page.</p>
+          <p className="text-sm text-muted-foreground">{tr('settings.afterwardsYouCanGoBackTo')} {data.version} {tr('settings.fromThisPage')}</p>
         </ConfirmDialog>
       )}
     </SettingCard>
@@ -215,25 +223,26 @@ function NewReleaseCard({ data, disabled, onUpgrade }: { data: UpdatesView; disa
 }
 
 function GoBackCard({ data, disabled, onBack }: { data: UpdatesView; disabled: boolean; onBack: () => Promise<boolean> }) {
+  const { t: tr } = useTranslation()
   const [confirming, setConfirming] = useState(false)
   return (
     <SettingCard
-      title={`Go back to ${data.previous}`}
-      description={`Runs ${data.previous}'s router, builds and dashboard again. Projects, deployments, domains and settings stay as they are.`}
-      hint={data.owner ? 'For when something in the new release doesn’t work for you. You can upgrade again afterwards.' : undefined}
+      title={tr('settings.goBackTo', { v0: data.previous })}
+      description={tr('settings.runsSRouterBuildsAndDashboard', { v0: data.previous })}
+      hint={data.owner ? tr('settings.forWhenSomethingInTheNew') : undefined}
       action={
         data.owner ? (
           <Button size="sm" variant="outline" disabled={disabled} onClick={() => setConfirming(true)}>
-            Go back
+            {tr('settings.goBack')}
           </Button>
         ) : undefined
       }
     >
       {confirming && (
         <ConfirmDialog
-          title={`Go back to ${data.previous}?`}
-          description={`${say('The router, builds, alerts and this dashboard return', 'The router, builds and this dashboard return')} to ${data.previous}${say(', one at a time', '')}. Settings that only ${data.version} has are kept for when you upgrade again.`}
-          label={`Go back to ${data.previous}`}
+          title={tr('settings.goBackTo322', { v0: data.previous })}
+          description={tr('settings.toSettingsThatOnlyHasAre', { v0: say(tr('settings.theRouterBuildsAlertsAndThis324'), tr('settings.theRouterBuildsAndThisDashboard325')), v1: data.previous, v2: say(tr('settings.oneAtATime'), ''), v3: data.version })}
+          label={tr('settings.goBackTo', { v0: data.previous })}
           busy="Starting…"
           onClose={() => setConfirming(false)}
           onConfirm={onBack}
@@ -258,36 +267,37 @@ function RunCard({
   onRetry: () => Promise<boolean>
   onBack: () => Promise<boolean>
 }) {
+  const { t: tr, i18n } = useTranslation()
   const going = underWay(run, now)
   const halted = stopped(run, now)
   const [retrying, setRetrying] = useState(false)
   const [backing, setBacking] = useState(false)
   // An upgrade that stopped partway can also be undone: everything it replaced goes back to what ran.
   const undo = !onServer && halted && owner && run.op === 'upgrade'
-  const title = run.state === 'done' ? (run.op === 'back' ? `Last went back to ${run.to}` : `Last upgrade, to ${run.to}`) : run.op === 'back' ? `Going back to ${run.to}` : `Upgrade to ${run.to}`
-  const who = run.place === 'terminal' ? `from a terminal (${run.by.replace(/^terminal \((.*)\)$/, '$1')})` : `by ${run.by}`
-  const when = run.finishedAt ? `Finished ${ago(run.finishedAt, now)}` : `Started ${ago(run.startedAt, now)}`
+  const title = run.state === 'done' ? (run.op === 'back' ? tr('settings.lastWentBackTo', { v0: run.to }) : tr('settings.lastUpgradeTo', { v0: run.to })) : run.op === 'back' ? tr('settings.goingBackTo', { v0: run.to }) : tr('settings.upgradeTo330', { v0: run.to })
+  const who = run.place === 'terminal' ? tr('settings.fromATerminal', { v0: run.by.replace(/^terminal \((.*)\)$/, '$1') }) : tr('settings.by332', { v0: run.by })
+  const when = run.finishedAt ? tr('settings.finished', { v0: ago(run.finishedAt, now, i18n.language) }) : tr('settings.started', { v0: ago(run.startedAt, now, i18n.language) })
   // A dashboard replaced while this page was open: the page itself is from before.
   const replaced = run.state === 'done' && (run.finishedAt ?? 0) > loadedAt && run.steps.some((s) => s.id === 'dashboard' && s.state === 'done')
   return (
     <SettingCard
       title={title}
-      description={`${when}, ${who}.`}
+      description={tr('settings.updateSummary', { when, who })}
       hint={
         replaced
-          ? 'This page is from the dashboard before. Reload to see the new one.'
+          ? tr('settings.thisPageIsFromTheDashboard')
           : halted && owner
             ? run.state === 'failed'
-              ? say(`Fix what it says, then try again: it carries on from the step that stopped. Or go back: everything it replaced returns to ${run.from}.`, 'Fix what it says, then try again.')
-              : say('It stopped answering partway. Try again: it carries on from the step it was on.', 'It stopped answering partway. Try again.')
+              ? say(tr('settings.fixWhatItSaysThenTry', { v0: run.from }), tr('settings.fixWhatItSaysThenTry337'))
+              : say(tr('settings.itStoppedAnsweringPartwayTryAgain'), tr('settings.itStoppedAnsweringPartwayTryAgain339'))
             : going
-              ? 'You can leave this page: it carries on without it.'
+              ? tr('settings.youCanLeaveThisPageIt')
               : undefined
       }
       action={
         replaced ? (
           <Button size="sm" variant="outline" onClick={() => window.location.reload()}>
-            Reload
+            {tr('settings.reload')}
           </Button>
         ) : halted && owner ? (
           <span className="flex items-center gap-2">
@@ -302,7 +312,7 @@ function RunCard({
                   setBacking(false)
                 }}
               >
-                {backing ? 'Starting…' : `Go back to ${run.from}`}
+                {backing ? tr('settings.starting') : tr('settings.goBackTo', { v0: run.from })}
               </Button>
             )}
             <Button
@@ -314,7 +324,7 @@ function RunCard({
                 setRetrying(false)
               }}
             >
-              {retrying ? 'Starting…' : 'Try again'}
+              {retrying ? tr('settings.starting') : tr('settings.tryAgain')}
             </Button>
           </span>
         ) : undefined
@@ -323,12 +333,12 @@ function RunCard({
       <div className="flex items-center gap-2">
         {going ? (
           <Tag tone="signal">
-            <Loader2 className="animate-spin" /> Running
+            <Loader2 className="animate-spin" /> {tr('settings.running')}
           </Tag>
         ) : run.state === 'done' ? (
-          <Tag tone="success">Done</Tag>
+          <Tag tone="success">{tr('settings.done')}</Tag>
         ) : (
-          <Tag tone="error">Stopped</Tag>
+          <Tag tone="error">{tr('settings.stopped')}</Tag>
         )}
         <span className="font-mono text-xs text-muted-foreground">
           {run.from} → {run.to}
@@ -341,15 +351,15 @@ function RunCard({
       </ol>
       {run.problem && (
         <div className="mt-4 max-w-2xl rounded-lg border border-error/25 bg-error-soft px-3.5 py-3 text-sm">
-          <p className="font-medium text-error">Stopped while {run.problem.action}</p>
-          <p className="mt-1.5">{run.problem.cause}</p>
-          <p className="mt-1.5 text-muted-foreground">{run.problem.fix}</p>
+          <p className="font-medium text-error">{tr('settings.stoppedWhile')} {localizeError(run.problem.action, i18n.language)}</p>
+          <p className="mt-1.5">{localizeError(run.problem.cause, i18n.language)}</p>
+          <p className="mt-1.5 text-muted-foreground">{localizeError(run.problem.fix, i18n.language)}</p>
           {run.problem.said && <p className="mt-2 font-mono text-xs break-words text-muted-foreground">{run.problem.said}</p>}
         </div>
       )}
       {owner && !!run.lines?.length && (
         <details className="mt-4">
-          <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">What it did</summary>
+          <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">{tr('settings.whatItDid')}</summary>
           <pre className="scroll-thin mt-2 max-h-72 overflow-auto rounded-lg border bg-muted/40 px-3 py-2.5 font-mono text-xs leading-relaxed whitespace-pre-wrap">{run.lines.join('\n')}</pre>
         </details>
       )}
@@ -358,6 +368,7 @@ function RunCard({
 }
 
 function StepRow({ step, stale }: { step: UpdateStep; stale: boolean }) {
+  const { t: tr } = useTranslation()
   const icon =
     step.state === 'done' ? (
       <Check className="size-4 text-success" />
@@ -373,8 +384,8 @@ function StepRow({ step, stale }: { step: UpdateStep; stale: boolean }) {
   return (
     <li className="flex items-center gap-2.5 text-sm">
       <span className="flex size-4 items-center justify-center">{icon}</span>
-      <span className={cn(step.state === 'waiting' && 'text-muted-foreground')}>{step.title}</span>
-      {step.state === 'skipped' && <span className="text-xs text-muted-foreground">nothing to change</span>}
+      <span className={cn(step.state === 'waiting' && 'text-muted-foreground')}>{tr('settings.update_' + (step.title === 'Copy the new version into your account' ? 'copy' : step.id), { defaultValue: step.title })}</span>
+      {step.state === 'skipped' && <span className="text-xs text-muted-foreground">{tr('settings.nothingToChange')}</span>}
       {step.secs != null && step.state === 'done' && <span className="text-xs text-muted-foreground tabular-nums">{duration(step.secs)}</span>}
     </li>
   )

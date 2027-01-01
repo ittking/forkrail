@@ -11,6 +11,9 @@
  * platform's fixed cost, the free use and the tax are shared, so they stay out of it.
  */
 
+import type { TFunction } from 'i18next'
+import { localizeError } from '#/i18n/errors'
+import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { ArrowLeft, ChevronDown, ChevronRight, CirclePause, Filter, Info, Zap } from 'lucide-react'
 import { Fragment, useMemo, useState, type ReactNode } from 'react'
@@ -25,18 +28,161 @@ import { Button } from '#/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#/components/ui/select'
 import { Skeleton } from '#/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '#/components/ui/tooltip'
-import { UsageControls, type UsageNav } from '#/components/usage-controls'
+import { UsageControls, usageWindowLabel, type UsageNav } from '#/components/usage-controls'
 import { allowanceQuantity, freeOn, freeTotals, taxPercent, taxTotals } from '#/lib/allowances'
 import { q } from '#/lib/api'
 import type { FreeAllowance, Usage, UsageItem, UsagePart } from '#/lib/data/types'
 import { day, money, usdShort } from '#/lib/format'
 import { useQuery, useSuspenseQuery } from '#/lib/react-query'
-import { FAST_SHARE, installSpent, pauseWords, projectStates, share } from '#/lib/spend'
-import { USAGE_GROUPS, billPace, filterUsage, fixedMonthly, monthPace, resolveUsageWindow, savedOn, usageByProject, usageQuantity, usageUnitName } from '#/lib/usage'
+import { FAST_SHARE, installSpent, projectStates, share } from '#/lib/spend'
+import { USAGE_GROUPS, USAGE_ITEMS, billPace, filterUsage, fixedMonthly, monthPace, resolveUsageWindow, savedOn, usageByProject, usageQuantity, usageUnitName } from '#/lib/usage'
 import { periodFromSearch, queryFromSearch, type BreakdownView, type UsageSearch } from '#/lib/usage-search'
 import { cn } from '#/lib/utils'
+import { pauseReason } from '#/components/spend'
 
 const DAY = 86_400_000
+
+function itemLabel(item: UsageItem, t: TFunction) {
+  return t(`cost.${item.key}`, { defaultValue: item.label })
+}
+
+function itemRate(item: UsageItem, t: TFunction, language: string) {
+  const spec = USAGE_ITEMS.find((entry) => entry.key === item.key)
+  return item.rate === spec?.rate ? t(`metrics.rate_${item.key}`, { defaultValue: item.rate }) : partWords(item.rate, t, language)
+}
+
+// These billing descriptions and units come from the usage API. Keep unrecognized values verbatim.
+const PART_COPY = new Map<string, string>([
+  ["price not known here", 'metrics.machinePriceUnknown'],
+  ["Global network", 'metrics.globalNetworkPart'],
+  ["Entry points around the world", 'metrics.globalEntryPoints'],
+  ["Logs and metrics store", 'metrics.logsStore'],
+  ["Live log stream", 'metrics.liveLogStream'],
+  ["Brings in what the CDN answered itself", 'metrics.liveLogStreamDesc'],
+  ["Encryption keys", 'metrics.encryptionKeys'],
+  ["Key for env var values", 'metrics.keyEnvVars'],
+  ["Key for the database", 'metrics.keyDatabase'],
+  ["Key for the sign-in database", 'metrics.keySignIn'],
+  ["Key for the install's own secrets", 'metrics.keySecrets'],
+  ["Key for notifications on their way", 'metrics.keyNotifications'],
+  ["latency", 'metrics.checksLatency'],
+  ["string matching", 'metrics.checksStringMatching'],
+  ["every 10 s", 'metrics.checksTenSecond'],
+  ["Alarms", 'metrics.alarmsPart'],
+  ["Health checks", 'metrics.checksPart'],
+  ["Metrics the alarms watch", 'metrics.metricsPart'],
+  ["Watching the queues", 'metrics.watchingQueues'],
+  ["forkrail's own queues being asked for work, day and night", 'metrics.watchingQueuesDesc'],
+  ["forkrail's own logs", 'metrics.ownLogs'],
+  ["What its own functions write down, not your projects' logs", 'metrics.ownLogsDesc'],
+  ["Opening its own settings", 'metrics.openingSettings'],
+  ["About 15 requests an hour to the encryption keys", 'metrics.openingSettingsDesc'],
+  ["Audit trail", 'metrics.auditTrail'],
+  ["A record of each change to your projects and deployments", 'metrics.auditTrailDesc'],
+  ["The audit trail of changes, kept a year", 'metrics.auditKept'],
+  ["Queue messages too big to send as they are, kept 8 days", 'metrics.queueKept'],
+  ["Reading your bill", 'metrics.readBill'],
+  ["For the free use and the tax on this page, once a day", 'metrics.readBillDesc'],
+  ["Extra processor time", 'metrics.extraCpu'],
+  ["Routers or the log store busier than their size covers", 'metrics.extraCpuDesc'],
+  ["Everything kept there", 'metrics.storageEverything'],
+  ["The builder's images", 'metrics.builderImages'],
+  ["Sites' static files", 'metrics.siteFiles'],
+  ["Deployments' function code", 'metrics.deploymentCode'],
+  ["Deployments' source", 'metrics.deploymentSource'],
+  ["Request log archive", 'metrics.logArchive'],
+  ["Storage reads", 'metrics.storageReads'],
+  ["Files read", 'metrics.filesRead'],
+  ["Storage writes", 'metrics.storageWrites'],
+  ["Files written and listed", 'metrics.filesWritten'],
+  ["Env vars opened", 'metrics.envOpened'],
+  ["Once for each worker that starts", 'metrics.envOpenedDesc'],
+  ["Reads", 'metrics.readsPart'],
+  ["Writes", 'metrics.writesPart'],
+  ["Deploys and the dashboard reading records, sessions and members, a unit for each 4 KB", 'metrics.readsPartDesc'],
+  ["Deploys, changes and sign-ins writing records and their indexes, a unit for each 1 KB", 'metrics.writesPartDesc'],
+  ["The dashboard and deploys reading records, a unit for each 4 KB", 'metrics.readsSampleDesc'],
+  ["Deploys and changes writing records and their indexes, a unit for each 1 KB", 'metrics.writesSampleDesc'],
+  ["Records", 'metrics.records'],
+  ["Backups", 'metrics.backupsPart'],
+  ["Any second of the last 35 days can be restored", 'metrics.backupsPartDesc'],
+  ["Fresh", 'metrics.cacheFresh'],
+  ["Stale", 'metrics.cacheStale'],
+  ["Served at once while the page was made again behind it", 'metrics.cacheStaleDesc'],
+  ["The build's pages", 'metrics.buildPages'],
+  ["Served until a function made the page", 'metrics.buildPagesDesc'],
+  ["No charge", 'metrics.noCharge'],
+  ["Builds", 'metrics.buildsPart'],
+  ["Large builds", 'metrics.largeBuilds'],
+  ["Dashboard actions", 'metrics.dashboardActions'],
+  ["Spend checks", 'metrics.spendChecks'],
+  ["Notifications", 'metrics.notificationsPart'],
+  ["Screenshots", 'metrics.screenshotsPart'],
+  ["Cost labels", 'metrics.costLabels'],
+  ["Upgrades", 'metrics.upgradesPart'],
+  ["Installing, building and packaging your deployments", 'metrics.buildsPartDesc'],
+  ["Builds that needed more memory than the builder has", 'metrics.largeBuildsDesc'],
+  ["Promote, roll back, redeploy, settings and env vars", 'metrics.dashboardActionsDesc'],
+  ["Watches your budgets every few minutes, and what's running", 'metrics.spendChecksDesc'],
+  ["Emails, Slack messages and webhooks about your deployments", 'metrics.notificationsPartDesc'],
+  ["The picture of each deployment's home page", 'metrics.screenshotsPartDesc'],
+  ["Keeps this install recognizable on your bill", 'metrics.costLabelsDesc'],
+  ["Putting a new version in place", 'metrics.upgradesPartDesc'],
+  ["Files your apps store", 'metrics.appFiles'],
+  ["Before the routers counted it", 'metrics.beforeRouterCount'],
+  ["From the request logs", 'metrics.fromRequestLogs'],
+  ["To your functions", 'metrics.toFunctions'],
+  ["Requests, with their headers and encryption", 'metrics.toFunctionsDesc'],
+  ["From your functions", 'metrics.fromFunctions'],
+  ["Responses, and what your functions logged and called", 'metrics.fromFunctionsDesc'],
+  ["Request and response bodies alone", 'metrics.bodiesAlone'],
+])
+
+function partWords(value: string, t: TFunction, language: string): string {
+  if (language !== 'zh-CN') return value
+  const key = PART_COPY.get(value)
+  if (key) return t(key)
+  const monthly = /^(\$[\d.,]+) (?:a month|\/mo)$/.exec(value)
+  if (monthly) return t('usage.monthly', { amount: monthly[1] })
+  const translate = (s: string) => partWords(s, t, language)
+  const match = /^(.*), with ((?:HTTPS|latency|string matching|every 10 s)(?: and (?:HTTPS|latency|string matching|every 10 s))*)$/.exec(value)
+  if (match) return t('metrics.checkWithOptions', { endpoint: match[1], options: new Intl.ListFormat(language).format(match[2].split(' and ').map(translate)) })
+  const keyDetail = /^(Key for .+?), (\S+?)(?:, with (\d+) from before it was renewed)?$/.exec(value)
+  if (keyDetail && PART_COPY.has(keyDetail[1])) {
+    const [, source, region, amount] = keyDetail
+    const description = translate(source)
+    return amount ? t('metrics.keyRenewed', { description, region, amount }) : t('metrics.keyInRegion', { description, region })
+  }
+  let m: RegExpExecArray | null
+  if ((m = /^(\$[\d.,]+) an hour$/.exec(value))) return t('metrics.partHourly', { amount: m[1] })
+  if ((m = /^(\$[\d.,]+) a month each$/.exec(value))) return t('metrics.partMonthlyEach', { amount: m[1] })
+  if ((m = /^(\$[\d.,]+) per GB a month$/.exec(value))) return t('metrics.partGbMonth', { amount: m[1] })
+  if ((m = /^(\$[\d.,]+) per GB$/.exec(value))) return t('metrics.partGb', { amount: m[1] })
+  if ((m = /^(\$[\d.,]+) per GB-hour$/.exec(value))) return t('metrics.partGbHour', { amount: m[1] })
+  if ((m = /^(\$[\d.,]+) per million$/.exec(value))) return t('metrics.partMillion', { amount: m[1] })
+  if ((m = /^From (\$[\d.,]+) per million$/.exec(value))) return t('metrics.partMillionFrom', { amount: m[1] })
+  if ((m = /^(\$[\d.,]+) a question$/.exec(value))) return t('metrics.partQuestion', { amount: m[1] })
+  if ((m = /^(\$[\d.,]+) per processor-hour$/.exec(value))) return t('metrics.partCpuHour', { amount: m[1] })
+  if ((m = /^Router in (\S+)$/.exec(value))) return t('metrics.partRouter', { region: m[1] })
+  if ((m = /^Kept in (\S+)$/.exec(value))) return t('metrics.partKept', { region: m[1] })
+  if ((m = /^From ([a-z]{2}(?:-[a-z]+)+-\d+)$/.exec(value))) return t('metrics.partFromRegion', { region: m[1] })
+  if ((m = /^Machine, (.+)$/.exec(value))) return t('metrics.partMachine', { type: m[1] })
+  if ((m = /^Public address, (.+)$/.exec(value))) return t('metrics.partAddress', { address: m[1] })
+  if ((m = /^Disk, ([\d.]+ GB)$/.exec(value))) return t('metrics.partDisk', { size: m[1] })
+  if ((m = /^([\d.]+%) of the requests the cache looked at$/.exec(value))) return t('metrics.partCacheShare', { percent: m[1] })
+  if ((m = /^([\d,.]+) requests$/.exec(value))) return t('metrics.partUsedRequests', { amount: m[1] })
+  if ((m = /^([\d,.]+) events$/.exec(value))) return t('metrics.partUsedEvents', { amount: m[1] })
+  if ((m = /^([\d,.]+) minutes$/.exec(value))) return t('metrics.partUsedMinutes', { amount: m[1] })
+  if ((m = /^(.+), ([\d,.]+) file$/.exec(value))) return t('metrics.partFile', { kind: translate(m[1]), amount: m[2] })
+  if ((m = /^(.+), ([\d,.]+) files$/.exec(value))) return t('metrics.partFiles', { kind: translate(m[1]), amount: m[2] })
+  if ((m = /^([\d,]+) record and their indexes$/.exec(value))) return t('metrics.partRecordsOne', { amount: m[1] })
+  if ((m = /^([\d,]+) version of what your builds run in$/.exec(value))) return t('metrics.partVersionsOne', { amount: m[1] })
+  if ((m = /^(.+): ([\d,]+) run at ([\d.]+) GB$/.exec(value))) return t('metrics.partRunsOne', { activity: translate(m[1]), amount: m[2], gb: m[3] })
+  if ((m = /^([\d,]+) records and their indexes$/.exec(value))) return t('metrics.partRecordsMany', { amount: m[1] })
+  if ((m = /^([\d,]+) versions of what your builds run in$/.exec(value))) return t('metrics.partVersionsMany', { amount: m[1] })
+  if ((m = /^(.+): ([\d,]+) runs at ([\d.]+) GB$/.exec(value))) return t('metrics.partRunsMany', { activity: translate(m[1]), amount: m[2], gb: m[3] })
+  return value
+}
 
 /**
  * Functions are the signal's iris, data transfer the tints, and the fixed platform
@@ -153,6 +299,7 @@ type Period = ReturnType<typeof periodOf>
 /* ── the page ────────────────────────────────────────────────── */
 
 export function UsageRoutePage() {
+  const { t, i18n } = useTranslation()
   const search = useSearch({ strict: false }) as UsageSearch
   // Without `from` or `to`, a change of search stays on this page.
   const navigate = useNavigate() as unknown as (o: { search: (prev: UsageSearch) => UsageSearch; replace?: boolean; resetScroll?: boolean }) => Promise<void>
@@ -176,13 +323,13 @@ export function UsageRoutePage() {
     const w = resolveUsageWindow(query, initial.now)
     return (
       <Page>
-        <Header title="Usage" controls={<UsageControls query={query} now={initial.now} allProjects={initial.usage.allProjects ?? []} nav={nav} loading={!isError} />} />
+        <Header title={t('nav.usage')} controls={<UsageControls query={query} now={initial.now} allProjects={initial.usage.allProjects ?? []} nav={nav} loading={!isError} />} />
         {isError ? (
           <Panel className="px-5 py-10 text-center">
-            <p className="text-sm font-medium text-foreground">Couldn&apos;t load {w.label}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{error instanceof Error ? error.message : 'Something went wrong.'}</p>
+            <p className="text-sm font-medium text-foreground">{t('metrics.loadUsageFailed', { window: usageWindowLabel(w, t, i18n.language) })}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{error instanceof Error ? localizeError(error.message, i18n.language) : t('metrics.unexpectedError')}</p>
             <Button variant="outline" size="sm" className="mt-4" onClick={() => void refetch()}>
-              Try again
+              {t('metrics.retry')}
             </Button>
           </Panel>
         ) : (
@@ -200,7 +347,7 @@ export function UsageRoutePage() {
   ) : (
     <Overview
       u={u}
-      period={resolveUsageWindow(query, data.now).label}
+      period={usageWindowLabel(resolveUsageWindow(query, data.now), t, i18n.language)}
       controls={controls}
       view={search.view ?? 'item'}
       setView={(view) => setSearch({ view: view === 'item' ? undefined : view })}
@@ -236,26 +383,27 @@ function Overview({
   onIsolate: (project: string) => void
   fetching: boolean
 }) {
+  const { t } = useTranslation()
   const m = useMemo(() => periodOf(u), [u])
   const [shown, setShown] = useState<Shown>('cost')
   return (
     <Page>
-      <Header title="Usage" controls={controls} />
+      <Header title={t('nav.usage')} controls={controls} />
       <div className={cn('flex flex-col gap-4 transition-opacity', fetching && 'opacity-75')}>
         <Total u={u} m={m} period={period} />
         <Daily u={u} m={m} shown={shown} setShown={setShown} />
         <Panel className="overflow-hidden">
           <PanelHeader
-            title="Breakdown"
+            title={t('metrics.breakdown')}
             actions={
               <Segmented
-                label="Break down"
+                label={t('metrics.breakdown')}
                 value={view}
                 onChange={setView}
                 options={[
-                  { value: 'item', label: 'By item' },
-                  { value: 'project', label: 'By project' },
-                  { value: 'day', label: 'By day' },
+                  { value: 'item', label: t('metrics.byItem') },
+                  { value: 'project', label: t('metrics.byProject') },
+                  { value: 'day', label: t('metrics.byDay') },
                 ]}
               />
             }
@@ -269,9 +417,9 @@ function Overview({
           )}
         </Panel>
         <p className="text-xs text-subtle">
-          Estimated at list prices, in UTC days.
-          {m.scoped ? ' Without fixed costs, shared use, free use and tax.' : u.freeKnown === false ? " The rest of the account's use couldn't be read, so less may be free." : ''}
-          {!m.scoped && !!u.accountUsd && ` The account's own bill has ${money(u.accountUsd)} before tax, a day or so behind, with anything else you run in it.`}
+          {t('metrics.usageEstimate')}
+          {' '}{m.scoped ? t('metrics.usageScoped') : u.freeKnown === false ? t('metrics.usageUnknownFree') : ''}
+          {' '}{!m.scoped && !!u.accountUsd && t('metrics.usageAwsBill', { amount: money(u.accountUsd) })}
         </p>
       </div>
     </Page>
@@ -280,14 +428,15 @@ function Overview({
 
 /** The period's cost, one figure, and this month how much of the budget that is. */
 function Total({ u, m, period }: { u: Usage; m: Period; period: string }) {
+  const { t } = useTranslation()
   const current = u.isCurrentMonth ?? true
   const project = u.selectedProjects?.length === 1 && (u.env ?? 'all') === 'all' ? u.selectedProjects[0] : undefined
   return (
     <Panel className="overflow-hidden">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-5 py-4">
-        <p className="w-full text-xs font-medium text-muted-foreground">{current ? 'So far this month' : period}</p>
+        <p className="w-full text-xs font-medium text-muted-foreground">{current ? t('usage.thisMonth') : period}</p>
         <p className="display text-3xl leading-none text-foreground">{money(m.total)}</p>
-        {current && m.pace > m.total + 0.005 && <p className="tnum text-xs text-muted-foreground">on pace for {usdShort(m.pace)}</p>}
+        {current && m.pace > m.total + 0.005 && <p className="tnum text-xs text-muted-foreground">{t('usage.pace', { amount: usdShort(m.pace) })}</p>}
       </div>
       {!m.scoped && m.fixed > 0 && <Split m={m} />}
       {current && (!m.scoped || project) && <Budget project={project} />}
@@ -297,16 +446,17 @@ function Total({ u, m, period }: { u: Usage; m: Period; period: string }) {
 
 /** What the figure is made of: what grew with use, what's fixed, what was free and the tax. */
 function Split({ m }: { m: Period }) {
+  const { t } = useTranslation()
   const all = m.usage + m.fixed
   const parts: { label: string; value: string; note?: string; color?: string; tone?: string }[] = [
-    { label: 'Usage', value: money(m.usage), note: 'Grows with use', color: 'var(--series)' },
-    { label: 'Fixed costs', value: money(m.fixed), note: m.monthly == null ? 'Whatever the traffic' : `${money(m.monthly)} a month`, color: 'var(--neutral)' },
-    ...(m.free.usd >= 0.005 ? [{ label: 'Free every month', value: minus(m.free.usd), tone: 'text-success' }] : []),
-    ...(m.tax.usd >= 0.005 ? [{ label: 'Tax', value: money(m.tax.usd), note: taxPercent(m.tax.rate) }] : []),
+    { label: t('nav.usage'), value: money(m.usage), note: t('metrics.growsWithUse'), color: 'var(--series)' },
+    { label: t('usage.fixed'), value: money(m.fixed), note: m.monthly == null ? t('usage.flat') : t('usage.monthly', { amount: money(m.monthly) }), color: 'var(--neutral)' },
+    ...(m.free.usd >= 0.005 ? [{ label: t('usage.free'), value: minus(m.free.usd), tone: 'text-success' }] : []),
+    ...(m.tax.usd >= 0.005 ? [{ label: t('usage.tax'), value: money(m.tax.usd), note: taxPercent(m.tax.rate) }] : []),
   ]
   return (
     <div className="border-t px-5 pt-3.5 pb-4">
-      <div className="flex h-2 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={`${money(m.usage)} from usage, ${money(m.fixed)} fixed`}>
+      <div className="flex h-2 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={t('usage.breakdown', { usage: money(m.usage), fixed: money(m.fixed) })}>
         <span className="rounded-full bg-series" style={{ width: `${(m.usage / all) * 100}%` }} />
         <span className="flex-1 rounded-full bg-neutral" />
       </div>
@@ -328,6 +478,7 @@ function Split({ m }: { m: Period }) {
 
 /** How much of the team's monthly budget is spent, or of the one project's own. */
 function Budget({ project }: { project?: string }) {
+  const { t } = useTranslation()
   const { data } = useQuery(q.spend())
   if (!data?.spent.read) return null
   const state = project ? projectStates(data).find((s) => s.project === project) : null
@@ -335,9 +486,9 @@ function Budget({ project }: { project?: string }) {
   if (budget == null)
     return project ? null : (
       <p className="border-t px-5 py-2.5 text-xs text-muted-foreground">
-        No usage budget.{' '}
+        {t('metrics.noUsageBudget')}{' '}
         <Link to="/settings/spend" className="font-medium text-foreground underline-offset-4 hover:underline">
-          Set one
+          {t('metrics.setBudget')}
         </Link>
       </p>
     )
@@ -347,7 +498,7 @@ function Budget({ project }: { project?: string }) {
     <div className="border-t px-5 pt-2.5 pb-3">
       <p className="flex items-baseline justify-between gap-3 text-xs text-muted-foreground">
         <Link to="/settings/spend" className="font-medium text-foreground underline-offset-4 hover:underline">
-          {project ? 'Project usage budget' : 'Team usage budget'}
+          {project ? t('metrics.projectUsageBudget') : t('metrics.teamUsageBudget')}
         </Link>
         <span className="tnum">
           <span className={cn(p >= 100 ? 'text-error' : 'text-foreground')}>{money(spent)}</span> / {usdShort(budget)}
@@ -363,15 +514,16 @@ function Budget({ project }: { project?: string }) {
 type Row = Series & { total: number; daily: number[] }
 
 /** The first few of `rows` by name, the rest as one. */
-function named(rows: Row[], n: number): Row[] {
+function named(rows: Row[], n: number, t: TFunction): Row[] {
   const rest = rows.slice(NAMED)
   return [
     ...rows.slice(0, NAMED),
-    ...(rest.length ? [{ key: '__other', label: `${rest.length} more`, color: USAGE_PROJECT_PALETTE[5], total: sum(rest.map((r) => r.total)), daily: sumDays(rest.map((r) => r.daily), n) }] : []),
+    ...(rest.length ? [{ key: '__other', label: t('metrics.moreItems', { count: rest.length }), color: USAGE_PROJECT_PALETTE[5], total: sum(rest.map((r) => r.total)), daily: sumDays(rest.map((r) => r.daily), n) }] : []),
   ]
 }
 
 function Daily({ u, m, shown, setShown }: { u: Usage; m: Period; shown: Shown; setShown: (s: Shown) => void }) {
+  const { t, i18n } = useTranslation()
   const title = useProjectTitles()
   const [mode, setMode] = useState<'daily' | 'cumulative'>('daily')
   const [split, setSplit] = useState<'item' | 'project' | 'total' | null>(null)
@@ -389,40 +541,40 @@ function Daily({ u, m, shown, setShown }: { u: Usage; m: Period; shown: Shown; s
   const by = item ? (canSplit && split !== 'total' ? 'project' : 'total') : canSplit && split === 'project' ? 'project' : 'item'
 
   const rows = useMemo<Row[]>(() => {
-    if (item) return by === 'project' ? named(projects, n) : [{ key: item.key, label: item.label, color: colorOf(item.key), total: item.quantity, daily: item.dailyQuantity }]
+    if (item) return by === 'project' ? named(projects, n, t) : [{ key: item.key, label: itemLabel(item, t), color: colorOf(item.key), total: item.quantity, daily: item.dailyQuantity }]
     const costly = m.items.filter((i) => !i.fixed && i.usd > 0).sort((a, b) => b.usd - a.usd)
-    const metered: Row[] = by === 'project' ? projects : costly.map((i) => ({ key: i.key, label: i.label, color: colorOf(i.key), total: i.usd, daily: i.daily }))
+    const metered: Row[] = by === 'project' ? projects : costly.map((i) => ({ key: i.key, label: itemLabel(i, t), color: colorOf(i.key), total: i.usd, daily: i.daily }))
     const fixed = sumDays(m.items.filter((i) => i.fixed).map((i) => i.daily), n)
     // By project, there's also the use that's no project's own.
     const used = by === 'project' ? sumDays(m.items.filter((i) => !i.fixed).map((i) => i.daily), n) : []
     const shared = used.map((v, d) => Math.max(0, v - sum(projects.map((p) => p.daily[d] ?? 0))))
     return [
-      ...named(metered, n),
-      ...(sum(shared) > 0.005 ? [{ key: '__shared', label: 'Shared use', color: 'color-mix(in oklab, var(--neutral) 45%, var(--card))', total: sum(shared), daily: shared }] : []),
-      ...(sum(fixed) > 0.005 ? [{ key: '__fixed', label: 'Fixed costs', color: 'var(--neutral)', total: sum(fixed), daily: fixed }] : []),
-      ...(m.tax.usd > 0 ? [{ key: 'tax', label: 'Tax', color: colorOf('tax'), total: m.tax.usd, daily: m.tax.daily }] : []),
+      ...named(metered, n, t),
+      ...(sum(shared) > 0.005 ? [{ key: '__shared', label: t('metrics.sharedUse'), color: 'color-mix(in oklab, var(--neutral) 45%, var(--card))', total: sum(shared), daily: shared }] : []),
+      ...(sum(fixed) > 0.005 ? [{ key: '__fixed', label: t('usage.fixed'), color: 'var(--neutral)', total: sum(fixed), daily: fixed }] : []),
+      ...(m.tax.usd > 0 ? [{ key: 'tax', label: t('usage.tax'), color: colorOf('tax'), total: m.tax.usd, daily: m.tax.daily }] : []),
     ]
-  }, [item, by, projects, m, n])
+  }, [item, by, projects, m, n, t])
   // The stack from its foot up: what's fixed, then the biggest, so what changes from day to day is on top; tax last.
   const foot = ['__fixed', '__shared']
   const stack = [...foot.flatMap((k) => rows.filter((r) => r.key === k)), ...rows.filter((r) => !foot.includes(r.key))]
   const peak = mode === 'daily' ? Math.max(0, ...u.days.map((_, d) => sum(rows.map((r) => r.daily[d] ?? 0)))) : sum(rows.map((r) => r.total))
-  const tip = item ? (v: number) => usageQuantity(item.unit, v) : money
-  const unit = scaleOf(item, peak).unit
+  const tip = item ? (v: number) => usageQuantity(item.unit, v, i18n.language) : money
+  const unit = scaleOf(item, peak).unit === 'GB-hours' ? t('metrics.gbHours') : scaleOf(item, peak).unit
   return (
     <Panel>
       <PanelHeader
         title={
           <span className="flex items-center gap-1">
             <Select value={item ? item.key : 'cost'} onValueChange={setShown}>
-              <SelectTrigger size="sm" className="-ml-2.5 h-8 w-auto gap-1.5 border-0 px-2.5 text-sm font-semibold shadow-none hover:bg-muted/60" aria-label="What the chart shows">
+              <SelectTrigger size="sm" className="-ml-2.5 h-8 w-auto gap-1.5 border-0 px-2.5 text-sm font-semibold shadow-none hover:bg-muted/60" aria-label={t('metrics.chartMeasure')}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="cost">Cost</SelectItem>
+                <SelectItem value="cost">{t('metrics.cost')}</SelectItem>
                 {choices.map((i) => (
                   <SelectItem key={i.key} value={i.key}>
-                    {i.label}
+                    {itemLabel(i, t)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -434,10 +586,10 @@ function Daily({ u, m, shown, setShown }: { u: Usage; m: Period; shown: Shown; s
           <>
             {canSplit && (
               <Segmented
-                label="Split"
+                label={t('metrics.split')}
                 value={by}
                 onChange={setSplit}
-                options={[item ? { value: 'total', label: 'Total' } : { value: 'item', label: 'By item' }, { value: 'project', label: 'By project' }]}
+                options={[item ? { value: 'total', label: t('metrics.total') } : { value: 'item', label: t('metrics.byItem') }, { value: 'project', label: t('metrics.byProject') }]}
               />
             )}
             <ChartMode mode={mode} setMode={setMode} />
@@ -453,12 +605,12 @@ function Daily({ u, m, shown, setShown }: { u: Usage; m: Period; shown: Shown; s
               values={stack.map((r) => r.daily)}
               upto={m.today}
               cumulative={mode === 'cumulative'}
-              cumulativeLabel={(u.isCurrentMonth ?? true) ? 'month to date' : 'running total'}
+              cumulativeLabel={(u.isCurrentMonth ?? true) ? t('metrics.monthToDate') : t('metrics.runningTotal')}
               format={axisOf(item, peak)}
               tip={tip}
               height={220}
-              label={`${item?.label ?? 'Cost'} per day`}
-              covered={!item && m.free.usd > 0 ? { label: 'Free every month', values: m.free.daily } : undefined}
+              label={t('metrics.perDayItem', { item: item ? itemLabel(item, t) : t('metrics.cost') })}
+              covered={!item && m.free.usd > 0 ? { label: t('usage.free'), values: m.free.daily } : undefined}
             />
             <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs">
               {rows.map((r) => (
@@ -471,14 +623,14 @@ function Daily({ u, m, shown, setShown }: { u: Usage; m: Period; shown: Shown; s
               {!item && m.free.usd >= 0.005 && (
                 <li className="flex min-w-0 items-center gap-1.5">
                   <span className="size-2 shrink-0 rounded-[2px] border border-neutral" style={{ background: 'repeating-linear-gradient(45deg, var(--neutral) 0 1px, transparent 1px 3px)' }} />
-                  <span className="text-muted-foreground">Free every month</span>
+                  <span className="text-muted-foreground">{t('usage.free')}</span>
                   <span className="tnum font-medium text-foreground">{minus(m.free.usd)}</span>
                 </li>
               )}
             </ul>
           </>
         ) : (
-          <Empty>Nothing used in this period.</Empty>
+          <Empty>{t('metrics.noUsagePeriod')}</Empty>
         )}
       </div>
     </Panel>
@@ -486,14 +638,15 @@ function Daily({ u, m, shown, setShown }: { u: Usage; m: Period; shown: Shown; s
 }
 
 function ChartMode({ mode, setMode }: { mode: 'daily' | 'cumulative'; setMode: (m: 'daily' | 'cumulative') => void }) {
+  const { t } = useTranslation()
   return (
     <Segmented
-      label="Chart"
+      label={t('metrics.chart')}
       value={mode}
       onChange={setMode}
       options={[
-        { value: 'daily', label: 'Daily' },
-        { value: 'cumulative', label: 'Cumulative' },
+        { value: 'daily', label: t('metrics.daily') },
+        { value: 'cumulative', label: t('metrics.cumulative') },
       ]}
     />
   )
@@ -509,31 +662,32 @@ function Empty({ children }: { children: ReactNode }) {
 const ROW = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 px-5 sm:grid-cols-[minmax(0,1fr)_6rem_10rem_6rem]'
 
 function ByItem({ u, m, itemSearch }: { u: Usage; m: Period; itemSearch: (key: string) => UsageSearch }) {
+  const { t, i18n } = useTranslation()
   // Today leaves the trends while there are whole days to draw: a day half over always dips.
   const upto = u.complete || m.today === m.first ? m.today + 1 : m.today
-  if (!m.items.length) return <Empty>Nothing used in this period.</Empty>
+  if (!m.items.length) return <Empty>{t('metrics.noUsagePeriod')}</Empty>
   return (
     <div>
       <div className={cn(ROW, 'border-b py-2 text-xs font-medium text-muted-foreground')}>
-        <span>Item</span>
+        <span>{t('metrics.usageItem')}</span>
         <span className="hidden sm:block" />
-        <span className="hidden text-right sm:block">Used</span>
-        <span className="text-right">Cost</span>
+        <span className="hidden text-right sm:block">{t('metrics.used')}</span>
+        <span className="text-right">{t('metrics.cost')}</span>
       </div>
       {USAGE_GROUPS.map((g) => {
         const mine = m.items.filter((i) => i.group === g.key)
         if (!mine.length) return null
         return (
-          <section key={g.key} aria-label={g.label}>
+          <section key={g.key} aria-label={t(`metrics.group_${g.key}`, { defaultValue: g.label })}>
             {g.key === 'platform' ? (
               <h3 className={cn(ROW, 'border-b bg-muted/40 py-1.5 text-xs font-medium text-foreground')}>
-                <span>{g.label}</span>
+                <span>{t(`metrics.group_${g.key}`, { defaultValue: g.label })}</span>
                 <span className="hidden sm:block" />
-                <span className="tnum hidden text-right sm:block">{m.monthly != null && `${money(m.monthly)} a month`}</span>
+                <span className="tnum hidden text-right sm:block">{m.monthly != null && t('usage.monthly', { amount: money(m.monthly) })}</span>
                 <span className="tnum text-right">{money(m.fixed)}</span>
               </h3>
             ) : (
-              <h3 className="border-b bg-muted/40 px-5 py-1.5 text-xs font-medium text-muted-foreground">{g.label}</h3>
+              <h3 className="border-b bg-muted/40 px-5 py-1.5 text-xs font-medium text-muted-foreground">{t(`metrics.group_${g.key}`, { defaultValue: g.label })}</h3>
             )}
             {mine.map((i) => (
               <SavedTip key={i.key} item={i}>
@@ -544,12 +698,12 @@ function ByItem({ u, m, itemSearch }: { u: Usage; m: Period; itemSearch: (key: s
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
                     <span className="size-2 shrink-0 rounded-full" style={{ background: colorOf(i.key) }} />
-                    <span className="truncate text-sm text-foreground">{i.label}</span>
+                    <span className="truncate text-sm text-foreground">{itemLabel(i, t)}</span>
                   </span>
                   <span className="hidden sm:block">
-                    {!i.fixed && <TrendLine values={(i.unit === 'mixed' ? i.daily : i.dailyQuantity).slice(m.first, upto)} color={colorOf(i.key)} label={`${i.label} per day`} />}
+                    {!i.fixed && <TrendLine values={(i.unit === 'mixed' ? i.daily : i.dailyQuantity).slice(m.first, upto)} color={colorOf(i.key)} label={t('metrics.perDayItem', { item: itemLabel(i, t) })} />}
                   </span>
-                  <span className="tnum hidden text-right text-sm text-muted-foreground sm:block">{i.fixed ? i.rate : usageQuantity(i.unit, i.quantity)}</span>
+                  <span className="tnum hidden text-right text-sm text-muted-foreground sm:block">{i.fixed ? itemRate(i, t, i18n.language) : usageQuantity(i.unit, i.quantity, i18n.language)}</span>
                   <span className={cn('tnum text-right text-sm text-foreground', savedOn(i) && HOVER_MARK)}>{money(i.usd)}</span>
                   <ChevronRight
                     className="absolute top-1/2 right-1 size-3.5 -translate-y-1/2 text-subtle opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
@@ -564,14 +718,14 @@ function ByItem({ u, m, itemSearch }: { u: Usage; m: Period; itemSearch: (key: s
       <FreeRows u={u} m={m} />
       {m.tax.usd > 0 && (
         <div className={cn(ROW, 'border-b py-2 text-sm')}>
-          <span className="text-foreground">Tax</span>
+          <span className="text-foreground">{t('usage.tax')}</span>
           <span className="hidden sm:block" />
           <span className="tnum hidden text-right text-muted-foreground sm:block">{taxPercent(m.tax.rate)}</span>
           <span className="tnum text-right text-foreground">{money(m.tax.usd)}</span>
         </div>
       )}
       <div className={cn(ROW, 'py-2.5 text-sm font-semibold')}>
-        <span>Total</span>
+        <span>{t('metrics.total')}</span>
         <span className="hidden sm:block" />
         <span className="hidden sm:block" />
         <span className="tnum text-right">{money(m.total)}</span>
@@ -582,11 +736,12 @@ function ByItem({ u, m, itemSearch }: { u: Usage; m: Period; itemSearch: (key: s
 
 /** What's free every month, one row that opens on each part of it. */
 function FreeRows({ u, m }: { u: Usage; m: Period }) {
+  const { t, i18n } = useTranslation()
   const [open, setOpen] = useState(false)
   const list = m.scoped ? [] : (u.free ?? []).filter((f) => f.usd >= 0.005)
   if (!list.length) return null
   return (
-    <section aria-label="Free every month">
+    <section aria-label={t('usage.free')}>
       <button
         type="button"
         aria-expanded={open}
@@ -594,7 +749,7 @@ function FreeRows({ u, m }: { u: Usage; m: Period }) {
         className={cn(ROW, 'w-full border-b py-2 text-left text-sm outline-none transition-colors hover:bg-muted/60 focus-visible:bg-muted/60')}
       >
         <span className="flex items-center gap-1.5 text-foreground">
-          Free every month
+          {t('usage.free')}
           <ChevronDown className={cn('size-3.5 text-subtle transition-transform', open && 'rotate-180')} aria-hidden />
         </span>
         <span className="hidden sm:block" />
@@ -603,11 +758,11 @@ function FreeRows({ u, m }: { u: Usage; m: Period }) {
       </button>
       {open &&
         list.map((f) => (
-          <div key={f.key} className={cn(ROW, 'border-b bg-muted/30 py-2 text-sm')} title={freeWords(f)}>
-            <span className="truncate text-muted-foreground">{f.label}</span>
+          <div key={f.key} className={cn(ROW, 'border-b bg-muted/30 py-2 text-sm')} title={freeWords(f, t, i18n.language)}>
+            <span className="truncate text-muted-foreground">{t(`metrics.allowanceLabel_${f.key}`, { defaultValue: f.label })}</span>
             <Meter className="hidden h-1 sm:block" value={f.limit - f.left} max={f.limit} tone="success" />
             <span className="tnum hidden text-right text-muted-foreground sm:block">
-              {allowanceQuantity(f.unit, f.free)} / {allowanceQuantity(f.unit, f.limit)}
+              {allowanceAmount(f.unit, f.free, t, i18n.language)} / {allowanceAmount(f.unit, f.limit, t, i18n.language)}
             </span>
             <span className="tnum text-right text-success">{minus(f.usd)}</span>
           </div>
@@ -617,10 +772,32 @@ function FreeRows({ u, m }: { u: Usage; m: Period }) {
 }
 
 /** Where one free amount went, for whoever asks: these projects, the rest of the account, what's left. */
-function freeWords(f: FreeAllowance) {
-  const amount = (v: number) => allowanceQuantity(f.unit, v)
-  const others = f.others == null || f.others <= 0.005 * f.limit ? '' : ` The rest of the account had ${amount(f.others)}.`
-  return `${f.about}. Your projects used ${amount(f.used)}, ${f.free < f.used * 0.999 ? `${amount(f.free)} of it free` : 'all of it free'}.${others} ${f.left > 0.005 * f.limit ? `${amount(f.left)} left.` : 'None left.'}`
+function allowanceAmount(unit: FreeAllowance['unit'], amount: number, t: TFunction, language: string) {
+  const value = allowanceQuantity(unit, amount)
+  if (language !== 'zh-CN') return value
+  const withoutUnit = value.split(' ')[0]
+  switch (unit) {
+    case 'gb-hours': return t('metrics.allowanceUnitGbHours', { amount: withoutUnit })
+    case 'hours': return t('metrics.allowanceUnitHours', { amount: withoutUnit })
+    case 'alarms': return t('metrics.allowanceUnitAlarms', { amount: withoutUnit })
+    case 'metrics': return t('metrics.allowanceUnitMetrics', { amount: withoutUnit })
+    case 'checks': return t('metrics.allowanceUnitChecks', { amount: withoutUnit })
+    case 'invocations':
+    case 'requests':
+      return new Intl.NumberFormat(language, amount < 10_000 ? { maximumFractionDigits: 0 } : { notation: 'compact', maximumSignificantDigits: 3 }).format(amount)
+    default: return value
+  }
+}
+
+function freeWords(f: FreeAllowance, t: TFunction, language: string) {
+  const amount = (v: number) => allowanceAmount(f.unit, v, t, language)
+  const about = t(`metrics.allowanceAbout_${f.key}`, { defaultValue: f.about })
+  const used = f.free < f.used * 0.999
+    ? t('metrics.allowanceSome', { used: amount(f.used), free: amount(f.free) })
+    : t('metrics.allowanceAll', { used: amount(f.used) })
+  const others = f.others == null || f.others <= 0.005 * f.limit ? '' : t('metrics.allowanceOther', { amount: amount(f.others) })
+  const left = f.left > 0.005 * f.limit ? t('metrics.allowanceLeft', { amount: amount(f.left) }) : t('metrics.allowanceNone')
+  return [about + (language === 'zh-CN' ? '。' : '.'), used, others, left].filter(Boolean).join(' ')
 }
 
 /** The amounts the By project and By day tables count, beside the cost: the busiest items, always in this order. */
@@ -632,30 +809,32 @@ function columnsOf(items: UsageItem[]): UsageItem[] {
 }
 
 function TableHead({ name, cols, fixed }: { name: string; cols: UsageItem[]; fixed?: boolean }) {
+  const { t } = useTranslation()
   return (
     <thead>
       <tr className="border-b text-xs text-muted-foreground">
         <th className="px-5 py-2 text-left font-medium">{name}</th>
         {cols.map((i) => (
           <th key={i.key} className="hidden px-3 py-2 text-right font-medium sm:table-cell">
-            {i.label}
+            {itemLabel(i, t)}
           </th>
         ))}
-        {fixed && <th className="hidden px-3 py-2 text-right font-medium sm:table-cell">Fixed</th>}
-        <th className="px-5 py-2 text-right font-medium">Cost</th>
+        {fixed && <th className="hidden px-3 py-2 text-right font-medium sm:table-cell">{t('metrics.fixed')}</th>}
+        <th className="px-5 py-2 text-right font-medium">{t('metrics.cost')}</th>
       </tr>
     </thead>
   )
 }
 
 function ByProject({ u, m, onIsolate }: { u: Usage; m: Period; onIsolate: (project: string) => void }) {
+  const { t, i18n } = useTranslation()
   const title = useProjectTitles()
   const { data: spend } = useQuery(q.spend())
   const current = u.isCurrentMonth ?? true
   const states = useMemo(() => new Map(spend && current ? projectStates(spend).map((s) => [s.project, s]) : []), [spend, current])
   const cols = columnsOf(m.items)
   const rows = u.projects ?? []
-  if (!rows.length) return <Empty>No project used anything in this period.</Empty>
+  if (!rows.length) return <Empty>{t('metrics.noProjectUsage')}</Empty>
   const shared = Math.max(0, m.usage - sum(rows.map((r) => r.usd)))
   const only = u.selectedProjects?.length === 1
   const extra = (label: string, value: string, tone = 'text-foreground') => (
@@ -670,7 +849,7 @@ function ByProject({ u, m, onIsolate }: { u: Usage; m: Period; onIsolate: (proje
   return (
     <div className="scroll-thin overflow-x-auto">
       <table className="w-full text-sm">
-        <TableHead name="Project" cols={cols} />
+        <TableHead name={t('projects.project')} cols={cols} />
         <tbody className="divide-y divide-border/60">
           {rows.map((r) => {
             const state = states.get(r.project)
@@ -683,19 +862,19 @@ function ByProject({ u, m, onIsolate }: { u: Usage; m: Period; onIsolate: (proje
                     {only ? (
                       <span className="truncate text-foreground">{title(r.project)}</span>
                     ) : (
-                      <button type="button" className="truncate text-left text-foreground underline-offset-4 outline-none focus-visible:underline" title="Show only this project">
+                      <button type="button" className="truncate text-left text-foreground underline-offset-4 outline-none focus-visible:underline" title={t('metrics.isolate')}>
                         {title(r.project)}
                       </button>
                     )}
                     {state?.paused ? (
-                      <Tag tone="error" className="h-5 px-1.5 text-2xs" title={pauseWords(state.paused.why)}>
+                      <Tag tone="error" className="h-5 px-1.5 text-2xs" title={pauseReason(state.paused.why, t)}>
                         <CirclePause />
-                        Paused
+                        {t('metrics.paused')}
                       </Tag>
                     ) : state?.fast ? (
-                      <Tag tone="warning" className="h-5 px-1.5 text-2xs" title={`More than ${FAST_SHARE * 100}% of its monthly budget in the last hour`}>
+                      <Tag tone="warning" className="h-5 px-1.5 text-2xs" title={t('metrics.fastHint', { percent: FAST_SHARE * 100 })}>
                         <Zap />
-                        Fast
+                        {t('metrics.fast')}
                       </Tag>
                     ) : null}
                     {!only && <Filter className="size-3 shrink-0 text-subtle opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />}
@@ -703,17 +882,17 @@ function ByProject({ u, m, onIsolate }: { u: Usage; m: Period; onIsolate: (proje
                 </td>
                 {cols.map((i) => (
                   <td key={i.key} className="tnum hidden px-3 py-2 text-right text-foreground/85 sm:table-cell">
-                    {used.get(i.key) ? usageQuantity(i.unit, used.get(i.key)!) : '–'}
+                    {used.get(i.key) ? usageQuantity(i.unit, used.get(i.key)!, i18n.language) : '–'}
                   </td>
                 ))}
                 <td className="tnum px-5 py-2 text-right text-foreground">{money(r.usd)}</td>
               </tr>
             )
           })}
-          {!m.scoped && shared >= 0.005 && extra('Shared use', money(shared))}
-          {m.fixed > 0 && extra(m.monthly == null ? 'Fixed costs' : `Fixed costs, ${money(m.monthly)} a month`, money(m.fixed))}
-          {!m.scoped && m.free.usd >= 0.005 && extra('Free every month', minus(m.free.usd), 'text-success')}
-          {m.tax.usd > 0 && extra('Tax', money(m.tax.usd))}
+          {!m.scoped && shared >= 0.005 && extra(t('metrics.sharedUse'), money(shared))}
+          {m.fixed > 0 && extra(m.monthly == null ? t('usage.fixed') : t('metrics.fixedMonthlySummary', { amount: money(m.monthly) }), money(m.fixed))}
+          {!m.scoped && m.free.usd >= 0.005 && extra(t('usage.free'), minus(m.free.usd), 'text-success')}
+          {m.tax.usd > 0 && extra(t('usage.tax'), money(m.tax.usd))}
         </tbody>
         <TotalRow cols={cols} total={m.total} />
       </table>
@@ -722,13 +901,14 @@ function ByProject({ u, m, onIsolate }: { u: Usage; m: Period; onIsolate: (proje
 }
 
 function TotalRow({ cols, fixed, total }: { cols: UsageItem[]; fixed?: number; total: number }) {
+  const { t, i18n } = useTranslation()
   return (
     <tfoot>
       <tr className="border-t font-semibold text-foreground">
-        <td className="px-5 py-2.5">Total</td>
+        <td className="px-5 py-2.5">{t('metrics.total')}</td>
         {cols.map((i) => (
           <td key={i.key} className="tnum hidden px-3 py-2.5 text-right sm:table-cell">
-            {usageQuantity(i.unit, i.quantity)}
+            {usageQuantity(i.unit, i.quantity, i18n.language)}
           </td>
         ))}
         {fixed != null && <td className="tnum hidden px-3 py-2.5 text-right sm:table-cell">{money(fixed)}</td>}
@@ -739,25 +919,26 @@ function TotalRow({ cols, fixed, total }: { cols: UsageItem[]; fixed?: number; t
 }
 
 function ByDay({ u, m }: { u: Usage; m: Period }) {
+  const { t, i18n } = useTranslation()
   const cols = columnsOf(m.items)
   const fixed = sumDays(m.items.filter((i) => i.fixed).map((i) => i.daily), u.days.length)
   const cost = (d: number) => Math.max(0, sum(m.items.map((i) => i.daily[d] ?? 0)) - (m.free.daily[d] ?? 0)) + (m.tax.daily[d] ?? 0)
   return (
     <div className="scroll-thin overflow-x-auto">
       <table className="w-full text-sm">
-        <TableHead name="Day" cols={cols} fixed={m.fixed > 0} />
+        <TableHead name={t('metrics.day')} cols={cols} fixed={m.fixed > 0} />
         <tbody className="divide-y divide-border/60">
           {u.days.slice(m.first, m.today + 1).map((at, k) => {
             const d = m.first + k
             return (
               <tr key={at}>
                 <td className="px-5 py-2 whitespace-nowrap text-foreground">
-                  {day(at)}
-                  {!u.complete && d === m.today && <span className="ml-2 text-xs text-muted-foreground">so far</span>}
+                  {day(at, i18n.language)}
+                  {!u.complete && d === m.today && <span className="ml-2 text-xs text-muted-foreground">{t('metrics.soFar')}</span>}
                 </td>
                 {cols.map((i) => (
                   <td key={i.key} className="tnum hidden px-3 py-2 text-right text-foreground/85 sm:table-cell">
-                    {usageQuantity(i.unit, i.dailyQuantity[d] ?? 0)}
+                    {usageQuantity(i.unit, i.dailyQuantity[d] ?? 0, i18n.language)}
                   </td>
                 ))}
                 {m.fixed > 0 && <td className="tnum hidden px-3 py-2 text-right text-foreground/85 sm:table-cell">{money(fixed[d] ?? 0)}</td>}
@@ -775,6 +956,7 @@ function ByDay({ u, m }: { u: Usage; m: Period }) {
 /* ── one item ────────────────────────────────────────────────── */
 
 function ItemPage({ u, item, controls, back, fetching }: { u: Usage; item: UsageItem; controls: ReactNode; back: UsageSearch; fetching: boolean }) {
+  const { t, i18n } = useTranslation()
   const title = useProjectTitles()
   const m = useMemo(() => periodOf(u), [u])
   const priced = item.fixed || item.usd > 0
@@ -791,8 +973,8 @@ function ItemPage({ u, item, controls, back, fetching }: { u: Usage; item: Usage
     // What no project's own use accounts for: all of a fixed item, some of a shared one.
     const rest = daily.map((v, d) => Math.max(0, v - sum(own.map((r) => r.daily[d] ?? 0))))
     const total = cost ? item.usd : item.quantity
-    return [...named(own, n), ...(sum(rest) > 0.001 * total ? [{ key: '__rest', label: own.length ? 'Shared' : item.label, color: own.length ? 'var(--neutral)' : colorOf(item.key), total: sum(rest), daily: rest }] : [])]
-  }, [projects, item, cost, title, n])
+    return [...named(own, n, t), ...(sum(rest) > 0.001 * total ? [{ key: '__rest', label: own.length ? t('metrics.shared') : itemLabel(item, t), color: own.length ? 'var(--neutral)' : colorOf(item.key), total: sum(rest), daily: rest }] : [])]
+  }, [projects, item, cost, title, n, t])
   const peak = mode === 'daily' ? Math.max(0, ...u.days.map((_, d) => sum(rows.map((r) => r.daily[d] ?? 0)))) : sum(rows.map((r) => r.total))
   const of = cost ? undefined : item
   // The list's last row, as the chart's: what no project used by itself (the files apps store, requests for no project).
@@ -800,29 +982,29 @@ function ItemPage({ u, item, controls, back, fetching }: { u: Usage; item: Usage
   const free = m.scoped ? 0 : freeOn(u, item.key)
   const saved = savedOn(item)
   const notes = [
-    free >= 0.005 && `${money(free)} of it is free this month.`,
-    saved && `Concurrent compute saved ${money(saved.usd)} (${Math.round(saved.share * 100)}%): a worker for every request would be ${usageQuantity(item.unit, saved.quantity)}, ${money(saved.without)}.`,
+    free >= 0.005 && t('metrics.freeThisMonth', { amount: money(free) }),
+    saved && t('metrics.computeSavedDetails', { amount: money(saved.usd), percent: Math.round(saved.share * 100), quantity: usageQuantity(item.unit, saved.quantity, i18n.language), cost: money(saved.without) }),
   ].filter(Boolean)
   return (
     <Page>
       <Link to="/usage" search={back} className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
-        <ArrowLeft className="size-3.5" aria-hidden /> Usage
+        <ArrowLeft className="size-3.5" aria-hidden /> {t('nav.usage')}
       </Link>
       <Header
         title={
           <span className="inline-flex items-center gap-2">
-            {item.label}
+            {itemLabel(item, t)}
             <Tooltip delayDuration={150}>
-              <TooltipTrigger className="rounded-full text-subtle outline-none hover:text-foreground focus-visible:text-foreground" aria-label={`About ${item.label}`}>
+              <TooltipTrigger className="rounded-full text-subtle outline-none hover:text-foreground focus-visible:text-foreground" aria-label={t('metrics.aboutItem', { item: itemLabel(item, t) })}>
                 <Info className="size-4" />
               </TooltipTrigger>
               <TooltipContent side="bottom" align="start" className="block max-w-80 px-3.5 py-2.5 leading-relaxed">
-                {item.about}
+                {t(`metrics.about_${item.key}`, { defaultValue: item.about })}
               </TooltipContent>
             </Tooltip>
           </span>
         }
-        description={[item.fixed ? null : usageQuantity(item.unit, item.quantity), money(item.usd), item.rate].filter(Boolean).join(' · ')}
+        description={[item.fixed ? null : usageQuantity(item.unit, item.quantity, i18n.language), money(item.usd), itemRate(item, t, i18n.language)].filter(Boolean).join(' · ')}
         controls={controls}
       />
       <div className={cn('flex flex-col gap-4 transition-opacity', fetching && 'opacity-75')}>
@@ -830,20 +1012,20 @@ function ItemPage({ u, item, controls, back, fetching }: { u: Usage; item: Usage
           <PanelHeader
             title={
               <>
-                Per day
-                {scaleOf(of, peak).unit && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{scaleOf(of, peak).unit}</span>}
+                {t('metrics.perDay')}
+                {scaleOf(of, peak).unit && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{scaleOf(of, peak).unit === 'GB-hours' ? t('metrics.gbHours') : scaleOf(of, peak).unit}</span>}
               </>
             }
             actions={
               <>
                 {!costOnly && priced && (
                   <Segmented
-                    label="Measure"
+                    label={t('metrics.measure')}
                     value={measure}
                     onChange={setMeasure}
                     options={[
-                      { value: 'quantity', label: 'Used' },
-                      { value: 'cost', label: 'Cost' },
+                      { value: 'quantity', label: t('metrics.used') },
+                      { value: 'cost', label: t('metrics.cost') },
                     ]}
                   />
                 )}
@@ -859,14 +1041,14 @@ function ItemPage({ u, item, controls, back, fetching }: { u: Usage; item: Usage
                 values={rows.map((r) => r.daily)}
                 upto={m.today}
                 cumulative={mode === 'cumulative'}
-                cumulativeLabel={(u.isCurrentMonth ?? true) ? 'month to date' : 'running total'}
+                cumulativeLabel={(u.isCurrentMonth ?? true) ? t('metrics.monthToDate') : t('metrics.runningTotal')}
                 format={axisOf(of, peak)}
-                tip={of ? (v) => usageQuantity(item.unit, v) : money}
+                tip={of ? (v) => usageQuantity(item.unit, v, i18n.language) : money}
                 height={220}
-                label={`${item.label} per day`}
+                label={t('metrics.perDayItem', { item: itemLabel(item, t) })}
               />
             ) : (
-              <Empty>Nothing used in this period.</Empty>
+              <Empty>{t('metrics.noUsagePeriod')}</Empty>
             )}
             {notes.length > 0 && <p className="tnum mt-3 text-xs text-muted-foreground">{notes.join(' ')}</p>}
           </div>
@@ -874,7 +1056,7 @@ function ItemPage({ u, item, controls, back, fetching }: { u: Usage; item: Usage
         {item.parts?.length ? <Parts item={item} /> : null}
         {projects.length > 0 && (
           <Panel className="overflow-hidden">
-            <PanelHeader title="By project" />
+            <PanelHeader title={t('metrics.byProject')} />
             <ul>
               {projects.map((p, i) => (
                 <li key={p.project} className="grid grid-cols-[minmax(0,1fr)_auto_4.5rem] items-center gap-x-5 border-b px-5 py-2.5 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_10rem_7rem_6rem]">
@@ -885,7 +1067,7 @@ function ItemPage({ u, item, controls, back, fetching }: { u: Usage; item: Usage
                     </Link>
                   </span>
                   <Meter className="hidden h-1 sm:block" value={p.quantity} max={item.quantity} />
-                  <span className="tnum text-right text-sm text-muted-foreground">{usageQuantity(item.unit, p.quantity)}</span>
+                  <span className="tnum text-right text-sm text-muted-foreground">{usageQuantity(item.unit, p.quantity, i18n.language)}</span>
                   <span className="tnum text-right text-sm text-foreground">{money(p.usd)}</span>
                 </li>
               ))}
@@ -893,10 +1075,10 @@ function ItemPage({ u, item, controls, back, fetching }: { u: Usage; item: Usage
                 <li className="grid grid-cols-[minmax(0,1fr)_auto_4.5rem] items-center gap-x-5 px-5 py-2.5 sm:grid-cols-[minmax(0,1fr)_10rem_7rem_6rem]">
                   <span className="flex items-center gap-2.5 text-sm text-foreground">
                     <span className="size-2 shrink-0 rounded-full" style={{ background: 'var(--neutral)' }} />
-                    Shared
+                    {t('metrics.shared')}
                   </span>
                   <Meter className="hidden h-1 sm:block" value={shared.quantity} max={item.quantity} />
-                  <span className="tnum text-right text-sm text-muted-foreground">{usageQuantity(item.unit, shared.quantity)}</span>
+                  <span className="tnum text-right text-sm text-muted-foreground">{usageQuantity(item.unit, shared.quantity, i18n.language)}</span>
                   <span className="tnum text-right text-sm text-foreground">{money(shared.usd)}</span>
                 </li>
               )}
@@ -914,6 +1096,7 @@ function ItemPage({ u, item, controls, back, fetching }: { u: Usage; item: Usage
  * counted and where it went. The rows add up to the item.
  */
 function Parts({ item }: { item: UsageItem }) {
+  const { t, i18n } = useTranslation()
   const parts = item.parts ?? []
   const grouped = parts.some((p, k) => k > 0 && p.label === parts[k - 1].label)
   const groups: { label: string; rows: UsagePart[] }[] = []
@@ -923,14 +1106,14 @@ function Parts({ item }: { item: UsageItem }) {
     else groups.push({ label: p.label, rows: [p] })
   }
   const title = item.fixed
-    ? `What's in the ${item.rate}`
+    ? t('metrics.priceDetails', { rate: itemRate(item, t, i18n.language) })
     : item.key === 'network-transfer'
-      ? 'By where the caller is'
+      ? t('metrics.callerLocation')
       : item.key === 'storage' || item.key === 'database-storage'
-        ? "What's kept now"
+        ? t('metrics.keptNow')
         : item.key === 'builds'
-          ? 'What ran'
-          : 'What was counted'
+          ? t('metrics.ran')
+          : t('metrics.counted')
   return (
     <Panel className="overflow-hidden">
       <PanelHeader title={title} />
@@ -938,10 +1121,10 @@ function Parts({ item }: { item: UsageItem }) {
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b text-xs text-muted-foreground">
-              <th className="py-2.5 pr-3 pl-5 font-medium">Part</th>
-              <th className="hidden px-3 py-2.5 font-medium sm:table-cell">Price</th>
-              <th className="px-3 py-2.5 text-right font-medium">{item.fixed ? 'A month' : 'Used'}</th>
-              <th className="px-3 py-2.5 pr-5 text-right font-medium">Cost</th>
+              <th className="py-2.5 pr-3 pl-5 font-medium">{t('metrics.part')}</th>
+              <th className="hidden px-3 py-2.5 font-medium sm:table-cell">{t('metrics.price')}</th>
+              <th className="px-3 py-2.5 text-right font-medium">{item.fixed ? t('metrics.perMonth') : t('metrics.used')}</th>
+              <th className="px-3 py-2.5 pr-5 text-right font-medium">{t('metrics.cost')}</th>
             </tr>
           </thead>
           <tbody>
@@ -950,11 +1133,11 @@ function Parts({ item }: { item: UsageItem }) {
                 {grouped && (
                   <tr className="border-b bg-muted/50">
                     <th scope="rowgroup" className="py-2 pr-3 pl-5 text-xs font-medium text-foreground">
-                      {g.label}
+                      {partWords(g.label, t, i18n.language)}
                     </th>
                     <td className="hidden sm:table-cell" />
                     <td className="tnum px-3 py-2 text-right text-xs font-medium whitespace-nowrap text-foreground">
-                      {item.fixed ? money(sum(g.rows.map((r) => r.monthly ?? 0))) : usageQuantity(item.unit, sum(g.rows.map((r) => r.quantity ?? 0)))}
+                      {item.fixed ? money(sum(g.rows.map((r) => r.monthly ?? 0))) : usageQuantity(item.unit, sum(g.rows.map((r) => r.quantity ?? 0)), i18n.language)}
                     </td>
                     <td className="tnum px-3 py-2 pr-5 text-right text-xs font-medium text-foreground">{money(sum(g.rows.map((r) => r.usd)))}</td>
                   </tr>
@@ -962,13 +1145,13 @@ function Parts({ item }: { item: UsageItem }) {
                 {g.rows.map((r, n) => (
                   <tr key={n} className="border-b last:border-b-0">
                     <td className="py-2.5 pr-3 pl-5">
-                      <span className="block text-foreground">{grouped ? (r.detail ?? r.label) : r.label}</span>
-                      {!grouped && r.detail && <span className="block text-xs text-muted-foreground">{r.detail}</span>}
-                      {r.rate && <span className="block text-xs text-muted-foreground sm:hidden">{r.rate}</span>}
+                      <span className="block text-foreground">{partWords(grouped ? (r.detail ?? r.label) : r.label, t, i18n.language)}</span>
+                      {!grouped && r.detail && <span className="block text-xs text-muted-foreground">{partWords(r.detail, t, i18n.language)}</span>}
+                      {r.rate && <span className="block text-xs text-muted-foreground sm:hidden">{partWords(r.rate ?? '', t, i18n.language)}</span>}
                     </td>
-                    <td className="hidden px-3 py-2.5 whitespace-nowrap text-muted-foreground sm:table-cell">{r.rate}</td>
+                    <td className="hidden px-3 py-2.5 whitespace-nowrap text-muted-foreground sm:table-cell">{partWords(r.rate ?? '', t, i18n.language)}</td>
                     <td className="tnum px-3 py-2.5 text-right whitespace-nowrap text-muted-foreground">
-                      {item.fixed ? money(r.monthly ?? 0) : (r.used ?? usageQuantity(item.unit, r.quantity ?? 0))}
+                      {item.fixed ? money(r.monthly ?? 0) : (r.used ? partWords(r.used, t, i18n.language) : usageQuantity(item.unit, r.quantity ?? 0, i18n.language))}
                     </td>
                     <td className="tnum px-3 py-2.5 pr-5 text-right text-foreground">{money(r.usd)}</td>
                   </tr>
@@ -978,9 +1161,9 @@ function Parts({ item }: { item: UsageItem }) {
           </tbody>
           <tfoot>
             <tr className="border-t font-semibold text-foreground">
-              <td className="py-3 pr-3 pl-5">Total</td>
+              <td className="py-3 pr-3 pl-5">{t('metrics.total')}</td>
               <td className="hidden sm:table-cell" />
-              <td className="tnum px-3 py-3 text-right">{item.fixed ? money(sum(parts.map((r) => r.monthly ?? 0))) : usageQuantity(item.unit, sum(parts.map((r) => r.quantity ?? 0)))}</td>
+              <td className="tnum px-3 py-3 text-right">{item.fixed ? money(sum(parts.map((r) => r.monthly ?? 0))) : usageQuantity(item.unit, sum(parts.map((r) => r.quantity ?? 0)), i18n.language)}</td>
               <td className="tnum px-3 py-3 pr-5 text-right">{money(sum(parts.map((r) => r.usd)))}</td>
             </tr>
           </tfoot>
@@ -993,8 +1176,9 @@ function Parts({ item }: { item: UsageItem }) {
 /* ── while it loads ──────────────────────────────────────────── */
 
 export function UsageBodySkeleton() {
+  const { t } = useTranslation()
   return (
-    <div aria-busy="true" aria-label="Loading usage" className="flex flex-col gap-4">
+    <div aria-busy="true" aria-label={t('metrics.loadingUsage')} className="flex flex-col gap-4">
       <Panel className="flex flex-col gap-2.5 px-5 py-4">
         <Bone className="h-3 w-28 opacity-60" />
         <Skeleton className="h-7 w-32" />
@@ -1026,8 +1210,9 @@ export function UsageBodySkeleton() {
 }
 
 export function UsagePending() {
+  const { t } = useTranslation()
   return (
-    <PageSkeleton title="Usage">
+    <PageSkeleton title={t('nav.usage')}>
       <UsageBodySkeleton />
     </PageSkeleton>
   )

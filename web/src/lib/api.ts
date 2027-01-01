@@ -462,6 +462,11 @@ export const fetchUsage = createServerFn({ method: 'GET' })
 /** On a server of one's own: how busy it is, for everyone who can see its projects. */
 export const fetchServerNow = createServerFn({ method: 'GET' }).handler(async () => {
   await source()
+  if (SAMPLE) {
+    const sample = await import('../server/this-server-sample.ts')
+    const now = Date.now()
+    return { now, server: sample.serverNow(now) }
+  }
   return { now: Date.now(), server: await (await import('../server/this-server.ts')).serverNow() }
 })
 
@@ -470,19 +475,35 @@ export const fetchServerUsage = createServerFn({ method: 'GET' })
   .validator((d: { days: number }) => ({ days: Math.min(30, Math.max(1, Math.round(Number(d.days)) || 30)) }))
   .handler(async ({ data }) => {
     await source()
+    if (SAMPLE) {
+      const sample = await import('../server/this-server-sample.ts')
+      const now = Date.now()
+      return { now, usage: sample.serverUsage(now, data.days) }
+    }
     return { now: Date.now(), usage: await (await import('../server/this-server.ts')).serverUsage(String(data.days)) }
   })
 
 /** On a server of one's own: what takes the room on its disk. */
 export const fetchServerRoom = createServerFn({ method: 'GET' }).handler(async () => {
   await source()
+  if (SAMPLE) {
+    const sample = await import('../server/this-server-sample.ts')
+    return sample.room
+  }
   return (await import('../server/this-server.ts')).serverRoom()
 })
 
 /** On a server of one's own: what `forkrail server doctor` finds; `again` looks anew. An owner's. */
 export const fetchCheckUp = createServerFn({ method: 'GET' })
   .validator((d: { again: boolean }) => ({ again: d.again === true }))
-  .handler(async ({ data }) => ({ now: Date.now(), checkUp: await (await import('../server/this-server.ts')).checkUp(data.again) }))
+  .handler(async ({ data }) => {
+    const now = Date.now()
+    if (SAMPLE) {
+      await source('owner')
+      return { now, checkUp: (await import('../server/this-server-sample.ts')).checkUp(now) }
+    }
+    return { now, checkUp: await (await import('../server/this-server.ts')).checkUp(data.again) }
+  })
 
 /** The install's own machines: for its owners. */
 export const fetchInfrastructure = createServerFn({ method: 'GET' }).handler(async () => {

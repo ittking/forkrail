@@ -4,6 +4,8 @@
  * an app in it shows what the app is made with (server/live.ts, `gitFolders`).
  */
 
+import { useTranslation } from 'react-i18next'
+import { localizeError } from '#/i18n/errors'
 import { useState } from 'react'
 import { useQuery } from '#/lib/react-query'
 import { ChevronRight, Folder, FolderOpen } from 'lucide-react'
@@ -40,15 +42,16 @@ export function RootDirectoryInput({
   placeholder?: string
   className?: string
 }) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   return (
     <InputGroup className={className}>
       <InputGroupAddon>./</InputGroupAddon>
-      <InputGroupInput id={id} value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} placeholder={placeholder} className="font-mono text-xs" aria-label="Root directory" autoComplete="off" spellCheck={false} />
+      <InputGroupInput id={id} value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} placeholder={placeholder} className="font-mono text-xs" aria-label={t('storage.rootDirectory')} autoComplete="off" spellCheck={false} />
       {repo && (
         <InputGroupAddon align="inline-end">
           <InputGroupButton onClick={() => setOpen(true)} disabled={disabled}>
-            Browse
+            {t('storage.browse')}
           </InputGroupButton>
         </InputGroupAddon>
       )}
@@ -74,6 +77,7 @@ export function RootDirectoryInput({
 }
 
 function Picker({ repo, branch, value, onCancel, onChoose }: { repo: string; branch: string; value: string; onCancel: () => void; onChoose: (folder: string) => void }) {
+  const { t, i18n } = useTranslation()
   const { data, isPending, error, refetch, isFetching } = useQuery(q.gitFolders(repo, branch))
   const [picked, setPicked] = useState<string | null>(null)
   // The folder in the field, or the top when there's no such folder.
@@ -81,8 +85,8 @@ function Picker({ repo, branch, value, onCancel, onChoose }: { repo: string; bra
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Root directory</DialogTitle>
-        <DialogDescription>Choose the folder with the app to deploy. For a monorepo, make one project for each app.</DialogDescription>
+        <DialogTitle>{t('storage.rootDirectory')}</DialogTitle>
+        <DialogDescription>{t('storage.folderPickerDescription')}</DialogDescription>
       </DialogHeader>
       <div className="min-w-0">
         <p className="mb-2 flex min-w-0 items-center gap-2 text-sm">
@@ -91,13 +95,13 @@ function Picker({ repo, branch, value, onCancel, onChoose }: { repo: string; bra
         </p>
         {error ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-error/30 bg-error-soft px-4 py-3 text-sm">
-            <p className="min-w-0">The folders couldn't be listed: {(error as Error).message}</p>
+            <p className="min-w-0">{t('storage.folderPickerError', { error: localizeError((error as Error).message, i18n.language) })}</p>
             <Button size="sm" variant="outline" onClick={() => void refetch()} disabled={isFetching}>
-              Try again
+              {t('storage.tryAgain')}
             </Button>
           </div>
         ) : isPending ? (
-          <div className="flex flex-col gap-3 rounded-xl border p-4" aria-label="Loading folders">
+          <div className="flex flex-col gap-3 rounded-xl border p-4" aria-label={t('storage.loadingFolders')}>
             {[40, 56, 48, 64].map((width) => (
               <Skeleton key={width} className="h-4" style={{ width: `${width}%` }} />
             ))}
@@ -105,16 +109,16 @@ function Picker({ repo, branch, value, onCancel, onChoose }: { repo: string; bra
         ) : (
           <>
             <FolderTree found={data} repo={repo} chosen={chosen} onChoose={setPicked} />
-            {!data.complete && <p className="mt-2 text-xs text-muted-foreground">Some folders aren't listed. Type the path instead if yours is missing.</p>}
+            {!data.complete && <p className="mt-2 text-xs text-muted-foreground">{t('storage.folderPickerIncomplete')}</p>}
           </>
         )}
       </div>
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onCancel}>
-          Cancel
+          {t('storage.cancel')}
         </Button>
         <Button type="button" onClick={() => onChoose(chosen)} disabled={!data}>
-          Continue
+          {t('storage.continue')}
         </Button>
       </DialogFooter>
     </>
@@ -126,6 +130,7 @@ const APPS_SHOWN = 10
 
 /** The repository's folders, those with the chosen one and the apps in them opened. Up and down move the choice, right and left open and close it. */
 function FolderTree({ found, repo, chosen, onChoose }: { found: GitFolders; repo: string; chosen: string; onChoose: (folder: string) => void }) {
+  const { t } = useTranslation()
   const [opened, setOpened] = useState(() => new Set(['', ...[chosen, ...(found.apps.length <= APPS_SHOWN ? found.apps.map((a) => a.folder) : [])].flatMap(foldersAbove)]))
   const tree = folderTree(found.folders)
   const apps = new Map(found.apps.map((a) => [a.folder, a]))
@@ -142,14 +147,14 @@ function FolderTree({ found, repo, chosen, onChoose }: { found: GitFolders; repo
     const isOpen = opened.has(folder)
     const app = apps.get(folder)
     const mark = app && frameworkOf(app.name)
-    const name = folder.slice(folder.lastIndexOf('/') + 1) || `${repo.split('/')[1]} (top folder)`
+    const name = folder.slice(folder.lastIndexOf('/') + 1) || t('storage.repositoryTop', { name: repo.split('/')[1] })
     const Icon = isOpen && inside.length ? FolderOpen : Folder
     return (
       <div key={folder}>
         <div className={cn('flex items-center gap-1 rounded-lg pr-3 transition-colors hover:bg-muted/60', chosen === folder && 'bg-muted')} style={{ paddingLeft: 4 + depth * 20 }}>
           {inside.length ? (
             // Not a stop for the keyboard, which opens a folder with the right arrow.
-            <button type="button" tabIndex={-1} onClick={() => open(folder, !isOpen)} aria-label={`${isOpen ? 'Close' : 'Open'} ${name}`} className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground">
+            <button type="button" tabIndex={-1} onClick={() => open(folder, !isOpen)} aria-label={t(isOpen ? 'storage.closeFolder' : 'storage.openFolder', { name })} className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground">
               <ChevronRight className={cn('size-4 transition-transform', isOpen && 'rotate-90')} />
             </button>
           ) : (
@@ -178,7 +183,7 @@ function FolderTree({ found, repo, chosen, onChoose }: { found: GitFolders; repo
       value={chosen || TOP}
       onValueChange={(v) => onChoose(v === TOP ? '' : v)}
       orientation="vertical"
-      aria-label="Folders"
+      aria-label={t('storage.folders')}
       className="scroll-thin block max-h-[min(24rem,50vh)] overflow-y-auto rounded-xl border p-1.5"
       onKeyDown={(e) => {
         if (e.key === 'ArrowRight') open(chosen, true)

@@ -45,6 +45,8 @@
     "docs": "Docs",
     "infrastructure": "Infrastructure",
     "signOut": "Sign out",
+    "Developer": "Developer",
+    "Viewer": "Viewer",
     "Owner": "Owner",
     "Member": "Member",
     "redirects": "Redirects",

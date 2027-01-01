@@ -6,6 +6,9 @@
  * them in. Connect writes the env vars Vercel's integrations write.
  */
 
+import { Trans, useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
+import { localizeError } from '#/i18n/errors'
 import { type ReactNode, useState } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
@@ -16,7 +19,7 @@ import { toast } from 'sonner'
 import { Copyable, PageHeader, Panel, PanelHeader, Segmented, Tag } from '#/components/common'
 import { ProjectName, useProjectTitles } from '#/components/project-name'
 import { SettingCard } from '#/components/settings'
-import { CodeTabs, Detail, STORE_KINDS, Step, StoreStatus, StoreTabs } from '#/components/storage-ui'
+import { CodeTabs, Detail, Step, StoreStatus, StoreTabs, storeLabel } from '#/components/storage-ui'
 import { ConfirmDialog } from '#/components/staged'
 import { Button } from '#/components/ui/button'
 import { Checkbox } from '#/components/ui/checkbox'
@@ -30,7 +33,7 @@ import { askDatabases, q } from '#/lib/api'
 import { ago, bytes, num, useNow } from '#/lib/format'
 import { changesProjects, membersOnly, useRole } from '#/lib/roles'
 import { cn } from '#/lib/utils'
-import { INSTALL, onServer, say } from '#/lib/place'
+import { onServer } from '#/lib/place'
 
 import neonLogo from './databases-logos/neon.svg?raw'
 import prismaLogo from './databases-logos/prisma.svg?raw'
@@ -59,15 +62,35 @@ import {
 } from '#/lib/databases'
 
 const NAME = /^[a-z0-9_-]{1,64}$/
-const failed = (title: string, e: unknown) => toast.error(title, { description: (e as Error).message, duration: 15_000 })
+const failed = (title: string, e: unknown, language: string) => toast.error(title, { description: localizeError((e as Error).message, language), duration: 15_000 })
 
 /** Who runs it, in words: "Neon", or "Another provider". */
-export const runBy = (db: { partner: DbPartner }) => PARTNERS[db.partner].label
+export const runBy = (db: { partner: DbPartner }, t: TFunction) => {
+  if (db.partner === 'server') return t('storage.thisServer')
+  if (db.partner === 'url') return t('storage.otherProvider')
+  return PARTNERS[db.partner].label
+}
 
 /** Where it is at its provider: "Frankfurt", or null for one added by its connection string. */
-const placeOf = (db: { partner: DbPartner; region: string | null; place?: string | null }) => {
+const placeOf = (db: { partner: DbPartner; region: string | null; place?: string | null }, t: TFunction) => {
   const at = db.place ?? db.region
-  return at ? regionCity(at) : null
+  return at ? cityLabel(at, t) : null
+}
+
+function cityLabel(region: string, t: TFunction) {
+  return t(`storage.regionCity_${region}`, { defaultValue: regionCity(region) })
+}
+
+function regionList(regions: string[], t: TFunction, locale: string) {
+  return new Intl.ListFormat(locale, { type: 'unit' }).format(regions.map((region) =>
+    t(`storage.upstashRegion_${region}`, { defaultValue: UPSTASH_READ_REGIONS[region] ?? region }),
+  ))
+}
+
+function frameworkLabel(prefix: string, label: string, t: TFunction) {
+  if (prefix === 'VITE_') return t('storage.frameworkVite')
+  if (prefix === 'PUBLIC_') return t('storage.frameworkAstro')
+  return label
 }
 
 const LOGOS: Record<DbLinkPartner, string> = { neon: neonLogo, supabase: supabaseLogo, prisma: prismaLogo, upstash: upstashLogo, turso: tursoLogo }
@@ -88,10 +111,11 @@ export function ProviderLogo({ partner, size = 'md', className }: { partner: DbP
 /** The providers a database can be made at, in the order they're offered. */
 export const PROVIDERS: DbPartner[] = [...(onServer ? (['server'] as const) : []), 'neon', 'supabase', 'prisma', 'upstash', 'turso', 'url']
 
-const kindsOf = (partner: DbPartner) => (partner === 'url' ? 'Postgres or Redis' : PARTNERS[partner].kinds.map((k) => STORE_KINDS[k].label).join(', '))
+const kindsOf = (partner: DbPartner, t: TFunction, locale: string) => partner === 'url' ? t('storage.dbUrlKinds') : new Intl.ListFormat(locale, { type: 'unit' }).format(PARTNERS[partner].kinds.map((k) => storeLabel(k, t)))
 
 /** One row per provider, with its logo, what it makes and whether its account is linked: picking one starts making a database there. */
 export function ProviderChoices({ links, onPick }: { links: DbLink[]; onPick: (partner: DbPartner) => void }) {
+  const { t, i18n } = useTranslation()
   return (
     <ul className="flex flex-col gap-2">
       {PROVIDERS.map((p) => {
@@ -106,12 +130,12 @@ export function ProviderChoices({ links, onPick }: { links: DbLink[]; onPick: (p
               <ProviderLogo partner={p} />
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2 text-sm font-medium">
-                  {PARTNERS[p].label}
-                  <span className="rounded-md bg-muted px-1.5 py-px text-[11px] font-normal text-muted-foreground">{kindsOf(p)}</span>
+                  {runBy({ partner: p }, t)}
+                  <span className="rounded-md bg-muted px-1.5 py-px text-[11px] font-normal text-muted-foreground">{kindsOf(p, t, i18n.language)}</span>
                 </span>
-                <span className="block text-xs text-muted-foreground">{PARTNERS[p].text}</span>
+                <span className="block text-xs text-muted-foreground">{t(`storage.providerDesc_${p}`, { defaultValue: PARTNERS[p].text })}</span>
               </span>
-              {linked && <span className="hidden shrink-0 text-xs text-muted-foreground sm:block">Linked · {linked.account}</span>}
+              {linked && <span className="hidden shrink-0 text-xs text-muted-foreground sm:block">{t('storage.linkedAccount', { account: linked.account })}</span>}
               <ChevronRight className="size-4 shrink-0 text-subtle transition-transform group-hover:translate-x-0.5" />
             </button>
           </li>
@@ -169,6 +193,7 @@ type Made = Database & { warning?: string }
  * connection string), then connect a project to it straight away, or later.
  */
 export function CreateDatabaseDialog({ partner, onBack, onClose }: { partner: DbPartner; onBack?: () => void; onClose: () => void }) {
+  const { t, i18n } = useTranslation()
   const { data } = useSuspenseQuery(q.databases())
   const p = PARTNERS[partner]
   const link = data.links.find((l) => l.partner === partner)
@@ -188,7 +213,7 @@ export function CreateDatabaseDialog({ partner, onBack, onClose }: { partner: Db
   const client = useQueryClient()
   const navigate = useNavigate()
   const keyed = p.how === 'key'
-  const steps = keyed ? ['Link account', 'Set up', 'Connect project'] : ['Set up', 'Connect project']
+  const steps = keyed ? [t('storage.linkAccount'), t('storage.setUp'), t('storage.connectProject')] : [t('storage.setUp'), t('storage.connectProject')]
   const step = made ? 'connect' : keyed && !link ? 'link' : 'setup'
   const at = steps.length - (step === 'connect' ? 1 : step === 'setup' ? 2 : 3)
   const urlOk = partner !== 'url' || (kind === 'postgres' ? /^postgres(ql)?:\/\/\S+$/ : /^rediss?:\/\/\S+$/).test(url)
@@ -203,10 +228,10 @@ export function CreateDatabaseDialog({ partner, onBack, onClose }: { partner: Db
     try {
       const done = await askDatabases<Made>({ op: 'create', kind, partner, name, ...(partner === 'url' ? { url } : partner === 'server' ? {} : { region, setup }) })
       await client.invalidateQueries({ queryKey: ['databases'] })
-      toast.success(`${done.name} created`)
+      toast.success(t('storage.createdNamed', { name: done.name }))
       setMade(done)
     } catch (e) {
-      failed('Not created', e)
+      failed(t('storage.notCreated'), e, i18n.language)
     } finally {
       setBusy(false)
     }
@@ -215,29 +240,29 @@ export function CreateDatabaseDialog({ partner, onBack, onClose }: { partner: Db
     setRegion(r)
     setReadRegions((rs) => rs.filter((x) => x !== r))
   }
-  const title = step === 'link' ? `Link your ${p.label} account` : step === 'connect' ? 'Connect a project' : partner === 'url' ? 'Add a database' : partner === 'server' ? 'Create a Postgres database' : `Create ${/^[AEIOU]/.test(p.label) ? 'an' : 'a'} ${p.label} database`
+  const title = step === 'link' ? t('storage.linkYourProvider', { provider: p.label }) : step === 'connect' ? t('storage.connectAProject') : partner === 'url' ? t('storage.dbAdd') : partner === 'server' ? t('storage.dbCreatePostgres') : t(/^[AEIOU]/.test(p.label) ? 'storage.createProviderDbVowel' : 'storage.createProviderDb', { provider: p.label })
   const description =
     step === 'link'
-      ? `Once for this ${INSTALL}. Databases are then made in this account, and ${p.label} bills it for what you use.`
+      ? t(onServer ? 'storage.providerSetupServer' : 'storage.providerSetupInstall', { provider: p.label })
       : step === 'connect'
-        ? `${made?.name} is ready. Pick a project to get its env vars, or do it later from the database’s page.`
+        ? t('storage.dbCreatedConnect', { name: made?.name })
         : partner === 'url'
-          ? 'Any Postgres or Redis you already run, such as PlanetScale, Redis Cloud or a server of your own.'
+          ? t('storage.dbUrlHint')
           : partner === 'server'
-            ? 'It runs here, and only your apps reach it. The server’s first one takes a minute, while Postgres is fetched.'
-          : `Made in your ${p.label} account ${link?.account ?? ''}, on your plan there.`
+            ? t('storage.dbServerHint')
+          : t('storage.dbMadeInAccount', { provider: p.label, account: link?.account ?? '' })
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && (made ? open(made.id) : onClose())}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <div className="mb-1 flex items-center gap-3">
             {onBack && step !== 'connect' && (
-              <Button size="icon" variant="ghost" className="-ml-2 size-8" aria-label="Back to all stores" onClick={onBack}>
+              <Button size="icon" variant="ghost" className="-ml-2 size-8" aria-label={t('storage.backToStorage')} onClick={onBack}>
                 <ArrowLeft />
               </Button>
             )}
             <ProviderLogo partner={partner} />
-            <span className="text-sm font-medium text-muted-foreground">{p.label}</span>
+            <span className="text-sm font-medium text-muted-foreground">{runBy({ partner }, t)}</span>
           </div>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -249,9 +274,9 @@ export function CreateDatabaseDialog({ partner, onBack, onClose }: { partner: Db
             <FieldGroup className="gap-5">
               {partner === 'url' && (
                 <Field>
-                  <FieldLabel>Type</FieldLabel>
+                  <FieldLabel>{t('storage.type')}</FieldLabel>
                   <Segmented
-                    label="Type"
+                    label={t('storage.type')}
                     value={kind}
                     onChange={setKind}
                     options={[
@@ -263,22 +288,22 @@ export function CreateDatabaseDialog({ partner, onBack, onClose }: { partner: Db
                 </Field>
               )}
               <Field>
-                <FieldLabel htmlFor="db-name">Name</FieldLabel>
+                <FieldLabel htmlFor="db-name">{t('common.name')}</FieldLabel>
                 <Input id="db-name" value={name} autoFocus placeholder={kind === 'postgres' ? 'shop-db' : kind === 'sqlite' ? 'app-db' : 'sessions'} onChange={(e) => setName(e.target.value.toLowerCase())} />
                 <FieldDescription>
-                  {partner === 'turso' ? 'Lowercase letters, digits and -.' : 'Lowercase letters, digits, _ and -.'}
-                  {partner !== 'url' && partner !== 'server' && ` It’s the ${partner === 'upstash' || partner === 'turso' ? 'database' : 'project'}’s name in ${p.label} too.`}
+                  {partner === 'turso' ? t('storage.nameCharactersWithoutUnderscore') : t('storage.nameCharacters')}
+                  {partner !== 'url' && partner !== 'server' && ' ' + t(partner === 'upstash' || partner === 'turso' ? 'storage.providerDbNameHint' : 'storage.providerProjectNameHint', { provider: p.label })}
                 </FieldDescription>
               </Field>
               {partner === 'url' ? (
                 <Field>
-                  <FieldLabel htmlFor="db-url">Connection string</FieldLabel>
+                  <FieldLabel htmlFor="db-url">{t('storage.connectionString')}</FieldLabel>
                   <Input id="db-url" value={url} className="font-mono" placeholder={kind === 'postgres' ? 'postgresql://user:password@host:5432/db' : 'rediss://default:password@host:6379'} onChange={(e) => setUrl(e.target.value.trim())} />
-                  <FieldDescription>Kept encrypted. Projects you connect get it as {kind === 'postgres' ? 'DATABASE_URL' : 'REDIS_URL'}.</FieldDescription>
+                  <FieldDescription>{t('storage.dbEncryptedConnection', { env: kind === 'postgres' ? 'DATABASE_URL' : 'REDIS_URL' })}</FieldDescription>
                 </Field>
               ) : partner === 'server' ? null : (
                 <Field>
-                  <FieldLabel>{partner === 'upstash' ? 'Primary region' : 'Region'}</FieldLabel>
+                  <FieldLabel>{partner === 'upstash' ? t('storage.primaryRegion') : t('storage.region')}</FieldLabel>
                   <Select value={region} onValueChange={moveRegion}>
                     <SelectTrigger>
                       <SelectValue />
@@ -286,16 +311,16 @@ export function CreateDatabaseDialog({ partner, onBack, onClose }: { partner: Db
                     <SelectContent>
                       {places.map((r, i) => (
                         <SelectItem key={r} value={r}>
-                          {regionCity(r)} <span className="font-mono text-xs text-muted-foreground">{r}</span>
-                          {i === 0 && data.home && <span className="text-xs text-muted-foreground"> · nearest this {INSTALL}</span>}
+                          {cityLabel(r, t)} <span className="font-mono text-xs text-muted-foreground">{r}</span>
+                          {i === 0 && data.home && <span className="text-xs text-muted-foreground"> · {t(onServer ? 'storage.nearestServer' : 'storage.nearestInstallation')}</span>}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                   <FieldDescription>
                     {partner === 'turso'
-                      ? 'It goes in your Turso group there, or a new group is made there. Turso’s free plan has one group, so pick the region yours is in.'
-                      : say('Pick the one nearest the region your functions run in, so queries are quick. It can’t be changed later.', 'Pick the one nearest this server, so queries are quick. It can’t be changed later.')}
+                      ? t('storage.tursoRegionHelp')
+                      : t(onServer ? 'storage.dbChooseRegionServer' : 'storage.dbChooseRegionAws')}
                   </FieldDescription>
                 </Field>
               )}
@@ -307,14 +332,14 @@ export function CreateDatabaseDialog({ partner, onBack, onClose }: { partner: Db
                   onChange={setAuth}
                   text={
                     <>
-                      Sign-up and sign-in for your app, with its users kept in this database. Adds <span className="font-mono">NEON_AUTH_BASE_URL</span>.
+                      <Trans t={t} i18nKey="storage.neonAuthHelp" components={{ env: <span className="font-mono" /> }} />
                     </>
                   }
                 />
               )}
               {partner === 'supabase' && (
                 <Field>
-                  <FieldLabel>Framework</FieldLabel>
+                  <FieldLabel>{t('storage.framework')}</FieldLabel>
                   <Select value={publicPrefix} onValueChange={setPublicPrefix}>
                     <SelectTrigger>
                       <SelectValue />
@@ -322,20 +347,20 @@ export function CreateDatabaseDialog({ partner, onBack, onClose }: { partner: Db
                     <SelectContent>
                       {PUBLIC_PREFIXES.map(([prefix, who]) => (
                         <SelectItem key={prefix} value={prefix}>
-                          {who} <span className="font-mono text-xs text-muted-foreground">{prefix}</span>
+                          {frameworkLabel(prefix, who, t)} <span className="font-mono text-xs text-muted-foreground">{prefix}</span>
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                   <FieldDescription>
-                    Your browser code reads Supabase’s URL and key as <span className="font-mono">{publicPrefix}SUPABASE_URL</span>.
+                    <Trans t={t} i18nKey="storage.dbSupabasePrefix" components={{ env: <span className="font-mono" /> }} values={{ name: `${publicPrefix}SUPABASE_URL` }} />
                   </FieldDescription>
                 </Field>
               )}
               {partner === 'upstash' && (
                 <>
                   <Field>
-                    <FieldLabel>Plan</FieldLabel>
+                    <FieldLabel>{t('storage.plan')}</FieldLabel>
                     <Select value={plan} onValueChange={setPlan}>
                       <SelectTrigger>
                         <SelectValue />
@@ -343,20 +368,20 @@ export function CreateDatabaseDialog({ partner, onBack, onClose }: { partner: Db
                       <SelectContent>
                         {UPSTASH_PLANS.map(([id, label, text]) => (
                           <SelectItem key={id} value={id}>
-                            {label} <span className="text-xs text-muted-foreground">{text}</span>
+                            {t(`storage.upstashPlan_${id}`, { defaultValue: label })} <span className="text-xs text-muted-foreground">{t(`storage.upstashDesc_${id}`, { defaultValue: text })}</span>
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
-                    <FieldDescription>Upstash bills your account for it, as its pricing page says.</FieldDescription>
+                    <FieldDescription>{t('storage.upstashCharges')}</FieldDescription>
                   </Field>
                   <Field>
                     <div className="flex items-center justify-between gap-3">
                       <FieldLabel>
-                        Read regions <span className="font-normal text-muted-foreground">(optional)</span>
+                        Read regions <span className="font-normal text-muted-foreground">{t('storage.optionOptional')}</span>
                       </FieldLabel>
                       <Button size="sm" variant="ghost" className="-my-1" onClick={() => setChoosingReads((c) => !c)}>
-                        {choosingReads ? 'Done' : readRegions.length ? 'Change' : 'Add'}
+                        {choosingReads ? t('storage.done') : readRegions.length ? t('storage.change') : t('storage.add')}
                       </Button>
                     </div>
                     {choosingReads ? (
@@ -366,32 +391,32 @@ export function CreateDatabaseDialog({ partner, onBack, onClose }: { partner: Db
                           .map(([r, place]) => (
                             <label key={r} className="flex items-center gap-2 text-sm">
                               <Checkbox checked={readRegions.includes(r)} onCheckedChange={(c) => setReadRegions((rs) => (c ? [...rs, r] : rs.filter((x) => x !== r)))} />
-                              {place}
+                              {t(`storage.upstashRegion_${r}`, { defaultValue: place })}
                             </label>
                           ))}
                       </div>
                     ) : (
-                      <FieldDescription>{readRegions.length ? readRegions.map((r) => UPSTASH_READ_REGIONS[r]).join(', ') : 'Copies near users far away, for quicker reads. Each adds to the Upstash bill.'}</FieldDescription>
+                      <FieldDescription>{readRegions.length ? regionList(readRegions, t, i18n.language) : t('storage.upstashReplicas')}</FieldDescription>
                     )}
                   </Field>
-                  <Toggle id="db-eviction" label="Eviction" on={eviction} onChange={setEviction} text="When it’s full, drop the least-used keys instead of refusing writes. Good for a cache." />
+                  <Toggle id="db-eviction" label={t('storage.eviction')} on={eviction} onChange={setEviction} text={t('storage.upstashEvictionHelp')} />
                 </>
               )}
             </FieldGroup>
             <DialogFooter>
               <Button variant="outline" disabled={busy} onClick={onBack ?? onClose}>
-                {onBack ? 'Back' : 'Cancel'}
+                {onBack ? t('storage.back') : t('storage.cancel')}
               </Button>
               <Button disabled={busy || !NAME.test(name) || (partner === 'turso' && name.includes('_')) || !urlOk} onClick={() => void create()}>
-                {busy ? 'Creating…' : partner === 'url' ? 'Add' : 'Create'}
+                {busy ? t('storage.creating') : partner === 'url' ? t('storage.add') : t('storage.create')}
               </Button>
             </DialogFooter>
           </>
         )}
         {step === 'connect' && made && (
           <>
-            {made.warning && <p className="rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-warning">{made.warning}</p>}
-            <ConnectForm db={made} onDone={() => open(made.id)} cancel="Skip for now" onCancel={() => open(made.id)} />
+            {made.warning && <p className="rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-warning">{localizeError(made.warning, i18n.language)}</p>}
+            <ConnectForm db={made} onDone={() => open(made.id)} cancel={t('storage.skipForNow')} onCancel={() => open(made.id)} />
           </>
         )}
       </DialogContent>
@@ -404,6 +429,7 @@ export function CreateDatabaseDialog({ partner, onBack, onClose }: { partner: Db
  * in a box of its own while making a database, or as a dialog's body (`bare`).
  */
 function LinkFields({ partner, bare = false, onLinked }: { partner: DbLinkPartner; bare?: boolean; onLinked?: () => void }) {
+  const { t, i18n } = useTranslation()
   const p = PARTNERS[partner]
   const [key, setKey] = useState('')
   const [email, setEmail] = useState('')
@@ -415,10 +441,10 @@ function LinkFields({ partner, bare = false, onLinked }: { partner: DbLinkPartne
     try {
       await askDatabases<DbLink>({ op: 'link', partner, key, ...(partner === 'upstash' ? { email } : org ? { org } : {}) })
       await client.invalidateQueries({ queryKey: ['databases'] })
-      toast.success(`${p.label} linked`)
+      toast.success(t('storage.providerLinked', { provider: p.label }))
       onLinked?.()
     } catch (e) {
-      failed('Not linked', e)
+      failed(t('storage.notLinked'), e, i18n.language)
     } finally {
       setBusy(false)
     }
@@ -427,41 +453,42 @@ function LinkFields({ partner, bare = false, onLinked }: { partner: DbLinkPartne
     <div className={cn(!bare && 'rounded-xl border bg-muted/30 px-4 py-4')}>
       {!bare && (
         <>
-          <p className="text-sm font-medium">Link your {p.label} account</p>
-          <p className="mt-1 text-xs text-muted-foreground">Once for this {INSTALL}. {p.label} bills your own account for what you use. You can remove it in Settings → Integrations.</p>
+          <p className="text-sm font-medium">{t('storage.linkYourProvider', { provider: p.label })}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{t(onServer ? 'storage.providerSetupSettingsServer' : 'storage.providerSetupSettingsInstall', { provider: p.label })}</p>
         </>
       )}
       <FieldGroup className={cn('gap-3', !bare && 'mt-3')}>
         {partner === 'upstash' && (
           <Field>
-            <FieldLabel htmlFor="db-link-email">Upstash email</FieldLabel>
+            <FieldLabel htmlFor="db-link-email">{t('storage.upstashEmail')}</FieldLabel>
             <Input id="db-link-email" value={email} placeholder="you@example.com" onChange={(e) => setEmail(e.target.value.trim())} />
           </Field>
         )}
         <Field>
-          <FieldLabel htmlFor="db-link-key">{p.keyName}</FieldLabel>
+          <FieldLabel htmlFor="db-link-key">{t(`storage.providerKeyName_${partner}`, { defaultValue: p.keyName ?? '' })}</FieldLabel>
           <Input id="db-link-key" type="password" value={key} autoComplete="off" className="font-mono" onChange={(e) => setKey(e.target.value.trim())} />
           <FieldDescription>
-            {p.keyHelp}{' '}
-            <a href={p.keyUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-foreground underline underline-offset-4">
-              Make one
-            </a>
-            . Kept encrypted, and never shown again.
+            <Trans
+              t={t}
+              i18nKey="storage.providerCredentialHelp"
+              components={{ make: <a href={p.keyUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-foreground underline underline-offset-4" /> }}
+              values={{ help: t(`storage.providerKeyHelp_${partner}`, { defaultValue: p.keyHelp ?? '' }) }}
+            />
           </FieldDescription>
         </Field>
         {p.org && (
           <Field>
             <FieldLabel htmlFor="db-link-org">
-              {p.org} <span className="font-normal text-muted-foreground">(optional)</span>
+              {t(`storage.providerOrg_${partner}`, { defaultValue: p.org })} <span className="font-normal text-muted-foreground">{t('storage.optionOptional')}</span>
             </FieldLabel>
             <Input id="db-link-org" value={org} autoComplete="off" onChange={(e) => setOrg(e.target.value)} />
-            <FieldDescription>Only if the {p.keyName?.toLowerCase()} reaches more than one: its name or ID.</FieldDescription>
+            <FieldDescription>{t('storage.providerOrgHelp')}</FieldDescription>
           </Field>
         )}
         <div>
           <Button disabled={busy || key.length < 16 || (partner === 'upstash' && !email.includes('@'))} onClick={() => void link()}>
             <KeyRound />
-            {busy ? 'Linking…' : `Link ${p.label}`}
+            {busy ? t('storage.linking') : t('storage.linkProvider', { provider: p.label })}
           </Button>
         </div>
       </FieldGroup>
@@ -475,6 +502,7 @@ export const DB_TABS = ['quickstart', 'projects', 'settings'] as const
 export type DbTab = (typeof DB_TABS)[number]
 
 export function DatabasePage({ id, tab: asked }: { id: string; tab?: DbTab }) {
+  const { t, i18n } = useTranslation()
   const { data: db } = useSuspenseQuery(q.database(id))
   const now = useNow(db.now, 60_000)
   const role = useRole()
@@ -483,7 +511,6 @@ export function DatabasePage({ id, tab: asked }: { id: string; tab?: DbTab }) {
   const navigate = useNavigate()
   const tab: DbTab = asked ?? (db.projects.length ? 'projects' : 'quickstart')
   const go = (t: DbTab) => void navigate({ to: '/storage/databases/$db', params: { db: id }, search: { tab: t }, replace: true })
-  const kind = STORE_KINDS[db.kind]
   return (
     <>
       <PageHeader
@@ -496,7 +523,7 @@ export function DatabasePage({ id, tab: asked }: { id: string; tab?: DbTab }) {
         description={
           <span className="flex flex-wrap items-center gap-x-2">
             <span>
-              {kind.label} · {runBy(db)}
+              {storeLabel(db.kind, t)} · {runBy(db, t)}
             </span>
             <span className="text-subtle">·</span>
             <Copyable text={id} />
@@ -509,38 +536,38 @@ export function DatabasePage({ id, tab: asked }: { id: string; tab?: DbTab }) {
               <Button variant="ghost" asChild>
                 <a href={db.openUrl} target="_blank" rel="noopener noreferrer">
                   <ExternalLink />
-                  Open in {PARTNERS[db.partner].label}
+                  {t('storage.dbOpenAtProvider', { provider: runBy(db, t) })}
                 </a>
               </Button>
             )}
             {may && (
               <Button variant="outline" onClick={() => setConnecting(true)}>
                 <Plus />
-                Connect project
+                {t('storage.connectProject')}
               </Button>
             )}
           </>
         }
       />
-      {!may && role && <p className="-mt-4 mb-6 max-w-2xl text-xs text-muted-foreground">{membersOnly(role, 'connecting and changing databases')}</p>}
+      {!may && role && <p className="-mt-4 mb-6 max-w-2xl text-xs text-muted-foreground">{membersOnly(role, t('storage.permissionDatabases'), t)}</p>}
       {db.problem && (
         <p className="mb-6 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-warning">
-          {runBy(db)} couldn’t be reached for it just now: {db.problem}
+          {t('storage.dbProviderUnreachable', { provider: runBy(db, t), error: localizeError(db.problem, i18n.language) })}
         </p>
       )}
       <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Stat label="Size" value={db.stats ? bytes(db.stats.bytes) : '–'} />
-        <Stat label="Projects" value={num(db.projects.length)} />
-        <Stat label={db.partner === 'server' ? 'Place' : 'Region'} value={db.partner === 'server' ? 'This server' : (placeOf(db) ?? '–')} />
-        <Stat label="Created" value={ago(Date.parse(db.createdAt), now)} />
+        <Stat label={t('storage.size')} value={db.stats ? bytes(db.stats.bytes) : '–'} />
+        <Stat label={t('nav.projects')} value={num(db.projects.length)} />
+        <Stat label={db.partner === 'server' ? t('storage.place') : t('storage.region')} value={db.partner === 'server' ? t('storage.thisServer') : (placeOf(db, t) ?? '–')} />
+        <Stat label={t('storage.created')} value={ago(Date.parse(db.createdAt), now, i18n.language)} />
       </div>
       <StoreTabs
         value={tab}
         onChange={go}
         tabs={[
-          { id: 'quickstart', label: 'Quickstart' },
-          { id: 'projects', label: 'Projects', count: db.projects.length },
-          { id: 'settings', label: 'Settings' },
+          { id: 'quickstart', label: t('storage.quickstart') },
+          { id: 'projects', label: t('nav.projects'), count: db.projects.length },
+          { id: 'settings', label: t('nav.settings') },
         ]}
       />
       {tab === 'quickstart' && <Quickstart db={db} may={may} onConnect={() => setConnecting(true)} />}
@@ -562,11 +589,11 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 /** Each partner's env var for functions, which the Postgres clients' code reads, and where migrations go instead. */
 const FOR_FUNCTIONS: Partial<Record<DbPartner, string>> = { supabase: 'POSTGRES_URL', prisma: 'DATABASE_URL_POOLED' }
-const POOLING: Partial<Record<DbPartner, string>> = {
-  neon: 'DATABASE_URL is pooled, for ' + say('functions', 'the app') + '; migrations use DATABASE_URL_UNPOOLED.',
-  supabase: 'POSTGRES_URL is pooled, for ' + say('functions', 'the app') + '; migrations use POSTGRES_URL_NON_POOLING.',
-  prisma: 'DATABASE_URL_POOLED is for ' + say('functions', 'the app') + '; migrations use DATABASE_URL, the direct one.',
-  server: 'Builds on this server reach it too, for migrations.',
+const POOLING: Partial<Record<DbPartner, readonly [string, string]>> = {
+  neon: [onServer ? 'storage.dbNeonPoolApp' : 'storage.dbNeonPoolFn', 'DATABASE_URL_UNPOOLED'],
+  supabase: [onServer ? 'storage.dbSupabasePoolApp' : 'storage.dbSupabasePoolFn', 'POSTGRES_URL_NON_POOLING'],
+  prisma: [onServer ? 'storage.dbPrismaPoolApp' : 'storage.dbPrismaPoolFn', 'DATABASE_URL'],
+  server: ['storage.dbServerMigrations', ''],
 }
 
 /** Each client's install line and first lines of code. */
@@ -639,35 +666,43 @@ const greeting = await redis.get('greeting')`,
 
 /** How to use it: connect, install, code. */
 function Quickstart({ db, may, onConnect }: { db: DatabaseDetail; may: boolean; onConnect: () => void }) {
+  const { t, i18n } = useTranslation()
   const connected = db.projects.length > 0
   const clients = CLIENTS[db.kind].filter((c) => !c.only || c.only === db.partner)
   const [client, setClient] = useState(clients[0]?.id ?? '')
   const pick = clients.find((c) => c.id === client) ?? clients[0]
   const envs = envNames(db.kind, db.partner, null, db.setup)
+  const pooling = db.kind === 'postgres' ? POOLING[db.partner] : undefined
   return (
     <Panel className="px-5 py-6 sm:px-7">
       <ol>
-        <Step n={1} title="Connect a project" done={connected}>
+        <Step n={1} title={t('storage.connectAProject')} done={connected}>
           {connected ? (
             <p className="text-sm text-muted-foreground">
-              {db.projects.map((c, i) => (
-                <span key={c.project}>
-                  {i > 0 && ', '}
-                  <ProjectName id={c.project} />
-                </span>
-              ))}{' '}
-              {db.projects.length === 1 ? 'has' : 'have'} its env vars. Redeploy after connecting.
+              <Trans
+                t={t}
+                i18nKey="storage.dbProjectsWithVars"
+                count={db.projects.length}
+                components={{
+                  projects: <span>{db.projects.map((c, i) => (
+                    <span key={c.project}>
+                      {i > 0 && (i18n.language === 'zh-CN' ? '、' : ', ')}
+                      <ProjectName id={c.project} />
+                    </span>
+                  ))}</span>,
+                }}
+              />
             </p>
           ) : (
             may && (
               <Button size="sm" variant="outline" onClick={onConnect}>
                 <Plus />
-                Connect project
+                {t('storage.connectProject')}
               </Button>
             )
           )}
         </Step>
-        <Step n={2} title="Install a client">
+        <Step n={2} title={t('storage.dbInstallClient')}>
           <div className="mb-3 flex flex-wrap gap-1.5">
             {clients.map((c) => (
               <button
@@ -691,7 +726,7 @@ function Quickstart({ db, may, onConnect }: { db: DatabaseDetail; may: boolean; 
             />
           )}
         </Step>
-        <Step n={3} title="Use it">
+        <Step n={3} title={t('storage.useIt')}>
           {pick && (
             <CodeTabs
               tabs={[
@@ -702,8 +737,8 @@ function Quickstart({ db, may, onConnect }: { db: DatabaseDetail; may: boolean; 
             />
           )}
           <p className="mt-3 text-xs text-muted-foreground">
-            The env vars have their usual names, so code that already reads them works as it is.
-            {db.kind === 'postgres' && POOLING[db.partner] && ` ${POOLING[db.partner]}`}
+            {t('storage.dbEnvStandardNames')}
+            {pooling && ' ' + t(pooling[0], { direct: pooling[1] })}
           </p>
         </Step>
       </ol>
@@ -713,34 +748,35 @@ function Quickstart({ db, may, onConnect }: { db: DatabaseDetail; may: boolean; 
 
 /** The projects it's connected to, the env vars each got, and disconnecting one. */
 function Projects({ db, may, now, onConnect }: { db: DatabaseDetail; may: boolean; now: number; onConnect: () => void }) {
+  const { t, i18n } = useTranslation()
   const [leaving, setLeaving] = useState<string | null>(null)
   const client = useQueryClient()
   const disconnect = async (project: string) => {
     try {
       await askDatabases({ op: 'disconnect', id: db.id, project })
       await Promise.all([client.invalidateQueries({ queryKey: ['databases'] }), client.invalidateQueries({ queryKey: ['env'] })])
-      toast.success(`${project} disconnected`, { description: 'Redeploy it for its env vars to go.' })
+      toast.success(t('storage.disconnectedNamed', { name: project }), { description: t('storage.redeployWithoutEnv') })
     } catch (e) {
-      failed('Not disconnected', e)
+      failed(t('storage.notDisconnected'), e, i18n.language)
       return false
     }
   }
   return (
     <Panel>
       <PanelHeader
-        title="Projects"
-        description="Each gets the connection as env vars, in the environments picked when it was connected. Redeploy after connecting."
+        title={t('nav.projects')}
+        description={t('storage.dbProjectsHint')}
         actions={
           may && (
             <Button size="sm" variant="outline" onClick={onConnect}>
               <Plus />
-              Connect project
+              {t('storage.connectProject')}
             </Button>
           )
         }
       />
       {db.projects.length === 0 ? (
-        <p className="px-5 py-4 text-sm text-muted-foreground">No project uses it yet.</p>
+        <p className="px-5 py-4 text-sm text-muted-foreground">{t('storage.emptyProjects')}</p>
       ) : (
         <ul>
           {db.projects.map((c) => (
@@ -754,13 +790,13 @@ function Projects({ db, may, now, onConnect }: { db: DatabaseDetail; may: boolea
                     {e}
                   </Tag>
                 ))}
-                {c.envs.length > 3 && <span className="text-xs text-muted-foreground">and {c.envs.length - 3} more</span>}
+                {c.envs.length > 3 && <span className="text-xs text-muted-foreground">{t('storage.andMore', { count: c.envs.length - 3 })}</span>}
               </span>
-              <span className="ml-auto text-xs text-muted-foreground">{targetsText(c.targets)}</span>
-              <span className="text-xs text-subtle">{ago(Date.parse(c.at), now)}</span>
+              <span className="ml-auto text-xs text-muted-foreground">{targetsText(c.targets, t, i18n.language)}</span>
+              <span className="text-xs text-subtle">{ago(Date.parse(c.at), now, i18n.language)}</span>
               {may && (
                 <Button size="sm" variant="ghost" onClick={() => setLeaving(c.project)}>
-                  Disconnect
+                  {t('storage.disconnect')}
                 </Button>
               )}
             </li>
@@ -769,10 +805,10 @@ function Projects({ db, may, now, onConnect }: { db: DatabaseDetail; may: boolea
       )}
       {leaving && (
         <ConfirmDialog
-          title={`Disconnect ${leaving}?`}
-          description="Its env vars for this database go. The database and its data stay."
-          label="Disconnect"
-          busy="Disconnecting…"
+          title={t('storage.disconnectNamed', { name: leaving })}
+          description={t('storage.dbDisconnectHint')}
+          label={t('storage.disconnect')}
+          busy={t('storage.disconnecting')}
           destructive
           onConfirm={() => disconnect(leaving)}
           onClose={() => setLeaving(null)}
@@ -782,12 +818,12 @@ function Projects({ db, may, now, onConnect }: { db: DatabaseDetail; may: boolea
   )
 }
 
-const TARGET_LABEL: Record<EnvTarget, string> = { production: 'Production', preview: 'Preview', development: 'Development' }
+const TARGET_LABEL: Record<EnvTarget, string> = { production: 'storage.targetProduction', preview: 'storage.targetPreview', development: 'storage.targetDevelopment' }
 
 /** The environments a connection writes to, in words: "Production and Preview". */
-const targetsText = (targets: EnvTarget[] | undefined) => {
-  const t = (targets ?? ENV_TARGETS).map((x) => TARGET_LABEL[x])
-  return t.length === ENV_TARGETS.length ? 'All environments' : t.join(' and ')
+const targetsText = (targets: EnvTarget[] | undefined, t: TFunction, locale: string) => {
+  const labels = (targets ?? ENV_TARGETS).map((target) => t(TARGET_LABEL[target]))
+  return labels.length === ENV_TARGETS.length ? t('storage.allEnvironments') : new Intl.ListFormat(locale).format(labels)
 }
 
 /**
@@ -796,6 +832,7 @@ const targetsText = (targets: EnvTarget[] | undefined) => {
  * than one database of a kind.
  */
 function ConnectForm({ db, onDone, cancel, onCancel }: { db: Pick<Database, 'id' | 'kind' | 'partner' | 'projects' | 'setup'>; onDone: () => void; cancel: string; onCancel: () => void }) {
+  const { t, i18n } = useTranslation()
   const { data: projects } = useQuery(q.projectNames())
   const title = useProjectTitles()
   const [project, setProject] = useState('')
@@ -804,17 +841,19 @@ function ConnectForm({ db, onDone, cancel, onCancel }: { db: Pick<Database, 'id'
   const [busy, setBusy] = useState(false)
   const client = useQueryClient()
   const open = (projects ?? []).filter((p) => !db.projects.some((c) => c.project === p.name))
-  const prefixOk = prefix === '' || !prefixProblem(prefix)
+  const problem = prefix === '' ? null : prefixProblem(prefix)
+  const prefixOk = !problem
+  const browserPrefix = problem?.match(/^Not one browsers get \((.+)\)$/)?.[1]
   const envs = envNames(db.kind, db.partner, prefixOk ? prefix : '', db.setup)
   const connect = async () => {
     setBusy(true)
     try {
       const done = await askDatabases<DbConnected>({ op: 'connect', id: db.id, project, ...(prefix ? { prefix } : {}), targets })
       await Promise.all([client.invalidateQueries({ queryKey: ['databases'] }), client.invalidateQueries({ queryKey: ['env'] })])
-      toast.success(`${title(project)} connected`, { description: `${done.envs.length} env vars set for ${targetsText(done.targets ?? targets).toLowerCase()}. Redeploy it to use the database.` })
+      toast.success(t('storage.connectedNamed', { name: title(project) }), { description: t('storage.dbConnectedVars', { count: done.envs.length, targets: targetsText(done.targets ?? targets, t, i18n.language) }) })
       onDone()
     } catch (e) {
-      failed('Not connected', e)
+      failed(t('storage.notConnected'), e, i18n.language)
       setBusy(false)
     }
   }
@@ -822,10 +861,10 @@ function ConnectForm({ db, onDone, cancel, onCancel }: { db: Pick<Database, 'id'
     <>
       <FieldGroup className="gap-5">
         <Field>
-          <FieldLabel>Project</FieldLabel>
+          <FieldLabel>{t('storage.project')}</FieldLabel>
           <Select value={project} onValueChange={setProject}>
             <SelectTrigger>
-              <SelectValue placeholder={open.length ? 'Choose a project' : 'Every project is connected'} />
+              <SelectValue placeholder={open.length ? t('storage.chooseProject') : t('storage.allProjectsConnected')} />
             </SelectTrigger>
             <SelectContent>
               {open.map((p) => (
@@ -837,28 +876,32 @@ function ConnectForm({ db, onDone, cancel, onCancel }: { db: Pick<Database, 'id'
           </Select>
         </Field>
         <Field>
-          <FieldLabel>Environments</FieldLabel>
+          <FieldLabel>{t('storage.environments')}</FieldLabel>
           <div className="flex flex-wrap gap-x-5 gap-y-2">
-            {ENV_TARGETS.map((t) => (
-              <label key={t} className="flex items-center gap-2 text-sm">
+            {ENV_TARGETS.map((target) => (
+              <label key={target} className="flex items-center gap-2 text-sm">
                 <Checkbox
-                  checked={targets.includes(t)}
-                  onCheckedChange={(c) => setTargets((ts) => (c ? ENV_TARGETS.filter((x) => x === t || ts.includes(x)) : ts.filter((x) => x !== t)))}
+                  checked={targets.includes(target)}
+                  onCheckedChange={(c) => setTargets((ts) => (c ? ENV_TARGETS.filter((x) => x === target || ts.includes(x)) : ts.filter((x) => x !== target)))}
                 />
-                {TARGET_LABEL[t]}
+                {t(TARGET_LABEL[target])}
               </label>
             ))}
           </div>
           <FieldDescription>
-            Development is what <span className="font-mono">forkrail env pull</span> gets for your own machine{db.partner === 'server' && ', which reaches this database only through an SSH tunnel'}. Developers can read Preview and Development values too, so leave those out to keep the connection to members.
+            <Trans
+              t={t}
+              i18nKey={db.partner === 'server' ? 'storage.dbEnvDevelopmentServer' : 'storage.dbEnvDevelopment'}
+              components={{ cmd: <span className="font-mono" /> }}
+            />
           </FieldDescription>
         </Field>
         <Field>
           <FieldLabel htmlFor="db-prefix">
-            Env var prefix <span className="font-normal text-muted-foreground">(optional)</span>
+            Env var prefix <span className="font-normal text-muted-foreground">{t('storage.optionOptional')}</span>
           </FieldLabel>
-          <Input id="db-prefix" value={prefix} placeholder="None" className="font-mono" onChange={(e) => setPrefix(e.target.value.toUpperCase())} />
-          <FieldDescription>{prefixOk ? <span className="font-mono break-all">{envs.slice(0, 2).join(', ')}, and {envs.length - 2} more</span> : prefixProblem(prefix)}</FieldDescription>
+          <Input id="db-prefix" value={prefix} placeholder={t('storage.none')} className="font-mono" onChange={(e) => setPrefix(e.target.value.toUpperCase())} />
+          <FieldDescription>{prefixOk ? <span className="font-mono break-all">{envs.slice(0, 2).join(', ')}{envs.length > 2 && ', ' + t('storage.andMore', { count: envs.length - 2 })}</span> : browserPrefix ? t('storage.dbPrefixPublic', { prefix: browserPrefix }) : t('storage.envPrefixCharacters')}</FieldDescription>
         </Field>
       </FieldGroup>
       <DialogFooter>
@@ -866,7 +909,7 @@ function ConnectForm({ db, onDone, cancel, onCancel }: { db: Pick<Database, 'id'
           {cancel}
         </Button>
         <Button disabled={busy || !project || !prefixOk || !targets.length} onClick={() => void connect()}>
-          {busy ? 'Connecting…' : 'Connect'}
+          {busy ? t('storage.connecting') : t('storage.connect')}
         </Button>
       </DialogFooter>
     </>
@@ -874,14 +917,15 @@ function ConnectForm({ db, onDone, cancel, onCancel }: { db: Pick<Database, 'id'
 }
 
 function ConnectDialog({ db, onClose }: { db: DatabaseDetail; onClose: () => void }) {
+  const { t } = useTranslation()
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Connect project</DialogTitle>
-          <DialogDescription>It gets {db.name} as env vars in the environments you pick.</DialogDescription>
+          <DialogTitle>{t('storage.connectProject')}</DialogTitle>
+          <DialogDescription>{t('storage.dbConnectDialogHint', { name: db.name })}</DialogDescription>
         </DialogHeader>
-        <ConnectForm db={db} onDone={onClose} cancel="Cancel" onCancel={onClose} />
+        <ConnectForm db={db} onDone={onClose} cancel={t('storage.cancel')} onCancel={onClose} />
       </DialogContent>
     </Dialog>
   )
@@ -889,25 +933,26 @@ function ConnectDialog({ db, onClose }: { db: DatabaseDetail; onClose: () => voi
 
 /** What was chosen at the provider when it was made. */
 function Chosen({ db }: { db: DatabaseDetail }) {
+  const { t, i18n } = useTranslation()
   const s = db.setup ?? {}
-  if (db.partner === 'neon') return <Detail label="Neon Auth">{s.auth ? 'On: NEON_AUTH_BASE_URL is set in connected projects' : 'Off'}</Detail>
+  if (db.partner === 'neon') return <Detail label="Neon Auth">{s.auth ? t('storage.authOn') : t('storage.off')}</Detail>
   if (db.partner === 'supabase') {
     const prefix = s.publicPrefix ?? 'NEXT_PUBLIC_'
     const who = PUBLIC_PREFIXES.find(([p]) => p === prefix)?.[1]
     return (
-      <Detail label="Framework">
-        {who ?? 'Other'} <span className="font-mono text-xs text-muted-foreground">{prefix}</span>
+      <Detail label={t('storage.framework')}>
+        {who ? frameworkLabel(prefix, who, t) : t('storage.other')} <span className="font-mono text-xs text-muted-foreground">{prefix}</span>
       </Detail>
     )
   }
-  if (db.partner === 'turso') return <Detail label="Group">{s.group ?? '–'}</Detail>
+  if (db.partner === 'turso') return <Detail label={t('storage.group')}>{s.group ?? '–'}</Detail>
   if (db.partner === 'upstash') {
-    const plan = s.plan ? (UPSTASH_PLANS.find(([p]) => p === s.plan)?.[1] ?? s.plan[0]!.toUpperCase() + s.plan.slice(1)) : null
+    const plan = s.plan ? t(`storage.upstashPlan_${s.plan}`, { defaultValue: UPSTASH_PLANS.find(([p]) => p === s.plan)?.[1] ?? s.plan[0]!.toUpperCase() + s.plan.slice(1) }) : null
     return (
       <>
-        {plan && <Detail label="Plan">{plan}</Detail>}
-        <Detail label="Read regions">{s.readRegions?.length ? s.readRegions.map((r) => UPSTASH_READ_REGIONS[r] ?? r).join(', ') : 'None'}</Detail>
-        <Detail label="Eviction">{s.eviction ? 'On' : 'Off'}</Detail>
+        {plan && <Detail label={t('storage.plan')}>{plan}</Detail>}
+        <Detail label={t('storage.readRegions')}>{s.readRegions?.length ? regionList(s.readRegions, t, i18n.language) : t('storage.none')}</Detail>
+        <Detail label={t('storage.eviction')}>{s.eviction ? t('storage.on') : t('storage.off')}</Detail>
       </>
     )
   }
@@ -916,6 +961,7 @@ function Chosen({ db }: { db: DatabaseDetail }) {
 
 /** Its name, who runs it, its connection string, and removing or deleting it. */
 function Settings({ db, may }: { db: DatabaseDetail; may: boolean }) {
+  const { t, i18n } = useTranslation()
   const [secret, setSecret] = useState<string | null>(null)
   const [removing, setRemoving] = useState<null | 'here' | 'partner'>(null)
   const [typed, setTyped] = useState('')
@@ -927,47 +973,47 @@ function Settings({ db, may }: { db: DatabaseDetail; may: boolean }) {
     try {
       setSecret((await askDatabases<{ url: string }>({ op: 'secret', id: db.id })).url)
     } catch (e) {
-      failed('Not shown', e)
+      failed(t('storage.notShown'), e, i18n.language)
     }
   }
   const remove = async (atPartner: boolean) => {
     try {
       await askDatabases({ op: 'delete', id: db.id, partner: atPartner })
       await Promise.all([client.invalidateQueries({ queryKey: ['databases'] }), client.invalidateQueries({ queryKey: ['env'] })])
-      toast.success(atPartner ? `${db.name} deleted` : `${db.name} removed`, { description: atPartner ? undefined : `It’s still in your ${partner} account.` })
+      toast.success(atPartner ? t('storage.deletedNamed', { name: db.name }) : t('storage.removedNamed', { name: db.name }), { description: atPartner ? undefined : t('storage.dbStillInAccount', { provider: partner }) })
       void navigate({ to: '/storage' })
     } catch (e) {
-      failed(atPartner ? 'Not deleted' : 'Not removed', e)
+      failed(atPartner ? t('storage.notDeleted') : t('storage.notRemoved'), e, i18n.language)
       return false
     }
   }
   return (
     <div className="flex flex-col gap-6">
       <Panel>
-        <PanelHeader title="General" />
-        <Detail label="Name">
+        <PanelHeader title={t('storage.general')} />
+        <Detail label={t('common.name')}>
           <span className="font-medium">{db.name}</span>
         </Detail>
         <Detail label="ID">
           <Copyable text={db.id} />
         </Detail>
-        <Detail label="Provider">{db.partner === 'url' ? 'Another provider, by its connection string' : db.partner === 'server' ? 'This server’s own Postgres' : `${partner}, in your own ${partner} account`}</Detail>
-        {db.region && placeOf(db) && (
-          <Detail label="Region">
-            {placeOf(db)} <span className="font-mono text-xs text-muted-foreground">{db.place ?? db.region}</span>
-            {db.place && db.place !== db.region && <span className="text-xs text-muted-foreground"> · nearest {regionCity(db.region)}, which {runBy(db)} isn’t in</span>}
+        <Detail label={t('storage.provider')}>{db.partner === 'url' ? t('storage.dbExternalProvider') : db.partner === 'server' ? t('storage.dbHerePostgres') : t('storage.dbAccountProvider', { provider: partner })}</Detail>
+        {db.region && placeOf(db, t) && (
+          <Detail label={t('storage.region')}>
+            {placeOf(db, t)} <span className="font-mono text-xs text-muted-foreground">{db.place ?? db.region}</span>
+            {db.place && db.place !== db.region && <span className="text-xs text-muted-foreground"> · {t('storage.dbNearestMissing', { region: cityLabel(db.region, t), provider: runBy(db, t) })}</span>}
           </Detail>
         )}
         <Chosen db={db} />
-        <Detail label="Connection">
+        <Detail label={t('storage.connection')}>
           <span className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-xs break-all">{secret ?? db.shown}</span>
             {may && !secret && (
               <Button size="sm" variant="ghost" onClick={() => void reveal()}>
-                Show
+                {t('storage.show')}
               </Button>
             )}
-            {secret && <Copyable text={secret} display="Copy" mono={false} />}
+            {secret && <Copyable text={secret} display={t('storage.copy')} mono={false} />}
           </span>
         </Detail>
       </Panel>
@@ -976,31 +1022,31 @@ function Settings({ db, may }: { db: DatabaseDetail; may: boolean }) {
           {theirs && (
             <div className="flex flex-wrap items-center justify-between gap-4 border-b px-5 py-4">
               <div>
-                <p className="text-sm font-medium">Remove from Forkrail</p>
-                <p className="text-xs text-muted-foreground">Connected projects lose its env vars. The database stays in your {partner} account.</p>
+                <p className="text-sm font-medium">{t('storage.removeFromForkrail')}</p>
+                <p className="text-xs text-muted-foreground">{t('storage.dbRemoveHereHint', { provider: partner })}</p>
               </div>
               <Button variant="outline" onClick={() => setRemoving('here')}>
-                Remove
+                {t('storage.remove')}
               </Button>
             </div>
           )}
           <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
             <div>
-              <p className="text-sm font-medium">Delete database</p>
-              <p className="text-xs text-muted-foreground">{db.partner === 'url' ? 'Forkrail forgets it and connected projects lose its env vars. The database itself isn’t touched.' : `Deleted${theirs ? ` at ${partner} too` : ''}, with all its data.`}</p>
+              <p className="text-sm font-medium">{t('storage.deleteDb')}</p>
+              <p className="text-xs text-muted-foreground">{db.partner === 'url' ? t('storage.dbRemoveExternalHint') : theirs ? t('storage.dbDeleteProviderHint', { provider: partner }) : t('storage.dbDeleteServerHint')}</p>
             </div>
             <Button variant="destructive" onClick={() => setRemoving(db.partner === 'url' ? 'here' : 'partner')}>
-              Delete
+              {t('storage.delete')}
             </Button>
           </div>
         </Panel>
       )}
       {removing === 'here' && (
         <ConfirmDialog
-          title={`Remove ${db.name}?`}
-          description={db.projects.length ? `${db.projects.map((c) => c.project).join(', ')} lose${db.projects.length === 1 ? 's' : ''} its env vars.` : 'No project uses it.'}
-          label="Remove"
-          busy="Removing…"
+          title={t('storage.removeNamed', { name: db.name })}
+          description={db.projects.length ? t('storage.dbRemoveProjects', { projects: new Intl.ListFormat(i18n.language).format(db.projects.map((c) => c.project)) }) : t('storage.emptyDbProjects')}
+          label={t('storage.remove')}
+          busy={t('storage.removing')}
           destructive
           onConfirm={() => remove(false)}
           onClose={() => setRemoving(null)}
@@ -1008,10 +1054,10 @@ function Settings({ db, may }: { db: DatabaseDetail; may: boolean }) {
       )}
       {removing === 'partner' && (
         <ConfirmDialog
-          title={`Delete ${db.name}?`}
-          description={`All its data goes${theirs ? `, at ${partner} too` : ''}. This can’t be undone.`}
-          label="Delete"
-          busy="Deleting…"
+          title={t('storage.deleteNamed', { name: db.name })}
+          description={theirs ? t('storage.dbDeleteProviderConfirm', { provider: partner }) : t('storage.dbDeleteServerConfirm')}
+          label={t('storage.delete')}
+          busy={t('storage.deleting')}
           destructive
           disabled={typed !== db.name}
           onConfirm={() => remove(true)}
@@ -1022,7 +1068,7 @@ function Settings({ db, may }: { db: DatabaseDetail; may: boolean }) {
         >
           <Field>
             <FieldLabel htmlFor="db-confirm">
-              Type <span className="font-mono">{db.name}</span> to delete it
+              <Trans t={t} i18nKey="storage.dbTypeNameToDelete" components={{ name: <span className="font-mono" /> }} values={{ name: db.name }} />
             </FieldLabel>
             <Input id="db-confirm" value={typed} autoComplete="off" onChange={(e) => setTyped(e.target.value)} />
           </Field>
@@ -1036,6 +1082,7 @@ function Settings({ db, may }: { db: DatabaseDetail; may: boolean }) {
 
 /** The partner accounts linked to make databases in, and removing one. */
 export function IntegrationsSettings() {
+  const { t, i18n } = useTranslation()
   const { data } = useSuspenseQuery(q.databases())
   const now = useNow(data.now, 60_000)
   const role = useRole()
@@ -1048,15 +1095,15 @@ export function IntegrationsSettings() {
     try {
       await askDatabases({ op: 'unlink', partner: link.partner })
       await client.invalidateQueries({ queryKey: ['databases'] })
-      toast.success(`${PARTNERS[link.partner].label} removed`)
+      toast.success(t('storage.removedNamed', { name: PARTNERS[link.partner].label }))
     } catch (e) {
-      failed('Not removed', e)
+      failed(t('storage.notRemoved'), e, i18n.language)
       return false
     }
   }
   return (
     <div className="flex flex-col gap-6">
-      <SettingCard title="Integrations" description={`Your accounts at database providers, which this ${INSTALL} makes databases in. Each provider bills its own account. The keys are kept encrypted ${say('in your AWS account', 'on this server')} and never shown again.`}>
+      <SettingCard title={t('nav.integrations')} description={t(onServer ? 'storage.integrationsHintServer' : 'storage.integrationsHintAws')}>
         <ul className="-mx-5 border-t">
           {partners.map((p) => {
             const link = data.links.find((l) => l.partner === p)
@@ -1065,21 +1112,21 @@ export function IntegrationsSettings() {
               <li key={p} className="flex flex-wrap items-center gap-3 border-b px-5 py-3 last:border-0">
                 <ProviderLogo partner={p} />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium">{PARTNERS[p].label}</span>
+                  <span className="block text-sm font-medium">{runBy({ partner: p }, t)}</span>
                   <span className="block text-xs text-muted-foreground">
                     {link
-                      ? `${link.account} · linked ${ago(Date.parse(link.linkedAt), now)}${link.linkedBy ? ` by ${link.linkedBy}` : ''} · ${used} ${used === 1 ? 'database' : 'databases'}`
-                      : PARTNERS[p].text}
+                      ? `${link.account} · ${t(link.linkedBy ? 'storage.providerLinkedAtBy' : 'storage.providerLinkedAt', { when: ago(Date.parse(link.linkedAt), now, i18n.language), name: link.linkedBy })} · ${t('storage.dbCount', { count: used })}`
+                      : t(`storage.providerDesc_${p}`, { defaultValue: PARTNERS[p].text })}
                   </span>
                 </span>
                 {may &&
                   (link ? (
                     <Button size="sm" variant="ghost" onClick={() => setRemoving(link)}>
-                      Remove
+                      {t('storage.remove')}
                     </Button>
                   ) : (
                     <Button size="sm" variant="outline" onClick={() => setLinking(p)}>
-                      Link
+                      {t('storage.link')}
                     </Button>
                   ))}
               </li>
@@ -1087,13 +1134,13 @@ export function IntegrationsSettings() {
           })}
         </ul>
       </SettingCard>
-      {!may && role && <p className="text-xs text-muted-foreground">{membersOnly(role, 'linking accounts')}</p>}
+      {!may && role && <p className="text-xs text-muted-foreground">{membersOnly(role, t('storage.permissionLinkAccounts'), t)}</p>}
       {linking && (
         <Dialog open onOpenChange={(o) => !o && setLinking(null)}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle>Link {PARTNERS[linking].label}</DialogTitle>
-              <DialogDescription>Once for this {INSTALL}: databases are then made in this account, and {PARTNERS[linking].label} bills it for what you use.</DialogDescription>
+              <DialogTitle>{t('storage.linkProvider', { provider: PARTNERS[linking].label })}</DialogTitle>
+              <DialogDescription>{t(onServer ? 'storage.providerSetupServer' : 'storage.providerSetupInstall', { provider: PARTNERS[linking].label })}</DialogDescription>
             </DialogHeader>
             <LinkFields partner={linking} bare onLinked={() => setLinking(null)} />
           </DialogContent>
@@ -1101,10 +1148,10 @@ export function IntegrationsSettings() {
       )}
       {removing && (
         <ConfirmDialog
-          title={`Remove ${PARTNERS[removing.partner].label}?`}
-          description={`New databases can’t be made there until it’s linked again. Its databases and the env vars already set stay as they are.`}
-          label="Remove"
-          busy="Removing…"
+          title={t('storage.removeNamed', { name: PARTNERS[removing.partner].label })}
+          description={t('storage.unlinkProviderHint')}
+          label={t('storage.remove')}
+          busy={t('storage.removing')}
           destructive
           onConfirm={() => unlink(removing)}
           onClose={() => setRemoving(null)}

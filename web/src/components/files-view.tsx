@@ -1,3 +1,6 @@
+import { copyText } from '#/lib/clipboard'
+import { Trans, useTranslation } from 'react-i18next'
+import { localizeError } from '#/i18n/errors'
 /*
  * Files: making a store, and one store's page: its files (browse, upload, copy
  * a URL, delete), how to use it, the projects that use it, its tokens. The
@@ -33,13 +36,20 @@ import { cn } from '#/lib/utils'
 
 /** The most one upload from here may be: what one request takes. Apps send bigger files in parts. */
 const MAX_UPLOAD = 100 * 1024 * 1024
+const PATH_ERRORS = new Map([
+  ['Give it a name.', 'storage.filePathNameRequired'],
+  ['At most 950 characters.', 'storage.filePathTooLong'],
+  ['No control characters or backslashes.', 'storage.filePathUnsupportedCharacters'],
+  ['No empty, . or .. folders.', 'storage.filePathInvalidFolder'],
+])
 const NAME = /^[a-z0-9_-]{1,64}$/
-const failed = (title: string, e: unknown) => toast.error(title, { description: (e as Error).message, duration: 15_000 })
+const failed = (title: string, e: unknown, language: string) => toast.error(title, { description: localizeError((e as Error).message, language), duration: 15_000 })
 
 /* ── making a store ────────────────────────────────────────── */
 
 /** A new Files store: its name, and whether its files are public. */
 export function CreateFilesDialog({ onClose }: { onClose: () => void }) {
+  const { t, i18n } = useTranslation()
   const [name, setName] = useState('')
   const [access, setAccess] = useState<FilesAccess>('public')
   const [busy, setBusy] = useState(false)
@@ -50,11 +60,11 @@ export function CreateFilesDialog({ onClose }: { onClose: () => void }) {
     try {
       const made = await askFiles<FilesStore>({ op: 'create', name, access })
       await client.invalidateQueries({ queryKey: ['files'] })
-      toast.success(`${made.name} created`)
+      toast.success(t('storage.createdNamed', { name: made.name }))
       onClose()
       void navigate({ to: '/storage/files/$store', params: { store: made.id } })
     } catch (e) {
-      failed('Not created', e)
+      failed(t('storage.notCreated'), e, i18n.language)
       setBusy(false)
     }
   }
@@ -62,22 +72,22 @@ export function CreateFilesDialog({ onClose }: { onClose: () => void }) {
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Create Files store</DialogTitle>
-          <DialogDescription>Connect it to a project and use @vercel/blob as it is.</DialogDescription>
+          <DialogTitle>{t('storage.filesCreate')}</DialogTitle>
+          <DialogDescription>{t('storage.filesCreateHint')}</DialogDescription>
         </DialogHeader>
         <FieldGroup>
           <Field>
-            <FieldLabel htmlFor="files-name">Name</FieldLabel>
+            <FieldLabel htmlFor="files-name">{t('common.name')}</FieldLabel>
             <Input id="files-name" value={name} autoFocus placeholder="uploads" onChange={(e) => setName(e.target.value.toLowerCase())} />
-            <FieldDescription>Lowercase letters, digits, _ and -.</FieldDescription>
+            <FieldDescription>{t('storage.nameCharacters')}</FieldDescription>
           </Field>
           <Field>
-            <FieldLabel>Access</FieldLabel>
+            <FieldLabel>{t('storage.access')}</FieldLabel>
             <RadioGroup value={access} onValueChange={(v) => setAccess(v as FilesAccess)} className="gap-2">
               {(
                 [
-                  ['public', 'Public', 'Anyone with a file’s URL can open it.'],
-                  ['private', 'Private', 'Only your app, with its token, can read files.'],
+                  ['public', t('storage.public'), t('storage.filesAnyoneWithUrl')],
+                  ['private', t('storage.private'), t('storage.filesOnlyAppWithToken')],
                 ] as const
               ).map(([value, label, text]) => (
                 <label key={value} className={cn('flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5', access === value && 'border-foreground/40')}>
@@ -89,15 +99,15 @@ export function CreateFilesDialog({ onClose }: { onClose: () => void }) {
                 </label>
               ))}
             </RadioGroup>
-            <FieldDescription>It can’t be changed later.</FieldDescription>
+            <FieldDescription>{t('storage.accessImmutable')}</FieldDescription>
           </Field>
         </FieldGroup>
         <DialogFooter>
           <Button variant="outline" disabled={busy} onClick={onClose}>
-            Cancel
+            {t('storage.cancel')}
           </Button>
           <Button disabled={busy || !NAME.test(name)} onClick={() => void create()}>
-            {busy ? 'Creating…' : 'Create'}
+            {busy ? t('storage.creating') : t('storage.create')}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -111,6 +121,7 @@ export const FILES_TABS = ['browse', 'quickstart', 'projects', 'tokens', 'settin
 export type FilesTab = (typeof FILES_TABS)[number]
 
 export function FilesStorePage({ id, folder, tab: asked }: { id: string; folder: string; tab?: FilesTab }) {
+  const { t, i18n } = useTranslation()
   const { data: store } = useSuspenseQuery(q.filesStore(id))
   const now = useNow(store.now, 60_000)
   const role = useRole()
@@ -132,7 +143,7 @@ export function FilesStorePage({ id, folder, tab: asked }: { id: string; folder:
         }
         description={
           <span className="flex flex-wrap items-center gap-x-2">
-            <span>Files · {store.access === 'public' ? 'Public' : 'Private'}</span>
+            <span>{t('storage.kindFiles')} · {store.access === 'public' ? t('storage.public') : t('storage.private')}</span>
             <span className="text-subtle">·</span>
             <Copyable text={id} />
           </span>
@@ -143,31 +154,31 @@ export function FilesStorePage({ id, folder, tab: asked }: { id: string; folder:
             {may && (
               <Button variant="outline" onClick={() => setConnecting(true)}>
                 <Plus />
-                Connect project
+                {t('storage.connectProject')}
               </Button>
             )}
           </>
         }
       />
-      {!may && role && <p className="-mt-4 mb-6 max-w-2xl text-xs text-muted-foreground">{membersOnly(role, 'uploading and changing files')}</p>}
+      {!may && role && <p className="-mt-4 mb-6 max-w-2xl text-xs text-muted-foreground">{membersOnly(role, t('storage.permissionUploadFiles'), t)}</p>}
       {store.paused && (
-        <p className="mb-6 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-warning">Paused: its files aren’t served while the install’s spend limit is reached.</p>
+        <p className="mb-6 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-warning">{t('storage.filesPaused')}</p>
       )}
       <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Stat label="Size" value={store.stats ? bytes(store.stats.bytes) : '–'} />
-        <Stat label="Files" value={store.stats ? num(store.stats.files) : '–'} />
-        <Stat label="Projects" value={num(store.projects.length)} />
-        <Stat label="Created" value={ago(Date.parse(store.createdAt), now)} />
+        <Stat label={t('storage.size')} value={store.stats ? bytes(store.stats.bytes) : '–'} />
+        <Stat label={t('storage.kindFiles')} value={store.stats ? num(store.stats.files) : '–'} />
+        <Stat label={t('nav.projects')} value={num(store.projects.length)} />
+        <Stat label={t('storage.created')} value={ago(Date.parse(store.createdAt), now, i18n.language)} />
       </div>
       <StoreTabs
         value={tab}
         onChange={go}
         tabs={[
-          { id: 'browse', label: 'Browse' },
-          { id: 'quickstart', label: 'Quickstart' },
-          { id: 'projects', label: 'Projects', count: store.projects.length },
-          { id: 'tokens', label: 'Tokens', count: store.tokens.length },
-          { id: 'settings', label: 'Settings' },
+          { id: 'browse', label: t('storage.browse') },
+          { id: 'quickstart', label: t('storage.quickstart') },
+          { id: 'projects', label: t('nav.projects'), count: store.projects.length },
+          { id: 'tokens', label: t('storage.tokens'), count: store.tokens.length },
+          { id: 'settings', label: t('nav.settings') },
         ]}
       />
       {tab === 'browse' && <Browser store={store} folder={folder} may={may} now={now} />}
@@ -182,6 +193,7 @@ export function FilesStorePage({ id, folder, tab: asked }: { id: string; folder:
 
 /** How to use the store: connect, install, code. */
 function Quickstart({ store, may, onConnect }: { store: FilesDetail; may: boolean; onConnect: () => void }) {
+  const { t, i18n } = useTranslation()
   const [made, setMade] = useState<FilesTokenMade | null>(null)
   const [busy, setBusy] = useState(false)
   const client = useQueryClient()
@@ -193,9 +205,9 @@ function Quickstart({ store, may, onConnect }: { store: FilesDetail; may: boolea
     try {
       setMade(await askFiles<FilesTokenMade>({ op: 'token_create', id: store.id, label: 'Local development' }))
       await client.invalidateQueries({ queryKey: ['files'] })
-      toast.success('Token created', { description: 'Copy it now: it isn’t shown again.' })
+      toast.success(t('storage.tokenCreated'), { description: t('storage.copyTokenNow') })
     } catch (e) {
-      failed('No token made', e)
+      failed(t('storage.noTokenMade'), e, i18n.language)
     } finally {
       setBusy(false)
     }
@@ -203,27 +215,33 @@ function Quickstart({ store, may, onConnect }: { store: FilesDetail; may: boolea
   return (
     <Panel className="px-5 py-6 sm:px-7">
       <ol>
-        <Step n={1} title="Connect a project" done={connected}>
+        <Step n={1} title={t('storage.connectAProject')} done={connected}>
           {connected ? (
             <p className="text-sm text-muted-foreground">
-              {store.projects.map((c, i) => (
-                <span key={c.project}>
-                  {i > 0 && ', '}
-                  <ProjectName id={c.project} />
-                </span>
-              ))}{' '}
-              {store.projects.length === 1 ? 'has' : 'have'} its token. Redeploy after connecting.
+              <Trans
+                t={t}
+                i18nKey="storage.filesProjectsToken"
+                count={store.projects.length}
+                components={{
+                  projects: <span>{store.projects.map((c, i) => (
+                    <span key={c.project}>
+                      {i > 0 && (i18n.language === 'zh-CN' ? '、' : ', ')}
+                      <ProjectName id={c.project} />
+                    </span>
+                  ))}</span>,
+                }}
+              />
             </p>
           ) : (
             may && (
               <Button size="sm" variant="outline" onClick={onConnect}>
                 <Plus />
-                Connect project
+                {t('storage.connectProject')}
               </Button>
             )
           )}
         </Step>
-        <Step n={2} title="Install the SDK">
+        <Step n={2} title={t('storage.installSdk')}>
           <CodeTabs
             tabs={[
               { id: 'npm', label: 'npm', code: 'npm i @vercel/blob' },
@@ -233,7 +251,7 @@ function Quickstart({ store, may, onConnect }: { store: FilesDetail; may: boolea
             ]}
           />
         </Step>
-        <Step n={3} title="Use it">
+        <Step n={3} title={t('storage.useIt')}>
           <CodeTabs
             secret={made?.token}
             tabs={[
@@ -248,17 +266,16 @@ function Quickstart({ store, may, onConnect }: { store: FilesDetail; may: boolea
             ]}
           />
           <p className="mt-3 text-xs text-muted-foreground">
-            Works with <span className="font-mono">@vercel/blob</span> as it is. Running locally? <span className="font-mono">forkrail env pull</span>
-            {may && !made && (
-              <>
-                {' '}
-                or{' '}
-                <button type="button" disabled={busy} onClick={() => void create()} className="font-medium text-foreground underline underline-offset-4 disabled:opacity-60">
-                  {busy ? 'creating…' : 'create a token'}
-                </button>
-              </>
-            )}
-            .
+            <Trans
+              t={t}
+              i18nKey={may && !made ? 'storage.filesQuickstartToken' : 'storage.filesQuickstartLocal'}
+              values={{ action: t(busy ? 'storage.filesCreatingInline' : 'storage.filesCreateTokenInline') }}
+              components={{
+                sdk: <span className="font-mono" />,
+                cmd: <span className="font-mono" />,
+                token: <button type="button" disabled={busy} onClick={() => void create()} className="font-medium text-foreground underline underline-offset-4 disabled:opacity-60" />,
+              }}
+            />
           </p>
         </Step>
       </ol>
@@ -278,6 +295,7 @@ const { blobs } = await list()`
 
 /** The store's name, addresses and access, and deleting it. */
 function Settings({ store, may }: { store: FilesDetail; may: boolean }) {
+  const { t, i18n } = useTranslation()
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const client = useQueryClient()
@@ -286,23 +304,23 @@ function Settings({ store, may }: { store: FilesDetail; may: boolean }) {
     try {
       await askFiles({ op: 'delete', id: store.id })
       await Promise.all([client.invalidateQueries({ queryKey: ['files'] }), client.invalidateQueries({ queryKey: ['env'] })])
-      toast.success(`${store.name} deleted`)
+      toast.success(t('storage.deletedNamed', { name: store.name }))
       void navigate({ to: '/storage' })
     } catch (e) {
-      failed('Not deleted', e)
+      failed(t('storage.notDeleted'), e, i18n.language)
       return false
     }
   }
   return (
     <div className="flex flex-col gap-6">
       <Panel>
-        <PanelHeader title="General" />
-        <Detail label="Name">
+        <PanelHeader title={t('storage.general')} />
+        <Detail label={t('common.name')}>
           <span className="flex items-center gap-3">
             <span className="font-medium">{store.name}</span>
             {may && (
               <Button size="sm" variant="ghost" onClick={() => setRenaming(true)}>
-                Rename
+                {t('storage.rename')}
               </Button>
             )}
           </span>
@@ -311,26 +329,26 @@ function Settings({ store, may }: { store: FilesDetail; may: boolean }) {
           <Copyable text={store.id} />
         </Detail>
         {store.url && (
-          <Detail label="Files URL">
+          <Detail label={t('storage.filesUrl')}>
             <Copyable text={store.url} />
           </Detail>
         )}
         {store.apiUrl && (
-          <Detail label="API URL">
+          <Detail label={t('storage.apiUrl')}>
             <Copyable text={store.apiUrl} />
           </Detail>
         )}
-        <Detail label="Access">{store.access === 'public' ? 'Public: anyone with a file’s URL can open it' : 'Private: only with a token'}</Detail>
+        <Detail label={t('storage.access')}>{store.access === 'public' ? t('storage.filesPublicAccess') : t('storage.filesPrivateAccess')}</Detail>
       </Panel>
       {may && (
         <Panel className="border-error/30">
           <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
             <div>
-              <p className="text-sm font-medium">Delete store</p>
-              <p className="text-xs text-muted-foreground">All its files and tokens go, and connected projects lose its env vars.</p>
+              <p className="text-sm font-medium">{t('storage.deleteStore')}</p>
+              <p className="text-xs text-muted-foreground">{t('storage.filesDeleteHint')}</p>
             </div>
             <Button variant="destructive" onClick={() => setDeleting(true)}>
-              Delete
+              {t('storage.delete')}
             </Button>
           </div>
         </Panel>
@@ -338,14 +356,14 @@ function Settings({ store, may }: { store: FilesDetail; may: boolean }) {
       {renaming && <RenameDialog store={store} onClose={() => setRenaming(false)} />}
       {deleting && (
         <ConfirmDialog
-          title={`Delete ${store.name}?`}
+          title={t('storage.deleteNamed', { name: store.name })}
           description={
             store.projects.length
-              ? `All its files and tokens go, and ${store.projects.map((c) => c.project).join(', ')} lose${store.projects.length === 1 ? 's' : ''} its env vars. This can’t be undone.`
-              : 'All its files and tokens go. This can’t be undone.'
+              ? t('storage.filesDeleteWithProjects', { projects: store.projects.map((c) => c.project).join(', ') })
+              : t('storage.filesDeleteConfirm')
           }
-          label="Delete"
-          busy="Deleting…"
+          label={t('storage.delete')}
+          busy={t('storage.deleting')}
           destructive
           onConfirm={remove}
           onClose={() => setDeleting(false)}
@@ -367,7 +385,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 type Uploading = { key: string; name: string; pct: number }
 
 /** Put `file` at `pathname` with a token good for that file only: straight to the store. */
-function send(grant: FilesUploadGrant, file: File, onProgress: (pct: number) => void): Promise<void> {
+function send(grant: FilesUploadGrant, file: File, onProgress: (pct: number) => void, offlineMessage: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest()
     x.open('PUT', `${grant.apiUrl}/?pathname=${encodeURIComponent(grant.pathname)}`)
@@ -386,12 +404,13 @@ function send(grant: FilesUploadGrant, file: File, onProgress: (pct: number) => 
       }
       reject(new Error(message))
     }
-    x.onerror = () => reject(new Error('The upload didn’t reach the store.'))
+    x.onerror = () => reject(new Error(offlineMessage))
     x.send(file)
   })
 }
 
 function Browser({ store, folder, may, now }: { store: FilesDetail; folder: string; may: boolean; now: number }) {
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const client = useQueryClient()
   const input = useRef<HTMLInputElement>(null)
@@ -415,19 +434,24 @@ function Browser({ store, folder, may, now }: { store: FilesDetail; folder: stri
   const upload = async (file: File, overwrite = false) => {
     const pathname = folder + file.name
     const problem = pathnameProblem(pathname)
-    if (problem) return void toast.error(`${file.name} can’t be uploaded`, { description: problem })
-    if (file.size > MAX_UPLOAD) return void toast.error(`${file.name} is over 100 MB`, { description: 'Upload it from your app or the CLI, which send big files in parts.' })
+    if (problem) {
+      const key = PATH_ERRORS.get(problem)
+      return void toast.error(t('storage.fileCannotUpload', { name: file.name }), {
+        description: key ? t(key) : localizeError(problem, i18n.language),
+      })
+    }
+    if (file.size > MAX_UPLOAD) return void toast.error(t('storage.fileTooLarge', { name: file.name }), { description: t('storage.filesLargeUploadHint') })
     const key = `${pathname}:${Date.now()}`
     setUploads((u) => [...u, { key, name: file.name, pct: 0 }])
     try {
       const grant = await askFiles<FilesUploadGrant>({ op: 'upload_token', id: store.id, pathname, overwrite, ...(file.type ? { content_type: file.type } : {}) })
-      await send(grant, file, (pct) => setUploads((u) => u.map((x) => (x.key === key ? { ...x, pct } : x))))
+      await send(grant, file, (pct) => setUploads((u) => u.map((x) => (x.key === key ? { ...x, pct } : x))), t('storage.uploadUnreachable'))
       void refresh()
     } catch (e) {
       const message = (e as Error).message
       if (!overwrite && /already exists/.test(message)) {
-        toast.error(`${file.name} is here already`, { action: { label: 'Replace', onClick: () => void upload(file, true) }, duration: 15_000 })
-      } else failed(`${file.name} not uploaded`, e)
+        toast.error(t('storage.fileAlreadyExists', { name: file.name }), { action: { label: t('storage.replace'), onClick: () => void upload(file, true) }, duration: 15_000 })
+      } else failed(t('storage.fileNotUploaded', { name: file.name }), e, i18n.language)
     } finally {
       setUploads((u) => u.filter((x) => x.key !== key))
     }
@@ -440,9 +464,9 @@ function Browser({ store, folder, may, now }: { store: FilesDetail; folder: stri
       for (let i = 0; i < urls.length; i += MAX_DELETE) await askFiles({ op: 'delete_files', id: store.id, urls: urls.slice(i, i + MAX_DELETE) })
       setPicked(new Set())
       await refresh()
-      toast.success(urls.length === 1 ? 'File deleted' : `${num(urls.length)} files deleted`)
+      toast.success(t('storage.filesDeleted', { count: urls.length }))
     } catch (e) {
-      failed('Not deleted', e)
+      failed(t('storage.notDeleted'), e, i18n.language)
       return false
     }
   }
@@ -477,7 +501,7 @@ function Browser({ store, folder, may, now }: { store: FilesDetail; folder: stri
         title={
           <span className="flex min-w-0 flex-wrap items-center gap-1">
             <button type="button" className={cn('hover:underline', crumbs.length && 'text-muted-foreground')} onClick={() => open('')}>
-              Files
+              {t('storage.kindFiles')}
             </button>
             {crumbs.map((c, i) => (
               <span key={i} className="flex items-center gap-1">
@@ -489,19 +513,19 @@ function Browser({ store, folder, may, now }: { store: FilesDetail; folder: stri
             ))}
           </span>
         }
-        description={store.url ? (may ? 'Drop files here to upload them to this folder.' : undefined) : 'This install has no storage address yet.'}
+        description={store.url ? (may ? t('storage.dropFiles') : undefined) : t('storage.noStorageAddress')}
         actions={
           may &&
           store.url && (
             <>
               {picked.size > 0 && (
                 <Button size="sm" variant="outline" onClick={() => setDeleting([...picked])}>
-                  Delete {num(picked.size)}
+                  {t('storage.deleteSelected', { count: picked.size })}
                 </Button>
               )}
               <Button size="sm" onClick={() => input.current?.click()}>
                 <Upload />
-                Upload
+                {t('storage.upload')}
               </Button>
               <input
                 ref={input}
@@ -518,24 +542,24 @@ function Browser({ store, folder, may, now }: { store: FilesDetail; folder: stri
         }
       />
       {!store.url ? null : pages.isPending ? (
-        <p className="px-5 py-4 text-sm text-muted-foreground">Loading…</p>
+        <p className="px-5 py-4 text-sm text-muted-foreground">{t('storage.loading')}</p>
       ) : pages.isError ? (
-        <p className="px-5 py-4 text-sm text-error">{pages.error.message}</p>
+        <p className="px-5 py-4 text-sm text-error">{localizeError(pages.error.message, i18n.language)}</p>
       ) : folders.length === 0 && files.length === 0 && uploads.length === 0 ? (
         <div className="flex flex-col items-center px-6 py-10 text-center">
           <FolderOpen className="size-6 text-subtle" />
-          <p className="mt-3 text-sm font-medium">{folder ? 'This folder is empty' : 'No files yet'}</p>
-          <p className="mt-1 max-w-sm text-xs text-muted-foreground">Upload here, or from your app with put() from @vercel/blob.</p>
+          <p className="mt-3 text-sm font-medium">{folder ? t('storage.emptyFolder') : t('storage.noFiles')}</p>
+          <p className="mt-1 max-w-sm text-xs text-muted-foreground">{t('storage.filesUploadHint')}</p>
         </div>
       ) : (
         <div className="scroll-thin overflow-x-auto">
           <table className="w-full min-w-[560px] text-left text-sm">
             <thead>
               <tr className="border-b text-xs text-muted-foreground">
-                <th className="w-10 py-2.5 pl-5">{may && <Checkbox aria-label="Pick all" checked={all} onCheckedChange={(on) => setPicked(on ? new Set(files.map((f) => f.url)) : new Set())} />}</th>
-                <th className="px-3 py-2.5 font-medium">Name</th>
-                <th className="px-3 py-2.5 font-medium">Size</th>
-                <th className="px-3 py-2.5 font-medium">Uploaded</th>
+                <th className="w-10 py-2.5 pl-5">{may && <Checkbox aria-label={t('storage.selectAllFiles')} checked={all} onCheckedChange={(on) => setPicked(on ? new Set(files.map((f) => f.url)) : new Set())} />}</th>
+                <th className="px-3 py-2.5 font-medium">{t('common.name')}</th>
+                <th className="px-3 py-2.5 font-medium">{t('storage.size')}</th>
+                <th className="px-3 py-2.5 font-medium">{t('storage.uploaded')}</th>
                 <th className="w-12 py-2.5 pr-5" />
               </tr>
             </thead>
@@ -550,7 +574,7 @@ function Browser({ store, folder, may, now }: { store: FilesDetail; folder: stri
                     </span>
                   </td>
                   <td className="tnum px-3 py-2.5 text-muted-foreground" colSpan={3}>
-                    Uploading {u.pct}%
+                    {t('storage.uploadProgress', { progress: u.pct })}
                   </td>
                 </tr>
               ))}
@@ -570,7 +594,7 @@ function Browser({ store, folder, may, now }: { store: FilesDetail; folder: stri
               ))}
               {files.map((f) => (
                 <tr key={f.url} className="border-b last:border-0 hover:bg-muted/60">
-                  <td className="py-2.5 pl-5">{may && <Checkbox aria-label={`Pick ${f.pathname}`} checked={picked.has(f.url)} onCheckedChange={() => toggle(f.url)} />}</td>
+                  <td className="py-2.5 pl-5">{may && <Checkbox aria-label={t('storage.selectFile', { name: f.pathname })} checked={picked.has(f.url)} onCheckedChange={() => toggle(f.url)} />}</td>
                   <td className="max-w-0 px-3 py-2.5">
                     <span className="flex min-w-0 items-center gap-2">
                       <FileIcon className="size-4 shrink-0 text-muted-foreground" />
@@ -584,27 +608,27 @@ function Browser({ store, folder, may, now }: { store: FilesDetail; folder: stri
                     </span>
                   </td>
                   <td className="tnum px-3 py-2.5 whitespace-nowrap text-muted-foreground">{bytes(f.size)}</td>
-                  <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">{ago(Date.parse(f.uploadedAt), now)}</td>
+                  <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">{ago(Date.parse(f.uploadedAt), now, i18n.language)}</td>
                   <td className="py-2.5 pr-5 text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="size-7" aria-label={`More for ${f.pathname}`}>
+                        <Button variant="ghost" size="icon" className="size-7" aria-label={t('storage.fileMore', { name: f.pathname })}>
                           <Ellipsis />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => void navigator.clipboard?.writeText(f.url).then(() => toast.success('URL copied'))}>Copy URL</DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => void navigator.clipboard?.writeText(f.pathname).then(() => toast.success('Pathname copied'))}>Copy pathname</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => void copyText(f.url, t, () => toast.success(t('storage.urlCopied')))}>{t('storage.copyUrl')}</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => void copyText(f.pathname, t, () => toast.success(t('storage.pathnameCopied')))}>{t('storage.copyPathname')}</DropdownMenuItem>
                         {store.access === 'public' && (
                           <DropdownMenuItem asChild>
-                            <a href={f.downloadUrl}>Download</a>
+                            <a href={f.downloadUrl}>{t('storage.download')}</a>
                           </DropdownMenuItem>
                         )}
                         {may && (
                           <>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem variant="destructive" onSelect={() => setDeleting([f.url])}>
-                              Delete
+                              {t('storage.delete')}
                             </DropdownMenuItem>
                           </>
                         )}
@@ -618,7 +642,7 @@ function Browser({ store, folder, may, now }: { store: FilesDetail; folder: stri
           {pages.hasNextPage && (
             <div className="border-t px-5 py-3">
               <Button size="sm" variant="outline" disabled={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>
-                {pages.isFetchingNextPage ? 'Loading…' : 'Load more'}
+                {pages.isFetchingNextPage ? t('storage.loading') : t('common.more')}
               </Button>
             </div>
           )}
@@ -626,10 +650,10 @@ function Browser({ store, folder, may, now }: { store: FilesDetail; folder: stri
       )}
       {deleting && (
         <ConfirmDialog
-          title={deleting.length === 1 ? 'Delete this file?' : `Delete ${num(deleting.length)} files?`}
-          description="Its URL stops working within a minute. This can’t be undone."
-          label="Delete"
-          busy="Deleting…"
+          title={t('storage.filesDeleteCount', { count: deleting.length })}
+          description={t('storage.fileDeleteHint')}
+          label={t('storage.delete')}
+          busy={t('storage.deleting')}
           destructive
           onConfirm={() => remove(deleting)}
           onClose={() => setDeleting(null)}
@@ -640,34 +664,35 @@ function Browser({ store, folder, may, now }: { store: FilesDetail; folder: stri
 }
 
 function Projects({ store, may, now, onConnect }: { store: FilesDetail; may: boolean; now: number; onConnect: () => void }) {
+  const { t, i18n } = useTranslation()
   const [leaving, setLeaving] = useState<string | null>(null)
   const client = useQueryClient()
   const disconnect = async (project: string) => {
     try {
       await askFiles({ op: 'disconnect', id: store.id, project })
       await Promise.all([client.invalidateQueries({ queryKey: ['files'] }), client.invalidateQueries({ queryKey: ['env'] })])
-      toast.success(`${project} disconnected`, { description: 'Redeploy it for its env vars to go.' })
+      toast.success(t('storage.disconnectedNamed', { name: project }), { description: t('storage.redeployWithoutEnv') })
     } catch (e) {
-      failed('Not disconnected', e)
+      failed(t('storage.notDisconnected'), e, i18n.language)
       return false
     }
   }
   return (
     <Panel>
       <PanelHeader
-        title="Projects"
-        description="Each gets the token and API URL as env vars. Redeploy after connecting."
+        title={t('nav.projects')}
+        description={t('storage.filesProjectsHint')}
         actions={
           may && (
             <Button size="sm" variant="outline" onClick={onConnect}>
               <Plus />
-              Connect project
+              {t('storage.connectProject')}
             </Button>
           )
         }
       />
       {store.projects.length === 0 ? (
-        <p className="px-5 py-4 text-sm text-muted-foreground">No project uses it yet.</p>
+        <p className="px-5 py-4 text-sm text-muted-foreground">{t('storage.emptyProjects')}</p>
       ) : (
         <ul>
           {store.projects.map((c) => (
@@ -677,10 +702,10 @@ function Projects({ store, may, now, onConnect }: { store: FilesDetail; may: boo
               </Link>
               <span className="min-w-0 font-mono text-xs break-all text-muted-foreground">{c.env}</span>
               <span className="ml-auto flex items-center gap-2">
-                <span className="text-xs text-subtle">{ago(Date.parse(c.at), now)}</span>
+                <span className="text-xs text-subtle">{ago(Date.parse(c.at), now, i18n.language)}</span>
                 {may && (
                   <Button size="sm" variant="ghost" onClick={() => setLeaving(c.project)}>
-                    Disconnect
+                    {t('storage.disconnect')}
                   </Button>
                 )}
               </span>
@@ -690,10 +715,10 @@ function Projects({ store, may, now, onConnect }: { store: FilesDetail; may: boo
       )}
       {leaving && (
         <ConfirmDialog
-          title={`Disconnect ${leaving}?`}
-          description="Its token and env vars go. Its files stay in the store."
-          label="Disconnect"
-          busy="Disconnecting…"
+          title={t('storage.disconnectNamed', { name: leaving })}
+          description={t('storage.filesDisconnectHint')}
+          label={t('storage.disconnect')}
+          busy={t('storage.disconnecting')}
           destructive
           onConfirm={() => disconnect(leaving)}
           onClose={() => setLeaving(null)}
@@ -704,6 +729,7 @@ function Projects({ store, may, now, onConnect }: { store: FilesDetail; may: boo
 }
 
 function ConnectDialog({ store, onClose }: { store: FilesDetail; onClose: () => void }) {
+  const { t, i18n } = useTranslation()
   const { data: projects } = useQuery(q.projectNames())
   const title = useProjectTitles()
   const [project, setProject] = useState('')
@@ -717,10 +743,10 @@ function ConnectDialog({ store, onClose }: { store: FilesDetail; onClose: () => 
     try {
       const done = await askFiles<FilesConnected>({ op: 'connect', id: store.id, project, ...(prefix !== DEFAULT_PREFIX ? { prefix } : {}) })
       await Promise.all([client.invalidateQueries({ queryKey: ['files'] }), client.invalidateQueries({ queryKey: ['env'] })])
-      toast.success(`${title(project)} connected`, { description: `${done.env} is set. Redeploy it to use the store.` })
+      toast.success(t('storage.connectedNamed', { name: title(project) }), { description: t('storage.filesConnectedEnv', { env: done.env }) })
       onClose()
     } catch (e) {
-      failed('Not connected', e)
+      failed(t('storage.notConnected'), e, i18n.language)
       setBusy(false)
     }
   }
@@ -728,15 +754,15 @@ function ConnectDialog({ store, onClose }: { store: FilesDetail; onClose: () => 
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Connect project</DialogTitle>
-          <DialogDescription>Sets env vars for Production, Preview and Development.</DialogDescription>
+          <DialogTitle>{t('storage.connectProject')}</DialogTitle>
+          <DialogDescription>{t('storage.filesConnectHint')}</DialogDescription>
         </DialogHeader>
         <FieldGroup>
           <Field>
-            <FieldLabel>Project</FieldLabel>
+            <FieldLabel>{t('storage.project')}</FieldLabel>
             <Select value={project} onValueChange={setProject}>
               <SelectTrigger>
-                <SelectValue placeholder="Choose a project" />
+                <SelectValue placeholder={t('storage.chooseProject')} />
               </SelectTrigger>
               <SelectContent>
                 {open.map((p) => (
@@ -748,17 +774,17 @@ function ConnectDialog({ store, onClose }: { store: FilesDetail; onClose: () => 
             </Select>
           </Field>
           <Field>
-            <FieldLabel htmlFor="files-prefix">Env var prefix</FieldLabel>
+            <FieldLabel htmlFor="files-prefix">{t('storage.envPrefix')}</FieldLabel>
             <Input id="files-prefix" value={prefix} className="font-mono" onChange={(e) => setPrefix(e.target.value.toUpperCase())} />
-            <FieldDescription className="font-mono">{prefixOk ? `${prefix}_READ_WRITE_TOKEN` : 'Uppercase letters, digits and _'}</FieldDescription>
+            <FieldDescription className="font-mono">{prefixOk ? `${prefix}_READ_WRITE_TOKEN` : t('storage.envPrefixCharacters')}</FieldDescription>
           </Field>
         </FieldGroup>
         <DialogFooter>
           <Button variant="outline" disabled={busy} onClick={onClose}>
-            Cancel
+            {t('storage.cancel')}
           </Button>
           <Button disabled={busy || !project || !prefixOk} onClick={() => void connect()}>
-            {busy ? 'Connecting…' : 'Connect'}
+            {busy ? t('storage.connecting') : t('storage.connect')}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -767,6 +793,7 @@ function ConnectDialog({ store, onClose }: { store: FilesDetail; onClose: () => 
 }
 
 function Tokens({ store, may, now }: { store: FilesDetail; may: boolean; now: number }) {
+  const { t, i18n } = useTranslation()
   const [label, setLabel] = useState<string | null>(null)
   const [made, setMade] = useState<FilesTokenMade | null>(null)
   const [busy, setBusy] = useState(false)
@@ -781,7 +808,7 @@ function Tokens({ store, may, now }: { store: FilesDetail; may: boolean; now: nu
       setLabel(null)
       setMade(t)
     } catch (e) {
-      failed('No token made', e)
+      failed(t('storage.noTokenMade'), e, i18n.language)
     } finally {
       setBusy(false)
     }
@@ -790,9 +817,9 @@ function Tokens({ store, may, now }: { store: FilesDetail; may: boolean; now: nu
     try {
       await askFiles({ op: 'token_delete', id: store.id, token })
       await client.invalidateQueries({ queryKey: ['files'] })
-      toast.success('Token deleted')
+      toast.success(t('storage.tokenDeleted'))
     } catch (e) {
-      failed('Not deleted', e)
+      failed(t('storage.notDeleted'), e, i18n.language)
       return false
     }
   }
@@ -800,31 +827,31 @@ function Tokens({ store, may, now }: { store: FilesDetail; may: boolean; now: nu
   return (
     <Panel>
       <PanelHeader
-        title="Tokens"
-        description="Read-write tokens, for using the store from outside your projects."
+        title={t('storage.tokens')}
+        description={t('storage.filesTokensHint')}
         actions={
           may && (
             <Button size="sm" variant="outline" onClick={() => setLabel('')}>
               <Plus />
-              Create token
+              {t('storage.createToken')}
             </Button>
           )
         }
       />
       {store.tokens.length === 0 ? (
-        <p className="px-5 py-4 text-sm text-muted-foreground">No tokens.</p>
+        <p className="px-5 py-4 text-sm text-muted-foreground">{t('storage.noTokens')}</p>
       ) : (
         <ul>
-          {store.tokens.map((t) => {
-            const project = t.label.startsWith('Project ') && own.has(t.label.slice(8))
+          {store.tokens.map((token) => {
+            const project = token.label.startsWith('Project ') && own.has(token.label.slice(8))
             return (
-              <li key={t.id} className="flex items-center gap-3 border-b px-5 py-3 text-sm last:border-0">
-                <span className="font-medium">{t.label}</span>
-                <span className="font-mono text-xs text-muted-foreground">••••{t.ends}</span>
-                <span className="ml-auto text-xs text-subtle">{ago(Date.parse(t.createdAt), now)}</span>
+              <li key={token.id} className="flex items-center gap-3 border-b px-5 py-3 text-sm last:border-0">
+                <span className="font-medium">{token.label}</span>
+                <span className="font-mono text-xs text-muted-foreground">••••{token.ends}</span>
+                <span className="ml-auto text-xs text-subtle">{ago(Date.parse(token.createdAt), now, i18n.language)}</span>
                 {may && !project && (
-                  <Button size="sm" variant="ghost" onClick={() => setRemoving(t.id)}>
-                    Delete
+                  <Button size="sm" variant="ghost" onClick={() => setRemoving(token.id)}>
+                    {t('storage.delete')}
                   </Button>
                 )}
               </li>
@@ -836,19 +863,19 @@ function Tokens({ store, may, now }: { store: FilesDetail; may: boolean; now: nu
         <Dialog open onOpenChange={(o) => !o && !busy && setLabel(null)}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle>Create token</DialogTitle>
-              <DialogDescription>It reads and writes this store only. You see it once.</DialogDescription>
+              <DialogTitle>{t('storage.createToken')}</DialogTitle>
+              <DialogDescription>{t('storage.filesTokenCreateHint')}</DialogDescription>
             </DialogHeader>
             <Field>
-              <FieldLabel htmlFor="files-label">Label</FieldLabel>
-              <Input id="files-label" value={label} autoFocus placeholder="Local development" maxLength={100} onChange={(e) => setLabel(e.target.value)} />
+              <FieldLabel htmlFor="files-label">{t('storage.label')}</FieldLabel>
+              <Input id="files-label" value={label} autoFocus placeholder={t('storage.localDevelopment')} maxLength={100} onChange={(e) => setLabel(e.target.value)} />
             </Field>
             <DialogFooter>
               <Button variant="outline" disabled={busy} onClick={() => setLabel(null)}>
-                Cancel
+                {t('storage.cancel')}
               </Button>
               <Button disabled={busy} onClick={() => void create()}>
-                {busy ? 'Creating…' : 'Create'}
+                {busy ? t('storage.creating') : t('storage.create')}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -858,25 +885,25 @@ function Tokens({ store, may, now }: { store: FilesDetail; may: boolean; now: nu
         <Dialog open onOpenChange={(o) => !o && setMade(null)}>
           <DialogContent className="sm:max-w-lg">
             <DialogHeader>
-              <DialogTitle>Token</DialogTitle>
-              <DialogDescription>Copy it now: it isn’t shown again. Put both lines in your .env.</DialogDescription>
+              <DialogTitle>{t('storage.token')}</DialogTitle>
+              <DialogDescription>{t('storage.filesCopyTokenHint')}</DialogDescription>
             </DialogHeader>
             <div className="flex min-w-0 items-start gap-2 rounded-lg bg-muted px-3 py-2">
               <code className="min-w-0 flex-1 font-mono text-xs break-all whitespace-pre-wrap">{env}</code>
               <Copyable text={env} display="" />
             </div>
             <DialogFooter>
-              <Button onClick={() => setMade(null)}>Done</Button>
+              <Button onClick={() => setMade(null)}>{t('storage.done')}</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
       )}
       {removing && (
         <ConfirmDialog
-          title="Delete token?"
-          description="Anything using it is refused within a minute."
-          label="Delete"
-          busy="Deleting…"
+          title={t('storage.deleteToken')}
+          description={t('storage.filesTokenDeleteHint')}
+          label={t('storage.delete')}
+          busy={t('storage.deleting')}
           destructive
           onConfirm={() => remove(removing)}
           onClose={() => setRemoving(null)}
@@ -887,6 +914,7 @@ function Tokens({ store, may, now }: { store: FilesDetail; may: boolean; now: nu
 }
 
 function RenameDialog({ store, onClose }: { store: FilesDetail; onClose: () => void }) {
+  const { t, i18n } = useTranslation()
   const [name, setName] = useState(store.name)
   const [busy, setBusy] = useState(false)
   const client = useQueryClient()
@@ -898,7 +926,7 @@ function RenameDialog({ store, onClose }: { store: FilesDetail; onClose: () => v
       await client.invalidateQueries({ queryKey: ['files'] })
       onClose()
     } catch (e) {
-      failed('Not renamed', e)
+      failed(t('storage.notRenamed'), e, i18n.language)
       setBusy(false)
     }
   }
@@ -906,19 +934,19 @@ function RenameDialog({ store, onClose }: { store: FilesDetail; onClose: () => v
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Rename store</DialogTitle>
-          <DialogDescription>Its id, URLs and tokens stay.</DialogDescription>
+          <DialogTitle>{t('storage.renameStore')}</DialogTitle>
+          <DialogDescription>{t('storage.filesRenameHint')}</DialogDescription>
         </DialogHeader>
         <Field>
-          <FieldLabel htmlFor="files-rename">Name</FieldLabel>
+          <FieldLabel htmlFor="files-rename">{t('common.name')}</FieldLabel>
           <Input id="files-rename" value={name} autoFocus onChange={(e) => setName(e.target.value.toLowerCase())} />
         </Field>
         <DialogFooter>
           <Button variant="outline" disabled={busy} onClick={onClose}>
-            Cancel
+            {t('storage.cancel')}
           </Button>
           <Button disabled={busy || !ok} onClick={() => void save()}>
-            {busy ? 'Saving…' : 'Save'}
+            {busy ? t('storage.saving') : t('storage.save')}
           </Button>
         </DialogFooter>
       </DialogContent>

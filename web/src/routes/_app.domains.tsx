@@ -1,3 +1,6 @@
+import type { Locale } from '#/i18n/detect'
+import routingMessages from '#/i18n/modules/routing.json'
+import { useTranslation } from 'react-i18next'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { Page } from '#/components/common'
@@ -10,7 +13,7 @@ export const Route = createFileRoute('/_app/domains')({
     void context.queryClient.prefetchQuery(q.domains())
   },
   pendingComponent: DomainsPending,
-  head: () => ({ meta: [{ title: 'Domains – forkrail' }] }),
+  head: ({ matches }) => ({ meta: [{ title: routingMessages.domainsPageTitle[(matches[0]?.loaderData as { locale?: Locale } | undefined)?.locale === 'zh-CN' ? 1 : 0] }] }),
   component: () => (
     <Page>
       <DomainsView />
@@ -19,8 +22,9 @@ export const Route = createFileRoute('/_app/domains')({
 })
 
 function DomainsPending() {
+  const { t } = useTranslation()
   return (
-    <PageSkeleton title="Domains" description="Every domain across your projects.">
+    <PageSkeleton title={t('nav.domains')} description={t('routing.teamDomainsIntro')}>
       <ToolbarSkeleton />
       <PanelSkeleton rows={10} />
     </PageSkeleton>

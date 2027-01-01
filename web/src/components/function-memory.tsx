@@ -8,6 +8,7 @@
  * the server that is.
  */
 
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { RadioGroup as RadioGroupPrimitive } from 'radix-ui'
 
@@ -66,6 +67,7 @@ export function FunctionMemoryCard({
   /** null: back to the default. */
   onSave: (memoryMb: number | null) => void
 }) {
+  const { t } = useTranslation()
   const saved = f.memoryMb ?? DEFAULT_MEMORY_MB
   const server = f.server
   const max = server?.memoryMb ?? MEMORY_MAX_MB
@@ -75,7 +77,7 @@ export function FunctionMemoryCard({
   const [custom, setCustom] = useState(offered(saved) ? '' : String(saved))
 
   const chosen = choice === CUSTOM ? (custom === '' ? NaN : Number(custom)) : Number(choice)
-  const problem = choice === CUSTOM ? (custom === '' ? 'Type a size.' : memoryProblem(chosen, max)) : null
+  const problem = choice === CUSTOM ? (custom === '' ? t('project.memoryEnter') : memoryProblem(chosen, max) && t('project.memoryInvalid', { min: MEMORY_MIN_MB, max: max.toLocaleString('en-US') })) : null
   const dirty = !problem && chosen !== saved
 
   const pinned = f.pinned.memoryMb
@@ -84,15 +86,15 @@ export function FunctionMemoryCard({
   const hint = problem ? (
     <span className="text-destructive">{problem}</span>
   ) : limit !== null && chosen > limit ? (
-    `This AWS account allows ${limit.toLocaleString('en-US')} MB for now, so deployments get ${limit.toLocaleString('en-US')} MB until AWS raises it.`
+    t('project.memoryAwsLimit', { limit: limit.toLocaleString('en-US') })
   ) : pinned !== null ? (
-    `Production's vercel.json sets ${pinned} MB, which wins over this.`
+    t('project.memoryPinned', { memory: pinned })
   ) : floor !== null && floor > chosen ? (
-    `${server ? "Production's vercel.json" : "A function in production's vercel.json"} asks for ${floor} MB, so the deployment gets at least that.`
+    t('project.memoryFloor', { source: server ? t('project.productionFile') : t('project.productionFileFunction'), memory: floor })
   ) : production ? (
-    server ? `Production may use up to ${production.memoryMb.toLocaleString('en-US')} MB. This server has ${server.memoryMb.toLocaleString('en-US')} MB.` : `Production runs ${production.memoryMb.toLocaleString('en-US')} MB.`
+    server ? t('project.memoryServerProd', { memory: production.memoryMb.toLocaleString('en-US'), total: server.memoryMb.toLocaleString('en-US') }) : t('project.memoryProd', { memory: production.memoryMb.toLocaleString('en-US') })
   ) : (
-    'No production deployment yet.'
+    t('project.noProduction')
   )
 
   const tile = (selected: boolean) =>
@@ -102,25 +104,25 @@ export function FunctionMemoryCard({
       selected && 'border-foreground bg-muted/60 hover:border-foreground',
     )
   // What a size comes to: its processor and price on Lambda, its share of a server.
-  const share = (mb: number) => `${Math.round((mb / max) * 100)}% of the server`
+  const share = (mb: number) => t('project.memoryShare', { percent: Math.round((mb / max) * 100) })
   const comesTo = (mb: number) => (server ? share(mb) : vcpuOf(mb))
-  const price = (mb: number) => (server ? share(mb) : `${hourlyOf(mb)} an hour`)
-  const title = server ? 'Memory limit' : 'Function memory'
+  const price = (mb: number) => (server ? share(mb) : t('project.memoryHourly', { price: hourlyOf(mb) }))
+  const title = server ? t('project.memoryLimit') : t('project.functionMemory')
 
   return (
     <SettingCard
       title={title}
       description={
         server
-          ? `The most memory one copy of the app may take. It uses only what it needs, and starts again if it goes over, so one app that misbehaves can't take the whole server down. ${DEFAULT_MEMORY_MB} MB is the default.`
-          : `The same in every region the function runs in. CPU scales with memory: 1,769 MB is one vCPU. ${DEFAULT_MEMORY_MB} MB is the default.`
+          ? t('project.memoryServerDesc', { memory: DEFAULT_MEMORY_MB })
+          : t('project.memoryDesc', { memory: DEFAULT_MEMORY_MB })
       }
       hint={hint}
       action={<SaveButton busy={busy} dirty={dirty} onClick={() => onSave(chosen === DEFAULT_MEMORY_MB ? null : chosen)} />}
     >
       {limit !== null && (
         <p className="mb-3 rounded-lg border bg-muted/40 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-          This new AWS account lets each function use up to <span className="tnum font-medium text-foreground">{limit.toLocaleString('en-US')} MB</span> for now. AWS raises the limit as the account gets used.
+          {t('project.memoryAwsNotice', { limit: limit.toLocaleString('en-US') })}
         </p>
       )}
       <div className="@container">
@@ -134,19 +136,19 @@ export function FunctionMemoryCard({
                 </RadioGroupPrimitive.Item>
               </TooltipTrigger>
               <TooltipContent side="bottom" className="tnum">
-                {mb === DEFAULT_MEMORY_MB ? `The default. ${price(mb)}` : price(mb)}
+                {mb === DEFAULT_MEMORY_MB ? t('project.memoryDefaultPrice', { price: price(mb) }) : price(mb)}
               </TooltipContent>
             </Tooltip>
           ))}
           <Tooltip>
             <TooltipTrigger asChild>
               <RadioGroupPrimitive.Item value={CUSTOM} className={cn(tile(choice === CUSTOM), 'col-span-3 @md:col-span-1')}>
-                <span className="text-sm font-medium">Custom</span>
-                <span className="tnum text-xs text-muted-foreground">{choice === CUSTOM && !problem ? comesTo(chosen) : 'Any size'}</span>
+                <span className="text-sm font-medium">{t('project.custom')}</span>
+                <span className="tnum text-xs text-muted-foreground">{choice === CUSTOM && !problem ? comesTo(chosen) : t('project.memoryAny')}</span>
               </RadioGroupPrimitive.Item>
             </TooltipTrigger>
             <TooltipContent side="bottom" className="tnum">
-              {choice === CUSTOM && !problem ? price(chosen) : `${MEMORY_MIN_MB} to ${max.toLocaleString('en-US')} MB`}
+              {choice === CUSTOM && !problem ? price(chosen) : t('project.memoryRange', { min: MEMORY_MIN_MB, max: max.toLocaleString('en-US') })}
             </TooltipContent>
           </Tooltip>
         </RadioGroupPrimitive.Root>
@@ -158,8 +160,8 @@ export function FunctionMemoryCard({
               value={custom}
               onChange={(e) => setCustom(e.target.value.replace(/\D/g, '').slice(0, 5))}
               inputMode="numeric"
-              placeholder="e.g. 2560"
-              aria-label="Custom memory in MB"
+              placeholder={t('project.memoryExample')}
+              aria-label={t('project.memoryCustomLabel')}
               aria-invalid={!!problem && custom !== ''}
               className="tnum"
               autoFocus={custom === ''}
@@ -169,7 +171,7 @@ export function FunctionMemoryCard({
             </InputGroupAddon>
           </InputGroup>
           <span className="text-xs text-muted-foreground">
-            {MEMORY_MIN_MB} to {max.toLocaleString('en-US')} MB
+            {t('project.memoryRange', { min: MEMORY_MIN_MB, max: max.toLocaleString('en-US') })}
           </span>
         </div>
       )}

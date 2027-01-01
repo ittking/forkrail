@@ -1,0 +1,1178 @@
+{
+  "roleOwner": [
+    "Owner",
+    "所有者"
+  ],
+  "roleMember": [
+    "Member",
+    "成员"
+  ],
+  "roleDeveloper": [
+    "Developer",
+    "开发者"
+  ],
+  "roleViewer": [
+    "Viewer",
+    "查看者"
+  ],
+  "aBrowser": [
+    "A browser",
+    "浏览器"
+  ],
+  "browserOnSystem": [
+    "{{browser}} on {{system}}",
+    "{{system}} 上的 {{browser}}"
+  ],
+  "terminalSignedOut": [
+    "{{name}} is signed out",
+    "{{name}} 已退出登录"
+  ],
+  "notSignedOut": [
+    "Not signed out",
+    "未能退出登录"
+  ],
+  "notSaved": [
+    "Not saved",
+    "未能保存"
+  ],
+  "profileGitHub": [
+    "Your name and picture come from your GitHub profile, each time you sign in.",
+    "每次登录时，系统都会从你的 GitHub 个人资料获取姓名和头像。"
+  ],
+  "profileLink": [
+    "You have no GitHub account here, so what you’re called is the name you sign in with.",
+    "你还未关联 GitHub 账号，系统会使用你的登录名作为显示名称。"
+  ],
+  "profileLocal": [
+    "This dashboard is running on your own machine, without sign-in.",
+    "此控制台在你的本机运行，无需登录。"
+  ],
+  "otherSessionsEnded": [
+    "Signed out everywhere else",
+    "已在其他所有浏览器上退出登录"
+  ],
+  "browserSessionEnded": [
+    "That browser is signed out",
+    "已在该浏览器上退出登录"
+  ],
+  "sessionInUse": [
+    "in use now",
+    "正在使用"
+  ],
+  "sessionUnused": [
+    "not used yet",
+    "尚未使用"
+  ],
+  "passwordChanged": [
+    "Password changed",
+    "密码已更改"
+  ],
+  "passwordSet": [
+    "Password set",
+    "密码已设置"
+  ],
+  "passwordOtherSessionsEnded": [
+    "Every other browser you were signed in on is signed out.",
+    "你已在其他所有浏览器上退出登录。"
+  ],
+  "yourPassword": [
+    "Your password",
+    "你的密码"
+  ],
+  "choosePassword": [
+    "Choose a password",
+    "设置密码"
+  ],
+  "passwordSignInHint": [
+    "You sign in here with it from any browser.",
+    "你可以在任意浏览器中使用此密码登录。"
+  ],
+  "setPasswordHint": [
+    "With a name and a password you can sign in here from any browser. Without one, you need a new link each time.",
+    "设置登录名和密码后，你可以在任意浏览器中登录。未设置密码时，每次登录都需要新的链接。"
+  ],
+  "changePassword": [
+    "Change it",
+    "更改密码"
+  ],
+  "save": [
+    "Save",
+    "保存"
+  ],
+  "newPassword": [
+    "New password",
+    "新密码"
+  ],
+  "you": [
+    "You",
+    "你的资料"
+  ],
+  "passwordMinLength": [
+    "At least 10 characters.",
+    "至少 10 个字符。"
+  ],
+  "linkGitHub": [
+    "Sign in with your GitHub account, too",
+    "也可以使用 GitHub 账号登录"
+  ],
+  "githubTaken": [
+    "That GitHub account belongs to someone else on this team, so it wasn't added to yours.",
+    "该 GitHub 账号已关联到团队中的其他成员，无法关联到你的账号。"
+  ],
+  "signedInDevices": [
+    "Where you’re signed in",
+    "已登录的浏览器"
+  ],
+  "browserSessionExpiry": [
+    "A browser stays signed in for 30 days after you last used it.",
+    "浏览器自最后一次使用起会保持登录 30 天。"
+  ],
+  "endOtherSessions": [
+    "Sign out the others",
+    "退出其他浏览器"
+  ],
+  "thisBrowser": [
+    "This browser",
+    "当前浏览器"
+  ],
+  "terminals": [
+    "Terminals",
+    "终端"
+  ],
+  "currentPassword": [
+    "Current password",
+    "当前密码"
+  ],
+  "signedInAt": [
+    "Signed in {{when}}",
+    "登录于 {{when}}"
+  ],
+  "signedInAgo": [
+    "signed in {{when}}",
+    "{{when}}登录"
+  ],
+  "lastUsed": [
+    "last used {{when}}",
+    "{{when}}使用过"
+  ],
+  "terminalSessionExpiry": [
+    "Machines where you ran <cmd>forkrail login</cmd>. Each deploys as you, with your role, and stays signed in for 90 days after it was last used.",
+    "列出了运行过 <cmd>forkrail login</cmd> 的设备。它们以你的身份和权限部署，并自最后一次使用起保持登录 90 天。"
+  ],
+  "terminalEmpty": [
+    "None yet. In a terminal, run <cmd>{{command}}</cmd> and approve it here.",
+    "暂无已登录的终端。请在终端中运行 <cmd>{{command}}</cmd>，然后在这里批准登录。"
+  ],
+  "general": [
+    "General",
+    "常规"
+  ],
+  "notificationsLocal": [
+    "Notifications are kept for each person, and this dashboard is running on your own machine without sign-in, so there's nobody to send them to.",
+    "通知按账号保存。此控制台在你的本机运行，无需登录，因此无法发送通知。"
+  ],
+  "notificationsSignInServer": [
+    "Sign in on the server's dashboard to choose yours.",
+    "请登录服务器的控制台以选择要接收的通知。"
+  ],
+  "notificationsSignInInstall": [
+    "Sign in on the install's dashboard to choose yours.",
+    "请登录此部署的控制台以选择要接收的通知。"
+  ],
+  "notificationsChannels": [
+    "Choose whether each kind of notification appears in the bell at the top of the page or arrives by email. Changes are saved as you make them.",
+    "为每类通知选择接收渠道：页面顶部的通知铃铛或电子邮件。更改会自动保存。"
+  ],
+  "emailGoesTo": [
+    "Email goes to {{email}}.",
+    "邮件会发送至 {{email}}。"
+  ],
+  "emailNeedsVerified": [
+    "Add and verify an address below to receive email.",
+    "要接收邮件，请在下方添加并验证邮箱地址。"
+  ],
+  "notification": [
+    "Notification",
+    "通知类型"
+  ],
+  "notificationWeb": [
+    "Web",
+    "网页"
+  ],
+  "notifyLabel_deployment_failed": [
+    "Deployment failures",
+    "部署失败"
+  ],
+  "notifyHint_deployment_failed": [
+    "A deployment you made failed to build or publish. Owners also get those of people who aren't members.",
+    "你发起的部署未能构建或发布。所有者还会收到非团队成员发起的部署失败通知。"
+  ],
+  "notifyLabel_certificate_failed": [
+    "Certificate renewal failed",
+    "证书续期失败"
+  ],
+  "notifyHint_certificate_failed": [
+    "A custom domain's certificate couldn't be renewed and will run out.",
+    "自定义域名的证书无法续期，即将过期。"
+  ],
+  "notifyLabel_attack_detected": [
+    "Attack detected",
+    "检测到攻击"
+  ],
+  "notifyHint_attack_detected": [
+    "The routers' own limits started refusing an address that floods them.",
+    "路由器已触发限流，开始拒绝发送大量请求的地址。"
+  ],
+  "notifyLabel_budget_reached": [
+    "Budget thresholds",
+    "达到预算阈值"
+  ],
+  "notifyHint_budget_reached": [
+    "The team budget or a project's own reached 50%, 75% or 100%.",
+    "团队或某个项目的支出达到预算的 50%、75% 或 100%。"
+  ],
+  "notifyLabel_project_paused": [
+    "Projects paused",
+    "项目已暂停"
+  ],
+  "notifyHint_project_paused": [
+    "The projects were paused when their budget was reached. They won’t run or serve content until resumed.",
+    "达到预算后，相关项目会暂停。恢复前，项目不会运行，也不会提供内容。"
+  ],
+  "notifyLabel_spend_fast": [
+    "Fast spending",
+    "支出增长过快"
+  ],
+  "notifyHint_spend_fast": [
+    "A project spent more than a tenth of its monthly budget in an hour. Nothing is paused for it.",
+    "某个项目在一小时内花费了月度预算的十分之一以上。此情况不会触发暂停。"
+  ],
+  "notifyLabel_spend_blind": [
+    "Spend can't be read",
+    "无法读取支出"
+  ],
+  "notifyHint_spend_blind": [
+    "A router can't read the month's spend and counts its own twice over meanwhile, so a project may pause early.",
+    "路由器无法读取当月支出，暂时将自身支出按两倍计入，因此项目可能提前暂停。"
+  ],
+  "notifyLabel_budget_raised": [
+    "Default budget raised",
+    "默认预算已提高"
+  ],
+  "notifyHint_budget_raised": [
+    "The default monthly budget took its step up for the next month (it grows while nobody sets one).",
+    "下个月的默认月度预算已提高。若未设置预算，默认预算会自动增长。"
+  ],
+  "notifyLabel_server_full": [
+    "Server’s disk nearly full",
+    "服务器磁盘即将用满"
+  ],
+  "notifyHint_server_full": [
+    "Less than a tenth of the server’s disk is left, or too little for a build.",
+    "服务器磁盘的剩余空间不足十分之一，或已不足以完成构建。"
+  ],
+  "notifyLabel_app_disk_full": [
+    "An app’s disk nearly full",
+    "应用磁盘即将用满"
+  ],
+  "notifyHint_app_disk_full": [
+    "Less than a tenth of a project’s own disk is left, and again when it’s full. It says how to make it larger.",
+    "项目的磁盘空间剩余不足十分之一时会通知，空间用尽时会再次通知，并提供扩容说明。"
+  ],
+  "notifyLabel_backup_failed": [
+    "Backup failed",
+    "备份失败"
+  ],
+  "notifyHint_backup_failed": [
+    "The nightly backup wasn’t made, or the weekly test couldn’t open it.",
+    "夜间备份未完成，或每周检查时无法打开备份。"
+  ],
+  "notifyLabel_app_busy": [
+    "Too many visitors",
+    "访问量过高"
+  ],
+  "notifyHint_app_busy": [
+    "The server had no time for some visitors of an app and asked them to try again. At most every six hours for each project.",
+    "服务器暂时无法处理应用的部分访问请求，已请访客重试。每个项目最多每六小时通知一次。"
+  ],
+  "notifyLabel_overflow_failed": [
+    "Other address doesn’t answer",
+    "备用地址无响应"
+  ],
+  "notifyHint_overflow_failed": [
+    "Visitors went to an app’s other address in a busy moment, and it couldn’t answer. They wait in line on this server instead.",
+    "应用繁忙时，访客被转到备用地址，但该地址未能响应。访客将在本服务器上排队。"
+  ],
+  "notificationByBell": [
+    "{{notification}} by the bell",
+    "网页通知：{{notification}}"
+  ],
+  "notificationByEmail": [
+    "{{notification}} by email",
+    "邮件通知：{{notification}}"
+  ],
+  "ownersExtraAlerts": [
+    "Owners also get certificate renewal failures and attack alerts.",
+    "所有者还会收到证书续期失败和攻击警报。"
+  ],
+  "emailOffOwnerServer": [
+    "Set up email for this server in <settings>Settings → Email</settings>.",
+    "请前往<settings>设置 → 电子邮件</settings>，为此服务器配置邮件。"
+  ],
+  "emailOffOwnerInstall": [
+    "Set up email for this installation in <settings>Settings → Email</settings>.",
+    "请前往<settings>设置 → 电子邮件</settings>，为此部署配置邮件。"
+  ],
+  "emailOffMember": [
+    "An owner sets up email in Settings → Email.",
+    "团队所有者可以在“设置 → 电子邮件”中配置邮件。"
+  ],
+  "emailLinkSent": [
+    "A link went to {{email}}",
+    "验证链接已发送至 {{email}}"
+  ],
+  "emailLinkSentHint": [
+    "Open it while signed in here, within 24 hours.",
+    "请在 24 小时内保持登录并打开链接。"
+  ],
+  "emailNotSent": [
+    "No email sent",
+    "未能发送邮件"
+  ],
+  "emailAddress": [
+    "Email address",
+    "邮箱地址"
+  ],
+  "emailAddressHint": [
+    "Where your email notifications go. A new address counts once you open the link sent to it.",
+    "此地址用于接收邮件通知。打开新邮箱收到的验证链接后，新地址即会生效。"
+  ],
+  "emailVerifiedTag": [
+    "Verified",
+    "已验证"
+  ],
+  "emailVerifiedAt": [
+    "Verified {{when}}",
+    "{{when}}已验证"
+  ],
+  "emailPendingLink": [
+    "A link went to <address>{{email}}</address>. Open it while signed in here, before {{expiry}}.",
+    "验证链接已发送至 <address>{{email}}</address>。请在 {{expiry}} 前保持登录并打开链接。"
+  ],
+  "change": [
+    "Change",
+    "更改"
+  ],
+  "emailResend": [
+    "Send again",
+    "重新发送"
+  ],
+  "emailSendVerification": [
+    "Send verification email",
+    "发送验证邮件"
+  ],
+  "cancel": [
+    "Cancel",
+    "取消"
+  ],
+  "emailUseAnother": [
+    "Use another address",
+    "使用其他邮箱地址"
+  ],
+  "emailInvalid": [
+    "Enter a valid email address.",
+    "请输入有效的邮箱地址。"
+  ],
+  "verifyReason_none": [
+    "No address is waiting to be verified for this account. If you asked for it signed in as someone else, sign in as them and open the link again.",
+    "此账号没有待验证的邮箱地址。如果你使用其他账号发起验证，请登录那个账号后重新打开链接。"
+  ],
+  "verifyReason_expired": [
+    "This link is more than 24 hours old. Send a new one from your notification settings.",
+    "此链接已超过 24 小时。请在通知设置中发送新的验证邮件。"
+  ],
+  "verifyReason_wrong": [
+    "Open the most recent verification email or send a new one.",
+    "请打开最新的验证邮件，或重新发送一封。"
+  ],
+  "verifyEmail": [
+    "Verify your email",
+    "验证邮箱地址"
+  ],
+  "verifyNoToken": [
+    "The verification token is missing. Open the full link from the email.",
+    "此链接缺少验证令牌。请打开邮件中的完整链接。"
+  ],
+  "verifyError": [
+    "The link couldn’t be checked. {{error}}",
+    "无法检查链接。{{error}}"
+  ],
+  "verifyChecking": [
+    "Checking the link…",
+    "正在检查链接…"
+  ],
+  "verifySuccess": [
+    "Email verified",
+    "邮箱已验证"
+  ],
+  "verifyFailure": [
+    "This link didn’t verify anything",
+    "未能使用此链接完成验证"
+  ],
+  "verifyEmailGoesTo": [
+    "Your email notifications go to <address>{{email}}</address> from now on.",
+    "今后的邮件通知将发送至 <address>{{email}}</address>。"
+  ],
+  "notificationNotArchived": [
+    "Not archived",
+    "未能归档"
+  ],
+  "notificationNotRestored": [
+    "Not moved back",
+    "未能移回收件箱"
+  ],
+  "notificationsLoadError": [
+    "The notifications couldn’t be read. {{error}}",
+    "无法读取通知。{{error}}"
+  ],
+  "loading": [
+    "Loading…",
+    "正在加载…"
+  ],
+  "notificationFeedLocal": [
+    "Notifications are kept for each account, and this dashboard runs without sign-in.",
+    "通知按账号保存，此控制台无需登录。"
+  ],
+  "notificationInboxEmpty": [
+    "Nothing new. Failures and attacks show up here.",
+    "暂无新通知。故障和攻击警报会显示在这里。"
+  ],
+  "notificationArchiveEmpty": [
+    "Nothing archived.",
+    "暂无已归档的通知。"
+  ],
+  "notificationUnread": [
+    "Unread",
+    "未读"
+  ],
+  "notificationRestore": [
+    "Move back to the inbox",
+    "移回收件箱"
+  ],
+  "notificationArchive": [
+    "Archive",
+    "归档"
+  ],
+  "blurKind_p": [
+    "Projects",
+    "项目"
+  ],
+  "blurHint_p": [
+    "Names, titles, icons and screenshots",
+    "名称、标题、图标和截图"
+  ],
+  "blurKind_d": [
+    "Domains and addresses",
+    "域名和地址"
+  ],
+  "blurHint_d": [
+    "Domains, hosts and links",
+    "域名、主机和链接"
+  ],
+  "blurKind_u": [
+    "People",
+    "人员"
+  ],
+  "blurHint_u": [
+    "Team, names, logins, emails, pictures, machines",
+    "团队、姓名、登录名、邮箱、头像和设备"
+  ],
+  "blurKind_g": [
+    "Repositories and branches",
+    "仓库和分支"
+  ],
+  "blurHint_g": [
+    "Owners, repositories, branch names",
+    "所有者、仓库和分支名称"
+  ],
+  "blurKind_n": [
+    "IP addresses and account ids",
+    "IP 地址和账号 ID"
+  ],
+  "blurHint_n": [
+    "IPv4, IPv6, 12-digit account ids",
+    "IPv4、IPv6 和 12 位账号 ID"
+  ],
+  "blurStyle_bar": [
+    "Bar",
+    "遮挡条"
+  ],
+  "blurStyle_blur": [
+    "Blur",
+    "模糊"
+  ],
+  "blurStyle_marker": [
+    "Marker",
+    "色块"
+  ],
+  "demoExternalLinksOff": [
+    "Links to other sites are off in demo mode",
+    "演示模式下无法打开外部链接"
+  ],
+  "demoExternalLinksHint": [
+    "The addresses here are made up.",
+    "此处显示的是虚构地址。"
+  ],
+  "demoBlurTag": [
+    "Demo · Blur",
+    "演示 · 遮挡"
+  ],
+  "demoTag": [
+    "Demo",
+    "演示"
+  ],
+  "disableDemoBlur": [
+    "Turn demo and recording off",
+    "关闭演示和录制模式"
+  ],
+  "demoRealNamesShortcut": [
+    "Show real names again (H)",
+    "恢复显示真实名称 (H)"
+  ],
+  "demoValues": [
+    "Demo values",
+    "演示数据"
+  ],
+  "demoDescription": [
+    "Show this dashboard to others while keeping its real names private. Project names, domains, addresses, people and repositories use the same made-up names each time, including in the address bar and tab titles. Requests, latency, errors, spend and analytics stay real.",
+    "向他人展示控制台时隐藏真实名称。项目名称、域名、地址、人员和仓库都会使用固定的虚构名称，地址栏和标签页标题也会替换。请求、延迟、错误、支出和分析数据仍是真实数据。"
+  ],
+  "demoPersistence": [
+    "Set for this browser. It stays on through reloads and new tabs until you turn it off here, with the tag in the top bar, or with H.",
+    "此设置仅适用于当前浏览器，刷新页面或打开新标签页后仍会保留。你可以在此处关闭，也可使用顶部标签或按 H 键关闭。"
+  ],
+  "blur": [
+    "Blur",
+    "遮挡"
+  ],
+  "blurDescription": [
+    "Cover real names and any other content you pick. The address bar still shows real addresses. If you also turn on demo values, blur covers the made-up names and your picks.",
+    "遮挡页面上显示的真实名称及你选中的内容。单独开启时，地址栏仍显示真实地址。同时启用演示数据时，遮挡会覆盖虚构名称以及你选中的内容。"
+  ],
+  "demoWhileActive": [
+    "While either is on",
+    "开启任一功能时"
+  ],
+  "demoAllowChanges": [
+    "Allow changes",
+    "允许更改"
+  ],
+  "demoAllowChangesHint": [
+    "Off, anything that changes something (a redeploy, a setting) is refused, so a click during a demo can't.",
+    "关闭后，重新部署和修改设置等操作会被阻止，以免在演示中误操作。"
+  ],
+  "demoTopBarTag": [
+    "Tag in the top bar",
+    "顶部栏标签"
+  ],
+  "demoTopBarTagHint": [
+    "Shows which features are on, starts picking and turns both off. Hide the tag for a clean recording. Pressing H still turns both features off.",
+    "标签显示已启用的功能，可开始选择遮挡内容，也可关闭这两项功能。录制时可以隐藏标签，H 键仍可关闭这两项功能。"
+  ],
+  "demoValuesOn": [
+    "Made-up names are shown on every page.",
+    "所有页面都显示虚构名称。"
+  ],
+  "demoValuesOff": [
+    "Real names are shown.",
+    "当前显示真实名称。"
+  ],
+  "blurOn": [
+    "Names and your picks are covered.",
+    "名称及你选中的内容已遮挡。"
+  ],
+  "blurOff": [
+    "Everything is visible.",
+    "当前显示所有内容。"
+  ],
+  "blurStyle": [
+    "Style",
+    "样式"
+  ],
+  "blurOpacity": [
+    "Opacity",
+    "不透明度"
+  ],
+  "blurOpacityHint": [
+    "Adjust the strength of the colour. The content underneath stays hidden.",
+    "颜色可以调浅或调深，被遮挡的内容始终不可见。"
+  ],
+  "blurAutomatic": [
+    "Covered without picking",
+    "自动遮挡的内容"
+  ],
+  "blurPicked": [
+    "Picked",
+    "已选内容"
+  ],
+  "remove": [
+    "Remove",
+    "移除"
+  ],
+  "blurEverywhere": [
+    "everywhere",
+    "所有页面"
+  ],
+  "blurPickHint": [
+    "Use the tag’s <pick/> button on any page or press ⌘K and choose “{{command}}”. Pick what to hide, and matching items are hidden on every page of that kind.",
+    "在任意页面点击顶部标签的 <pick/> 按钮（或按 ⌘K，选择“{{command}}”），即可点击要遮挡的内容。同类页面上的相似内容也会被遮挡。"
+  ],
+  "blurPickCount_one": [
+    "{{count}} pick on {{page}}",
+    "{{page}}上选中了 {{count}} 项"
+  ],
+  "blurPickCount_other": [
+    "{{count}} picks on {{page}}",
+    "{{page}}上选中了 {{count}} 项"
+  ],
+  "blurAllPages": [
+    "every page (sidebar, menus, dialogs)",
+    "所有页面（侧栏、菜单和对话框）"
+  ],
+  "blurProjectPage": [
+    "a project's {{page}} page",
+    "项目的{{page}}页面"
+  ],
+  "blurDashboardPage": [
+    "the {{page}} page",
+    "{{page}}页面"
+  ],
+  "blurUnknownPage": [
+    "Dashboard",
+    "控制台"
+  ],
+  "blurPageBlocked": [
+    "Blocked",
+    "已拦截"
+  ],
+  "blurPageCaches": [
+    "Caches",
+    "缓存"
+  ],
+  "blurPageDatabases": [
+    "Databases",
+    "数据库"
+  ],
+  "blurPageDdos": [
+    "DDoS",
+    "DDoS"
+  ],
+  "blurPageEdgeConfig": [
+    "Edge Config",
+    "边缘配置"
+  ],
+  "blurPageExternalApis": [
+    "External APIs",
+    "外部 API"
+  ],
+  "blurPageFiles": [
+    "Files",
+    "文件"
+  ],
+  "blurPageFunctions": [
+    "Functions",
+    "函数"
+  ],
+  "blurPageMiddleware": [
+    "Middleware",
+    "中间件"
+  ],
+  "blurPageNew": [
+    "New",
+    "新建"
+  ],
+  "blurPageQueues": [
+    "Queues",
+    "队列"
+  ],
+  "blurPageRequests": [
+    "Requests",
+    "请求"
+  ],
+  "blurPageTraffic": [
+    "Traffic",
+    "流量"
+  ],
+  "blurPageVerify": [
+    "Verify email",
+    "验证邮箱"
+  ],
+  "demoKind_you": [
+    "You",
+    "你"
+  ],
+  "demoKind_team": [
+    "Team",
+    "团队"
+  ],
+  "demoKind_u": [
+    "Person",
+    "人员"
+  ],
+  "demoKind_p": [
+    "Project",
+    "项目"
+  ],
+  "demoKind_d": [
+    "Domain",
+    "域名"
+  ],
+  "demoKind_g": [
+    "Repository",
+    "仓库"
+  ],
+  "demoKind_n": [
+    "Address",
+    "地址"
+  ],
+  "demoNamesHidden": [
+    "Turn demo values and blur off to see, or change, what each real name is shown as.",
+    "关闭演示数据和遮挡后，即可查看或编辑各个真实名称对应的演示名称。"
+  ],
+  "demoNamesHeading": [
+    "What each name is shown as",
+    "演示名称对照"
+  ],
+  "demoNameKind": [
+    "Kind",
+    "类型"
+  ],
+  "demoNameReal": [
+    "Real",
+    "真实名称"
+  ],
+  "demoNameShown": [
+    "Shown as",
+    "演示名称"
+  ],
+  "demoNameCustom": [
+    "(yours)",
+    "（自定义）"
+  ],
+  "reset": [
+    "Reset",
+    "重置"
+  ],
+  "demoNamesEmpty": [
+    "No name has that in it.",
+    "没有匹配的名称。"
+  ],
+  "demoNamesBrowser": [
+    "A name you choose is kept in this browser, and a person’s carries to their login.",
+    "自定义名称保存在当前浏览器中。更改某人的演示名称时，其演示登录名也会随之更改。"
+  ],
+  "demoNameRequired": [
+    "A name, or Reset for the made-up one.",
+    "请输入名称，或点击“重置”恢复默认演示名称。"
+  ],
+  "demoNameTooLong": [
+    "At most 60 characters.",
+    "最多 60 个字符。"
+  ],
+  "demoNameIsReal": [
+    "Choose a made-up name to avoid revealing a real one.",
+    "请使用虚构名称，以免暴露真实名称。"
+  ],
+  "demoNameDuplicate": [
+    "Another name is shown as that already.",
+    "该演示名称已被使用。"
+  ],
+  "demoFindName": [
+    "Find a name",
+    "查找名称"
+  ],
+  "demoNameInput": [
+    "What {{name}} is shown as",
+    "{{name}} 对应的演示名称"
+  ],
+  "demoShowAll": [
+    "Show all {{count}}",
+    "显示全部 {{count}} 项"
+  ],
+  "blurUnsupported": [
+    "Blur needs a browser that can paint over text (Chrome 105+, Safari 17.2+, Firefox 140+). Turn it off from another browser, or clear this site’s cookie.",
+    "遮挡功能需要支持文本覆盖的浏览器（Chrome 105+、Safari 17.2+ 或 Firefox 140+）。请在其他浏览器中关闭此功能，或清除此网站的 Cookie。"
+  ],
+  "blurShowMany": [
+    "Click to show these {{count}} again",
+    "点击重新显示这 {{count}} 项"
+  ],
+  "blurHideMany": [
+    "Click to hide this and {{count}} like it",
+    "点击遮挡此项以及 {{count}} 个相似项"
+  ],
+  "blurShowOne": [
+    "Click to show it again",
+    "点击重新显示此项"
+  ],
+  "blurHideOne": [
+    "Click to hide this",
+    "点击遮挡此项"
+  ],
+  "blurPickHeading": [
+    "Pick what to hide.",
+    "选择要遮挡的内容。"
+  ],
+  "blurPickInstructions": [
+    "Click an item to hide it and everything like it. Shift-click to hide a single item. Click a hidden item to show it again. Select text to hide it everywhere.",
+    "点击可遮挡该项及所有相似项。按住 Shift 点击只会遮挡该项。点击已遮挡的内容可重新显示。选中文本可在所有页面上遮挡它。"
+  ],
+  "undo": [
+    "Undo",
+    "撤销"
+  ],
+  "done": [
+    "Done",
+    "完成"
+  ],
+  "blurDoneCount": [
+    "Done · {{count}}",
+    "完成 · {{count}}"
+  ],
+  "screenshotTooLarge": [
+    "The picture is too big for this browser. Try 1× or the visible area.",
+    "此图片超出浏览器支持的大小。请尝试使用 1× 尺寸，或只截取可见区域。"
+  ],
+  "screenshotGradients": [
+    "Gradients",
+    "渐变"
+  ],
+  "screenshotMesh": [
+    "Mesh",
+    "网格渐变"
+  ],
+  "screenshotShades": [
+    "Shades",
+    "同色渐变"
+  ],
+  "screenshotCustom": [
+    "Custom",
+    "自定义"
+  ],
+  "screenshotNone": [
+    "None",
+    "无"
+  ],
+  "screenshotFit": [
+    "Fit",
+    "适应"
+  ],
+  "screenshotColour": [
+    "Colour",
+    "颜色"
+  ],
+  "screenshotShadowSoft": [
+    "Soft",
+    "柔和"
+  ],
+  "screenshotShadowStrong": [
+    "Strong",
+    "浓重"
+  ],
+  "screenshotSaveError": [
+    "Couldn’t save the screenshot",
+    "无法保存截图"
+  ],
+  "screenshotCopyUnsupported": [
+    "This browser can’t copy pictures",
+    "此浏览器不支持复制图片"
+  ],
+  "screenshotDownloadInstead": [
+    "Download it instead.",
+    "请下载截图。"
+  ],
+  "screenshotCopied": [
+    "Screenshot copied",
+    "截图已复制"
+  ],
+  "screenshotCopyError": [
+    "Couldn’t copy the screenshot",
+    "无法复制截图"
+  ],
+  "screenshotCopying": [
+    "Copying…",
+    "正在复制…"
+  ],
+  "screenshotCopy": [
+    "Copy",
+    "复制"
+  ],
+  "screenshotSaving": [
+    "Saving…",
+    "正在保存…"
+  ],
+  "screenshotDownload": [
+    "Download PNG",
+    "下载 PNG"
+  ],
+  "screenshotTakingFull": [
+    "Taking a screenshot of the full page…",
+    "正在截取完整页面…"
+  ],
+  "screenshotTaking": [
+    "Taking a screenshot…",
+    "正在截图…"
+  ],
+  "screenshotTakeError": [
+    "Couldn’t take the screenshot",
+    "无法截图"
+  ],
+  "screenshotSwatch_terrain": [
+    "Terrain",
+    "地形"
+  ],
+  "screenshotSwatch_forest": [
+    "Forest",
+    "森林"
+  ],
+  "screenshotSwatch_lime": [
+    "Lime",
+    "青柠"
+  ],
+  "screenshotSwatch_lagoon": [
+    "Lagoon",
+    "潟湖"
+  ],
+  "screenshotSwatch_ocean": [
+    "Ocean",
+    "海洋"
+  ],
+  "screenshotSwatch_dusk": [
+    "Dusk",
+    "暮色"
+  ],
+  "screenshotSwatch_sunset": [
+    "Sunset",
+    "落日"
+  ],
+  "screenshotSwatch_ember": [
+    "Ember",
+    "余烬"
+  ],
+  "screenshotSwatch_citrus": [
+    "Citrus",
+    "柑橘"
+  ],
+  "screenshotSwatch_peach": [
+    "Peach",
+    "蜜桃"
+  ],
+  "screenshotSwatch_clay": [
+    "Clay",
+    "陶土"
+  ],
+  "screenshotSwatch_sand": [
+    "Sand",
+    "沙色"
+  ],
+  "screenshotSwatch_paper": [
+    "Paper",
+    "纸白"
+  ],
+  "screenshotSwatch_steel": [
+    "Steel",
+    "钢灰"
+  ],
+  "screenshotSwatch_graphite": [
+    "Graphite",
+    "石墨"
+  ],
+  "screenshotSwatch_night": [
+    "Night",
+    "夜色"
+  ],
+  "screenshotSwatch_mesh-pine": [
+    "Pine mesh",
+    "松绿网格渐变"
+  ],
+  "screenshotSwatch_mesh-aurora": [
+    "Aurora mesh",
+    "极光网格渐变"
+  ],
+  "screenshotSwatch_mesh-sea": [
+    "Sea mesh",
+    "海蓝网格渐变"
+  ],
+  "screenshotSwatch_mesh-candy": [
+    "Candy mesh",
+    "糖果网格渐变"
+  ],
+  "screenshotSwatch_mesh-peach": [
+    "Peach mesh",
+    "蜜桃网格渐变"
+  ],
+  "screenshotSwatch_mesh-ember": [
+    "Ember mesh",
+    "余烬网格渐变"
+  ],
+  "screenshotSwatch_mesh-dune": [
+    "Dune mesh",
+    "沙丘网格渐变"
+  ],
+  "screenshotSwatch_mesh-night": [
+    "Night mesh",
+    "夜色网格渐变"
+  ],
+  "screenshotShade_pine": [
+    "Pine shades",
+    "松绿渐变"
+  ],
+  "screenshotShade_moss": [
+    "Moss shades",
+    "苔绿渐变"
+  ],
+  "screenshotShade_teal": [
+    "Teal shades",
+    "蓝绿渐变"
+  ],
+  "screenshotShade_blue": [
+    "Blue shades",
+    "蓝色渐变"
+  ],
+  "screenshotShade_violet": [
+    "Violet shades",
+    "紫色渐变"
+  ],
+  "screenshotShade_rose": [
+    "Rose shades",
+    "玫红渐变"
+  ],
+  "screenshotShade_red": [
+    "Red shades",
+    "红色渐变"
+  ],
+  "screenshotShade_amber": [
+    "Amber shades",
+    "琥珀色渐变"
+  ],
+  "screenshotShade_earth": [
+    "Earth shades",
+    "大地色渐变"
+  ],
+  "screenshotShade_slate": [
+    "Slate shades",
+    "板岩灰渐变"
+  ],
+  "screenshotShadesAny": [
+    "Shades of any colour",
+    "自定义同色渐变"
+  ],
+  "screenshotOneColour": [
+    "One colour",
+    "单色"
+  ],
+  "screenshotTwoColours": [
+    "Two colours",
+    "双色"
+  ],
+  "screenshotFirstColour": [
+    "First colour",
+    "第一种颜色"
+  ],
+  "screenshotSecondColour": [
+    "Second colour",
+    "第二种颜色"
+  ],
+  "screenshotGradientAngle": [
+    "Gradient angle",
+    "渐变角度"
+  ],
+  "screenshotCapture": [
+    "Capture",
+    "截取范围"
+  ],
+  "screenshotBackground": [
+    "Background",
+    "背景"
+  ],
+  "screenshotPadding": [
+    "Padding",
+    "留白"
+  ],
+  "screenshotCorners": [
+    "Corners",
+    "圆角"
+  ],
+  "screenshotBorder": [
+    "Border",
+    "边框"
+  ],
+  "screenshotBorderColour": [
+    "Border colour",
+    "边框颜色"
+  ],
+  "screenshotBorderWidth": [
+    "Border width",
+    "边框宽度"
+  ],
+  "screenshotShadow": [
+    "Shadow",
+    "阴影"
+  ],
+  "screenshotWindowBar": [
+    "Window bar",
+    "窗口栏"
+  ],
+  "screenshotWindowTitle": [
+    "Window title",
+    "窗口标题"
+  ],
+  "screenshotTitlePlaceholder": [
+    "Title",
+    "标题"
+  ],
+  "screenshotShape": [
+    "Shape",
+    "宽高比"
+  ],
+  "screenshotSize": [
+    "Size",
+    "尺寸"
+  ],
+  "screenshotTake": [
+    "Take a screenshot",
+    "截图"
+  ],
+  "screenshotAngle": [
+    "Angle",
+    "角度"
+  ],
+  "screenshot": [
+    "Screenshot",
+    "截图"
+  ],
+  "screenshotEditorHelp": [
+    "Frame the screenshot, then copy or download it.",
+    "调整截图边框和背景后，即可复制或下载。"
+  ],
+  "screenshotVisible": [
+    "What's visible",
+    "可见区域"
+  ],
+  "screenshotFull": [
+    "Full page",
+    "完整页面"
+  ],
+  "screenshotResetFrame": [
+    "Back to the default frame",
+    "恢复默认边框样式"
+  ],
+  "screenshotRetake": [
+    "Take again",
+    "重新截图"
+  ],
+  "screenshotSharpest": [
+    "{{scale}}× (sharpest)",
+    "{{scale}}×（最清晰）"
+  ]
+}

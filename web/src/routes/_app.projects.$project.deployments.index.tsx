@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { Suspense } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useSuspenseQuery } from '@tanstack/react-query'
@@ -7,7 +8,7 @@ import { Page, PageHeader } from '#/components/common'
 import { PanelSkeleton, ToolbarSkeleton } from '#/components/skeletons'
 import { q } from '#/lib/api'
 import { useNow } from '#/lib/format'
-import { say } from '#/lib/place'
+import { onServer } from '#/lib/place'
 
 export const Route = createFileRoute('/_app/projects/$project/deployments/')({
   loader: ({ context, params }) => {
@@ -17,10 +18,11 @@ export const Route = createFileRoute('/_app/projects/$project/deployments/')({
 })
 
 function ProjectDeployments() {
+  const { t } = useTranslation()
   const { project } = Route.useParams()
   return (
     <Page>
-      <PageHeader title="Deployments" description={`Each deployment keeps its own URL and ${say('function version', 'its own build')}, so any of them can serve production again.`} />
+      <PageHeader title={t('nav.deployments')} description={t(onServer ? 'deploy.projectDeploymentsServer' : 'deploy.projectDeploymentsCloud')} />
       <Suspense
         fallback={
           <>

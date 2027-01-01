@@ -1,3 +1,6 @@
+import { copyText } from '#/lib/clipboard'
+import { localizeError } from '#/i18n/errors'
+import { Trans, useTranslation } from 'react-i18next'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useQuery, useQueryClient, useSuspenseQuery } from '#/lib/react-query'
@@ -7,8 +10,7 @@ import { deletable, productionMove, useDeploymentActions } from '#/components/ac
 import { Copyable, Detail, NotFoundPage, Page, Tag, runtimeLabel } from '#/components/common'
 import { DeploymentPreview, PREVIEW_FRAME, PreviewSkeleton } from '#/components/deployment-preview'
 import { ResourcesTab, Section, contents, hasResources, useNextBuild } from '#/components/deployment-resources'
-import { NextBuildLine } from '#/components/next-build-view'
-import { SERVER_WORDS } from '#/lib/next'
+import { NextBuildLine, nextServerLabel } from '#/components/next-build-view'
 import { FrameworkName } from '#/components/logos'
 import { LogsExplorer } from '#/components/logs-explorer'
 import { madeBy } from '#/components/deployments-table'
@@ -27,7 +29,7 @@ import { missingValues } from '#/lib/build-hints'
 import { PRESETS } from '#/lib/presets'
 import type { BuildLine, BuildStep, Deployment } from '#/lib/data/types'
 import { ago, bytes, dateTime, ms, useNow } from '#/lib/format'
-import { onServer, say } from '#/lib/place'
+import { onServer } from '#/lib/place'
 import { cn } from '#/lib/utils'
 import { Bone, PanelSkeleton, StatsSkeleton } from '#/components/skeletons'
 
@@ -91,18 +93,20 @@ function DeploymentView({
   search: Search
 }) {
   const { project, id } = Route.useParams()
+  const { t, i18n } = useTranslation()
   const { deployment: d, domains, record } = data
   // A Next.js deployment's build, from its manifest (null for any other, or where it can't be read).
   const { build: next } = useNextBuild(d)
+  const resourceContents = contents(d, record, t, next)
   const took = d.readyAt ? d.readyAt - d.createdAt : inProgress(d.status) ? now - d.createdAt : null
   const live = d.current
   const move = productionMove(d, all?.find((x) => x.current))
   // A tab that would be empty isn't offered: logs and source belong to a published deployment.
   const tabs: { value: Tab; label: string }[] = [
-    { value: 'overview', label: 'Overview' },
-    ...(d.status === 'ready' ? [{ value: 'logs' as const, label: 'Logs' }] : []),
-    ...(hasResources(d, record) ? [{ value: 'resources' as const, label: 'Resources' }] : []),
-    ...(d.status === 'ready' ? [{ value: 'source' as const, label: 'Source' }] : []),
+    { value: 'overview', label: t('nav.overview') },
+    ...(d.status === 'ready' ? [{ value: 'logs' as const, label: t('nav.logs') }] : []),
+    ...(hasResources(d, record) ? [{ value: 'resources' as const, label: t('deploy.resources') }] : []),
+    ...(d.status === 'ready' ? [{ value: 'source' as const, label: t('deploy.sourceCode') }] : []),
   ]
   const tab: Tab = tabs.some((t) => t.value === search.tab) ? search.tab! : 'overview'
 
@@ -111,64 +115,64 @@ function DeploymentView({
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <h1 className="display flex flex-wrap items-baseline gap-x-3 text-3xl leading-9">
-            Deployment <span className="font-mono text-xl font-medium text-muted-foreground">{d.id}</span>
+            {t('deploy.deployment')} <span className="font-mono text-xl font-medium text-muted-foreground">{d.id}</span>
           </h1>
           <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            <Tag>{d.target === 'production' ? 'Production' : 'Preview'}</Tag>
-            {live && <Tag tone="signal">Current</Tag>}
+            <Tag>{d.target === 'production' ? t('deploy.production') : t('deploy.preview')}</Tag>
+            {live && <Tag tone="signal">{t('deploy.current')}</Tag>}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {move === 'promote' && (
             <Button variant="outline" onClick={() => actions.open('promote', d)}>
               <Rocket />
-              Promote
+              {t('deploy.promote')}
             </Button>
           )}
           {move === 'rollback' && (
             <Button variant="outline" onClick={() => actions.open('rollback', d)}>
               <Undo2 />
-              Instant rollback
+              {t('deploy.rollback')}
             </Button>
           )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon" aria-label="More actions">
+              <Button variant="outline" size="icon" aria-label={t('deploy.moreActions')}>
                 <Ellipsis />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
               <DropdownMenuItem disabled={d.status !== 'ready'} onSelect={() => actions.open('redeploy', d)}>
                 <RotateCcw />
-                Redeploy
+                {t('deploy.redeploy')}
               </DropdownMenuItem>
-              <DropdownMenuItem disabled={d.status !== 'ready'} onSelect={() => navigator.clipboard?.writeText(`https://${d.url}`)}>Copy URL</DropdownMenuItem>
+              <DropdownMenuItem disabled={d.status !== 'ready'} onSelect={() => copyText(`https://${d.url}`, t)}>{t('deploy.copyUrl')}</DropdownMenuItem>
               <DropdownMenuItem
                 disabled={d.status !== 'ready'}
                 onSelect={async () => {
                   // A link for someone outside the team: it opens this deployment until it's taken back (Settings → Deployment Protection).
                   try {
                     const { url } = await createShareLink({ data: { host: d.url, deployment: d.id } })
-                    await navigator.clipboard?.writeText(url)
-                    toast.success('Share link copied', { description: 'Anyone with it can open this deployment. Take it back under Settings → Deployment Protection.' })
+                    if (!await copyText(url, t)) return
+                    toast.success(t('deploy.shareLinkCopied'), { description: t('deploy.shareLinkHint') })
                   } catch (e) {
-                    toast.error('No link made', { description: (e as Error).message, duration: 15_000 })
+                    toast.error(t('deploy.shareLinkFailed'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
                   }
                 }}
               >
                 <Link2 />
-                Share
+                {t('deploy.share')}
               </DropdownMenuItem>
               {d.remote && (d.status === 'building' || d.status === 'queued') && (
                 <DropdownMenuItem variant="destructive" onSelect={() => actions.open('cancel', d)}>
                   <CircleX />
-                  Cancel deployment
+                  {t('deploy.cancelDeployment')}
                 </DropdownMenuItem>
               )}
               {deletable(d) && (
                 <DropdownMenuItem variant="destructive" onSelect={() => actions.open('delete', d)}>
                   <Trash2 />
-                  Delete
+                  {t('deploy.delete')}
                 </DropdownMenuItem>
               )}
             </DropdownMenuContent>
@@ -176,7 +180,7 @@ function DeploymentView({
           {d.status === 'ready' && (
             <Button asChild>
               <a href={`https://${d.url}`} target="_blank" rel="noreferrer">
-                Visit
+                {t('projects.visit')}
                 <ArrowUpRight />
               </a>
             </Button>
@@ -188,40 +192,37 @@ function DeploymentView({
         {/* As on the project's overview: the details, then what the deployment shows beside them (below on a phone). */}
         <div className={cn(d.status === 'ready' && 'grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]')}>
         <dl className={cn('grid grid-cols-2 content-start gap-x-6 gap-y-6 p-5', d.status !== 'ready' && 'md:grid-cols-4')}>
-          <Detail label="Status">
+          <Detail label={t('deploy.status')}>
             <DeployStatus status={d.status} />
           </Detail>
-          <Detail label="Deployed">
-            <span className="flex items-center gap-2" title={dateTime(d.createdAt)}>
+          <Detail label={t('projects.deployed')}>
+            <span className="flex items-center gap-2" title={dateTime(d.createdAt, i18n.language)}>
               {d.creator && <PersonAvatar handle={d.creator} />}
-              {ago(d.createdAt, now)}
+              {ago(d.createdAt, now, i18n.language)}
             </span>
           </Detail>
-          <Detail label="Duration">
+          <Detail label={t('projects.duration')}>
             <span className="tnum">{took !== null ? ms(took) : '—'}</span>
-            {inProgress(d.status) && <span className="text-muted-foreground"> and counting</span>}
+            {inProgress(d.status) && <span className="text-muted-foreground">{' '}{t('deploy.andCounting')}</span>}
           </Detail>
-          <Detail label="Environment">
-            {d.target === 'production' ? 'Production' : 'Preview'}
-            {d.promoted && !d.promotedFrom && <span className="block text-xs text-muted-foreground">first a preview</span>}
+          <Detail label={t('deploy.environment')}>
+            {d.target === 'production' ? t('deploy.production') : t('deploy.preview')}
+            {d.promoted && !d.promotedFrom && <span className="block text-xs text-muted-foreground">{t('deploy.firstPreview')}</span>}
             {d.promotedFrom && (
               <span className="block text-xs text-muted-foreground">
-from preview{' '}
-                <Link to="/projects/$project/deployments/$id" params={{ project, id: d.promotedFrom }} className="font-mono hover:underline">
-                  {d.promotedFrom}
-                </Link>
+                <Trans t={t} i18nKey="deploy.promotedFromPreview" values={{ id: d.promotedFrom }} components={{ id: <Link to="/projects/$project/deployments/$id" params={{ project, id: d.promotedFrom }} className="font-mono hover:underline" /> }} />
               </span>
             )}
           </Detail>
-          <Detail label="Domains" className="col-span-2">
-            {d.status === 'ready' ? <Copyable text={`https://${d.url}`} display={d.url} className="max-w-full" /> : <span className="text-muted-foreground">{inProgress(d.status) ? 'Once it is published' : 'None: it was never published'}</span>}
+          <Detail label={t('nav.domains')} className="col-span-2">
+            {d.status === 'ready' ? <Copyable text={`https://${d.url}`} display={d.url} className="max-w-full" /> : <span className="text-muted-foreground">{inProgress(d.status) ? t('deploy.publishedDomainPending') : t('deploy.neverPublished')}</span>}
             {/* Its branch's address, while this is the branch's newest preview. Only the name itself is a link. */}
             {d.status === 'ready' &&
               (record?.hosts ?? [])
                 .filter((h) => h !== d.url && h.includes('-git-'))
                 .map((h) => (
                   <span key={h} className="mt-1 flex min-w-0">
-                    <DomainLink host={h} title="Follows the newest preview of this branch" />
+                    <DomainLink host={h} title={t('deploy.latestBranchPreviewHint')} />
                   </span>
                 ))}
             {/* The domains that serve it now: production's, or a branch's that follow it. */}
@@ -233,7 +234,7 @@ from preview{' '}
                 </span>
               ))}
           </Detail>
-          <Detail label="Source" className="col-span-2">
+          <Detail label={t('deploy.source')} className="col-span-2">
             {d.git ? (
               <span className="block truncate">
                 {d.git.message} <span className="font-mono text-xs text-muted-foreground">{d.git.sha}</span>
@@ -241,32 +242,26 @@ from preview{' '}
             ) : d.source.command ? (
               <span className="block truncate font-mono text-xs">{d.source.command}</span>
             ) : (
-              <span className="block">{d.via === 'hook' ? madeBy(d) : 'Command line'}</span>
+              <span className="block">{d.via === 'hook' ? madeBy(d, t) : t('deploy.commandLine')}</span>
             )}
             <span className="block text-xs text-muted-foreground">
-              {d.via === 'hook' && !d.redeployOf && (d.git || d.source.command) && `${madeBy(d)} · `}
+              {d.via === 'hook' && !d.redeployOf && (d.git || d.source.command) && `${madeBy(d, t)} · `}
               {d.redeployOf ? (
                 <>
-                  Redeploy of{' '}
-                  <Link to="/projects/$project/deployments/$id" params={{ project, id: d.redeployOf }} className="font-mono text-signal-ink hover:underline">
-                    {d.redeployOf}
-                  </Link>
+                  <Trans t={t} i18nKey="deploy.redeployOf" values={{ id: d.redeployOf }} components={{ id: <Link to="/projects/$project/deployments/$id" params={{ project, id: d.redeployOf }} className="font-mono text-signal-ink hover:underline" /> }} />
                   {' · '}
                 </>
               ) : record?.sameSourceAs ? (
                 <>
-                  Same files as{' '}
-                  <Link to="/projects/$project/deployments/$id" params={{ project, id: record.sameSourceAs }} className="font-mono hover:underline">
-                    {record.sameSourceAs}
-                  </Link>
+                  <Trans t={t} i18nKey="deploy.sameFilesAs" values={{ id: record.sameSourceAs }} components={{ id: <Link to="/projects/$project/deployments/$id" params={{ project, id: record.sameSourceAs }} className="font-mono hover:underline" /> }} />
                   {' · '}
                 </>
               ) : d.source.kind === 'same-source' ? (
-                'Same files as production, new runtime · '
+                t('deploy.sameProductionNewRuntime')
               ) : d.source.machine ? (
-                `From ${d.source.machine} · `
+                t('deploy.fromMachine', { machine: d.source.machine }) + ' · '
               ) : null}
-              {d.source.packageSha && <>package {d.source.packageSha}</>}
+              {d.source.packageSha && <>{t('deploy.packageSha', { sha: d.source.packageSha })}</>}
             </span>
           </Detail>
         </dl>
@@ -282,8 +277,8 @@ from preview{' '}
           <div className="flex flex-wrap items-start gap-x-3 gap-y-2.5 border-t bg-error-soft px-5 py-3.5 text-sm">
             <CircleX className="mt-0.5 size-4 shrink-0 text-error" />
             <div className="min-w-0 flex-1 basis-60">
-              <p className="font-medium">{d.redeployOf && !d.remote ? 'Publishing failed' : 'The build failed'}</p>
-              {d.error && <p className="mt-0.5 font-mono text-xs break-words text-muted-foreground">{d.error}</p>}
+              <p className="font-medium">{d.redeployOf && !d.remote ? t('deploy.publishingFailed') : t('deploy.buildFailed')}</p>
+              {d.error && <p className="mt-0.5 font-mono text-xs break-words text-muted-foreground">{localizeError(d.error, i18n.language)}</p>}
             </div>
             <FixWithAI d={d} envKeys={record?.envKeys} className="max-sm:ml-7" />
           </div>
@@ -291,13 +286,13 @@ from preview{' '}
         {d.status === 'canceled' && (
           <div className="flex items-start gap-3 border-t bg-muted/60 px-5 py-3.5 text-sm">
             <CircleX className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-            <p className="font-medium">Canceled before it was published</p>
+            <p className="font-medium">{t('deploy.canceledBeforePublish')}</p>
           </div>
         )}
       </section>
 
       {tabs.length > 1 && (
-        <nav aria-label="Deployment" className="scroll-thin -mx-1 mb-5 flex gap-1 overflow-x-auto border-b px-1">
+        <nav aria-label={t('deploy.deployment')} className="scroll-thin -mx-1 mb-5 flex gap-1 overflow-x-auto border-b px-1">
           {tabs.map((t) => (
             <Link
               key={t.value}
@@ -329,8 +324,8 @@ from preview{' '}
       {tab === 'source' && (
         <section className="overflow-hidden rounded-2xl bg-card shadow-card">
           <div className="flex items-center justify-between gap-3 border-b px-5 py-3.5">
-            <span className="title">Source</span>
-            <span className="text-xs text-muted-foreground">The project's own files, as deployed</span>
+            <span className="title">{t('deploy.sourceCode')}</span>
+            <span className="text-xs text-muted-foreground">{t('deploy.sourceAsDeployed')}</span>
           </div>
           <SourceView id={d.id} entry={d.entry} git={d.git} />
         </section>
@@ -340,9 +335,9 @@ from preview{' '}
       <div className="flex flex-col gap-4">
         <BuildSection d={d} now={now} />
 
-        <Section title="Deployment summary" defaultOpen right={onServer && d.runtime !== 'static' ? undefined : <span className="text-xs text-muted-foreground">{d.runtime === 'static' ? 'Files only' : `${Object.keys(d.versions).length} ${Object.keys(d.versions).length === 1 ? 'region' : 'regions'}`}</span>}>
+        <Section title={t('deploy.deploymentSummary')} defaultOpen right={onServer && d.runtime !== 'static' ? undefined : <span className="text-xs text-muted-foreground">{d.runtime === 'static' ? t('deploy.filesOnly') : t('deploy.regionCount', { count: Object.keys(d.versions).length })}</span>}>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-5 p-5 md:grid-cols-4">
-            <Detail label={d.framework && d.framework !== 'Other' ? 'Framework' : 'Runtime'}>
+            <Detail label={d.framework && d.framework !== 'Other' ? t('deploy.framework') : t('deploy.runtime')}>
               {next ? (
                 <NextBuildLine b={next} />
               ) : d.runtime !== 'static' && !d.memoryMb ? (
@@ -351,20 +346,20 @@ from preview{' '}
               ) : d.next ? (
                 <>
                   <FrameworkName name={`Next.js ${d.next.version}`} markClassName="size-4" />
-                  <span className="block text-xs text-muted-foreground">{d.next.server ? SERVER_WORDS[d.next.server].label : runtimeLabel(d.runtime, d.framework)}</span>
+                  <span className="block text-xs text-muted-foreground">{d.next.server ? nextServerLabel(d.next.server, t) : runtimeLabel(d.runtime, d.framework)}</span>
                 </>
               ) : (
               <>
-              {d.framework && d.framework !== 'Other' ? <FrameworkName name={d.framework} markClassName="size-4" /> : d.runtime === 'static' ? 'Static site' : runtimeLabel(d.runtime, d.framework)}
+              {d.framework && d.framework !== 'Other' ? <FrameworkName name={d.framework} markClassName="size-4" /> : d.runtime === 'static' ? t('deploy.staticSite') : runtimeLabel(d.runtime, d.framework)}
               <span className="block font-mono text-xs text-muted-foreground">
                 {d.runtime === 'static'
-                  ? 'Static site'
+                  ? t('deploy.staticSite')
                   : d.outline
                     ? runtimeLabel(d.runtime, d.framework)
                     : d.functions?.length
                       ? d.functions[0].startsWith('/')
-                        ? `${runtimeLabel(d.runtime, d.framework)}, ${d.functions.length} ${say('functions', 'routes')}`
-                        : `${d.functions.length} ${say('functions', 'routes')} in api/`
+                        ? t('deploy.runtimeWithRoutes', { runtime: runtimeLabel(d.runtime, d.framework), routes: t(onServer ? 'deploy.routeCount' : 'deploy.functionCount', { count: d.functions.length }) })
+                        : t('deploy.routesInApi', { routes: t(onServer ? 'deploy.routeCount' : 'deploy.functionCount', { count: d.functions.length }) })
                       : d.framework && d.framework !== 'Other'
                         ? `${runtimeLabel(d.runtime, d.framework)} · ${d.entry}`
                         : d.entry}
@@ -372,40 +367,40 @@ from preview{' '}
               </>
               )}
             </Detail>
-            <Detail label={say('Function', 'Resources')}>
+            <Detail label={t(onServer ? 'deploy.resources' : 'deploy.function')}>
               {d.runtime === 'static' ? (
                 <>
-                  None
-                  <span className="block text-xs text-muted-foreground">{say('The routers serve its files', 'Its files are served as they are')}</span>
+                  {t('deploy.none')}
+                  <span className="block text-xs text-muted-foreground">{t(onServer ? 'deploy.staticServedAsIs' : 'deploy.staticServedByRouters')}</span>
                 </>
               ) : (
                 <>
-                  {d.memoryMb ? `${say('', 'Up to ')}${d.memoryMb} MB · ${d.maxDurationS} s` : '—'}
-                  <span className="block text-xs text-muted-foreground">{say(d.concurrent ? 'Concurrent, up to 10 requests a worker' : 'One request a worker', 'Memory limit and request timeout')}</span>
+                  {d.memoryMb ? t(onServer ? 'deploy.maxMemoryAndDuration' : 'deploy.memoryAndDuration', { memory: d.memoryMb, seconds: d.maxDurationS }) : '—'}
+                  <span className="block text-xs text-muted-foreground">{t(onServer ? 'deploy.memoryAndTimeout' : d.concurrent ? 'deploy.concurrentRequests' : 'deploy.oneRequestPerWorker')}</span>
                 </>
               )}
             </Detail>
             {d.runtime === 'static' ? (
-              <Detail label="Files">
+              <Detail label={t('deploy.files')}>
                 <span className="tnum">{d.staticFiles ? `${d.staticFiles.files} · ${bytes(d.staticFiles.bytes)}` : '—'}</span>
-                <span className="block text-xs text-muted-foreground">{[onServer ? '' : "In each region's bucket", record ? `source ${record.sourceSha}` : ''].filter(Boolean).join(' · ')}</span>
+                <span className="block text-xs text-muted-foreground">{[onServer ? '' : t('deploy.inEachBucket'), record ? t('deploy.sourceSha', { sha: record.sourceSha }) : ''].filter(Boolean).join(' · ')}</span>
               </Detail>
             ) : (
-              <Detail label="Package">
+              <Detail label={t('deploy.package')}>
                 <span className="tnum">{d.packageBytes ? bytes(d.packageBytes) : '—'}</span>
                 <span className="block text-xs text-muted-foreground">
-                  {onServer ? 'zip' : 'zip, arm64'}{record ? ` · source ${record.sourceSha}` : ''}
-                  {d.staticFiles ? ` · ${d.staticFiles.files} static files` : ''}
+                  {onServer ? 'zip' : 'zip, arm64'}{record ? ` · ${t('deploy.sourceSha', { sha: record.sourceSha })}` : ''}
+                  {d.staticFiles ? ` · ${t('deploy.staticFileCount', { count: d.staticFiles.files })}` : ''}
                 </span>
               </Detail>
             )}
           </dl>
           {/* What it holds, each a way into its section of the Resources tab. */}
-          {(contents(d, record, next).length > 0 || d.skewProtection) && (
+          {(resourceContents.length > 0 || d.skewProtection) && (
             <div className="border-t px-5 py-4">
-              <p className="text-xs font-medium text-muted-foreground">What it holds</p>
+              <p className="text-xs font-medium text-muted-foreground">{t('deploy.deploymentContents')}</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {contents(d, record, next).map((c, i) => (
+                {resourceContents.map((c, i) => (
                   <Link
                     key={`${c.id}:${i}`}
                     to="/projects/$project/deployments/$id"
@@ -418,9 +413,9 @@ from preview{' '}
                   </Link>
                 ))}
                 {d.skewProtection && (
-                  <span className="inline-flex h-7 items-center gap-1 rounded-full border bg-background px-2.5 text-xs font-medium text-foreground" title="Its pages name this deployment in their requests, so a page loaded before a new deploy keeps working">
+                  <span className="inline-flex h-7 items-center gap-1 rounded-full border bg-background px-2.5 text-xs font-medium text-foreground" title={t('deploy.skewProtectionHint')}>
                     <ShieldCheck className="size-3.5 text-success" />
-                    Skew protection
+                    {t('deploy.skewProtection')}
                   </span>
                 )}
               </div>
@@ -428,14 +423,14 @@ from preview{' '}
           )}
           {record && (
             <div className="grid gap-x-6 gap-y-5 border-t p-5 md:grid-cols-2">
-              <Detail label="URLs">
+              <Detail label={t('deploy.urls')}>
                 {record.hosts.map((h) => (
                   <span key={h} className="block truncate">
                     {h}
                   </span>
                 ))}
               </Detail>
-              <Detail label="Environment variables">
+              <Detail label={t('nav.env')}>
                 {record.envKeys.length ? (
                   <span className="flex flex-wrap gap-1.5">
                     {record.envKeys.map((k) => (
@@ -445,7 +440,7 @@ from preview{' '}
                     ))}
                   </span>
                 ) : (
-                  <span className="text-muted-foreground">None</span>
+                  <span className="text-muted-foreground">{t('deploy.none')}</span>
                 )}
               </Detail>
             </div>
@@ -472,6 +467,7 @@ function DomainLink({ host, title }: { host: string; title?: string }) {
 
 /** The build's steps and its log, live while it runs. */
 function BuildSection({ d, now }: { d: Deployment; now: number }) {
+  const { t, i18n } = useTranslation()
   const has = d.hasBuildLog !== false
   const log = useBuildLog(d.id, has)
   // A redeploy built again from its kept source (in the builder) has every step; one published again, only Publishing.
@@ -485,7 +481,7 @@ function BuildSection({ d, now }: { d: Deployment; now: number }) {
   }, [wanted])
   return (
     <Section
-      title="Build logs"
+      title={t('deploy.buildLogs')}
       open={open}
       onOpenChange={setOpen}
       right={
@@ -498,16 +494,16 @@ function BuildSection({ d, now }: { d: Deployment; now: number }) {
       }
     >
       {!has ? (
-        <p className="px-5 py-6 text-sm text-muted-foreground">This deployment was made before forkrail kept build logs. Deployments from now on keep theirs.</p>
+        <p className="px-5 py-6 text-sm text-muted-foreground">{t('deploy.noBuildLog')}</p>
       ) : log.isError ? (
-        <p className="px-5 py-6 text-sm text-error">{(log.error as Error).message}</p>
+        <p className="px-5 py-6 text-sm text-error">{localizeError((log.error as Error).message, i18n.language)}</p>
       ) : !view ? (
         <div className="p-5">
           <PanelSkeleton rows={4} />
         </div>
       ) : view.lines.length === 0 ? (
         <p className="px-5 py-6 text-sm text-muted-foreground">
-          {d.status === 'queued' ? 'Queued: its lines show here once it begins.' : running ? 'Waiting for the first lines…' : "None of this build's lines reached forkrail."}
+          {d.status === 'queued' ? t('deploy.queuedBuildLog') : running ? t('deploy.waitingBuildLog') : t('deploy.missingBuildLog')}
         </p>
       ) : (
         <>
@@ -532,6 +528,7 @@ function BuildSection({ d, now }: { d: Deployment; now: number }) {
  * build the app alone.
  */
 function MissingValuesHint({ d, lines }: { d: Deployment; lines: BuildLine[] }) {
+  const { t } = useTranslation()
   // The log's last lines, and the error the deployment ended with (it repeats the failing step's last words).
   const names = missingValues([...lines.map((l) => l.text), d.error ?? ''])
   if (!names.length) return null
@@ -541,7 +538,7 @@ function MissingValuesHint({ d, lines }: { d: Deployment; lines: BuildLine[] }) 
   return (
     <div className="mx-5 mt-5 rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm">
       <p className="font-medium">
-        The build asked for {names.length === 1 ? 'a value' : 'values'} it didn’t get:{' '}
+        {t('deploy.missingBuildValues', { count: names.length })}{' '}
         {names.map((n, i) => (
           <span key={n}>
             {i > 0 && ', '}
@@ -550,28 +547,31 @@ function MissingValuesHint({ d, lines }: { d: Deployment; lines: BuildLine[] }) 
         ))}
       </p>
       <p className="mt-1 text-muted-foreground">
-        Add {names.length === 1 ? 'it' : 'them'} in{' '}
-        <Link to="/projects/$project/environment-variables" params={{ project: d.project }} className={link}>
-          Environment Variables
-        </Link>{' '}
-        and redeploy. If the build script deploys something else first, such as a database or its schema, set a Build Command that only builds the app
-        {own ? (
-          <>
-            {' '}
-            (for example <code className="font-mono text-xs text-foreground">{own}</code>)
-          </>
-        ) : null}{' '}
-        in{' '}
-        <Link to="/projects/$project/settings" params={{ project: d.project }} search={{ section: 'build' }} hash="build-output" className={link}>
-          Build and Output Settings
-        </Link>
-        .
+        <Trans
+          t={t}
+          i18nKey={own ? 'deploy.buildMissingValuesHintExample' : 'deploy.buildMissingValuesHint'}
+          values={{ example: own }}
+          components={{
+            env: <Link to="/projects/$project/environment-variables" params={{ project: d.project }} className={link} />,
+            settings: <Link to="/projects/$project/settings" params={{ project: d.project }} search={{ section: 'build' }} hash="build-output" className={link} />,
+            command: <code className="font-mono text-xs text-foreground" />,
+          }}
+        />
       </p>
     </div>
   )
 }
 
+const BUILD_STEP_KEYS: Record<string, string> = {
+  "Preparing": 'deploy.stepPreparing',
+  "Installing dependencies": 'deploy.stepDependencies',
+  "Building": 'deploy.stepBuilding',
+  "Packaging": 'deploy.stepPackaging',
+  "Publishing": 'deploy.stepPublishing',
+}
+
 function StepRow({ step, last }: { step: BuildStep; last: boolean }) {
+  const { t } = useTranslation()
   const icon =
     step.status === 'done' ? (
       <span className="flex size-5 items-center justify-center rounded-full bg-success-soft text-success">
@@ -599,8 +599,8 @@ function StepRow({ step, last }: { step: BuildStep; last: boolean }) {
       {!last && <span aria-hidden className="absolute top-6 bottom-0 left-[9.5px] w-px bg-border" />}
       <span className="relative z-10 bg-card">{icon}</span>
       <div className="flex min-w-0 flex-1 items-baseline justify-between gap-2 pt-px">
-        <span className={cn('text-sm', step.status === 'waiting' ? 'text-subtle' : step.status === 'skipped' ? 'text-muted-foreground' : 'text-foreground')}>{step.name}</span>
-        <span className="tnum shrink-0 text-xs text-muted-foreground">{step.status === 'skipped' ? 'skipped' : step.ms !== null ? ms(step.ms) : ''}</span>
+        <span className={cn('text-sm', step.status === 'waiting' ? 'text-subtle' : step.status === 'skipped' ? 'text-muted-foreground' : 'text-foreground')}>{Object.hasOwn(BUILD_STEP_KEYS, step.name) ? t(BUILD_STEP_KEYS[step.name]) : step.name}</span>
+        <span className="tnum shrink-0 text-xs text-muted-foreground">{step.status === 'skipped' ? t('deploy.skipped') : step.ms !== null ? ms(step.ms) : ''}</span>
       </div>
     </li>
   )
@@ -657,12 +657,13 @@ function BuildLog({ lines, building }: { lines: BuildLine[]; building: boolean }
 }
 
 function DeploymentPending() {
+  const { t } = useTranslation()
   const { id } = Route.useParams()
   return (
     <Page>
       <div className="mb-6">
         <h1 className="display flex flex-wrap items-baseline gap-x-3 text-3xl leading-9">
-          Deployment <span className="font-mono text-xl font-medium text-muted-foreground">{id}</span>
+          {t('deploy.deployment')} <span className="font-mono text-xl font-medium text-muted-foreground">{id}</span>
         </h1>
         <Bone className="mt-3 w-56 opacity-60" />
       </div>
@@ -679,10 +680,11 @@ function DeploymentPending() {
 
 /** What the deployment shows at its address, looked at the first time this page is opened, then kept. */
 function Preview({ project, id }: { project: string; id: string }) {
+  const { t } = useTranslation()
   const { data } = useSuspenseQuery(q.preview(project, id))
   const now = useNow(data.now, 5_000)
   // Just ended: the routers are picking it up, and it's asked for again in a moment.
   if (data.soon) return <PreviewSkeleton />
-  if (!data.preview) return <p className="p-5 text-sm text-muted-foreground">Nothing to show yet.</p>
+  if (!data.preview) return <p className="p-5 text-sm text-muted-foreground">{t('deploy.previewNothingYet')}</p>
   return <DeploymentPreview project={project} preview={data.preview} now={now} />
 }

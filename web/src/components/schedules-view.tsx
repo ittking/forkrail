@@ -1,3 +1,4 @@
+import { copyText } from '#/lib/clipboard'
 /*
  * Schedules: the requests a project's production deployment gets on a
  * schedule, from `crons` and `schedules` in its config. The list comes from
@@ -8,6 +9,10 @@
  */
 
 import { Suspense, useEffect, useState, type ReactNode } from 'react'
+import type { TFunction } from 'i18next'
+import { Trans, useTranslation } from 'react-i18next'
+import { localizeError } from '#/i18n/errors'
+import { resources } from '#/i18n/catalog'
 import { Link, useHydrated, useNavigate } from '@tanstack/react-router'
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { ArrowUpRight, CalendarClock, CirclePause, Ellipsis, Globe, KeyRound, Loader2, Logs, Pause, Play, Shuffle, Timer } from 'lucide-react'
@@ -15,10 +20,10 @@ import { toast } from 'sonner'
 
 import { askSchedules, q } from '#/lib/api'
 import type { ScheduleItem, ScheduleList, ScheduleRun } from '#/lib/data/types'
-import { ago, dateTime, localTime, ms, until, useNow, zoneTime } from '#/lib/format'
-import { changesProjects, membersOnly, useRole } from '#/lib/roles'
+import { ago, dateTime, localTime, ms, useNow, zoneTime } from '#/lib/format'
+import { changesProjects, useRole } from '#/lib/roles'
 import { PENDING_POLL_MS, notePending, settle, usePending } from '#/lib/schedule-runs'
-import { CRONS_EXAMPLE, runFailed, runResult, runSkipped, runTone } from '#/lib/schedules'
+import { CRONS_EXAMPLE, runFailed, runSkipped, runTone } from '#/lib/schedules'
 import type { ScheduleStarted } from '#/server/control'
 import { cn } from '#/lib/utils'
 import { Button } from '#/components/ui/button'
@@ -29,7 +34,20 @@ import { Dot } from './status'
 import { Bone, StatsSkeleton } from './skeletons'
 import { ConfirmDialog, failed } from './staged'
 
-export const SCHEDULES_DESCRIPTION = "Requests your production deployment gets on a schedule, from crons and schedules in your project's config. Each run is logged."
+type PageTitleKey = 'nav.workflows' | 'nav.schedules' | 'workflow.runTitle' | 'workflow.queues'
+
+export function initialWorkflowTitle(matches: { routeId: string; loaderData?: unknown }[], key: PageTitleKey) {
+  const initial = matches.find((m) => m.routeId === '__root__')?.loaderData as { locale?: string } | undefined
+  const { translation } = resources[initial?.locale === 'zh-CN' ? 'zh-CN' : 'en']
+  const [group, name] = key.split('.')
+  return translation[group]?.[name] ?? ''
+}
+
+export function useWorkflowPageTitle(title: string) {
+  useEffect(() => {
+    document.title = title
+  }, [title])
+}
 
 /* ── shared with a schedule's own page ───────────────────────── */
 
@@ -53,54 +71,123 @@ export function ScheduleLabel({ item, className }: { item: Pick<ScheduleItem, 'k
 
 /** What the schedule is beyond its name: its time zone, its jitter, whether it's off. */
 export function ScheduleTags({ item, running, disabledAll }: { item: ScheduleItem; running?: boolean; disabledAll?: boolean }) {
+  const { t } = useTranslation()
   return (
     <>
       {running && (
         <Tag tone="signal">
           <Loader2 className="animate-spin" />
-          Running…
+          {t('workflow.runningBusy')}
         </Tag>
       )}
       {!item.active && (
-        <Tag title={disabledAll ? 'Every schedule of this project is off' : 'Turned off on its own'}>
+        <Tag title={disabledAll ? t('workflow.scheduleAllOffHint') : t('workflow.turnedOffIndividually')}>
           <CirclePause />
-          Off
+          {t('workflow.off')}
         </Tag>
       )}
       {item.timezone !== 'UTC' && (
-        <Tag title="Its times are this zone's">
+        <Tag title={t('workflow.scheduleTimezoneHint')}>
           <Globe />
           {item.timezone}
         </Tag>
       )}
       {item.jitter ? (
-        <Tag title={`Each run starts at a random moment up to ${item.jitter} minute${item.jitter === 1 ? '' : 's'} after its time, to spread the load`}>
+        <Tag title={t('workflow.jitterHint', { count: item.jitter })}>
           <Shuffle />
-          Up to {item.jitter} min late
+          {t('workflow.jitterBadge', { minutes: item.jitter })}
         </Tag>
       ) : null}
     </>
   )
 }
 
-/** A time in the viewer's own zone once the page is in their browser (the server's zone isn't theirs); UTC before that. */
+const CRON_WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const weekdayList = new Intl.ListFormat('zh-CN')
+
+export function ScheduleDescription({ item }: { item: ScheduleItem }) {
+  const { t, i18n } = useTranslation()
+  const { description, expression } = item
+  if (i18n.language !== 'zh-CN' || description === expression) return <>{description}</>
+
+  if (description === 'Every minute') return <>{t('workflow.cronEveryMinute')}</>
+  let match = /^Every (\d+) minutes$/.exec(description)
+  if (match) return <>{t('workflow.cronEveryMinutes', { count: Number(match[1]) })}</>
+  match = /^Every hour at minute (\d+)$/.exec(description)
+  if (match) return <>{t('workflow.cronHourly', { minute: match[1] })}</>
+  match = /^Every (\d+) hours at minute (\d+)$/.exec(description)
+  if (match) return <>{t('workflow.cronIntervalHours', { count: Number(match[1]), minute: match[2] })}</>
+
+  match = /^(.+) at (\d{2}:\d{2})$/.exec(description)
+  if (!match) return <>{description}</>
+  const [, when, time] = match
+  if (when === 'Every day') return <>{t('workflow.cronDailyAt', { time })}</>
+  if (when === 'On weekdays') return <>{t('workflow.cronWeekdaysAt', { time })}</>
+  if (when === 'On weekends') return <>{t('workflow.cronWeekendsAt', { time })}</>
+  const monthDay = /^On day (\d+) of the month$/.exec(when)
+  if (monthDay) return <>{t('workflow.cronMonthDayAt', { day: monthDay[1], time })}</>
+  const days = when.slice(3).split(/, | and /)
+  if (!when.startsWith('On ') || !days.every((d) => CRON_WEEKDAYS.includes(d))) return <>{description}</>
+  return <>{t('workflow.cronDaysAt', { days: weekdayList.format(days.map((d) => t(`workflow.cron${d}`))), time })}</>
+}
+
+const scheduleDateOptions = { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } as const
+const localScheduleTime = new Intl.DateTimeFormat('zh-CN', { ...scheduleDateOptions, timeZoneName: 'short' })
+
+export function scheduleZoneTime(time: number, timezone: string, locale: string) {
+  if (locale !== 'zh-CN') return zoneTime(time, timezone)
+  try {
+    return new Intl.DateTimeFormat('zh-CN', { ...scheduleDateOptions, timeZone: timezone }).format(time)
+  } catch {
+    return dateTime(time, locale)
+  }
+}
+
+/** A time in the viewer's own zone after hydration, and UTC before that. */
 export function useLocalTime() {
+  const { i18n } = useTranslation()
   const hydrated = useHydrated()
-  return (t: number) => (hydrated ? localTime(t) : dateTime(t))
+  const locale = i18n.language
+  return (time: number) => {
+    if (!hydrated) return dateTime(time, locale)
+    return locale === 'zh-CN' ? localScheduleTime.format(time) : localTime(time)
+  }
+}
+
+/** Future times use the same rounding and units as the dashboard's relative time. */
+export function scheduleUntil(time: number, now: number, t: TFunction, short = false) {
+  const seconds = Math.round((time - now) / 1000)
+  if (seconds <= 0) return t('workflow.nowLower')
+  const minutes = Math.floor(seconds / 60)
+  const hours = Math.floor(minutes / 60)
+  const days = Math.floor(hours / 24)
+  const span = seconds < 60 ? t('workflow.relativeSeconds', { count: seconds })
+    : minutes < 60 ? t('workflow.relativeMinutes', { count: minutes })
+    : hours < 24 ? (minutes % 60 ? t('workflow.relativeHoursMinutes', { hours, minutes: minutes % 60 }) : t('workflow.relativeHours', { count: hours }))
+    : hours % 24 ? t('workflow.relativeDaysHours', { days, hours: hours % 24 }) : t('workflow.relativeDays', { count: days })
+  return short ? span : t('workflow.until', { duration: span })
 }
 
 /** When it runs next: how long from now, and the time itself on hover, in the viewer's zone and the schedule's. */
 export function NextRun({ item, now, className }: { item: ScheduleItem; now: number; className?: string }) {
+  const { t, i18n } = useTranslation()
   const local = useLocalTime()
   const next = item.next.map((t) => Date.parse(t)).find((t) => t > now - 30_000)
-  if (!item.active) return <span className={cn('text-muted-foreground', className)}>Doesn’t run on its own</span>
-  if (!next) return <span className={cn('text-muted-foreground', className)}>No run ahead</span>
+  if (!item.active) return <span className={cn('text-muted-foreground', className)}>{t('workflow.scheduleDoesNotRun')}</span>
+  if (!next) return <span className={cn('text-muted-foreground', className)}>{t('workflow.noRunAhead')}</span>
   return (
-    <span className={cn('inline-flex items-center gap-1.5', className)} title={`${local(next)}${item.timezone !== 'UTC' ? ` (${zoneTime(next, item.timezone)} ${item.timezone})` : ''}`}>
-      <span className="text-muted-foreground">Next</span>
-      <span className="tnum font-medium text-foreground">{until(next, now)}</span>
+    <span className={cn('inline-flex items-center gap-1.5', className)} title={`${local(next)}${item.timezone !== 'UTC' ? ` (${scheduleZoneTime(next, item.timezone, i18n.language)} ${item.timezone})` : ''}`}>
+      <span className="text-muted-foreground">{t('workflow.next')}</span>
+      <span className="tnum font-medium text-foreground">{scheduleUntil(next, now, t)}</span>
     </span>
   )
+}
+
+function scheduleRunResult(run: ScheduleRun, t: TFunction) {
+  if (run.outcome === 'schedule_expired') return t('workflow.tooLateToStart')
+  if (run.outcome === 'schedule_gone') return t('workflow.productionNoLongerHasIt')
+  if (run.status === 0) return t('workflow.noAnswer')
+  return String(run.status)
 }
 
 /**
@@ -108,14 +195,15 @@ export function NextRun({ item, now, className }: { item: ScheduleItem; now: num
  * of its answer, as tall as it took next to the others. Run now's are fainter.
  */
 export function RunStrip({ runs, className }: { runs: ScheduleRun[]; className?: string }) {
+  const { t, i18n } = useTranslation()
   if (!runs.length) return null
   const longest = Math.max(1, ...runs.map((r) => r.totalMs))
   return (
-    <span className={cn('inline-flex h-4 items-end gap-[3px]', className)} role="img" aria-label={`Last ${runs.length} runs: ${runs.filter(runFailed).length} failed`}>
+    <span className={cn('inline-flex h-4 items-end gap-[3px]', className)} role="img" aria-label={t('workflow.runStrip', { count: runs.length, failed: runs.filter(runFailed).length })}>
       {runs.map((r) => (
         <span
           key={r.id}
-          title={`${dateTime(r.time)}: ${runResult(r)}${runSkipped(r) ? '' : `, ${ms(r.totalMs)}`}${r.manual ? ' (Run now)' : ''}`}
+          title={t('workflow.runStripTip', { when: dateTime(r.time, i18n.language), result: scheduleRunResult(r, t), duration: runSkipped(r) ? '' : t('workflow.runStripDuration', { duration: ms(r.totalMs) }), manual: r.manual ? t('workflow.runStripManual') : '' })}
           className={cn('w-1.5 rounded-full', TONE_BG[runTone(r)], r.manual && 'opacity-55')}
           style={{ height: `${runSkipped(r) ? 25 : 35 + (r.totalMs / longest) * 65}%` }}
         />
@@ -126,10 +214,11 @@ export function RunStrip({ runs, className }: { runs: ScheduleRun[]; className?:
 
 /** One run's answer in a few characters: its lamp, its status, and (unless `short`) how long it took. */
 export function RunOutcome({ run, short, className }: { run: ScheduleRun; short?: boolean; className?: string }) {
+  const { t } = useTranslation()
   return (
     <span className={cn('inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap', className)}>
       <Dot className={TONE_TEXT[runTone(run)]} />
-      <span className={cn('tnum font-medium', runFailed(run) && TONE_TEXT[runTone(run)])}>{runResult(run)}</span>
+      <span className={cn('tnum font-medium', runFailed(run) && TONE_TEXT[runTone(run)])}>{scheduleRunResult(run, t)}</span>
       {!short && !runSkipped(run) && <span className="tnum text-muted-foreground">{ms(run.totalMs)}</span>}
     </span>
   )
@@ -141,6 +230,7 @@ export function RunOutcome({ run, short, className }: { run: ScheduleRun; short?
  * as on its way until the logs have it.
  */
 export function useScheduleActions(project: string) {
+  const { t, i18n } = useTranslation()
   const client = useQueryClient()
   const navigate = useNavigate()
   const [busy, setBusy] = useState<string | null>(null)
@@ -151,15 +241,15 @@ export function useScheduleActions(project: string) {
       const started = await askSchedules<ScheduleStarted>({ op: 'run', project, key: item.key })
       notePending({ project, key: started.key, run: started.run, at: Date.now() })
       void client.invalidateQueries({ queryKey: ['schedule-runs', project] })
-      toast.success(`Running ${item.label}`, {
-        description: 'Its request shows in the logs within about 20 seconds.',
+      toast.success(t('workflow.runningSchedule', { name: item.label }), {
+        description: t('workflow.runToastHint'),
         action: {
-          label: 'View logs',
+          label: t('workflow.viewLogs'),
           onClick: () => void navigate({ to: '/projects/$project/logs', params: { project }, search: { schedule: started.key, q: started.run, range: '30m' } }),
         },
       })
     } catch (e) {
-      failed(`${item.label} didn’t run`, e)
+      failed(t('workflow.scheduleRunFailed', { name: item.label }), localizeError(e instanceof Error ? e.message : String(e), i18n.language))
     } finally {
       setBusy(null)
     }
@@ -171,13 +261,18 @@ export function useScheduleActions(project: string) {
     try {
       const list = await askSchedules<ScheduleList>(item ? { op: on ? 'enable' : 'disable', project, key: item.key } : { op: on ? 'enable' : 'disable', project })
       client.setQueryData(q.schedules(project).queryKey, { now: Date.now(), list })
-      const what = item ? item.label : 'All schedules'
-      toast.success(`${what} ${item ? 'is' : 'are'} ${on ? 'on' : 'off'}`, {
-        description: on ? (item ? 'It runs on its schedule from now on.' : 'Each runs on its schedule from now on.') : 'Off through deploys and rollbacks until turned on again. Run now still works.',
+      const message = item
+        ? t(on ? 'workflow.scheduleEnabled' : 'workflow.scheduleDisabled', { name: item.label })
+        : t(on ? 'workflow.schedulesEnabled' : 'workflow.allSchedulesOff')
+      toast.success(message, {
+        description: on ? (item ? t('workflow.scheduleOnHint') : t('workflow.schedulesOnHint')) : t('workflow.scheduleOffHint'),
       })
       return true
     } catch (e) {
-      failed(item ? `${item.label} wasn’t turned ${on ? 'on' : 'off'}` : `Schedules weren’t turned ${on ? 'on' : 'off'}`, e)
+      const message = item
+        ? t(on ? 'workflow.scheduleEnableFailed' : 'workflow.scheduleDisableFailed', { name: item.label })
+        : t(on ? 'workflow.schedulesEnableFailed' : 'workflow.schedulesDisableFailed')
+      failed(message, localizeError(e instanceof Error ? e.message : String(e), i18n.language))
       return false
     } finally {
       setBusy(null)
@@ -202,6 +297,7 @@ function useSettle(runs: Record<string, ScheduleRun[]>) {
 /* ── the page ────────────────────────────────────────────────── */
 
 export function SchedulesView({ project }: { project: string }) {
+  const { t } = useTranslation()
   const { data } = useSuspenseQuery(q.schedules(project))
   const list = data.list
   const now = useNow(data.now, 5_000)
@@ -216,11 +312,10 @@ export function SchedulesView({ project }: { project: string }) {
   return (
     <>
       <PageHeader
-        title="Schedules"
+        title={t('nav.schedules')}
         description={
           <>
-            Requests your production deployment gets on a schedule, from <code className="font-mono text-xs text-foreground">crons</code> and{' '}
-            <code className="font-mono text-xs text-foreground">schedules</code> in your project’s config. Each run is logged.
+            <Trans i18nKey="workflow.schedulesDescriptionRich" components={{ code: <code className="font-mono text-xs text-foreground" /> }} />
           </>
         }
         actions={
@@ -229,31 +324,30 @@ export function SchedulesView({ project }: { project: string }) {
           (list.disabled ? (
             <Button disabled={actions.busy === '*'} onClick={() => setConfirm('enable')}>
               {actions.busy === '*' ? <Loader2 className="animate-spin" /> : <Play />}
-              Enable all
+              {t('workflow.enableAll')}
             </Button>
           ) : (
             <Button variant="outline" disabled={actions.busy === '*'} onClick={() => setConfirm('disable')}>
               {actions.busy === '*' ? <Loader2 className="animate-spin" /> : <Pause />}
-              Disable all
+              {t('workflow.disableAll')}
             </Button>
           ))
         }
       />
-      {!may && role && has && <p className="-mt-4 mb-6 max-w-2xl text-xs text-muted-foreground">{membersOnly(role, 'running schedules and turning them on or off')}</p>}
+      {!may && role && has && <p className="-mt-4 mb-6 max-w-2xl text-xs text-muted-foreground">{t('workflow.schedulesPermission', { role: t(role === 'Developer' ? 'workflow.roleDeveloper' : 'workflow.roleViewer') })}</p>}
 
       {list.disabled && (
         <div className="mb-5 flex items-start gap-3 rounded-2xl border border-warning/30 bg-warning-soft px-4 py-3">
           <CirclePause className="mt-0.5 size-4 shrink-0 text-warning" />
           <p className="text-sm text-foreground">
-            <span className="font-medium">All schedules are off.</span> <span className="text-muted-foreground">None runs on its own, through deploys and rollbacks, until they’re enabled again. Run now still works.</span>
+            <span className="font-medium">{t('workflow.allSchedulesOff')}</span> <span className="text-muted-foreground">{t('workflow.allSchedulesOffHint')}</span>
           </p>
         </div>
       )}
 
       {!list.production ? (
-        <Empty icon={<CalendarClock className="size-5" />} title="No production deployment yet">
-          Schedules run on production. Once a deployment with <code className="font-mono text-xs text-foreground">crons</code> or{' '}
-          <code className="font-mono text-xs text-foreground">schedules</code> in its config is production, they start.
+        <Empty icon={<CalendarClock className="size-5" />} title={t('workflow.noProduction')}>
+          <Trans i18nKey="workflow.noScheduleDeployHint" components={{ code: <code className="font-mono text-xs text-foreground" /> }} />
         </Empty>
       ) : !has ? (
         <NoSchedules project={project} production={list.production} />
@@ -285,14 +379,14 @@ export function SchedulesView({ project }: { project: string }) {
 
       {confirm && (
         <ConfirmDialog
-          title={confirm === 'enable' ? 'Enable all schedules' : 'Disable all schedules'}
+          title={confirm === 'enable' ? t('workflow.enableAllSchedules') : t('workflow.disableAllSchedules')}
           description={
             confirm === 'enable'
-              ? `Every schedule of ${project} runs on its own again${offOne && !list.disabled ? ', the ones turned off one by one too' : ''}.`
-              : `None of ${project}’s schedules runs on its own until they’re enabled again, through deploys and rollbacks. Run now still works.`
+              ? t(offOne && !list.disabled ? 'workflow.enableIncludingIndividual' : 'workflow.enableScheduleConfirm', { project })
+              : t('workflow.disableScheduleConfirm', { project })
           }
-          label={confirm === 'enable' ? 'Enable all' : 'Disable all'}
-          busy={confirm === 'enable' ? 'Enabling…' : 'Disabling…'}
+          label={confirm === 'enable' ? t('workflow.enableAll') : t('workflow.disableAll')}
+          busy={confirm === 'enable' ? t('workflow.enabling') : t('workflow.disabling')}
           destructive={confirm === 'disable'}
           onClose={() => setConfirm(null)}
           onConfirm={() => actions.turn(null, confirm === 'enable')}
@@ -315,40 +409,40 @@ function Empty({ icon, title, children, footer }: { icon: ReactNode; title: stri
 
 /** Production has none: what to add, and how a route can tell a run from a visitor. */
 function NoSchedules({ project, production }: { project: string; production: string }) {
+  const { t } = useTranslation()
   return (
     <Empty
       icon={<CalendarClock className="size-5" />}
-      title="No schedules in production"
+      title={t('workflow.noProductionSchedules')}
       footer={
         <div className="mt-6 w-full max-w-md text-left">
           <div className="relative overflow-hidden rounded-xl bg-console shadow-card">
             <div className="flex items-center justify-between border-b border-console-line bg-console-bar py-1 pr-1 pl-3.5">
-              <span className="text-xs text-muted-foreground">Your project’s config</span>
-              <Copyable text={CRONS_EXAMPLE} display={<span className="sr-only">Copy</span>} />
+              <span className="text-xs text-muted-foreground">{t('workflow.projectConfig')}</span>
+              <Copyable text={CRONS_EXAMPLE} display={<span className="sr-only">{t('workflow.copy')}</span>} />
             </div>
             <pre className="scroll-thin overflow-x-auto px-3.5 py-3 font-mono text-xs leading-relaxed text-foreground">{CRONS_EXAMPLE}</pre>
           </div>
           <p className="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
             <KeyRound className="mt-0.5 size-3.5 shrink-0" />
             <span>
-              With <code className="font-mono text-foreground">CRON_SECRET</code> set, each run sends <code className="font-mono text-foreground">Authorization: Bearer &lt;CRON_SECRET&gt;</code>, so your route can turn
-              others away.{' '}
-              <Link to="/projects/$project/environment-variables" params={{ project }} className="font-medium text-foreground underline-offset-4 hover:underline">
-                Environment variables
+              <Trans i18nKey="workflow.secretConfigHint" components={{ code: <code className="font-mono text-foreground" /> }} values={{ authorization: 'Authorization: Bearer <CRON_SECRET>' }} />
+              {' '}<Link to="/projects/$project/environment-variables" params={{ project }} className="font-medium text-foreground underline-offset-4 hover:underline">
+                {t('nav.env')}
               </Link>
             </span>
           </p>
         </div>
       }
     >
-      Production (<Link to="/projects/$project/deployments/$id" params={{ project, id: production }} className="font-mono text-xs text-foreground hover:underline">{production}</Link>) has none. Add{' '}
-      <code className="font-mono text-xs text-foreground">crons</code> to your project’s config and deploy it to production: each path gets a request on its schedule.
+      <Trans i18nKey="workflow.addCronHint" components={{ deployment: <Link to="/projects/$project/deployments/$id" params={{ project, id: production }} className="font-mono text-xs text-foreground hover:underline" />, code: <code className="font-mono text-xs text-foreground" /> }} values={{ production }} />
     </Empty>
   )
 }
 
 /** Whether runs carry the project's secret: `CRON_SECRET` among production's env vars. */
 function SecretNote({ project }: { project: string }) {
+  const { t } = useTranslation()
   const { data } = useSuspenseQuery(q.env(project))
   const set = data.own.some((v) => v.key === 'CRON_SECRET' && v.targets.includes('production'))
   return (
@@ -356,16 +450,11 @@ function SecretNote({ project }: { project: string }) {
       <KeyRound className={cn('mt-0.5 size-3.5 shrink-0', set && 'text-success')} />
       {set ? (
         <span>
-          <code className="font-mono text-foreground">CRON_SECRET</code> is set for production: each run sends <code className="font-mono text-foreground">Authorization: Bearer &lt;CRON_SECRET&gt;</code>, so your routes
-          can turn others away.
+          <Trans i18nKey="workflow.secretConfigured" components={{ code: <code className="font-mono text-foreground" /> }} values={{ authorization: 'Authorization: Bearer <CRON_SECRET>' }} />
         </span>
       ) : (
         <span>
-          Set <code className="font-mono text-foreground">CRON_SECRET</code> for production and each run sends <code className="font-mono text-foreground">Authorization: Bearer &lt;CRON_SECRET&gt;</code>, so your routes
-          can tell runs from visitors.{' '}
-          <Link to="/projects/$project/environment-variables" params={{ project }} className="font-medium text-foreground underline-offset-4 hover:underline">
-            Environment variables
-          </Link>
+          <Trans i18nKey="workflow.secretNotConfigured" components={{ code: <code className="font-mono text-foreground" />, env: <Link to="/projects/$project/environment-variables" params={{ project }} className="font-medium text-foreground underline-offset-4 hover:underline" /> }} values={{ authorization: 'Authorization: Bearer <CRON_SECRET>', env: t('nav.env') }} />
         </span>
       )}
     </p>
@@ -383,6 +472,7 @@ function SummarySkeleton() {
 }
 
 function Summary({ project, list, now, fast }: { project: string; list: ScheduleList; now: number; fast: boolean }) {
+  const { t, i18n } = useTranslation()
   const { data } = useSuspenseQuery({ ...q.scheduleLast(project), refetchInterval: fast ? PENDING_POLL_MS : 30_000 })
   useSettle(data.runs)
   const local = useLocalTime()
@@ -402,15 +492,15 @@ function Summary({ project, list, now, fast }: { project: string; list: Schedule
   const failedRecent = runs.filter(runFailed).length
   return (
     <Panel className="mb-4 grid grid-cols-2 gap-x-6 gap-y-5 p-5 sm:grid-cols-4">
-      <Stat label="Schedules" value={list.schedules.length} sub={list.disabled ? 'All off' : `${on} on${on < list.schedules.length ? `, ${list.schedules.length - on} off` : ''}`} />
+      <Stat label={t('nav.schedules')} value={list.schedules.length} sub={list.disabled ? t('workflow.allOff') : on < list.schedules.length ? t('workflow.scheduleOnOffCount', { on, off: list.schedules.length - on }) : t('workflow.scheduleOnCount', { on })} />
       <Stat
-        label="Next run"
-        value={<span title={next ? local(next.t) : undefined}>{next ? until(next.t, now).replace(/^in /, '') : '—'}</span>}
-        sub={next ? <ScheduleLabel item={next.s} className="block truncate" /> : 'None runs on its own'}
+        label={t('workflow.nextRun')}
+        value={<span title={next ? local(next.t) : undefined}>{next ? scheduleUntil(next.t, now, t, true) : '—'}</span>}
+        sub={next ? <ScheduleLabel item={next.s} className="block truncate" /> : t('workflow.noneRunsAutomatically')}
       />
       <Stat
-        label="Last run"
-        value={<span title={last ? dateTime(last.time) : undefined}>{last ? ago(last.time, now).replace(/ ago$/, '') : '—'}</span>}
+        label={t('workflow.lastRun')}
+        value={<span title={last ? dateTime(last.time, i18n.language) : undefined}>{last ? ago(last.time, now, i18n.language).replace(/ ago$/, '') : '—'}</span>}
         sub={
           last ? (
             <span className="flex min-w-0 items-center gap-2">
@@ -418,15 +508,15 @@ function Summary({ project, list, now, fast }: { project: string; list: Schedule
               {lastOf && <ScheduleLabel item={lastOf} className="min-w-0 truncate" />}
             </span>
           ) : (
-            'No runs yet'
+            t('workflow.noRunsYet')
           )
         }
       />
       <Stat
-        label="Recent failures"
+        label={t('workflow.recentFailures')}
         tone={failedRecent ? 'error' : undefined}
         value={failedRecent}
-        sub={runs.length ? `In the last ${runs.length} runs below` : 'No runs yet'}
+        sub={runs.length ? t('workflow.recentFailuresHint', { count: runs.length }) : t('workflow.noRunsYet')}
       />
     </Panel>
   )
@@ -455,8 +545,9 @@ function ScheduleRow({
   fast: boolean
   actions: Actions
 }) {
+  const { t } = useTranslation()
   const busy = actions.busy === item.key || actions.busy === '*'
-  const switchWhy = !may ? undefined : disabledAll ? 'Every schedule is off: Enable all turns them back on' : item.on ? `Turn ${item.label} off` : `Turn ${item.label} on`
+  const switchWhy = !may ? undefined : disabledAll ? t('workflow.enableAllSwitchHint') : item.on ? t('workflow.turnScheduleOff', { name: item.label }) : t('workflow.turnScheduleOn', { name: item.label })
   return (
     <li className={cn('relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 border-b px-4 py-4 transition-colors last:border-0 hover:bg-muted/50 md:grid-cols-[auto_minmax(0,1fr)_auto] md:px-5')}>
       <ScheduleMark item={item} className="mt-0.5" />
@@ -477,7 +568,7 @@ function ScheduleRow({
             {item.kind === 'schedule' && ` ${item.path}`}
           </span>
           <span aria-hidden>·</span>
-          <span>{item.description}</span>
+          <span><ScheduleDescription item={item} /></span>
           {item.description !== item.expression && <code className="rounded-md bg-muted px-1.5 py-px font-mono text-2xs text-foreground">{item.expression}</code>}
         </p>
         <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
@@ -487,7 +578,7 @@ function ScheduleRow({
           </Suspense>
           <Link {...logsOf(project, item.key)} className="relative z-10 inline-flex items-center gap-1 font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
             <Logs className="size-3.5" />
-            View logs
+            {t('workflow.viewLogs')}
           </Link>
         </div>
       </div>
@@ -495,32 +586,32 @@ function ScheduleRow({
         {may && (
           <Button variant="outline" size="sm" disabled={busy || running} onClick={() => actions.run(item)}>
             {actions.busy === item.key ? <Loader2 className="animate-spin" /> : <Play />}
-            Run now
+            {t('workflow.runNow')}
           </Button>
         )}
         <span title={switchWhy} className="inline-flex">
-          <Switch checked={item.on} disabled={!may || disabledAll || busy} aria-label={switchWhy ?? (item.on ? 'On' : 'Off')} onCheckedChange={(on) => void actions.turn(item, on)} />
+          <Switch checked={item.on} disabled={!may || disabledAll || busy} aria-label={switchWhy ?? (item.on ? t('workflow.on') : t('workflow.off'))} onCheckedChange={(on) => void actions.turn(item, on)} />
         </span>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`Actions for ${item.label}`}>
+            <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={t('workflow.actionsFor', { name: item.label })}>
               <Ellipsis />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
             <DropdownMenuItem asChild>
               <Link to="/projects/$project/schedules/$schedule" params={{ project, schedule: item.key }}>
-                Runs and details
+                {t('workflow.runsAndDetails')}
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
               <Link {...logsOf(project, item.key)}>
-                View logs <ArrowUpRight className="ml-auto" />
+                {t('workflow.viewLogs')} <ArrowUpRight className="ml-auto" />
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => navigator.clipboard?.writeText(item.key)}>Copy key</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => navigator.clipboard?.writeText(item.path)}>Copy path</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => copyText(item.key, t)}>{t('workflow.copyKey')}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => copyText(item.path, t)}>{t('workflow.copyPath')}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -529,19 +620,20 @@ function ScheduleRow({
 }
 
 function LastRun({ project, item, now, fast }: { project: string; item: ScheduleItem; now: number; fast: boolean }) {
+  const { t, i18n } = useTranslation()
   const { data } = useSuspenseQuery({ ...q.scheduleLast(project), refetchInterval: fast ? PENDING_POLL_MS : 30_000 })
   const runs = data.runs[item.key] ?? []
   const last = runs[runs.length - 1]
-  if (!last) return <span className="text-muted-foreground">No runs yet</span>
+  if (!last) return <span className="text-muted-foreground">{t('workflow.noRunsYet')}</span>
   return (
     <span className="inline-flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
       <span className="inline-flex items-center gap-1.5">
-        <span className="text-muted-foreground">Last</span>
+        <span className="text-muted-foreground">{t('workflow.last')}</span>
         <RunOutcome run={last} />
-        <span className="text-muted-foreground" title={dateTime(last.time)}>
-          {ago(last.time, now)}
+        <span className="text-muted-foreground" title={dateTime(last.time, i18n.language)}>
+          {ago(last.time, now, i18n.language)}
         </span>
-        {last.manual && <Tag className="h-5 px-1.5 text-2xs">Run now</Tag>}
+        {last.manual && <Tag className="h-5 px-1.5 text-2xs">{t('workflow.runNow')}</Tag>}
       </span>
       <RunStrip runs={runs} />
     </span>

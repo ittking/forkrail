@@ -1,3 +1,5 @@
+import { Trans, useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { createContext, use, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '#/lib/react-query'
 import { useRouter, useRouterState } from '@tanstack/react-router'
@@ -113,6 +115,7 @@ function AddressGuard() {
  * own pages, and the public site's (`forkrail.com/docs`), still open.
  */
 function LinkGuard() {
+  const { t } = useTranslation()
   useEffect(() => {
     const here = location.hostname
     const labels = here.split('.')
@@ -130,7 +133,7 @@ function LinkGuard() {
       if (!/^https?:$/.test(url.protocol) || open.has(url.hostname)) return
       e.preventDefault()
       e.stopPropagation()
-      toast('Links to other sites are off in demo mode', { id: 'demo-link', description: 'The addresses here are made up.' })
+      toast(t('account.demoExternalLinksOff'), { id: 'demo-link', description: t('account.demoExternalLinksHint') })
     }
     document.addEventListener('click', onClick, true)
     document.addEventListener('auxclick', onClick, true)
@@ -138,15 +141,16 @@ function LinkGuard() {
       document.removeEventListener('click', onClick, true)
       document.removeEventListener('auxclick', onClick, true)
     }
-  }, [])
+  }, [t])
   return null
 }
 
 /** In the top bar while demo values or blur are on: says which, starts picking, and turns them off. Hidden when the tag is switched off. */
 export function DemoTag() {
+  const { t } = useTranslation()
   const v = useViewMode()
   if (!watched(v) || !v.tag) return null
-  const label = v.mode === 'demo' && v.blur ? 'Demo · Blur' : v.mode === 'demo' ? 'Demo' : 'Blur'
+  const label = v.mode === 'demo' && v.blur ? t('account.demoBlurTag') : v.mode === 'demo' ? t('account.demoTag') : t('account.blur')
   return (
     <span data-blur-ui="" data-capture-ignore="" className="flex h-7 shrink-0 items-center border border-signal-line bg-signal-soft pl-2 text-xs font-medium text-foreground" style={{ borderRadius: 4 }}>
       <EyeOff className="mr-1.5 size-3.5 text-signal-ink" aria-hidden />
@@ -155,20 +159,20 @@ export function DemoTag() {
       {v.blur && (
         <Tooltip>
           <TooltipTrigger asChild>
-            <button type="button" aria-label="Pick what to hide" onClick={startPicking} className="flex h-full items-center px-1.5 text-muted-foreground transition-colors hover:text-foreground">
+            <button type="button" aria-label={t('command.pick')} onClick={startPicking} className="flex h-full items-center px-1.5 text-muted-foreground transition-colors hover:text-foreground">
               <Crosshair className="size-3.5" />
             </button>
           </TooltipTrigger>
-          <TooltipContent>Pick what to hide</TooltipContent>
+          <TooltipContent>{t('command.pick')}</TooltipContent>
         </Tooltip>
       )}
       <Tooltip>
         <TooltipTrigger asChild>
-          <button type="button" aria-label="Turn demo and recording off" onClick={() => toggleWatched(v)} className="flex h-full items-center px-1.5 text-muted-foreground transition-colors hover:text-foreground">
+          <button type="button" aria-label={t('account.disableDemoBlur')} onClick={() => toggleWatched(v)} className="flex h-full items-center px-1.5 text-muted-foreground transition-colors hover:text-foreground">
             <X className="size-3.5" />
           </button>
         </TooltipTrigger>
-        <TooltipContent>Show real names again (H)</TooltipContent>
+        <TooltipContent>{t('account.demoRealNamesShortcut')}</TooltipContent>
       </Tooltip>
     </span>
   )
@@ -188,6 +192,7 @@ function Row({ title, hint, checked, onChange, disabled }: { title: string; hint
 
 /** Account → Demo and recording: demo values, blur, and what holds while either is on. */
 export function DemoAndRecording() {
+  const { t } = useTranslation()
   const v = useViewMode()
   const [busy, setBusy] = useState(false)
   const set = (next: ViewMode) => {
@@ -199,24 +204,24 @@ export function DemoAndRecording() {
     <div className="flex flex-col gap-6">
       <SettingCard
         id="demo-values"
-        title="Demo values"
-        description="Show this dashboard to others without its real names: project names, domains, addresses, people and repositories are swapped for made-up ones that stay the same every time, in the address bar and tab titles too. Requests, latency, errors, spend and analytics stay real."
-        hint="Set for this browser. It stays on through reloads and new tabs until you turn it off here, with the tag in the top bar, or with H."
+        title={t('account.demoValues')}
+        description={t('account.demoDescription')}
+        hint={t('account.demoPersistence')}
       >
-        <Row title="Demo values" hint={on ? 'On: every name on every page is a made-up one.' : 'Off: real names are shown.'} checked={on} onChange={(m) => set({ ...v, mode: m ? 'demo' : 'off' })} disabled={busy} />
+        <Row title={t('account.demoValues')} hint={on ? t('account.demoValuesOn') : t('account.demoValuesOff')} checked={on} onChange={(m) => set({ ...v, mode: m ? 'demo' : 'off' })} disabled={busy} />
         <DemoNames hidden={on || v.blur} />
       </SettingCard>
       <SettingCard
         id="blur"
-        title="Blur"
-        description="Cover real names where they show instead, with anything else you pick. On its own the address bar still shows real addresses; with demo values on too, blur covers the made-up names and your picks."
+        title={t('account.blur')}
+        description={t('account.blurDescription')}
       >
-        <Row title="Blur" hint={v.blur ? 'On: names and your picks are covered.' : 'Off: nothing is covered.'} checked={v.blur} onChange={(b) => set({ ...v, blur: b })} disabled={busy} />
+        <Row title={t('account.blur')} hint={v.blur ? t('account.blurOn') : t('account.blurOff')} checked={v.blur} onChange={(b) => set({ ...v, blur: b })} disabled={busy} />
         {v.blur && <BlurSettings v={v} set={set} busy={busy} />}
       </SettingCard>
-      <SettingCard id="while-on" title="While either is on">
-        <Row title="Allow changes" hint="Off, anything that changes something (a redeploy, a setting) is refused, so a click during a demo can't." checked={v.changes} onChange={(c) => set({ ...v, changes: c })} disabled={busy} />
-        <Row title="Tag in the top bar" hint="Says what's on, starts picking, and turns both off. Switch it off for clean recordings; H still turns both off." checked={v.tag} onChange={(t) => set({ ...v, tag: t })} disabled={busy} />
+      <SettingCard id="while-on" title={t('account.demoWhileActive')}>
+        <Row title={t('account.demoAllowChanges')} hint={t('account.demoAllowChangesHint')} checked={v.changes} onChange={(c) => set({ ...v, changes: c })} disabled={busy} />
+        <Row title={t('account.demoTopBarTag')} hint={t('account.demoTopBarTagHint')} checked={v.tag} onChange={(t) => set({ ...v, tag: t })} disabled={busy} />
       </SettingCard>
     </div>
   )
@@ -230,6 +235,7 @@ function swatch(style: ViewMode['style'], opacity: number): CSSProperties {
 }
 
 function BlurSettings({ v, set, busy }: { v: ViewMode; set: (next: ViewMode) => void; busy: boolean }) {
+  const { t } = useTranslation()
   const picks = usePicks()
   const [opacity, setOpacity] = useState(v.opacity)
   const toggleKind = (k: BlurKind, checked: boolean) => set({ ...v, kinds: checked ? [...v.kinds, k] : v.kinds.filter((x) => x !== k) })
@@ -245,7 +251,7 @@ function BlurSettings({ v, set, busy }: { v: ViewMode; set: (next: ViewMode) => 
   return (
     <div className="flex flex-col gap-5 border-t pt-4">
       <div>
-        <p className="mb-2 text-xs font-medium text-muted-foreground">Style</p>
+        <p className="mb-2 text-xs font-medium text-muted-foreground">{t('account.blurStyle')}</p>
         <div className="flex flex-wrap gap-2">
           {BLUR_STYLES.map((st) => (
             <button
@@ -260,7 +266,7 @@ function BlurSettings({ v, set, busy }: { v: ViewMode; set: (next: ViewMode) => 
               <span data-blur-ui="" className="font-mono text-xs" style={swatch(st.key, opacity)} aria-hidden>
                 my-project
               </span>
-              {st.label}
+              {t(st.labelKey)}
             </button>
           ))}
         </div>
@@ -268,7 +274,7 @@ function BlurSettings({ v, set, busy }: { v: ViewMode; set: (next: ViewMode) => 
       <div>
         <div className="mb-2 flex items-center justify-between gap-3">
           <label htmlFor="blur-opacity" className="text-xs font-medium text-muted-foreground">
-            Opacity
+            {t('account.blurOpacity')}
           </label>
           <span className="font-mono text-xs tabular-nums">{opacity}%</span>
         </div>
@@ -298,46 +304,46 @@ function BlurSettings({ v, set, busy }: { v: ViewMode; set: (next: ViewMode) => 
             ))}
           </div>
         </div>
-        <p className="mt-1.5 text-xs text-muted-foreground">Lighter or stronger colour; what&apos;s under it stays hidden either way.</p>
+        <p className="mt-1.5 text-xs text-muted-foreground">{t('account.blurOpacityHint')}</p>
       </div>
       <div>
-        <p className="mb-2 text-xs font-medium text-muted-foreground">Covered without picking</p>
+        <p className="mb-2 text-xs font-medium text-muted-foreground">{t('account.blurAutomatic')}</p>
         <div className="grid gap-2 sm:grid-cols-2">
           {BLUR_KINDS.map((k) => (
             <label key={k.key} className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-0.5 accent-[var(--signal)]" checked={v.kinds.includes(k.key)} disabled={busy} onChange={(e) => toggleKind(k.key, e.target.checked)} />
               <span>
-                <span className="block">{k.label}</span>
-                <span className="block text-xs text-muted-foreground">{k.hint}</span>
+                <span className="block">{t(k.labelKey)}</span>
+                <span className="block text-xs text-muted-foreground">{t(k.hintKey)}</span>
               </span>
             </label>
           ))}
         </div>
       </div>
       <div>
-        <p className="mb-2 text-xs font-medium text-muted-foreground">Picked</p>
+        <p className="mb-2 text-xs font-medium text-muted-foreground">{t('account.blurPicked')}</p>
         <p className="text-xs text-muted-foreground">
-          On any page, the tag&apos;s <Crosshair className="inline size-3" aria-label="pick" /> button (or ⌘K, &ldquo;Pick&rdquo;) lets you click what to hide; everything like it is hidden too, on every page of that kind.
+          <Trans t={t} i18nKey="account.blurPickHint" values={{ command: t('command.pick') }} components={{ pick: <Crosshair className="inline size-3" aria-hidden /> }} />
         </p>
         {(pages.size > 0 || picks.words.length > 0) && (
           <ul className="mt-2 divide-y border text-sm" style={{ borderRadius: 4 }}>
             {[...pages].map(([route, n]) => (
               <li key={route} className="flex items-center justify-between gap-3 px-3 py-1.5">
                 <span className="min-w-0 truncate">
-                  {n} {n === 1 ? 'pick' : 'picks'} <span className="text-muted-foreground">on {pageName(route)}</span>
+                  {t('account.blurPickCount', { count: n, page: pageName(route, t) })}
                 </span>
                 <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => writePicks({ ...picks, picks: picks.picks.filter((p) => p.route !== route) })}>
-                  Remove
+                  {t('account.remove')}
                 </button>
               </li>
             ))}
             {picks.words.map((w) => (
               <li key={w} className="flex items-center justify-between gap-3 px-3 py-1.5">
                 <span className="min-w-0 truncate">
-                  <span className="font-mono text-xs">{w}</span> <span className="text-muted-foreground">everywhere</span>
+                  <span className="font-mono text-xs">{w}</span> <span className="text-muted-foreground">{t('account.blurEverywhere')}</span>
                 </span>
                 <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => writePicks({ ...picks, words: picks.words.filter((x) => x !== w) })}>
-                  Remove
+                  {t('account.remove')}
                 </button>
               </li>
             ))}
@@ -348,14 +354,66 @@ function BlurSettings({ v, set, busy }: { v: ViewMode; set: (next: ViewMode) => 
   )
 }
 
-/** A route as people would name the page: `/_app/projects/$project/logs` → "a project's Logs". */
-function pageName(route: string): string {
-  if (route === '*') return 'every page (sidebar, menus, dialogs)'
+/** Turn stable route segments into localized labels without exposing real names. */
+const PAGE_LABEL: Readonly<Record<string, string>> = {
+  'account': 'nav.account',
+  'agents': 'nav.agents',
+  'analytics': 'nav.analytics',
+  'backups': 'nav.backups',
+  'blocked': 'account.blurPageBlocked',
+  'cache': 'nav.cache',
+  'caches': 'account.blurPageCaches',
+  'cdn': 'nav.cdn',
+  'databases': 'account.blurPageDatabases',
+  'ddos': 'account.blurPageDdos',
+  'demo': 'nav.demo',
+  'deployments': 'nav.deployments',
+  'domains': 'nav.domains',
+  'edge-config': 'account.blurPageEdgeConfig',
+  'email': 'nav.email',
+  'environment-variables': 'nav.env',
+  'external-apis': 'account.blurPageExternalApis',
+  'files': 'account.blurPageFiles',
+  'firewall': 'nav.firewall',
+  'functions': 'account.blurPageFunctions',
+  'git': 'nav.git',
+  'hosting': 'nav.hosting',
+  'infrastructure': 'nav.infrastructure',
+  'integrations': 'nav.integrations',
+  'logs': 'nav.logs',
+  'members': 'nav.members',
+  'middleware': 'account.blurPageMiddleware',
+  'new': 'account.blurPageNew',
+  'notifications': 'nav.notifications',
+  'observability': 'nav.observability',
+  'overview': 'nav.overview',
+  'projects': 'nav.projects',
+  'queues': 'account.blurPageQueues',
+  'redirects': 'nav.redirects',
+  'requests': 'account.blurPageRequests',
+  'routing': 'nav.routing',
+  'routing-order': 'nav.order',
+  'rules': 'nav.rules',
+  'schedules': 'nav.schedules',
+  'settings': 'nav.settings',
+  'spend': 'nav.spend',
+  'storage': 'nav.storage',
+  'traffic': 'account.blurPageTraffic',
+  'updates': 'nav.updates',
+  'usage': 'nav.usage',
+  'verify': 'account.blurPageVerify',
+  'webhooks': 'nav.webhooks',
+  'workflows': 'nav.workflows',
+}
+
+function pageName(route: string, t: TFunction): string {
+  if (route === '*') return t('account.blurAllPages')
   const parts = route.replace(/^\/_app/, '').split('/').filter(Boolean)
   const project = parts[0] === 'projects' && parts[1] === '$project'
   const rest = parts.slice(project ? 2 : 0).filter((p) => !p.startsWith('$'))
-  const page = rest.length ? rest.map((p) => p.replace(/-/g, ' ')).join(' › ') : project ? 'overview' : 'projects'
-  return `${project ? "a project's " : 'the '}${page[0].toUpperCase()}${page.slice(1)} page`
+  const labels = rest.length ? rest : [project ? 'overview' : 'projects']
+  const page = labels.map((part) => t(PAGE_LABEL[part] ?? 'account.blurUnknownPage')).join(' › ')
+  return t(project ? 'account.blurProjectPage' : 'account.blurDashboardPage', { page })
 }
 
 /* the names demo values use, and the ones chosen here */
@@ -382,7 +440,7 @@ function writeChosen(c: Chosen) {
     : `${NAMES_COOKIE}=; path=/; max-age=0; samesite=lax${secure}`
 }
 
-const KIND_LABEL: Record<BlurKind | 'you' | 'team', string> = { you: 'You', team: 'Team', u: 'Person', p: 'Project', d: 'Domain', g: 'Repository', n: 'Address' }
+const KIND_LABEL: Record<BlurKind | 'you' | 'team', string> = { you: 'account.demoKind_you', team: 'account.demoKind_team', u: 'account.demoKind_u', p: 'account.demoKind_p', d: 'account.demoKind_d', g: 'account.demoKind_g', n: 'account.demoKind_n' }
 
 /**
  * Each real name and what demo values call it, which can be changed here (a
@@ -390,12 +448,13 @@ const KIND_LABEL: Record<BlurKind | 'you' | 'team', string> = { you: 'You', team
  * showing the real ones would defeat them.
  */
 function DemoNames({ hidden }: { hidden: boolean }) {
+  const { t } = useTranslation()
   const client = useQueryClient()
   const { data, isPending } = useQuery({ ...q.demoNames(), enabled: !hidden })
   const [all, setAll] = useState(false)
   const [find, setFind] = useState('')
   const [editing, setEditing] = useState<{ id: string; value: string; error?: string } | null>(null)
-  if (hidden) return <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">Turn demo values and blur off to see, or change, what each real name is shown as.</p>
+  if (hidden) return <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">{t('account.demoNamesHidden')}</p>
   if (isPending || !data) return null
   const names = data.names
   if (!names.length) return null
@@ -406,11 +465,11 @@ function DemoNames({ hidden }: { hidden: boolean }) {
   const save = async (id: string, value: string | null) => {
     const name = value?.trim() ?? ''
     if (value !== null) {
-      if (!name) return setEditing((e) => e && { ...e, error: 'A name, or Reset for the made-up one.' })
-      if (name.length > 60) return setEditing((e) => e && { ...e, error: 'At most 60 characters.' })
+      if (!name) return setEditing((e) => e && { ...e, error: 'account.demoNameRequired' })
+      if (name.length > 60) return setEditing((e) => e && { ...e, error: 'account.demoNameTooLong' })
       const lower = name.toLowerCase()
-      if (names.some((n) => n.real.toLowerCase() === lower)) return setEditing((e) => e && { ...e, error: "That's a real name here: it would show it." })
-      if (names.some((n) => n.id !== id && n.demo.toLowerCase() === lower)) return setEditing((e) => e && { ...e, error: 'Another name is shown as that already.' })
+      if (names.some((n) => n.real.toLowerCase() === lower)) return setEditing((e) => e && { ...e, error: 'account.demoNameIsReal' })
+      if (names.some((n) => n.id !== id && n.demo.toLowerCase() === lower)) return setEditing((e) => e && { ...e, error: 'account.demoNameDuplicate' })
     }
     const chosen = readChosen()
     if (value === null) delete chosen[id]
@@ -423,13 +482,13 @@ function DemoNames({ hidden }: { hidden: boolean }) {
   return (
     <div className="mt-3 border-t pt-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs font-medium text-muted-foreground">What each name is shown as</p>
+        <p className="text-xs font-medium text-muted-foreground">{t('account.demoNamesHeading')}</p>
         <input
           type="search"
           value={find}
           onChange={(e) => setFind(e.target.value)}
-          placeholder="Find a name"
-          aria-label="Find a name"
+          placeholder={t('account.demoFindName')}
+          aria-label={t('account.demoFindName')}
           className="h-7 w-44 border bg-transparent px-2 text-xs outline-none focus:border-signal"
           style={{ borderRadius: 4 }}
         />
@@ -438,16 +497,16 @@ function DemoNames({ hidden }: { hidden: boolean }) {
         <table className="w-full table-fixed">
           <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
             <tr>
-              <th className="w-24 px-3 py-1.5 font-medium">Kind</th>
-              <th className="px-3 py-1.5 font-medium">Real</th>
-              <th className="px-3 py-1.5 font-medium">Shown as</th>
+              <th className="w-24 px-3 py-1.5 font-medium">{t('account.demoNameKind')}</th>
+              <th className="px-3 py-1.5 font-medium">{t('account.demoNameReal')}</th>
+              <th className="px-3 py-1.5 font-medium">{t('account.demoNameShown')}</th>
               <th className="w-32 px-3 py-1.5" />
             </tr>
           </thead>
           <tbody>
             {shown.map((n) => (
               <tr key={n.id} className="border-t align-top">
-                <td className="px-3 py-1.5 text-xs text-muted-foreground">{KIND_LABEL[n.kind]}</td>
+                <td className="px-3 py-1.5 text-xs text-muted-foreground">{t(KIND_LABEL[n.kind])}</td>
                 <td className="truncate px-3 py-1.5 font-mono text-xs" data-demo-real={n.real}>
                   {n.real}
                 </td>
@@ -465,16 +524,16 @@ function DemoNames({ hidden }: { hidden: boolean }) {
                         maxLength={60}
                         onChange={(e) => setEditing({ id: n.id, value: e.target.value })}
                         onKeyDown={(e) => e.key === 'Escape' && setEditing(null)}
-                        aria-label={`What ${n.real} is shown as`}
+                        aria-label={t('account.demoNameInput', { name: n.real })}
                         className="h-6 w-full border bg-transparent px-1.5 outline-none focus:border-signal"
                         style={{ borderRadius: 3 }}
                       />
-                      {editing.error && <span className="mt-1 block font-sans text-error">{editing.error}</span>}
+                      {editing.error && <span className="mt-1 block font-sans text-error">{t(editing.error)}</span>}
                     </form>
                   ) : (
                     <span className="block truncate">
                       {n.demo}
-                      {n.chosen && <span className="ml-1.5 font-sans text-muted-foreground">(yours)</span>}
+                      {n.chosen && <span className="ml-1.5 font-sans text-muted-foreground">{t('account.demoNameCustom')}</span>}
                     </span>
                   )}
                 </td>
@@ -482,20 +541,20 @@ function DemoNames({ hidden }: { hidden: boolean }) {
                   {editing?.id === n.id ? (
                     <>
                       <button type="button" className="text-foreground hover:underline" onClick={() => void save(n.id, editing.value)}>
-                        Save
+                        {t('account.save')}
                       </button>
                       <button type="button" className="ml-2 text-muted-foreground hover:text-foreground" onClick={() => setEditing(null)}>
-                        Cancel
+                        {t('account.cancel')}
                       </button>
                     </>
                   ) : (
                     <>
                       <button type="button" className="text-muted-foreground hover:text-foreground" onClick={() => setEditing({ id: n.id, value: n.demo })}>
-                        Change
+                        {t('account.change')}
                       </button>
                       {n.chosen && (
                         <button type="button" className="ml-2 text-muted-foreground hover:text-foreground" onClick={() => void save(n.id, null)}>
-                          Reset
+                          {t('account.reset')}
                         </button>
                       )}
                     </>
@@ -508,11 +567,11 @@ function DemoNames({ hidden }: { hidden: boolean }) {
       </div>
       {!needle && matching.length > shown.length && (
         <button type="button" onClick={() => setAll(true)} className="mt-2 text-xs text-muted-foreground hover:text-foreground">
-          Show all {matching.length}
+          {t('account.demoShowAll', { count: matching.length })}
         </button>
       )}
-      {needle && !matching.length && <p className="mt-2 text-xs text-muted-foreground">No name has that in it.</p>}
-      <p className="mt-2 text-xs text-muted-foreground">A name you choose is kept in this browser, and a person&apos;s carries to their login.</p>
+      {needle && !matching.length && <p className="mt-2 text-xs text-muted-foreground">{t('account.demoNamesEmpty')}</p>}
+      <p className="mt-2 text-xs text-muted-foreground">{t('account.demoNamesBrowser')}</p>
     </div>
   )
 }

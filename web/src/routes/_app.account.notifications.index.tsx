@@ -1,3 +1,6 @@
+import { Trans, useTranslation } from 'react-i18next'
+import { localizeError } from '#/i18n/errors'
+import { accountHead } from './_app.account'
 import { useState } from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
@@ -13,7 +16,7 @@ import { Switch } from '#/components/ui/switch'
 import { q, sendVerifyEmail, setNotifyChannel } from '#/lib/api'
 import { ago, dateTime, useNow } from '#/lib/format'
 import { type Channel, type NotifyPrefs, type NotifyType, channelOn, cleanEmail, kindsAt } from '#/lib/notify'
-import { INSTALL, onServer } from '#/lib/place'
+import { onServer } from '#/lib/place'
 import { cn } from '#/lib/utils'
 
 /** Which notifications reach you, in the bell and by email, and the address they go to. */
@@ -21,7 +24,7 @@ export const Route = createFileRoute('/_app/account/notifications/')({
   loader: ({ context }) => {
     void context.queryClient.prefetchQuery(q.notifyPrefs())
   },
-  head: () => ({ meta: [{ title: 'Notifications – forkrail' }] }),
+  head: ({ matches }) => accountHead(matches, 'notifications'),
   pendingComponent: () => <SettingsSkeleton />,
   component: NotificationSettings,
 })
@@ -29,13 +32,14 @@ export const Route = createFileRoute('/_app/account/notifications/')({
 type Prefs = NotifyPrefs & { now: number }
 
 function NotificationSettings() {
+  const { t } = useTranslation()
   const { data } = useSuspenseQuery(q.notifyPrefs())
   if (!data.account) {
     return (
       <SettingCard
-        title="Notifications"
-        description="Notifications are kept for each person, and this dashboard is running on your own machine without sign-in, so there's nobody to send them to."
-        hint={`Sign in on the ${INSTALL}'s dashboard to choose yours.`}
+        title={t('nav.notifications')}
+        description={t('account.notificationsLocal')}
+        hint={t(onServer ? 'account.notificationsSignInServer' : 'account.notificationsSignInInstall')}
       />
     )
   }
@@ -49,6 +53,7 @@ function NotificationSettings() {
 
 /** The kinds × Web / Email switches. Each change is saved at once. */
 function KindsCard({ prefs }: { prefs: Prefs }) {
+  const { t, i18n } = useTranslation()
   const client = useQueryClient()
   const [busy, setBusy] = useState<string | null>(null)
   const kinds = kindsAt(onServer).filter((k) => prefs.owner || !k.owners)
@@ -69,7 +74,7 @@ function KindsCard({ prefs }: { prefs: Prefs }) {
       client.setQueryData(key, (old) => (old ? { ...old, ...saved } : old))
     } catch (e) {
       client.setQueryData(key, was)
-      toast.error('Not saved', { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('account.notSaved'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
     } finally {
       setBusy(null)
     }
@@ -77,15 +82,15 @@ function KindsCard({ prefs }: { prefs: Prefs }) {
 
   return (
     <SettingCard
-      title="Notifications"
-      description="Where each kind reaches you: the bell at the top of every page, and email. Changes are saved as you make them."
+      title={t('nav.notifications')}
+      description={t('account.notificationsChannels')}
       hint={
         !prefs.teamEmail ? (
           <EmailOff owner={prefs.owner} />
         ) : prefs.email ? (
-          <>Email goes to {prefs.email}.</>
+          t('account.emailGoesTo', { email: prefs.email })
         ) : (
-          'Email needs a verified address: add yours below.'
+          t('account.emailNeedsVerified')
         )
       }
     >
@@ -93,17 +98,17 @@ function KindsCard({ prefs }: { prefs: Prefs }) {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
-              <th className="px-4 py-2.5 font-medium">Notification</th>
-              <th className="w-14 px-1 py-2.5 text-center font-medium sm:w-20 sm:px-3">Web</th>
-              <th className={cn('w-14 px-1 py-2.5 text-center font-medium sm:w-20 sm:px-3', !prefs.teamEmail && 'opacity-50')}>Email</th>
+              <th className="px-4 py-2.5 font-medium">{t('account.notification')}</th>
+              <th className="w-14 px-1 py-2.5 text-center font-medium sm:w-20 sm:px-3">{t('account.notificationWeb')}</th>
+              <th className={cn('w-14 px-1 py-2.5 text-center font-medium sm:w-20 sm:px-3', !prefs.teamEmail && 'opacity-50')}>{t('nav.email')}</th>
             </tr>
           </thead>
           <tbody>
             {kinds.map((k) => (
               <tr key={k.type} className="border-b last:border-0">
                 <td className="py-3 pr-2 pl-4 sm:pr-4">
-                  <p className="font-medium">{k.label}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{k.what}</p>
+                  <p className="font-medium">{t(`account.notifyLabel_${k.type}`, { defaultValue: k.label })}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{t(`account.notifyHint_${k.type}`, { defaultValue: k.what })}</p>
                 </td>
                 {(['web', 'email'] as const).map((channel) => {
                   const greyed = channel === 'email' && !prefs.teamEmail
@@ -113,7 +118,7 @@ function KindsCard({ prefs }: { prefs: Prefs }) {
                         checked={channelOn(prefs, k.type, channel)}
                         disabled={greyed || busy === `${k.type}:${channel}`}
                         onCheckedChange={(on) => void flip(k.type, channel, on)}
-                        aria-label={`${k.label} by ${channel === 'web' ? 'the bell' : 'email'}`}
+                        aria-label={t(channel === 'web' ? 'account.notificationByBell' : 'account.notificationByEmail', { notification: t(`account.notifyLabel_${k.type}`, { defaultValue: k.label }) })}
                       />
                     </td>
                   )
@@ -123,45 +128,46 @@ function KindsCard({ prefs }: { prefs: Prefs }) {
           </tbody>
         </table>
       </div>
-      {!prefs.owner && <p className="mt-3 text-xs text-muted-foreground">Owners also get certificate renewal failures and attack alerts.</p>}
+      {!prefs.owner && <p className="mt-3 text-xs text-muted-foreground">{t('account.ownersExtraAlerts')}</p>}
     </SettingCard>
   )
 }
 
 function EmailOff({ owner }: { owner: boolean }) {
+  const { t } = useTranslation()
   return owner ? (
-    <>
-      This {INSTALL} sends no email yet: set it up in{' '}
-      <Link to="/settings/email" className="font-medium text-foreground underline-offset-4 hover:underline">
-        Settings → Email
-      </Link>
-      .
-    </>
+    <Trans
+      t={t}
+      i18nKey={onServer ? 'account.emailOffOwnerServer' : 'account.emailOffOwnerInstall'}
+      components={{ settings: <Link to="/settings/email" className="font-medium text-foreground underline-offset-4 hover:underline" /> }}
+    />
   ) : (
-    'An owner sets up email in Settings → Email.'
+    t('account.emailOffMember')
   )
 }
 
 /** Your verified address, and changing it: a link goes to the new one, which counts once you open it signed in. */
 function AddressCard({ prefs }: { prefs: Prefs }) {
+  const { t, i18n } = useTranslation()
   const client = useQueryClient()
   const now = useNow(prefs.now, 60_000)
   const [editing, setEditing] = useState(!prefs.email && !prefs.pending)
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
   const email = cleanEmail(typed)
+  const invalid = !!typed.trim() && !email
   const off = !prefs.teamEmail
 
   const send = async (to: string) => {
     setBusy(true)
     try {
       const r = await sendVerifyEmail({ data: { email: to } })
-      toast.success(`A link went to ${r.email}`, { description: 'Open it while signed in here, within 24 hours.' })
+      toast.success(t('account.emailLinkSent', { email: r.email }), { description: t('account.emailLinkSentHint') })
       setTyped('')
       setEditing(false)
       await client.invalidateQueries({ queryKey: ['notify-prefs'] })
     } catch (e) {
-      toast.error('No email sent', { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('account.emailNotSent'), { description: localizeError((e as Error).message, i18n.language), duration: 15_000 })
     } finally {
       setBusy(false)
     }
@@ -169,8 +175,8 @@ function AddressCard({ prefs }: { prefs: Prefs }) {
 
   return (
     <SettingCard
-      title="Email address"
-      description="Where your email notifications go. A new address counts once you open the link sent to it."
+      title={t('account.emailAddress')}
+      description={t('account.emailAddressHint')}
       hint={off ? <EmailOff owner={prefs.owner} /> : undefined}
     >
       <div className={cn('flex max-w-2xl flex-col gap-3', off && 'opacity-60')}>
@@ -180,17 +186,17 @@ function AddressCard({ prefs }: { prefs: Prefs }) {
             <div className="min-w-0 flex-1">
               <p className="flex min-w-0 items-center gap-2 text-sm font-medium">
                 <span className="truncate">{prefs.email}</span>
-                <Tag tone="success">Verified</Tag>
+                <Tag tone="success">{t('account.emailVerifiedTag')}</Tag>
               </p>
               {prefs.emailVerifiedAt && (
-                <p className="mt-0.5 text-xs text-muted-foreground" title={dateTime(prefs.emailVerifiedAt)}>
-                  Verified {ago(prefs.emailVerifiedAt, now)}
+                <p className="mt-0.5 text-xs text-muted-foreground" title={dateTime(prefs.emailVerifiedAt, i18n.language)}>
+                  {t('account.emailVerifiedAt', { when: ago(prefs.emailVerifiedAt, now, i18n.language) })}
                 </p>
               )}
             </div>
             {!editing && (
               <Button size="sm" variant="outline" disabled={off} onClick={() => setEditing(true)}>
-                Change
+                {t('account.change')}
               </Button>
             )}
           </div>
@@ -200,11 +206,16 @@ function AddressCard({ prefs }: { prefs: Prefs }) {
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-signal-line bg-signal-soft px-4 py-3">
             <Mail className="size-4 shrink-0 text-signal-ink" />
             <p className="min-w-0 flex-1 text-sm">
-              A link went to <span className="font-medium">{prefs.pending.email}</span>. Open it while signed in here, before {dateTime(prefs.pending.expires)}.
+              <Trans
+                t={t}
+                i18nKey="account.emailPendingLink"
+                values={{ email: prefs.pending.email, expiry: dateTime(prefs.pending.expires, i18n.language) }}
+                components={{ address: <span className="font-medium" /> }}
+              />
             </p>
             <Button size="sm" variant="outline" disabled={off || busy} onClick={() => void send(prefs.pending!.email)}>
               {busy && <Loader2 className="animate-spin" />}
-              Send again
+              {t('account.emailResend')}
             </Button>
           </div>
         )}
@@ -220,29 +231,35 @@ function AddressCard({ prefs }: { prefs: Prefs }) {
             <Input
               type="email"
               value={typed}
-              onChange={(e) => setTyped(e.target.value)}
+              onChange={(e) => {
+                e.currentTarget.setCustomValidity('')
+                setTyped(e.target.value)
+              }}
+              onInvalid={(e) => e.currentTarget.setCustomValidity(t('account.emailInvalid'))}
               placeholder="you@example.com"
               className="min-w-0 flex-1 basis-56"
-              aria-label="Email address"
-              aria-invalid={!!typed.trim() && !email}
+              aria-label={t('account.emailAddress')}
+              aria-invalid={invalid}
+              aria-describedby={invalid ? 'notify-email-error' : undefined}
               disabled={off || busy}
               autoComplete="email"
             />
             <Button type="submit" size="sm" disabled={!email || busy || off}>
               {busy && <Loader2 className="animate-spin" />}
-              Send verification email
+              {t('account.emailSendVerification')}
             </Button>
             {(prefs.email || prefs.pending) && (
               <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setEditing(false)}>
-                Cancel
+                {t('account.cancel')}
               </Button>
             )}
+            {invalid && <p id="notify-email-error" className="basis-full text-xs text-error">{t('account.emailInvalid')}</p>}
           </form>
         ) : (
           !prefs.email &&
           prefs.pending && (
             <Button size="sm" variant="ghost" className="self-start" disabled={off} onClick={() => setEditing(true)}>
-              Use another address
+              {t('account.emailUseAnother')}
             </Button>
           )
         )}

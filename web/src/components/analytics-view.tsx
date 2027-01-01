@@ -1,3 +1,6 @@
+import { Trans, useTranslation } from 'react-i18next'
+import { localizeError } from '#/i18n/errors'
+import type { TFunction } from 'i18next'
 import { useMemo, useState, type ReactNode } from 'react'
 import { keepPreviousData, useQuery, useQueryClient, useSuspenseQuery } from '#/lib/react-query'
 import { ArrowDown, ArrowUp, Check, Copy, Filter, FilterX, Globe, Maximize2, Monitor, MoreHorizontal, Search, Smartphone, Tablet, X } from 'lucide-react'
@@ -5,11 +8,10 @@ import { toast } from 'sonner'
 
 import { q, saveAnalytics } from '#/lib/api'
 import type { Framework, ProjectRef } from '#/lib/data/types'
-import { compact, countryName, flag, num, pct } from '#/lib/format'
+import { compactFor, flag, num, pct } from '#/lib/format'
 import { changesProjects, useRole } from '#/lib/roles'
 import { cn } from '#/lib/utils'
 import {
-  DIMENSION_WORDS,
   EVENT_CODE,
   GUIDES,
   MANAGERS,
@@ -30,6 +32,7 @@ import {
   guideFor,
 } from '#/lib/web-analytics'
 import { Lines } from './charts'
+import { countryLabel } from './observability-tabs'
 import { Panel, Tag } from './common'
 import { ChartSkeleton, PanelSkeleton } from './skeletons'
 import { Button } from './ui/button'
@@ -73,8 +76,7 @@ export function AnalyticsView({ ask, nav }: { ask: AnalyticsAsk; nav: AnalyticsN
       <FilterChips ask={ask} nav={nav} />
       {!s.recorded && (
         <Panel className="px-5 py-3.5 text-sm text-muted-foreground">
-          This install's analytics box has no <code className="font-mono text-xs text-foreground">web_events</code> table yet: apply forkrail's{' '}
-          <code className="font-mono text-xs text-foreground">deploy/aws/clickhouse/schema.sql</code> and Vector's route, then page views are kept.
+          <Trans i18nKey="observe.analyticsSchemaMissing" components={{ code: <code className="font-mono text-xs text-foreground" /> }} />
         </Panel>
       )}
       {data.demo ? (
@@ -145,29 +147,30 @@ function Dashboard({
  * Vercel, Enable while it's off or a menu with Disable once it's on.
  */
 export function AnalyticsControls({ ask, nav }: { ask: AnalyticsAsk; nav: AnalyticsNav }) {
+  const { t } = useTranslation()
   const on = useQuery(q.projectNames()).data?.find((p) => p.name === ask.project)?.analytics ?? false
   return (
     <>
       <Select value={ask.env} onValueChange={(v) => nav.setEnv(v as WebEnv)}>
-        <SelectTrigger className="w-36 sm:w-40" aria-label="Environment">
+        <SelectTrigger className="w-36 sm:w-40" aria-label={t('observe.environment')}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent align="end">
           {WEB_ENVS.map((e) => (
             <SelectItem key={e.value} value={e.value}>
-              {e.label}
+              {t(e.value === 'all' ? 'observe.allEnvironments' : `observe.${e.value}`)}
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
       <Select value={ask.range} onValueChange={(v) => nav.setRange(v as WebRange)}>
-        <SelectTrigger className="w-36 sm:w-40" aria-label="Window">
+        <SelectTrigger className="w-36 sm:w-40" aria-label={t('observe.window')}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent align="end">
           {WEB_RANGES.map((r) => (
             <SelectItem key={r.value} value={r.value}>
-              {r.label}
+              {t(`observe.range_${r.value}`)}
             </SelectItem>
           ))}
         </SelectContent>
@@ -179,18 +182,19 @@ export function AnalyticsControls({ ask, nav }: { ask: AnalyticsAsk; nav: Analyt
 
 /** The rows picked as filters, each with its way out. */
 function FilterChips({ ask, nav }: { ask: AnalyticsAsk; nav: AnalyticsNav }) {
+  const { t, i18n } = useTranslation()
   const chips = (Object.entries(ask.filters) as [WebDimension, string][]).filter(([, v]) => v !== undefined)
   if (!chips.length) return null
   return (
     <div className="flex flex-wrap items-center gap-2">
       {chips.map(([d, v]) => (
         <span key={d} className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border border-signal-line bg-signal-soft pr-1 pl-3 text-xs text-signal-ink">
-          <span className="shrink-0 font-medium">{DIMENSION_WORDS[d]}</span>
-          <span className="min-w-0 truncate text-foreground">{label(d, v, true)}</span>
+          <span className="shrink-0 font-medium">{t(`observe.dimension_${d}`)}</span>
+          <span className="min-w-0 truncate text-foreground">{valueLabel(d, v, t, i18n.language, true)}</span>
           <button
             type="button"
             onClick={() => nav.setFilter(d, undefined)}
-            aria-label={`Stop filtering by ${DIMENSION_WORDS[d].toLowerCase()}`}
+            aria-label={t('observe.removeDimensionFilter', { dimension: t(`observe.dimension_${d}`).toLowerCase() })}
             className="flex size-5 shrink-0 items-center justify-center rounded-full hover:bg-signal-ink/15"
           >
             <X className="size-3.5" />
@@ -199,7 +203,7 @@ function FilterChips({ ask, nav }: { ask: AnalyticsAsk; nav: AnalyticsNav }) {
       ))}
       {chips.length > 1 && (
         <button type="button" onClick={nav.clearFilters} className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-          Clear all
+          {t('observe.clearAll')}
         </button>
       )}
     </div>
@@ -208,29 +212,33 @@ function FilterChips({ ask, nav }: { ask: AnalyticsAsk; nav: AnalyticsNav }) {
 
 /** Visitors in the last three minutes, with a lamp while there are any: in the Visitors figure, as on Vercel. */
 function Online({ project, env }: { project: string; env: WebEnv }) {
+  const { t } = useTranslation()
   const { data } = useQuery(q.webOnline(project, env))
   const n = data?.online
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground" title="Visitors in the last 3 minutes">
+    <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground" title={t('observe.onlineVisitors')}>
       <span className="relative flex size-2">
         {!!n && <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" />}
         <span className={cn('relative inline-flex size-2 rounded-full', n ? 'bg-success' : 'bg-baseline')} />
       </span>
       <span className="tnum font-medium text-foreground">{n == null ? '–' : num(n)}</span>
-      <span className="hidden sm:inline">online</span>
+      <span className="hidden sm:inline">{t('observe.online')}</span>
     </span>
   )
 }
 
 /* ── the headline figures and the chart ──────────────────────── */
 
-const METRIC_WORDS: Record<WebMetric, { label: string; about: string }> = {
-  visitors: { label: 'Visitors', about: 'Different people, counted once a day each: no cookies, the count starts again every UTC day.' },
-  views: { label: 'Page views', about: 'Every page a visitor opened, client-side navigations included.' },
-  bounce: { label: 'Bounce rate', about: "The share of a day's visitors who saw one page and no other." },
-}
+const makeMetricWords = (t: TFunction): Record<WebMetric, { label: string; about: string }> => ({
+  visitors: { label: t('observe.visitors'), about: t('observe.visitorCountHint') },
+  views: { label: t('observe.pageViews'), about: t('observe.pageViewsHint') },
+  bounce: { label: t('observe.bounceRate'), about: t('observe.bounceHint') },
+})
 
 function Overview({ stats, metric, setMetric, online }: { stats: WebStats; metric: WebMetric; setMetric: (m: WebMetric) => void; online?: ReactNode }) {
+  const { t, i18n } = useTranslation()
+  const compact = (value: number) => compactFor(value, i18n.language)
+  const metricWords = makeMetricWords(t)
   const values: Record<WebMetric, { value: string; change: number | null }> = {
     visitors: { value: compact(stats.totals.visitors), change: change(stats.totals.visitors, stats.previous.visitors) },
     views: { value: compact(stats.totals.views), change: change(stats.totals.views, stats.previous.views) },
@@ -239,14 +247,14 @@ function Overview({ stats, metric, setMetric, online }: { stats: WebStats; metri
   const format = metric === 'bounce' ? (v: number) => pct(v, 0) : compact
   return (
     <Panel className="min-w-0 overflow-hidden">
-      <div role="tablist" aria-label="Figure" className="grid grid-cols-3 border-b">
-        {(Object.keys(METRIC_WORDS) as WebMetric[]).map((m) => (
+      <div role="tablist" aria-label={t('observe.figure')} className="grid grid-cols-3 border-b">
+        {(Object.keys(metricWords) as WebMetric[]).map((m) => (
           <button
             key={m}
             type="button"
             role="tab"
             aria-selected={m === metric}
-            title={METRIC_WORDS[m].about}
+            title={metricWords[m].about}
             onClick={() => setMetric(m)}
             className={cn(
               'relative min-w-0 border-r px-4 py-4 text-left transition-colors last:border-r-0 hover:bg-muted/50 sm:px-5',
@@ -255,7 +263,7 @@ function Overview({ stats, metric, setMetric, online }: { stats: WebStats; metri
             )}
           >
             <div className="flex min-w-0 items-center justify-between gap-2">
-              <p className={cn('truncate text-xs font-medium', m === metric ? 'text-foreground' : 'text-muted-foreground')}>{METRIC_WORDS[m].label}</p>
+              <p className={cn('truncate text-xs font-medium', m === metric ? 'text-foreground' : 'text-muted-foreground')}>{metricWords[m].label}</p>
               {m === 'visitors' && online}
             </div>
             <div className="mt-2 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
@@ -268,10 +276,10 @@ function Overview({ stats, metric, setMetric, online }: { stats: WebStats; metri
       <div className="px-4 pt-4 pb-3">
         <Lines
           points={stats.series.map((p) => ({ t: p.t, values: [metric === 'bounce' ? (p.bounce ?? 0) : p[metric]] }))}
-          series={[{ key: metric, label: METRIC_WORDS[metric].label, color: 'var(--series)' }]}
+          series={[{ key: metric, label: metricWords[metric].label, color: 'var(--series)' }]}
           bucketMs={stats.bucketMs}
           format={format}
-          label={`${METRIC_WORDS[metric].label} over the window`}
+          label={t('observe.metricOverWindow', { metric: metricWords[metric].label })}
           height={240}
           area
         />
@@ -282,14 +290,15 @@ function Overview({ stats, metric, setMetric, online }: { stats: WebStats; metri
 
 /** The change from the window before: green when it's better, whichever way that is. */
 function Change({ value, lowerIsBetter }: { value: number | null; lowerIsBetter?: boolean }) {
-  if (value == null) return <span className="text-xs text-subtle" title="Nothing in the window before to compare with" />
+  const { t } = useTranslation()
+  if (value == null) return <span className="text-xs text-subtle" title={t('observe.noPriorWindow')} />
   const up = value > 0
   const good = Math.abs(value) < 0.5 ? null : up !== !!lowerIsBetter
   const Icon = up ? ArrowUp : ArrowDown
   return (
     <span
       className={cn('tnum inline-flex items-center gap-0.5 text-xs font-medium', good === null ? 'text-muted-foreground' : good ? 'text-success' : 'text-error')}
-      title="Against the window as long just before"
+      title={t('observe.vsPriorWindow')}
     >
       {Math.abs(value) >= 0.5 && <Icon className="size-3" />}
       {Math.abs(value) < 0.5 ? '0%' : `${Math.abs(value) >= 100 ? Math.round(Math.abs(value)) : Math.abs(value).toFixed(1)}%`}
@@ -299,27 +308,27 @@ function Change({ value, lowerIsBetter }: { value: number | null; lowerIsBetter?
 
 /* ── lists ───────────────────────────────────────────────────── */
 
-const TAB_WORDS: Partial<Record<WebDimension, string>> = {
-  path: 'Pages',
-  route: 'Routes',
-  host: 'Hostnames',
-  referrer: 'Referrers',
+const makeTabWords = (t: TFunction): Partial<Record<WebDimension, string>> => ({
+  path: t('observe.pages'),
+  route: t('observe.routes'),
+  host: t('observe.hostnames'),
+  referrer: t('observe.referrers'),
   utm_source: 'UTM',
-  country: 'Countries',
-  device: 'Devices',
-  browser: 'Browsers',
-  os: 'Operating systems',
-  flag: 'Flags',
-}
+  country: t('observe.countries'),
+  device: t('observe.devices'),
+  browser: t('observe.browsers'),
+  os: t('observe.operatingSystems'),
+  flag: t('observe.flags'),
+})
 
 const UTM: WebDimension[] = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content']
 
 /** What a list says when it's empty, by why it would be. */
-const EMPTY: Partial<Record<WebDimension, string>> = {
-  route: "No routes: the Next.js component sends each page's route (/blog/[slug]), and so does <Analytics route={…} /> anywhere else.",
-  referrer: 'Every visitor came direct, or from this site itself.',
-  flag: 'No flags: they come with events whose options name them.',
-}
+const makeEmptyMessages = (t: TFunction): Partial<Record<WebDimension, string>> => ({
+  route: t('observe.noAnalyticsRoutes'),
+  referrer: t('observe.allDirect'),
+  flag: t('observe.noAnalyticsFlags'),
+})
 
 function ListCard({
   stats,
@@ -334,6 +343,8 @@ function ListCard({
   setFilter: AnalyticsNav['setFilter']
   tabs: WebDimension[]
 }) {
+  const { t } = useTranslation()
+  const tabWords = makeTabWords(t)
   // UTM's five are one tab, with a choice of which.
   const top = tabs.filter((d) => !UTM.includes(d) || d === 'utm_source')
   const [tab, setTab] = useState<WebDimension>(tabs[0])
@@ -358,25 +369,25 @@ function ListCard({
                 top.length === 1 && 'pointer-events-none bg-transparent px-2',
               )}
             >
-              {TAB_WORDS[d] ?? DIMENSION_WORDS[d]}
+              {tabWords[d] ?? t(`observe.dimension_${d}`)}
             </button>
           ))}
           {tab === 'utm_source' && (
             <Select value={utm} onValueChange={(v) => setUtm(v as WebDimension)}>
-              <SelectTrigger size="sm" className="ml-1 h-7 w-32 text-xs" aria-label="UTM parameter">
+              <SelectTrigger size="sm" className="ml-1 h-7 w-32 text-xs" aria-label={t('observe.utmParameter')}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {UTM.map((d) => (
                   <SelectItem key={d} value={d}>
-                    {DIMENSION_WORDS[d].replace('UTM ', '')}
+                    {t(`observe.utm_${d.slice(4)}`)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           )}
         </div>
-        <span className="pr-2 text-xs text-muted-foreground">{by === 'views' ? 'Page views' : 'Visitors'}</span>
+        <span className="pr-2 text-xs text-muted-foreground">{by === 'views' ? t('observe.pageViews') : t('observe.visitors')}</span>
       </div>
       <Rows dim={shown} rows={rows.slice(0, PANEL_ROWS)} all={rows} by={by} total={stats.totals[by]} filters={filters} setFilter={setFilter} />
     </Panel>
@@ -384,36 +395,38 @@ function ListCard({
 }
 
 function EventsCard({ stats, filters, setFilter }: { stats: WebStats; filters: WebFilters; setFilter: AnalyticsNav['setFilter'] }) {
+  const { t, i18n } = useTranslation()
+  const compact = (value: number) => compactFor(value, i18n.language)
   const rows = stats.lists.event
   const [how, setHow] = useState(false)
   return (
     <Panel className="min-w-0">
       <div className="flex min-h-12 items-center justify-between gap-3 border-b px-5 py-1.5">
-        <h2 className="text-sm font-medium">Events</h2>
+        <h2 className="text-sm font-medium">{t('observe.events')}</h2>
         <span className="flex gap-6 text-xs text-muted-foreground">
-          <span className="w-14 text-right">Visitors</span>
-          <span className="w-14 text-right">Total</span>
+          <span className="w-14 text-right">{t('observe.visitors')}</span>
+          <span className="w-14 text-right">{t('observe.total')}</span>
         </span>
       </div>
       {rows.length ? (
         <Rows dim="event" rows={rows.slice(0, PANEL_ROWS)} all={rows} by="visitors" total={stats.totals.visitors} filters={filters} setFilter={setFilter} second />
       ) : (
         <div className="flex flex-col items-start gap-2 px-5 py-6 text-sm text-muted-foreground">
-          <p>No custom events in this window.</p>
+          <p>{t('observe.noAnalyticsEvents')}</p>
           <button type="button" className="text-xs font-medium text-foreground underline-offset-4 hover:underline" onClick={() => setHow((v) => !v)}>
-            {how ? 'Hide how' : 'How to send one'}
+            {how ? t('observe.hideInstructions') : t('observe.showInstructions')}
           </button>
           {how && (
             <div className="grid w-full gap-2">
-              <CodeBlock code={EVENT_CODE} label="In the browser" />
-              <CodeBlock code={SERVER_EVENT_CODE} label="In a function" />
+              <CodeBlock code={EVENT_CODE} label={t('observe.inBrowser')} />
+              <CodeBlock code={SERVER_EVENT_CODE} label={t('observe.inFunction')} />
             </div>
           )}
         </div>
       )}
       {filters.event && (
         <div className="border-t">
-          <p className="px-5 pt-3 pb-1 text-xs font-medium text-muted-foreground">Properties of {filters.event}</p>
+          <p className="px-5 pt-3 pb-1 text-xs font-medium text-muted-foreground">{t('observe.eventProperties', { event: filters.event })}</p>
           {stats.properties.length ? (
             <ul className="px-2 pb-2">
               {stats.properties.map((p) => (
@@ -427,7 +440,7 @@ function EventsCard({ stats, filters, setFilter }: { stats: WebStats; filters: W
               ))}
             </ul>
           ) : (
-            <p className="px-5 pb-4 text-sm text-muted-foreground">This event was sent without properties.</p>
+            <p className="px-5 pb-4 text-sm text-muted-foreground">{t('observe.noEventProperties')}</p>
           )}
         </div>
       )}
@@ -460,8 +473,10 @@ function Rows({
   /** Events: visitors, then how many times it was sent. */
   second?: boolean
 }) {
+  const { t } = useTranslation()
+  const emptyMessages = makeEmptyMessages(t)
   const [open, setOpen] = useState(false)
-  if (!rows.length) return <p className="px-5 py-6 text-sm text-muted-foreground">{EMPTY[dim] ?? 'Nothing in this window.'}</p>
+  if (!rows.length) return <p className="px-5 py-6 text-sm text-muted-foreground">{emptyMessages[dim] ?? t('observe.noAnalyticsData')}</p>
   return (
     <>
       <RowList dim={dim} rows={rows} max={Math.max(1, ...all.map((r) => r[by]))} by={by} total={total} filters={filters} setFilter={setFilter} second={second} />
@@ -469,7 +484,7 @@ function Rows({
         <div className="border-t px-3 py-2">
           <Button variant="ghost" size="sm" className="w-full text-muted-foreground" onClick={() => setOpen(true)}>
             <Maximize2 />
-            View all {all.length >= 100 ? 'top 100' : all.length}
+            {t('observe.viewAll')} {all.length >= 100 ? t('observe.topHundred') : all.length}
           </Button>
         </div>
       )}
@@ -499,6 +514,8 @@ function RowList({
   second?: boolean
   onPick?: () => void
 }) {
+  const { t, i18n } = useTranslation()
+  const compact = (value: number) => compactFor(value, i18n.language)
   return (
     <ul className="flex flex-col gap-0.5 p-2">
       {rows.map((r) => {
@@ -523,14 +540,14 @@ function RowList({
               onClick={pick}
               title={
                 active
-                  ? `Stop filtering by this ${DIMENSION_WORDS[dim].toLowerCase()}`
-                  : `Filter by this ${DIMENSION_WORDS[dim].toLowerCase()} (${share < 0.1 ? '<0.1' : share.toFixed(1)}% of ${by === 'views' ? 'page views' : 'visitors'})`
+                  ? t('observe.removeRowFilter', { dimension: t(`observe.dimension_${dim}`).toLowerCase() })
+                  : t('observe.filterShare', { dimension: t(`observe.dimension_${dim}`).toLowerCase(), share: share < 0.1 ? '<0.1' : share.toFixed(1), metric: t(by === 'views' ? 'observe.pageViews' : 'observe.visitors').toLowerCase() })
               }
               className="relative flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg px-3 text-left outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
-              <span className="min-w-0 flex-1 truncate text-foreground">{label(dim, r.key)}</span>
+              <span className="min-w-0 flex-1 truncate text-foreground">{valueLabel(dim, r.key, t, i18n.language)}</span>
             </button>
-            <FilterButton what={DIMENSION_WORDS[dim].toLowerCase()} active={active} onClick={pick} />
+            <FilterButton what={t(`observe.dimension_${dim}`).toLowerCase()} active={active} onClick={pick} />
             <CopyButton text={r.key} />
             {second && <span className="tnum relative w-14 shrink-0 text-right text-muted-foreground">{compact(r.visitors)}</span>}
             <span className="tnum relative w-16 shrink-0 pr-3 text-right font-medium text-foreground">{compact(second ? r.views : r[by])}</span>
@@ -563,24 +580,26 @@ function AllRows({
   setFilter: AnalyticsNav['setFilter']
   second?: boolean
 }) {
+  const { t, i18n } = useTranslation()
+  const tabWords = makeTabWords(t)
   const [find, setFind] = useState('')
   const shown = useMemo(() => {
     const f = find.trim().toLowerCase()
-    return f ? rows.filter((r) => r.key.toLowerCase().includes(f) || (dim === 'country' && countryName(r.key).toLowerCase().includes(f))) : rows
-  }, [rows, find, dim])
-  const title = dim === 'event' ? 'Events' : (TAB_WORDS[dim] ?? DIMENSION_WORDS[dim])
+    return f ? rows.filter((r) => r.key.toLowerCase().includes(f) || (dim === 'country' && countryLabel(r.key, i18n.language).toLowerCase().includes(f))) : rows
+  }, [rows, find, dim, i18n.language])
+  const title = dim === 'event' ? t('observe.events') : (tabWords[dim] ?? t(`observe.dimension_${dim}`))
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[85vh] flex-col gap-3 sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
-            {rows.length >= 100 ? 'The top 100' : `All ${rows.length}`}, by {by === 'views' ? 'page views' : 'visitors'}. Pick one to filter the page by it.
+            {t(rows.length >= 100 ? 'observe.topRowsHint' : 'observe.allRowsHint', { count: rows.length, metric: t(by === 'views' ? 'observe.pageViews' : 'observe.visitors').toLowerCase() })}
           </DialogDescription>
         </DialogHeader>
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find…" className="pl-9" aria-label="Find a row" />
+          <Input value={find} onChange={(e) => setFind(e.target.value)} placeholder={t('nav.find')} className="pl-9" aria-label={t('observe.findRow')} />
         </div>
         <div className="scroll-thin -mx-2 min-h-0 flex-1 overflow-y-auto">
           {shown.length ? (
@@ -596,7 +615,7 @@ function AllRows({
               onPick={() => onOpenChange(false)}
             />
           ) : (
-            <p className="px-4 py-6 text-sm text-muted-foreground">Nothing matches.</p>
+            <p className="px-4 py-6 text-sm text-muted-foreground">{t('observe.nothingMatchesPeriod')}</p>
           )}
         </div>
       </DialogContent>
@@ -606,12 +625,13 @@ function AllRows({
 
 /** Filter the page by a row, beside its copy button: the row itself does it too, but nothing showed that. */
 function FilterButton({ what, active, onClick }: { what: string; active: boolean; onClick: () => void }) {
+  const { t } = useTranslation()
   const Icon = active ? FilterX : Filter
   return (
     <button
       type="button"
-      aria-label={active ? `Stop filtering by this ${what}` : `Filter by this ${what}`}
-      title={active ? 'Stop filtering' : 'Filter'}
+      aria-label={active ? t('observe.removeRowFilter', { dimension: what }) : t('observe.filterByRow', { dimension: what })}
+      title={active ? t('observe.stopFiltering') : t('observe.filter')}
       aria-pressed={active}
       onClick={onClick}
       className={cn(
@@ -625,12 +645,13 @@ function FilterButton({ what, active, onClick }: { what: string; active: boolean
 }
 
 function CopyButton({ text }: { text: string }) {
+  const { t } = useTranslation()
   const [done, setDone] = useState(false)
   return (
     <button
       type="button"
-      aria-label={`Copy ${text}`}
-      title="Copy"
+      aria-label={t('common.copy', { text })}
+      title={t('observe.copy')}
       onClick={() => {
         void navigator.clipboard?.writeText(text).then(() => {
           setDone(true)
@@ -650,13 +671,13 @@ function CopyButton({ text }: { text: string }) {
 const DEVICE_ICON: Record<string, typeof Monitor> = { Desktop: Monitor, Mobile: Smartphone, Tablet }
 
 /** A row's value as the page shows it: a flag and a name for a country, a path in mono... */
-function label(dim: WebDimension, key: string, plain = false): ReactNode {
+function valueLabel(dim: WebDimension, key: string, t: TFunction, language: string, plain = false): ReactNode {
   switch (dim) {
     case 'country':
       return (
         <span className="inline-flex min-w-0 items-center gap-2">
           <span aria-hidden>{flag(key)}</span>
-          <span className="truncate">{countryName(key)}</span>
+          <span className="truncate">{countryLabel(key, language)}</span>
         </span>
       )
     case 'path':
@@ -674,12 +695,13 @@ function label(dim: WebDimension, key: string, plain = false): ReactNode {
       )
     case 'device': {
       const Icon = DEVICE_ICON[key]
+      const device = key === 'Desktop' || key === 'Mobile' || key === 'Tablet' ? t(`observe.device_${key}`) : key
       return plain || !Icon ? (
-        key
+        device
       ) : (
         <span className="inline-flex items-center gap-2">
           <Icon className="size-3.5 shrink-0 text-muted-foreground" />
-          {key}
+          {device}
         </span>
       )
     }
@@ -702,16 +724,17 @@ function label(dim: WebDimension, key: string, plain = false): ReactNode {
 
 /** Data from before it was switched off: the page shows it, and says nothing new comes in. */
 function OffNotice() {
+  const { t } = useTranslation()
   return (
     <Panel className="px-5 py-3.5 text-sm text-muted-foreground">
-      <span className="font-medium text-foreground">Web Analytics is off.</span> What's here came in while it was on. Pages that load the script get an empty one until
-      it's enabled again, at the top right.
+      <span className="font-medium text-foreground">{t('observe.analyticsOffPeriod')}</span> {t('observe.analyticsOffHint')}
     </Panel>
   )
 }
 
 /** Switch a project's Web Analytics on or off. The routers apply it within seconds: no redeploy, though pages need the script to count. */
 function useAnalyticsToggle(project: string) {
+  const { t, i18n } = useTranslation()
   const client = useQueryClient()
   const may = changesProjects(useRole())
   const [busy, setBusy] = useState(false)
@@ -720,20 +743,20 @@ function useAnalyticsToggle(project: string) {
     try {
       const r = await saveAnalytics({ data: { project, enabled } })
       if (!r.ok) {
-        toast.error(enabled ? "Web Analytics wasn't enabled" : "Web Analytics wasn't disabled", { description: r.error, duration: 15_000 })
+        toast.error(enabled ? t('observe.analyticsEnableFailed') : t('observe.analyticsDisableFailed'), { description: localizeError(r.error, i18n.language), duration: 15_000 })
         return
       }
       client.setQueryData(q.projectNames().queryKey, (old: ProjectRef[] | undefined) => old?.map((p) => (p.name === project ? { ...p, analytics: enabled } : p)))
       client.setQueryData(q.settings(project).queryKey, (old) => (old ? { ...old, analytics: enabled } : old))
       void client.invalidateQueries({ queryKey: ['web', project] })
       void client.invalidateQueries({ queryKey: ['project-names'] })
-      toast.success(enabled ? 'Web Analytics is on' : 'Web Analytics is off', {
+      toast.success(enabled ? t('observe.analyticsOn') : t('observe.analyticsOff'), {
         description: enabled
-          ? 'The routers count page views within seconds, from pages that load the script.'
-          : 'The routers stop counting within seconds. What was counted stays.',
+          ? t('observe.analyticsStartHint')
+          : t('observe.analyticsStopHint'),
       })
     } catch (e) {
-      toast.error("Web Analytics didn't change", { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('observe.analyticsChangeFailed'), { description: localizeError(e instanceof Error ? e.message : String(e), i18n.language), duration: 15_000 })
     } finally {
       setBusy(false)
     }
@@ -743,25 +766,26 @@ function useAnalyticsToggle(project: string) {
 
 /** Enable while it's off; once it's on, a menu with Disable. Nothing for those who can't change the project. */
 function AnalyticsToggle({ project, on }: { project: string; on: boolean }) {
+  const { t } = useTranslation()
   const { may, busy, flip } = useAnalyticsToggle(project)
   if (!may) return null
   if (!on) {
     return (
       <Button disabled={busy} onClick={() => flip(true)}>
-        {busy ? 'Enabling…' : 'Enable'}
+        {busy ? t('observe.enabling') : t('observe.enable')}
       </Button>
     )
   }
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon" disabled={busy} aria-label="Web Analytics options">
+        <Button variant="outline" size="icon" disabled={busy} aria-label={t('observe.analyticsOptions')}>
           <MoreHorizontal />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem variant="destructive" onSelect={() => void flip(false)}>
-          Disable Web Analytics
+          {t('observe.disableAnalytics')}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -778,35 +802,42 @@ const noop = () => {}
  * Enabling it is the header's (AnalyticsControls), as on Vercel.
  */
 function SetUp({ framework, on }: { framework?: Framework; on: boolean }) {
+  const { t } = useTranslation()
   const [key, setKey] = useState(() => guideFor(framework))
   const [manager, setManager] = useState<Manager>('npm')
   const guide = GUIDES.find((g) => g.key === key) ?? GUIDES[GUIDES.length - 1]
+  const location = guide.where === 'in <body>' ? t('observe.guideBody')
+    : guide.where === 'after <Component />' ? t('observe.guideComponent')
+    : guide.where === 'in the template' ? t('observe.guideTemplate')
+    : guide.where === 'in <head>' ? t('observe.guideHead')
+    : guide.where
+  const file = guide.key === 'html' ? t('observe.guideEachPage') : guide.file
   return (
     <Panel className="min-w-0 overflow-hidden border-signal-line">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-signal-line bg-signal-soft px-4 py-3 sm:px-5">
-        <h2 className="text-sm font-semibold text-foreground">Set up Web Analytics</h2>
-        <p className="text-sm text-muted-foreground">{on ? 'This goes away once the first page view comes in.' : 'No cookies, and nothing goes to anyone else.'}</p>
+        <h2 className="text-sm font-semibold text-foreground">{t('observe.setupAnalytics')}</h2>
+        <p className="text-sm text-muted-foreground">{on ? t('observe.setupAutoHide') : t('observe.analyticsPrivacy')}</p>
         {on ? (
           <span className="inline-flex items-center gap-2 text-sm font-medium text-signal-ink sm:ml-auto">
             <span className="relative flex size-2">
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-signal opacity-60" />
               <span className="relative inline-flex size-2 rounded-full bg-signal" />
             </span>
-            Waiting for the first page view…
+            {t('observe.waitingForFirstView')}
           </span>
         ) : (
-          <span className="text-sm font-medium text-signal-ink sm:ml-auto">Off: Enable it at the top right. Counting starts at once.</span>
+          <span className="text-sm font-medium text-signal-ink sm:ml-auto">{t('observe.analyticsOffSetup')}</span>
         )}
       </div>
       {/* The lines between the steps are the gap, on the border colour. In a narrow row the code wraps rather than hides. */}
       <ol className="grid gap-px bg-border md:grid-cols-[minmax(0,1fr)_minmax(0,1.65fr)_minmax(0,0.9fr)]">
         <Step
           n={1}
-          title="Install"
+          title={t('observe.install')}
           aside={
             guide.package && (
               <Select value={manager} onValueChange={(v) => setManager(v as Manager)}>
-                <SelectTrigger size="sm" className="w-[4.75rem] text-xs" aria-label="Package manager">
+                <SelectTrigger size="sm" className="w-[4.75rem] text-xs" aria-label={t('observe.packageManager')}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -824,40 +855,36 @@ function SetUp({ framework, on }: { framework?: Framework; on: boolean }) {
             <>
               <Command code={MANAGERS.find((m) => m.value === manager)!.install} />
               <p className="text-xs text-muted-foreground">
-                Already on{' '}
-                <code className="font-mono">
-                  <Breakable code={VERCEL_PACKAGE} />
-                </code>
-                ? It works as is.
+                <Trans i18nKey="observe.existingPackage" components={{ package: <code className="font-mono"><Breakable code={VERCEL_PACKAGE} /></code> }} />
               </p>
             </>
           ) : (
-            <p className="text-sm text-muted-foreground">Nothing to install: the script tag is enough.</p>
+            <p className="text-sm text-muted-foreground">{t('observe.noInstallNeeded')}</p>
           )}
         </Step>
         <Step
           n={2}
-          title="Add it"
+          title={t('observe.addAnalytics')}
           aside={
             <Select value={key} onValueChange={setKey}>
-              <SelectTrigger size="sm" className="w-44 text-xs" aria-label="Framework">
+              <SelectTrigger size="sm" className="w-44 text-xs" aria-label={t('observe.framework')}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent align="end">
                 {GUIDES.map((g) => (
                   <SelectItem key={g.key} value={g.key}>
-                    {g.label}
+                    {g.key === 'html' ? t('observe.otherScriptTag') : g.label}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           }
         >
-          <Snippet code={guide.code} label={guide.where ? `${guide.file}, ${guide.where}` : guide.file} />
+          <Snippet code={guide.code} label={location ? t('observe.guideLocation', { file, where: location }) : file} />
         </Step>
-        <Step n={3} title="Deploy">
+        <Step n={3} title={t('observe.deploy')}>
           <Command code="forkrail deploy --prod" />
-          <p className="text-xs text-muted-foreground">Views show here seconds after the first visit.</p>
+          <p className="text-xs text-muted-foreground">{t('observe.viewsAfterFirstVisit')}</p>
         </Step>
       </ol>
     </Panel>
@@ -880,12 +907,13 @@ function Step({ n, title, aside, children }: { n: number; title: string; aside?:
 
 /** Copy text, with a tick for a moment after. */
 function CopyIcon({ text, label: what }: { text: string; label: string }) {
+  const { t } = useTranslation()
   const [done, setDone] = useState(false)
   return (
     <button
       type="button"
-      aria-label={`Copy ${what}`}
-      title="Copy"
+      aria-label={t('common.copy', { text: what })}
+      title={t('observe.copy')}
       onClick={() => {
         void navigator.clipboard?.writeText(text).then(() => {
           setDone(true)
@@ -936,11 +964,12 @@ function Command({ code }: { code: string }) {
 
 /** A few lines of code under the file they go in, copied whole from the caption's button. */
 function Snippet({ code, label: caption }: { code: string; label: string }) {
+  const { t } = useTranslation()
   return (
     <div className="min-w-0 overflow-hidden rounded-lg border bg-muted/40">
       <div className="flex h-8 items-center gap-2 border-b pr-1 pl-3">
         <p className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">{caption}</p>
-        <CopyIcon text={code} label="the code" />
+        <CopyIcon text={code} label={t('observe.theCode')} />
       </div>
       <pre className={cn('px-3 py-2.5 font-mono leading-relaxed text-foreground', CODE_TEXT)}>
         <Breakable code={code} />
@@ -951,13 +980,14 @@ function Snippet({ code, label: caption }: { code: string; label: string }) {
 
 /** The page as it will look, with made-up figures, faded and out of reach until real ones come in. */
 function Example({ stats, metric }: { stats: WebStats; metric: WebMetric }) {
+  const { t } = useTranslation()
   return (
-    <section aria-label="Example" className="flex min-w-0 flex-col gap-3">
+    <section aria-label={t('observe.example')} className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
         <Tag tone="signal" className="h-6">
-          Example
+          {t('observe.example')}
         </Tag>
-        <span className="text-muted-foreground">This is the page once page views come in. The figures below are made up.</span>
+        <span className="text-muted-foreground">{t('observe.exampleAnalyticsHint')}</span>
       </div>
       <div inert aria-hidden className="flex min-w-0 flex-col gap-4 opacity-70 select-none [mask-image:linear-gradient(to_bottom,#000_62%,transparent_98%)]">
         <Dashboard stats={stats} metric={metric} filters={{}} setMetric={noop} setFilter={noop} />
@@ -967,6 +997,7 @@ function Example({ stats, metric }: { stats: WebStats; metric: WebMetric }) {
 }
 
 export function CodeBlock({ code, label: caption }: { code: string; label?: string }) {
+  const { t } = useTranslation()
   const [done, setDone] = useState(false)
   return (
     <div className="group relative min-w-0 overflow-hidden rounded-lg border bg-muted/40">
@@ -974,8 +1005,8 @@ export function CodeBlock({ code, label: caption }: { code: string; label?: stri
       <pre className="scroll-thin overflow-x-auto p-3 pr-11 font-mono text-xs leading-relaxed text-foreground">{code}</pre>
       <button
         type="button"
-        aria-label="Copy"
-        title="Copy"
+        aria-label={t('observe.copy')}
+        title={t('observe.copy')}
         onClick={() => {
           void navigator.clipboard?.writeText(code).then(() => {
             setDone(true)

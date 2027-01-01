@@ -6,6 +6,9 @@
  */
 
 import { useEffect, useState, type ReactNode } from 'react'
+import type { TFunction } from 'i18next'
+import { useTranslation } from 'react-i18next'
+import { localizeError } from '#/i18n/errors'
 import { useQuery, useQueryClient } from '#/lib/react-query'
 import { Activity, BarChart3, Ellipsis, Loader2, Plus } from 'lucide-react'
 import { toast } from 'sonner'
@@ -26,8 +29,8 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { Skeleton } from '#/components/ui/skeleton'
 import { Switch } from '#/components/ui/switch'
 import { Textarea } from '#/components/ui/textarea'
-import { ago, bytes, compact, dateTime, useNow } from '#/lib/format'
-import { changesProjects, membersOnly, useRole } from '#/lib/roles'
+import { ago, bytes, compactFor, dateTime, useNow } from '#/lib/format'
+import { changesProjects, useRole } from '#/lib/roles'
 import { cn } from '#/lib/utils'
 import { askDrains, q } from '#/lib/api'
 import { say } from '#/lib/place'
@@ -37,21 +40,19 @@ import {
   MAX_DRAINS,
   MAX_NAME,
   SOURCES,
-  STATE_WORDS,
   TYPES,
   type Drain,
   type DrainFormat,
   type DrainList,
+  type Deliveries,
   type DrainState,
   type DrainType,
   type Environment,
   type Source,
   type Tested,
-  failureWords,
   headersOf,
   originOf,
   stateOf,
-  testWords,
   urlProblem,
 } from '#/lib/drains'
 
@@ -59,7 +60,6 @@ type Listed = DrainList['drains'][number]
 
 const STATE_TONE: Record<DrainState, 'success' | 'error' | 'plain'> = { active: 'success', failing: 'error', paused: 'plain', waiting: 'plain' }
 const TYPE_ICON: Record<DrainType, typeof Activity> = { log: Activity, analytics: BarChart3 }
-const typeLabel = (t: DrainType) => TYPES.find((x) => x.value === t)!.label
 
 /** The URL as a row shows it: no query string, which often holds a key. */
 function shortUrl(url: string) {
@@ -92,6 +92,7 @@ function useTests(project: string) {
 }
 
 export function DrainsCard({ project }: { project: string }) {
+  const { t, i18n } = useTranslation()
   const client = useQueryClient()
   const role = useRole()
   const may = changesProjects(role)
@@ -110,34 +111,34 @@ export function DrainsCard({ project }: { project: string }) {
     try {
       await askDrains({ op: 'update', project, id: d.id, paused })
       await refresh()
-      toast.success(paused ? `${d.name} is paused` : `${d.name} is sending again`)
+      toast.success(paused ? t('workflow.drainPaused', { name: d.name }) : t('workflow.drainResumed', { name: d.name }))
     } catch (e) {
-      toast.error(paused ? `${d.name} wasn't paused` : `${d.name} wasn't started again`, { description: (e as Error).message, duration: 15_000 })
+      toast.error(paused ? t('workflow.drainPauseFailed', { name: d.name }) : t('workflow.drainResumeFailed', { name: d.name }), { description: localizeError(e instanceof Error ? e.message : String(e), i18n.language), duration: 15_000 })
     }
   }
   const remove = async (d: Listed) => {
     try {
       await askDrains({ op: 'delete', project, id: d.id })
       await refresh()
-      toast.success(`${d.name} is deleted`)
+      toast.success(t('workflow.drainDeleted', { name: d.name }))
     } catch (e) {
-      toast.error(`${d.name} wasn't deleted`, { description: (e as Error).message, duration: 15_000 })
+      toast.error(t('workflow.drainDeleteFailed', { name: d.name }), { description: localizeError(e instanceof Error ? e.message : String(e), i18n.language), duration: 15_000 })
       return false
     }
   }
 
   return (
     <SettingCard
-      title="Drains"
-      description="Send this project's logs or Web Analytics events to your own HTTPS endpoint as they happen."
+      title={t('workflow.drains')}
+      description={t('workflow.drainsDescription')}
       hint={
         !may ? (
-          membersOnly(role, 'adding or changing a drain')
+          t('workflow.drainsPermission', { role: t(role === 'Developer' ? 'workflow.roleDeveloper' : 'workflow.roleViewer') })
         ) : (
           <>
-            Up to {MAX_DRAINS} a project. What they send counts toward spend as outgoing data.{' '}
+            {t('workflow.drainsLimit', { limit: MAX_DRAINS })}{' '}
             <a href={DRAINS_DOCS} target="_blank" rel="noreferrer" className="font-medium text-foreground underline-offset-4 hover:underline">
-              Docs
+              {t('nav.docs')}
             </a>
           </>
         )
@@ -146,13 +147,13 @@ export function DrainsCard({ project }: { project: string }) {
         may && (
           <Button size="sm" onClick={() => setEditing('new')} disabled={full || isPending}>
             <Plus />
-            Add drain
+            {t('workflow.addDrain')}
           </Button>
         )
       }
     >
       {error ? (
-        <p className="text-sm text-error">The drains couldn't be read: {(error as Error).message}</p>
+        <p className="text-sm text-error">{t('workflow.drainsReadFailed', { error: localizeError((error as Error).message, i18n.language) })}</p>
       ) : isPending ? (
         <div className="divide-y rounded-xl border">
           {['w-32', 'w-24'].map((w) => (
@@ -175,21 +176,21 @@ export function DrainsCard({ project }: { project: string }) {
                 may && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`Actions for ${d.name}`}>
+                      <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={t('workflow.actionsFor', { name: d.name })}>
                         <Ellipsis />
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-44">
                       <DropdownMenuItem disabled={d.paused || tests[d.id]?.pending} onSelect={() => void run(d.id)}>
-                        Send test
+                        {t('workflow.sendTest')}
                       </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => setEditing(d)}>Edit</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => setEditing(d)}>{t('workflow.edit')}</DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => void pause(d, !d.paused)}>
-                        {d.paused ? 'Resume' : 'Pause'}
+                        {d.paused ? t('workflow.resume') : t('workflow.pause')}
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(d)}>
-                        Delete
+                        {t('workflow.delete')}
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -199,9 +200,9 @@ export function DrainsCard({ project }: { project: string }) {
           ))}
         </ul>
       ) : (
-        <p className="rounded-xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">No drains yet.</p>
+        <p className="rounded-xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">{t('workflow.noDrains')}</p>
       )}
-      {may && full && <p className="mt-2 text-xs text-muted-foreground">This project has {MAX_DRAINS} drains, the most it can have.</p>}
+      {may && full && <p className="mt-2 text-xs text-muted-foreground">{t('workflow.drainsAtLimit', { limit: MAX_DRAINS })}</p>}
 
       {editing && (
         <DrainEditor
@@ -215,7 +216,7 @@ export function DrainsCard({ project }: { project: string }) {
               setMade({ name: r.drain.name, secret: r.secret })
               setShowMade(true)
               if (r.drain.test) void run(r.drain.id, r.drain.test.id)
-            } else toast.success(`${r.drain.name} is saved`)
+            } else toast.success(t('workflow.drainSaved', { name: r.drain.name }))
           }}
         />
       )}
@@ -223,26 +224,26 @@ export function DrainsCard({ project }: { project: string }) {
       <Dialog open={showMade} onOpenChange={setShowMade}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>{made?.name} is added</DialogTitle>
-            <DialogDescription>Copy its signing secret now: it isn't shown again. Each payload is signed with it in the x-vercel-signature header.</DialogDescription>
+            <DialogTitle>{t('workflow.drainAdded', { name: made?.name ?? '' })}</DialogTitle>
+            <DialogDescription>{t('workflow.drainSecretHint')}</DialogDescription>
           </DialogHeader>
           <code className="block rounded-lg border bg-muted/40 px-3 py-2.5 font-mono text-xs break-all">{made?.secret}</code>
-          <p className="text-xs text-muted-foreground">A test record is on its way. Its result shows in the list.</p>
+          <p className="text-xs text-muted-foreground">{t('workflow.drainTestOnItsWay')}</p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowMade(false)}>
-              Done
+              {t('workflow.done')}
             </Button>
-            <CopyLink load={async () => made?.secret ?? ''} label="Copy secret" />
+            <CopyLink load={async () => made?.secret ?? ''} label={t('workflow.copySecret')} />
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {deleting && (
         <ConfirmDialog
-          title={`Delete ${deleting.name}?`}
-          description="It stops sending at once. Its endpoint gets nothing more from this project."
-          label="Delete"
-          busy="Deleting…"
+          title={t('workflow.deleteDrain', { name: deleting.name })}
+          description={t('workflow.deleteDrainHint')}
+          label={t('workflow.delete')}
+          busy={t('workflow.deleting')}
           destructive
           onConfirm={() => remove(deleting)}
           onClose={() => setDeleting(null)}
@@ -252,15 +253,35 @@ export function DrainsCard({ project }: { project: string }) {
   )
 }
 
+function drainFailure(deliveries: Deliveries, t: TFunction, language: string) {
+  if (deliveries.lastStatus > 0) return t('workflow.drainDeliveryCode', { status: deliveries.lastStatus })
+  if (!deliveries.lastError) return t('workflow.drainNoAnswer')
+  const error = localizeError(deliveries.lastError, language)
+  return language === 'en' ? `${error.charAt(0).toUpperCase()}${error.slice(1)}.`.replace(/\.\.$/, '.') : error
+}
+
+function drainTestResult(test: Tested, t: TFunction, language: string) {
+  if (test.pending) return t('workflow.drainTestSending')
+  if (test.ok) return test.ms === undefined
+    ? t('workflow.drainTestDelivered', { status: test.status ?? 200 })
+    : t('workflow.drainTestDeliveredWithTiming', { status: test.status ?? 200, ms: test.ms })
+  if (test.status) return t('workflow.drainTestCode', { status: test.status })
+  const error = !test.error ? t('workflow.drainNoAnswer')
+    : test.error === 'no answer yet. Try again in a minute' ? t('workflow.drainTestTimeout')
+    : localizeError(test.error, language)
+  return t('workflow.drainTestFailed', { error })
+}
+
 function DrainRow({ d, now, test, actions }: { d: Listed; now: number; test?: Tested; actions: ReactNode }) {
+  const { t, i18n } = useTranslation()
   const state = stateOf(d, d.deliveries)
   const r = d.deliveries
   const Icon = TYPE_ICON[d.type]
   const what = [
-    typeLabel(d.type),
-    d.type === 'log' && d.sources.length > 0 ? d.sources.map((s) => SOURCES.find((x) => x.value === s)!.label).join(', ') : null,
-    d.environments.length === 1 ? ENVIRONMENTS.find((e) => e.value === d.environments[0])!.label : null,
-    d.sample < 100 ? `${d.sample}% sampled` : null,
+    t(`workflow.drainType_${d.type}`),
+    d.type === 'log' && d.sources.length > 0 ? d.sources.map((s) => t(`workflow.drainSource_${s}`)).join(', ') : null,
+    d.environments.length === 1 ? t(`workflow.${d.environments[0]}`) : null,
+    d.sample < 100 ? t('workflow.sampled', { sample: d.sample }) : null,
   ].filter(Boolean)
   return (
     <li className="flex items-start gap-3 px-4 py-3">
@@ -268,7 +289,7 @@ function DrainRow({ d, now, test, actions }: { d: Listed; now: number; test?: Te
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
           <p className="truncate text-sm font-medium">{d.name}</p>
-          <Tag tone={STATE_TONE[state]}>{STATE_WORDS[state]}</Tag>
+          <Tag tone={STATE_TONE[state]}>{t(`workflow.drainState_${state}`)}</Tag>
         </div>
         <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground" title={shortUrl(d.url)}>
           {shortUrl(d.url)}
@@ -277,25 +298,25 @@ function DrainRow({ d, now, test, actions }: { d: Listed; now: number; test?: Te
         {r && (
           <p className="mt-1 text-xs text-muted-foreground">
             {state === 'failing' ? (
-              <span className="text-error" title={r.lastAt ? dateTime(r.lastAt) : undefined}>
-                {failureWords(r)} {r.lastAt ? ago(r.lastAt, now) : ''}
+              <span className="text-error" title={r.lastAt ? dateTime(r.lastAt, i18n.language) : undefined}>
+                {r.lastAt ? t('workflow.drainFailureAt', { error: drainFailure(r, t, i18n.language), when: ago(r.lastAt, now, i18n.language) }) : drainFailure(r, t, i18n.language)}
               </span>
             ) : r.lastDeliveredAt ? (
-              <span title={dateTime(r.lastDeliveredAt)}>Last delivered {ago(r.lastDeliveredAt, now)}</span>
+              <span title={dateTime(r.lastDeliveredAt, i18n.language)}>{t('workflow.drainLastDelivery', { when: ago(r.lastDeliveredAt, now, i18n.language) })}</span>
             ) : null}
             {r.records > 0 && (
               <span>
                 {' '}
-                · {compact(r.records)} records, {bytes(r.bytes)} in the last day
+                · {t('workflow.drainRecordsDay', { records: compactFor(r.records, i18n.language), bytes: bytes(r.bytes) })}
               </span>
             )}
-            {r.dropped > 0 && <span className="text-warning"> · {compact(r.dropped)} dropped while the endpoint was behind</span>}
+            {r.dropped > 0 && <span className="text-warning"> · {t('workflow.drainDroppedDay', { records: compactFor(r.dropped, i18n.language) })}</span>}
           </p>
         )}
         {test && (
           <p className={cn('mt-1 flex items-center gap-1.5 text-xs', test.pending ? 'text-muted-foreground' : test.ok ? 'text-success' : 'text-error')}>
             {test.pending && <Loader2 className="size-3 animate-spin" />}
-            {testWords(test)}
+            {drainTestResult(test, t, i18n.language)}
           </p>
         )}
       </div>
@@ -343,16 +364,40 @@ function formOf(d: Drain | null): Form {
 /** All picked is none sent: every one, new sources included. */
 const pickedOf = <T extends string>(picked: T[], all: T[]): T[] => (picked.length === all.length ? [] : [...picked].sort())
 
-function problemOf(f: Form, replaceHeaders: boolean): string | null {
-  if (!f.name.trim()) return 'Give it a name.'
-  if (f.type === 'log' && f.sources.length === 0) return 'Pick at least one source.'
-  if (f.environments.length === 0) return 'Pick at least one environment.'
+function drainValidationError(message: string, t: TFunction, language: string) {
+  switch (message) {
+    case 'The URL is too long.': return t('workflow.urlTooLong')
+    case 'The URL must start with https://.': return t('workflow.urlHttps')
+    case 'Not a URL.': return t('workflow.invalidUrl')
+    case 'No user or password in the URL.': return t('workflow.urlCredentials')
+    case 'A private address.': return t('workflow.privateAddress')
+    case 'Not a public name.': return t('workflow.nonPublicName')
+    case 'Each header once.': return t('workflow.uniqueHeaders')
+  }
+  let match = /^Header “(.*)”: letters, digits, - and _ only\.$/.exec(message)
+  if (match) return t('workflow.headerNameInvalid', { name: match[1] })
+  match = /^(.*) is set by Forkrail\.$/.exec(message)
+  if (match) return t('workflow.headerReserved', { name: match[1] })
+  match = /^(.*): the value is too long or has a line break\.$/.exec(message)
+  if (match) return t('workflow.headerValueInvalid', { name: match[1] })
+  match = /^“(.*)”: write each header as Name: Value\.$/.exec(message)
+  if (match) return t('workflow.headerSyntax', { line: match[1] })
+  match = /^At most (\d+) headers\.$/.exec(message)
+  if (match) return t('workflow.headerLimit', { count: Number(match[1]) })
+  return localizeError(message, language)
+}
+
+function problemOf(f: Form, replaceHeaders: boolean, t: TFunction, language: string): string | null {
+  if (!f.name.trim()) return t('workflow.drainNameRequired')
+  if (f.type === 'log' && f.sources.length === 0) return t('workflow.drainSourceRequired')
+  if (f.environments.length === 0) return t('workflow.drainEnvironmentRequired')
   const sample = Number(f.sample)
-  if (!Number.isInteger(sample) || sample < 1 || sample > 100) return 'Sampling is 1 to 100 percent.'
-  if (!f.url.trim()) return 'Add the endpoint’s URL.'
+  if (!Number.isInteger(sample) || sample < 1 || sample > 100) return t('workflow.drainSampleRange')
+  if (!f.url.trim()) return t('workflow.drainUrlRequired')
   const url = urlProblem(f.url.trim())
-  if (url) return url
-  if (replaceHeaders) return headersOf(f.headers).problem
+  if (url) return drainValidationError(url, t, language)
+  const headerProblem = replaceHeaders ? headersOf(f.headers).problem : null
+  if (headerProblem) return drainValidationError(headerProblem, t, language)
   return null
 }
 
@@ -393,6 +438,7 @@ function Checks<T extends string>({ items, picked, onChange, label }: { items: {
 type Saved = { drain: Drain; secret?: string }
 
 function DrainEditor({ project, drain, onClose, onSaved }: { project: string; drain: Drain | null; onClose: () => void; onSaved: (r: Saved) => void }) {
+  const { t, i18n } = useTranslation()
   const [f, setF] = useState<Form>(() => formOf(drain))
   const [working, setWorking] = useState(false)
   const [tried, setTried] = useState(false)
@@ -400,7 +446,7 @@ function DrainEditor({ project, drain, onClose, onSaved }: { project: string; dr
   // Header values go only to the host they were added for: another host needs them again.
   const moved = !!drain?.headers.length && !!f.url.trim() && originOf(f.url) !== originOf(drain.url)
   const replaceHeaders = f.replaceHeaders || moved
-  const problem = problemOf(f, replaceHeaders)
+  const problem = problemOf(f, replaceHeaders, t, i18n.language)
   useEffect(() => setTried(false), [f.type])
 
   const save = async () => {
@@ -427,7 +473,7 @@ function DrainEditor({ project, drain, onClose, onSaved }: { project: string; dr
         onSaved({ drain: r.drain, secret })
       }
     } catch (e) {
-      toast.error(drain ? `${drain.name} wasn't saved` : 'No drain added', { description: (e as Error).message, duration: 15_000 })
+      toast.error(drain ? t('workflow.drainSaveFailed', { name: drain.name }) : t('workflow.noDrainAdded'), { description: localizeError(e instanceof Error ? e.message : String(e), i18n.language), duration: 15_000 })
     } finally {
       setWorking(false)
     }
@@ -437,8 +483,8 @@ function DrainEditor({ project, drain, onClose, onSaved }: { project: string; dr
     <Sheet open onOpenChange={(open) => !open && !working && onClose()}>
       <SheetContent className="w-full gap-0 data-[side=right]:sm:max-w-2xl" showCloseButton={!working}>
         <SheetHeader className="border-b px-6 py-5">
-          <SheetTitle className="title">{drain ? `Edit ${drain.name}` : 'Add drain'}</SheetTitle>
-          <SheetDescription>Records are sent within seconds, in batches of up to 1 MB.</SheetDescription>
+          <SheetTitle className="title">{drain ? t('workflow.editDrain', { name: drain.name }) : t('workflow.addDrain')}</SheetTitle>
+          <SheetDescription>{t('workflow.drainBatchHint')}</SheetDescription>
         </SheetHeader>
         <form
           id="drain-form"
@@ -448,19 +494,19 @@ function DrainEditor({ project, drain, onClose, onSaved }: { project: string; dr
             void save()
           }}
         >
-          <Step n={1} title="Choose data to drain" description={drain ? 'A drain keeps its data type.' : 'One type a drain.'}>
-            <div role="radiogroup" aria-label="Data" className="grid gap-2 sm:grid-cols-2">
-              {TYPES.map((t) => {
-                const Icon = TYPE_ICON[t.value]
-                const on = f.type === t.value
+          <Step n={1} title={t('workflow.chooseDrainData')} description={drain ? t('workflow.drainTypeLocked') : t('workflow.oneTypePerDrain')}>
+            <div role="radiogroup" aria-label={t('workflow.data')} className="grid gap-2 sm:grid-cols-2">
+              {TYPES.map(({ value }) => {
+                const Icon = TYPE_ICON[value]
+                const on = f.type === value
                 return (
                   <button
-                    key={t.value}
+                    key={value}
                     type="button"
                     role="radio"
                     aria-checked={on}
                     disabled={!!drain && !on}
-                    onClick={() => set({ type: t.value })}
+                    onClick={() => set({ type: value })}
                     className={cn(
                       'flex items-start gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
                       on ? 'border-foreground/40 bg-muted/50' : 'hover:bg-muted/40',
@@ -469,8 +515,8 @@ function DrainEditor({ project, drain, onClose, onSaved }: { project: string; dr
                   >
                     <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                     <span className="min-w-0">
-                      <span className="block text-sm font-medium">{t.label}</span>
-                      <span className="block text-xs text-muted-foreground">{t.about}</span>
+                      <span className="block text-sm font-medium">{t(`workflow.drainType_${value}`)}</span>
+                      <span className="block text-xs text-muted-foreground">{t(`workflow.drainTypeAbout_${value}`)}</span>
                     </span>
                   </button>
                 )
@@ -478,58 +524,58 @@ function DrainEditor({ project, drain, onClose, onSaved }: { project: string; dr
             </div>
           </Step>
 
-          <Step n={2} title="Configure the drain">
+          <Step n={2} title={t('workflow.configureDrain')}>
             <div className="grid gap-2">
-              <Label htmlFor="drain-name">Name</Label>
+              <Label htmlFor="drain-name">{t('common.name')}</Label>
               <Input id="drain-name" value={f.name} onChange={(e) => set({ name: e.target.value.slice(0, MAX_NAME) })} placeholder="Datadog" autoComplete="off" autoFocus={!drain} />
             </div>
-            {f.type === 'log' && <Checks label="Sources" items={SOURCES} picked={f.sources} onChange={(sources) => set({ sources })} />}
-            <Checks label="Environments" items={ENVIRONMENTS} picked={f.environments} onChange={(environments) => set({ environments })} />
+            {f.type === 'log' && <Checks label={t('workflow.sources')} items={SOURCES.map(({ value }) => ({ value, label: t(`workflow.drainSource_${value}`), about: t(`workflow.drainSourceAbout_${value}`) }))} picked={f.sources} onChange={(sources) => set({ sources })} />}
+            <Checks label={t('workflow.environments')} items={ENVIRONMENTS.map(({ value }) => ({ value, label: t(`workflow.${value}`) }))} picked={f.environments} onChange={(environments) => set({ environments })} />
             <div className="grid gap-2">
-              <Label htmlFor="drain-sample">Sampling</Label>
+              <Label htmlFor="drain-sample">{t('workflow.sampling')}</Label>
               <InputGroup className="w-36">
                 <InputGroupInput id="drain-sample" inputMode="numeric" value={f.sample} onChange={(e) => set({ sample: e.target.value.replace(/[^0-9]/g, '').slice(0, 3) })} />
                 <InputGroupAddon align="inline-end">
                   <InputGroupText>%</InputGroupText>
                 </InputGroupAddon>
               </InputGroup>
-              <p className="text-xs text-muted-foreground">{f.type === 'log' ? 'Of requests. What the app printed for a request goes with it.' : 'Of visitors. A visitor’s events go together.'}</p>
+              <p className="text-xs text-muted-foreground">{f.type === 'log' ? t('workflow.logSamplingHint') : t('workflow.analyticsSamplingHint')}</p>
             </div>
           </Step>
 
-          <Step n={3} title="Configure the destination">
+          <Step n={3} title={t('workflow.configureDestination')}>
             <div className="grid gap-2">
-              <Label htmlFor="drain-url">Endpoint URL</Label>
+              <Label htmlFor="drain-url">{t('workflow.endpointUrl')}</Label>
               <Input id="drain-url" value={f.url} onChange={(e) => set({ url: e.target.value })} placeholder="https://example.com/drain" className="font-mono text-xs md:text-xs" spellCheck={false} autoComplete="off" />
             </div>
             <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
               <div className="grid gap-2">
-                <Label>Format</Label>
+                <Label>{t('workflow.format')}</Label>
                 <Select value={f.format} onValueChange={(v) => set({ format: v as DrainFormat })}>
-                  <SelectTrigger className="w-44" aria-label="Format">
+                  <SelectTrigger className="w-44" aria-label={t('workflow.format')}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="json">JSON array</SelectItem>
+                    <SelectItem value="json">{t('workflow.jsonArray')}</SelectItem>
                     <SelectItem value="ndjson">NDJSON</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <label className="flex h-9 items-center gap-2.5 text-sm">
                 <Switch checked={f.gzip} onCheckedChange={(gzip) => set({ gzip })} size="sm" />
-                Gzip payloads
+                {t('workflow.gzipPayloads')}
               </label>
             </div>
             <div className="grid gap-2">
               <div className="flex items-center justify-between gap-3">
-                <Label htmlFor="drain-headers">Custom headers</Label>
+                <Label htmlFor="drain-headers">{t('workflow.customHeaders')}</Label>
                 {drain && !replaceHeaders && (
                   <Button type="button" variant="outline" size="xs" onClick={() => set({ replaceHeaders: true })}>
-                    Replace
+                    {t('workflow.replace')}
                   </Button>
                 )}
               </div>
-              {moved && !f.replaceHeaders && <p className="text-xs text-muted-foreground">Header values are sent only to the host they were added for. Enter them again for the new one, or leave this empty to send none.</p>}
+              {moved && !f.replaceHeaders && <p className="text-xs text-muted-foreground">{t('workflow.headersMovedHint')}</p>}
               {replaceHeaders ? (
                 <Textarea
                   id="drain-headers"
@@ -541,36 +587,36 @@ function DrainEditor({ project, drain, onClose, onSaved }: { project: string; dr
                   spellCheck={false}
                 />
               ) : (
-                <p className="text-xs text-muted-foreground">{drain?.headers.length ? `Kept and hidden: ${drain.headers.join(', ')}.` : 'None.'}</p>
+                <p className="text-xs text-muted-foreground">{drain?.headers.length ? t('workflow.hiddenHeaders', { headers: drain.headers.join(', ') }) : t('workflow.noHeaders')}</p>
               )}
-              <p className="text-xs text-muted-foreground">One a line, as Name: Value. Values are kept encrypted and never shown again.</p>
+              <p className="text-xs text-muted-foreground">{t('workflow.headersHint')}</p>
             </div>
             {drain && (
               <label className="flex items-start gap-2.5 text-sm">
                 <Checkbox className="mt-0.5" checked={f.newSecret} onCheckedChange={(on) => set({ newSecret: on === true })} />
                 <span>
-                  New signing secret
-                  <span className="block text-xs text-muted-foreground">Shown once after saving. The old one stops signing at once.</span>
+                  {t('workflow.newSigningSecret')}
+                  <span className="block text-xs text-muted-foreground">{t('workflow.newSigningSecretHint')}</span>
                 </span>
               </label>
             )}
           </Step>
         </form>
         <SheetFooter className="flex-row items-center justify-between gap-3 border-t bg-muted/40 px-6 py-4">
-          <p className={cn('min-w-0 text-xs text-muted-foreground', tried && problem && 'text-error')}>{tried && problem ? problem : drain ? say('Changes reach the routers within seconds.', 'Changes are in force within seconds.') : 'A test record is sent once it’s added.'}</p>
+          <p className={cn('min-w-0 text-xs text-muted-foreground', tried && problem && 'text-error')}>{tried && problem ? problem : drain ? say(t('workflow.changesReachRouters'), t('workflow.changesTakeEffect')) : t('workflow.testAfterAdding')}</p>
           <div className="flex shrink-0 gap-2">
             <Button type="button" variant="outline" onClick={onClose} disabled={working}>
-              Cancel
+              {t('workflow.cancel')}
             </Button>
             <Button type="submit" form="drain-form" disabled={working}>
               {working ? (
                 <>
-                  <Loader2 className="animate-spin" /> Saving…
+                  <Loader2 className="animate-spin" /> {t('workflow.saving')}
                 </>
               ) : drain ? (
-                'Save'
+                t('workflow.save')
               ) : (
-                'Add drain'
+                t('workflow.addDrain')
               )}
             </Button>
           </div>

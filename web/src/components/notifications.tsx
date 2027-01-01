@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next'
+import { localizeError } from '#/i18n/errors'
+import { localizeNotice } from '#/i18n/notices'
 /*
  * The bell in the top bar: the signed-in person's newest notifications, with
  * how many they haven't read. Opening it marks the ones it shows read (they
@@ -40,7 +42,7 @@ const KIND: Record<string, { icon: typeof Bell; tone: string }> = {
 }
 
 export function NotificationBell() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const client = useQueryClient()
   const router = useRouter()
   const { data, error } = useQuery(q.notifications())
@@ -78,7 +80,7 @@ export function NotificationBell() {
     try {
       await archiveNotification({ data: { id: n.id, archived } })
     } catch (e) {
-      toast.error(archived ? 'Not archived' : 'Not moved back', { description: (e as Error).message })
+      toast.error(archived ? t('account.notificationNotArchived') : t('account.notificationNotRestored'), { description: localizeError((e as Error).message, i18n.language) })
       void client.invalidateQueries({ queryKey: key })
     }
   }
@@ -123,15 +125,15 @@ export function NotificationBell() {
         </div>
         <div className="scroll-thin max-h-[min(440px,60svh)] overflow-y-auto">
           {error ? (
-            <p className="px-4 py-8 text-center text-sm text-error">The notifications couldn't be read: {(error as Error).message}</p>
+            <p className="px-4 py-8 text-center text-sm text-error">{t('account.notificationsLoadError', { error: localizeError((error as Error).message, i18n.language) })}</p>
           ) : !data ? (
-            <p className="px-4 py-8 text-center text-sm text-muted-foreground">Loading…</p>
+            <p className="px-4 py-8 text-center text-sm text-muted-foreground">{t('account.loading')}</p>
           ) : !data.account ? (
-            <p className="px-4 py-8 text-center text-sm text-muted-foreground">Notifications are kept for each account, and this dashboard runs without sign-in.</p>
+            <p className="px-4 py-8 text-center text-sm text-muted-foreground">{t('account.notificationFeedLocal')}</p>
           ) : list.length === 0 ? (
             <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
               <Bell className="size-5 text-subtle" />
-              <p className="text-sm text-muted-foreground">{tab === 'inbox' ? 'Nothing new. Failures and attacks show up here.' : 'Nothing archived.'}</p>
+              <p className="text-sm text-muted-foreground">{tab === 'inbox' ? t('account.notificationInboxEmpty') : t('account.notificationArchiveEmpty')}</p>
             </div>
           ) : (
             <ul className="divide-y">
@@ -154,8 +156,10 @@ export function NotificationBell() {
 }
 
 function Item({ n, now, lit, archived, onGo, onArchive }: { n: Notification; now: number; lit: boolean; archived: boolean; onGo: (link: string) => void; onArchive: () => void }) {
+  const { t, i18n } = useTranslation()
   const kind = KIND[n.type] ?? { icon: Bell, tone: 'text-muted-foreground' }
   const Icon = kind.icon
+  const notice = localizeNotice(n, t, i18n.language)
   const body = (
     <>
       <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-muted">
@@ -163,12 +167,12 @@ function Item({ n, now, lit, archived, onGo, onArchive }: { n: Notification; now
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
-          {lit && <span className="size-2 shrink-0 rounded-full bg-signal-mark" aria-label="Unread" />}
-          <span className={cn('truncate text-sm', lit ? 'font-semibold' : 'font-medium')}>{n.title}</span>
+          {lit && <span className="size-2 shrink-0 rounded-full bg-signal-mark" aria-label={t('account.notificationUnread')} />}
+          <span className={cn('truncate text-sm', lit ? 'font-semibold' : 'font-medium')}>{notice.title}</span>
         </span>
-        {n.body && <span className="mt-0.5 line-clamp-2 block text-xs text-muted-foreground">{n.body}</span>}
-        <span className="mt-1 block text-xs text-subtle" title={dateTime(n.at)}>
-          {ago(n.at, now)}
+        {notice.body && <span className="mt-0.5 line-clamp-2 block text-xs text-muted-foreground">{notice.body}</span>}
+        <span className="mt-1 block text-xs text-subtle" title={dateTime(n.at, i18n.language)}>
+          {ago(n.at, now, i18n.language)}
         </span>
       </span>
     </>
@@ -186,8 +190,8 @@ function Item({ n, now, lit, archived, onGo, onArchive }: { n: Notification; now
         variant="ghost"
         size="icon-sm"
         className="mt-2 shrink-0 text-subtle opacity-100 hover:text-foreground md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100"
-        aria-label={archived ? 'Move back to the inbox' : 'Archive'}
-        title={archived ? 'Move back to the inbox' : 'Archive'}
+        aria-label={archived ? t('account.notificationRestore') : t('account.notificationArchive')}
+        title={archived ? t('account.notificationRestore') : t('account.notificationArchive')}
         onClick={onArchive}
       >
         {archived ? <ArchiveRestore /> : <Archive />}
