@@ -422,7 +422,7 @@ fn background_changed(delta: i64) {
         BACKGROUND.fetch_add(1, Ordering::AcqRel);
     } else {
         // Never below zero, whatever the shim sends.
-        let _ = BACKGROUND.fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_sub(1));
+        let _ = BACKGROUND.try_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_sub(1));
         BACKGROUND_DONE.notify_waiters();
     }
     BACKGROUND_NOW.send_replace(background() as u64);

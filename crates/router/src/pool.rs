@@ -113,7 +113,7 @@ impl WorkerBudget {
     }
 
     fn try_take(&self) -> bool {
-        self.live.fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| (n < self.max).then_some(n + 1)).is_ok()
+        self.live.try_update(Ordering::AcqRel, Ordering::Acquire, |n| (n < self.max).then_some(n + 1)).is_ok()
     }
 
     fn give_back(&self) {
