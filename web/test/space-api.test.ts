@@ -232,3 +232,48 @@ test('workspace avatars are accepted by the API and removed without loosening ot
     delete process.env.ORBIT_SPACE_CREATE
   }
 })
+
+test('creating an app can provision separate production and preview PostgreSQL resources', async () => {
+  process.env.ORBIT_REGISTRATION = 'open'
+  process.env.ORBIT_SPACE_CREATE = 'open'
+  try {
+    const email = 'postgres-create@example.test'
+    const { previewCode: code } = await (await call('send', { email })).json()
+    const owner = (await call('verify', { email, code })).headers.get('set-cookie')!.split(';')[0]
+    const { slug } = await (await call('create', { name: 'Database Space' }, owner)).json()
+    const created = await (await call('project', { slug, name: 'shop', database: true }, owner)).json()
+    assert.deepEqual(
+      created.databases.map((database: { environment: string; name: string }) => [database.environment, database.name]),
+      [
+        ['production', 'production'],
+        ['preview', 'preview'],
+      ],
+    )
+    assert.equal(new Set(created.databases.map((database: { id: string }) => database.id)).size, 2)
+    const resources = await (await call('storage', { slug, id: created.id, op: 'list' }, owner)).json()
+    assert.deepEqual(
+      resources.resources
+        .map((resource: { name: string; setting: string; kind: string; projectId: string }) => [
+          resource.name,
+          resource.setting,
+          resource.kind,
+          resource.projectId,
+        ])
+        .sort(),
+      [
+        ['preview', 'postgres', 'database', created.id],
+        ['production', 'postgres', 'database', created.id],
+      ],
+    )
+
+    const member = 'postgres-developer@example.test'
+    assert.equal((await call('invite', { slug, email: member, role: 'developer' }, owner)).status, 200)
+    const { previewCode: memberCode } = await (await call('send', { email: member })).json()
+    const developer = (await call('verify', { email: member, code: memberCode })).headers.get('set-cookie')!.split(';')[0]
+    assert.equal((await call('project', { slug, name: 'blocked', database: true }, developer)).status, 403)
+    assert.equal((await call('project', { slug, name: 'invalid', database: 'yes' }, owner)).status, 400)
+  } finally {
+    delete process.env.ORBIT_REGISTRATION
+    delete process.env.ORBIT_SPACE_CREATE
+  }
+})

@@ -2,6 +2,16 @@
 
 [GitHub Releases](https://github.com/ittking/orbit/releases)列出已发布的版本及其资产。
 
+## 1.2.1
+
+- New apps can automatically provision and bind separate built-in PostgreSQL databases for production and preview.
+- Failed provisioning removes the databases created during that attempt and reports the error in the dashboard.
+
+## 1.2.0
+
+- Add workspace avatar uploads and customizable workspace avatars.
+- Add workspace GitHub configuration with multiple token and App connections, repository import, and source detection.
+
 ## 1.1.3
 
 - Add workspaces with email verification, scoped CLI, API and MCP access, GitHub token connections and source detection.

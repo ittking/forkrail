@@ -139,10 +139,22 @@ impl orbit_local::Functions for Services {
         function: &str,
         payload: bytes::Bytes,
     ) -> Option<orbit_local::Running> {
+        let body: serde_json::Value = serde_json::from_slice(&payload).ok()?;
+        if function == "orbit-server" && matches!(part, Part::Control) {
+            let answer = match body["op"].as_str() {
+                Some("postgres_ready") => Some(json!({"ready": true})),
+                Some("postgres_make") => body["name"].as_str().map(|name| json!({"name": name})),
+                Some("postgres_drop") => Some(json!({})),
+                Some("postgres_stats") => Some(json!({"bytes": 0, "connections": 0, "version": "local-preview"})),
+                _ => None,
+            };
+            if let Some(answer) = answer {
+                return Some(Box::pin(async move { Ok(serde_json::to_vec(&answer).unwrap()) }));
+            }
+        }
         if !matches!(part, Part::Dashboard) {
             return None;
         }
-        let body: serde_json::Value = serde_json::from_slice(&payload).ok()?;
         let ctx = self.0;
         let mail = self.1.clone();
         if function == "orbit-server" {

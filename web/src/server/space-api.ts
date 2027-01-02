@@ -308,19 +308,28 @@ export async function spaceApi(request: Request): Promise<Response> {
       }
       await repositoryGrants(view, { ...data, op: 'inspect', confirm: true }, active.loginId)
       if (action === 'project') {
+        const wantsDatabase = databaseRequested(data)
+        if (wantsDatabase && !['owner', 'admin'].includes(s.role)) throw Error('forbidden')
         const applySettings = (await import('./space-import.ts')).importSettings(data)
         const created = await createProject(uid, s, data.name, true)
         const next = { ...view, projects: [...view.projects, created] }
         await changed(next, 'project', {}, created)
+        let linked = true
         try {
           await applySettings(next, created)
           const { handleGit } = await import('./space-git.ts')
           const link = { ...data, op: 'import', id: created.id }
           await changed(next, 'git', link, await handleGit(next, link))
-          return json({ ...created, linked: true })
         } catch {
           // Native creation already succeeded. Offer a retry on the existing app.
-          return json({ ...created, linked: false })
+          linked = false
+        }
+        if (!wantsDatabase) return json({ ...created, linked })
+        try {
+          const databases = await (await import('./space-storage.ts')).provisionProjectDatabases(next, created.id)
+          return json({ ...created, linked, databases })
+        } catch (e) {
+          return json({ ...created, linked, databaseError: failureCode(e) })
         }
       }
     }
@@ -336,11 +345,19 @@ export async function spaceApi(request: Request): Promise<Response> {
   }
 }
 function failure(e: unknown) {
-  const error = e instanceof Error && errors.has(e.message) ? e.message : 'unavailable'
+  const error = failureCode(e)
   return json(
     { error },
     error === 'forbidden' ? 403 : error === 'not_found' ? 404 : error === 'rate_limited' ? 429 : error === 'unavailable' ? 503 : 400,
   )
+}
+function failureCode(e: unknown) {
+  return e instanceof Error && errors.has(e.message) ? e.message : 'unavailable'
+}
+function databaseRequested(data: Record<string, unknown>) {
+  if (data.database === undefined) return false
+  if (typeof data.database !== 'boolean') throw Error('invalid_request')
+  return data.database
 }
 
 async function execute(view: SpaceView, data: Record<string, unknown>) {
@@ -381,8 +398,20 @@ async function execute(view: SpaceView, data: Record<string, unknown>) {
   if (action === 'automation') return done(await (await import('./space-automation.ts')).handleAutomation(view, data))
   if (action === 'network') return done(await (await import('./space-network.ts')).handleNetwork(view, data))
   if (action === 'project') {
+    const wantsDatabase = databaseRequested(data)
+    if (wantsDatabase && !['owner', 'admin'].includes(s.role)) throw Error('forbidden')
     const project = await createProject(uid, s, data.name, !sample)
-    return done(!sample && !s.domain ? { ...project, host: nativeProjectHost(project.id) } : project)
+    const created = !sample && !s.domain ? { ...project, host: nativeProjectHost(project.id) } : project
+    if (!wantsDatabase) return done(created)
+    try {
+      const databases = await (await import('./space-storage.ts')).provisionProjectDatabases(
+        { ...view, projects: [...view.projects, project] },
+        project.id,
+      )
+      return done({ ...created, databases })
+    } catch (e) {
+      return done({ ...created, databaseError: failureCode(e) })
+    }
   }
   if (action === 'deployments' || action === 'deleteProject') {
     const project = view.projects.find((p) => p.id === data.id)

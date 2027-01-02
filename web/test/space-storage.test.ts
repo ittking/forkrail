@@ -336,9 +336,14 @@ test('live storage uses only project-bound native resources and local transports
     await assert.rejects(a.call('connect', mutate), { message: 'forbidden' })
     assert.equal(requests.at(-1).op, 'get')
     seed(owner)
-    await a.call('connect', mutate)
+    const beforeInvalid = requests.length
+    await assert.rejects(a.call('connect', { ...mutate, targets: [] }), { message: 'invalid_request' })
+    await assert.rejects(a.call('connect', { ...mutate, targets: ['staging'] }), { message: 'invalid_request' })
+    assert.equal(requests.length, beforeInvalid)
+    await a.call('connect', { ...mutate, targets: ['production'] })
     assert.equal(requests.at(-1).project, a.project.id)
     assert.equal(requests.at(-1).id, patterns.databases)
+    assert.deepEqual(requests.at(-1).targets, ['production'])
     const details = await a.call('detail', ref)
     assert.equal(details.bytes, 42)
     assert.equal(details.connected, true)
@@ -353,6 +358,7 @@ test('live storage uses only project-bound native resources and local transports
     await a.call('set_item', { resource: edge.id, revision: 1, entry: 'ready', value: 'true' })
     assert.deepEqual((await a.call('detail', { resource: edge.id })).entries, [{ name: 'ready', value: 'true', bytes: 4 }])
     const files = await a.call('create', { kind: 'files', setting: 'private', name: 'assets' })
+    await assert.rejects(a.call('connect', { resource: edge.id, revision: 2, targets: ['production'] }), { message: 'invalid_request' })
     let resumeConnect
     let notifyConnect
     const started = new Promise((resolve) => { notifyConnect = resolve })
@@ -406,6 +412,82 @@ test('live storage uses only project-bound native resources and local transports
     await assert.rejects(a.call('download', fileRef), { message: 'forbidden' })
     seed(owner)
     await a.call('remove_file', { ...fileRef, revision: 2 })
+  `,
+    ],
+    {
+      encoding: 'utf8',
+      cwd: new URL('../', import.meta.url),
+      env: {
+        ...process.env,
+        ORBIT_DATA: '',
+        AWS_ENDPOINT_URL: 'http://127.0.0.1:9003',
+        AWS_ACCESS_KEY_ID: 'test',
+        AWS_SECRET_ACCESS_KEY: 'test',
+      },
+    },
+  )
+  assert.equal(run.status, 0, run.stderr)
+})
+
+test('auto database provisioning binds separate production and preview databases', () => {
+  const run = spawnSync(
+    process.execPath,
+    [
+      '--experimental-strip-types',
+      '--input-type=module',
+      '-e',
+      `
+    import assert from 'node:assert/strict'
+    import { DynamoDBClient } from '@aws-sdk/client-dynamodb'
+    import { LambdaClient } from '@aws-sdk/client-lambda'
+    import { send } from './src/server/preview-table.ts'
+    import { createSpace, directory, loginEmail } from './src/server/space-directory.ts'
+    import { createProject } from './src/server/space-projects.ts'
+    import { provisionProjectDatabases } from './src/server/space-storage.ts'
+    DynamoDBClient.prototype.send = send
+    const requests = []
+    const native = new Map()
+    let made = 0
+    LambdaClient.prototype.send = async function (cmd) {
+      const request = JSON.parse(Buffer.from(cmd.input.Payload).toString())
+      requests.push(request)
+      let result = {}
+      if (request.op === 'create') {
+        assert.deepEqual([request.action, request.kind, request.partner], ['databases', 'postgres', 'server'])
+        const id = 'd' + (++made).toString(16).padStart(15, '0')
+        result = { id, name: request.name, kind: 'postgres', partner: 'server', projects: [] }
+        native.set(id, result)
+      } else if (request.op === 'get') {
+        result = { ...native.get(request.id), stats: { bytes: 0 } }
+      } else if (request.op === 'connect') {
+        const row = native.get(request.id)
+        row.projects.push({ project: request.project })
+        result = { id: request.id, project: request.project, connected: true }
+      } else {
+        assert.fail('unexpected control operation: ' + request.op)
+      }
+      return { Payload: Buffer.from(JSON.stringify({ ok: true, result })) }
+    }
+    const user = await loginEmail('auto-db@example.test')
+    await createSpace(user.id, 'auto-db', 'auto-db')
+    const dir = await directory(user.id, 'auto-db')
+    const project = await createProject(user.id, dir.current, 'api')
+    const view = { ...dir, projects: [project], appsDomain: 'apps.example.test' }
+    const databases = await provisionProjectDatabases(view, project.id)
+    assert.deepEqual(databases.map((database) => [database.environment, database.name]), [
+      ['production', 'production'],
+      ['preview', 'preview'],
+    ])
+    const creates = requests.filter((request) => request.op === 'create')
+    assert.equal(creates.length, 2)
+    assert.ok(creates.every((request) => request.name.startsWith('ws_')))
+    assert.notEqual(creates[0].name, creates[1].name)
+    const connects = requests.filter((request) => request.op === 'connect')
+    assert.deepEqual(connects.map((request) => ({ project: request.project, targets: request.targets })), [
+      { project: project.id, targets: ['production'] },
+      { project: project.id, targets: ['preview'] },
+    ])
+    assert.deepEqual(connects.map((request) => request.id).sort(), [...native.keys()].sort())
   `,
     ],
     {

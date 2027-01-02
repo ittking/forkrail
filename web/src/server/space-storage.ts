@@ -242,6 +242,44 @@ export async function handleStorage(view: SpaceView, data: Record<string, unknow
   }
 }
 
+export type ProvisionedDatabase = { environment: 'production' | 'preview'; id: string; name: string }
+
+export async function provisionProjectDatabases(view: SpaceView, projectId: string): Promise<ProvisionedDatabase[]> {
+  const space = view.current
+  if (!space) fail('forbidden')
+  const call = (data: Record<string, unknown>) => handleStorage(view, { slug: space.slug, id: projectId, ...data })
+  const created: ProvisionedDatabase[] = []
+  try {
+    for (const environment of ['production', 'preview'] as const) {
+      const resource = (await call({
+        op: 'create',
+        kind: 'database',
+        setting: 'postgres',
+        name: environment,
+      })) as { id?: unknown; revision?: unknown }
+      if (typeof resource.id !== 'string' || typeof resource.revision !== 'number') fail('unavailable')
+      created.push({ environment, id: resource.id, name: environment })
+      if (!isSample) {
+        await call({
+          op: 'connect',
+          resource: resource.id,
+          revision: resource.revision,
+          targets: [environment],
+        })
+      }
+    }
+    return created
+  } catch (error) {
+    const listed = (await call({ op: 'list' }).catch(() => null)) as { resources?: { id?: unknown; revision?: unknown }[] } | null
+    for (const item of created) {
+      const row = listed?.resources?.find((resource) => resource.id === item.id)
+      if (typeof row?.revision !== 'number') continue
+      await call({ op: 'delete', resource: item.id, revision: row.revision }).catch(() => {})
+    }
+    throw error
+  }
+}
+
 // The web table is the ownership registry. Native names are unique even when two
 // projects choose the same display name, and native IDs only come from create.
 const nativeIds: Record<Kind, RegExp> = {
@@ -606,7 +644,20 @@ async function liveStorage(
   } else if (op === 'delete') {
     request = action === 'databases' ? { action, op, id, partner: false } : { action, op, id }
   } else if (op === 'connect' || op === 'disconnect') {
-    request = { action, op, id, project }
+    if (action === 'databases' && op === 'connect' && data.targets !== undefined) {
+      if (
+        !Array.isArray(data.targets) ||
+        !data.targets.length ||
+        data.targets.some((target) => target !== 'production' && target !== 'preview' && target !== 'development')
+      )
+        fail('invalid_request')
+      request = { action, op, id, project, targets: data.targets as ('production' | 'preview' | 'development')[] }
+    } else if (action === 'databases') {
+      request = { action, op, id, project }
+    } else {
+      if (data.targets !== undefined) fail('invalid_request')
+      request = { action, op, id, project }
+    }
   } else {
     if (
       action !== 'edge_config' ||

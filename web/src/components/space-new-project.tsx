@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { GitBranch, Globe, Loader2, Lock, Plus } from 'lucide-react'
+import { Database, GitBranch, Globe, Loader2, Lock, Plus } from 'lucide-react'
 import { useSpaceShell } from '#/lib/space-shell-context'
 import { spaceRequest, type SpaceView } from '#/lib/spaces'
 import { cn } from '#/lib/utils'
 import { Button } from './ui/button'
+import { Checkbox } from './ui/checkbox'
 import { Input } from './ui/input'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from './ui/dialog'
 import { useNavigate } from '@tanstack/react-router'
@@ -83,6 +84,7 @@ export function NewProject({ view, compact = false, onCreated }: { view: SpaceVi
   const [build, setBuild] = useState(NO_BUILD_SETTINGS)
   const [environment, setEnvironment] = useState('')
   const [framework, setFramework] = useState(AUTO)
+  const [postgres, setPostgres] = useState(false)
   const spaceId = s.id
 
   useEffect(() => {
@@ -93,6 +95,7 @@ export function NewProject({ view, compact = false, onCreated }: { view: SpaceVi
     setBuild(NO_BUILD_SETTINGS)
     setFramework(AUTO)
     setScan(null)
+    setPostgres(false)
   }, [spaceId])
 
   function reset() {
@@ -101,6 +104,7 @@ export function NewProject({ view, compact = false, onCreated }: { view: SpaceVi
     setBuild(NO_BUILD_SETTINGS)
     setFramework(AUTO)
     setScan(null)
+    setPostgres(false)
   }
 
   function clearSource() {
@@ -120,17 +124,41 @@ export function NewProject({ view, compact = false, onCreated }: { view: SpaceVi
     fields.delete('environment')
     setPending(true)
     try {
-      const result = await spaceRequest<{ id: string; linked?: boolean }>('project', {
+      const result = await spaceRequest<{ id: string; linked?: boolean; databaseError?: string }>('project', {
         slug: s.slug,
         name,
+        ...(postgres ? { database: true } : {}),
         ...(github ? { ...Object.fromEntries(fields), ...scan, ...build, framework, environment: values, source: 'github' } : {}),
       })
       setEnvironment('')
       setOpen(false)
       setName('')
       setPicked(null)
+      setPostgres(false)
       onCreated?.()
       await refresh()
+      if (postgres) {
+        if (result.databaseError) {
+          toast.warning(
+            result.databaseError === 'forbidden'
+              ? t(
+                  '应用已创建，但你没有创建内置 PostgreSQL 的权限。',
+                  'The app was created, but you do not have permission to create built-in PostgreSQL.',
+                )
+              : t(
+                  '应用已创建，但内置 PostgreSQL 未能完成创建与绑定。请在存储页重试。',
+                  'The app was created, but built-in PostgreSQL could not be created and connected. Retry from Storage.',
+                ),
+          )
+        } else {
+          toast.success(
+            t(
+              '已创建并绑定生产与预览 PostgreSQL。',
+              'PostgreSQL created and connected for production and preview.',
+            ),
+          )
+        }
+      }
       if (github) {
         if (!result.linked)
           toast.warning(
@@ -258,6 +286,33 @@ export function NewProject({ view, compact = false, onCreated }: { view: SpaceVi
                       : t('创建后自动分配', 'Assigned on creation') + ' · ' + view.appsDomain}
                 </span>
               </div>
+              {['owner', 'admin'].includes(s.role) && (
+                <div className="flex items-start gap-2.5 rounded-xl border bg-muted/30 p-3.5">
+                  <Checkbox
+                    id="new-project-postgres"
+                    checked={postgres}
+                    onCheckedChange={(value) => {
+                      setPostgres(value === true)
+                      setProblem('')
+                    }}
+                    disabled={pending}
+                    className="mt-0.5"
+                    aria-describedby="new-project-postgres-hint"
+                  />
+                  <div className="grid gap-0.5">
+                    <label htmlFor="new-project-postgres" className="flex items-center gap-1.5 text-sm font-medium">
+                      <Database className="size-4" aria-hidden />
+                      {t('自动创建内置 PostgreSQL', 'Create built-in PostgreSQL')}
+                    </label>
+                    <p id="new-project-postgres-hint" className="text-xs text-muted-foreground">
+                      {t(
+                        '分别创建生产与预览两个独立数据库，并写入对应环境的连接变量。',
+                        'Create separate production and preview databases and add their connection variables to each environment.',
+                      )}
+                    </p>
+                  </div>
+                </div>
+              )}
               {github && picked && (
                 <div className="grid gap-3">
                   <SourceFields
