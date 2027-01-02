@@ -5,7 +5,15 @@ import { patCatalog, patHead } from '../src/server/space-pat-client.ts'
 const classic = 'ghp_' + 'A'.repeat(36)
 const fineGrained = 'github_pat_' + 'B'.repeat(22) + '_' + 'C'.repeat(59)
 const sha = '0ab1'.repeat(10)
-const repo = { id: 42, full_name: 'Acme/service', default_branch: 'main' }
+const repo = {
+  id: 42,
+  full_name: 'Acme/service',
+  default_branch: 'main',
+  description: '  Service API  ',
+  language: 'TypeScript',
+  private: true,
+  pushed_at: '2026-12-30T12:00:00Z',
+}
 
 test('catalog validates the user, paginates on GitHub, and returns only requested metadata', async (t) => {
   const urls: string[] = []
@@ -32,7 +40,15 @@ test('catalog validates the user, paginates on GitHub, and returns only requeste
     login: 'tester',
     userId: 7,
     repos: [
-      { repository: 'Acme/service', repositoryId: 42, branch: 'main' },
+      {
+        repository: 'Acme/service',
+        repositoryId: 42,
+        branch: 'main',
+        description: 'Service API',
+        language: 'TypeScript',
+        private: true,
+        pushedAt: Date.parse('2026-12-30T12:00:00Z'),
+      },
       { repository: 'Acme/site', repositoryId: 51, branch: 'release/current' },
     ],
   })

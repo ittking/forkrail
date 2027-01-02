@@ -17,7 +17,7 @@ import { ProjectLogo } from '#/components/project-logo'
 import { ProjectName } from '#/components/project-name'
 import { Button } from '#/components/ui/button'
 import { fetchCheckUp, q } from '#/lib/api'
-import type { CheckUp, ServerNow, ServerProjectUse, ServerRoom } from '#/lib/data/types'
+import type { CheckUp, ServerDisk, ServerNow, ServerProjectUse, ServerRoom } from '#/lib/data/types'
 import { ago, bytes, compact, metricDuration } from '#/lib/format'
 import { FILES_USAGE_PROJECT as FILES } from '#/lib/server-usage'
 import { useRole } from '#/lib/roles'
@@ -90,9 +90,24 @@ function Shares({ s, compactCpu = false }: { s: ServerNow; compactCpu?: boolean 
     <>
       {compactCpu ? <CpuRing server={s} /> : <Share label={t('usage.cpu')} used={s.cpuPct} of={100} note={t('usage.period')} warn={0.8} bad={0.95} />}
       <Share label={t('usage.memory')} used={s.memUsed} of={s.memTotal} note={t('usage.used', { used: bytes(s.memUsed), total: bytes(s.memTotal) })} warn={0.85} bad={0.95} />
-      <Share label={t('usage.disk')} used={s.diskUsed} of={s.diskTotal} note={t('usage.used', { used: bytes(s.diskUsed), total: bytes(s.diskTotal) })} warn={0.75} bad={0.9} />
+      {s.disks.map((disk) => (
+        <Share
+          key={disk.role + ':' + disk.mountpoint}
+          label={t(disk.role === 'data' ? 'usage.dataDisk' : 'usage.systemDisk')}
+          used={disk.used}
+          of={disk.total}
+          note={t('usage.used', { used: bytes(disk.used), total: bytes(disk.total) })}
+          warn={0.75}
+          bad={0.9}
+        />
+      ))}
     </>
   )
+}
+
+function diskLabel(disk: ServerDisk, language: string) {
+  if (language.startsWith('zh')) return disk.role === 'data' ? '数据盘' : '系统盘'
+  return disk.role === 'data' ? 'Data disk' : 'System disk'
 }
 
 export function ServerSummary() {
@@ -106,27 +121,32 @@ export function ServerSummary() {
       <h2 className="text-sm font-semibold">{t('usage.server')}</h2>
       {server ? (
         <div className="@container">
-          <div className="grid gap-5 @3xl:grid-cols-3 @3xl:gap-0 @3xl:divide-x">
+          <div className={cn('grid gap-5 @3xl:gap-0 @3xl:divide-x', server.disks.length > 1 ? '@3xl:grid-cols-4' : '@3xl:grid-cols-3')}>
             <div className="min-w-0 @3xl:pr-5"><CpuRing server={server} /></div>
-            {(['memory', 'disk'] as const).map(kind => {
-              const memory = kind === 'memory'
-              const used = memory ? server.memUsed : server.diskUsed
-              const total = memory ? server.memTotal : server.diskTotal
-              return (
-                <div key={kind} className="min-w-0 @3xl:px-5 last:pr-0">
-                  {total > 0 ? (
-                    <ResourceRing
-                      label={t('usage.' + kind)}
-                      note={t('usage.used', { used: bytes(used), total: bytes(total) })}
-                      percent={100 * used / total}
-                      recent={server.capacity?.map(sample => sample[kind]) ?? []}
-                      warn={memory ? 0.85 : 0.75}
-                      bad={memory ? 0.95 : 0.9}
-                    />
-                  ) : <p className="text-sm text-muted-foreground">{t('usage.' + kind)} —</p>}
-                </div>
-              )
-            })}
+            <div className="min-w-0 @3xl:px-5">
+              {server.memTotal > 0 ? (
+                <ResourceRing
+                  label={t('usage.memory')}
+                  note={t('usage.used', { used: bytes(server.memUsed), total: bytes(server.memTotal) })}
+                  percent={100 * server.memUsed / server.memTotal}
+                  recent={server.capacity?.map(sample => sample.memory) ?? []}
+                  warn={0.85}
+                  bad={0.95}
+                />
+              ) : <p className="text-sm text-muted-foreground">{t('usage.memory')} —</p>}
+            </div>
+            {server.disks.map((disk) => (
+              <div key={disk.role + ':' + disk.mountpoint} className="min-w-0 @3xl:px-5 last:pr-0">
+                <ResourceRing
+                  label={diskLabel(disk, i18n.language)}
+                  note={t('usage.used', { used: bytes(disk.used), total: bytes(disk.total) }) + ' · ' + disk.mountpoint}
+                  percent={disk.total > 0 ? 100 * disk.used / disk.total : 0}
+                  recent={server.capacity?.map(sample => disk.role === 'data' ? sample.dataDisk : sample.systemDisk) ?? []}
+                  warn={0.75}
+                  bad={0.9}
+                />
+              </div>
+            ))}
           </div>
         </div>
       ) : (
@@ -321,6 +341,10 @@ function withRoom(used: ServerProjectUse[], room: ServerRoom | undefined): Serve
 
 function OnTheDisk({ server, room }: { server: ServerNow; room: ServerRoom }) {
   const { t } = useTranslation()
+  const disk = server.disks.find((item) => item.role === 'data') ?? server.disks.find((item) => item.role === 'system') ?? {
+    used: server.diskUsed,
+    total: server.diskTotal,
+  }
   const projects = Object.values(room.projects)
   const known = [
     { label: t('metrics.diskVersions'), value: projects.reduce((a, p) => a + p.versions, 0) },
@@ -330,11 +354,11 @@ function OnTheDisk({ server, room }: { server: ServerNow; room: ServerRoom }) {
     { label: t('metrics.files'), value: room.files },
     { label: t('nav.logs'), value: room.logs },
   ]
-  const rest = Math.max(0, server.diskUsed - known.reduce((a, k) => a + k.value, 0))
+  const rest = Math.max(0, disk.used - known.reduce((a, k) => a + k.value, 0))
   const rows = [...known.filter((k) => k.value > 0), { label: t('metrics.diskSystem'), value: rest }].sort((a, b) => b.value - a.value)
   return (
     <Panel>
-      <PanelHeader title={t('metrics.diskBreakdown')} description={t('metrics.diskBreakdownDesc', { used: bytes(server.diskUsed), total: bytes(server.diskTotal) })} />
+      <PanelHeader title={t('metrics.diskBreakdown')} description={t('metrics.diskBreakdownDesc', { used: bytes(disk.used), total: bytes(disk.total) })} />
       <ul className="grid gap-x-8 gap-y-4 px-5 pt-1 pb-6 sm:grid-cols-2">
         {rows.map((r) => (
           <li key={r.label}>
@@ -342,7 +366,7 @@ function OnTheDisk({ server, room }: { server: ServerNow; room: ServerRoom }) {
               <span>{r.label}</span>
               <span className="tnum font-medium">{bytes(r.value)}</span>
             </p>
-            <Meter value={r.value} max={server.diskTotal} tone="chart" className="mt-1.5" />
+            <Meter value={r.value} max={disk.total} tone="chart" className="mt-1.5" />
           </li>
         ))}
       </ul>

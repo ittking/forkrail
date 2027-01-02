@@ -74,16 +74,112 @@ fn read(rows: &mut Rows, disk: &Path) {
     processors(rows, &file("/proc/stat"), unsafe { libc::sysconf(libc::_SC_CLK_TCK) } as f64);
     network(rows, &file("/proc/net/dev"));
     connections(rows, &file("/proc/net/tcp"));
-    if let Some((total, free)) = room(disk) {
-        rows.add("filesystem_total_bytes", json!({"mountpoint": "/"}), total);
-        rows.add("filesystem_free_bytes", json!({"mountpoint": "/"}), free);
-        rows.add("filesystem_used_bytes", json!({"mountpoint": "/"}), total - free);
+    for (mountpoint, role, path) in disks(disk) {
+        if let Some((total, free)) = room(&path) {
+            let tags = json!({"mountpoint": mountpoint, "role": role});
+            rows.add("filesystem_total_bytes", tags.clone(), total);
+            rows.add("filesystem_free_bytes", tags.clone(), free);
+            rows.add("filesystem_used_bytes", tags, total - free);
+        }
     }
     let services = std::fs::read_dir(Path::new(CGROUPS).join(SERVICES)).into_iter().flatten().flatten().filter_map(|e| e.file_name().into_string().ok());
     let services = services.filter(|name| name.ends_with(".service")).map(|name| format!("{SERVICES}/{name}"));
     for name in services.chain(TOGETHER.map(str::to_owned)) {
         cgroup(rows, &name, &Path::new(CGROUPS).join(&name));
     }
+}
+
+/// The system disk and, when one is attached, the data disk.
+fn disks(data: &Path) -> Vec<(String, &'static str, PathBuf)> {
+    let mut found = vec![("/".to_owned(), "system", PathBuf::from("/"))];
+    let mountinfo = std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default();
+    let candidates = data_mounts(&mountinfo);
+    let canonical = std::fs::canonicalize(data).unwrap_or_else(|_| data.to_path_buf());
+    let chosen = candidates
+        .iter()
+        .filter(|mount| canonical.starts_with(Path::new(mount.as_str())))
+        .max_by_key(|mount| mount.len())
+        .cloned()
+        .or_else(|| {
+            // Without a data directory on it, the largest local data filesystem is the data disk.
+            candidates
+                .into_iter()
+                .max_by_key(|mount| room(Path::new(mount)).map_or(0, |(total, _)| total as u64))
+        });
+    if let Some(mount) = chosen {
+        found.push((mount.clone(), "data", PathBuf::from(mount)));
+    }
+    found
+}
+
+fn unescape_mount(value: &str) -> String {
+    let mut out = Vec::with_capacity(value.len());
+    let bytes = value.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'\\' && i + 3 < bytes.len() {
+            if let Ok(code) = u8::from_str_radix(&value[i + 1..i + 4], 8) {
+                out.push(code);
+                i += 4;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn local_filesystem(kind: &str) -> bool {
+    matches!(
+        kind,
+        "ext2"
+            | "ext3"
+            | "ext4"
+            | "xfs"
+            | "btrfs"
+            | "f2fs"
+            | "jfs"
+            | "reiserfs"
+            | "ntfs"
+            | "ntfs3"
+            | "vfat"
+            | "exfat"
+            | "zfs"
+    )
+}
+
+fn system_mount(mount: &str) -> bool {
+    ["/boot", "/snap", "/var/lib/snapd", "/proc", "/sys", "/dev", "/run"]
+        .iter()
+        .any(|prefix| mount == *prefix || mount.starts_with(&format!("{prefix}/")))
+}
+
+/// Local block-device filesystems mounted outside the system disk, best candidate first.
+fn data_mounts(mountinfo: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    for line in mountinfo.lines() {
+        let Some((left, right)) = line.split_once(" - ") else { continue };
+        let fields: Vec<&str> = left.split_whitespace().collect();
+        if fields.len() < 5 {
+            continue;
+        }
+        let root = unescape_mount(fields[3]);
+        let mount = unescape_mount(fields[4]);
+        if root != "/" || mount == "/" || system_mount(&mount) {
+            continue;
+        }
+        let mut right = right.split_whitespace();
+        let kind = right.next().unwrap_or("");
+        let source = right.next().unwrap_or("");
+        if !local_filesystem(kind) || !source.starts_with("/dev/") {
+            continue;
+        }
+        if !found.contains(&mount) {
+            found.push(mount);
+        }
+    }
+    found
 }
 
 fn load(rows: &mut Rows, loadavg: &str, uptime: &str) {
@@ -213,5 +309,25 @@ mod tests {
         let got = rows(|r| cgroup(r, "orbit-server", &dir));
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(got.iter().find(|r| r["name"] == "cgroup_memory_current_bytes").unwrap()["value"], 55_000_000.0);
+    }
+
+    #[test]
+    fn a_data_disk_is_a_local_filesystem_mount() {
+        let mounts = "\
+20 1 8:1 / / rw,relatime - ext4 /dev/sda1 rw
+21 20 259:1 / /data rw,relatime - xfs /dev/vdb1 rw
+22 20 0:4 / /data/cache rw - tmpfs tmpfs rw
+23 20 259:2 / /srv/storage rw - xfs /dev/vdb2 rw
+24 20 259:2 /sub /srv/storage/bind rw - xfs /dev/vdb2 rw
+25 20 259:1 / /boot/efi rw - vfat /dev/sda15 rw
+26 20 259:1 / /var/lib/docker rw - btrfs /dev/vdb3 rw
+";
+        assert_eq!(data_mounts(mounts), ["/data", "/srv/storage", "/var/lib/docker"]);
+        let system_only = "\
+20 1 8:1 / / rw,relatime - ext4 /dev/sda1 rw
+22 20 0:4 / /data/cache rw - tmpfs tmpfs rw
+25 20 259:1 / /boot/efi rw - vfat /dev/sda15 rw
+";
+        assert!(data_mounts(system_only).is_empty());
     }
 }

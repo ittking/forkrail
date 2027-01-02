@@ -28,7 +28,7 @@ function requestLocale(request: Request): Locale {
   const cookies = request.headers.get('cookie')?.split(';') ?? []
   const saved = cookies.map((part) => part.trim()).find((part) => part.startsWith(`${cookie}=`))
   const choice = preference(saved?.slice(cookie.length + 1))
-  return choice === 'auto' ? detect(request.headers.get('accept-language') ?? undefined) : choice
+  return choice === 'auto' ? detect(request.headers.get('accept-language') ?? '') : choice
 }
 
 type Message = keyof typeof createMessages

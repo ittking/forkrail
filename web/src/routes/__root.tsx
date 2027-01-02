@@ -21,7 +21,7 @@ import appCss from '../styles.css?url'
 const initialLanguage = createServerFn({ method: 'GET' }).handler(async () => {
   const choice = preference(getCookie(cookie))
   const { publicOrigin, consoleOrigin, appsDomain } = await import('#/server/site')
-  return { sidebarOpen: getCookie('sidebar_state') !== 'false', localConsole: process.env.ORBIT_LOCAL_CONSOLE === '1', spaces: process.env.ORBIT_SPACES === '1' || Boolean(process.env.ORBIT_ADMIN_EMAIL), previewMail: process.env.ORBIT_PREVIEW_MAIL === "1" && process.env.ORBIT_DATA === "sample", publicOrigin, consoleOrigin, appsDomain, choice, locale: choice === 'auto' ? detect(getRequestHeader('accept-language')) : choice }
+  return { sidebarOpen: getCookie('sidebar_state') !== 'false', localConsole: process.env.ORBIT_LOCAL_CONSOLE === '1', spaces: process.env.ORBIT_SPACES === '1' || Boolean(process.env.ORBIT_ADMIN_EMAIL), previewMail: process.env.ORBIT_PREVIEW_MAIL === "1" && process.env.ORBIT_DATA === "sample", publicOrigin, consoleOrigin, appsDomain, choice, locale: choice === 'auto' ? detect(getRequestHeader('accept-language') ?? '') : choice }
 })
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({

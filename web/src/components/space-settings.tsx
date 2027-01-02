@@ -1,11 +1,13 @@
 import { Link, useSearch } from '@tanstack/react-router'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { Crown, Shield, CodeXml, Eye, Users, Search, Plus, Ellipsis } from 'lucide-react'
+import { Crown, Shield, CodeXml, Eye, Users, Search, Plus, Ellipsis, Loader2, Upload } from 'lucide-react'
+import { SPACE_AVATAR_ACCEPT, SpaceAvatarError, prepareSpaceAvatar, type SpaceAvatarIssue } from '#/lib/space-avatar'
 import { memberList, memberRoles as roles, type MemberStatus } from '#/lib/member-list'
 import { Face } from './project-logo'
+import { SpaceAvatar } from './space-avatar'
 import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription } from './ui/dialog'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from './ui/dropdown-menu'
 import { Copyable, Segmented } from '#/components/common'
@@ -57,6 +59,18 @@ const en = {
   workspaceName: 'Workspace name',
   name: 'Name',
   nameHint: 'The name members see when they switch workspaces.',
+  workspaceAvatar: 'Workspace avatar',
+  avatarHint: 'Upload an image to use as this workspace’s avatar. PNG, JPEG or WebP.',
+  uploadAvatar: 'Upload avatar',
+  changeAvatar: 'Change avatar',
+  removeAvatar: 'Remove avatar',
+  avatarUpdated: 'Workspace avatar updated.',
+  avatarRemoved: 'Workspace avatar removed.',
+  invalidAvatar: 'The avatar image is not valid. Choose another file.',
+  avatarUnsupported: 'Choose a PNG, JPEG or WebP image.',
+  avatarTooLarge: 'That image is too large. Choose one under 10 MB.',
+  avatarUnreadable: 'Could not read that image. Try another file.',
+  avatarEncodeFailed: 'Could not prepare that image. Try another file.',
   ownerOnly: 'Only a workspace owner can change this setting.',
   save: 'Save',
   renamed: 'Workspace name saved.',
@@ -136,6 +150,18 @@ const zh: typeof en = {
   workspaceName: '工作空间名称',
   name: '名称',
   nameHint: '成员切换工作空间时看到的名称。',
+  workspaceAvatar: '工作空间头像',
+  avatarHint: '上传一张图片作为工作空间头像，支持 PNG、JPEG 或 WebP。',
+  uploadAvatar: '上传头像',
+  changeAvatar: '更换头像',
+  removeAvatar: '移除头像',
+  avatarUpdated: '工作空间头像已更新。',
+  avatarRemoved: '已移除工作空间头像。',
+  invalidAvatar: '头像图片无效，请更换文件。',
+  avatarUnsupported: '请选择 PNG、JPEG 或 WebP 格式的图片。',
+  avatarTooLarge: '图片过大，请选择 10 MB 以内的图片。',
+  avatarUnreadable: '无法读取该图片，请换一个文件重试。',
+  avatarEncodeFailed: '无法处理该图片，请换一个文件重试。',
   ownerOnly: '只有工作空间所有者可以更改此设置。',
   save: '保存',
   renamed: '工作空间名称已保存。',
@@ -179,7 +205,7 @@ const zh: typeof en = {
 type Text = typeof en
 type Props = { view: SpaceView; tab: 'members' | 'settings'; refresh: () => Promise<void> }
 type PanelProps = { view: SpaceView; space: SpaceSummary; text: Text; refresh: Props['refresh'] }
-type Change = 'invite' | 'role' | 'remove' | 'leave' | 'rename' | 'domain' | 'verifyDomain'
+type Change = 'invite' | 'role' | 'remove' | 'leave' | 'rename' | 'avatar' | 'domain' | 'verifyDomain'
 type Challenge = { domain: string; record: string; value: string }
 const ordinaryRoles: SpaceRole[] = ['developer', 'viewer']
 
@@ -192,6 +218,7 @@ function errorText(error: unknown, text: Text, action: Change) {
   if (/^(forbidden|owner_only|permission_denied|unauthorized|not_allowed)$/.test(code)) return text.forbidden
   if (/^(invalid_email|bad_email)$/.test(code)) return text.invalidEmail
   if (/^(invalid_name|bad_name)$/.test(code)) return text.invalidName
+  if (/^(invalid_avatar|bad_avatar)$/.test(code)) return text.invalidAvatar
   if (/^(invalid_role|bad_role)$/.test(code)) return text.invalidRole
   if (/^(invalid_domain|bad_domain)$/.test(code)) return action === 'verifyDomain' ? text.expiredRecord : text.invalidDomain
   if (/^(already_member|already_invited|member_exists|invite_exists)$/.test(code)) return text.duplicate
@@ -252,6 +279,7 @@ export function SpaceSettings({ view, tab, refresh }: Props) {
     case 'settings':
       return (
         <div key={props.space.id} className="space-y-6">
+          <WorkspaceAvatar {...props} />
           <WorkspaceName {...props} />
           <Domains {...props} />
         </div>
@@ -544,6 +572,91 @@ function Members(props: PanelProps) {
         />
       )}
     </div>
+  )
+}
+
+function avatarIssueMessage(text: Text, issue: SpaceAvatarIssue) {
+  if (issue === 'unsupported') return text.avatarUnsupported
+  if (issue === 'sourceTooLarge') return text.avatarTooLarge
+  if (issue === 'unreadable') return text.avatarUnreadable
+  return text.avatarEncodeFailed
+}
+
+function WorkspaceAvatar(props: PanelProps) {
+  const { space, text } = props
+  const { busy, run } = useChange(props)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const id = useId()
+  const [avatarBusy, setAvatarBusy] = useState(false)
+  const [avatarIssue, setAvatarIssue] = useState<SpaceAvatarIssue | null>(null)
+  const mayEdit = space.role === 'owner'
+
+  async function chooseAvatar(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file || busy || avatarBusy) return
+    setAvatarIssue(null)
+    setAvatarBusy(true)
+    try {
+      const avatar = await prepareSpaceAvatar(file)
+      await run('avatar', { avatar }, text.avatarUpdated)
+    } catch (error) {
+      setAvatarIssue(error instanceof SpaceAvatarError ? error.issue : 'unreadable')
+    } finally {
+      setAvatarBusy(false)
+    }
+  }
+
+  return (
+    <SettingCard title={text.workspaceAvatar} description={text.avatarHint}>
+      <div className="flex flex-wrap items-center gap-4">
+        <SpaceAvatar name={space.name} avatar={space.avatar} className="size-16 rounded-xl text-lg" />
+        {mayEdit && (
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy || avatarBusy}
+                onClick={() => fileRef.current?.click()}
+              >
+                {avatarBusy ? <Loader2 className="animate-spin" aria-hidden /> : <Upload aria-hidden />}
+                {space.avatar ? text.changeAvatar : text.uploadAvatar}
+              </Button>
+              {space.avatar && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy || avatarBusy}
+                  onClick={() => void run('avatar', { avatar: null }, text.avatarRemoved)}
+                >
+                  {text.removeAvatar}
+                </Button>
+              )}
+            </div>
+            <input
+              ref={fileRef}
+              id={id}
+              type="file"
+              accept={SPACE_AVATAR_ACCEPT}
+              className="sr-only"
+              tabIndex={-1}
+              disabled={busy || avatarBusy}
+              onChange={chooseAvatar}
+            />
+            {avatarIssue && (
+              <p role="alert" className="text-xs text-destructive">
+                {avatarIssueMessage(text, avatarIssue)}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+      {!mayEdit && <p className="mt-3 text-xs text-muted-foreground">{text.ownerOnly}</p>}
+    </SettingCard>
   )
 }
 

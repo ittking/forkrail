@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react'
-import { Globe, Loader2, Plus } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { GitBranch, Globe, Loader2, Lock, Plus } from 'lucide-react'
 import { useSpaceShell } from '#/lib/space-shell-context'
 import { spaceRequest, type SpaceView } from '#/lib/spaces'
+import { cn } from '#/lib/utils'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from './ui/dialog'
@@ -15,6 +16,58 @@ import { BuildSettingsSection, buildSettingsReady } from './build-settings'
 import { parseDotenv, keyProblem } from './env-view'
 import { AUTO } from '#/lib/presets'
 import { NO_BUILD_SETTINGS } from '#/lib/build-settings'
+import { GitHubRepoPicker, type GitHubPick } from './space-github-import'
+import { GithubMark } from './logos'
+
+function SelectedRepository({
+  picked,
+  disabled,
+  onChange,
+  t,
+}: {
+  picked: GitHubPick
+  disabled: boolean
+  onChange: () => void
+  t: (zh: string, en: string) => string
+}) {
+  return (
+    <section className="flex flex-wrap items-start justify-between gap-3 rounded-xl border bg-muted/30 p-3.5">
+      <div className="flex min-w-0 items-start gap-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-card shadow-sm">
+          <GithubMark className="size-5" />
+        </span>
+        <div className="min-w-0">
+          <p className="break-all text-sm leading-5 font-medium">{picked.repository}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            {picked.language && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-primary/70" aria-hidden />
+                {picked.language}
+              </span>
+            )}
+            {picked.private && (
+              <span className="inline-flex items-center gap-1">
+                <Lock className="size-3" aria-hidden />
+                {t('私有仓库', 'Private repository')}
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1">
+              <GitBranch className="size-3" aria-hidden />
+              {t('默认分支', 'Default branch')} {picked.branch}
+            </span>
+          </div>
+          {picked.description && (
+            <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{picked.description}</p>
+          )}
+        </div>
+      </div>
+      <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={onChange}>
+        {t('更换仓库', 'Change repository')}
+      </Button>
+    </section>
+  )
+}
+
 export function NewProject({ view, compact = false, onCreated }: { view: SpaceView; compact?: boolean; onCreated?: () => void }) {
   const { refresh, lang } = useSpaceShell()
   const t = (zh: string, en: string) => (lang ? en : zh)
@@ -24,11 +77,24 @@ export function NewProject({ view, compact = false, onCreated }: { view: SpaceVi
   const [pending, setPending] = useState(false)
   const s = view.current!
   const navigate = useNavigate()
-  const [github, fromGit] = useState(false)
+  const [github, setGithub] = useState(false)
+  const [picked, setPicked] = useState<GitHubPick | null>(null)
   const [scan, setScan] = useState<CheckedSource | null>(null)
   const [build, setBuild] = useState(NO_BUILD_SETTINGS)
   const [environment, setEnvironment] = useState('')
   const [framework, setFramework] = useState(AUTO)
+  const spaceId = s.id
+
+  useEffect(() => {
+    setOpen(false)
+    setPicked(null)
+    setProblem('')
+    setEnvironment('')
+    setBuild(NO_BUILD_SETTINGS)
+    setFramework(AUTO)
+    setScan(null)
+  }, [spaceId])
+
   function reset() {
     setProblem('')
     setEnvironment('')
@@ -36,9 +102,17 @@ export function NewProject({ view, compact = false, onCreated }: { view: SpaceVi
     setFramework(AUTO)
     setScan(null)
   }
+
+  function clearSource() {
+    setPicked(null)
+    reset()
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (pending || (github && (!scan || !buildSettingsReady(build)))) return
+    if (pending) return
+    if (github && !picked) return
+    if (github && (!scan || !buildSettingsReady(build))) return
     const fields = new FormData(event.currentTarget)
     const { values, skipped } = parseDotenv(String(fields.get('environment') ?? ''))
     if (skipped.length || Object.keys(values).some((k) => keyProblem(k)))
@@ -54,6 +128,7 @@ export function NewProject({ view, compact = false, onCreated }: { view: SpaceVi
       setEnvironment('')
       setOpen(false)
       setName('')
+      setPicked(null)
       onCreated?.()
       await refresh()
       if (github) {
@@ -83,7 +158,10 @@ export function NewProject({ view, compact = false, onCreated }: { view: SpaceVi
       setPending(false)
     }
   }
+
   const create = t('新建应用', 'New app')
+  const choosing = github && !picked
+  const ready = !github || (!!picked && !!scan && buildSettingsReady(build))
   return (
     <Dialog
       open={open}
@@ -93,7 +171,8 @@ export function NewProject({ view, compact = false, onCreated }: { view: SpaceVi
         setOpen(value)
         if (value) {
           reset()
-          fromGit(false)
+          setGithub(false)
+          setPicked(null)
         }
       }}
     >
@@ -103,18 +182,22 @@ export function NewProject({ view, compact = false, onCreated }: { view: SpaceVi
           {!compact && create}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+      <DialogContent
+        className={cn('max-h-[90dvh] overflow-y-auto', github && 'sm:max-w-4xl')}
+        showCloseButton={!pending}
+      >
         <form className="space-y-5" onSubmit={submit}>
           <DialogHeader>
             <DialogTitle>{create}</DialogTitle>
-            <DialogDescription>{s.name}</DialogDescription>
+            <DialogDescription>{github && picked ? picked.repository : s.name}</DialogDescription>
           </DialogHeader>
           {view.canGrantRepositories && (
             <Tabs
               value={github ? 'github' : 'blank'}
-              onValueChange={(v) => {
-                reset()
-                fromGit(v === 'github')
+              onValueChange={(value) => {
+                if (pending) return
+                clearSource()
+                setGithub(value === 'github')
               }}
             >
               <TabsList className="w-full">
@@ -127,78 +210,109 @@ export function NewProject({ view, compact = false, onCreated }: { view: SpaceVi
               </TabsList>
             </Tabs>
           )}
-          <label className="block space-y-2 text-sm">
-            {t('应用名称', 'App name')}
-            <Input
-              className="mt-2"
-              autoFocus
-              required
-              maxLength={40}
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value.toLowerCase())
-                setProblem('')
+          {choosing ? (
+            <GitHubRepoPicker
+              slug={s.slug}
+              spaceId={s.id}
+              busy={pending}
+              onPick={(pick) => {
+                reset()
+                setPicked(pick)
+                if (!name.trim()) {
+                  const suggested = (pick.repository.split('/').pop() ?? '')
+                    .toLowerCase()
+                    .replace(/[^a-z0-9-]+/g, '-')
+                    .replace(/^-+|-+$/g, '')
+                    .slice(0, Math.max(1, Math.min(40, 62 - s.slug.length)))
+                  if (suggested) setName(suggested)
+                }
               }}
-              placeholder="api"
             />
-          </label>
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Globe className="size-4 shrink-0" />
-            <span className="break-all">
-              {s.domain
-                ? (name || 'api') + '.' + s.domain
-                : document.documentElement.dataset.previewMail === 'true'
-                  ? (name || 'api') + '-' + s.slug + '.' + view.appsDomain
-                  : t('创建后自动分配', 'Assigned on creation') + ' · ' + view.appsDomain}
-            </span>
-          </div>
-          {github && (
-            <div className="grid gap-3">
-              <SourceFields workspace={s} busy={pending} onChange={setScan} />
-              {scan && (
-                <>
-                  <details className="space-y-3 rounded-lg border p-3 text-sm">
-                    <summary className="cursor-pointer font-medium">
-                      {t('框架、构建和环境变量（可选）', 'Framework, build and environment (optional)')}
-                    </summary>
-                    <FrameworkSelect found={scan.detected} value={framework} onChange={setFramework} className="sm:w-full" />
-                    <BuildSettingsSection
-                      preset={framework === AUTO && scan.detected ? scan.detected : framework}
-                      value={build}
-                      onChange={setBuild}
-                      disabled={pending}
-                    />
-                    <label className="grid gap-1.5">
-                      {t('生产环境变量', 'Production environment variables')}
-                      <Textarea
-                        value={environment}
-                        onChange={(e) => setEnvironment(e.target.value)}
-                        name="environment"
-                        autoComplete="off"
-                        spellCheck={false}
-                        placeholder="KEY=value"
-                        maxLength={4096}
-                      />
-                    </label>
-                  </details>
-                  <p className="text-xs text-muted-foreground">
-                    {t('创建时只关联仓库，不立即部署。', 'Creating an app links the repository without deploying it.')}
-                  </p>
-                </>
+          ) : (
+            <>
+              {github && picked && (
+                <SelectedRepository picked={picked} disabled={pending} onChange={clearSource} t={t} />
               )}
-            </div>
+              <label className="block space-y-2 text-sm">
+                {t('应用名称', 'App name')}
+                <Input
+                  className="mt-2"
+                  autoFocus
+                  required
+                  maxLength={40}
+                  value={name}
+                  onChange={(e) => {
+                    setName(e.target.value.toLowerCase())
+                    setProblem('')
+                  }}
+                  placeholder="api"
+                />
+              </label>
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Globe className="size-4 shrink-0" />
+                <span className="break-all">
+                  {s.domain
+                    ? (name || 'api') + '.' + s.domain
+                    : document.documentElement.dataset.previewMail === 'true'
+                      ? (name || 'api') + '-' + s.slug + '.' + view.appsDomain
+                      : t('创建后自动分配', 'Assigned on creation') + ' · ' + view.appsDomain}
+                </span>
+              </div>
+              {github && picked && (
+                <div className="grid gap-3">
+                  <SourceFields
+                    key={picked.repository}
+                    workspace={s}
+                    fixed={{ repository: picked.repository, branch: picked.branch, tokenId: picked.tokenId }}
+                    busy={pending}
+                    onChange={setScan}
+                  />
+                  {scan && (
+                    <section className="grid gap-4 rounded-xl border p-4 text-sm">
+                      <FrameworkSelect
+                        found={scan.detected}
+                        value={framework}
+                        onChange={setFramework}
+                        className="sm:w-full"
+                      />
+                      <BuildSettingsSection
+                        preset={framework === AUTO && scan.detected ? scan.detected : framework}
+                        value={build}
+                        onChange={setBuild}
+                        disabled={pending}
+                      />
+                      <label className="grid gap-1.5">
+                        {t('生产环境变量', 'Production environment variables')}
+                        <Textarea
+                          value={environment}
+                          onChange={(e) => setEnvironment(e.target.value)}
+                          name="environment"
+                          autoComplete="off"
+                          spellCheck={false}
+                          placeholder="KEY=value"
+                          maxLength={4096}
+                        />
+                      </label>
+                      <p className="text-xs text-muted-foreground">
+                        {t('创建时只关联仓库，不立即部署。', 'Creating an app links the repository without deploying it.')}
+                      </p>
+                    </section>
+                  )}
+                </div>
+              )}
+              {problem && (
+                <p role="alert" className="text-sm text-error">
+                  {problem}
+                </p>
+              )}
+              <DialogFooter>
+                <Button type="submit" disabled={pending || !name.trim() || !ready}>
+                  {pending && <Loader2 className="animate-spin" />}
+                  {github ? t('创建并关联', 'Create and link') : create}
+                </Button>
+              </DialogFooter>
+            </>
           )}
-          {problem && (
-            <p role="alert" className="text-sm text-error">
-              {problem}
-            </p>
-          )}
-          <DialogFooter>
-            <Button type="submit" disabled={pending || !name.trim() || (github && (!scan || !buildSettingsReady(build)))}>
-              {pending && <Loader2 className="animate-spin" />}
-              {github ? t('创建并关联', 'Create and link') : create}
-            </Button>
-          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

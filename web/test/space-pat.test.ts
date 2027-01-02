@@ -30,7 +30,16 @@ test('polling is opt-in and validates allowed minutes', () => {
 test('workspace PAT lifecycle without an App, encrypted storage and polling baseline', async () => {
   DynamoDBClient.prototype.send = send as never
   const token = 'ghp_' + 'a'.repeat(36)
-  const repo = { full_name: 'demo/api', id: 55, default_branch: 'main' }
+  const repo = {
+    full_name: 'demo/api',
+    id: 55,
+    default_branch: 'main',
+    description: 'Demo API',
+    language: 'TypeScript',
+    private: true,
+    pushed_at: '2026-12-31T12:00:00Z',
+  }
+  let accessible = [repo, { ...repo, full_name: 'demo/docs', id: 56 }, { ...repo, full_name: 'demo/tools', id: 57 }]
   let branches = 0
   let sha = 'a'.repeat(40)
   let builds = 0
@@ -46,8 +55,7 @@ test('workspace PAT lifecycle without an App, encrypted storage and polling base
   globalThis.fetch = async (input) => {
     const path = new URL(String(input)).pathname
     if (path === '/user') return Response.json({ login: 'demo', id: 5 })
-    if (path === '/user/repos')
-      return Response.json([repo, { ...repo, full_name: 'demo/docs', id: 56 }, { ...repo, full_name: 'demo/tools', id: 57 }])
+    if (path === '/user/repos') return Response.json(accessible)
     if (path === '/repos/demo/api') return Response.json(repo)
     if (path === '/repos/demo/api/branches/main') {
       branches++
@@ -65,36 +73,73 @@ test('workspace PAT lifecycle without an App, encrypted storage and polling base
   const view = { ...dir, projects: [project], appsDomain: 'apps.example.test' }
   const manage = (op: string, data = {}) => repositoryGrants(view, { op, ...data }, 'login')
   const call = (op: string, data = {}) => handleGit(view, { op, id: project.id, ...data })
-  const config = { token, name: 'Example', repositoryIds: [55] }
+  const config = { token, name: 'Example' }
   await assert.rejects(
     repositoryGrants({ ...view, current: { ...space, role: 'viewer' } }, { op: 'tokenVerify', token }, 'login'),
     /forbidden/,
   )
-  await assert.rejects(manage('tokenSave', { ...config, repositoryIds: [99] }), /forbidden/)
+  await assert.rejects(manage('tokenVerify', { token: 'not-a-token' }), /invalid_request/)
   await manage('tokenSave', config)
   const [row] = under('workspace-pat#')
   assert.ok(!JSON.stringify(row).includes(token))
   const id = row.id
+  assert.equal(row.bindings, 0)
+  assert.equal(row.login, 'demo')
   assert.equal(await readPat(space.id, id, repo.full_name), token)
   await assert.rejects(readPat('other', id, repo.full_name))
   assert.ok(!JSON.stringify(await manage('list')).includes(token))
+  const sources = (await manage('sources')) as {
+    tokens: { id: string; name: string; repos: { repository: string; authorized: boolean; description?: string; language?: string; private?: boolean; pushedAt?: number }[] }[]
+    apps: unknown[]
+  }
+  assert.equal(sources.tokens.length, 1)
+  assert.equal(sources.tokens[0].id, id)
+  assert.equal(sources.tokens[0].repos.length, 3)
+  assert.deepEqual(
+    { ...sources.tokens[0].repos[0], authorized: undefined },
+    {
+      repository: 'demo/api',
+      repositoryId: 55,
+      branch: 'main',
+      description: 'Demo API',
+      language: 'TypeScript',
+      private: true,
+      pushedAt: Date.parse('2026-12-31T12:00:00Z'),
+      authorized: undefined,
+    },
+  )
+  assert.equal(sources.tokens[0].repos[0].authorized, false)
+  assert.equal(sources.apps.length, 0)
+  assert.ok(!JSON.stringify(sources).includes(token))
+  const grant = (await manage('authorize', { tokenId: id, repository: 'demo/api' })) as { repository: string; tokenId: string; branch: string; enabled: boolean }
+  assert.equal(grant.repository, 'demo/api')
+  assert.equal(grant.tokenId, id)
+  assert.equal(grant.branch, 'main')
+  assert.equal(grant.enabled, true)
+  assert.deepEqual(await manage('authorize', { tokenId: id, repository: 'demo/api' }), grant)
+  await assert.rejects(manage('authorize', { tokenId: id, repository: 'other/missing' }), /forbidden/)
+  await assert.rejects(manage('authorize', { tokenId: 'f'.repeat(32), repository: 'demo/api' }), /not_found/)
+  await assert.rejects(manage('authorize', { tokenId: id, repository: 'not a repo' }), /invalid_request/)
+  const authorized = (await manage('sources')) as typeof sources
+  assert.equal(authorized.tokens[0].repos.find((item) => item.repository === 'demo/api')!.authorized, true)
+  assert.equal(authorized.tokens[0].repos.find((item) => item.repository === 'demo/docs')!.authorized, false)
   await call('connect', { repository: repo.full_name, interval: 5 })
+  assert.equal(under('workspace-pat#')[0].bindings, 1)
   await assert.rejects(manage('tokenRemove', { id }), /conflict/)
-  await manage('tokenSave', { ...config, id, token: 'ghp_' + 'b'.repeat(36) })
-  assert.notEqual(await readPat(space.id, id, repo.full_name), token)
   const saved = under('workspace-pat#')[0]
+  const rotatedToken = 'ghp_' + 'b'.repeat(36)
+  accessible = accessible.filter((item) => item.id !== 55)
+  await assert.rejects(manage('tokenSave', { ...config, id, token: rotatedToken }), /conflict/)
+  accessible = [repo, { ...repo, full_name: 'demo/docs', id: 56 }, { ...repo, full_name: 'demo/tools', id: 57 }]
+  await manage('tokenSave', { ...config, id, token: rotatedToken })
+  assert.equal(await readPat(space.id, id, repo.full_name), rotatedToken)
+  const rotated = under('workspace-pat#')[0]
+  assert.notEqual(rotated.secret, saved.secret)
+  assert.equal(rotated.bindings, 1)
+  assert.equal(rotated.repositories, undefined)
+  assert.ok(!JSON.stringify(await manage('sources')).includes(rotatedToken))
   const first = (await get({ pk: 'workspace-git-grants#' + space.id, sk: 'repo#demo/api' }))!
   await manage('disable', { repository: first.repository, revision: first.revision })
-  const catalog = await manage('tokenCatalog', { id })
-  assert.ok(!JSON.stringify(catalog).includes('ghp_'))
-  assert.equal((catalog as { repos: unknown[] }).repos.length, 3)
-  await assert.rejects(manage('tokenAdd', { id, repositoryIds: [55] }), /conflict/)
-  await assert.rejects(manage('tokenAdd', { id, repositoryIds: [99] }), /forbidden/)
-  await manage('tokenAdd', { id, repositoryIds: [56, 57] })
-  const expanded = under('workspace-pat#')[0]
-  assert.equal(expanded.secret, saved.secret)
-  assert.equal(expanded.bindings, 1)
-  assert.deepEqual(expanded.repositories, ['demo/api', 'demo/docs', 'demo/tools'])
   assert.deepEqual(await get({ pk: first.pk, sk: first.sk }), { ...first, enabled: false })
   await manage('enable', { repository: first.repository, revision: first.revision })
   const state = await call('list')

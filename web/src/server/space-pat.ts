@@ -1,8 +1,8 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes, randomUUID } from 'node:crypto'
 import type { TransactWriteItem } from '@aws-sdk/client-dynamodb'
 import { localCredentials } from './aws.ts'
-import { check, get, partition, put, remove, transact, Cancelled } from './web-table.ts'
-import { patCatalog } from './space-pat-client.ts'
+import { get, partition, put, remove, transact, Cancelled } from './web-table.ts'
+import { patCatalog, type PatRepo } from './space-pat-client.ts'
 
 export const patKey = (space: string, id: string) => ({
   pk: 'workspace-pat#' + space,
@@ -19,9 +19,9 @@ function seal(space: string, id: string, token: string) {
   const body = Buffer.concat([cipher.update(token, 'utf8'), cipher.final()])
   return Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64')
 }
-export async function readPat(space: string, id: string, repository: string) {
+export async function readPat(space: string, id: string, _repository: string) {
   const row = await get(patKey(space, id))
-  if (!row?.repositories.includes(repository)) throw Error('forbidden')
+  if (!row) throw Error('forbidden')
   return decrypt(space, id, row.secret)
 }
 function decrypt(space: string, id: string, secret: string) {
@@ -31,28 +31,58 @@ function decrypt(space: string, id: string, secret: string) {
   return Buffer.concat([cipher.update(bytes.subarray(28)), cipher.final()]).toString('utf8')
 }
 type Actor = { uid: string; owner: boolean }
-// A personal credential can reach repositories outside the workspace's existing grants.
 function mayExpand(addedBy: string | undefined, actor: Actor) {
   return addedBy ? actor.uid === addedBy : actor.owner
 }
-export async function publicTokens(space: string, actor: Actor) {
-  return (await partition(patKey(space, '').pk, 'token#')).map(({ id, name, login, repositories, updated, addedBy }) => ({
-    canAdd: mayExpand(addedBy, actor),
+type TokenRow = {
+  id: string
+  name: string
+  login: string
+  userId?: number
+  updated: number
+  addedBy?: string
+  secret: string
+  version: string
+  bindings?: number
+}
+export async function publicTokens(space: string) {
+  return (await partition(patKey(space, '').pk, 'token#')).map(({ id, name, login, updated }) => ({
     id,
     name,
     login,
-    repositories,
     updated,
   }))
 }
+export type TokenSource = {
+  id: string
+  name: string
+  login: string
+  updated: number
+  repos: PatRepo[]
+  error?: 'forbidden' | 'unavailable'
+}
+export async function tokenSources(space: string): Promise<TokenSource[]> {
+  const rows = await partition(patKey(space, '').pk, 'token#')
+  return Promise.all(
+    rows.map(async (row) => {
+      const base = { id: String(row.id), name: String(row.name), login: String(row.login), updated: Number(row.updated) || 0 }
+      try {
+        const catalog = await patCatalog(decrypt(space, base.id, String(row.secret)))
+        return { ...base, repos: catalog.repos }
+      } catch (error) {
+        const code = error instanceof Error && error.message === 'forbidden' ? 'forbidden' : 'unavailable'
+        return { ...base, repos: [], error: code }
+      }
+    }),
+  )
+}
 export async function tokenAction(space: string, data: Record<string, unknown>, guards: TransactWriteItem[], actor: Actor) {
   await transact(guards)
-  const { op, repositoryIds } = data
-  const adding = op === 'tokenCatalog' || op === 'tokenAdd'
+  const { op } = data
   if (data.id !== undefined && (typeof data.id !== 'string' || !/^[a-f0-9]{32}$/.test(data.id))) throw Error('invalid_request')
   const id = typeof data.id === 'string' ? data.id : randomUUID().replaceAll('-', '')
   const tk = patKey(space, id)
-  const old = data.id ? await get(tk) : null
+  const old = (data.id ? await get(tk) : null) as TokenRow | null
   if (data.id && !old) throw Error('not_found')
   const pk = 'workspace-git-grants#' + space
   const version = old ? { condition: '#version = :v', values: { ':v': old.version } } : { condition: 'attribute_not_exists(#pk)' }
@@ -67,49 +97,37 @@ export async function tokenAction(space: string, data: Record<string, unknown>, 
   }
   if (op === 'tokenRemove') {
     if (!old) throw Error('not_found')
+    const grants = (await partition(pk, 'repo#')).filter((grant) => grant.tokenId === id)
     return write([
       remove(tk, {
         condition: '#version = :v AND #bindings = :zero',
         values: { ':v': old.version, ':zero': 0 },
       }),
-      ...old.repositories.map((repo: string) =>
-        remove({ pk, sk: 'repo#' + repo.toLowerCase() }, { condition: '#tokenId = :id', values: { ':id': id } }),
-      ),
+      ...grants.map((grant) => remove({ pk, sk: grant.sk })),
     ])
   }
-  if (adding && (!old || !mayExpand(old.addedBy, actor))) throw Error('forbidden')
-  const token = adding ? decrypt(space, id, old!.secret) : data.token
-  const name = adding ? old!.name : data.name
+  const token = data.token
+  const name = data.name
   if (typeof token !== 'string' || token.length > 512) throw Error('invalid_request')
   const { login, userId, repos } = await patCatalog(token)
-  if (adding && old!.userId !== userId) throw Error('conflict')
-  if (op === 'tokenVerify' || op === 'tokenCatalog') {
-    await transact(adding ? [...guards, check(tk, '#version = :v', { values: { ':v': old!.version } })] : guards)
+  if (op === 'tokenVerify') {
+    await transact(guards)
     return { login, repos }
   }
   if (
-    (op !== 'tokenSave' && op !== 'tokenAdd') ||
+    op !== 'tokenSave' ||
     typeof name !== 'string' ||
     !name.trim() ||
-    name.length > 80 ||
-    !Array.isArray(repositoryIds) ||
-    !repositoryIds.length ||
-    repositoryIds.length + (adding ? old!.repositories.length : 0) > 40
+    name.length > 80
   )
     throw Error('invalid_request')
-  const selected = repos.filter((r) => repositoryIds.includes(r.repositoryId))
-  if (selected.length !== repositoryIds.length) throw Error('forbidden')
-  if (adding && selected.some((r) => old!.repositoryIds.includes(r.repositoryId))) throw Error('conflict')
-  const repositories = selected.map((r) => r.repository)
-  if (
-    old &&
-    !adding &&
-    (old.userId !== userId ||
-      selected.length !== old.repositories.length ||
-      selected.some((r) => !old.repositories.includes(r.repository) || !old.repositoryIds.includes(r.repositoryId)))
-  )
-    throw Error('conflict')
-  const secret = adding ? old!.secret : seal(space, id, token)
+  if (old && !mayExpand(old.addedBy, actor)) throw Error('forbidden')
+  if (old && Number(old.userId) !== userId) throw Error('conflict')
+  if (old) {
+    const grants = (await partition(pk, 'repo#')).filter((grant) => grant.tokenId === id)
+    const accessible = new Set(repos.map((repo) => repo.repositoryId))
+    if (grants.some((grant) => !accessible.has(Number(grant.repositoryId)))) throw Error('conflict')
+  }
   const record = {
     ...tk,
     id,
@@ -118,9 +136,7 @@ export async function tokenAction(space: string, data: Record<string, unknown>, 
     login,
     addedBy: actor.uid,
     name: name.trim(),
-    repositories: adding ? [...old!.repositories, ...repositories] : repositories,
-    repositoryIds: adding ? [...old!.repositoryIds, ...repositoryIds] : repositoryIds,
-    secret,
+    secret: seal(space, id, token),
     updated: Date.now(),
     bindings: old?.bindings ?? 0,
   }
@@ -134,21 +150,5 @@ export async function tokenAction(space: string, data: Record<string, unknown>, 
           }
         : version,
     ),
-    ...(old && !adding
-      ? []
-      : selected.map((r) =>
-          put(
-            {
-              ...r,
-              pk,
-              sk: 'repo#' + r.repository.toLowerCase(),
-              tokenId: id,
-              installationId: 0,
-              enabled: true,
-              revision: randomUUID().replaceAll('-', ''),
-            },
-            { condition: 'attribute_not_exists(#pk)' },
-          ),
-        )),
   ])
 }

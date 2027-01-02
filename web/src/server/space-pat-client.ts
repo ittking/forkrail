@@ -10,7 +10,27 @@ const tokenPattern = /^(?:ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9]{22}_[A-Za-z
 const shaPattern = /^[a-f\d]{40}$/
 
 type ErrorCode = 'invalid_request' | 'forbidden' | 'unavailable'
-type Repo = { repository: string; repositoryId: number; branch: string }
+export type PatRepo = {
+  repository: string
+  repositoryId: number
+  branch: string
+  description?: string
+  language?: string
+  private?: boolean
+  pushedAt?: number
+}
+
+function repositoryMeta(row: Record<string, unknown>) {
+  const meta: Omit<PatRepo, 'repository' | 'repositoryId' | 'branch'> = {}
+  if (typeof row.description === 'string' && row.description.trim()) meta.description = row.description.trim().slice(0, 500)
+  if (typeof row.language === 'string' && row.language.trim()) meta.language = row.language.trim().slice(0, 40)
+  if (typeof row.private === 'boolean') meta.private = row.private
+  if (typeof row.pushed_at === 'string') {
+    const pushedAt = Date.parse(row.pushed_at)
+    if (Number.isFinite(pushedAt)) meta.pushedAt = pushedAt
+  }
+  return meta
+}
 
 function fail(code: ErrorCode): never {
   throw new Error(code)
@@ -107,22 +127,23 @@ function nextPage(link: string | null, page: number): number | null {
   return page + 1
 }
 
-export async function patCatalog(token: string): Promise<{ login: string; userId: number; repos: Repo[] }> {
+export async function patCatalog(token: string): Promise<{ login: string; userId: number; repos: PatRepo[] }> {
   const get = auth(token)
   const { login, id: userId } = object((await get('/user')).body)
   if (typeof login !== 'string' || !loginPattern.test(login) || !validId(userId)) fail('unavailable')
 
-  const repos = new Map<number, Repo>()
+  const repos = new Map<number, PatRepo>()
   for (let page: number | null = 1; page !== null; ) {
     const { body, link } = await get(`/user/repos?per_page=${pageSize}&page=${page}`)
     if (!Array.isArray(body) || body.length > pageSize) fail('unavailable')
     for (const row of body) {
-      const { full_name: repository, id: repositoryId, default_branch: branch } = object(row)
+      const item = object(row)
+      const { full_name: repository, id: repositoryId, default_branch: branch } = item
       if (!validRepository(repository) || !validId(repositoryId) || typeof branch !== 'string') fail('unavailable')
       branchSegment(branch, 'unavailable')
       const previous = repos.get(repositoryId)
       if (previous && previous.repository.toLowerCase() !== repository.toLowerCase()) fail('unavailable')
-      repos.set(repositoryId, { repository, repositoryId, branch })
+      repos.set(repositoryId, { repository, repositoryId, branch, ...repositoryMeta(item) })
     }
     page = nextPage(link, page)
   }

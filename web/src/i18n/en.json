@@ -1,7 +1,7 @@
 {
   "common": {
     "language": "Language",
-    "auto": "Auto",
+    "auto": "Follow system",
     "theme": "Theme",
     "light": "Light",
     "dark": "Dark",
@@ -145,6 +145,8 @@
     "cpu": "Processor",
     "memory": "Memory",
     "disk": "Disk",
+    "systemDisk": "System disk",
+    "dataDisk": "Data disk",
     "period": "Over the last 15 minutes",
     "used": "{{used}} of {{total}}",
     "server": "This server",

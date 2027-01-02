@@ -1,7 +1,7 @@
 {
   "common": {
     "language": "语言",
-    "auto": "跟随浏览器",
+    "auto": "跟随系统",
     "theme": "主题",
     "light": "浅色",
     "dark": "深色",
@@ -145,6 +145,8 @@
     "cpu": "处理器",
     "memory": "内存",
     "disk": "磁盘",
+    "systemDisk": "系统盘",
+    "dataDisk": "数据盘",
     "period": "过去 15 分钟",
     "used": "已用 {{used}}，共 {{total}}",
     "server": "当前服务器",

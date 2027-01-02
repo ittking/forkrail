@@ -16,6 +16,9 @@ type Host = {
   mem_available: number
   disk_used: number
   disk_total: number
+  data_disk_used: number
+  data_disk_total: number
+  data_disk_mount: string
   rx: number
   tx: number
   tcp_established: number
@@ -31,7 +34,11 @@ export async function hosts(): Promise<Host[]> {
                 / greatest(sumIf(c.used, c.name = 'cpu_seconds_total'), 1e-9) AS cpu_busy,
             maxIf(c.last, c.name = 'load1') AS load1, maxIf(c.last, c.name = 'load5') AS load5, maxIf(c.last, c.name = 'load15') AS load15,
             maxIf(c.last, c.name = 'memory_total_bytes') AS mem_total, maxIf(c.last, c.name = 'memory_available_bytes') AS mem_available,
-            maxIf(c.last, c.name = 'filesystem_used_bytes') AS disk_used, maxIf(c.last, c.name = 'filesystem_total_bytes') AS disk_total,
+            maxIf(c.last, c.name = 'filesystem_used_bytes' AND (c.role = 'system' OR (c.role = '' AND c.mountpoint = '/'))) AS disk_used,
+            maxIf(c.last, c.name = 'filesystem_total_bytes' AND (c.role = 'system' OR (c.role = '' AND c.mountpoint = '/'))) AS disk_total,
+            maxIf(c.last, c.name = 'filesystem_used_bytes' AND c.role = 'data') AS data_disk_used,
+            maxIf(c.last, c.name = 'filesystem_total_bytes' AND c.role = 'data') AS data_disk_total,
+            maxIf(c.mountpoint, c.name = 'filesystem_total_bytes' AND c.role = 'data') AS data_disk_mount,
             sumIf(c.used, c.name = 'network_receive_bytes_total') / greatest(max(c.seconds), 1) AS rx,
             sumIf(c.used, c.name = 'network_transmit_bytes_total') / greatest(max(c.seconds), 1) AS tx,
             maxIf(c.last, c.name = 'tcp_connections_total' AND c.state = 'established') AS tcp_established,
@@ -40,31 +47,52 @@ export async function hosts(): Promise<Host[]> {
      FROM (
        SELECT h.router_region AS router_region, h.router AS router, h.name AS name,
               h.tags['cpu'] AS core, h.tags['mode'] AS mode, h.tags['state'] AS state, h.tags['device'] AS device,
+              h.tags['role'] AS role, h.tags['mountpoint'] AS mountpoint,
               greatest(argMax(h.value, h.time) - argMin(h.value, h.time), 0) AS used,
               argMax(h.value, h.time) AS last,
               dateDiff('millisecond', min(h.time), max(h.time)) / 1000 AS seconds,
               toUnixTimestamp64Milli(max(h.time)) AS latest
        FROM orbit.host_metrics AS h
-       WHERE h.time >= now() - INTERVAL 15 MINUTE AND (h.tags['mountpoint'] = '/' OR h.name NOT LIKE 'filesystem%')
+       WHERE h.time >= now() - INTERVAL 15 MINUTE
+         AND (h.name NOT LIKE 'filesystem%' OR h.tags['role'] IN ('system', 'data') OR h.tags['mountpoint'] = '/')
          AND h.name NOT LIKE 'cgroup%'
-       GROUP BY router_region, router, name, core, mode, state, device
+       GROUP BY router_region, router, name, core, mode, state, device, role, mountpoint
      ) AS c
      GROUP BY router_region, router ORDER BY router_region`,
   )
 }
 
 export async function capacitySeries() {
-  return query<{ router: string; memory: number; disk: number }>(
-    `SELECT h.router AS router, toUnixTimestamp(toStartOfMinute(h.time)) AS minute,
-            100 * (1 - argMaxIf(h.value, h.time, h.name = 'memory_available_bytes')
-              / greatest(argMaxIf(h.value, h.time, h.name = 'memory_total_bytes'), 1)) AS memory,
-            100 * argMaxIf(h.value, h.time, h.name = 'filesystem_used_bytes')
-              / greatest(argMaxIf(h.value, h.time, h.name = 'filesystem_total_bytes'), 1) AS disk
-     FROM orbit.host_metrics AS h
-     WHERE h.time >= now() - INTERVAL 15 MINUTE
-       AND (h.name IN ('memory_available_bytes', 'memory_total_bytes')
-         OR (h.name IN ('filesystem_used_bytes', 'filesystem_total_bytes') AND h.tags['mountpoint'] = '/'))
-     GROUP BY router, minute HAVING uniqExact(h.name) = 4 ORDER BY minute`,
+  return query<{ router: string; memory: number; systemDisk: number; dataDisk: number; hasData: boolean }>(
+    `SELECT router, minute, memory, system_disk AS systemDisk,
+            if(data_total > 0, data_disk, 0) AS dataDisk, data_total > 0 AS hasData
+     FROM (
+       SELECT router, minute,
+              100 * (1 - maxIf(value, name = 'memory_available_bytes')
+                / greatest(maxIf(value, name = 'memory_total_bytes'), 1)) AS memory,
+              100 * maxIf(value, name = 'filesystem_used_bytes'
+                AND (role = 'system' OR (role = '' AND mountpoint = '/')))
+                / greatest(maxIf(value, name = 'filesystem_total_bytes'
+                  AND (role = 'system' OR (role = '' AND mountpoint = '/'))), 1) AS system_disk,
+              100 * maxIf(value, name = 'filesystem_used_bytes' AND role = 'data')
+                / greatest(maxIf(value, name = 'filesystem_total_bytes' AND role = 'data'), 1) AS data_disk,
+              maxIf(value, name = 'filesystem_total_bytes' AND role = 'data') AS data_total
+       FROM (
+         SELECT h.router AS router, toUnixTimestamp(toStartOfMinute(h.time)) AS minute,
+                h.name AS name, h.tags['role'] AS role, h.tags['mountpoint'] AS mountpoint,
+                argMax(h.value, h.time) AS value
+         FROM orbit.host_metrics AS h
+         WHERE h.time >= now() - INTERVAL 15 MINUTE
+           AND (h.name IN ('memory_available_bytes', 'memory_total_bytes')
+             OR (h.name IN ('filesystem_used_bytes', 'filesystem_total_bytes')
+               AND (h.tags['role'] IN ('system', 'data') OR h.tags['mountpoint'] = '/')))
+         GROUP BY router, minute, name, role, mountpoint
+       )
+       GROUP BY router, minute
+       HAVING maxIf(value, name = 'memory_total_bytes') > 0
+         AND maxIf(value, name = 'filesystem_total_bytes' AND (role = 'system' OR (role = '' AND mountpoint = '/'))) > 0
+     )
+     ORDER BY minute`,
   )
 }
 

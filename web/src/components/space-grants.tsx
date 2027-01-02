@@ -1,21 +1,24 @@
-import { SourceFields, type CheckedSource } from './space-source-fields'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from '@tanstack/react-router'
-import { Plus, ExternalLink, FolderGit2, Loader2 } from 'lucide-react'
+import { ExternalLink, FolderGit2, Loader2, Plus, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { spaceRequest, type SpaceView } from '#/lib/spaces'
 import { useQuery } from '#/lib/react-query'
 import { Button } from './ui/button'
-import { Input } from './ui/input'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from './ui/dialog'
-import { Tabs, TabsList, TabsTrigger, TabsContent } from './ui/tabs'
-import { repoLimit, SpaceGrantTokenForm, grantError, repoKey, type TokenConnection } from './space-grant-token-form'
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from './ui/select'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
+import { SpaceGrantTokenForm, grantError, type TokenConnection } from './space-grant-token-form'
 import { GithubMark } from './logos'
 
-type Repo = { repository: string; installationId: number; branch?: string }
-type Grant = Repo & { revision: string; enabled: boolean; tokenId?: string }
+type Grant = {
+  repository: string
+  repositoryId: number
+  installationId: number
+  enabled: boolean
+  revision: string
+  branch?: string
+  tokenId?: string
+}
 type Binding = {
   projectId: string
   repository?: string
@@ -25,6 +28,14 @@ type Binding = {
   revision: string
   phase: string
 }
+type AppConnection = {
+  id: number
+  installationId: number
+  account: string
+  login: string
+  updated: number
+  repositoryCount: number
+}
 type State = {
   ready: boolean
   enabled: boolean
@@ -32,27 +43,23 @@ type State = {
   capable: boolean
   app?: string
   installUrl?: string | null
-  available: (Repo & { repositoryId: number })[]
+  tokens: TokenConnection[]
+  apps: AppConnection[]
   grants: Grant[]
   connections: Binding[]
-  tokens?: TokenConnection[]
 }
 
 export function SpaceGrants({ view }: { view: SpaceView }) {
   const { i18n } = useTranslation()
   const t = (zh: string, en: string) => (i18n.language.startsWith('zh') ? zh : en)
   const { slug, id } = view.current!
-  const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(false)
   const [tokenBusy, setTokenBusy] = useState(false)
   const [method, setMethod] = useState('token')
-  const [adding, setAdding] = useState<TokenConnection>()
   const [rotation, setRotation] = useState<TokenConnection>()
   const [removing, setRemoving] = useState<TokenConnection>()
-  const [binding, setBinding] = useState<{ grant: Grant; link?: Binding }>()
-  const [scan, setScan] = useState<CheckedSource | null>(null)
-  const [target, setTarget] = useState('')
-  const [filter, setFilter] = useState('')
+  const [removingApp, setRemovingApp] = useState<AppConnection>()
+  const [busy, setBusy] = useState(false)
   const query = useQuery({
     queryKey: ['github-connections', view.user.id, id, view.current!.role],
     queryFn: () => spaceRequest<State>('grants', { slug, op: 'connections' }),
@@ -60,31 +67,35 @@ export function SpaceGrants({ view }: { view: SpaceView }) {
     retry: false,
   })
   const data = query.data
-  const tokens = data?.tokens ?? []
-  function openAdd() {
+  const queryRefetch = query.refetch
+  function openAdd(startMethod: 'token' | 'app' = 'token') {
     setRotation(undefined)
-    setMethod('token')
+    setMethod(startMethod)
     setOpen(true)
   }
   useEffect(() => {
-    const result = new URLSearchParams(location.search).get('github')
-    if (result === 'choose') {
-      setMethod('app')
-      setOpen(true)
-    }
-    if (result === 'error') toast.error(t('GitHub 验证失败，请重新授权。', 'GitHub verification failed. Try again.'))
+    const params = new URLSearchParams(location.search)
+    const result = params.get('github')
+    if (!result) return
+    if (result === 'connected') toast.success(t('GitHub App 已连接', 'GitHub App connected'))
+    else if (result === 'error') toast.error(t('GitHub 验证失败，请重新授权。', 'GitHub verification failed. Try again.'))
+    params.delete('github')
+    const query = params.toString()
+    window.history.replaceState(window.history.state, '', location.pathname + (query ? '?' + query : '') + location.hash)
+    if (result === 'connected') void queryRefetch()
+    // The callback result is consumed once on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  async function send(op: string, fields: object = {}, git = false) {
+  async function send(op: string, fields: object = {}) {
     setBusy(true)
     try {
-      const result = await spaceRequest<{ url?: string }>(git ? 'git' : 'grants', { slug, op, ...fields })
+      const result = await spaceRequest<{ url?: string }>('grants', { slug, op, ...fields })
       if (op === 'start' && result.url) {
         location.assign(result.url)
         return
       }
-      setBinding(undefined)
       await query.refetch()
-      toast.success(t('连接已更新', 'Connections updated'))
+      toast.success(t('配置已更新', 'Configuration updated'))
       return true
     } catch (error) {
       toast.error(grantError(error, t, op))
@@ -96,226 +107,156 @@ export function SpaceGrants({ view }: { view: SpaceView }) {
   if (query.isError)
     return (
       <Button variant="outline" onClick={() => void query.refetch()}>
-        {t('无法读取 GitHub 连接，重试', 'Could not load GitHub connections. Retry')}
+        {t('无法读取 GitHub 配置，重试', 'Could not load GitHub configuration. Retry')}
       </Button>
     )
   if (!data) return <Loader2 className="animate-spin" />
-  const free = view.projects.filter((p) => !data.connections.some((c) => c.projectId === p.id))
-  const groups = new Map<number, Grant[]>()
-  for (const g of data.grants) {
-    if (g.installationId === 0 || g.tokenId) continue
-    const rows = groups.get(g.installationId) ?? []
-    rows.push(g)
-    groups.set(g.installationId, rows)
+  const linkedProjects = (grants: Grant[]) => {
+    const revisions = new Set(grants.map((grant) => grant.revision))
+    return new Set(data.connections.filter((link) => revisions.has(link.grantRevision)).map((link) => link.projectId)).size
   }
-  const available = data.available.filter(
-    (r) =>
-      r.repository.toLowerCase().includes(filter.trim().toLowerCase()) &&
-      !data.grants.some((g) => g.repository.toLowerCase() === r.repository.toLowerCase()),
-  )
+  const tokenLinks = (token: TokenConnection) =>
+    linkedProjects(data.grants.filter((grant) => grant.tokenId === token.id))
+  const appLinks = (app: AppConnection) =>
+    linkedProjects(data.grants.filter((grant) => !grant.tokenId && grant.installationId === app.installationId))
   const hint = !data.configured
     ? t('请联系实例管理员完成 GitHub App 配置。', 'Ask the instance administrator to finish GitHub App setup.')
     : !data.enabled
-      ? t('此实例尚未启用 GitHub App 连接。', 'GitHub App connections are disabled on this instance.')
+      ? t('此实例尚未启用 GitHub App。', 'GitHub App connections are disabled on this instance.')
       : !data.capable
         ? t('控制服务暂时无法绑定应用。', 'App linking is unavailable on this controller.')
-        : t('GitHub App 暂不可用。', 'GitHub App is currently unavailable.')
-  const existing = new Set(data.grants.map((grant) => repoKey(grant.repository)))
-  const tokenGrants = (token: TokenConnection) => data.grants.filter((grant) => grant.tokenId === token.id)
-  const tokenLinks = (token: TokenConnection) => {
-    const revisions = new Set(tokenGrants(token).map((grant) => grant.revision))
-    const repositories = new Set(token.repositories.map(repoKey))
-    return new Set(
-      data.connections
-        .filter(
-          (link) => revisions.has(link.grantRevision) || (link.repository !== undefined && repositories.has(repoKey(link.repository))),
-        )
-        .map((link) => link.projectId),
-    ).size
-  }
-  const renderGrant = (g: Grant) => (
-    <div className="space-y-3 p-4 text-sm" key={g.revision}>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="mr-auto break-all font-medium">{g.repository}</span>
-        {g.enabled && (g.tokenId || data.capable) && free.length > 0 && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              setTarget(free[0].id)
-              setBinding({ grant: g })
-            }}
-          >
-            {t('关联应用', 'Link app')}
-          </Button>
-        )}
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={busy || (g.installationId !== 0 && !data.enabled)}
-          onClick={() => void send(g.enabled ? 'disable' : 'enable', { revision: g.revision, repository: g.repository })}
-        >
-          {g.enabled ? t('停用', 'Disable') : t('重新启用', 'Enable')}
-        </Button>
-      </div>
-      {data.connections
-        .filter((c) => c.grantRevision === g.revision)
-        .map((c) => (
-          <div key={c.projectId} className="flex flex-wrap items-center gap-3 rounded-lg bg-muted/50 px-3 py-2">
-            <Link className="font-medium hover:underline" to={'/w/' + id + '/projects/' + c.projectId + '/git'}>
-              {view.projects.find((p) => p.id === c.projectId)?.name}
-            </Link>
-            <code className="mr-auto text-xs">
-              {c.branch} · {c.directory || '/'}
-            </code>
-            {c.phase === 'pending' && t('处理中', 'Pending')}
-            {g.enabled && (g.tokenId || data.capable) && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setTarget(c.projectId)
-                  setBinding({ grant: g, link: c })
-                }}
-              >
-                {t('解除关联', 'Unlink')}
-              </Button>
-            )}
-          </div>
-        ))}
-    </div>
-  )
+        : ''
+  const empty = !data.tokens.length && !data.apps.length
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-lg font-semibold">
             <GithubMark className="size-5" />
-            {t('GitHub 连接', 'GitHub connections')}
+            {t('GitHub 配置', 'GitHub configuration')}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {t(
-              '可使用个人访问令牌或 GitHub App 授权仓库，再关联工作空间应用。',
-              'Authorize repositories with a personal access token or GitHub App, then link workspace apps.',
+              '配置个人访问令牌和 GitHub App 授权。仓库在新建或连接应用时选择。',
+              'Configure personal access tokens and GitHub App authorizations. Repositories are selected when creating or connecting an app.',
             )}
           </p>
         </div>
-        <Button onClick={openAdd}>
+        <Button onClick={() => openAdd('token')}>
           <Plus />
-          {t('添加连接', 'Add connection')}
+          {t('添加配置', 'Add configuration')}
         </Button>
       </header>
-      <p className="text-sm text-muted-foreground">
-        {t(
-          tokens.length + ' 个令牌连接 · ' + groups.size + ' 个 App 安装 · ' + data.connections.length + ' 个关联应用',
-          tokens.length + ' token connections · ' + groups.size + ' App installations · ' + data.connections.length + ' linked apps',
-        )}
-      </p>
-      {!groups.size && !tokens.length && (
+
+      {empty && (
         <div className="rounded-xl bg-card px-5 py-10 text-center shadow-card">
           <FolderGit2 className="mx-auto mb-3 size-7 text-muted-foreground" />
-          <p className="font-medium">{t('尚未连接 GitHub', 'No GitHub connections')}</p>
+          <p className="font-medium">{t('尚未配置 GitHub', 'GitHub is not configured')}</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            {t('添加连接后，选择要授权给此工作空间的仓库。', 'Add a connection to select repositories for this workspace.')}
+            {t('添加令牌或 GitHub App 后，即可在新建应用时选择仓库。', 'Add a token or GitHub App to choose repositories when creating an app.')}
           </p>
         </div>
       )}
-      {tokens.map((token) => {
-        const links = tokenLinks(token)
-        return (
-          <article key={token.id} className="divide-y rounded-xl bg-card shadow-card">
-            <header className="flex flex-wrap items-start justify-between gap-3 p-4">
-              <div className="min-w-0">
-                <strong className="break-words">{token.name}</strong>
-                <p className="text-sm text-muted-foreground">
-                  {t('个人访问令牌', 'Personal access token')} · @{token.login} · {token.repositories.length} {t('个仓库', 'repositories')}{' '}
-                  · {links} {t('个关联应用', 'linked apps')}
-                </p>
-                {Number.isFinite(token.updated) && token.updated > 0 && (
-                  <p className="text-xs text-muted-foreground">
-                    {t('更新于', 'Updated')}{' '}
-                    <time dateTime={new Date(token.updated).toISOString()}>
-                      {new Date(token.updated).toLocaleDateString(i18n.language)}
-                    </time>
-                  </p>
-                )}
+
+      {!!data.tokens.length && (
+        <section className="space-y-3">
+          <h3 className="text-xs font-semibold text-muted-foreground">{t('个人访问令牌', 'Personal access tokens')}</h3>
+          {data.tokens.map((token) => {
+            const links = tokenLinks(token)
+            return (
+              <article key={token.id} className="rounded-xl bg-card p-4 shadow-card">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <strong className="break-words">{token.name}</strong>
+                    <p className="mt-0.5 text-sm text-muted-foreground">
+                      {t('个人访问令牌', 'Personal access token')} · @{token.login} · {links} {t('个关联应用', 'linked apps')}
+                    </p>
+                    {Number.isFinite(token.updated) && token.updated > 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        {t('更新于', 'Updated')}{' '}
+                        <time dateTime={new Date(token.updated).toISOString()}>
+                          {new Date(token.updated).toLocaleDateString(i18n.language)}
+                        </time>
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => {
+                        setRotation(token)
+                        setMethod('token')
+                        setOpen(true)
+                      }}
+                    >
+                      {t('更换令牌', 'Replace token')}
+                    </Button>
+                    <Button size="sm" variant="ghost" disabled={busy || links > 0} onClick={() => setRemoving(token)}>
+                      {t('移除', 'Remove')}
+                    </Button>
+                  </div>
+                </div>
                 {links > 0 && (
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {t('解除所有应用关联后才能移除此令牌。', 'Unlink all apps before removing this token.')}
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {t('解除应用关联后才能移除此令牌。', 'Disconnect linked apps before removing this token.')}
                   </p>
                 )}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {token.canAdd && (
-                  <Button size="sm" disabled={busy || token.repositories.length >= repoLimit} onClick={() => setAdding(token)}>
-                    <Plus />
-                    {token.repositories.length >= repoLimit ? t('仓库已满', 'Repository limit reached') : t('添加仓库', 'Add repositories')}
-                  </Button>
+              </article>
+            )
+          })}
+        </section>
+      )}
+
+      {!!data.apps.length && (
+        <section className="space-y-3">
+          <h3 className="text-xs font-semibold text-muted-foreground">GitHub App</h3>
+          {data.apps.map((app) => {
+            const links = appLinks(app)
+            return (
+              <article key={app.installationId} className="rounded-xl bg-card p-4 shadow-card">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-2 font-semibold">
+                      <GithubMark className="size-5" />
+                      {app.account || app.login}
+                    </p>
+                    <p className="mt-0.5 text-sm text-muted-foreground">
+                      #{app.installationId} · {app.repositoryCount} {t('个可用仓库', 'repositories')} · {links}{' '}
+                      {t('个关联应用', 'linked apps')}
+                    </p>
+                    {Number.isFinite(app.updated) && app.updated > 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        {t('更新于', 'Updated')}{' '}
+                        <time dateTime={new Date(app.updated).toISOString()}>
+                          {new Date(app.updated).toLocaleDateString(i18n.language)}
+                        </time>
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" disabled={busy || !data.ready} onClick={() => openAdd('app')}>
+                      <RefreshCw />
+                      {t('重新验证', 'Verify again')}
+                    </Button>
+                    <Button size="sm" variant="ghost" disabled={busy || links > 0} onClick={() => setRemovingApp(app)}>
+                      {t('移除', 'Remove')}
+                    </Button>
+                  </div>
+                </div>
+                {links > 0 && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {t('解除应用关联后才能移除此 App 配置。', 'Disconnect linked apps before removing this App configuration.')}
+                  </p>
                 )}
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => {
-                    setRotation(token)
-                    setMethod('token')
-                    setOpen(true)
-                  }}
-                >
-                  {t('更换令牌', 'Replace token')}
-                </Button>
-                <Button size="sm" variant="ghost" disabled={busy || links > 0} onClick={() => setRemoving(token)}>
-                  {t('移除', 'Remove')}
-                </Button>
-              </div>
-            </header>
-            {tokenGrants(token).map(renderGrant)}
-          </article>
-        )
-      })}
-      {[...groups].map(([installation, rows]) => (
-        <article key={installation} className="divide-y rounded-xl bg-card shadow-card">
-          <header className="flex items-center gap-2 p-4">
-            <GithubMark className="size-5" />
-            <strong>{rows[0].repository.split('/')[0]}</strong>
-            <span className="text-sm text-muted-foreground">
-              #{installation} · {rows.length} {t('个仓库', 'repositories')}
-            </span>
-          </header>
-          {rows.map(renderGrant)}
-        </article>
-      ))}
-      <Dialog
-        open={!!adding}
-        onOpenChange={(v) => {
-          if (!v && !tokenBusy) setAdding(undefined)
-        }}
-      >
-        <DialogContent className="max-h-[90dvh] overflow-y-auto" showCloseButton={!tokenBusy}>
-          <DialogHeader>
-            <DialogTitle>{t('添加仓库', 'Add repositories')}</DialogTitle>
-            <DialogDescription>
-              {adding?.name} · @{adding?.login}
-            </DialogDescription>
-          </DialogHeader>
-          {adding && (
-            <SpaceGrantTokenForm
-              key={adding.id}
-              slug={slug}
-              adding={adding}
-              existing={existing}
-              t={t}
-              onBusyChange={setTokenBusy}
-              onSaved={() => {
-                setAdding(undefined)
-                void query.refetch()
-                toast.success(t('已添加仓库', 'Repositories added'))
-              }}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+              </article>
+            )
+          })}
+        </section>
+      )}
+
       <Dialog
         open={open}
         onOpenChange={(value) => {
@@ -327,14 +268,14 @@ export function SpaceGrants({ view }: { view: SpaceView }) {
         <DialogContent className="max-h-[90dvh] overflow-y-auto" showCloseButton={!tokenBusy}>
           <DialogHeader>
             <DialogTitle>
-              {rotation ? t('更换 GitHub 令牌', 'Replace GitHub token') : t('添加 GitHub 连接', 'Add GitHub connection')}
+              {rotation ? t('更换 GitHub 令牌', 'Replace GitHub token') : t('添加 GitHub 配置', 'Add GitHub configuration')}
             </DialogTitle>
             <DialogDescription>
               {rotation
                 ? rotation.name
                 : t(
-                    '选择一种连接方式，并为此工作空间授权仓库。',
-                    'Choose a connection method and authorize repositories for this workspace.',
+                    '选择个人访问令牌或 GitHub App；这里不选择具体应用仓库。',
+                    'Choose a personal access token or GitHub App. Repositories are not selected here.',
                   )}
             </DialogDescription>
           </DialogHeader>
@@ -359,29 +300,26 @@ export function SpaceGrants({ view }: { view: SpaceView }) {
                     key={rotation?.id ?? 'new'}
                     slug={slug}
                     rotation={rotation}
-                    existing={existing}
                     t={t}
                     onBusyChange={setTokenBusy}
                     onSaved={() => {
                       setOpen(false)
                       setRotation(undefined)
                       void query.refetch()
-                      toast.success(t('令牌连接已保存', 'Token connection saved'))
+                      toast.success(t('令牌配置已保存', 'Token configuration saved'))
                     }}
                   />
                 )}
               </TabsContent>
               <TabsContent value="app" className="mt-3 space-y-3">
-                {data.ready && (
-                  <p className="text-sm text-muted-foreground">
-                    {t(
-                      '在 GitHub 上安装应用，再验证账号并选择你有管理权限的仓库。',
-                      'Install the app on GitHub, then verify your account and choose repositories you administer.',
-                    )}
-                  </p>
-                )}
                 {data.ready ? (
                   <>
+                    <p className="text-sm text-muted-foreground">
+                      {t(
+                        '在 GitHub 上安装或更新 App 授权，然后验证账号。验证结果只保存可用仓库的元数据，不保存 GitHub 令牌。',
+                        'Install or update the App on GitHub, then verify your account. Only repository metadata is saved; no GitHub token is stored.',
+                      )}
+                    </p>
                     <div className="flex flex-wrap gap-2">
                       {data.installUrl && (
                         <Button asChild variant="outline">
@@ -395,31 +333,6 @@ export function SpaceGrants({ view }: { view: SpaceView }) {
                         {t('验证 GitHub 账号', 'Verify GitHub account')}
                       </Button>
                     </div>
-                    {data.available.length > 0 && (
-                      <Input
-                        value={filter}
-                        onChange={(e) => setFilter(e.target.value)}
-                        placeholder={t('搜索账号或仓库', 'Search accounts or repositories')}
-                      />
-                    )}
-                    <div className="max-h-72 divide-y overflow-auto">
-                      {available.map((r) => (
-                        <div className="flex items-center justify-between gap-2 py-2 text-sm" key={r.repositoryId}>
-                          <span className="break-all">{r.repository}</span>
-                          <Button size="sm" disabled={busy} onClick={() => void send('select', { repositoryId: r.repositoryId })}>
-                            {t('授权', 'Authorize')}
-                          </Button>
-                        </div>
-                      ))}
-                      {!available.length && (
-                        <p className="text-sm text-muted-foreground">
-                          {t(
-                            '暂无可添加的仓库。请检查应用安装范围并重新验证。',
-                            'No repositories to add. Check installation access and verify again.',
-                          )}
-                        </p>
-                      )}
-                    </div>
                   </>
                 ) : (
                   <p className="text-sm text-muted-foreground">{hint}</p>
@@ -429,19 +342,20 @@ export function SpaceGrants({ view }: { view: SpaceView }) {
           )}
         </DialogContent>
       </Dialog>
+
       <Dialog
         open={!!removing}
         onOpenChange={(value) => {
           if (!value && !busy) setRemoving(undefined)
         }}
       >
-        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+        <DialogContent>
           {removing && (
             <>
               <DialogHeader>
-                <DialogTitle>{t('移除令牌连接', 'Remove token connection')}</DialogTitle>
+                <DialogTitle>{t('移除令牌配置', 'Remove token configuration')}</DialogTitle>
                 <DialogDescription>
-                  {t('此操作会撤销该连接在此工作空间的仓库授权。', 'This removes the connection’s repository grants from this workspace.')}
+                  {t('此操作会删除令牌，并移除尚未关联应用的仓库授权。', 'This removes the token and repository authorizations that are not linked to apps.')}
                 </DialogDescription>
               </DialogHeader>
               <p className="break-words text-sm font-medium">{removing.name}</p>
@@ -458,54 +372,35 @@ export function SpaceGrants({ view }: { view: SpaceView }) {
           )}
         </DialogContent>
       </Dialog>
+
       <Dialog
-        open={!!binding}
-        onOpenChange={(v) => {
-          if (!v && !busy) setBinding(undefined)
+        open={!!removingApp}
+        onOpenChange={(value) => {
+          if (!value && !busy) setRemovingApp(undefined)
         }}
       >
-        <DialogContent className="max-h-[90dvh] overflow-y-auto">
-          {binding && (
+        <DialogContent>
+          {removingApp && (
             <>
               <DialogHeader>
-                <DialogTitle>{binding.link ? t('解除应用关联', 'Unlink app') : t('关联应用', 'Link app')}</DialogTitle>
-                <DialogDescription>{binding.grant.repository}</DialogDescription>
+                <DialogTitle>{t('移除 GitHub App 配置', 'Remove GitHub App configuration')}</DialogTitle>
+                <DialogDescription>
+                  {t(
+                    '移除后，需要重新验证才能再次从该 App 选择仓库。已有应用关联不受影响。',
+                    'After removal, verify again before choosing repositories from this App. Existing app links are kept.',
+                  )}
+                </DialogDescription>
               </DialogHeader>
-              {binding.link ? (
-                <>
-                  <p>{view.projects.find((p) => p.id === target)?.name}</p>
-                  <Button
-                    variant="destructive"
-                    disabled={busy}
-                    onClick={() => void send('disconnect', { id: target, revision: binding.link?.revision }, true)}
-                  >
-                    {t('确认解除关联', 'Confirm unlink')}
-                  </Button>
-                </>
-              ) : (
-                <form
-                  className="grid gap-3"
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    if (scan) void send('connect', { id: target, ...Object.fromEntries(new FormData(e.currentTarget)), ...scan }, true)
-                  }}
-                >
-                  <Select value={target} onValueChange={setTarget}>
-                    <SelectTrigger aria-label={t('应用', 'App')}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {free.map((p) => (
-                        <SelectItem value={p.id} key={p.id}>
-                          {p.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <SourceFields workspace={view.current!} fixed={binding.grant} busy={busy} onChange={setScan} />
-                  <Button disabled={busy || !target || !scan}>{t('关联应用', 'Link app')}</Button>
-                </form>
-              )}
+              <p className="break-words text-sm font-medium">{removingApp.account || removingApp.login}</p>
+              <Button
+                variant="destructive"
+                disabled={busy || appLinks(removingApp) > 0}
+                onClick={async () => {
+                  if (await send('appRemove', { installationId: removingApp.installationId })) setRemovingApp(undefined)
+                }}
+              >
+                {t('确认移除', 'Confirm removal')}
+              </Button>
             </>
           )}
         </DialogContent>

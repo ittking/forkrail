@@ -566,17 +566,25 @@ export type Observability = {
 export type Range = '1h' | '24h' | '7d'
 
 /** A server of one's own as it's doing now (server/this-server.ts): shares over the last quarter of an hour, sizes in bytes. */
+export type ServerDisk = {
+  mountpoint: string
+  role: 'system' | 'data'
+  used: number
+  total: number
+}
 export type ServerNow = {
   cpuPct: number
   memUsed: number
   memTotal: number
+  /** The data disk when there is one, otherwise the system disk. */
   diskUsed: number
   diskTotal: number
+  disks: ServerDisk[]
   load: [number, number, number]
   uptimeS: number
   /** When it was last measured. */
   at: number
-  capacity?: { memory: number; disk: number }[]
+  capacity?: { memory: number; systemDisk: number; dataDisk: number; hasData: boolean }[]
   /** The processor's use over the last hour, by the minute, in per cent. */
   cpu: { t: number; cpu: number }[]
 }

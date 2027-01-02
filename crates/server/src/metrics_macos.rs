@@ -65,7 +65,7 @@ pub(super) fn read(rows: &mut Rows, disk: &Path) {
             ("filesystem_free_bytes", free),
             ("filesystem_used_bytes", total - free),
         ] {
-            rows.add(name, json!({"mountpoint":"/"}), value);
+            rows.add(name, json!({"mountpoint":"/", "role":"system"}), value);
         }
     }
 }

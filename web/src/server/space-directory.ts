@@ -2,10 +2,11 @@
 import { randomUUID } from 'node:crypto'
 import type { TransactWriteItem } from '@aws-sdk/client-dynamodb'
 import type { SpaceMember, SpaceRole, SpaceSummary, SpaceUser, SpaceView } from '../lib/spaces.ts'
+import { spaceAvatar } from './space-avatar.ts'
 import { Cancelled, check, get, getMany, partition, put, remove, transact, update, type Item, type Key } from './web-table.ts'
 
 type Directory = Omit<SpaceView, 'projects' | 'appsDomain'>
-type Space = { id: string; slug: string; name: string; owners: number }
+type Space = { id: string; slug: string; name: string; owners: number; avatar?: string | null }
 type Member = SpaceMember & { spaceId: string }
 type Link = { id: string; slug: string; spaceId: string }
 type Identity = { id: string }
@@ -15,6 +16,7 @@ type ErrorCode =
   | 'not_found'
   | 'invalid_email'
   | 'invalid_name'
+  | 'invalid_avatar'
   | 'invalid_slug'
   | 'slug_taken'
   | 'already_member'
@@ -77,6 +79,14 @@ function nameOf(input: unknown): string {
   const name = typeof input === 'string' ? input.trim() : ''
   if (!name || name.length > 80 || /[\u0000-\u001f\u007f]/u.test(name)) fail('invalid_name')
   return name
+}
+
+function avatarOf(input: unknown): string | null {
+  try {
+    return spaceAvatar(input)
+  } catch {
+    return fail('invalid_avatar')
+  }
 }
 
 function roleOf(role: unknown): SpaceRole {
@@ -233,6 +243,7 @@ const summary = (space: Space, role: SpaceRole): SpaceSummary => ({
   name: space.name,
   role,
   domain: null,
+  avatar: space.avatar ?? null,
 })
 
 export function directory(userId: string, slug?: string): Promise<Directory> {
@@ -262,11 +273,16 @@ function memberView(member: Item): SpaceMember {
   return { id: member.id, email: member.email, name: member.name, role: member.role, pending: member.pending }
 }
 
-export function createSpace(userId: string, name: string, slug = 'ws-' + randomUUID().replaceAll('-', '').slice(0, 16)): Promise<{ slug: string; id: string }> {
+export function createSpace(
+  userId: string,
+  name: string,
+  slug = 'ws-' + randomUUID().replaceAll('-', '').slice(0, 16),
+  avatar?: unknown,
+): Promise<{ slug: string; id: string }> {
   return action(async () => {
     const user = await account(userId)
     if (!canCreate(user)) fail('forbidden')
-    const space: Space = { id: randomUUID(), name: nameOf(name), slug: slugOf(slug), owners: 1 }
+    const space: Space = { id: randomUUID(), name: nameOf(name), slug: slugOf(slug), owners: 1, avatar: avatarOf(avatar) }
     const member: Member = { id: randomUUID(), spaceId: space.id, email: user.email, name: user.name, role: 'owner', pending: false }
     try {
       await transact([put({ ...spaces(slug), ...space }, NEW), ...newMember(space, member)])
@@ -304,6 +320,19 @@ export function changeSpace(userId: string, slug: string, operation: string, dat
       await transact([
         authorityCheck,
         update(spaces(slug), 'SET #name = :name', { condition: '#id = :space', values: { ':name': nameOf(data.name), ':space': space.id } }),
+      ])
+      return
+    }
+
+    if (operation === 'avatar') {
+      if (actor.role !== 'owner') fail('forbidden')
+      if (!Object.hasOwn(data, 'avatar')) fail('invalid_avatar')
+      await transact([
+        authorityCheck,
+        update(spaces(slug), 'SET #avatar = :avatar', {
+          condition: '#id = :space',
+          values: { ':avatar': avatarOf(data.avatar), ':space': space.id },
+        }),
       ])
       return
     }

@@ -199,3 +199,36 @@ test('generated workspace URLs stay stable across renames and cannot select anot
   assert.equal((await call('view',{slug:b.slug,spaceId:a.id},admin)).status,403)
   assert.equal((await call('view',{spaceId:'invalid'},admin)).status,403)
 })
+
+test('workspace avatars are accepted by the API and removed without loosening other request limits', async () => {
+  process.env.ORBIT_REGISTRATION = 'open'
+  process.env.ORBIT_SPACE_CREATE = 'open'
+  try {
+    const email = 'avatar-api@example.test'
+    const { previewCode: code } = await (await call('send', { email })).json()
+    const cookie = (await call('verify', { email, code })).headers.get('set-cookie')!.split(';')[0]
+    const bytes = Buffer.alloc(64 * 1024)
+    bytes.write('RIFF', 0, 'ascii')
+    bytes.writeUInt32LE(bytes.length - 8, 4)
+    bytes.write('WEBP', 8, 'ascii')
+    const avatar = 'data:image/webp;base64,' + bytes.toString('base64')
+    const created = await call('create', { name: 'Avatar API', avatar }, cookie)
+    assert.equal(created.status, 200)
+    const { slug } = await created.json()
+    const read = async () => (await call('view', { slug }, cookie)).json()
+    assert.equal((await read()).current.avatar, avatar)
+    const png =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2ZQAAAABJRU5ErkJggg=='
+    assert.equal((await call('avatar', { slug, avatar: png }, cookie)).status, 200)
+    assert.equal((await read()).current.avatar, png)
+    assert.equal((await call('avatar', { slug, avatar: null }, cookie)).status, 200)
+    assert.equal((await read()).current.avatar, null)
+    const wrongType = await call('avatar', { slug, avatar: 'data:image/png;base64,' + bytes.toString('base64') }, cookie)
+    assert.equal(wrongType.status, 400)
+    assert.equal((await wrongType.json()).error, 'invalid_avatar')
+    assert.equal((await call('rename', { slug, name: 'x'.repeat(9000) }, cookie)).status, 400)
+  } finally {
+    delete process.env.ORBIT_REGISTRATION
+    delete process.env.ORBIT_SPACE_CREATE
+  }
+})

@@ -158,8 +158,28 @@ export async function signedByGithub(body: string, signature: string | null): Pr
   return want.length === got.length && timingSafeEqual(want, got)
 }
 
+export type WorkspaceRepository = {
+  repository: string
+  repositoryId: number
+  branch: string
+  description?: string
+  language?: string
+  private?: boolean
+  pushedAt?: number
+}
+export type WorkspaceInstallation = {
+  installationId: number
+  account: string
+  repos: WorkspaceRepository[]
+}
+
 // Only expose repositories the signed-in person can administer. Never persist the OAuth token.
-export async function workspaceRepositories(a: App, code: string, uri: string, verifier: string) {
+export async function workspaceRepositories(
+  a: App,
+  code: string,
+  uri: string,
+  verifier: string,
+): Promise<{ login: string; installations: WorkspaceInstallation[] }> {
   const token = await exchangeCode(a, code, uri, verifier)
   const signal = AbortSignal.timeout(30000)
   async function pages<T>(path: string, field: string): Promise<T[]> {
@@ -177,18 +197,60 @@ export async function workspaceRepositories(a: App, code: string, uri: string, v
       if (items.length < 100) return result
     }
   }
-  const installs = await pages<{ id: number; app_id: number; suspended_at: string | null }>('/user/installations', 'installations')
-  const repos = []
+  const response = await fetch(API + '/user', {
+    headers: { accept: 'application/vnd.github+json', authorization: 'Bearer ' + token, 'user-agent': 'orbit-dashboard' },
+    signal,
+    redirect: 'error',
+  })
+  if (!response.ok) throw Error('unavailable')
+  const profile = (await response.json()) as { login?: unknown }
+  const login = typeof profile.login === 'string' ? profile.login : ''
+  const installs = await pages<{
+    id: number
+    app_id: number
+    suspended_at: string | null
+    account?: { login?: string }
+  }>('/user/installations', 'installations')
+  const installations: WorkspaceInstallation[] = []
   for (const installation of installs) {
     if (installation.app_id !== a.id || installation.suspended_at || !Number.isSafeInteger(installation.id)) continue
-    const rows = await pages<{ id: number; full_name: string; permissions?: { admin: boolean }; default_branch?: string }>(
+    const rows = await pages<{
+      id: number
+      full_name: string
+      permissions?: { admin: boolean }
+      default_branch?: string
+      description?: string | null
+      language?: string | null
+      private?: boolean
+      pushed_at?: string | null
+    }>(
       '/user/installations/' + installation.id + '/repositories',
       'repositories',
     )
+    const repos: WorkspaceRepository[] = []
     for (const r of rows) {
       if (r.permissions?.admin !== true || !Number.isSafeInteger(r.id) || !r.full_name) continue
-      repos.push({ repository: r.full_name, repositoryId: r.id, installationId: installation.id, branch: r.default_branch || 'main' })
+      const repo: WorkspaceRepository = {
+        repository: r.full_name,
+        repositoryId: r.id,
+        branch: r.default_branch || 'main',
+      }
+      if (r.description?.trim()) repo.description = r.description.trim().slice(0, 500)
+      if (r.language?.trim()) repo.language = r.language.trim().slice(0, 40)
+      if (typeof r.private === 'boolean') repo.private = r.private
+      if (r.pushed_at) {
+        const pushedAt = Date.parse(r.pushed_at)
+        if (Number.isFinite(pushedAt)) repo.pushedAt = pushedAt
+      }
+      repos.push(repo)
+    }
+    if (repos.length) {
+      installations.push({
+        installationId: installation.id,
+        account: installation.account?.login || repos[0].repository.split('/')[0],
+        repos,
+      })
     }
   }
-  return repos
+  return { login, installations }
 }

@@ -3,6 +3,7 @@ import { accessKeys, authenticateSpace, machineAllowed } from './space-access.ts
 import { spaceMcp } from './space-mcp.ts'
 import { activity, changed } from './space-activity.ts'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { SPACE_AVATAR_MAX_DATA_URL } from '../lib/space-avatar.ts'
 import type { SpaceView } from '../lib/spaces.ts'
 import { emailOf, canLogin, loginEmail, createSpace, directory, changeSpace } from './space-directory.ts'
 import { consumeCode, issueCode, revokeCode } from './space-otp.ts'
@@ -13,6 +14,8 @@ import { Cancelled, transact, get, put, remove, ttl, update, write } from './web
 import { appsDomain, consoleOrigin, requestHost } from './site.ts'
 
 const seconds = 14 * 86400
+const JSON_LIMIT = 8192
+const AVATAR_JSON_LIMIT = SPACE_AVATAR_MAX_DATA_URL + 4096
 const sessionKey = (token: string) => ({ pk: 'workspace-session#' + createHash('sha256').update(token).digest('hex'), sk: 'login' })
 const sample = process.env.ORBIT_DATA === 'sample'
 const local = (request: Request) =>
@@ -140,6 +143,7 @@ const errors = new Set([
   'rate_limited',
   'mail_unavailable',
   'invalid_name',
+  'invalid_avatar',
   'invalid_slug',
   'slug_taken',
   'already_member',
@@ -192,12 +196,14 @@ export async function spaceApi(request: Request): Promise<Response> {
       return json({ error: 'deploy_failed' }, 400)
     }
   }
-  if (Number(request.headers.get('content-length')) > 8192) return json({ error: 'invalid_request' }, 413)
-  const data = await readBody(request, 8192)
+  if (Number(request.headers.get('content-length')) > AVATAR_JSON_LIMIT) return json({ error: 'invalid_request' }, 413)
+  const data = await readBody(request, AVATAR_JSON_LIMIT)
     .then((raw) => JSON.parse(raw.toString('utf8')))
     .catch(() => null)
-  if (!data || typeof data.action !== 'string' || JSON.stringify(data).length > 8192) return json({ error: 'invalid_request' }, 400)
+  if (!data || typeof data.action !== 'string') return json({ error: 'invalid_request' }, 400)
   const { action } = data
+  const limit = action === 'create' || action === 'avatar' ? AVATAR_JSON_LIMIT : JSON_LIMIT
+  if (JSON.stringify(data).length > limit) return json({ error: 'invalid_request' }, 400)
   const locale = data.locale === 'zh-CN' ? 'zh-CN' : 'en'
   try {
     if (action === 'send' || action === 'verify') {
@@ -258,7 +264,7 @@ export async function spaceApi(request: Request): Promise<Response> {
     if (!active) return json({ error: 'unauthorized' }, 401)
     const uid = active.userId
     let slug = typeof data.slug === 'string' ? data.slug : ''
-    if (action === 'create') return json(await createSpace(uid, String(data.name ?? ''), slug || undefined))
+    if (action === 'create') return json(await createSpace(uid, String(data.name ?? ''), slug || undefined, data.avatar))
     if (action === 'view' && data.spaceId) {
       const space = (await directory(uid)).spaces.find((s) => s.id === data.spaceId)
       if (!space || (slug && slug !== space.slug)) throw Error('forbidden')
@@ -319,7 +325,7 @@ export async function spaceApi(request: Request): Promise<Response> {
       }
     }
     if (action === 'access') return json(await accessKeys(view, data))
-    if (!['invite', 'role', 'remove', 'leave', 'rename'].includes(action)) return await execute(view, data)
+    if (!['invite', 'role', 'remove', 'leave', 'rename', 'avatar'].includes(action)) return await execute(view, data)
     await changeSpace(uid, slug, action, data)
     if (action === 'invite' && !sample) {
       await sendSpaceMail(String(data.email).trim().toLowerCase(), 'invite', s.name, locale)

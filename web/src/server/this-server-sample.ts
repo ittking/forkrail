@@ -11,7 +11,18 @@ export function serverNow(now: number): ServerNow {
     return { t, cpu: Math.round(28 + 13 * Math.sin(t / minute / 4) + 7 * Math.cos(t / minute)) }
   })
   return {
-    at, cpu, cpuPct: cpu[59].cpu, memUsed: 3 * GB, memTotal: 8 * GB, diskUsed: 24 * GB, diskTotal: 80 * GB,
+    at, cpu, cpuPct: cpu[59].cpu, memUsed: 3 * GB, memTotal: 8 * GB,
+    diskUsed: 24 * GB, diskTotal: 160 * GB,
+    disks: [
+      { mountpoint: '/', role: 'system', used: 16 * GB, total: 80 * GB },
+      { mountpoint: '/data', role: 'data', used: 24 * GB, total: 160 * GB },
+    ],
+    capacity: Array.from({ length: 60 }, (_, i) => ({
+      memory: 36 + Math.round(3 * Math.sin(i / 8)),
+      systemDisk: 20,
+      dataDisk: 15 + Math.round(Math.sin(i / 10)),
+      hasData: true,
+    })),
     load: [0.62, 0.7, 0.64], uptimeS: 829100,
   }
 }

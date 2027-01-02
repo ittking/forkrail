@@ -172,7 +172,6 @@ function Frame({ children, docs }: { children: ReactNode; docs: string }) {
     return () => window.removeEventListener('keydown', key)
   }, [])
   const label = (id: Section) => labels[id][lang]
-  const identity = view ? [view.user.id, current?.id, current?.role].join(':') : ''
   const project = view?.projects.find((p) => p.id === route.project)
   const scope = monitoringScope(view?.projects ?? [], route.scopeId)
   const { area } = route
@@ -231,7 +230,7 @@ function Frame({ children, docs }: { children: ReactNode; docs: string }) {
       aria-label={lang ? 'Main navigation' : '主导航'}
       className="flex w-12 shrink-0 flex-col items-center gap-1.5 overflow-y-auto bg-canvas py-2"
     >
-      {view ? <SpaceSwitcher key={identity} view={view} /> : <span className="size-8" />}
+      {view ? <SpaceSwitcher view={view} /> : <span className="size-8" />}
       <RailTip title={lang ? 'Search (⌘K / Ctrl+K)' : '搜索 (⌘K / Ctrl+K)'}>
         <button
           className={railClass}
@@ -256,7 +255,7 @@ function Frame({ children, docs }: { children: ReactNode; docs: string }) {
         </a>
       </RailTip>
       {settingsPath && railItem('settingsHub', settingsPath, Settings)}
-      {view && <UserMenu key={identity} view={view} settingsPath={settingsPath} />}
+      {view && <UserMenu view={view} settingsPath={settingsPath} />}
     </nav>
   )
   const panel = (
@@ -292,7 +291,7 @@ function Frame({ children, docs }: { children: ReactNode; docs: string }) {
             </SelectContent>
           </Select>
         )}
-        {area === 'projects' && current && view && current.role !== 'viewer' && <NewProject key={identity} view={view} compact />}
+        {area === 'projects' && current && view && current.role !== 'viewer' && <NewProject view={view} compact />}
       </div>
       <div className="scroll-thin min-h-0 flex-1 scroll-py-1 overflow-y-auto px-2 pt-1 pb-4">
         {parent && <DetailBack fallback={parent} close={() => setOpenMobile(false)} />}
@@ -347,7 +346,7 @@ function Frame({ children, docs }: { children: ReactNode; docs: string }) {
           </>
         )}
         {area === 'members' && current && view && <MemberNavigation view={view} close={() => setOpenMobile(false)} />}
-        {area === 'settingsHub' && view && <SettingsPanel key={identity} view={view} row={row} />}
+        {area === 'settingsHub' && view && <SettingsPanel view={view} row={row} />}
       </div>
     </aside>
   )
@@ -378,7 +377,7 @@ function Frame({ children, docs }: { children: ReactNode; docs: string }) {
           <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b bg-background px-4">
             {(isMobile || hasPanel) && <SidebarTrigger className="-ml-1.5 text-muted-foreground" />}
             <Crumbs />
-            <div className="ml-auto flex items-center gap-1">{view && current && <SpaceBell key={identity} view={view} />}</div>
+            <div className="ml-auto flex items-center gap-1">{view && current && <SpaceBell view={view} />}</div>
           </header>
           <div className="flex min-w-0 flex-1 flex-col">
             {system && !view?.user.admin ? (
@@ -391,7 +390,7 @@ function Frame({ children, docs }: { children: ReactNode; docs: string }) {
           </div>
         </SidebarInset>
       </div>
-      <SearchMenu key={identity} open={search} change={showSearch} />
+      <SearchMenu open={search} change={showSearch} />
     </>
   )
 }

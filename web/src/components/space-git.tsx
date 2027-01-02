@@ -150,10 +150,10 @@ function GitPage({ view, project }: { view: SpaceView; project?: SpaceProject })
         </p>
       ) : !state.available ? (
         <div className="space-y-2 rounded-lg border p-4 text-sm text-muted-foreground">
-          <p>{t('当前空间尚无可用的 GitHub 连接。', 'No GitHub connection is available in this workspace.')}</p>
+          <p>{t('当前空间尚未配置可用的 GitHub 代码源。', 'No GitHub source is configured in this workspace yet.')}</p>
           {manage && (
             <Link className="text-primary underline" to={'/w/' + space.id + '/git'}>
-              {t('管理 GitHub 连接', 'Manage GitHub connections')}
+              {t('前往 GitHub 配置', 'Open GitHub configuration')}
             </Link>
           )}
         </div>

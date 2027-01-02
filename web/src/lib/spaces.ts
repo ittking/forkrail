@@ -1,5 +1,5 @@
 export type SpaceRole = 'owner' | 'admin' | 'developer' | 'viewer'
-export type SpaceSummary = { id: string; slug: string; name: string; role: SpaceRole; domain: string | null }
+export type SpaceSummary = { id: string; slug: string; name: string; role: SpaceRole; domain: string | null; avatar: string | null }
 export type SpaceUser = { id: string; email: string; name: string; admin: boolean }
 export type SpaceMember = { id: string; email: string; name: string; role: SpaceRole; pending: boolean }
 export type SpaceProject = { id: string; name: string; host: string; created: number; deleting?: boolean }

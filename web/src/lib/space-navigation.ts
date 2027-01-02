@@ -31,7 +31,7 @@ export const labels = {
   projectSettings: ['应用设置', 'App settings'],
   workspaces: ['工作空间', 'Workspace'],
   personal: ['个人设置', 'Personal settings'],
-  grants: ['GitHub 连接', 'GitHub connections'],
+  grants: ['GitHub 配置', 'GitHub configuration'],
 } as const
 export type Section = keyof typeof labels
 export const primary = ['dashboard', 'resources'] as const

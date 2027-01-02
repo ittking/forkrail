@@ -6,7 +6,7 @@ import { createInstance } from 'i18next'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { I18nextProvider, useTranslation } from 'react-i18next'
 import { ChevronDown, Languages } from 'lucide-react'
-import { cookie, detect, preference, type Preference, type Locale } from './detect'
+import { cookie, detect, preference, type Locale, type Preference } from './detect'
 import { resources } from './catalog'
 
 type Initial = { choice: Preference; locale: Locale }
@@ -48,7 +48,11 @@ export function LanguageProvider({ initial, children }: { initial: Initial; chil
 export function LanguagePicker({ nested = false, compact = false }: { nested?: boolean; compact?: boolean }) {
   const { choice, select } = useContext(Preferences)!
   const { t, i18n } = useTranslation()
-  const labels = { auto: t('common.auto'), 'zh-CN': '简体中文', en: 'English' }
+  const labels: Record<Preference, string> = {
+    auto: t('common.auto'),
+    'zh-CN': '简体中文',
+    en: 'English',
+  }
   const options = (
     <DropdownMenuRadioGroup aria-label={t('common.language')} value={choice} onValueChange={(value) => select(preference(value))}>
       {(['auto', 'zh-CN', 'en'] as const).map((value) => (

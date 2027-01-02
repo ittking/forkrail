@@ -87,7 +87,7 @@ export function SpaceConsole() {
         {page === 'activity' && <SpaceActivity view={view} />}
         {!selected && page === 'git' && !view.canGrantRepositories && (
           <p className="text-sm text-muted-foreground">
-            {t('请联系空间所有者或管理员管理 GitHub 连接。', 'Ask a workspace owner or administrator to manage GitHub connections.')}
+            {t('请联系空间所有者或管理员管理 GitHub 配置。', 'Ask a workspace owner or administrator to manage GitHub configuration.')}
           </p>
         )}
         {Tool && (selected || page !== 'git') ? (
@@ -111,7 +111,14 @@ function Preferences() {
         <h2 className="text-sm font-semibold">{lang ? 'Language and appearance' : '语言与外观'}</h2>
         <div className="divide-y rounded-xl bg-card shadow-card">
           <div className="flex items-center justify-between gap-4 px-4 py-3 text-sm">
-            <span className="font-medium">{lang ? 'Language' : '语言'}</span>
+            <div>
+              <span className="font-medium">{lang ? 'Language' : '语言'}</span>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {lang
+                  ? 'Defaults to the system language; other languages use English.'
+                  : '默认跟随系统语言；非中文或英文环境使用英文。'}
+              </p>
+            </div>
             <div className="[&_button]:h-8 [&_button]:w-44 [&_button]:justify-between [&_button]:border [&_button]:border-input [&_button]:text-foreground">
               <LanguagePicker />
             </div>

@@ -74,7 +74,7 @@ test('create validates input, claims a slug atomically and always returns a null
   const failed = result.find((r) => r.status === 'rejected')
   assert.equal(failed?.reason.message, 'slug_taken')
   const view = await directory(owner.id, TEAM)
-  assert.deepEqual(view.current, { id: view.current!.id, slug: TEAM, name: 'Team', role: 'owner', domain: null })
+  assert.deepEqual(view.current, { id: view.current!.id, slug: TEAM, name: 'Team', role: 'owner', domain: null, avatar: null })
   assert.deepEqual(view.spaces, [view.current])
   assert.notEqual(view.members[0].id, owner.id)
   await rejects(directory(owner.id, 'missing'), 'not_found')
@@ -202,4 +202,24 @@ test('membership guards fail with concurrent removal, re-invitation or role chan
   await assert.rejects(transact([staleRole, put({ ...demoProject, domain: 'stale.example.test' })]), Cancelled)
   assert.equal((await get(demoProject))?.domain, 'new.example.test')
   await spaceMembershipCheck(admin.id, TEAM, ['viewer'])
+})
+
+test('workspace avatars are validated, stored, replaced and removed by owners only', async () => {
+  const owner = await team()
+  const admin = await invite(owner.id, 'avatar-admin@example.test', 'admin')
+  const image =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2ZQAAAABJRU5ErkJggg=='
+  const replacement =
+    'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA='
+  await rejects(createSpace(owner.id, 'Bad Avatar', 'bad-avatar', 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4='), 'invalid_avatar')
+  await rejects(createSpace(owner.id, 'Bad Avatar', 'bad-avatar', 'data:image/png;base64,AAAA'), 'invalid_avatar')
+  await createSpace(owner.id, 'With Avatar', 'with-avatar', image)
+  assert.equal((await directory(owner.id, 'with-avatar')).current?.avatar, image)
+  await rejects(changeSpace(admin.id, 'with-avatar', 'avatar', { avatar: replacement }), 'forbidden')
+  await rejects(changeSpace(owner.id, 'with-avatar', 'avatar', { avatar: 'not-an-image' }), 'invalid_avatar')
+  await rejects(changeSpace(owner.id, 'with-avatar', 'avatar', {}), 'invalid_avatar')
+  await changeSpace(owner.id, 'with-avatar', 'avatar', { avatar: replacement })
+  assert.equal((await directory(owner.id, 'with-avatar')).current?.avatar, replacement)
+  await changeSpace(owner.id, 'with-avatar', 'avatar', { avatar: null })
+  assert.equal((await directory(owner.id, 'with-avatar')).current?.avatar, null)
 })

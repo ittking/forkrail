@@ -1,8 +1,9 @@
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Layers, Loader2, Plus, Search } from 'lucide-react'
+import { Check, Layers, Loader2, Plus, Search, Upload, X } from 'lucide-react'
 
+import { SPACE_AVATAR_ACCEPT, SpaceAvatarError, prepareSpaceAvatar, type SpaceAvatarIssue } from '#/lib/space-avatar'
 import { Button } from '#/components/ui/button'
 import {
   Dialog,
@@ -21,6 +22,7 @@ import { Input } from '#/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '#/components/ui/popover'
 import { spaceRequest, type SpaceSummary, type SpaceView } from '#/lib/spaces'
 import { cn } from '#/lib/utils'
+import { SpaceAvatar } from './space-avatar'
 
 const words = {
   en: {
@@ -36,6 +38,15 @@ const words = {
     name: 'Workspace name',
     nameRequired: 'Enter a workspace name.',
     invalidName: 'Enter a valid workspace name.',
+    avatar: 'Workspace avatar',
+    avatarHint: 'Optional. PNG, JPEG or WebP. Square images look best.',
+    uploadAvatar: 'Upload avatar',
+    changeAvatar: 'Change avatar',
+    removeAvatar: 'Remove avatar',
+    avatarUnsupported: 'Choose a PNG, JPEG or WebP image.',
+    avatarTooLarge: 'That image is too large. Choose one under 10 MB.',
+    avatarUnreadable: 'Could not read that image. Try another file.',
+    avatarEncodeFailed: 'Could not prepare that image. Try another file.',
     forbidden: 'You don’t have permission to create a workspace.',
     signIn: 'Sign in again to continue.',
     failed: 'Couldn’t create the workspace. Please try again.',
@@ -55,6 +66,15 @@ const words = {
     name: '工作空间名称',
     nameRequired: '请输入工作空间名称。',
     invalidName: '请输入有效的工作空间名称。',
+    avatar: '工作空间头像',
+    avatarHint: '可选。支持 PNG、JPEG 或 WebP，正方形图片效果最佳。',
+    uploadAvatar: '上传头像',
+    changeAvatar: '更换头像',
+    removeAvatar: '移除头像',
+    avatarUnsupported: '请选择 PNG、JPEG 或 WebP 格式的图片。',
+    avatarTooLarge: '图片过大，请选择 10 MB 以内的图片。',
+    avatarUnreadable: '无法读取该图片，请换一个文件重试。',
+    avatarEncodeFailed: '无法处理该图片，请换一个文件重试。',
     forbidden: '你没有创建工作空间的权限。',
     signIn: '请重新登录后继续。',
     failed: '无法创建工作空间，请重试。',
@@ -71,12 +91,13 @@ function useSpaceWords() {
 
 const workspacePath = (id: string) => '/w/' + encodeURIComponent(id)
 
-function SpaceMark({ className }: { className?: string }) {
-  return (
-    <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground', className)} aria-hidden>
-      <Layers className="size-4" />
-    </span>
-  )
+type SpaceWords = (typeof words)['en'] | (typeof words)['zh-CN']
+
+function avatarIssueMessage(text: SpaceWords, issue: SpaceAvatarIssue) {
+  if (issue === 'unsupported') return text.avatarUnsupported
+  if (issue === 'sourceTooLarge') return text.avatarTooLarge
+  if (issue === 'unreadable') return text.avatarUnreadable
+  return text.avatarEncodeFailed
 }
 
 function WorkspaceLink({ space, current }: { space: SpaceSummary; current: boolean }) {
@@ -90,7 +111,7 @@ function WorkspaceLink({ space, current }: { space: SpaceSummary; current: boole
         current && 'bg-muted/60',
       )}
     >
-      <SpaceMark />
+      <SpaceAvatar name={space.name} avatar={space.avatar} fallback="layers" />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{space.name}</span>
         <span className="block truncate text-xs text-muted-foreground">{space.domain ?? workspacePath(space.id)}</span>
@@ -116,6 +137,13 @@ export function SpaceSwitcher({ view }: { view: SpaceView }) {
   const matches = query
     ? spaces.filter((space) => [space.name, space.id, space.domain].some((value) => value?.toLowerCase().includes(query)))
     : spaces
+  const spaceId = current?.id ?? ''
+
+  useEffect(() => {
+    setOpen(false)
+    setCreating(false)
+    setSearch('')
+  }, [spaceId, view.user.id])
 
   function changeOpen(next: boolean) {
     setOpen(next)
@@ -135,9 +163,11 @@ export function SpaceSwitcher({ view }: { view: SpaceView }) {
             title={current?.name ?? text.switcher}
             aria-label={current ? text.switcher + ' · ' + current.name : text.switcher}
           >
-            <span className="grid size-[26px] shrink-0 place-items-center rounded-md bg-card text-xs font-semibold shadow-sm">
-              {current?.name.trim().slice(0, 1).toUpperCase() || <Layers />}
-            </span>
+            <SpaceAvatar
+              name={current?.name}
+              avatar={current?.avatar}
+              className="size-[26px] rounded-md bg-card text-xs font-semibold shadow-sm"
+            />
           </Button>
         </PopoverTrigger>
         <PopoverContent
@@ -206,6 +236,7 @@ export function SpaceSwitcher({ view }: { view: SpaceView }) {
       </Popover>
       {canCreate && (
         <SpaceCreateContent
+          onDone={() => setCreating(false)}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
             movingToDialog.current = false
@@ -219,16 +250,17 @@ export function SpaceSwitcher({ view }: { view: SpaceView }) {
 
 export function SpaceCreate({ view }: { view: SpaceView }) {
   const text = useSpaceWords()
+  const [open, setOpen] = useState(false)
   if (!view.canCreate) return null
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button type="button">
           <Plus aria-hidden />
           {text.create}
         </Button>
       </DialogTrigger>
-      <SpaceCreateContent />
+      <SpaceCreateContent onDone={() => setOpen(false)} />
     </Dialog>
   )
 }
@@ -247,13 +279,39 @@ function createIssue(error: unknown): CreateIssue {
   return 'failed'
 }
 
-function SpaceCreateContent({ onCloseAutoFocus }: { onCloseAutoFocus?: (event: Event) => void }) {
+function SpaceCreateContent({
+  onCloseAutoFocus,
+  onDone,
+}: {
+  onCloseAutoFocus?: (event: Event) => void
+  onDone?: () => void
+}) {
   const text = useSpaceWords()
   const navigate = useNavigate()
   const id = useId()
+  const fileRef = useRef<HTMLInputElement>(null)
   const [name, setName] = useState('')
+  const [avatar, setAvatar] = useState<string | null>(null)
+  const [avatarBusy, setAvatarBusy] = useState(false)
+  const [avatarIssue, setAvatarIssue] = useState<SpaceAvatarIssue | null>(null)
   const [issue, setIssue] = useState<CreateIssue | null>(null)
   const [busy, setBusy] = useState(false)
+
+  async function chooseAvatar(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) return
+    setAvatarIssue(null)
+    setAvatarBusy(true)
+    try {
+      setAvatar(await prepareSpaceAvatar(file))
+    } catch (error) {
+      setAvatarIssue(error instanceof SpaceAvatarError ? error.issue : 'unreadable')
+    } finally {
+      setAvatarBusy(false)
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -263,7 +321,8 @@ function SpaceCreateContent({ onCloseAutoFocus }: { onCloseAutoFocus?: (event: E
     setIssue(null)
     setBusy(true)
     try {
-      const created = await spaceRequest<{ id: string }>('create', { name: cleanName })
+      const created = await spaceRequest<{ id: string }>('create', { name: cleanName, avatar })
+      onDone?.()
       await navigate({ to: workspacePath(created.id) + '/dashboard' })
     } catch (error) {
       setIssue(createIssue(error))
@@ -288,6 +347,57 @@ function SpaceCreateContent({ onCloseAutoFocus }: { onCloseAutoFocus?: (event: E
         <DialogDescription>{text.createDescription}</DialogDescription>
       </DialogHeader>
       <form noValidate onSubmit={submit} aria-busy={busy} className="flex flex-col gap-5">
+        <Field>
+          <FieldLabel htmlFor={id + '-avatar'}>{text.avatar}</FieldLabel>
+          <div className="flex flex-wrap items-center gap-4">
+            <SpaceAvatar name={name.trim() || '?'} avatar={avatar} className="size-16 rounded-xl text-lg" />
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy || avatarBusy}
+                  onClick={() => fileRef.current?.click()}
+                >
+                  {avatarBusy ? <Loader2 className="animate-spin" aria-hidden /> : <Upload aria-hidden />}
+                  {avatar ? text.changeAvatar : text.uploadAvatar}
+                </Button>
+                {avatar && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy || avatarBusy}
+                    onClick={() => {
+                      setAvatar(null)
+                      setAvatarIssue(null)
+                    }}
+                  >
+                    <X aria-hidden />
+                    {text.removeAvatar}
+                  </Button>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">{text.avatarHint}</p>
+              {avatarIssue && (
+                <p role="alert" className="text-xs text-destructive">
+                  {avatarIssueMessage(text, avatarIssue)}
+                </p>
+              )}
+            </div>
+            <input
+              ref={fileRef}
+              id={id + '-avatar'}
+              type="file"
+              accept={SPACE_AVATAR_ACCEPT}
+              className="sr-only"
+              tabIndex={-1}
+              disabled={busy || avatarBusy}
+              onChange={chooseAvatar}
+            />
+          </div>
+        </Field>
         <Field>
           <FieldLabel htmlFor={id + '-name'}>{text.name}</FieldLabel>
           <Input

@@ -1,22 +1,28 @@
-export const cookie = 'orbit-locale'
 export type Locale = 'en' | 'zh-CN'
-export type Preference = Locale | 'auto'
+export type Preference = 'auto' | Locale
+export const cookie = 'orbit-locale'
 
-export function preference(raw?: string): Preference {
-  return raw === 'en' || raw === 'zh-CN' ? raw : 'auto'
+export function preference(value: string | undefined): Preference {
+  return value === 'zh-CN' || value === 'en' ? value : 'auto'
 }
 
 export function detect(header = ''): Locale {
   let best = 0
-  let locale: Locale = 'en'
+  let winner = ''
   for (const item of header.split(',')) {
-    const match = /^\s*(en|zh)(?:-[a-z0-9]+)*(?:\s*;\s*q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?\s*$/i.exec(item)
-    if (!match) continue
-    const weight = Number(match[2] ?? 1)
+    const [rawTag, ...params] = item.split(';')
+    const tag = rawTag.trim()
+    if (!/^[a-z]{2,8}(?:-[a-z0-9]{1,8})*$/i.test(tag)) continue
+    let weight = 1
+    for (const param of params) {
+      const match = /^\s*q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?)\s*$/i.exec(param)
+      if (match) weight = Number(match[1])
+      else if (/^\s*q\s*=/i.test(param)) weight = 0
+    }
     if (weight > best) {
       best = weight
-      locale = match[1].toLowerCase() === 'zh' ? 'zh-CN' : 'en'
+      winner = tag
     }
   }
-  return locale
+  return winner.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en'
 }

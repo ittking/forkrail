@@ -48,7 +48,7 @@ export function SourceFields({
             <p role="status">{t('正在加载仓库…', 'Loading repositories…')}</p>
           ) : !repos.length ? (
             <Link className="underline" to={'/w/' + workspace.id + '/git'}>
-              {t('暂无可用仓库，前往 GitHub 连接授权', 'Authorize a repository in GitHub connections')}
+              {t('暂无可用仓库，请前往 GitHub 配置', 'No repositories available. Open GitHub configuration')}
             </Link>
           ) : (
             <Select

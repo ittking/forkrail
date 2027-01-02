@@ -6,7 +6,7 @@
  * used, so nothing here has a price.
  */
 
-import type { CheckUp, ServerNow, ServerProjectUse, ServerRoom, ServerUsage } from '../lib/data/types.ts'
+import type { CheckUp, ServerDisk, ServerNow, ServerProjectUse, ServerRoom, ServerUsage } from '../lib/data/types.ts'
 import { FILES_USAGE_PROJECT } from '../lib/server-usage.ts'
 import { need } from './auth.ts'
 import { cached, cachedBy } from './aws.ts'
@@ -21,16 +21,27 @@ export const serverNow = cached(10_000, async (): Promise<ServerNow | null> => {
   const [[h], series, capacity] = await Promise.all([hosts(), cpuSeries(), capacitySeries().catch(() => [])])
   // A single cumulative counter sample has no CPU delta yet. Wait for the next poll.
   if (!h || h.seconds <= 0) return null
+  const disks: ServerDisk[] = [{ mountpoint: '/', role: 'system', used: h.disk_used, total: h.disk_total }]
+  if (h.data_disk_total > 0) {
+    disks.push({ mountpoint: h.data_disk_mount || '/data', role: 'data', used: h.data_disk_used, total: h.data_disk_total })
+  }
+  const primary = disks.find(disk => disk.role === 'data') ?? disks[0]
   return {
     cpuPct: h.cpu_busy * 100,
     memUsed: Math.max(0, h.mem_total - h.mem_available),
     memTotal: h.mem_total,
-    diskUsed: h.disk_used,
-    diskTotal: h.disk_total,
+    diskUsed: primary.used,
+    diskTotal: primary.total,
+    disks,
     load: [h.load1, h.load5, h.load15],
     uptimeS: h.uptime,
     at: h.latest,
-    capacity: capacity.filter(row => row.router === h.router).map(({ memory, disk }) => ({ memory, disk })),
+    capacity: capacity.filter(row => row.router === h.router).map(({ memory, systemDisk, dataDisk, hasData }) => ({
+      memory,
+      systemDisk,
+      dataDisk,
+      hasData,
+    })),
     cpu: series.filter(row => row.router === h.router).map((s) => ({ t: s.t, cpu: s.cpu * 100 })),
   }
 })
